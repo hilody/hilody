@@ -160,6 +160,7 @@ void main() {
               Uri.parse('http://127.0.0.1:1/t/x'),
               null,
               installId: 'i',
+              sourceName: 'Zing',
             ),
           ),
         ),

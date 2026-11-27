@@ -123,6 +123,7 @@ void main() {
       Uri.parse('http://127.0.0.1:1/t/x'),
       null,
       installId: 'inst-1',
+      sourceName: 'Zing',
     );
     final sub = await watch(id);
     expect(sub.read(), const LyricsUnavailable(UnplayableReason.remote));

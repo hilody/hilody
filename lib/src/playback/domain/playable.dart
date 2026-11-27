@@ -55,23 +55,31 @@ class LocalFile extends Playable {
   String toString() => 'LocalFile($path)';
 }
 
-/// A stream the app's own loopback proxy serves; [installId] names the plugin.
+/// A stream the app's own loopback proxy serves; [installId] names the plugin
+/// and [sourceName] is its display name (the only name a notice may show).
 class RemoteStream extends Playable {
-  const RemoteStream(this.uri, this.durationMs, {required this.installId});
+  const RemoteStream(
+    this.uri,
+    this.durationMs, {
+    required this.installId,
+    required this.sourceName,
+  });
 
   final Uri uri;
   final int? durationMs;
   final String installId;
+  final String sourceName;
 
   @override
   bool operator ==(Object other) =>
       other is RemoteStream &&
       other.uri == uri &&
       other.durationMs == durationMs &&
-      other.installId == installId;
+      other.installId == installId &&
+      other.sourceName == sourceName;
 
   @override
-  int get hashCode => Object.hash(uri, durationMs, installId);
+  int get hashCode => Object.hash(uri, durationMs, installId, sourceName);
 
   // The uri holds a token: never print it.
   @override

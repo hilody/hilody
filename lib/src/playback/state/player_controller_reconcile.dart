@@ -25,6 +25,7 @@ extension _Reconcile on PlayerController {
     _loaded = null;
     _handedNext = null;
     _loadedOk = false;
+    _remoteUri.clear();
     if (engine != null) await engine.stop();
     _enginePlaying = false;
     try {
@@ -134,7 +135,7 @@ extension _Reconcile on PlayerController {
       final item = _queue.currentItem!;
       final resolved = await _playableAt(_queue.current!, cache);
       final bad = _bad.contains(item.entryId);
-      if (resolved is LocalFile && !bad) {
+      if ((resolved is LocalFile || resolved is RemoteStream) && !bad) {
         playable = resolved;
         break;
       }
@@ -145,7 +146,7 @@ extension _Reconcile on PlayerController {
       skipped++;
       if (!bad) {
         firstSkipped ??= item.trackId;
-        firstReason ??= (resolved as Unplayable).reason;
+        if (resolved case Unplayable(:final reason)) firstReason ??= reason;
       }
       final i = skipped >= _queue.length
           ? null
@@ -168,12 +169,20 @@ extension _Reconcile on PlayerController {
         ),
       );
     }
-    if (playable is! LocalFile) {
+    if (playable is! LocalFile && playable is! RemoteStream) {
       if (_loaded != null) await _halt();
       return;
     }
 
     final current = _queue.currentItem!;
+    final needsLoad =
+        _forceReload || _loaded == null || _loaded!.entryId != current.entryId;
+    if (needsLoad) {
+      // A remote entry is opened only on a play intent and never while its
+      // install is paused; an entry that is held keeps its row duration.
+      final held = await _holdRemote(playable, current.entryId);
+      if (held) return;
+    }
     final nextEntry = await _nextCandidate(cache);
     final engine = _ensureEngine();
 
@@ -186,6 +195,13 @@ extension _Reconcile on PlayerController {
         _intent = PlayIntent.paused;
         _notice(const FocusDenied());
         play = false;
+        if (playable is RemoteStream) {
+          // A remote entry opens only on a play intent: keep it unopened.
+          _forceReload = true;
+          _heldDurationMs = playable.durationMs;
+          if (_loaded != null) await _halt();
+          return;
+        }
       }
       _generation++;
       _handoff++;
@@ -195,25 +211,31 @@ extension _Reconcile on PlayerController {
         handoff: _handoff,
       );
       EngineMedia? nextMedia;
-      if (nextEntry != null) {
+      // A remote next is handed over only while playing (the focus check may
+      // just have paused).
+      final handNext =
+          nextEntry != null && (play || nextEntry.media is! RemoteStream);
+      if (handNext) {
         _handoff++;
-        nextMedia = EngineMedia(
+        nextMedia = _mediaOf(
           EngineToken(
             entryId: nextEntry.entryId,
             generation: _generation,
             handoff: _handoff,
           ),
-          nextEntry.path,
+          nextEntry.media,
         );
       }
       _loaded = token;
       _handedNext = nextMedia?.token;
-      _handedSkip = nextEntry?.skip;
+      _handedSkip = handNext ? nextEntry.skip : null;
       _loadedOk = false;
       _position = _startAt;
       _enginePlaying = play;
+      final currentMedia = _mediaOf(token, playable!);
+      _pruneRemote();
       await engine.load(
-        EngineMedia(token, playable.path),
+        currentMedia,
         next: nextMedia,
         play: play,
         start: _startAt,
@@ -221,26 +243,35 @@ extension _Reconcile on PlayerController {
       return;
     }
 
-    // Same entry: hand a different next, or flip play/pause.
-    if (nextEntry?.entryId != _handedNext?.entryId) {
+    // Same entry: hand a different next, or flip play/pause. A remote next
+    // is handed over only once the focus is granted.
+    final wantPlay = _intent == PlayIntent.playing;
+    bool? granted;
+    if (wantPlay && !_enginePlaying && nextEntry?.media is RemoteStream) {
+      granted = await _activateFocus();
+    }
+    final handed = granted == false && nextEntry?.media is RemoteStream
+        ? null
+        : nextEntry;
+    if (handed?.entryId != _handedNext?.entryId) {
       _handoff++;
-      final media = nextEntry == null
+      final media = handed == null
           ? null
-          : EngineMedia(
+          : _mediaOf(
               EngineToken(
-                entryId: nextEntry.entryId,
+                entryId: handed.entryId,
                 generation: _generation,
                 handoff: _handoff,
               ),
-              nextEntry.path,
+              handed.media,
             );
       _handedNext = media?.token;
-      _handedSkip = nextEntry?.skip;
+      _handedSkip = handed?.skip;
+      _pruneRemote();
       await engine.setNext(media);
     }
-    final wantPlay = _intent == PlayIntent.playing;
     if (wantPlay && !_enginePlaying) {
-      if (await _activateFocus()) {
+      if (granted ?? await _activateFocus()) {
         _enginePlaying = true;
         await engine.play();
       } else {
@@ -298,10 +329,16 @@ extension _Reconcile on PlayerController {
       final item = _queue.items[i!];
       final bad = _bad.contains(item.entryId);
       final p = bad ? null : await _playableAt(i, cache);
-      if (p is LocalFile) {
+      if (p is RemoteStream &&
+          (_intent != PlayIntent.playing || _blockFor(p.installId) != null)) {
+        // Not opened while paused or paused by a failure: no hand-over, and
+        // the entry is not skipped.
+        return null;
+      }
+      if (p is LocalFile || p is RemoteStream) {
         return _NextPick(
           item.entryId,
-          p.path,
+          p!,
           first == null
               ? null
               : (track: first, reason: reason!, count: skipped),
@@ -311,7 +348,7 @@ extension _Reconcile on PlayerController {
       skipped++;
       if (!bad && first == null) {
         first = item.trackId;
-        reason = (p as Unplayable).reason;
+        if (p case Unplayable(reason: final r)) reason = r;
       }
       final n = i + 1 < _queue.length
           ? i + 1
@@ -325,8 +362,10 @@ extension _Reconcile on PlayerController {
 
 /// The entry handed over as next, and what was passed over to reach it.
 class _NextPick {
-  const _NextPick(this.entryId, this.path, this.skip);
+  const _NextPick(this.entryId, this.media, this.skip);
   final int entryId;
-  final String path;
+
+  /// A [LocalFile] or a [RemoteStream].
+  final Playable media;
   final ({TrackId track, UnplayableReason reason, int count})? skip;
 }

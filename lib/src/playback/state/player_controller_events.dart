@@ -11,14 +11,16 @@ extension _Events on PlayerController {
         _duration = duration;
         _loadedOk = true;
         _failuresInRow = 0;
+        _trackFails = null;
+        _reresolveEntry = null;
         // The restored file opened: the saved session is real.
         restoring = false;
       case EngineAdvanced(:final token):
         if (token.generation != _generation) return;
         await _onAdvanced(token);
-      case EngineFailed(:final token):
+      case EngineFailed(:final token, :final code):
         if (token.generation != _generation) return;
-        await _onFailed(token);
+        await _onFailed(token, code);
       case EngineEnded(:final token):
         if (token != _loaded) return;
         await _onEnded();
@@ -60,6 +62,7 @@ extension _Events on PlayerController {
       _atEnd = false;
       _position = Duration.zero;
       _startAt = Duration.zero;
+      _pruneRemote();
       _saveNow();
       // The sleep bookkeeping comes first: the title lookup below reads the
       // database and must not be able to lose the stop.
@@ -103,7 +106,7 @@ extension _Events on PlayerController {
     if (sleep) _intent = PlayIntent.paused;
   }
 
-  Future<void> _onFailed(EngineToken token) async {
+  Future<void> _onFailed(EngineToken token, String? code) async {
     if (restoring && (token == _loaded || token == _handedNext)) {
       // The restored file did not open (drive gone, file moved) although the
       // library lists it. It stays current; nothing is said, skipped or
@@ -121,9 +124,20 @@ extension _Events on PlayerController {
       await _engine?.stop();
       return;
     }
+    final remote = _remoteUri[token];
+    if (remote != null) return _onRemoteFailed(token, remote, code);
+    await _skipFailed(token, notice: TrackFailed.new);
+  }
+
+  /// The track-level failure path: one [TrackFailed] notice, the entry is
+  /// marked bad and the queue moves on (the same for files and remote tracks).
+  Future<void> _skipFailed(
+    EngineToken token, {
+    required TrackFailed Function(String title) notice,
+  }) async {
     final item = _queue.items.where((i) => i.entryId == token.entryId);
     final title = item.isEmpty ? '' : await _titles.titleOf(item.first.trackId);
-    _notice(TrackFailed(title));
+    _notice(notice(title));
     _failuresInRow++;
     _bad.add(token.entryId);
     if (_failuresInRow >= _queue.length) {

@@ -1,0 +1,298 @@
+part of 'player_controller.dart';
+
+/// What the controller keeps about a remote token it handed to the engine.
+typedef _RemoteInfo = ({Uri uri, String installId, String sourceName});
+
+/// Longest wait for the port's answer after a remote entry failed.
+const _failureTimeout = Duration(seconds: 2);
+
+/// A source- or network-level failure that holds remote entries back: one
+/// install ([PlayerController._blocks]) or every remote entry
+/// ([PlayerController._offline]). The controller owns the end of a rate limit
+/// on the wall clock; no widget decides it.
+class _Block {
+  _Block({
+    required this.failure,
+    required this.episode,
+    required this.untilMs,
+    required this.lengthMs,
+    required int nowMs,
+  }) : _seenMs = nowMs;
+
+  final RemoteFailure failure;
+  final int episode;
+
+  /// Wall-clock end (ms); null = lifted only by a user command.
+  int? untilMs;
+
+  /// The pause as first announced; the remaining time never exceeds it.
+  final int lengthMs;
+  int _seenMs;
+
+  /// Time left at [nowMs]. A clock that went back moves the end back by the
+  /// same amount, so the pause is never longer than announced.
+  int remainingMs(int nowMs) {
+    final until = untilMs;
+    if (until == null) return 0;
+    if (nowMs < _seenMs) untilMs = until - (_seenMs - nowMs);
+    _seenMs = nowMs;
+    final left = untilMs! - nowMs;
+    return left > lengthMs ? lengthMs : left;
+  }
+}
+
+/// Remote entries: when they may open, what a failure of one does.
+extension _Remote on PlayerController {
+  /// Row duration of a remote current that is not opened.
+  Duration? get _heldDuration =>
+      _heldDurationMs == null ? null : Duration(milliseconds: _heldDurationMs!);
+
+  /// The block that applies to a remote entry of [installId] now. An expired
+  /// rate limit is dropped here; offline covers every install.
+  _Block? _blockFor(String installId) {
+    final offline = _offline;
+    if (offline != null) return offline;
+    final block = _blocks[installId];
+    if (block == null) return null;
+    if (block.untilMs != null && block.remainingMs(_nowMs()) <= 0) {
+      _blocks.remove(installId);
+      return null;
+    }
+    return block;
+  }
+
+  /// A user command moves or starts playback: pauses that wait for the user
+  /// end. A rate limit ends only by the clock.
+  void _liftUserBlocks() {
+    _offline = null;
+    _blocks.removeWhere((_, b) => b.untilMs == null);
+  }
+
+  /// What the engine is given for [p] (a local file or a remote stream).
+  EngineMedia _mediaOf(EngineToken token, Playable p) {
+    if (p is RemoteStream) {
+      _remoteUri[token] = (
+        uri: p.uri,
+        installId: p.installId,
+        sourceName: p.sourceName,
+      );
+      return EngineMedia.remote(token, p.uri.toString());
+    }
+    return EngineMedia(token, (p as LocalFile).path);
+  }
+
+  /// Forgets remote tokens the engine no longer has.
+  void _pruneRemote() {
+    _remoteUri.removeWhere((t, _) => t != _loaded && t != _handedNext);
+  }
+
+  /// A remote current is opened only when the user wants playback and its
+  /// install is not paused. True = the reconcile stops here (nothing opens).
+  Future<bool> _holdRemote(Playable? playable, int entryId) async {
+    if (playable is! RemoteStream) {
+      _heldDurationMs = null;
+      return false;
+    }
+    final block = _blockFor(playable.installId);
+    if (block != null) {
+      _heldDurationMs = playable.durationMs;
+      await _holdBlocked(block);
+      return true;
+    }
+    if (_intent != PlayIntent.playing) {
+      _heldDurationMs = playable.durationMs;
+      if (_loaded != null) await _halt();
+      return true;
+    }
+    _heldDurationMs = null;
+    return false;
+  }
+
+  /// The reconcile reached an entry whose install is paused: it stays
+  /// current, nothing is loaded, intent becomes paused. The notice shows when
+  /// that takes the intent from playing, or for a new (block, entry) pair; a
+  /// paused drain on the same entry says nothing.
+  Future<void> _holdBlocked(_Block b) async {
+    final wasPlaying = _intent == PlayIntent.playing;
+    _intent = PlayIntent.paused;
+    if (_loaded != null) await _halt();
+    final key = (b.episode, _queue.currentItem!.entryId);
+    if (wasPlaying || key != _lastBlockNotice) {
+      _lastBlockNotice = key;
+      _notice(_pausedNotice(b));
+    }
+  }
+
+  /// The failure of a remote entry, classified (order: the port's record
+  /// within [_failureTimeout], then the engine's code).
+  Future<void> _onRemoteFailed(
+    EngineToken token,
+    _RemoteInfo info,
+    String? code,
+  ) async {
+    var f = await _failureWithin(info.uri);
+    if (f == null && code == 'options-timeout') {
+      f = RemoteFailure(
+        RemoteFailureKind.busy,
+        installId: info.installId,
+        sourceName: info.sourceName,
+      );
+    }
+    if (f != null && f.failureClass != RemoteFailureClass.track) {
+      return _pauseAt(token, f);
+    }
+    final kind = f?.kind;
+    if ((kind == RemoteFailureKind.sourceRemoved ||
+            kind == RemoteFailureKind.proLocked) &&
+        _reresolveEntry != token.entryId) {
+      // Ask the resolver once more: the skip loop groups the entry into one
+      // "skipped, plugin removed" notice. Not a failure of the track.
+      _reresolveEntry = token.entryId;
+      // Drops the rest of this load's events (a handed next failing too).
+      _generation++;
+      if (token == _handedNext) {
+        final index = _queue.indexOfEntry(token.entryId);
+        _handedNext = null;
+        _handedSkip = null;
+        _loaded = null;
+        if (index >= 0) _jump(index, user: false);
+      }
+      _forceReload = true;
+      return;
+    }
+    final count = _trackFails?.installId == info.installId
+        ? _trackFails!.count + 1
+        : 1;
+    _trackFails = (installId: info.installId, count: count);
+    if (count >= 3) {
+      // A plugin failing every track: stop spending runs on it.
+      return _pauseAt(
+        token,
+        RemoteFailure(
+          RemoteFailureKind.busy,
+          installId: info.installId,
+          sourceName: info.sourceName,
+        ),
+      );
+    }
+    await _skipFailed(
+      token,
+      notice: (title) => TrackFailed(
+        title,
+        sourceName: f?.sourceName ?? info.sourceName,
+        cause: f?.cause ?? RemoteFailureCause.other,
+        code: f?.code ?? code,
+      ),
+    );
+  }
+
+  /// The port's record of [uri], or null after [_failureTimeout] or an
+  /// error. Bounded by a cancellable timer so the chain never freezes.
+  Future<RemoteFailure?> _failureWithin(Uri uri) {
+    final done = Completer<RemoteFailure?>();
+    void finish(RemoteFailure? f) {
+      if (!done.isCompleted) done.complete(f);
+    }
+
+    final timer = _oneShot(_failureTimeout, () {
+      _log.warning('failureOf timed out');
+      finish(null);
+    });
+    try {
+      _remote
+          .failureOf(uri)
+          .then<void>(
+            finish,
+            onError: (Object e) {
+              _log.warning('failureOf failed: ${e.runtimeType}');
+              finish(null);
+            },
+          );
+    } on Object catch (e) {
+      _log.warning('failureOf failed: ${e.runtimeType}');
+      finish(null);
+    }
+    return done.future.whenComplete(timer.cancel);
+  }
+
+  /// Source- or network-level failure of [token]'s entry: playback pauses at
+  /// that entry, nothing is skipped or marked bad, one notice.
+  Future<void> _pauseAt(EngineToken token, RemoteFailure f) async {
+    // Drops the rest of this load's events: a failed + advanced pair of one
+    // snapshot must not make the next entry current.
+    _generation++;
+    _forceReload = true;
+    _trackFails = null;
+    final index = _queue.indexOfEntry(token.entryId);
+    if (index >= 0 && index != _queue.current) _jump(index, user: false);
+    _intent = PlayIntent.paused;
+    await _halt();
+    final now = _nowMs();
+    final episode = ++_blockEpisode;
+    final _Block block;
+    switch (f.kind) {
+      case RemoteFailureKind.offline:
+        block = _offline = _Block(
+          failure: f,
+          episode: episode,
+          untilMs: null,
+          lengthMs: 0,
+          nowMs: now,
+        );
+      case RemoteFailureKind.rateLimited:
+        // A missing end is a port bug: pause a minute, recoverable.
+        // A past end is a pause that is already over; a pause never exceeds
+        // the length the port announced.
+        var length = (f.until?.millisecondsSinceEpoch ?? now + 60000) - now;
+        final announced = f.pauseLength?.inMilliseconds;
+        if (announced != null && length > announced) length = announced;
+        if (length < 0) length = 0;
+        block = _blocks[f.installId] = _Block(
+          failure: f,
+          episode: episode,
+          untilMs: now + length,
+          lengthMs: length,
+          nowMs: now,
+        );
+      default:
+        block = _blocks[f.installId] = _Block(
+          failure: f,
+          episode: episode,
+          untilMs: null,
+          lengthMs: 0,
+          nowMs: now,
+        );
+    }
+    _lastBlockNotice = (episode, token.entryId);
+    _notice(_pausedNotice(block));
+  }
+
+  PlaybackPaused _pausedNotice(_Block b) {
+    final f = b.failure;
+    return switch (f.kind) {
+      RemoteFailureKind.offline => PausedOffline(retry: _retry),
+      RemoteFailureKind.rateLimited => PausedRateLimited(
+        sourceName: f.sourceName,
+        pauseLength: f.pauseLength ?? Duration(milliseconds: b.lengthMs),
+        remaining: Duration(milliseconds: max(0, b.remainingMs(_nowMs()))),
+        retry: _retry,
+      ),
+      RemoteFailureKind.needsConfig || RemoteFailureKind.authRequired =>
+        PausedNeedsConfig(sourceName: f.sourceName, installId: f.installId),
+      _ => PausedSourceBusy(sourceName: f.sourceName, retry: _retry),
+    };
+  }
+
+  /// The notice's retry: a user play on the chain. Safe after dispose.
+  void _retry() {
+    if (_disposed) return;
+    unawaited(
+      play().then<void>(
+        (_) {},
+        onError: (Object e) {
+          _log.fine('retry did not run: ${e.runtimeType}');
+        },
+      ),
+    );
+  }
+}

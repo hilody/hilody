@@ -285,6 +285,7 @@ void main() {
           Uri.parse('http://127.0.0.1:1/t'),
           null,
           installId: 'other',
+          sourceName: 'Zing',
         ),
         const Unplayable(UnplayableReason.missing),
       ];

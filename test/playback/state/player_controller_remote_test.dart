@@ -1,0 +1,685 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:kanaru/src/playback/domain/play_intent.dart';
+import 'package:kanaru/src/playback/domain/playable.dart';
+import 'package:kanaru/src/playback/domain/playback_notice.dart';
+import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:kanaru/src/playback/domain/sleep_stop_policy.dart';
+
+import '../support/controller_harness.dart';
+import '../support/fake_remote_playback.dart';
+
+/// A port that also answers a default failure and counts `failureOf` calls.
+class _Port extends FakeRemotePlayback {
+  RemoteFailure? fallback;
+  int failureCalls = 0;
+
+  @override
+  Future<RemoteFailure?> failureOf(Uri uri) {
+    failureCalls++;
+    if (failureNever) return super.failureOf(uri);
+    return Future.value(failures[uri] ?? fallback);
+  }
+}
+
+RemoteFailure _failure(
+  RemoteFailureKind kind, {
+  DateTime? until,
+  Duration? pauseLength,
+  String? code,
+  RemoteFailureCause? cause,
+}) => RemoteFailure(
+  kind,
+  installId: 'inst-1',
+  sourceName: 'Zing',
+  until: until,
+  pauseLength: pauseLength,
+  code: code,
+  cause: cause,
+);
+
+Future<Harness> _make(_Port port, {int remote = 4, int locals = 0}) async {
+  final h = await Harness.create(
+    tracks: locals,
+    remoteTracks: remote,
+    remote: port,
+  );
+  addTearDown(h.close);
+  return h;
+}
+
+Future<void> _settle(Harness h) async {
+  await h.settle();
+  await h.settle();
+}
+
+void main() {
+  group('offline pause', () {
+    test('200 entries, every load fails: one load, one notice', () async {
+      final port = _Port()..fallback = _failure(RemoteFailureKind.offline);
+      final h = await _make(port, remote: 200);
+      h.engine.failEveryRemoteLoad = true;
+
+      await h.play();
+      await _settle(h);
+
+      expect(h.notices, hasLength(1));
+      expect(h.notices.single, isA<PausedOffline>());
+      expect(h.c.queueState.current, 0);
+      expect(h.c.intent, PlayIntent.paused);
+      expect(h.engine.remoteLoads, 1);
+      expect(h.engine.remoteNexts, 1);
+      expect(port.failureCalls, 1);
+      expect(h.engine.commands.last, 'stop');
+
+      // The same entry keeps draining: still no load, no notice.
+      await h.c.setRepeat(h.c.queueState.repeat);
+      await _settle(h);
+      expect(h.engine.remoteLoads, 1);
+      expect(h.notices, hasLength(1));
+
+      // The user moves on: the block ends, but the intent stays paused, so
+      // nothing opens.
+      await h.c.next();
+      await _settle(h);
+      expect(h.c.queueState.current, 1);
+      expect(h.engine.remoteLoads, 1);
+      expect(h.notices, hasLength(1));
+
+      // Play starts exactly one load; it fails the same way.
+      await h.c.play();
+      await _settle(h);
+      expect(h.engine.remoteLoads, 2);
+      expect(h.notices, hasLength(2));
+      expect(h.notices.last, isA<PausedOffline>());
+      expect(h.notices.whereType<TrackFailed>(), isEmpty);
+      expect(h.c.queueState.current, 1);
+      expect(h.c.intent, PlayIntent.paused);
+      await _settle(h);
+      expect(h.engine.remoteLoads, 2, reason: 'no load after the pause');
+
+      // Nothing was marked bad: the first entry is tried again, not skipped.
+      await h.c.previous();
+      await h.c.play();
+      await _settle(h);
+      expect(h.c.queueState.current, 0);
+      expect(h.engine.remoteLoads, 3);
+      expect(h.notices.whereType<TrackSkipped>(), isEmpty);
+    });
+  });
+
+  group('rate limit', () {
+    test('lifts only by the clock; busy and retry load once each', () async {
+      final port = _Port();
+      final h = await _make(port, remote: 3);
+      final start = h.now;
+      const length = Duration(minutes: 15);
+      port.failures[h.remoteUri(0)] = _failure(
+        RemoteFailureKind.rateLimited,
+        until: DateTime.fromMillisecondsSinceEpoch(
+          start + length.inMilliseconds,
+        ),
+        pauseLength: length,
+      );
+      h.engine.failEveryRemoteLoad = true;
+
+      await h.play();
+      await _settle(h);
+      final first = h.notices.single as PausedRateLimited;
+      expect(first.remaining, length);
+      expect(first.pauseLength, length);
+      expect(h.engine.remoteLoads, 1);
+
+      await _settle(h);
+      expect(h.engine.remoteLoads, 1);
+
+      // Play during the pause: the notice shows again, nothing loads.
+      h.now = start + 60000;
+      await h.c.play();
+      await _settle(h);
+      expect(h.engine.remoteLoads, 1);
+      expect(h.notices, hasLength(2));
+      expect(
+        (h.notices.last as PausedRateLimited).remaining,
+        length - const Duration(minutes: 1),
+      );
+
+      // The wall clock ends it: one load of the same entry.
+      h.now = start + length.inMilliseconds;
+      port.failures[h.remoteUri(0)] = _failure(RemoteFailureKind.busy);
+      await h.c.play();
+      await _settle(h);
+      expect(h.engine.remoteLoads, 2);
+      expect(h.notices.last, isA<PausedSourceBusy>());
+      expect(h.c.queueState.current, 0);
+
+      // The notice's retry is one new load.
+      (h.notices.last as PausedSourceBusy).retry();
+      await _settle(h);
+      expect(h.engine.remoteLoads, 3);
+      expect(h.notices.last, isA<PausedSourceBusy>());
+    });
+
+    test('a clock that jumps back does not stretch the pause', () async {
+      final port = _Port();
+      final h = await _make(port, remote: 2);
+      final start = h.now;
+      const length = Duration(minutes: 15);
+      port.failures[h.remoteUri(0)] = _failure(
+        RemoteFailureKind.rateLimited,
+        until: DateTime.fromMillisecondsSinceEpoch(
+          start + length.inMilliseconds,
+        ),
+        pauseLength: length,
+      );
+      h.engine.failEveryRemoteLoad = true;
+      await h.play();
+      await _settle(h);
+
+      h.now = start - const Duration(hours: 1).inMilliseconds;
+      await h.c.play();
+      await _settle(h);
+      final again = h.notices.last as PausedRateLimited;
+      expect(again.remaining, lessThanOrEqualTo(length));
+
+      // It still ends one pause length after the jump.
+      h.now += length.inMilliseconds;
+      h.engine.failEveryRemoteLoad = false;
+      await h.c.play();
+      await _settle(h);
+      expect(h.engine.remoteLoads, 2);
+    });
+
+    test('a rate limit without an end pauses for a minute', () async {
+      final port = _Port()..fallback = _failure(RemoteFailureKind.rateLimited);
+      final h = await _make(port, remote: 2);
+      final start = h.now;
+      h.engine.failEveryRemoteLoad = true;
+      await h.play();
+      await _settle(h);
+      expect(
+        (h.notices.single as PausedRateLimited).remaining,
+        const Duration(minutes: 1),
+      );
+      h.now = start + 61000;
+      await h.c.play();
+      await _settle(h);
+      expect(h.engine.remoteLoads, 2);
+    });
+  });
+
+  group('removal', () {
+    test(
+      'handed next removed with the plugin: re-resolve, grouped skip',
+      () async {
+        final port = _Port();
+        final h = await _make(port, remote: 2, locals: 2);
+        await h.play();
+        await _settle(h);
+        final first = h.engine.loads.single.token;
+        final handed = h.engine.nexts.last!.token;
+        h.engine.emit(EngineLoaded(first, const Duration(seconds: 200)));
+        await _settle(h);
+
+        // The plugin goes away after the next was handed over.
+        port.removed.add('inst-1');
+        port.failures[h.remoteUri(1)] = _failure(
+          RemoteFailureKind.sourceRemoved,
+        );
+        h.engine.emit(EngineAdvanced(handed));
+        h.engine.emit(EngineFailed(handed, 'open failed'));
+        await _settle(h);
+
+        expect(h.notices, hasLength(1));
+        final skipped = h.notices.single as TrackSkipped;
+        expect(skipped.title, 'Blinding Lights');
+        expect(skipped.reason, UnplayableReason.sourceRemoved);
+        expect(skipped.count, 1);
+        expect(h.engine.loads.last.path, '/music/t0.mp3');
+        expect(h.engine.loads.last.remote, isFalse);
+        expect(h.c.queueState.current, 2);
+      },
+    );
+
+    test(
+      'still a stream after the re-resolve: the track path decides',
+      () async {
+        final port = _Port();
+        final h = await _make(port, remote: 3);
+        port.failures[h.remoteUri(0)] = _failure(
+          RemoteFailureKind.sourceRemoved,
+        );
+        await h.play();
+        await _settle(h);
+        h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+        await _settle(h);
+        // Re-resolved once: the same entry loads again, no notice yet.
+        expect(h.engine.remoteLoads, 2);
+        expect(h.notices, isEmpty);
+
+        h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+        await _settle(h);
+        final failed = h.notices.single as TrackFailed;
+        expect(failed.title, 'Shape of You');
+        expect(failed.cause, RemoteFailureCause.other);
+        expect(h.c.queueState.current, 1);
+      },
+    );
+  });
+
+  group('track-level failures', () {
+    test('three in a row from one install pause that source as busy', () async {
+      final port = _Port()
+        ..fallback = _failure(
+          RemoteFailureKind.track,
+          code: '403',
+          cause: RemoteFailureCause.linkRefused,
+        );
+      final h = await _make(port, remote: 6);
+      h.engine.failEveryRemoteLoad = true;
+
+      await h.play();
+      await _settle(h);
+
+      final failed = h.notices.whereType<TrackFailed>().toList();
+      expect(failed, hasLength(2));
+      expect(failed.first.sourceName, 'Zing');
+      expect(failed.first.cause, RemoteFailureCause.linkRefused);
+      expect(failed.first.code, '403');
+      expect(h.notices.last, isA<PausedSourceBusy>());
+      expect(h.notices, hasLength(3));
+      expect(h.c.queueState.current, 2);
+      expect(h.c.intent, PlayIntent.paused);
+      final loads = h.engine.remoteLoads;
+
+      await _settle(h);
+      expect(h.engine.remoteLoads, loads, reason: 'no load after the pause');
+    });
+
+    test('a load that opens in between resets the count', () async {
+      final port = _Port()
+        ..fallback = _failure(RemoteFailureKind.track, code: '500');
+      final h = await _make(port, remote: 8);
+      await h.play();
+      await _settle(h);
+
+      Future<void> failLoaded() async {
+        h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+        await _settle(h);
+      }
+
+      await failLoaded(); // 1
+      await failLoaded(); // 2
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 90)));
+      await _settle(h);
+      await failLoaded(); // 1 again
+      await failLoaded(); // 2 again
+      expect(h.notices.whereType<PausedSourceBusy>(), isEmpty);
+      expect(h.notices.whereType<TrackFailed>(), hasLength(4));
+      expect(h.c.intent, PlayIntent.playing);
+    });
+
+    test(
+      'engine code options-not-applied with no record: track path',
+      () async {
+        final port = _Port();
+        final h = await _make(port, remote: 3);
+        await h.play();
+        await _settle(h);
+        h.engine.emit(
+          EngineFailed(
+            h.loadedToken,
+            'open failed',
+            code: 'options-not-applied',
+          ),
+        );
+        await _settle(h);
+        final failed = h.notices.single as TrackFailed;
+        expect(failed.code, 'options-not-applied');
+        expect(failed.cause, RemoteFailureCause.other);
+        expect(h.c.queueState.current, 1);
+        expect(h.engine.remoteLoads, 2);
+      },
+    );
+  });
+
+  group('source-level failures', () {
+    test('options-timeout pauses as busy', () async {
+      final port = _Port();
+      final h = await _make(port, remote: 3);
+      await h.play();
+      await _settle(h);
+      h.engine.emit(
+        EngineFailed(h.loadedToken, 'open failed', code: 'options-timeout'),
+      );
+      await _settle(h);
+      expect(h.notices.single, isA<PausedSourceBusy>());
+      expect(h.c.queueState.current, 0);
+      expect(h.engine.remoteLoads, 1);
+    });
+
+    test('auth required pauses on the first failure', () async {
+      final port = _Port()..fallback = _failure(RemoteFailureKind.authRequired);
+      final h = await _make(port, remote: 3);
+      h.engine.failEveryRemoteLoad = true;
+      await h.play();
+      await _settle(h);
+      final n = h.notices.single as PausedNeedsConfig;
+      expect(n.installId, 'inst-1');
+      expect(n.sourceName, 'Zing');
+      expect(h.c.queueState.current, 0);
+      expect(h.engine.remoteLoads, 1);
+    });
+
+    test('failureOf that never answers is cut by the timer', () async {
+      final port = _Port()..failureNever = true;
+      final h = await _make(port, remote: 3);
+      await h.play();
+      await _settle(h);
+      h.engine.emit(
+        EngineFailed(h.loadedToken, 'open failed', code: 'options-timeout'),
+      );
+      // The chain waits on the port: do not settle until the timer fires.
+      await pumpEventQueue();
+      expect(h.notices, isEmpty, reason: 'still waiting for the port');
+      expect(h.failureTicker.active, 1);
+
+      h.failureTicker.fire();
+      await _settle(h);
+      final busy = h.notices.single as PausedSourceBusy;
+      expect(busy.sourceName, 'Zing', reason: 'the entry carries its name');
+      expect(h.engine.remoteLoads, 1);
+      expect(h.failureTicker.active, 0);
+    });
+
+    test('failed and advanced in one update: the advance is dropped', () async {
+      for (final nextFails in [false, true]) {
+        for (final remoteNext in [false, true]) {
+          final port = _Port();
+          final h = await _make(
+            port,
+            remote: remoteNext ? 2 : 1,
+            locals: remoteNext ? 0 : 1,
+          );
+          port.failures[h.remoteUri(0)] = _failure(RemoteFailureKind.offline);
+          final ends = <TrackEnd>[];
+          h.c.trackEnds.listen(ends.add);
+          await h.play();
+          await _settle(h);
+          final cur = h.engine.loads.single.token;
+          final next = h.engine.nexts.last!.token;
+          final stopsBefore = h.engine.commands
+              .where((c) => c == 'stop')
+              .length;
+
+          h.engine.emitFailedThenAdvanced(cur, next, nextFails: nextFails);
+          await _settle(h);
+
+          final label = 'nextFails=$nextFails remoteNext=$remoteNext';
+          expect(h.c.queueState.current, 0, reason: label);
+          expect(h.notices, hasLength(1), reason: label);
+          expect(h.notices.single, isA<PausedOffline>(), reason: label);
+          expect(ends, isEmpty, reason: label);
+          expect(
+            h.engine.commands.where((c) => c == 'stop').length,
+            stopsBefore + 1,
+            reason: label,
+          );
+          expect(h.c.intent, PlayIntent.paused, reason: label);
+        }
+      }
+    });
+  });
+
+  group('block rule', () {
+    test('automatic arrival at a blocked entry: one notice, no load', () async {
+      final port = _Port();
+      final h = await _make(port, remote: 1, locals: 1);
+      final remote = h.tracks[0];
+      final local = h.tracks[1];
+      port.failures[h.remoteUri(0)] = _failure(
+        RemoteFailureKind.rateLimited,
+        until: DateTime.fromMillisecondsSinceEpoch(h.now + 900000),
+        pauseLength: const Duration(minutes: 15),
+      );
+      h.engine.failEveryRemoteLoad = true;
+      await h.c.playTracks([remote], context: ctx);
+      await _settle(h);
+      expect(h.notices.single, isA<PausedRateLimited>());
+      h.engine.failEveryRemoteLoad = false;
+
+      // [local, remote]: the remote next of a paused install is not handed.
+      await h.c.playTracks([local, remote], context: ctx);
+      await _settle(h);
+      expect(h.engine.loads.last.remote, isFalse);
+      expect(h.engine.nexts.last, isNull);
+      expect(h.notices, hasLength(1));
+
+      final loaded = h.loadedToken;
+      h.engine.emit(EngineLoaded(loaded, const Duration(seconds: 100)));
+      h.engine.emit(EngineEnded(loaded));
+      await _settle(h);
+
+      expect(h.c.queueState.current, 1);
+      expect(h.c.intent, PlayIntent.paused);
+      expect(h.notices, hasLength(2));
+      expect(h.notices.last, isA<PausedRateLimited>());
+      expect(h.engine.remoteLoads, 1);
+
+      // A drain on the same entry says nothing.
+      await h.c.pause();
+      await _settle(h);
+      expect(h.notices, hasLength(2));
+      expect(h.engine.remoteLoads, 1);
+    });
+  });
+
+  group('removal in a mixed queue', () {
+    test('R0 ends, R1 is gone: grouped skip, then the local entry', () async {
+      final port = _Port();
+      final h = await _make(port, remote: 2, locals: 2);
+      await h.play();
+      await _settle(h);
+      final first = h.engine.loads.single.token;
+      h.engine.emit(EngineLoaded(first, const Duration(seconds: 200)));
+      await _settle(h);
+
+      // The plugin goes away while R0 plays; its next was never appended.
+      port.removed.add('inst-1');
+      h.engine.emit(EngineEnded(first));
+      await _settle(h);
+
+      final skipped = h.notices.single as TrackSkipped;
+      expect(skipped.title, 'Blinding Lights');
+      expect(skipped.reason, UnplayableReason.sourceRemoved);
+      expect(skipped.count, 1);
+      expect(h.engine.remoteLoads, 1);
+      expect(h.engine.loads.last.path, '/music/t0.mp3');
+      expect(h.notices.whereType<TrackFailed>(), isEmpty);
+    });
+
+    test('failed and handed next both gone: one skip for both', () async {
+      final port = _Port();
+      final h = await _make(port, remote: 2, locals: 1);
+      await h.play();
+      await _settle(h);
+      final cur = h.engine.loads.single.token;
+      final next = h.engine.nexts.last!.token;
+      port.removed.add('inst-1');
+      port.fallback = _failure(RemoteFailureKind.sourceRemoved);
+
+      h.engine.emitFailedThenAdvanced(cur, next, nextFails: true);
+      await _settle(h);
+
+      final skipped = h.notices.single as TrackSkipped;
+      expect(skipped.title, 'Shape of You');
+      expect(skipped.count, 2);
+      expect(h.notices.whereType<TrackFailed>(), isEmpty);
+      expect(h.engine.loads.last.path, '/music/t0.mp3');
+    });
+  });
+
+  group('short remote queues', () {
+    test('every track failing stops after one notice each', () async {
+      final port = _Port()
+        ..fallback = _failure(RemoteFailureKind.track, code: '500');
+      final h = await _make(port, remote: 2);
+      h.engine.failEveryRemoteLoad = true;
+      await h.play();
+      await _settle(h);
+
+      expect(h.notices, hasLength(2));
+      expect(h.notices.every((n) => n is TrackFailed), isTrue);
+      expect(h.c.intent, PlayIntent.stopped);
+      expect(h.engine.remoteLoads, 1);
+    });
+  });
+
+  group('rate limit edges', () {
+    test('an end in the past is a pause that is already over', () async {
+      final port = _Port();
+      final h = await _make(port, remote: 2);
+      port.failures[h.remoteUri(0)] = _failure(
+        RemoteFailureKind.rateLimited,
+        until: DateTime.fromMillisecondsSinceEpoch(h.now - 5000),
+      );
+      h.engine.failEveryRemoteLoad = true;
+      await h.play();
+      await _settle(h);
+      final n = h.notices.single as PausedRateLimited;
+      expect(n.remaining, Duration.zero);
+      expect(n.pauseLength, Duration.zero);
+      expect(h.c.intent, PlayIntent.paused);
+
+      h.engine.failEveryRemoteLoad = false;
+      await h.c.play();
+      await _settle(h);
+      expect(h.engine.remoteLoads, 2, reason: 'not blocked any more');
+    });
+
+    test('the end never exceeds the announced pause length', () async {
+      final port = _Port();
+      final h = await _make(port, remote: 2);
+      port.failures[h.remoteUri(0)] = _failure(
+        RemoteFailureKind.rateLimited,
+        until: DateTime.fromMillisecondsSinceEpoch(h.now + 3600000),
+        pauseLength: const Duration(minutes: 5),
+      );
+      h.engine.failEveryRemoteLoad = true;
+      await h.play();
+      await _settle(h);
+      expect(
+        (h.notices.single as PausedRateLimited).remaining,
+        const Duration(minutes: 5),
+      );
+    });
+  });
+
+  group('lifting', () {
+    for (final kind in [
+      RemoteFailureKind.busy,
+      RemoteFailureKind.needsConfig,
+    ]) {
+      group(kind.name, () {
+        Future<Harness> paused() async {
+          final port = _Port()..fallback = _failure(kind);
+          final h = await _make(port, remote: 4);
+          h.engine.failEveryRemoteLoad = true;
+          await h.c.playTracks(h.tracks, startIndex: 1, context: ctx);
+          await _settle(h);
+          expect(h.notices, hasLength(1));
+          return h;
+        }
+
+        test('next moves on without a new notice', () async {
+          final h = await paused();
+          await h.c.next();
+          await _settle(h);
+          expect(h.c.queueState.current, 2);
+          expect(h.notices, hasLength(1));
+          expect(h.engine.remoteLoads, 1);
+        });
+
+        test('previous moves on without a new notice', () async {
+          final h = await paused();
+          await h.c.previous();
+          await _settle(h);
+          expect(h.c.queueState.current, 0);
+          expect(h.notices, hasLength(1));
+          expect(h.engine.remoteLoads, 1);
+        });
+
+        test('playEntry opens that entry once', () async {
+          final h = await paused();
+          await h.c.playEntry(h.c.queueState.items[3].entryId);
+          await _settle(h);
+          expect(h.engine.remoteLoads, 2);
+          expect(h.engine.loads.last.token.entryId, 4);
+        });
+
+        test('a new queue opens its first entry once', () async {
+          final h = await paused();
+          await h.c.playTracks(h.tracks, context: ctx);
+          await _settle(h);
+          expect(h.engine.remoteLoads, 2);
+        });
+      });
+    }
+  });
+
+  group('focus denied', () {
+    test('a remote current is not opened', () async {
+      final port = _Port();
+      final h = await _make(port, remote: 2);
+      h.focus.grant = false;
+      await h.play();
+      await _settle(h);
+      expect(h.notices.single, isA<FocusDenied>());
+      expect(h.engine.remoteLoads, 0);
+      expect(h.c.intent, PlayIntent.paused);
+
+      h.focus.grant = true;
+      await h.c.play();
+      await _settle(h);
+      expect(h.engine.remoteLoads, 1);
+    });
+
+    test('a remote next is not handed over', () async {
+      final port = _Port();
+      final h = await _make(port, remote: 1, locals: 1);
+      await h.c.playTracks([h.tracks[1], h.tracks[0]], context: ctx);
+      await _settle(h);
+      expect(h.engine.remoteNexts, 1);
+      await h.c.pause();
+      await _settle(h);
+      expect(h.engine.nexts.last, isNull);
+
+      h.focus.grant = false;
+      await h.c.play();
+      await _settle(h);
+      expect(h.engine.remoteNexts, 1, reason: 'no hand-over without focus');
+      expect(h.engine.nexts.last, isNull);
+      expect(h.notices.last, isA<FocusDenied>());
+    });
+  });
+
+  test('retry after dispose does nothing and throws nothing', () async {
+    final port = _Port()..fallback = _failure(RemoteFailureKind.busy);
+    final h = await _make(port, remote: 2);
+    h.engine.failEveryRemoteLoad = true;
+    await h.play();
+    await _settle(h);
+    final retry = (h.notices.single as PausedSourceBusy).retry;
+    await h.c.dispose();
+
+    final errors = <Object>[];
+    await runZonedGuarded(() async {
+      retry();
+      await pumpEventQueue();
+    }, (e, _) => errors.add(e));
+    expect(errors, isEmpty);
+    expect(h.engine.remoteLoads, 1);
+  });
+}

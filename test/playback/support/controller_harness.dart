@@ -12,6 +12,7 @@ import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/playback_focus.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
+import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/playback/data/play_log_writer.dart';
 import 'package:kanaru/src/playback/state/listen_recorder.dart';
 import 'package:kanaru/src/playback/state/player_controller.dart';
@@ -19,6 +20,17 @@ import 'package:kanaru/src/playback/state/player_controller.dart';
 import '../../database/support/test_db.dart';
 import '../../support/memory_settings_store.dart';
 import 'fake_audio_engine.dart';
+import 'fake_remote_playback.dart';
+
+/// English sample titles of the remote rows.
+const remoteTitles = [
+  'Shape of You',
+  'Blinding Lights',
+  'Levitating',
+  'Bad Guy',
+  'Uptown Funk',
+  'Someone Like You',
+];
 
 class FakeFocus implements PlaybackFocus {
   bool grant = true;
@@ -58,6 +70,9 @@ class Harness {
   /// The sleep fade's tick factory; a test fires the ticks by hand.
   final ticker = ManualTicker();
 
+  /// The one-shot timers bounding `failureOf`; a test fires them by hand.
+  final failureTicker = ManualTicker();
+
   /// The recorder's monotonic clock; tests advance it with the ticks.
   Duration mono = Duration.zero;
 
@@ -69,14 +84,46 @@ class Harness {
     /// Runs after the tracks exist and before the controller is made: put a
     /// saved session in the database and settings here.
     Future<void> Function(Harness h)? prepare,
+
+    /// The port for plugin rows; null = the default (remote rows cannot play).
+    RemotePlayback? remote,
+
+    /// Plugin rows `r0..` of install [installId], in front of the [tracks]
+    /// local ones in `h.tracks` (so `[R0, R1, L2, L3]` is two and two).
+    int remoteTracks = 0,
+    String installId = 'inst-1',
+    int remoteDurationMs = 200000,
   }) async {
     final db = openTestDb();
+    final ids = <TrackId>[];
+    if (remoteTracks > 0) {
+      final plugin = await addSource(
+        db,
+        kind: SourceKind.plugin,
+        name: 'Source',
+        root: installId,
+      );
+      for (var i = 0; i < remoteTracks; i++) {
+        final id = await addTrack(
+          db,
+          plugin,
+          locator: 'r$i',
+          title: remoteTitles[i % remoteTitles.length],
+          status: TrackStatus.remote,
+        );
+        await db.customStatement(
+          'UPDATE tracks SET duration_ms = $remoteDurationMs WHERE id = $id',
+        );
+        ids.add(TrackId(id));
+      }
+    }
     final src = await addSource(db, root: '/music');
     await addMount(db, src, root: '/music');
-    final ids = [
-      for (var i = 0; i < tracks; i++)
+    for (var i = 0; i < tracks; i++) {
+      ids.add(
         TrackId(await addTrack(db, src, locator: 't$i.mp3', title: 'T$i')),
-    ];
+      );
+    }
     final h = Harness._(
       db,
       FakeAudioEngine(),
@@ -86,6 +133,7 @@ class Harness {
     );
     h._wrapResolver = wrapResolver;
     h._focusTimeout = focusTimeout;
+    h._remote = remote;
     await prepare?.call(h);
     h._makeController();
     return h;
@@ -93,13 +141,15 @@ class Harness {
 
   PlayableResolver Function(PlayableResolver real)? _wrapResolver;
   Duration _focusTimeout = const Duration(seconds: 2);
+  RemotePlayback? _remote;
 
   void _makeController() {
+    final real = _remote == null
+        ? LocalPlayableResolver(db)
+        : LocalPlayableResolver(db, remote: _remote!);
     c = PlayerController(
       repo: QueueRepository(db),
-      resolver: _wrapResolver == null
-          ? LocalPlayableResolver(db)
-          : _wrapResolver!(LocalPlayableResolver(db)),
+      resolver: _wrapResolver == null ? real : _wrapResolver!(real),
       settings: settings,
       engineFactory: () {
         engineCreations++;
@@ -117,6 +167,8 @@ class Harness {
       periodic: ticker.call,
       random: Random(7),
       focusTimeout: _focusTimeout,
+      remote: _remote ?? const NoRemotePlayback(),
+      oneShot: failureTicker.call,
     );
     c.notices.listen(notices.add);
   }
@@ -163,6 +215,10 @@ class Harness {
   ];
 
   EngineToken get loadedToken => engine.loads.last.token;
+
+  /// Stream URI of plugin row [i] (`r$i`).
+  Uri remoteUri(int i, {String installId = 'inst-1'}) =>
+      fakeRemoteUri(installId, 'r$i');
 }
 
 /// Counts `resolve` calls.

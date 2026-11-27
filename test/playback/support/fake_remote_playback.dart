@@ -51,6 +51,7 @@ class FakeRemotePlayback implements RemotePlayback {
         fakeRemoteUri(ref.installId, ref.locator),
         ref.durationMs,
         installId: ref.installId,
+        sourceName: 'Zing',
       ),
     );
   }
