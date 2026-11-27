@@ -6,5 +6,5 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 const IconData onlineFillQueryIcon = KIcons.fillQuery;
 const IconData onlineOfflineIcon = KIcons.offlineNetwork;
 const IconData onlineServerDownIcon = KIcons.serverUnreachable;
-const IconData onlineRateLimitedIcon = KIcons.sleepTimer;
+const IconData onlineRateLimitedIcon = KIcons.rateLimited;
 const IconData onlineErrorIcon = KIcons.offline;

@@ -251,4 +251,7 @@ abstract final class KIcons {
 
   /// The source's server cannot be reached (online search failure state).
   static const IconData serverUnreachable = FluentIcons.cloud_off_24_regular;
+
+  /// Rate limit / pause of a source.
+  static const IconData rateLimited = FluentIcons.timer_24_regular;
 }
