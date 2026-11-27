@@ -9286,4 +9286,35 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineClearAllBody => 'Lịch sử tìm kiếm trên máy này sẽ bị xoá.';
+
+  @override
+  String onlineResultsTitle(String query) {
+    return 'Kết quả cho “$query”';
+  }
+
+  @override
+  String get onlineTopResultTitle => 'Kết quả hàng đầu';
+
+  @override
+  String get onlineKindSong => 'Bài hát';
+
+  @override
+  String get onlineKindAlbum => 'Album';
+
+  @override
+  String get onlineKindPlaylist => 'Playlist';
+
+  @override
+  String get onlineKindArtist => 'Nghệ sĩ';
+
+  @override
+  String onlineKindLine(String kind, String artist) {
+    return '$kind · $artist';
+  }
+
+  @override
+  String get onlinePlay => 'Phát';
+
+  @override
+  String get onlineLoadingMore => 'Đang tải thêm…';
 }

@@ -116,5 +116,31 @@
   "onlineEnterToSearch": "Press Enter to search",
   "onlineClearAll": "Clear all",
   "onlineClearAllTitle": "Clear all recent searches?",
-  "onlineClearAllBody": "The search history on this device will be deleted."
+  "onlineClearAllBody": "The search history on this device will be deleted.",
+  "onlineResultsTitle": "Results for “{query}”",
+  "@onlineResultsTitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineTopResultTitle": "Top result",
+  "onlineKindSong": "Song",
+  "onlineKindAlbum": "Album",
+  "onlineKindPlaylist": "Playlist",
+  "onlineKindArtist": "Artist",
+  "onlineKindLine": "{kind} · {artist}",
+  "@onlineKindLine": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "onlinePlay": "Play",
+  "onlineLoadingMore": "Loading more…"
 }

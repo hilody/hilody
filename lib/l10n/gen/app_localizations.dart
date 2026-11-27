@@ -14714,6 +14714,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The search history on this device will be deleted.'**
   String get onlineClearAllBody;
+
+  /// No description provided for @onlineResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Results for “{query}”'**
+  String onlineResultsTitle(String query);
+
+  /// No description provided for @onlineTopResultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Top result'**
+  String get onlineTopResultTitle;
+
+  /// No description provided for @onlineKindSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Song'**
+  String get onlineKindSong;
+
+  /// No description provided for @onlineKindAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Album'**
+  String get onlineKindAlbum;
+
+  /// No description provided for @onlineKindPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get onlineKindPlaylist;
+
+  /// No description provided for @onlineKindArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist'**
+  String get onlineKindArtist;
+
+  /// No description provided for @onlineKindLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind} · {artist}'**
+  String onlineKindLine(String kind, String artist);
+
+  /// No description provided for @onlinePlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get onlinePlay;
+
+  /// No description provided for @onlineLoadingMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading more…'**
+  String get onlineLoadingMore;
 }
 
 class _AppLocalizationsDelegate

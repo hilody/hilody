@@ -10003,4 +10003,35 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onlineClearAllBody =>
       'The search history on this device will be deleted.';
+
+  @override
+  String onlineResultsTitle(String query) {
+    return 'Results for “$query”';
+  }
+
+  @override
+  String get onlineTopResultTitle => 'Top result';
+
+  @override
+  String get onlineKindSong => 'Song';
+
+  @override
+  String get onlineKindAlbum => 'Album';
+
+  @override
+  String get onlineKindPlaylist => 'Playlist';
+
+  @override
+  String get onlineKindArtist => 'Artist';
+
+  @override
+  String onlineKindLine(String kind, String artist) {
+    return '$kind · $artist';
+  }
+
+  @override
+  String get onlinePlay => 'Play';
+
+  @override
+  String get onlineLoadingMore => 'Loading more…';
 }

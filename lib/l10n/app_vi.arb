@@ -7911,5 +7911,31 @@
   "onlineEnterToSearch": "Enter để tìm",
   "onlineClearAll": "Xoá tất cả",
   "onlineClearAllTitle": "Xoá mọi tìm kiếm gần đây?",
-  "onlineClearAllBody": "Lịch sử tìm kiếm trên máy này sẽ bị xoá."
+  "onlineClearAllBody": "Lịch sử tìm kiếm trên máy này sẽ bị xoá.",
+  "onlineResultsTitle": "Kết quả cho “{query}”",
+  "@onlineResultsTitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineTopResultTitle": "Kết quả hàng đầu",
+  "onlineKindSong": "Bài hát",
+  "onlineKindAlbum": "Album",
+  "onlineKindPlaylist": "Playlist",
+  "onlineKindArtist": "Nghệ sĩ",
+  "onlineKindLine": "{kind} · {artist}",
+  "@onlineKindLine": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "onlinePlay": "Phát",
+  "onlineLoadingMore": "Đang tải thêm…"
 }

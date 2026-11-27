@@ -35,7 +35,7 @@ void main() {
       tester,
       location: OnlineLocations.results(sourceId, 'Blinding Lights'),
     );
-    expect(find.text('Blinding Lights'), findsOneWidget);
+    expect(find.text('Kết quả cho “Blinding Lights”'), findsOneWidget);
     expect(find.byType(EditableText), findsNothing);
   });
 

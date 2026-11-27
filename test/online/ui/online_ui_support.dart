@@ -10,6 +10,8 @@ import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/library/state/search_history/search_history_provider.dart';
 import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
+import 'package:kanaru/src/online/state/search/online_search_controller.dart';
+import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/state/search/suggest_controller.dart';
 import 'package:kanaru/src/online/ui/search/online_search_routes.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
@@ -18,6 +20,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../screens/plugins/support/page_fixtures.dart';
+import 'fake_search.dart';
 import '../../support/memory_settings_store.dart';
 
 const sourceId = 'id-demo';
@@ -86,6 +89,8 @@ Future<OnlineHarness> pumpOnline(
   List<String> suggestions = const [],
   AsyncValue<PluginRow?>? plugin,
   Widget? Function(BuildContext)? rootBody,
+  List<Override> overrides = const [],
+  FakeSearch? search,
 }) async {
   tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
@@ -101,6 +106,11 @@ Future<OnlineHarness> pumpOnline(
       suggestControllerProvider(sourceId).overrideWith(() => suggest),
       onlineCapabilitiesProvider(sourceId)
           .overrideWith((ref) => ref.watch(testCapabilities)),
+      // Any results page gets a loading search unless a test supplies one.
+      onlineSearchProvider.overrideWith2(
+        (key) => search ?? FakeSearch(const SearchLoading(), key),
+      ),
+      ...overrides,
     ],
   );
   addTearDown(container.dispose);
