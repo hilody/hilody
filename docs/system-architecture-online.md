@@ -52,7 +52,8 @@ Readers (`data/contract/`): `readSearchOutput`, `readStreamOutput`, `readAutocom
 | `RunOk` | data; sticky: rate limit seen = `rateLimited`, else by the first failed fetch (network, rateLimited, invalidResponse = `invalidOutput`, blockedHost; consent / abandoned / invalid request = `server`). Counts only when the answer is empty. |
 | script error with a 429 seen inside the run (any kind) | `rateLimited` (the fetch's retry-after, else the script's) |
 | script error `rateLimited` / `quota` | `rateLimited` (retry-after) |
-| script error `network` / `unavailable` / `unsupported` | `network` / `gone` / `unsupported` |
+| script error `network` | by the failed fetch: `network` (DNS, connect, socket), `blockedHost`; else `server` (a plugin-reported 5xx is the source's) |
+| script error `unavailable` / `unsupported` | `gone` / `unsupported` |
 | script error `auth` | `stream`: `authRequired`; `search` / autocomplete: `authFailed`; both source level |
 | script error `server` | by the failed fetch: network, `blockedHost`; else `server` |
 | script error `invalidResponse` | by the failed fetch: network, `blockedHost`; else `invalidOutput` |

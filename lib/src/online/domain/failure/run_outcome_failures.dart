@@ -121,7 +121,18 @@ OnlineRunFailed _scriptError(
       OnlineFailureKind.rateLimited,
       retryAfter: retryAfter,
     ),
-    RunErrorKind.network => _fail(OnlineFailureKind.network),
+    // Only a failed socket (DNS, connect) is the device's connection; a
+    // plugin that says NETWORK after a 5xx reply is the source's problem.
+    RunErrorKind.network => switch (fetchFailure?.kind) {
+      FetchFailureKind.network => _fail(OnlineFailureKind.network),
+      FetchFailureKind.blockedHost => _fail(OnlineFailureKind.blockedHost),
+      FetchFailureKind.rateLimited ||
+      FetchFailureKind.notConsented ||
+      FetchFailureKind.abandoned ||
+      FetchFailureKind.invalidRequest ||
+      FetchFailureKind.invalidResponse ||
+      null => _fail(OnlineFailureKind.server),
+    },
     RunErrorKind.unavailable => _fail(OnlineFailureKind.gone),
     RunErrorKind.unsupported => _fail(OnlineFailureKind.unsupported),
     // Wrong credentials on any script are the source's problem. A stream's
