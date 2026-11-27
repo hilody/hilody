@@ -1,0 +1,483 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/playback/data/media_kit_engine.dart';
+import 'package:kanaru/src/playback/data/mpv_options.dart';
+import 'package:kanaru/src/playback/data/remote_load_hook.dart';
+import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
+import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:kanaru/src/playback/domain/playable.dart';
+import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:logging/logging.dart';
+
+import '../support/manual_open_clock.dart';
+
+/// A small scripted mpv: loadfile / append / stop / remove, properties set
+/// by the engine are readable back (a list option without its brackets).
+class _Mpv implements MpvConsole {
+  final commands = <List<String>>[];
+  final props = <String, String>{'keep-open': 'yes'};
+  final ids = <int>[];
+  int playingPos = -1;
+  bool idle = true;
+  bool eofReached = false;
+  bool breakPins = false;
+  double? duration = 180.0;
+
+  /// While set, every mpv call waits for it (a blocked command chain).
+  Completer<void>? gate;
+  int _nextId = 10;
+
+  List<List<String>> get loads =>
+      commands.where((c) => c.first == 'loadfile').toList();
+
+  @override
+  Future<void> command(List<String> args) async {
+    await gate?.future;
+    commands.add(args);
+    switch (args) {
+      case ['loadfile', _, 'replace']:
+        ids
+          ..clear()
+          ..add(_nextId++);
+        playingPos = 0;
+        idle = false;
+        eofReached = false;
+      case ['loadfile', _, 'append']:
+        ids.add(_nextId++);
+      case ['playlist-remove', final i]:
+        final idx = int.parse(i);
+        ids.removeAt(idx);
+        if (idx < playingPos) playingPos--;
+      case ['stop']:
+        ids.clear();
+        playingPos = -1;
+        idle = true;
+    }
+  }
+
+  @override
+  Future<String> get(String name) async {
+    await gate?.future;
+    switch (name) {
+      case 'playlist-playing-pos':
+        return '$playingPos';
+      case 'playlist-count':
+        return '${ids.length}';
+      case 'idle-active':
+        return idle ? 'yes' : 'no';
+      case 'eof-reached':
+        return eofReached ? 'yes' : 'no';
+      case 'duration':
+        final d = duration;
+        if (d == null) throw StateError('duration unavailable');
+        return '$d';
+      case 'file-local-options/demuxer-lavf-o':
+        if (breakPins) return 'protocol_whitelist=file';
+        return (props[name] ?? '').replaceAll('[', '').replaceAll(']', '');
+    }
+    final m = RegExp(r'^playlist/(\d+)/id$').firstMatch(name);
+    if (m != null) {
+      final i = int.parse(m.group(1)!);
+      if (i < 0 || i >= ids.length) throw StateError('out of range: $i');
+      return '${ids[i]}';
+    }
+    final v = props[name];
+    if (v == null) throw StateError('unavailable: $name');
+    return v;
+  }
+
+  @override
+  Future<void> set(String name, String value) async {
+    await gate?.future;
+    props[name] = value;
+  }
+}
+
+/// A port whose answers the test releases; abandon signals are recorded.
+class _Port implements RemotePlayback {
+  final answers = <Uri, Completer<RemoteOpenOptions?>>{};
+  final abandoned = <Uri, bool>{};
+  final calls = <Uri>[];
+
+  void answer(
+    String url, [
+    RemoteOpenOptions? o = const RemoteOpenOptions('mp3'),
+  ]) => answers[Uri.parse(url)]!.complete(o);
+
+  @override
+  Future<RemoteOpenOptions?> openOptionsFor(
+    Uri uri, {
+    required Future<void> abandoned,
+  }) {
+    calls.add(uri);
+    this.abandoned[uri] = false;
+    unawaited(abandoned.then((_) => this.abandoned[uri] = true));
+    return (answers[uri] = Completer<RemoteOpenOptions?>()).future;
+  }
+
+  @override
+  Future<Playable> urlFor(RemoteTrackRef ref) async =>
+      const Unplayable(UnplayableReason.remote);
+
+  @override
+  Future<RemoteFailure?> failureOf(Uri uri) async => null;
+
+  @override
+  void prepare(Uri uri) {}
+}
+
+EngineToken _tok(int id, [int handoff = 1]) =>
+    EngineToken(entryId: id, generation: 1, handoff: handoff);
+
+EngineMedia _local(int id, String name, {int handoff = 1}) =>
+    EngineMedia(_tok(id, handoff), '/music/$name');
+
+EngineMedia _remote(int id, String url, {int handoff = 1}) =>
+    EngineMedia.remote(_tok(id, handoff), url);
+
+const _a = 'http://127.0.0.1:4000/tok/a.mp3';
+const _b = 'http://127.0.0.1:4000/tok/b.mp3';
+
+/// Lets queued microtasks and zero-delay work run; no real time passes.
+Future<void> _settle() => pumpEventQueue(times: 60);
+
+const _grace = Duration(milliseconds: 300);
+const _wait = Duration(seconds: 46);
+
+void main() {
+  late _Mpv mpv;
+  late _Port port;
+  late MediaKitEngine engine;
+  late ManualOpenClock clock;
+  late List<EngineEvent> events;
+
+  /// The grace of a current open passes and the port is called.
+  Future<void> passGrace() async {
+    await _settle();
+    clock.advance(_grace);
+    await _settle();
+  }
+
+  setUp(() {
+    mpv = _Mpv();
+    port = _Port();
+    clock = ManualOpenClock();
+    engine = MediaKitEngine(
+      mpv: mpv,
+      remote: port,
+      coordinator: RemoteOpenCoordinator(
+        port.openOptionsFor,
+        grace: _grace,
+        wait: _wait,
+        clock: clock,
+      ),
+      disposeBound: const Duration(milliseconds: 50),
+    );
+    events = [];
+    engine.events.listen(events.add);
+  });
+
+  tearDown(() => engine.dispose());
+
+  test(
+    'commands never queue behind a waiting open; then the raw loadfile',
+    () async {
+      await engine.load(
+        _remote(1, _a),
+        play: true,
+        start: const Duration(seconds: 12),
+      );
+      await passGrace();
+      expect(port.calls, [Uri.parse(_a)]);
+      expect(mpv.loads, isEmpty, reason: 'no loadfile before the options');
+
+      // The port has not answered: none of these waits for it.
+      await engine.pause();
+      await engine.seek(const Duration(seconds: 30));
+      await engine.setVolume(50);
+      await engine.play();
+      expect(
+        events.whereType<EngineSeeked>().single.position,
+        const Duration(seconds: 30),
+      );
+      expect(mpv.loads, isEmpty);
+
+      port.answer(_a);
+      await _settle();
+      expect(mpv.loads, [
+        ['loadfile', _a, 'replace'],
+      ]);
+      expect(mpv.commands.where((c) => c.first == 'seek'), isEmpty);
+      expect(mpv.props['pause'], 'no', reason: 'play() during the wait');
+
+      mpv.props['path'] = _a;
+      expect(await engine.runLoadHookForTest(), HookOutcome.pinned);
+      expect(mpv.props['file-local-options/demuxer-lavf-format'], 'mp3');
+      expect(mpv.props['file-local-options/start'], '30.000');
+      await pumpEventQueue();
+      expect(events.whereType<EngineLoaded>(), hasLength(1));
+    },
+  );
+
+  test('null options: EngineFailed without a code, no loadfile', () async {
+    await engine.load(_remote(1, _a), play: true);
+    await passGrace();
+    port.answer(_a, null);
+    await _settle();
+    final f = events.whereType<EngineFailed>().single;
+    expect(f.token, _tok(1));
+    expect(f.code, isNull);
+    expect(mpv.loads, isEmpty);
+  });
+
+  test('an open that waits too long fails with options-timeout', () async {
+    await engine.load(_remote(1, _a), play: true);
+    await passGrace();
+    clock.advance(_wait);
+    await _settle();
+    expect(clock.pendingTimers, 0);
+    final f = events.whereType<EngineFailed>().single;
+    expect(f.code, codeOptionsTimeout);
+    expect(port.abandoned[Uri.parse(_a)], isTrue);
+    expect(mpv.loads, isEmpty);
+  });
+
+  test(
+    'a refused entry reaches the failure through _poll with its code',
+    () async {
+      mpv.duration = null; // it never opens
+      await engine.load(_remote(1, _a), play: true);
+      await passGrace();
+      port.answer(_a);
+      await _settle();
+      mpv
+        ..props['path'] = _a
+        ..breakPins = true;
+      expect(await engine.runLoadHookForTest(), HookOutcome.refused);
+      expect(mpv.props['stream-open-filename'], refusedStreamUrl);
+      expect(mpv.commands.where((c) => c.first == 'playlist-clear'), isEmpty);
+
+      // mpv could not open it and went idle.
+      events.clear();
+      mpv
+        ..idle = true
+        ..playingPos = -1
+        ..ids.clear();
+      await engine.poll();
+      await pumpEventQueue();
+      final f = events.whereType<EngineFailed>().single;
+      expect(f.token, _tok(1));
+      expect(f.code, codeOptionsNotApplied);
+    },
+  );
+
+  test('a local failure carries no code', () async {
+    mpv.duration = null;
+    await engine.load(_local(1, 'a.flac'), play: true);
+    mpv
+      ..idle = true
+      ..playingPos = -1
+      ..ids.clear();
+    await engine.poll();
+    await pumpEventQueue();
+    final f = events.whereType<EngineFailed>().single;
+    expect(f.code, isNull);
+  });
+
+  test('a remote next is appended only after its options arrive', () async {
+    await engine.load(
+      _local(1, 'a.flac'),
+      next: _remote(2, _b, handoff: 2),
+      play: true,
+    );
+    await _settle();
+    expect(port.calls, [Uri.parse(_b)], reason: 'resolved at hand-over');
+    expect(mpv.loads.where((c) => c[2] == 'append'), isEmpty);
+    expect(mpv.ids, [10]);
+
+    port.answer(_b);
+    await _settle();
+    expect(mpv.loads.where((c) => c[2] == 'append').single[1], _b);
+    expect(mpv.ids, [10, 11]);
+
+    // mpv opens it: the slot gives its pins.
+    mpv.props['path'] = _b;
+    expect(await engine.runLoadHookForTest(), HookOutcome.pinned);
+  });
+
+  test('a replaced next is never appended and is abandoned', () async {
+    await engine.load(
+      _local(1, 'a.flac'),
+      next: _remote(2, _b, handoff: 2),
+      play: true,
+    );
+    await _settle();
+    await engine.setNext(_local(3, 'c.flac', handoff: 3));
+    await _settle();
+    expect(port.abandoned[Uri.parse(_b)], isTrue);
+    port.answer(_b);
+    await _settle();
+    expect(mpv.loads.where((c) => c[1] == _b), isEmpty);
+    expect(mpv.ids, hasLength(2));
+  });
+
+  test('a local load during a pending remote open wins', () async {
+    await engine.load(_remote(1, _a), play: true);
+    await passGrace();
+    await engine.load(_local(2, 'x.flac'), play: true);
+    await _settle();
+    expect(port.abandoned[Uri.parse(_a)], isTrue);
+    port.answer(_a);
+    await _settle();
+    expect(mpv.loads.map((c) => c[1]), ['file:///music/x.flac']);
+    expect(events.whereType<EngineFailed>(), isEmpty);
+  });
+
+  test('stop abandons a waiting open at the call', () async {
+    await engine.load(_remote(1, _a), play: true);
+    await passGrace();
+    await engine.stop();
+    await _settle();
+    expect(port.abandoned[Uri.parse(_a)], isTrue);
+    port.answer(_a);
+    await _settle();
+    expect(mpv.loads, isEmpty);
+  });
+
+  test('a later load of the next URL adopts its resolve', () async {
+    await engine.load(
+      _local(1, 'a.flac'),
+      next: _remote(2, _b, handoff: 2),
+      play: true,
+    );
+    await _settle();
+    // mpv has not got it yet; the controller loads the entry itself.
+    await engine.load(_remote(2, _b, handoff: 3), play: true);
+    expect(port.calls, hasLength(1), reason: 'one port call for the URL');
+    port.answer(_b);
+    await _settle();
+    expect(mpv.loads.where((c) => c[1] == _b).single[2], 'replace');
+  });
+
+  test('startup sets the pinned global options', () async {
+    await engine.load(_local(1, 'a.flac'), play: false);
+    expect(mpv.props['network-timeout'], '45');
+    expect(mpv.props['prefetch-playlist'], 'no');
+  });
+
+  group('while the command chain is blocked', () {
+    Future<Completer<void>> blockChain() async {
+      await passGrace();
+      final gate = mpv.gate = Completer<void>();
+      unawaited(engine.setVolume(10)); // waits on the gate inside the chain
+      await _settle();
+      return gate;
+    }
+
+    test('stop abandons the waiting open at the call', () async {
+      await engine.load(_remote(1, _a), play: true);
+      final gate = await blockChain();
+      unawaited(engine.stop());
+      await _settle();
+      expect(port.abandoned[Uri.parse(_a)], isTrue);
+      gate.complete();
+    });
+
+    test('a newer local load abandons it at the call', () async {
+      await engine.load(_remote(1, _a), play: true);
+      final gate = await blockChain();
+      unawaited(engine.load(_local(2, 'x.flac'), play: true));
+      await _settle();
+      expect(port.abandoned[Uri.parse(_a)], isTrue);
+      gate.complete();
+    });
+
+    test('dispose abandons it at the call and returns', () async {
+      await engine.load(_remote(1, _a), play: true);
+      await blockChain();
+      await engine.dispose();
+      expect(port.abandoned[Uri.parse(_a)], isTrue);
+    });
+  });
+
+  test('dispose returns when init never completes, with one warning', () async {
+    final warnings = <String>[];
+    Logger.root.level = Level.ALL;
+    final sub = Logger.root.onRecord
+        .where((r) => r.level >= Level.WARNING)
+        .listen((r) => warnings.add(r.message));
+    mpv.gate = Completer<void>(); // the first option set never returns
+    unawaited(engine.load(_local(1, 'a.flac'), play: true));
+    await _settle();
+    await engine.dispose();
+    await sub.cancel();
+    expect(warnings.where((w) => w.contains('teardown')), hasLength(1));
+  });
+
+  test(
+    'a load that arrives while a launch starts wins; no slot leaks',
+    () async {
+      await engine.load(_remote(1, _a), play: true);
+      await passGrace();
+      final gate = mpv.gate = Completer<void>();
+      port.answer(_a);
+      await _settle(); // the launch is inside the chain, blocked at `set pause`
+      final second = engine.load(_remote(2, _b, handoff: 2), play: true);
+      mpv.gate = null;
+      gate.complete();
+      await second;
+      await _settle();
+      expect(mpv.loads.where((c) => c[1] == _a), isEmpty);
+      expect(port.abandoned[Uri.parse(_a)], isTrue);
+      await passGrace();
+      port.answer(_b);
+      await _settle();
+      expect(mpv.loads.map((c) => c[1]), [_b]);
+    },
+  );
+
+  test('a next that resolves after the end is not put into mpv', () async {
+    await engine.load(
+      _local(1, 'a.flac'),
+      next: _remote(2, _b, handoff: 2),
+      play: true,
+    );
+    await _settle();
+    mpv.eofReached = true;
+    port.answer(_b);
+    await _settle();
+    expect(mpv.loads.where((c) => c[2] == 'append'), isEmpty);
+    await engine.load(_remote(2, _b, handoff: 3), play: true);
+    expect(port.calls, hasLength(1), reason: 'the resolve is adopted');
+  });
+
+  test('a local load keeps the pending next that is handed again', () async {
+    await engine.load(
+      _local(1, 'a.flac'),
+      next: _remote(2, _b, handoff: 2),
+      play: true,
+    );
+    await _settle();
+    await engine.load(
+      _local(3, 'c.flac'),
+      next: _remote(2, _b, handoff: 3),
+      play: true,
+    );
+    await _settle();
+    expect(port.calls, hasLength(1));
+    expect(port.abandoned[Uri.parse(_b)], isFalse);
+  });
+
+  test(
+    'after dispose the hook still refuses remote and passes local',
+    () async {
+      await engine.dispose();
+      mpv.props['path'] = _a;
+      expect(await engine.runLoadHookForTest(), HookOutcome.refused);
+      expect(mpv.props['stream-open-filename'], refusedStreamUrl);
+      mpv.props['path'] = '/music/a.flac';
+      expect(await engine.runLoadHookForTest(), HookOutcome.local);
+    },
+  );
+}

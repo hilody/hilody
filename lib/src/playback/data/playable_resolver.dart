@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
@@ -126,6 +128,9 @@ class LocalPlayableResolver implements PlayableResolver {
       final got = await _remote.urlFor(ref).timeout(_urlForTimeout);
       if (_acceptable(got, ref)) return got;
       _log.warning('urlFor gave an unusable answer: ${got.runtimeType}');
+    } on TimeoutException {
+      // A slow port is not a bug of its own: the entry just stays unplayable.
+      _log.fine('urlFor timed out');
     } on Object catch (e) {
       _log.warning('urlFor failed: ${e.runtimeType}');
     }
