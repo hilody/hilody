@@ -66,5 +66,55 @@
     }
   },
   "onlineInvalidDataMessage": "The source's site may have changed. A plugin update usually fixes this.",
-  "onlineCheckUpdates": "Check for updates"
+  "onlineCheckUpdates": "Check for updates",
+  "onlineSearchPlaceholder": "Search {source}",
+  "@onlineSearchPlaceholder": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSearchFieldLabel": "Search online",
+  "onlineClearText": "Clear text",
+  "onlineClearTextEsc": "Clear text (Esc)",
+  "onlineRecentTitle": "Recent searches",
+  "onlineRecentEmpty": "Search {source}.",
+  "@onlineRecentEmpty": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineRecentFillTooltip": "Fill the search box",
+  "onlineRecentFillLabel": "Fill “{query}” into the search box",
+  "@onlineRecentFillLabel": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineRecentRemoveTooltip": "Remove from history",
+  "onlineRecentRemoveLabel": "Remove “{query}” from history",
+  "@onlineRecentRemoveLabel": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineRecentRemoved": "Removed “{query}” from search history",
+  "@onlineRecentRemoved": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineEnterToSearch": "Press Enter to search",
+  "onlineClearAll": "Clear all",
+  "onlineClearAllTitle": "Clear all recent searches?",
+  "onlineClearAllBody": "The search history on this device will be deleted."
 }

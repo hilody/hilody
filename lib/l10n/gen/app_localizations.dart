@@ -14624,6 +14624,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check for updates'**
   String get onlineCheckUpdates;
+
+  /// No description provided for @onlineSearchPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search {source}'**
+  String onlineSearchPlaceholder(String source);
+
+  /// No description provided for @onlineSearchFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search online'**
+  String get onlineSearchFieldLabel;
+
+  /// No description provided for @onlineClearText.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear text'**
+  String get onlineClearText;
+
+  /// No description provided for @onlineClearTextEsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear text (Esc)'**
+  String get onlineClearTextEsc;
+
+  /// No description provided for @onlineRecentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent searches'**
+  String get onlineRecentTitle;
+
+  /// No description provided for @onlineRecentEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Search {source}.'**
+  String onlineRecentEmpty(String source);
+
+  /// No description provided for @onlineRecentFillTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill the search box'**
+  String get onlineRecentFillTooltip;
+
+  /// No description provided for @onlineRecentFillLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill “{query}” into the search box'**
+  String onlineRecentFillLabel(String query);
+
+  /// No description provided for @onlineRecentRemoveTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from history'**
+  String get onlineRecentRemoveTooltip;
+
+  /// No description provided for @onlineRecentRemoveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove “{query}” from history'**
+  String onlineRecentRemoveLabel(String query);
+
+  /// No description provided for @onlineRecentRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed “{query}” from search history'**
+  String onlineRecentRemoved(String query);
+
+  /// No description provided for @onlineEnterToSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Press Enter to search'**
+  String get onlineEnterToSearch;
+
+  /// No description provided for @onlineClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get onlineClearAll;
+
+  /// No description provided for @onlineClearAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all recent searches?'**
+  String get onlineClearAllTitle;
+
+  /// No description provided for @onlineClearAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The search history on this device will be deleted.'**
+  String get onlineClearAllBody;
 }
 
 class _AppLocalizationsDelegate

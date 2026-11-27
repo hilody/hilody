@@ -9231,4 +9231,59 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineCheckUpdates => 'Kiểm tra cập nhật';
+
+  @override
+  String onlineSearchPlaceholder(String source) {
+    return 'Tìm trên $source';
+  }
+
+  @override
+  String get onlineSearchFieldLabel => 'Tìm trực tuyến';
+
+  @override
+  String get onlineClearText => 'Xoá chữ';
+
+  @override
+  String get onlineClearTextEsc => 'Xoá chữ (Esc)';
+
+  @override
+  String get onlineRecentTitle => 'Tìm gần đây';
+
+  @override
+  String onlineRecentEmpty(String source) {
+    return 'Tìm trên $source.';
+  }
+
+  @override
+  String get onlineRecentFillTooltip => 'Điền vào ô tìm';
+
+  @override
+  String onlineRecentFillLabel(String query) {
+    return 'Điền “$query” vào ô tìm';
+  }
+
+  @override
+  String get onlineRecentRemoveTooltip => 'Xoá khỏi lịch sử';
+
+  @override
+  String onlineRecentRemoveLabel(String query) {
+    return 'Xoá “$query” khỏi lịch sử';
+  }
+
+  @override
+  String onlineRecentRemoved(String query) {
+    return 'Đã xoá “$query” khỏi lịch sử tìm';
+  }
+
+  @override
+  String get onlineEnterToSearch => 'Enter để tìm';
+
+  @override
+  String get onlineClearAll => 'Xoá tất cả';
+
+  @override
+  String get onlineClearAllTitle => 'Xoá mọi tìm kiếm gần đây?';
+
+  @override
+  String get onlineClearAllBody => 'Lịch sử tìm kiếm trên máy này sẽ bị xoá.';
 }

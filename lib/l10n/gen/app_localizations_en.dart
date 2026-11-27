@@ -9947,4 +9947,60 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineCheckUpdates => 'Check for updates';
+
+  @override
+  String onlineSearchPlaceholder(String source) {
+    return 'Search $source';
+  }
+
+  @override
+  String get onlineSearchFieldLabel => 'Search online';
+
+  @override
+  String get onlineClearText => 'Clear text';
+
+  @override
+  String get onlineClearTextEsc => 'Clear text (Esc)';
+
+  @override
+  String get onlineRecentTitle => 'Recent searches';
+
+  @override
+  String onlineRecentEmpty(String source) {
+    return 'Search $source.';
+  }
+
+  @override
+  String get onlineRecentFillTooltip => 'Fill the search box';
+
+  @override
+  String onlineRecentFillLabel(String query) {
+    return 'Fill “$query” into the search box';
+  }
+
+  @override
+  String get onlineRecentRemoveTooltip => 'Remove from history';
+
+  @override
+  String onlineRecentRemoveLabel(String query) {
+    return 'Remove “$query” from history';
+  }
+
+  @override
+  String onlineRecentRemoved(String query) {
+    return 'Removed “$query” from search history';
+  }
+
+  @override
+  String get onlineEnterToSearch => 'Press Enter to search';
+
+  @override
+  String get onlineClearAll => 'Clear all';
+
+  @override
+  String get onlineClearAllTitle => 'Clear all recent searches?';
+
+  @override
+  String get onlineClearAllBody =>
+      'The search history on this device will be deleted.';
 }

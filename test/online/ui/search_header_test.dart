@@ -1,0 +1,92 @@
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/online/ui/search/online_locations.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+
+import 'online_ui_support.dart';
+
+void main() {
+  Finder field() => find.byType(EditableText);
+  EditableText editable(WidgetTester t) => t.widget<EditableText>(field());
+
+  for (final (name, width) in [('mobile', 412.0), ('desktop', 1280.0)]) {
+    group(name, () {
+      testWidgets('back, field with label and hint; × only with text', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await pumpOnline(tester, width: width);
+        expect(iconButton(KIcons.back), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('Tìm trực tuyến')), findsOneWidget);
+        expect(find.text('Tìm trên Audius'), findsOneWidget);
+        semantics.dispose();
+        expect(iconButton(KIcons.close), findsNothing);
+
+        await tester.enterText(field(), 'Blinding Lights');
+        await tester.pump();
+        expect(iconButton(KIcons.close), findsOneWidget);
+
+        await tester.tap(iconButton(KIcons.close));
+        await tester.pump();
+        expect(editable(tester).controller.text, '');
+        expect(iconButton(KIcons.close), findsNothing);
+        expect(editable(tester).focusNode.hasFocus, isTrue);
+      });
+
+      testWidgets('Back leaves the page', (tester) async {
+        final h = await pumpOnline(tester, width: width);
+        await tester.tap(iconButton(KIcons.back));
+        await tester.pumpAndSettle();
+        expect(h.location, '/online');
+      });
+
+      testWidgets('Enter submits: recorded, results open', (tester) async {
+        final h = await pumpOnline(tester, width: width);
+        await tester.enterText(field(), '  Shape of You ');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(h.location, '/online/search/$sourceId/results');
+        expect(h.history, ['Shape of You']);
+        expect(h.suggest.submits, 1);
+      });
+
+      testWidgets('Enter on blank text does nothing', (tester) async {
+        final h = await pumpOnline(tester, width: width);
+        await tester.enterText(field(), '   ');
+        await tester.testTextInput.receiveAction(TextInputAction.search);
+        await tester.pumpAndSettle();
+        expect(h.location, '/online/search/$sourceId');
+        expect(h.history, isEmpty);
+      });
+    });
+  }
+
+  testWidgets('Esc clears the text, then goes back (desktop)', (tester) async {
+    final h = await pumpOnline(tester, width: 1280);
+    await tester.enterText(field(), 'Blinding Lights');
+    await tester.pump();
+    await key(tester, LogicalKeyboardKey.escape);
+    expect(editable(tester).controller.text, '');
+    expect(h.location, '/online/search/$sourceId');
+    await key(tester, LogicalKeyboardKey.escape);
+    expect(h.location, '/online');
+  });
+
+  testWidgets('text is limited to 2000 characters', (tester) async {
+    await pumpOnline(tester);
+    await tester.enterText(field(), 'a' * 2000);
+    await tester.enterText(field(), 'a' * 2001);
+    expect(editable(tester).controller.text.length, 2000);
+  });
+
+  testWidgets('desktop focus selects the text of a query', (tester) async {
+    await pumpOnline(
+      tester,
+      width: 1280,
+      location: OnlineLocations.input(sourceId, q: 'Levitating'),
+    );
+    final sel = editable(tester).controller.selection;
+    expect((sel.start, sel.end), (0, 'Levitating'.length));
+  });
+}

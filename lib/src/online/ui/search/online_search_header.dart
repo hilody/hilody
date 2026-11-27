@@ -1,0 +1,184 @@
+import 'package:flutter/services.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/contract/contract_limits.dart';
+
+/// Header of the input page. Mobile: `[←] [field] [×]` on one row with a
+/// hairline under it. Desktop: a `[←]` page header, then a rounded bar
+/// (🔍, field, × "Clear text (Esc)") that stays above the scrolling list.
+///
+/// [controller] and [focusNode] belong to the page (it fills and focuses the
+/// field). The × shows only while the field has text. Esc clears the text;
+/// with the field empty it calls [onEscapeWhenEmpty]. Text is limited to
+/// [maxQueryRunes] characters, without a counter.
+class OnlineSearchHeader extends StatefulWidget {
+  const OnlineSearchHeader({
+    super.key,
+    required this.controller,
+    required this.focusNode,
+    required this.placeholder,
+    required this.onBack,
+    required this.onSubmitted,
+    required this.onChanged,
+    required this.onEscapeWhenEmpty,
+  });
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final String placeholder;
+  final VoidCallback onBack;
+  final ValueChanged<String> onSubmitted;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onEscapeWhenEmpty;
+
+  @override
+  State<OnlineSearchHeader> createState() => _OnlineSearchHeaderState();
+}
+
+class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_rebuild);
+    widget.focusNode.addListener(_onFocus);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_rebuild);
+    widget.focusNode.removeListener(_onFocus);
+    super.dispose();
+  }
+
+  void _rebuild() => setState(() {});
+
+  /// Desktop: gaining focus selects the text, so typing replaces it.
+  void _onFocus() {
+    // The desktop bar's focus ring follows focus in both directions.
+    setState(() {});
+    if (!widget.focusNode.hasFocus) return;
+    if (FormFactor.of(context) != FormFactor.desktop) return;
+    final c = widget.controller;
+    c.selection = TextSelection(baseOffset: 0, extentOffset: c.text.length);
+  }
+
+  void _clear() {
+    widget.controller.clear();
+    widget.onChanged('');
+    widget.focusNode.requestFocus();
+  }
+
+  void _escape() =>
+      widget.controller.text.isEmpty ? widget.onEscapeWhenEmpty() : _clear();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final desktop = FormFactor.of(context) == FormFactor.desktop;
+    final hasText = widget.controller.text.isNotEmpty;
+    final field = CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _escape},
+      child: Semantics(
+        label: l10n.onlineSearchFieldLabel,
+        child: TextField(
+          controller: widget.controller,
+          focusNode: widget.focusNode,
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          inputFormatters: [_RuneLimit(maxQueryRunes)],
+          onChanged: widget.onChanged,
+          onSubmitted: widget.onSubmitted,
+          style: Theme.of(context).textTheme.bodyLarge,
+          cursorColor: scheme.primary,
+          decoration: InputDecoration(
+            hintText: widget.placeholder,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+          ),
+        ),
+      ),
+    );
+    final clear = hasText
+        ? KIconButton(
+            icon: KIcons.close,
+            tooltip: desktop ? l10n.onlineClearTextEsc : l10n.onlineClearText,
+            semanticLabel: l10n.onlineClearText,
+            size: desktop ? KIconSize.sm : KIconSize.md,
+            onPressed: _clear,
+          )
+        : null;
+    if (!desktop) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 72),
+          child: Row(
+            children: [
+              KIconButton(
+                icon: KIcons.back,
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: widget.onBack,
+              ),
+              Expanded(child: field),
+              ?clear,
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        PageHeader(title: '', onBack: widget.onBack, shellActions: false),
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: KRadius.xl,
+              border: widget.focusNode.hasFocus
+                  ? Border.all(color: scheme.primary, width: 2)
+                  : null,
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: KLayout.minTarget),
+              child: Row(
+                children: [
+                  const SizedBox(width: KSpace.x4),
+                  Icon(KIcons.search, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: KSpace.x3),
+                  Expanded(child: field),
+                  ?clear,
+                  const SizedBox(width: KSpace.x1),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Caps the field at [max] characters (runes, not UTF-16 units).
+class _RuneLimit extends TextInputFormatter {
+  const _RuneLimit(this.max);
+
+  final int max;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (newValue.text.runes.length <= max) return newValue;
+    return oldValue;
+  }
+}
