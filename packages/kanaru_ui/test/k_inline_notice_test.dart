@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -516,6 +517,228 @@ void main() {
       );
       expect(
         () => KInlineNotice(icon: KIcons.info, message: 'm', onDismiss: () {}),
+        throwsAssertionError,
+      );
+    });
+  });
+
+  final copyButton = find.byWidgetPredicate(
+    (w) => w is KIconButton && w.tooltip == 'Sao chép lỗi',
+  );
+
+  group('icon action', () {
+    Widget withIcon({VoidCallback? onPressed}) => KInlineNotice(
+      icon: KIcons.info,
+      message: 'Đã sao chép',
+      iconAction: KInlineNoticeIconAction(
+        icon: KIcons.copy,
+        label: 'Sao chép lỗi',
+        onPressed: onPressed ?? () {},
+      ),
+    );
+
+    testWidgets('has semantics label, tooltip and taps', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(host(withIcon(onPressed: () => taps++)));
+      expect(find.bySemanticsLabel('Sao chép lỗi'), findsWidgets);
+      expect(copyButton, findsOneWidget);
+      expect(tester.widget<KIconButton>(copyButton).tooltip, 'Sao chép lỗi');
+      expect(find.byType(TextButton), findsNothing);
+      await tester.tap(copyButton);
+      expect(taps, 1);
+    });
+
+    testWidgets('stays on the first line at 200 % text', (tester) async {
+      useWindow(tester, const Size(360, 800));
+      await tester.pumpWidget(host(withIcon(), textScale: 2.0));
+      final text = tester.getRect(find.text('Đã sao chép'));
+      final button = tester.getRect(copyButton);
+      expect(button.left, greaterThanOrEqualTo(text.right - 1));
+      expect(button.top, lessThan(text.bottom));
+      expect(tester.takeException(), isNull);
+    });
+
+    test('asserts with a text action', () {
+      expect(
+        () => KInlineNotice(
+          icon: KIcons.info,
+          message: 'm',
+          actionLabel: 'A',
+          onAction: () {},
+          iconAction: KInlineNoticeIconAction(
+            icon: KIcons.copy,
+            label: 'c',
+            onPressed: () {},
+          ),
+        ),
+        throwsAssertionError,
+      );
+    });
+  });
+
+  group('retryAt countdown', () {
+    final t0 = DateTime(2026, 11, 28, 10);
+    var now = t0;
+    String words(Duration d) {
+      final s = d.inSeconds;
+      return 'Thử lại sau ${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+    }
+
+    Widget band(VoidCallback onAction, {double scale = 1.0}) => host(
+      KInlineNotice(
+        icon: KIcons.info,
+        message: 'Quá nhiều yêu cầu',
+        actionLabel: 'Thử lại',
+        onAction: onAction,
+        retryAt: t0.add(const Duration(seconds: 48)),
+        retryLabelOf: words,
+        readyAnnouncement: 'Có thể thử lại',
+        retryNow: () => now,
+      ),
+      textScale: scale,
+    );
+
+    Future<void> advance(WidgetTester tester, Duration d) async {
+      now = now.add(d);
+      await tester.pump(d);
+    }
+
+    testWidgets('disabled with time left, enabled after, one announcement', (
+      tester,
+    ) async {
+      now = t0;
+      var taps = 0;
+      final messages = <Object?>[];
+      tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, (
+            m,
+          ) async {
+            messages.add(m);
+            return null;
+          });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<dynamic>(
+              SystemChannels.accessibility,
+              null,
+            ),
+      );
+      await tester.pumpWidget(band(() => taps++));
+      expect(find.text('Thử lại sau 0:48'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Thử lại sau 0:48')),
+        isSemantics(isButton: true, isEnabled: false),
+      );
+      await tester.tap(find.byType(TextButton), warnIfMissed: false);
+      expect(taps, 0);
+
+      await advance(tester, const Duration(seconds: 1));
+      expect(find.text('Thử lại sau 0:47'), findsOneWidget);
+      await advance(tester, const Duration(seconds: 47));
+      expect(find.text('Thử lại'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Thử lại')),
+        isSemantics(isButton: true, isEnabled: true),
+      );
+      final said = messages.where((m) => '$m'.contains('Có thể thử lại'));
+      expect(said.length, 1);
+      await advance(tester, const Duration(seconds: 5));
+      expect(messages.where((m) => '$m'.contains('Có thể thử lại')).length, 1);
+      await tester.tap(find.byType(TextButton));
+      expect(taps, 1);
+    });
+
+    testWidgets('disposed mid-count leaves no timer', (tester) async {
+      now = t0;
+      await tester.pumpWidget(band(() {}));
+      await advance(tester, const Duration(seconds: 3));
+      await tester.pumpWidget(const SizedBox());
+      // The binding fails the test at its end if a timer is pending.
+    });
+
+    testWidgets('narrow: action sits like other text actions at 200 %', (
+      tester,
+    ) async {
+      now = t0;
+      useWindow(tester, const Size(300, 800));
+      await tester.pumpWidget(band(() {}, scale: 2.0));
+      final text = tester.getRect(find.text('Quá nhiều yêu cầu'));
+      final button = tester.getRect(find.byType(TextButton));
+      expect(button.top, greaterThanOrEqualTo(text.bottom - 1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('rounds the time left up: 0.4 s reads 0:01', (tester) async {
+      now = t0.add(const Duration(milliseconds: 47600));
+      await tester.pumpWidget(band(() {}));
+      expect(find.text('Thử lại sau 0:01'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    Widget bandAt(DateTime at) => host(
+      KInlineNotice(
+        icon: KIcons.info,
+        message: 'm',
+        actionLabel: 'Thử lại',
+        onAction: () {},
+        retryAt: at,
+        retryLabelOf: words,
+        readyAnnouncement: 'Có thể thử lại',
+        retryNow: () => now,
+      ),
+    );
+
+    testWidgets('a later retryAt extends the running countdown', (
+      tester,
+    ) async {
+      now = t0;
+      await tester.pumpWidget(bandAt(t0.add(const Duration(seconds: 10))));
+      await advance(tester, const Duration(seconds: 2));
+      expect(find.text('Thử lại sau 0:08'), findsOneWidget);
+      await tester.pumpWidget(bandAt(t0.add(const Duration(seconds: 30))));
+      expect(find.text('Thử lại sau 0:28'), findsOneWidget);
+      await advance(tester, const Duration(seconds: 1));
+      expect(find.text('Thử lại sau 0:27'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a retryAt in the past is enabled, no announcement', (
+      tester,
+    ) async {
+      now = t0;
+      final messages = <Object?>[];
+      tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<dynamic>(SystemChannels.accessibility, (
+            m,
+          ) async {
+            messages.add(m);
+            return null;
+          });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<dynamic>(
+              SystemChannels.accessibility,
+              null,
+            ),
+      );
+      await tester.pumpWidget(bandAt(t0.add(const Duration(seconds: 10))));
+      await tester.pumpWidget(bandAt(t0.subtract(const Duration(seconds: 1))));
+      expect(find.text('Thử lại'), findsOneWidget);
+      expect(
+        tester.widget<TextButton>(find.byType(TextButton)).onPressed,
+        isNotNull,
+      );
+      await advance(tester, const Duration(seconds: 5));
+      expect(messages.where((m) => '$m'.contains('Có thể thử lại')), isEmpty);
+    });
+
+    test('asserts without a text action', () {
+      expect(
+        () => KInlineNotice(
+          icon: KIcons.info,
+          message: 'm',
+          retryAt: DateTime(2030),
+        ),
         throwsAssertionError,
       );
     });

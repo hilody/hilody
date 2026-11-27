@@ -18,6 +18,7 @@ class KInlineNoticeAction extends StatelessWidget {
     this.busy = false,
     this.busyLabel,
     this.semanticsLabel,
+    this.enabled = true,
   });
 
   final String label;
@@ -36,6 +37,9 @@ class KInlineNoticeAction extends StatelessWidget {
   final bool busy;
   final String? busyLabel;
   final String? semanticsLabel;
+
+  /// False while the action is locked (a countdown); announced as disabled.
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +74,7 @@ class KInlineNoticeAction extends StatelessWidget {
     return Semantics(
       container: true,
       button: true,
-      enabled: true,
+      enabled: enabled,
       onTap: onPressed,
       label: isBusy
           ? (busyLabel ?? label)
