@@ -1,0 +1,77 @@
+import '../../domain/contract/online_page.dart';
+import '../../domain/failure/online_failure.dart';
+
+/// What a search results page shows.
+sealed class OnlineSearchView {
+  const OnlineSearchView();
+}
+
+final class SearchLoading extends OnlineSearchView {
+  const SearchLoading();
+}
+
+/// The source answered but has nothing for the query.
+final class SearchEmpty extends OnlineSearchView {
+  const SearchEmpty();
+}
+
+/// The first page failed. [retryAt] is decided once, when the failure
+/// arrived (see `retryAtOf`); null = no known end.
+final class SearchFailed extends OnlineSearchView {
+  const SearchFailed(this.failure, [this.retryAt]);
+
+  final OnlineFailure failure;
+  final DateTime? retryAt;
+}
+
+/// State of the page below the last row.
+sealed class PagingState {
+  const PagingState();
+}
+
+final class PagingIdle extends PagingState {
+  const PagingIdle();
+}
+
+final class PagingLoading extends PagingState {
+  const PagingLoading();
+}
+
+final class PagingFailed extends PagingState {
+  const PagingFailed(this.failure, [this.retryAt]);
+
+  final OnlineFailure failure;
+  final DateTime? retryAt;
+}
+
+final class SearchResults extends OnlineSearchView {
+  const SearchResults({
+    required this.sections,
+    this.pagingSection,
+    this.next,
+    this.pagesLoaded = 1,
+    required this.rowsLoaded,
+    this.paging = const PagingIdle(),
+  });
+
+  /// Sections after merging every loaded page, in the plugin's order.
+  final List<PageSection> sections;
+
+  /// Index in [sections] of the list that later pages extend, or null.
+  final int? pagingSection;
+
+  /// Token of the next page; null = nothing more to load.
+  final String? next;
+  final int pagesLoaded;
+  final int rowsLoaded;
+  final PagingState paging;
+
+  SearchResults withPaging(PagingState paging) => SearchResults(
+    sections: sections,
+    pagingSection: pagingSection,
+    next: next,
+    pagesLoaded: pagesLoaded,
+    rowsLoaded: rowsLoaded,
+    paging: paging,
+  );
+}
