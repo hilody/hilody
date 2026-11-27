@@ -14768,6 +14768,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Loading more…'**
   String get onlineLoadingMore;
+
+  /// No description provided for @onlineNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} has no results for “{query}”.'**
+  String onlineNoResults(String source, String query);
+
+  /// No description provided for @onlineNoResultsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try other keywords, or search another source.'**
+  String get onlineNoResultsHint;
+
+  /// No description provided for @onlineLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get onlineLoading;
+
+  /// No description provided for @onlineRateLimitedNoTime.
+  ///
+  /// In en, this message translates to:
+  /// **'The server reported too many requests (429)'**
+  String get onlineRateLimitedNoTime;
+
+  /// No description provided for @onlineRateMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
+  String onlineRateMinutes(int count);
+
+  /// No description provided for @onlineRateSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 second} other{{count} seconds}}'**
+  String onlineRateSeconds(int count);
+
+  /// No description provided for @onlineRetryReady.
+  ///
+  /// In en, this message translates to:
+  /// **'You can retry now'**
+  String get onlineRetryReady;
 }
 
 class _AppLocalizationsDelegate

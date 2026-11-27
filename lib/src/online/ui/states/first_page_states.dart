@@ -1,0 +1,114 @@
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../library/ui/browse/library_list_scaffold.dart';
+import '../../state/search/online_search_controller.dart' show SearchKey;
+import '../../state/search/online_search_state.dart';
+import 'failure_style.dart';
+import 'no_results_view.dart';
+import 'online_failure_band.dart';
+import 'online_failure_view.dart';
+import 'results_skeleton.dart';
+
+/// Whether the "Kết quả cho “…”" heading is drawn: not for an empty answer
+/// or for no network, where the page is one message.
+bool showsResultsHeading(OnlineSearchView view) => switch (view) {
+  SearchLoading() || SearchResults() => true,
+  SearchEmpty() => false,
+  SearchFailed(:final failure) => switch (failureStyleOf(failure.kind)) {
+    OnlineFailureStyle.offline || OnlineFailureStyle.pluginMissing => false,
+    _ => true,
+  },
+};
+
+/// The slivers below the heading for a first page that has no rows: the
+/// skeleton, the empty answer or a failure. Rows come from the results body.
+List<Widget> firstPageSlivers(
+  BuildContext context,
+  OnlineSearchView view, {
+  required SearchKey searchKey,
+  required String sourceName,
+  required VoidCallback onRetry,
+}) {
+  Widget fill(Widget child) =>
+      SliverFillRemaining(hasScrollBody: true, child: child);
+  switch (view) {
+    case SearchResults():
+      return const [];
+    case SearchLoading():
+      return const [SliverToBoxAdapter(child: ResultsSkeleton())];
+    case SearchEmpty():
+      return [
+        fill(NoResultsView(sourceName: sourceName, query: searchKey.query)),
+      ];
+    case SearchFailed(:final failure, :final retryAt, :final span):
+      return switch (failureStyleOf(failure.kind)) {
+        OnlineFailureStyle.offline => [
+          fill(OnlineFailureView.offline(onRetry: onRetry)),
+        ],
+        OnlineFailureStyle.serverDown => [
+          fill(
+            OnlineFailureView.serverDown(
+              sourceName: sourceName,
+              onRetry: onRetry,
+            ),
+          ),
+        ],
+        // The page leaves (the body does that); nothing to draw meanwhile.
+        OnlineFailureStyle.pluginMissing => const [],
+        _ => [
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
+            sliver: SliverToBoxAdapter(
+              child: OnlineFailureBand(
+                failure: failure,
+                installId: searchKey.installId,
+                sourceName: sourceName,
+                retryAt: retryAt,
+                span: span,
+                onRetry: onRetry,
+              ),
+            ),
+          ),
+        ],
+      };
+  }
+}
+
+/// The page that failed under kept rows is a 429: the strip goes on top of
+/// them, as the mockup draws it, and the footer stays quiet.
+bool pagingBandOnTop(SearchResults results) {
+  final paging = results.paging;
+  return paging is PagingFailed &&
+      failureStyleOf(paging.failure.kind) == OnlineFailureStyle.rateLimited;
+}
+
+/// The strip of [pagingBandOnTop]; call only when that is true.
+Widget pagingBandSliver(
+  BuildContext context,
+  SearchResults results, {
+  required SearchKey searchKey,
+  required String sourceName,
+  required VoidCallback onRetry,
+}) {
+  final paging = results.paging as PagingFailed;
+  return SliverPadding(
+    padding: EdgeInsets.fromLTRB(
+      libraryGutter(context),
+      0,
+      libraryGutter(context),
+      KSpace.x3,
+    ),
+    sliver: SliverToBoxAdapter(
+      child: OnlineFailureBand(
+        failure: paging.failure,
+        installId: searchKey.installId,
+        sourceName: sourceName,
+        retryAt: paging.retryAt,
+        span: paging.span,
+        hasContent: true,
+        onRetry: onRetry,
+      ),
+    ),
+  );
+}

@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +10,10 @@ import '../../state/search/online_search_controller.dart';
 import '../../state/search/online_search_state.dart';
 import '../../state/search/play_queue_cards.dart';
 import '../rows/online_section.dart';
+import '../states/failure_style.dart';
+import '../states/first_page_states.dart';
+import 'config_retry.dart';
+import 'online_locations.dart';
 import 'paging_footer.dart';
 import 'play_feedback.dart';
 
@@ -31,6 +36,7 @@ class ResultsBody extends ConsumerStatefulWidget {
 
 class _ResultsBodyState extends ConsumerState<ResultsBody> {
   List<OnlineCard> _queue = const [];
+  bool _left = false;
 
   void _play(OnlineCard card) {
     final index = indexOfCard(_queue, card);
@@ -56,6 +62,30 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
     return false;
   }
 
+  void _retry() =>
+      ref.read(onlineSearchProvider(widget.searchKey).notifier).retry();
+
+  bool _isGone(OnlineSearchView view) {
+    final failure = switch (view) {
+      SearchFailed(:final failure) => failure,
+      SearchResults(paging: PagingFailed(:final failure)) => failure,
+      _ => null,
+    };
+    return failure != null &&
+        failureStyleOf(failure.kind) == OnlineFailureStyle.pluginMissing;
+  }
+
+  /// A plugin that is gone leaves the page, once, after the frame.
+  void _leaveWhenGone(OnlineSearchView view) {
+    if (_left || !_isGone(view)) {
+      return;
+    }
+    _left = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.go(OnlineLocations.root);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final view = ref.watch(onlineSearchProvider(widget.searchKey));
@@ -63,40 +93,63 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
     final l10n = AppLocalizations.of(context);
     final results = view is SearchResults ? view : null;
     _queue = results == null ? const [] : playQueueCards(results.sections);
-    // Loading shows the heading only; empty and failed states come with the
-    // failure views.
-    final showHeading = view is SearchLoading || results != null;
-    return NotificationListener<ScrollNotification>(
-      onNotification: (n) => _onMetrics(n.metrics),
-      child: NotificationListener<ScrollMetricsNotification>(
+    _leaveWhenGone(view);
+    return ConfigRetry(
+      searchKey: widget.searchKey,
+      child: NotificationListener<ScrollNotification>(
         onNotification: (n) => _onMetrics(n.metrics),
-        child: CustomScrollView(
-          slivers: [
-            if (showHeading)
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  gutter,
-                  KSpace.x2,
-                  gutter,
-                  KSpace.x3,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: KGridHeading(
-                    title: l10n.onlineResultsTitle(widget.searchKey.query),
+        child: NotificationListener<ScrollMetricsNotification>(
+          onNotification: (n) => _onMetrics(n.metrics),
+          child: CustomScrollView(
+            slivers: [
+              if (showsResultsHeading(view))
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    gutter,
+                    KSpace.x2,
+                    gutter,
+                    KSpace.x3,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: KGridHeading(
+                      title: l10n.onlineResultsTitle(widget.searchKey.query),
+                    ),
                   ),
                 ),
+              ...firstPageSlivers(
+                context,
+                view,
+                searchKey: widget.searchKey,
+                sourceName: widget.sourceName,
+                onRetry: _retry,
               ),
-            if (results != null) ...[
-              for (final section in results.sections)
-                ...onlineSectionSlivers(
-                  context,
-                  section,
-                  searchKey: widget.searchKey,
-                  onPlay: _play,
+              if (results != null) ...[
+                if (pagingBandOnTop(results))
+                  pagingBandSliver(
+                    context,
+                    results,
+                    searchKey: widget.searchKey,
+                    sourceName: widget.sourceName,
+                    onRetry: _retry,
+                  ),
+                for (final section in results.sections)
+                  ...onlineSectionSlivers(
+                    context,
+                    section,
+                    searchKey: widget.searchKey,
+                    onPlay: _play,
+                  ),
+                SliverToBoxAdapter(
+                  child: PagingFooter(
+                    results: results,
+                    searchKey: widget.searchKey,
+                    sourceName: widget.sourceName,
+                    onRetry: _retry,
+                  ),
                 ),
-              SliverToBoxAdapter(child: PagingFooter(results: results)),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

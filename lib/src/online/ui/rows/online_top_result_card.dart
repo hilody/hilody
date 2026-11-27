@@ -34,6 +34,12 @@ class OnlineTopResultCard extends StatefulWidget {
 class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
   bool _focused = false;
 
+  /// `KFocusRing` puts its child in a `Stack` once the ring shows, which
+  /// would remount the surface and drop the focus that just arrived (the
+  /// first Tab onto the card ended on the page again). The key moves the
+  /// surface, with its focus, between the two shapes.
+  final _surfaceKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -128,6 +134,7 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
         radius: KRadius.lg,
         inset: 2,
         child: Material(
+          key: _surfaceKey,
           color: scheme.surfaceContainerHigh,
           borderRadius: KRadius.lg,
           clipBehavior: Clip.antiAlias,

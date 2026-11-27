@@ -9,10 +9,7 @@ import 'rate_limit_window.dart';
 OnlineSearchView? viewAfterFirst(OnlineResult<PageRead> result, DateTime now) =>
     switch (result) {
       OnlineAbandoned() => null,
-      OnlineFailed(:final failure) => SearchFailed(
-        failure,
-        retryAtOf(failure, now),
-      ),
+      OnlineFailed(:final failure) => _failedFirst(failure, now),
       OnlineOk(:final value) => _firstView(value.page),
     };
 
@@ -28,8 +25,16 @@ OnlineSearchView? viewAfterNext(
   DateTime now,
 ) => switch (result) {
   OnlineAbandoned() => null,
-  OnlineFailed(:final failure) => current.withPaging(
-    PagingFailed(failure, retryAtOf(failure, now)),
-  ),
+  OnlineFailed(:final failure) => current.withPaging(_failedNext(failure, now)),
   OnlineOk(:final value) => mergePage(current, value.page),
 };
+
+SearchFailed _failedFirst(OnlineFailure failure, DateTime now) {
+  final at = retryAtOf(failure, now);
+  return SearchFailed(failure, at, rateSpanOf(at, now));
+}
+
+PagingFailed _failedNext(OnlineFailure failure, DateTime now) {
+  final at = retryAtOf(failure, now);
+  return PagingFailed(failure, at, rateSpanOf(at, now));
+}

@@ -40,4 +40,13 @@ void main() {
       isNull,
     );
   });
+
+  test('the span is the pause length at the start, null without an end', () {
+    expect(
+      rateSpanOf(now.add(const Duration(minutes: 1)), now),
+      const Duration(minutes: 1),
+    );
+    expect(rateSpanOf(null, now), isNull);
+    expect(rateSpanOf(now.subtract(const Duration(seconds: 1)), now), isNull);
+  });
 }

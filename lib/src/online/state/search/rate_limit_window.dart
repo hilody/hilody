@@ -10,3 +10,9 @@ DateTime? retryAtOf(OnlineFailure failure, DateTime now) =>
         failure.retryAfter == null ? null : now.add(failure.retryAfter!),
       _ => null,
     };
+
+/// How long the pause was when the failure arrived, for the title of the
+/// 429 strip ("Tạm dừng 1 phút"). Fixed once, with [retryAt], so a strip
+/// built again later keeps the same title. Null when there is no end.
+Duration? rateSpanOf(DateTime? retryAt, DateTime now) =>
+    retryAt != null && retryAt.isAfter(now) ? retryAt.difference(now) : null;

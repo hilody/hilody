@@ -8077,5 +8077,36 @@
     }
   },
   "onlinePlay": "Play",
-  "onlineLoadingMore": "Loading more…"
+  "onlineLoadingMore": "Loading more…",
+  "onlineNoResults": "{source} has no results for “{query}”.",
+  "@onlineNoResults": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineNoResultsHint": "Try other keywords, or search another source.",
+  "onlineLoading": "Loading",
+  "onlineRateLimitedNoTime": "The server reported too many requests (429)",
+  "onlineRateMinutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
+  "@onlineRateMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineRateSeconds": "{count, plural, =1{1 second} other{{count} seconds}}",
+  "@onlineRateSeconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineRetryReady": "You can retry now"
 }

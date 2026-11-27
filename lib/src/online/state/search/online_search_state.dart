@@ -15,13 +15,16 @@ final class SearchEmpty extends OnlineSearchView {
   const SearchEmpty();
 }
 
-/// The first page failed. [retryAt] is decided once, when the failure
-/// arrived (see `retryAtOf`); null = no known end.
+/// The first page failed. [retryAt] and [span] are decided once, when the
+/// failure arrived (see `retryAtOf`, `rateSpanOf`); null = no known end.
 final class SearchFailed extends OnlineSearchView {
-  const SearchFailed(this.failure, [this.retryAt]);
+  const SearchFailed(this.failure, [this.retryAt, this.span]);
 
   final OnlineFailure failure;
   final DateTime? retryAt;
+
+  /// Length of the pause when it began.
+  final Duration? span;
 }
 
 /// State of the page below the last row.
@@ -38,10 +41,11 @@ final class PagingLoading extends PagingState {
 }
 
 final class PagingFailed extends PagingState {
-  const PagingFailed(this.failure, [this.retryAt]);
+  const PagingFailed(this.failure, [this.retryAt, this.span]);
 
   final OnlineFailure failure;
   final DateTime? retryAt;
+  final Duration? span;
 }
 
 final class SearchResults extends OnlineSearchView {

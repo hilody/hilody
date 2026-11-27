@@ -14,7 +14,10 @@ import 'package:kanaru/src/online/state/search/online_search_controller.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/state/search/suggest_controller.dart';
 import 'package:kanaru/src/online/ui/search/online_search_routes.dart';
+import 'package:kanaru/src/online/ui/states/online_clock.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
+import 'package:kanaru/src/plugins/domain/config/config_field.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,6 +41,52 @@ class TestCapabilities extends Notifier<OnlineCapabilities?> {
 
   void set(OnlineCapabilities? v) => state = v;
 }
+
+/// Stand-ins for the plugin pages the failure strips lead to.
+List<RouteBase> pluginPageRoutes() => [
+  GoRoute(
+    path: '/settings/plugins',
+    builder: (_, _) => const Text('plugin store'),
+    routes: [
+      GoRoute(
+        path: 'p/:id',
+        builder: (_, s) => Text('plugin page ${s.pathParameters['id']}'),
+      ),
+    ],
+  ),
+];
+
+/// What the plugin's config status answers; a test changes it with [set].
+final testConfigStatus =
+    NotifierProvider<TestConfigStatus, AsyncValue<PluginConfigStatus?>>(
+      TestConfigStatus.new,
+    );
+
+class TestConfigStatus extends Notifier<AsyncValue<PluginConfigStatus?>> {
+  TestConfigStatus([PluginConfigStatus? initial]) : _initial = initial;
+
+  final PluginConfigStatus? _initial;
+
+  @override
+  AsyncValue<PluginConfigStatus?> build() =>
+      AsyncData(_initial ?? configStatus());
+
+  void set(AsyncValue<PluginConfigStatus?> v) => state = v;
+}
+
+/// The status of the test plugin: ready when [missing] is empty. [data] lets
+/// a test show a settings change.
+PluginConfigStatus configStatus({
+  List<String> missing = const [],
+  PluginConfigData data = const PluginConfigData(),
+}) => PluginConfigStatus(
+  row: audius(),
+  manifest: null,
+  data: data,
+  missingRequired: [
+    for (final t in missing) InputField(key: t, title: t, required: true),
+  ],
+);
 
 /// A [SuggestController] that records its calls and answers [answers] for
 /// any non-blank text.
@@ -91,6 +140,10 @@ Future<OnlineHarness> pumpOnline(
   Widget? Function(BuildContext)? rootBody,
   List<Override> overrides = const [],
   FakeSearch? search,
+  bool disableAnimations = false,
+  DateTime Function()? clock,
+  List<RouteBase> extraRoutes = const [],
+  List<String> configMissing = const [],
 }) async {
   tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
@@ -103,6 +156,14 @@ Future<OnlineHarness> pumpOnline(
       settingsStoreProvider.overrideWithValue(store),
       installedPluginProvider(sourceId)
           .overrideWithValue(plugin ?? AsyncData(audius())),
+      pluginConfigStatusProvider.overrideWith(
+        (ref, id) => ref.watch(testConfigStatus),
+      ),
+      if (configMissing.isNotEmpty)
+        testConfigStatus.overrideWith(
+          () => TestConfigStatus(configStatus(missing: configMissing)),
+        ),
+      if (clock != null) onlineClockProvider.overrideWithValue(clock),
       suggestControllerProvider(sourceId).overrideWith(() => suggest),
       onlineCapabilitiesProvider(sourceId)
           .overrideWith((ref) => ref.watch(testCapabilities)),
@@ -123,6 +184,7 @@ Future<OnlineHarness> pumpOnline(
             rootBody?.call(context) ?? const Text(stubText),
         routes: onlineSearchRoutes(),
       ),
+      ...extraRoutes,
     ],
   );
   addTearDown(router.dispose);
@@ -138,8 +200,10 @@ Future<OnlineHarness> pumpOnline(
         ],
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            disableAnimations: disableAnimations,
+          ),
           child: Scaffold(body: child),
         ),
         routerConfig: router,

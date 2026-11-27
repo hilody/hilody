@@ -9317,4 +9317,42 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineLoadingMore => 'Đang tải thêm…';
+
+  @override
+  String onlineNoResults(String source, String query) {
+    return '$source không có kết quả cho “$query”.';
+  }
+
+  @override
+  String get onlineNoResultsHint =>
+      'Thử từ khoá khác, hoặc tìm trên nguồn khác.';
+
+  @override
+  String get onlineLoading => 'Đang tải';
+
+  @override
+  String get onlineRateLimitedNoTime => 'Máy chủ báo quá nhiều yêu cầu (429)';
+
+  @override
+  String onlineRateMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count phút',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String onlineRateSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count giây',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onlineRetryReady => 'Có thể thử lại';
 }
