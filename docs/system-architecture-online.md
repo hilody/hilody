@@ -1,6 +1,6 @@
 # Online sources architecture
 
-The `online` module (`lib/src/online/`) sits above `library`, `playback` and `plugins` (`architecture.yaml`). It owns what streaming plugins (`metadata.type = streaming`) return and how the app turns it into rows and playback. This document grows with the module; today it covers the contract, the run client, failures, source rows and the track writer.
+The `online` module (`lib/src/online/`) sits above `library`, `playback` and `plugins` (`architecture.yaml`). It owns what streaming plugins (`metadata.type = streaming`) return and how the app turns it into rows and playback. This document grows with the module; today it covers the contract, the run client, failures, source rows, the track writer and the search UI.
 
 ## Layout
 
@@ -10,6 +10,7 @@ The `online` module (`lib/src/online/`) sits above `library`, `playback` and `pl
 - `domain/tracks/`: `persistableCoverUrl` (cover rule) and `playWindow`.
 - `data/tracks/`: `ensurePluginSource`, `cardTrackRow`, `OnlineTrackWriter`.
 - `state/online_data_providers.dart`: run client, writer and capabilities providers.
+- `state/search/`: search controllers and play action (see Search UI). `ui/{search,rows,states,online_root}/`: the pages and their parts.
 - `data/contract/`: readers that check plugin output once. They use `cleanText` and `pluginRequestHeaders` from `plugins/domain`.
 
 `online` does not import `lyrics`, so it has its own output exception (`OnlineOutputException`) instead of the lyrics one.
@@ -87,6 +88,50 @@ Rows are written only when the user refers to them: `OnlineTrackWriter.upsertCar
 - **Columns written:** `locator = rel_path = card id` (no format is derived), `title` + `title_search` + `title_sort`, `artist` + `artist_search`, the album triple (`album`, `album_title_key`, `album_artist_key` from `albumKeyFor`), `duration_ms`, `cover_url`. Optional fields are absent when the card has none, so a later write never erases a stored value. **Never written:** `track_artists`, `track_details`, `codec`, `status` (derived `remote`), user columns.
 - **Cover rule** (`persistableCoverUrl`). `cover_url` is stored only for an `https` link without user info, port or fragment, to a public name the plugin's manifest hosts cover (a host the user typed never does), at most 2000 characters, with no query parameter named like a credential (`t`, `s`, `u`, `token`, `key`, `sig`, `api_key`, `x-amz-signature`, `x-amz-credential`, `key-pair-id`, `policy`, `hdnts`, `hmac`, ... compared in lower case) and no query value or path segment equal to a value the user entered in the plugin's settings. Otherwise null, including a link whose percent escapes cannot be decoded (the rule never throws, so one bad card does not stop the others). The card in memory keeps its `artworkUrl` for display.
 - **Measured cost (Linux, load about 4.6, 200 new cards with artist and cover, median of 3):** about 210 ms in memory, about 260 ms on a file database on the background isolate. Above the 50 ms goal; it is latency off the UI isolate (one statement per row). A multi-row upsert helper in `database/` is the follow-up if it matters.
+
+## Search UI
+
+Search-only slice (plan U0a, 2026-11-28). Nothing links to these pages yet: the online root page and the source picker come with U0b, so today the pages are reached only through the router (and the integration self-check).
+
+**Routes** (`ui/search/online_search_routes.dart`, children of `/online`; paths from `OnlineLocations`):
+
+| Path | Page |
+|---|---|
+| `/online/search/:installId` (`?q=` pre-fills the box) | `OnlineInputPage`: field, recent searches, suggestions |
+| `/online/search/:installId/results?q=` | `OnlineResultsPage`: header, `ResultsBody` |
+
+A results link with a blank query or one over 2000 code points leaves the page after the frame. `OnlineSourceGate` gives each page the plugin's display name; a plugin that is gone sends the user to `/online` once. `OnlineSearchRoot` (`ui/online_root/`) is the body of a search-only source's root page: the recent searches, or the needs-config strip while a required setting is empty. It has no live place before U0b.
+
+**Controllers** (`state/search/`):
+
+- `OnlineSearchController` (family by `SearchKey` = install id + trimmed query) is one search. Every load bumps a generation and cancels the run before it, so a late answer is dropped. State is `SearchLoading`, `SearchEmpty`, `SearchFailed(failure, retryAt, span)` or `SearchResults(sections, pagingSection, next, rowsLoaded, paging)` with paging `PagingIdle | PagingLoading | PagingFailed`. `retry` ignores a tap while `retryAt` is in the future. A `pluginChanged` outcome is retried once, silently. Never logs the query or what came back (error type only).
+- **Lifecycle** (`SearchLifecycle`): results or "no results" are kept 5 minutes (`searchKeepAlive`) after the last viewer leaves; a failure or a spinner is never kept. With no visible listener the load is cancelled and rerun when seen again (an interrupted page load resumes as the same page).
+- **Paging merge** (`page_merge.dart`): the last `list` section is the one later pages extend (none: `next` is ignored). Cards of the `top` and `list` sections of a later page are appended, repeats skipped, shelves dropped. Paging stops (`next = null`) when a page adds no row, after 50 pages or at 1000 rows, whatever token the plugin sends.
+- **Config retry** (`ConfigRetry`): watches the plugin's config status. The last required field filled retries a needs-config / auth failure at once; any other settings change retries once after 1 s without a further change.
+- `SuggestController` (autocomplete of one install): 250 ms debounce, at most 6 suggestions shown, a newer text cancels the older run, `submitted()` drops a late answer so it cannot reopen the list. Text is never logged. The run client keeps autocomplete outside the serial queue (see Run client).
+
+**Play from a list** (`OnlinePlayAction.playFrom`): the queue is the tracks of the `top` and `list` sections in screen order (`playQueueCards`: shelves excluded, a repeated id once). `playWindow` takes at most 200 cards around the tapped one; `OnlineTrackWriter.upsertCards` writes them in one transaction; then `playTracks(ids, startIndex, context: PlayContext(selection, label: source name))`. The newest tap wins (`PlayRequests`, shared with the library): an older tap that finishes writing after a newer one began returns `superseded` and plays nothing. `playedIdsProvider` maps card id to track id so the page marks the playing row. Results: `played | superseded | refused | failed`; logs hold kinds and counts only.
+
+**Failure mapping** (`failure_style.dart`; the page shows one style per `OnlineFailureKind`):
+
+| Style | Kinds | Shown as |
+|---|---|---|
+| offline | `network` | message + Thử lại, no heading |
+| server down | `server`, `timeout`, `busy`, `gone`, `unsupported`, `pluginChanged` | message + Thử lại (heading kept below rows) |
+| rate limited | `rateLimited`, `paused` | strip with a countdown to `retryAt` (enabled retry when the end is unknown) |
+| needs config | `needsConfig`, `authRequired`, `authFailed` | strip with the empty field names and a ⧉ icon action to the plugin's page |
+| invalid | `invalidOutput`, `blockedHost`, `noScript`, `internal` | strip with "Kiểm tra cập nhật" (plugin store) |
+| plugin missing | `pluginMissing` | leaves the page |
+
+Under kept rows a failed page shows the same strips compact (title only) as a footer; `PagingFailed` keeps the rows. `retryAt` and the pause length (`span`) are decided once, when the failure arrives (`retryAtOf`, `rateSpanOf`), and live in the state; widgets never derive them from "now".
+
+**Failure mapping fix (F0).** A plugin that ends a run with the script error `network` is now classified by the fetch that failed: a failed socket (DNS, connect) is `network` (offline), a refused host is `blockedHost` (invalid), and anything else, including a plugin-reported 5xx, is `server` (server down). Before, every `network` script error read as "no connection".
+
+**UI pieces.** `OnlineSearchHeader` and `OnlineTopResultCard` live in `online/ui` and choose their layout from `FormFactor` (online-local; the shells stay the only place of width switching in app code). `KInlineNotice` (kanaru_ui) gained `iconAction` (`KInlineNoticeIconAction`: a second, icon-only action beside the text action; the ⧉ of the needs-config strip) and `retryAt` with `retryLabelOf`, `readyAnnouncement` and `retryNow` (the action is disabled and counts down, then enables and is announced once; the ticker rebuilds only the button). New `KIcons` (4): `fillQuery` (↖ of recent-search and suggestion rows), `offlineNetwork`, `serverUnreachable`, `rateLimited`. `OnlineTopResultCard` keeps its surface under a `GlobalKey` because `KFocusRing` wraps its child in a `Stack` once the ring shows, which would remount the surface and drop the focus that just arrived (the first Tab onto the card ended on the page again).
+
+**Recent searches** are shared with the library: see [system-architecture-library.md](./system-architecture-library.md) § Search history. A query is recorded when the user opens its results (`openResults`), not while typing.
+
+**Not in U0a** (later PRs): an entry point and source picker (U0b); filters / `more` sections; shelf arrows and shelf cards that open albums, playlists and artists (shelf cards are shown, tapping does nothing); heart and ⋮ menus on rows; stream resolving, so playback of a written row skips with `Unplayable(remote)` until P2a; HLS and radio (v2). Device self-check: `integration_test/online_search_selfcheck_test.dart`.
 
 ## Fixtures
 
