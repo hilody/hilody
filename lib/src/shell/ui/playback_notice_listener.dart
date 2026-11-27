@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../playback/domain/playable.dart';
 import '../../playback/domain/playback_notice.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../screens/plugins/plugin_paths.dart';
@@ -90,7 +91,7 @@ void showPlaybackNotice(
       remaining: notice.remaining,
       actionLabel: l10n.playbackNoticeRetry,
       onAction: notice.retry,
-      now: now ?? systemMonotonicNow,
+      now: now ?? defaultCountdownClock,
     );
     return;
   }
@@ -170,28 +171,41 @@ String rateLimitedSentence(
     : l10n.playbackNoticePauseEnded(notice.sourceName);
 
 /// Words for [notice].
-String noticeText(AppLocalizations l10n, PlaybackNotice notice) =>
-    switch (notice) {
-      TrackSkipped(:final title, :final count) when count > 1 =>
-        l10n.playbackNoticeSkippedMany(title, '${count - 1}'),
-      TrackSkipped(:final title) => l10n.playbackNoticeSkipped(title),
-      TrackFailed() => _failedText(l10n, notice),
-      FirstTrack() => l10n.playbackNoticeFirstTrack,
-      QueueEnd() => l10n.playbackNoticeQueueEnd,
-      QueueEmpty() => l10n.playbackNoticeQueueEmpty,
-      FocusDenied() => l10n.playbackNoticeFocusDenied,
-      PausedOffline() => l10n.playbackNoticePausedOffline,
-      PausedRateLimited() => rateLimitedSentence(
-        l10n,
-        notice,
-        notice.remaining,
-      ),
-      PausedNeedsConfig(:final sourceName) =>
-        l10n.playbackNoticePausedNeedsConfig(sourceName),
-      PausedSourceBusy(:final sourceName) => l10n.playbackNoticePausedBusy(
-        sourceName,
-      ),
-    };
+String noticeText(
+  AppLocalizations l10n,
+  PlaybackNotice notice,
+) => switch (notice) {
+  TrackSkipped(
+    :final title,
+    :final count,
+    reason: UnplayableReason.sourceRemoved,
+  )
+      when count > 1 =>
+    l10n.playbackNoticeSkippedRemovedMany(title, '${count - 1}'),
+  TrackSkipped(:final title, reason: UnplayableReason.sourceRemoved) =>
+    l10n.playbackNoticeSkippedRemoved(title),
+  TrackSkipped(:final title, :final count, reason: UnplayableReason.proLocked)
+      when count > 1 =>
+    l10n.playbackNoticeSkippedLockedMany(title, '${count - 1}'),
+  TrackSkipped(:final title, reason: UnplayableReason.proLocked) =>
+    l10n.playbackNoticeSkippedLocked(title),
+  TrackSkipped(:final title, :final count) when count > 1 =>
+    l10n.playbackNoticeSkippedMany(title, '${count - 1}'),
+  TrackSkipped(:final title) => l10n.playbackNoticeSkipped(title),
+  TrackFailed() => _failedText(l10n, notice),
+  FirstTrack() => l10n.playbackNoticeFirstTrack,
+  QueueEnd() => l10n.playbackNoticeQueueEnd,
+  QueueEmpty() => l10n.playbackNoticeQueueEmpty,
+  FocusDenied() => l10n.playbackNoticeFocusDenied,
+  PausedOffline() => l10n.playbackNoticePausedOffline,
+  PausedRateLimited() => rateLimitedSentence(l10n, notice, notice.remaining),
+  PausedNeedsConfig(:final sourceName) => l10n.playbackNoticePausedNeedsConfig(
+    sourceName,
+  ),
+  PausedSourceBusy(:final sourceName) => l10n.playbackNoticePausedBusy(
+    sourceName,
+  ),
+};
 
 String _failedText(AppLocalizations l10n, TrackFailed n) {
   final source = n.sourceName;

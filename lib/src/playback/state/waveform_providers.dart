@@ -42,6 +42,7 @@ final waveformLoaderProvider = Provider<WaveformLoader>(
       final playable = (await ref.read(playableResolverProvider).resolve([
         id,
       ]))[id];
+      // Remote streams have no waveform here: the seek bar uses its fallback.
       return playable is LocalFile ? playable.path : null;
     },
   ),

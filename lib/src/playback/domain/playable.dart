@@ -8,7 +8,7 @@ enum UnplayableReason {
   /// The user took the track out of the library.
   hidden,
 
-  /// A remote or plugin track (not playable in this version).
+  /// A remote or plugin track with no remote playback in this build.
   remote,
 
   /// A track inside a CUE sheet (not playable in this version).
@@ -22,6 +22,12 @@ enum UnplayableReason {
 
   /// No such track.
   unknownTrack,
+
+  /// Its plugin is no longer installed, or the install generation changed.
+  sourceRemoved,
+
+  /// The free edition does not play it; it needs Kanaru Pro.
+  proLocked,
 }
 
 /// What the engine may be given for one track.
@@ -47,6 +53,29 @@ class LocalFile extends Playable {
 
   @override
   String toString() => 'LocalFile($path)';
+}
+
+/// A stream the app's own loopback proxy serves; [installId] names the plugin.
+class RemoteStream extends Playable {
+  const RemoteStream(this.uri, this.durationMs, {required this.installId});
+
+  final Uri uri;
+  final int? durationMs;
+  final String installId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RemoteStream &&
+      other.uri == uri &&
+      other.durationMs == durationMs &&
+      other.installId == installId;
+
+  @override
+  int get hashCode => Object.hash(uri, durationMs, installId);
+
+  // The uri holds a token: never print it.
+  @override
+  String toString() => 'RemoteStream($installId)';
 }
 
 class Unplayable extends Playable {

@@ -1,11 +1,18 @@
 import 'package:drift/drift.dart';
+import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import '../../database/tables.dart';
 import '../../media/domain/track_id.dart';
 import '../domain/playable.dart';
+import '../domain/remote_playback.dart';
 
 const _chunk = 500;
+
+/// Longest wait for one `urlFor` before that entry is left unplayable.
+const _urlForTimeout = Duration(seconds: 2);
+
+final _log = Logger('PlayableResolver');
 
 /// Same rule as `media/domain/track_info.dart` (private there): a locator
 /// ending in `#NN` is a track inside a CUE sheet.
@@ -20,6 +27,9 @@ class PlayableRow {
     required this.durationMs,
     required this.sourceKind,
     required this.sourceDeleted,
+    required this.sourceId,
+    this.sourceRoot,
+    this.sourceAccount,
     required this.mountRoot,
     required this.mountEnabled,
   });
@@ -29,6 +39,11 @@ class PlayableRow {
   final int? durationMs;
   final String sourceKind;
   final bool sourceDeleted;
+  final int sourceId;
+
+  /// `sources.root`: the install id of a plugin source.
+  final String? sourceRoot;
+  final String? sourceAccount;
 
   /// Null when the source has no mount (or a mount without a path).
   final String? mountRoot;
@@ -67,11 +82,55 @@ Playable decidePlayable(PlayableRow? row) {
   );
 }
 
-/// Resolves local tracks to file paths from the library database.
+/// What the remote port is asked for; null when the row is not a live
+/// plugin track.
+RemoteTrackRef? remoteRefOf(PlayableRow row) {
+  final root = row.sourceRoot;
+  if (row.sourceDeleted ||
+      row.status != TrackStatus.remote ||
+      row.sourceKind != SourceKind.plugin ||
+      root == null) {
+    return null;
+  }
+  return RemoteTrackRef(
+    sourceId: row.sourceId,
+    installId: root,
+    account: row.sourceAccount,
+    locator: row.locator,
+    durationMs: row.durationMs,
+  );
+}
+
+/// Resolves tracks from the library database: local files to paths, plugin
+/// rows through the remote port.
 class LocalPlayableResolver implements PlayableResolver {
-  LocalPlayableResolver(this._db);
+  LocalPlayableResolver(this._db, {this._remote = const NoRemotePlayback()});
 
   final DatabaseConnectionUser _db;
+  final RemotePlayback _remote;
+
+  /// The port may only hand out a stream of this ref's own install, or say why
+  /// it cannot; anything else (a local file, another install) fails closed.
+  static bool _acceptable(Playable got, RemoteTrackRef ref) => switch (got) {
+    RemoteStream(:final installId) => installId == ref.installId,
+    Unplayable(:final reason) =>
+      reason == UnplayableReason.remote ||
+          reason == UnplayableReason.sourceRemoved ||
+          reason == UnplayableReason.proLocked,
+    LocalFile() => false,
+  };
+
+  /// One isolated call: a throw or a hang leaves only this entry unplayable.
+  Future<Playable> _urlFor(RemoteTrackRef ref) async {
+    try {
+      final got = await _remote.urlFor(ref).timeout(_urlForTimeout);
+      if (_acceptable(got, ref)) return got;
+      _log.warning('urlFor gave an unusable answer: ${got.runtimeType}');
+    } on Object catch (e) {
+      _log.warning('urlFor failed: ${e.runtimeType}');
+    }
+    return const Unplayable(UnplayableReason.remote);
+  }
 
   @override
   Future<Map<TrackId, Playable>> resolve(List<TrackId> ids) async {
@@ -86,7 +145,8 @@ class LocalPlayableResolver implements PlayableResolver {
       final result = await _db
           .customSelect(
             'SELECT t.id, t.status, t.locator, t.duration_ms, s.kind, '
-            's.deleted_at, m.root, m.enabled '
+            's.deleted_at, s.id AS source_id, s.root AS source_root, '
+            's.account AS source_account, m.root, m.enabled '
             'FROM tracks t JOIN sources s ON s.id = t.source_id '
             'LEFT JOIN source_mounts m ON m.source_id = t.source_id '
             'WHERE t.id IN (${List.filled(part.length, '?').join(', ')})',
@@ -100,11 +160,24 @@ class LocalPlayableResolver implements PlayableResolver {
           durationMs: r.readNullable<int>('duration_ms'),
           sourceKind: r.read<String>('kind'),
           sourceDeleted: r.readNullable<int>('deleted_at') != null,
+          sourceId: r.read<int>('source_id'),
+          sourceRoot: r.readNullable<String>('source_root'),
+          sourceAccount: r.readNullable<String>('source_account'),
           mountRoot: r.readNullable<String>('root'),
           mountEnabled: (r.readNullable<int>('enabled') ?? 0) != 0,
         );
       }
     }
-    return {for (final id in wanted) TrackId(id): decidePlayable(rows[id])};
+    final remote = <int, Future<Playable>>{};
+    for (final id in wanted) {
+      final row = rows[id];
+      final ref = row == null ? null : remoteRefOf(row);
+      if (ref != null) remote[id] = _urlFor(ref);
+    }
+    final answered = {for (final e in remote.entries) e.key: await e.value};
+    return {
+      for (final id in wanted)
+        TrackId(id): answered[id] ?? decidePlayable(rows[id]),
+    };
   }
 }

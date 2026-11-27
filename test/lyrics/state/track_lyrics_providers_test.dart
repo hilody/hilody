@@ -117,6 +117,18 @@ void main() {
     await h.until(() => sub.read() is LyricsNoSource);
   });
 
+  test('a remote stream is unavailable and nothing is read', () async {
+    final id = await h.addTrackRow('a.flac');
+    h.resolver.answers[id] = RemoteStream(
+      Uri.parse('http://127.0.0.1:1/t/x'),
+      null,
+      installId: 'inst-1',
+    );
+    final sub = await watch(id);
+    expect(sub.read(), const LyricsUnavailable(UnplayableReason.remote));
+    expect(h.reader.tagReads, isEmpty);
+  });
+
   test('an unplayable track is unavailable and nothing is read', () async {
     final id = await h.addTrackRow('a.flac');
     h.resolver.answers[id] = const Unplayable(UnplayableReason.missing);

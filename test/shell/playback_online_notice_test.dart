@@ -5,6 +5,7 @@ import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/shell/ui/playback_notice_listener.dart';
+import 'package:kanaru/src/shell/ui/playback_notice_snack_bar.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -287,6 +288,44 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SnackBar), findsNothing);
       expect(calls, 0);
+    });
+
+    testWidgets('a clock jump while the device sleeps ends the count', (
+      tester,
+    ) async {
+      final clock = _Clock();
+      await _show(
+        tester,
+        _limited(remaining: const Duration(seconds: 45)),
+        clock: clock,
+      );
+      clock.t += const Duration(minutes: 10);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Audius is no longer paused.'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.widgetWithText(TextButton, 'Retry')),
+        isSemantics(isEnabled: true),
+      );
+    });
+
+    testWidgets('a clock moved backwards never shows more than the start', (
+      tester,
+    ) async {
+      final clock = _Clock()..t = const Duration(minutes: 5);
+      await _show(
+        tester,
+        _limited(remaining: const Duration(seconds: 30)),
+        clock: clock,
+      );
+      clock.t -= const Duration(minutes: 2);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('resume in 0:30'), findsOneWidget);
+    });
+
+    test('the default countdown clock is the wall clock', () {
+      expect(defaultCountdownClock, same(systemWallNow));
+      final wall = DateTime.now().microsecondsSinceEpoch;
+      expect((wall - systemWallNow().inMicroseconds).abs(), lessThan(5000000));
     });
 
     testWidgets('countdown stays 10 s while counting', (tester) async {
