@@ -12,6 +12,7 @@
 - Media controls (MPRIS, `audio_service`) and audio focus: this file.
 - Sleep timer (modes, ranges, policy seam, wall clock): this file, section Sleep timer.
 - Waveform (Rust decode, cache, loader, seek bar): this file, section Waveform.
+- Remote streams (port, per-file pins and the `on_load` hook, failure classes, restore): this file, sections Playable resolver, Audio engine, Player controller, Restore.
 - Android notification icon: `android/app/src/main/res/drawable/ic_stat_kanaru.xml` is the monochrome (white) status-bar icon. `AudioServiceConfig.androidNotificationIcon` must be `'drawable/ic_stat_kanaru'`; the launcher icon is coloured and shows as a grey square in the status bar.
 
 ## Commands
@@ -240,9 +241,10 @@ Future<void> replaceQueue(DatabaseConnectionUser db, List<int> trackIds, int now
 
 ## Playable resolver
 
-`domain/playable.dart`: `Playable` is `LocalFile(path, durationMs)` or `Unplayable(reason)`;
-`UnplayableReason` is `missing | hidden | remote | cue | noMount | removedSource | unknownTrack`.
-`PlayableResolver.resolve(ids)` returns one entry per distinct id.
+`domain/playable.dart`: `Playable` is `LocalFile(path, durationMs)`, `RemoteStream(uri, durationMs, installId,
+sourceName)` or `Unplayable(reason)`; `UnplayableReason` is `missing | hidden | remote | cue | noMount |
+removedSource | unknownTrack | sourceRemoved | proLocked`. `PlayableResolver.resolve(ids)` returns one entry per
+distinct id. `RemoteStream.toString` never prints the URI (it holds the proxy token).
 
 `data/playable_resolver.dart` (`LocalPlayableResolver`) joins `tracks`, `sources` and
 `source_mounts` (500 ids per query) and decides in this order (`decidePlayable`, pure):
@@ -255,6 +257,26 @@ Future<void> replaceQueue(DatabaseConnectionUser db, List<int> trackIds, int now
 6. no mount, mount without a root, or mount disabled: `noMount`;
 7. else `LocalFile(join(root, locator segments))`. The locator is used byte for byte (no Unicode
    normalisation).
+
+**Remote rows.** A live plugin row (`remoteRefOf`: source not deleted, `status = remote`, source kind `plugin`,
+`sources.root` set) is not decided by the list above but handed to the port as a `RemoteTrackRef(sourceId,
+installId = sources.root, account = sources.account, locator, durationMs)`. The port is `RemotePlayback`
+(`domain/remote_playback.dart`, no Flutter import); the resolver is built with `ref.read(remotePlaybackProvider)`.
+
+- **Port:** `urlFor(ref)` is a pure lookup (no run, no registration): a `RemoteStream` of the ref's own install, or
+  `Unplayable(remote | sourceRemoved | proLocked)`. `openOptionsFor(uri, abandoned:)` resolves the stream, sniffs it
+  and re-checks installed, unlocked and install generation at that moment; null means refused, with the failure
+  recorded first; it stops its work when `abandoned` completes. `failureOf(uri)` answers from memory. `prepare(uri)`
+  warms a next stream (no caller yet). `RemoteOpenOptions(format)` carries only the demuxer format; the engine adds the
+  whitelist.
+- **Default:** `NoRemotePlayback` answers `Unplayable(remote)` for every ref, which is what `decidePlayable` returns
+  for a remote row, so nothing changes until the online module overrides `remotePlaybackProvider`. The provider is
+  app-lifetime (a plain `Provider`, never `autoDispose`, watches nothing); every reader uses `ref.read`.
+- **Isolation:** each `urlFor` call is bounded by 2 s and has its own catch; a throw, a hang or an answer that is not
+  its own install's `RemoteStream` (a local file, another install) leaves only that entry `Unplayable(remote)`. Other
+  rows of the same window are unaffected.
+- **Lyrics and waveform:** `RemoteStream` gives lyrics `unavailable(remote)` and no waveform path (the seek bar uses
+  its fallback).
 
 ## Play log writer
 
@@ -277,8 +299,11 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   `eof-reached`) trigger a fresh read of mpv (never `player.state.playlist`, which lags) that
   `MpvPlaylistTracker` turns into events.
 - **Options** (`mpv_options.dart`): `sub-auto=no`, `gapless-audio=weak`, `cache-on-disk=no`,
-  `demuxer=lavf`, `demuxer-lavf-o=protocol_whitelist=file`, `ytdl=no`, `vid=no`; read back with
-  a warning: `gapless-audio`, `demuxer-lavf-o`, `keep-open` (must be `yes`, media_kit's own).
+  `demuxer=lavf`, `demuxer-lavf-o=protocol_whitelist=file`, `ytdl=no`, `vid=no`, `network-timeout=45` (media_kit's 5 s
+  fails a slow first byte; it covers only the GET after `on_load`, which the proxy serves from the chunk it already
+  sniffed, never the open wait) and `prefetch-playlist=no` (prefetch would open the next URL before `on_load` could pin
+  it: while per-file pins are the barrier it stays off). Read back with a warning: `gapless-audio`, `demuxer`,
+  `prefetch-playlist`, `demuxer-lavf-o`, `keep-open` (must be `yes`, media_kit's own).
 - **keep-open / end of file:** at the end of the last entry mpv pauses with `eof-reached` instead of
   going idle. `Ended` fires once for that entry when nothing is handed after it; the pause flip is
   not a user pause. A `setNext` that arrives after the end of file appends, then `playlist-next`,
@@ -293,10 +318,69 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   by mpv entry id, never by path. Promote only when mpv plays the handed-over id. An entry failed iff
   mpv left it without ever reporting a duration; idle with a next queued fails the current only if
   it never loaded, and the next. A promoted entry re-reports its duration.
+- **Remote streams** (`EngineMedia.remote(token, canonicalUrl)`; `EngineMedia.path` holds the URL, `uri` is not
+  `Uri.file`d). The remote side lives in `media_kit_engine_remote.dart` (a `part` of the engine), `remote_open_coordinator.dart`,
+  `handed_out_urls.dart` and `remote_load_hook.dart`.
+  - **Nothing waits in `on_load`.** media_kit awaits its hooks inside its serial event handler and every async
+    command waits for a reply event behind that handler, so a wait or a `command` in the hook freezes pause, seek and
+    stop (the old app measured it). The options are resolved **before** `loadfile`, outside every command chain.
+  - **Pending-open coordinator** (`RemoteOpenCoordinator`, a port of the old `OpenCoordinator`). A remote current
+    `load` stops the old file (quick, on the chain), waits a 300 ms grace (a burst of skips asks for the last one only),
+    then calls `openOptionsFor(uri, abandoned:)` for up to 46 s (the proxy's 41 s first-byte budget plus 5 s, so the
+    proxy's recorded failure wins). Only with options in hand does `loadfile` enter the chain. While it waits, `play`,
+    `pause`, `seek` and `setNext` update the pending open and return at once (`EngineSeeked` is emitted for a seek); a
+    newer `load`, `stop` or `dispose` abandons it **at the call**, never when the chain gets to it. A remote next is
+    resolved at hand-over (no grace) and appended once its options arrive (not ready by the end of the current entry:
+    mpv has no next, the controller loads the entry itself and adopts that resolve). A later load of the same URL
+    adopts a fresh pending resolve; a failure or a timeout is reused only for 10 s. Timers are cancellable `Timer`s.
+  - **Raw `loadfile`:** a remote current is loaded with `loadfile <url> replace` (paused, then an unpause), never
+    `Player.open`, which would leave the URL, with its token, in a temporary playlist file for seconds. media_kit's own
+    `current` list then goes stale (harmless: only `open` ever reloads from it), and `play` unpauses mpv directly.
+    The URL is the canonical `Uri.parse(u).toString()` for both mpv and the slot (media_kit re-serialises network URIs).
+  - **Per-load slots** (`HandedOutSlots`, `LoadSlot(token, url, options, start, abandoned)`): one per remote load mpv
+    holds (at most current + next), consumed once, first unconsumed slot whose URL equals mpv's `path`. They are keyed
+    by load, not by URL, because repeat one and the same track queued twice share a URL. `replace` and `stop` clear
+    them; a promoted entry drops the slots of earlier loads; clearing completes their `abandoned` signals.
+  - **The hook** (`runRemoteLoadHook`, pure over `MpvProperties`; registered on media_kit's `on_load` after the
+    player is created) only reads and sets properties:
+    1. read `path`; a **positive local match** (non-empty, starts with `/` and parses with scheme `''`, or starts with
+       `file://`) returns at once, nothing set. An empty or unreadable path is **not** local (media_kit's
+       `getProperty` returns `""` on error);
+    2. take the slot for `path`; none means refuse;
+    3. the format must be one of `mp3`, `mov`, `matroska`, else refuse with code `options-not-applied`;
+    4. set `file-local-options/demuxer-lavf-format`, `file-local-options/demuxer-lavf-o=protocol_whitelist=[none]`
+       and, for a resume offset, `file-local-options/start`;
+    5. **read both pins back** (mpv returns its own bracket-free form: `protocol_whitelist=none`); a mismatch or a throw
+       refuses with `options-not-applied`;
+    6. **refuse** by setting the plain property `stream-open-filename=kanaru-refused://` and reading it back: mpv opens
+       nothing, the entry fails with **no request** and mpv goes on to the next entry. If the read-back fails the hook
+       logs a warning and completes the slot's `abandoned` (the proxy then refuses its GET). The hook never sends a
+       command (`stop` from the hook wipes a queued `replace` and deadlocks under media_kit).
+    Result `HookOutcome`: `local | pinned | refused`. Unpinned play never happens: every doubt refuses.
+  - **Codes:** a refused entry's `EngineFailed.code` is `options-not-applied`; an open that timed out is
+    `options-timeout`; a port that returned null gives `EngineFailed` without a code (the controller reads
+    `failureOf`). Codes are keyed by `EngineToken`, consumed once and cleared on reset; one helper attaches them for
+    both the poll path and the event path.
+  - **Read-back list** of a remote load, at hook time: `file-local-options/demuxer-lavf-format` (`mp3`),
+    `file-local-options/demuxer-lavf-o` (`protocol_whitelist=none`), `file-local-options/start` (`2` for a 2 s resume;
+    `none` when unset, as read on Linux mpv 0.41), `stream-open-filename` (the URL, or `kanaru-refused://` when refused). A local entry reads
+    `''` for the format and `protocol_whitelist=file` for the options.
+  - **Log redaction:** `redactProxyToken` (first step of `scrubPaths`) replaces everything after `host:port` of any
+    loopback `http(s)` URL by `/<redacted>`, so neither the proxy token nor a query secret reaches a log line.
+  - **Init watchdog:** a warning when player init has not finished after 10 s and one `info` with the total when it
+    took longer; `dispose` bounds each wait (unobserve, subscriptions, the command chain, the player) at 5 s, and skips
+    `unobserveProperty` when init never finished, so a hung init cannot wedge teardown.
 - **Test engines:** `SilentAudioEngine` (no native library, synthetic 180 s duration, ticks only
   while playing) is the default under `flutter test` (`FLUTTER_TEST=true`) through
-  `audioEngineFactoryProvider`. `test/playback/support/fake_audio_engine.dart` is the scripted one.
-  The libmpv smoke test runs only with `KANARU_MPV_SMOKE=1` (`ao=null`).
+  `audioEngineFactoryProvider`. `test/playback/support/fake_audio_engine.dart` is the scripted one;
+  `fake_remote_playback.dart` and `fake_mpv_console.dart` (which models media_kit's real contract: `set` never throws,
+  `get` returns `""` on error) serve the remote unit tests.
+  The libmpv smoke test runs only with `KANARU_MPV_SMOKE=1` (`ao=null`). Its `remote loopback` group runs
+  `MediaKitEngine` against an in-test `shelf` server on `127.0.0.1` (token path, `audio/mpeg`, Range, request counts,
+  a held first byte) and a test port: pin and read-back, local entries untouched, refusal with 0 requests and the next
+  entry playing, a never-handed-out URL refused, commands under 1 s while an open waits, a 10 s first byte, no token in
+  logs or temp files, and mpv's cache numbers. `integration_test/remote_playback_seam_test.dart` drives the same seam
+  through the real app (fake port, seeded plugin rows) on Linux and on the phone.
 
 ## Player controller
 
@@ -353,6 +437,46 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   action resets the counter. `Ended` with repeat off pauses the engine and the intent at the end of the
   last entry (the entry stays current; Play starts it over; an entry added later waits paused). A seek
   back from the end makes a second `Ended` possible.
+- **Remote entries** (`player_controller_remote.dart`, a `part` of the controller; every branch is gated on
+  `RemoteStream` or a remote token, so local playback follows the code above unchanged). The controller holds the port
+  (`remotePlaybackProvider`, read once), `_blocks` (per install) and `_offline`.
+  - **Failure classes** (`RemoteFailureKind` to `RemoteFailureClass`), from `failureOf(uri)` (bounded by 2 s):
+
+    | Kind | Class | What happens |
+    |---|---|---|
+    | `track` | track | `TrackFailed`, skip to the next entry (today's path) |
+    | `sourceRemoved`, `proLocked` | track | no `TrackFailed`: the entry is re-resolved once, the skip loop groups it into one `TrackSkipped` notice ("plugin đã gỡ" / "cần Pro"); still a `RemoteStream` means the track path |
+    | `authRequired`, `needsConfig` | source | pause on the first one: `PausedNeedsConfig` (opens the plugin page) |
+    | `rateLimited` | source | pause until the wall-clock end (`PausedRateLimited`, countdown); the end is the port's `until`, capped by its `pauseLength`; without `until`, 60 s |
+    | `busy` | source | `PausedSourceBusy` with Retry |
+    | `offline` | network | `PausedOffline` with Retry, blocks every remote entry |
+
+    Order of classification (`_onRemoteFailed`): the port's record, else code `options-timeout` as `busy`, else code
+    `options-not-applied` or no record as a track failure.
+  - **Open rule:** a remote current is loaded only while the intent is `playing` and its install is not blocked
+    (`_holdRemote`). A held entry stays current, nothing is loaded or resolved by the engine, and its row duration is
+    shown (`_heldDuration`). A remote next is handed over only while playing and not blocked; the paused drain never
+    reopens a failed entry.
+  - **Block rule:** a blocked entry is never loaded and never skipped, whatever the intent. Reaching one (a natural
+    advance or a jump) sets the intent to paused, halts the engine and keeps the entry.
+  - **Notice rule:** the pause notice shows when the block takes the intent from playing to paused (an automatic
+    advance included), or when the pair (block episode, entry) differs from the last one noticed; a paused drain on the
+    same entry says nothing.
+  - **`_pauseAt`:** `_generation++` and `_forceReload = true` **before** `_halt()`, so the rest of that load's events
+    (a failed + advanced pair arrives in one snapshot) cannot make the next entry current; it jumps to the failed entry
+    if mpv had advanced, sets the intent to paused and posts one notice. Nothing is marked bad or skipped.
+  - **Bound:** three track-level failures in a row from one install with no `EngineLoaded` between (`_trackFails`)
+    turn into a `busy` pause, so a plugin that fails every track does not spend a run per queue entry. The local bound
+    (`_failuresInRow >= queue length`) stays for local files.
+  - **Lifting:** an explicit user command that moves or starts playback (play, `playPause`, next, previous,
+    `previousPressed`, `playEntry`, a new queue, Retry) lifts offline, busy and needs-config blocks; one try follows. A
+    rate limit ends only by the wall clock (a user command during it shows the notice again without a load). The
+    controller keeps the end as a wall-clock time (`untilMs`), so a sleeping phone does not stretch the pause; a
+    backwards clock jump moves the end back by the jump seen, and the remaining time never exceeds the announced length.
+    The snack bar's countdown display reads the wall clock too (`defaultCountdownClock`, in the shell).
+  - **Retry** (`_retry`) is a `play()` on the chain; after `dispose` it returns and a closed chain's error is caught.
+  - **Notices:** `TrackSkipped(title, sourceRemoved | proLocked, n)` has its own one and "and n more" texts
+    (`playbackNoticeSkippedRemoved{,Many}`, `playbackNoticeSkippedLocked{,Many}`) in `playback_notice_listener.dart`.
 - **Stop policy and `TrackEnd`:** `domain/sleep_stop_policy.dart` holds `SleepStopPolicy`
   (`stopsAfterCurrent(queue, repeatTimes)`, `trackEnded()`) and the `TrackEnd` value. The owner installs a
   policy with `setSleepStopPolicy` (null removes it) and calls `sleepPolicyChanged` when its answer may
@@ -610,6 +734,10 @@ saved session; commands made meanwhile queue behind it and apply to the restored
   when the library lists the file but the engine cannot open it (drive unplugged, file moved): the
   failure is swallowed, the rest of that load's events are dropped, and nothing walks through the queue.
   A user Play lifts the freeze, retries the file once, then skips forward with a notice. A missing drive therefore keeps the good session.
+- **Remote current on restore:** it loads **nothing**: the open rule above holds a remote current while the intent is
+  not `playing`, so a restore makes 0 engine loads and no `openOptionsFor` or `prepare` (`urlFor` may run: it starts no
+  run). The entry stays current with its row duration and the saved position; the first Play opens it (the session is
+  never rewritten by a restore, so a plugin that is gone does not lose the queue).
 
 ## Position saves
 
@@ -1008,6 +1136,8 @@ A port of the old app's screen (`~/dev/kanaru/lib/features/player/now_playing/`)
 
 Levels for the Now Playing seek bar on both shells. The mini player and the player bar keep the flat `KSeekBar`.
 
+A remote (plugin) entry has no waveform: the loader's `pathOf` is null for anything but a `LocalFile`, so the bar shows its ★ fallback (see Playable resolver).
+
 **Style setting.** `playback.seek_bar_style` (`playback/domain/seek_bar_style.dart`, `SeekBarStyle` bars (default) | dots | line | mirror | squiggle | flat, `seekBarStyleProvider`), chosen on Settings > Appearance > Seek bar (cards below); fallback and option groups in the settings table. `needsWaveform(style, squiggleOptions)` is true for the wave kinds and for a chosen squiggle with `motion: music`. `PlaybackWaveformSeekBar` watches `waveformProvider` only then; otherwise no decode job starts. The squiggle as the fallback never decodes (music behaves as drift). The style picks the bar: the wave kinds a `KWaveformSeekBar` (shapes below), `squiggle` a `KSquiggleSeekBar` (it gets the levels only while its motion is music and they are ready; no levels means drift), `flat` a `KFlatStyledSeekBar` (no status, no phase machine, no ticker of its own unless an effect runs). A squiggle that follows the music never draws the waveform bar.
 
 **Seek bar page** (`screens/settings/ui/appearance/`, no `data/` or `database/` imports; content width `KLayout.settingsWide` = 760 through `SettingsScaffold(maxWidth:)`, every other settings page keeps 720). No caption under the header and no plugin block. Two blocks:
@@ -1188,6 +1318,7 @@ these before changing the design:
 |---|---|
 | Player and queue | `lib/core/player/player_service.dart`, `play_queue.dart`, `player_queue_commands.dart`, `mpv_playlist_tracker.dart`, `gapless_sync.dart` |
 | Media controls | `lib/core/media_controls/media_controls.dart`, `lib/core/media_controls/mpris/` (`mpris_media_controls.dart`, `mpris_properties.dart`, `mpris_bus_name.dart`) |
+| Remote open | `lib/core/player/{remote_open_wait,mpv_remote_file_options,media_kit_backend,play_uri,mpv_startup_options}.dart` |
 | Waveform | `rust/src/{waveform_levels,waveform_decode,waveform_decode_limits,waveform_job}.rs`, `lib/features/player/waveform/` |
 
 Pitfalls the old app hit, and where the design answers them:
@@ -1212,6 +1343,26 @@ Pitfalls the old app hit, and where the design answers them:
 - The bus name clashed between debug and release builds and hot restarts.
   Answer: `org.mpris.MediaPlayer2.kanaru_community`, with the `.instance<pid>`
   fallback (see [ARCHITECTURE.md](../ARCHITECTURE.md#platform-identifiers)).
+
+Remote playback, ported from the old app and what changed (the old app's `OpenCoordinator`, `HandedOutUrls`, hook and
+failure handling):
+
+| Old | Here |
+|---|---|
+| Wait for the stream format **outside** the command chain, 300 ms grace, a newer open or stop gives up at once, play / pause / seek taken by the waiting open | **Ported** (`remote_open_coordinator.dart`); it waits for the pinned options, not only the format |
+| Resolve the next at hand-over so the hook finds it ready; media_kit awaits hooks before the next event (measured freeze) | **Ported**; the hook never waits |
+| `HandedOutUrls` (32 URLs, exact match) | **Adapted**: per-load slots (current + next), consumed once |
+| On a failure, open the file without options | **Not ported**: a failure refuses the entry, never unpinned |
+| Per-file options for HLS only, progressive unpinned | **Not ported**: progressive is pinned too (`mp3`, `mov`, `matroska` + `[none]`) |
+| `protocol_whitelist=[...]` with brackets; read-back of `demuxer` | **Ported**; the read-back compares mpv's bracket-free form |
+| Format wait 30 s against a proxy 25 s | **Ported** as a margin: 46 s against 41 s |
+| `redactProxyToken` | **Ported** into `scrubPaths` |
+| `network-timeout` 30 | **Adapted**: 45, only the GET after the hook |
+| The `kanaru-source:` fallback URI | **Not ported**: the resolver returns `Unplayable`, nothing unplayable reaches the engine |
+| Session codec dropped remote tracks on restore | **Not ported**: remote entries are `tracks` rows, restore keeps them unopened |
+| Stop the player when a plugin is dropped | **Not ported**: the skip path |
+| Every remote failure skips (25 failures in 12 s on SoundCloud) | **Replaced** by the failure classes, the pause rule and the three-in-a-row bound |
+| A URL with the token in a temporary playlist for 5 s | **Ported as a rule**: raw `loadfile` for a remote current |
 
 ## Cover tint
 
