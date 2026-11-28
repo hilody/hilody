@@ -413,9 +413,12 @@ Future<void> _openPluginSettingsAndBack(WidgetTester tester) async {
   final resultsPath = '/online/search/$sourceId/results';
   expect(where(), resultsPath);
   expect(find.byType(OnlineResultsPage), findsOneWidget);
-  expect(pluginSettings, findsOneWidget);
+  // The strip sits in the shell's merged semantics, so its label is not an
+  // exact node label here: find the icon button itself.
+  final openSettings = iconButton(KIcons.openInNew);
+  expect(openSettings, findsOneWidget);
 
-  await tester.tap(pluginSettings);
+  await tester.tap(openSettings);
   await tester.pumpAndSettle();
   expect(where(), '/settings/plugins/p/$sourceId');
 
