@@ -5,6 +5,7 @@ import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
 import 'package:kanaru/src/ai/domain/conversation/parts.dart';
 import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
 import 'package:kanaru/src/ai/state/chat_view/message_view.dart';
+import 'package:kanaru/src/ai/ui/chat_jump_button.dart';
 
 import '../../support/icon_button_finders.dart';
 import 'support/chat_list_harness.dart';
@@ -119,6 +120,99 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(setup.data.olderRequests, 1);
+    });
+  });
+
+  group('following the end', () {
+    // A finished conversation, at the end, with a streaming answer whose text
+    // can grow to change the content extent.
+    Future<({ListSetup setup, FakeLiveText live})> open(
+      WidgetTester tester,
+    ) async {
+      final setup = await pumpChatList(tester);
+      await setup.setMessages(tester, [
+        ..._long(20),
+        _answer(900, 'start', state: AiMessageState.streaming),
+      ]);
+      setup.session.setTurn(TurnState.streaming);
+      final live = setup.container.read(fakeLiveTextProvider.notifier);
+      live.set('start');
+      await tester.pump();
+      await tester.pump();
+      return (setup: setup, live: live);
+    }
+
+    Future<void> grow(WidgetTester tester, FakeLiveText live, int n) async {
+      live.set('start${'\n\nanother paragraph of streamed text' * n}');
+      for (var i = 0; i < 3; i++) {
+        await tester.pump();
+      }
+    }
+
+    // The streaming dots never stop animating: pump a fixed time instead.
+    Future<void> settle(WidgetTester tester) =>
+        tester.pump(const Duration(seconds: 2)).then((_) async {
+          for (var i = 0; i < 4; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+        });
+
+    bool jumpVisible(WidgetTester tester) =>
+        tester.widget<ChatJumpButton>(find.byType(ChatJumpButton)).visible;
+
+    testWidgets('a little above the end the extent change does not pull back', (
+      tester,
+    ) async {
+      final o = await open(tester);
+      final p = _position(tester);
+      expect(p.pixels, p.maxScrollExtent);
+      // Drag the content down by 200: the reader goes up, under one screen.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 200));
+      await settle(tester);
+      final pixels = p.pixels;
+      expect(p.maxScrollExtent - pixels, closeTo(200, 1));
+      expect(jumpVisible(tester), isFalse);
+
+      await grow(tester, o.live, 30);
+      expect(p.pixels, pixels, reason: 'the reader keeps their place');
+      expect(jumpVisible(tester), isFalse);
+    });
+
+    testWidgets('at the end it keeps following growth', (tester) async {
+      final o = await open(tester);
+      await grow(tester, o.live, 30);
+      final p = _position(tester);
+      expect(p.maxScrollExtent, greaterThan(0));
+      expect(p.pixels, p.maxScrollExtent);
+      expect(jumpVisible(tester), isFalse);
+    });
+
+    testWidgets('more than a screen up shows the jump button', (tester) async {
+      await open(tester);
+      final p = _position(tester);
+      p.jumpTo(p.maxScrollExtent - p.viewportDimension - 100);
+      await tester.pump();
+      await tester.pump();
+      expect(jumpVisible(tester), isTrue);
+    });
+
+    testWidgets('the jump button returns to the end and follows again', (
+      tester,
+    ) async {
+      final o = await open(tester);
+      final p = _position(tester);
+      p.jumpTo(p.maxScrollExtent - p.viewportDimension - 100);
+      await tester.pump();
+      await tester.pump();
+      expect(jumpVisible(tester), isTrue);
+
+      await tester.tap(find.byType(ChatJumpButton));
+      await settle(tester);
+      expect(p.pixels, p.maxScrollExtent);
+      expect(jumpVisible(tester), isFalse);
+
+      await grow(tester, o.live, 30);
+      expect(p.pixels, p.maxScrollExtent);
     });
   });
 
