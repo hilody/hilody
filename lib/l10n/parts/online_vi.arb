@@ -66,5 +66,112 @@
     }
   },
   "onlineInvalidDataMessage": "Trang của nguồn có thể đã đổi. Bản cập nhật plugin thường sửa được.",
-  "onlineCheckUpdates": "Kiểm tra cập nhật"
+  "onlineCheckUpdates": "Kiểm tra cập nhật",
+  "onlineSearchPlaceholder": "Tìm trên {source}",
+  "@onlineSearchPlaceholder": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSearchFieldLabel": "Tìm trực tuyến",
+  "onlineClearText": "Xoá chữ",
+  "onlineClearTextEsc": "Xoá chữ (Esc)",
+  "onlineRecentTitle": "Tìm gần đây",
+  "onlineRecentEmpty": "Tìm trên {source}.",
+  "@onlineRecentEmpty": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineRecentFillTooltip": "Điền vào ô tìm",
+  "onlineRecentFillLabel": "Điền “{query}” vào ô tìm",
+  "@onlineRecentFillLabel": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineRecentRemoveTooltip": "Xoá khỏi lịch sử",
+  "onlineRecentRemoveLabel": "Xoá “{query}” khỏi lịch sử",
+  "@onlineRecentRemoveLabel": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineRecentRemoved": "Đã xoá “{query}” khỏi lịch sử tìm",
+  "@onlineRecentRemoved": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineEnterToSearch": "Enter để tìm",
+  "onlineClearAll": "Xoá tất cả",
+  "onlineClearAllTitle": "Xoá mọi tìm kiếm gần đây?",
+  "onlineClearAllBody": "Lịch sử tìm kiếm trên máy này sẽ bị xoá.",
+  "onlineResultsTitle": "Kết quả cho “{query}”",
+  "@onlineResultsTitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineTopResultTitle": "Kết quả hàng đầu",
+  "onlineKindSong": "Bài hát",
+  "onlineKindAlbum": "Album",
+  "onlineKindPlaylist": "Playlist",
+  "onlineKindArtist": "Nghệ sĩ",
+  "onlineKindLine": "{kind} · {artist}",
+  "@onlineKindLine": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "onlinePlay": "Phát",
+  "onlineLoadingMore": "Đang tải thêm…",
+  "onlineNoResults": "{source} không có kết quả cho “{query}”.",
+  "@onlineNoResults": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineNoResultsHint": "Thử từ khoá khác, hoặc tìm trên nguồn khác.",
+  "onlineLoading": "Đang tải",
+  "onlineRateLimitedNoTime": "Máy chủ báo quá nhiều yêu cầu (429)",
+  "onlineRateMinutes": "{count, plural, other{{count} phút}}",
+  "@onlineRateMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineRateSeconds": "{count, plural, other{{count} giây}}",
+  "@onlineRateSeconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineRetryReady": "Có thể thử lại"
 }

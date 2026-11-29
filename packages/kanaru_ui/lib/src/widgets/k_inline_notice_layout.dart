@@ -15,6 +15,7 @@ class KInlineNoticeLayout extends StatelessWidget {
     this.action,
     this.second,
     this.dismiss,
+    this.trailing,
   });
 
   final Widget icon;
@@ -22,6 +23,9 @@ class KInlineNoticeLayout extends StatelessWidget {
   final Widget? action;
   final Widget? second;
   final Widget? dismiss;
+
+  /// Icon action at the end of the first line (never stacked).
+  final Widget? trailing;
 
   /// Buttons sit in a row under the text (the × stays at the top right).
   final bool underText;
@@ -61,6 +65,7 @@ class KInlineNoticeLayout extends StatelessWidget {
               ],
             ),
           ),
+          ?trailing,
           ?dismiss,
         ],
       );
@@ -75,6 +80,7 @@ class KInlineNoticeLayout extends StatelessWidget {
               icon,
               const SizedBox(width: _gap),
               Expanded(child: text),
+              ?trailing,
             ],
           ),
           Align(alignment: Alignment.centerRight, child: action),
@@ -87,6 +93,7 @@ class KInlineNoticeLayout extends StatelessWidget {
         icon,
         const SizedBox(width: _gap),
         Expanded(child: text),
+        ?trailing,
         if (action != null) ...[const SizedBox(width: _gap), action!],
       ],
     );

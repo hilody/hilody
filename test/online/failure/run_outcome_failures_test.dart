@@ -96,7 +96,7 @@ void main() {
       final expected = {
         RunErrorKind.rateLimited: OnlineFailureKind.rateLimited,
         RunErrorKind.quota: OnlineFailureKind.rateLimited,
-        RunErrorKind.network: OnlineFailureKind.network,
+        RunErrorKind.network: OnlineFailureKind.server,
         RunErrorKind.unavailable: OnlineFailureKind.gone,
         RunErrorKind.unsupported: OnlineFailureKind.unsupported,
         RunErrorKind.auth: OnlineFailureKind.authFailed,
@@ -106,6 +106,25 @@ void main() {
       expect(expected.keys.toSet(), RunErrorKind.values.toSet());
       for (final e in expected.entries) {
         expect(failure(err(e.key)).kind, e.value, reason: '${e.key}');
+      }
+    });
+
+    test('plugin network error is the device connection only after a failed socket', () {
+      final onSocket = err(
+        RunErrorKind.network,
+        f: fetch(FetchFailureKind.network),
+      );
+      expect(failure(onSocket).kind, OnlineFailureKind.network);
+      expect(failure(onSocket).failureClass, OnlineFailureClass.network);
+      final blocked = failure(
+        err(RunErrorKind.network, f: fetch(FetchFailureKind.blockedHost)),
+      );
+      expect(blocked.kind, OnlineFailureKind.blockedHost);
+      // No fetch failure, or one that is not a socket failure: the source.
+      for (final f in [null, fetch(FetchFailureKind.invalidResponse)]) {
+        final d = failure(err(RunErrorKind.network, f: f));
+        expect(d.kind, OnlineFailureKind.server);
+        expect(d.failureClass, OnlineFailureClass.source);
       }
     });
 

@@ -9947,4 +9947,132 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineCheckUpdates => 'Check for updates';
+
+  @override
+  String onlineSearchPlaceholder(String source) {
+    return 'Search $source';
+  }
+
+  @override
+  String get onlineSearchFieldLabel => 'Search online';
+
+  @override
+  String get onlineClearText => 'Clear text';
+
+  @override
+  String get onlineClearTextEsc => 'Clear text (Esc)';
+
+  @override
+  String get onlineRecentTitle => 'Recent searches';
+
+  @override
+  String onlineRecentEmpty(String source) {
+    return 'Search $source.';
+  }
+
+  @override
+  String get onlineRecentFillTooltip => 'Fill the search box';
+
+  @override
+  String onlineRecentFillLabel(String query) {
+    return 'Fill “$query” into the search box';
+  }
+
+  @override
+  String get onlineRecentRemoveTooltip => 'Remove from history';
+
+  @override
+  String onlineRecentRemoveLabel(String query) {
+    return 'Remove “$query” from history';
+  }
+
+  @override
+  String onlineRecentRemoved(String query) {
+    return 'Removed “$query” from search history';
+  }
+
+  @override
+  String get onlineEnterToSearch => 'Press Enter to search';
+
+  @override
+  String get onlineClearAll => 'Clear all';
+
+  @override
+  String get onlineClearAllTitle => 'Clear all recent searches?';
+
+  @override
+  String get onlineClearAllBody =>
+      'The search history on this device will be deleted.';
+
+  @override
+  String onlineResultsTitle(String query) {
+    return 'Results for “$query”';
+  }
+
+  @override
+  String get onlineTopResultTitle => 'Top result';
+
+  @override
+  String get onlineKindSong => 'Song';
+
+  @override
+  String get onlineKindAlbum => 'Album';
+
+  @override
+  String get onlineKindPlaylist => 'Playlist';
+
+  @override
+  String get onlineKindArtist => 'Artist';
+
+  @override
+  String onlineKindLine(String kind, String artist) {
+    return '$kind · $artist';
+  }
+
+  @override
+  String get onlinePlay => 'Play';
+
+  @override
+  String get onlineLoadingMore => 'Loading more…';
+
+  @override
+  String onlineNoResults(String source, String query) {
+    return '$source has no results for “$query”.';
+  }
+
+  @override
+  String get onlineNoResultsHint =>
+      'Try other keywords, or search another source.';
+
+  @override
+  String get onlineLoading => 'Loading';
+
+  @override
+  String get onlineRateLimitedNoTime =>
+      'The server reported too many requests (429)';
+
+  @override
+  String onlineRateMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String onlineRateSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count seconds',
+      one: '1 second',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onlineRetryReady => 'You can retry now';
 }

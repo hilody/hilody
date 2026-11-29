@@ -1,0 +1,111 @@
+import 'package:flutter/services.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../states/online_icons.dart';
+
+/// One query of the input page: a recent search or a suggestion.
+///
+/// `[icon] query [↖] [×]`. Tap runs the search ([onTap]); ↖ ([onFill]) copies
+/// the query into the field; × ([onRemove], recent searches only) drops it.
+/// Mobile rows are flat and full width and at least 56 dp tall; desktop rows
+/// are rounded, 48 dp, with a hover tint. Keys on a focused row: ↑ ↓ move to
+/// the neighbouring row, Delete removes (when [onRemove] is set).
+class QueryRow extends StatelessWidget {
+  const QueryRow({
+    super.key,
+    required this.icon,
+    required this.query,
+    required this.onTap,
+    this.onFill,
+    this.onRemove,
+  });
+
+  final IconData icon;
+  final String query;
+  final VoidCallback onTap;
+  final VoidCallback? onFill;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final desktop = FormFactor.of(context) == FormFactor.desktop;
+    final row = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: desktop ? 48 : 56),
+      child: Row(
+        children: [
+          Expanded(
+            child: KPressable(
+              radius: desktop ? KRadius.sm : BorderRadius.zero,
+              onTap: onTap,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: desktop ? KSpace.x3 : KSpace.x4,
+                  top: KSpace.x3,
+                  bottom: KSpace.x3,
+                ),
+                child: Row(
+                  spacing: KSpace.x4,
+                  children: [
+                    Icon(icon, color: scheme.onSurfaceVariant),
+                    Expanded(
+                      child: Text(
+                        query,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyLarge,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (onFill != null)
+            KIconButton(
+              icon: onlineFillQueryIcon,
+              tooltip: l10n.onlineRecentFillTooltip,
+              semanticLabel: l10n.onlineRecentFillLabel(query),
+              onPressed: onFill,
+              color: scheme.onSurfaceVariant,
+            ),
+          if (onRemove != null)
+            KIconButton(
+              icon: KIcons.close,
+              tooltip: l10n.onlineRecentRemoveTooltip,
+              semanticLabel: l10n.onlineRecentRemoveLabel(query),
+              onPressed: onRemove,
+              color: scheme.onSurfaceVariant,
+            ),
+          const SizedBox(width: KSpace.x1),
+        ],
+      ),
+    );
+    return Focus(
+      canRequestFocus: false,
+      onKeyEvent: (node, event) => _onKey(context, event),
+      child: row,
+    );
+  }
+
+  KeyEventResult _onKey(BuildContext context, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowDown) {
+      FocusScope.of(context).focusInDirection(TraversalDirection.down);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp) {
+      FocusScope.of(context).focusInDirection(TraversalDirection.up);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.delete && onRemove != null) {
+      onRemove!();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+}

@@ -14624,6 +14624,192 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Check for updates'**
   String get onlineCheckUpdates;
+
+  /// No description provided for @onlineSearchPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search {source}'**
+  String onlineSearchPlaceholder(String source);
+
+  /// No description provided for @onlineSearchFieldLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Search online'**
+  String get onlineSearchFieldLabel;
+
+  /// No description provided for @onlineClearText.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear text'**
+  String get onlineClearText;
+
+  /// No description provided for @onlineClearTextEsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear text (Esc)'**
+  String get onlineClearTextEsc;
+
+  /// No description provided for @onlineRecentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent searches'**
+  String get onlineRecentTitle;
+
+  /// No description provided for @onlineRecentEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Search {source}.'**
+  String onlineRecentEmpty(String source);
+
+  /// No description provided for @onlineRecentFillTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill the search box'**
+  String get onlineRecentFillTooltip;
+
+  /// No description provided for @onlineRecentFillLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill “{query}” into the search box'**
+  String onlineRecentFillLabel(String query);
+
+  /// No description provided for @onlineRecentRemoveTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from history'**
+  String get onlineRecentRemoveTooltip;
+
+  /// No description provided for @onlineRecentRemoveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove “{query}” from history'**
+  String onlineRecentRemoveLabel(String query);
+
+  /// No description provided for @onlineRecentRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed “{query}” from search history'**
+  String onlineRecentRemoved(String query);
+
+  /// No description provided for @onlineEnterToSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Press Enter to search'**
+  String get onlineEnterToSearch;
+
+  /// No description provided for @onlineClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get onlineClearAll;
+
+  /// No description provided for @onlineClearAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all recent searches?'**
+  String get onlineClearAllTitle;
+
+  /// No description provided for @onlineClearAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The search history on this device will be deleted.'**
+  String get onlineClearAllBody;
+
+  /// No description provided for @onlineResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Results for “{query}”'**
+  String onlineResultsTitle(String query);
+
+  /// No description provided for @onlineTopResultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Top result'**
+  String get onlineTopResultTitle;
+
+  /// No description provided for @onlineKindSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Song'**
+  String get onlineKindSong;
+
+  /// No description provided for @onlineKindAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Album'**
+  String get onlineKindAlbum;
+
+  /// No description provided for @onlineKindPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get onlineKindPlaylist;
+
+  /// No description provided for @onlineKindArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist'**
+  String get onlineKindArtist;
+
+  /// No description provided for @onlineKindLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind} · {artist}'**
+  String onlineKindLine(String kind, String artist);
+
+  /// No description provided for @onlinePlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get onlinePlay;
+
+  /// No description provided for @onlineLoadingMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading more…'**
+  String get onlineLoadingMore;
+
+  /// No description provided for @onlineNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} has no results for “{query}”.'**
+  String onlineNoResults(String source, String query);
+
+  /// No description provided for @onlineNoResultsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Try other keywords, or search another source.'**
+  String get onlineNoResultsHint;
+
+  /// No description provided for @onlineLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get onlineLoading;
+
+  /// No description provided for @onlineRateLimitedNoTime.
+  ///
+  /// In en, this message translates to:
+  /// **'The server reported too many requests (429)'**
+  String get onlineRateLimitedNoTime;
+
+  /// No description provided for @onlineRateMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
+  String onlineRateMinutes(int count);
+
+  /// No description provided for @onlineRateSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 second} other{{count} seconds}}'**
+  String onlineRateSeconds(int count);
+
+  /// No description provided for @onlineRetryReady.
+  ///
+  /// In en, this message translates to:
+  /// **'You can retry now'**
+  String get onlineRetryReady;
 }
 
 class _AppLocalizationsDelegate

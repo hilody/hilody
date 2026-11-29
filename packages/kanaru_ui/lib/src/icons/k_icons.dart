@@ -242,4 +242,16 @@ abstract final class KIcons {
       FluentIcons.document_bullet_list_24_regular;
   static const IconData sandbox = FluentIcons.shield_checkmark_24_regular;
   static const IconData offline = FluentIcons.error_circle_24_regular;
+
+  /// "Fill the search box" arrow (up-left) of recent-search and suggestion rows.
+  static const IconData fillQuery = FluentIcons.arrow_up_left_24_regular;
+
+  /// No network connection (online search failure state).
+  static const IconData offlineNetwork = FluentIcons.wifi_off_24_regular;
+
+  /// The source's server cannot be reached (online search failure state).
+  static const IconData serverUnreachable = FluentIcons.cloud_off_24_regular;
+
+  /// Rate limit / pause of a source.
+  static const IconData rateLimited = FluentIcons.timer_24_regular;
 }

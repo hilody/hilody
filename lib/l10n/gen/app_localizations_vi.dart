@@ -9231,4 +9231,128 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineCheckUpdates => 'Kiểm tra cập nhật';
+
+  @override
+  String onlineSearchPlaceholder(String source) {
+    return 'Tìm trên $source';
+  }
+
+  @override
+  String get onlineSearchFieldLabel => 'Tìm trực tuyến';
+
+  @override
+  String get onlineClearText => 'Xoá chữ';
+
+  @override
+  String get onlineClearTextEsc => 'Xoá chữ (Esc)';
+
+  @override
+  String get onlineRecentTitle => 'Tìm gần đây';
+
+  @override
+  String onlineRecentEmpty(String source) {
+    return 'Tìm trên $source.';
+  }
+
+  @override
+  String get onlineRecentFillTooltip => 'Điền vào ô tìm';
+
+  @override
+  String onlineRecentFillLabel(String query) {
+    return 'Điền “$query” vào ô tìm';
+  }
+
+  @override
+  String get onlineRecentRemoveTooltip => 'Xoá khỏi lịch sử';
+
+  @override
+  String onlineRecentRemoveLabel(String query) {
+    return 'Xoá “$query” khỏi lịch sử';
+  }
+
+  @override
+  String onlineRecentRemoved(String query) {
+    return 'Đã xoá “$query” khỏi lịch sử tìm';
+  }
+
+  @override
+  String get onlineEnterToSearch => 'Enter để tìm';
+
+  @override
+  String get onlineClearAll => 'Xoá tất cả';
+
+  @override
+  String get onlineClearAllTitle => 'Xoá mọi tìm kiếm gần đây?';
+
+  @override
+  String get onlineClearAllBody => 'Lịch sử tìm kiếm trên máy này sẽ bị xoá.';
+
+  @override
+  String onlineResultsTitle(String query) {
+    return 'Kết quả cho “$query”';
+  }
+
+  @override
+  String get onlineTopResultTitle => 'Kết quả hàng đầu';
+
+  @override
+  String get onlineKindSong => 'Bài hát';
+
+  @override
+  String get onlineKindAlbum => 'Album';
+
+  @override
+  String get onlineKindPlaylist => 'Playlist';
+
+  @override
+  String get onlineKindArtist => 'Nghệ sĩ';
+
+  @override
+  String onlineKindLine(String kind, String artist) {
+    return '$kind · $artist';
+  }
+
+  @override
+  String get onlinePlay => 'Phát';
+
+  @override
+  String get onlineLoadingMore => 'Đang tải thêm…';
+
+  @override
+  String onlineNoResults(String source, String query) {
+    return '$source không có kết quả cho “$query”.';
+  }
+
+  @override
+  String get onlineNoResultsHint =>
+      'Thử từ khoá khác, hoặc tìm trên nguồn khác.';
+
+  @override
+  String get onlineLoading => 'Đang tải';
+
+  @override
+  String get onlineRateLimitedNoTime => 'Máy chủ báo quá nhiều yêu cầu (429)';
+
+  @override
+  String onlineRateMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count phút',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String onlineRateSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count giây',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onlineRetryReady => 'Có thể thử lại';
 }

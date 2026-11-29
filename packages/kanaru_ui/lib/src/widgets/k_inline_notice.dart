@@ -7,6 +7,7 @@ import '../tokens/k_space.dart';
 import 'k_icon_button.dart';
 import 'k_inline_notice_action.dart';
 import 'k_inline_notice_layout.dart';
+import 'k_inline_notice_retry.dart';
 
 /// Colour intent of a [KInlineNotice]. [normal] and [error] only change the
 /// icon colour; [errorFilled] and [primaryFilled] tint the whole strip
@@ -22,6 +23,20 @@ enum KInlineNoticeTone {
   primaryFilled,
   warning,
   quiet,
+}
+
+/// A round icon button at the end of a [KInlineNotice] line (copy, for
+/// example). [label] is its tooltip and screen-reader name.
+class KInlineNoticeIconAction {
+  const KInlineNoticeIconAction({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
 }
 
 /// Strip inside a page: icon, optional bold title, message that wraps, up to
@@ -50,6 +65,11 @@ class KInlineNotice extends StatelessWidget {
     this.onSecondaryAction,
     this.onDismiss,
     this.dismissLabel,
+    this.iconAction,
+    this.retryAt,
+    this.retryLabelOf,
+    this.readyAnnouncement,
+    this.retryNow = DateTime.now,
   }) : assert(
          (actionLabel == null) == (onAction == null),
          'actionLabel and onAction are set together',
@@ -65,6 +85,17 @@ class KInlineNotice extends StatelessWidget {
        assert(
          (onDismiss == null) == (dismissLabel == null),
          'onDismiss needs dismissLabel (tooltip and screen-reader label)',
+       ),
+       assert(
+         iconAction == null || actionLabel == null,
+         'iconAction and the text action exclude each other',
+       ),
+       assert(
+         retryAt == null ||
+             (actionLabel != null &&
+                 retryLabelOf != null &&
+                 readyAnnouncement != null),
+         'retryAt needs a text action, retryLabelOf and readyAnnouncement',
        );
 
   final IconData icon;
@@ -95,6 +126,19 @@ class KInlineNotice extends StatelessWidget {
 
   /// Tooltip and screen-reader label of the ×; required with [onDismiss].
   final String? dismissLabel;
+
+  /// Icon button at the end of the text row; excludes the text action.
+  final KInlineNoticeIconAction? iconAction;
+
+  /// Absolute time until which the text action is disabled and labelled by
+  /// [retryLabelOf] (time left); the caller decides it, the widget never
+  /// derives it. [readyAnnouncement] is said once when it passes.
+  final DateTime? retryAt;
+  final String Function(Duration left)? retryLabelOf;
+  final String? readyAnnouncement;
+
+  /// The clock of [retryAt]; tests pass a fake one.
+  final DateTime Function() retryNow;
 
   /// From this text scale the action moves under the text.
   static const double _stackScale = 1.5;
@@ -169,7 +213,23 @@ class KInlineNotice extends StatelessWidget {
         ],
       ),
     );
-    final action = hasAction
+    final retry = retryAt;
+    final action = hasAction && retry != null
+        ? KInlineNoticeRetryAction(
+            label: actionLabel!,
+            onTap: onAction,
+            retryAt: retry,
+            retryLabelOf: retryLabelOf!,
+            readyAnnouncement: readyAnnouncement!,
+            now: retryNow,
+            foreground: foreground,
+            filled: filled,
+            prominent: prominentAction,
+            busy: actionBusy,
+            busyLabel: actionBusyLabel,
+            semanticsLabel: actionSemanticsLabel,
+          )
+        : hasAction
         ? KInlineNoticeAction(
             label: actionLabel!,
             onTap: onAction,
@@ -201,12 +261,26 @@ class KInlineNotice extends StatelessWidget {
             padding: const EdgeInsets.all(KSpace.x2),
             onPressed: onDismiss,
           );
+    final trailing = iconAction == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(top: KSpace.x1),
+            child: KIconButton(
+              icon: iconAction!.icon,
+              size: KIconSize.sm,
+              tooltip: iconAction!.label,
+              color: foreground,
+              padding: const EdgeInsets.all(KSpace.x2),
+              onPressed: iconAction!.onPressed,
+            ),
+          );
     final content = KInlineNoticeLayout(
       icon: iconWidget,
       text: text,
       action: action,
       second: second,
       dismiss: dismiss,
+      trailing: trailing,
       underText: underText,
       stacked: stacked,
       compact: _compact,
@@ -222,7 +296,9 @@ class KInlineNotice extends StatelessWidget {
         : EdgeInsets.fromLTRB(
             KSpace.x4,
             KSpace.x1,
-            hasAction || onDismiss != null ? KSpace.x2 : KSpace.x4,
+            hasAction || onDismiss != null || iconAction != null
+                ? KSpace.x2
+                : KSpace.x4,
             KSpace.x1,
           );
     return Semantics(

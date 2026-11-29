@@ -8001,5 +8001,112 @@
     }
   },
   "onlineInvalidDataMessage": "The source's site may have changed. A plugin update usually fixes this.",
-  "onlineCheckUpdates": "Check for updates"
+  "onlineCheckUpdates": "Check for updates",
+  "onlineSearchPlaceholder": "Search {source}",
+  "@onlineSearchPlaceholder": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSearchFieldLabel": "Search online",
+  "onlineClearText": "Clear text",
+  "onlineClearTextEsc": "Clear text (Esc)",
+  "onlineRecentTitle": "Recent searches",
+  "onlineRecentEmpty": "Search {source}.",
+  "@onlineRecentEmpty": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineRecentFillTooltip": "Fill the search box",
+  "onlineRecentFillLabel": "Fill “{query}” into the search box",
+  "@onlineRecentFillLabel": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineRecentRemoveTooltip": "Remove from history",
+  "onlineRecentRemoveLabel": "Remove “{query}” from history",
+  "@onlineRecentRemoveLabel": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineRecentRemoved": "Removed “{query}” from search history",
+  "@onlineRecentRemoved": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineEnterToSearch": "Press Enter to search",
+  "onlineClearAll": "Clear all",
+  "onlineClearAllTitle": "Clear all recent searches?",
+  "onlineClearAllBody": "The search history on this device will be deleted.",
+  "onlineResultsTitle": "Results for “{query}”",
+  "@onlineResultsTitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineTopResultTitle": "Top result",
+  "onlineKindSong": "Song",
+  "onlineKindAlbum": "Album",
+  "onlineKindPlaylist": "Playlist",
+  "onlineKindArtist": "Artist",
+  "onlineKindLine": "{kind} · {artist}",
+  "@onlineKindLine": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "artist": {
+        "type": "String"
+      }
+    }
+  },
+  "onlinePlay": "Play",
+  "onlineLoadingMore": "Loading more…",
+  "onlineNoResults": "{source} has no results for “{query}”.",
+  "@onlineNoResults": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineNoResultsHint": "Try other keywords, or search another source.",
+  "onlineLoading": "Loading",
+  "onlineRateLimitedNoTime": "The server reported too many requests (429)",
+  "onlineRateMinutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
+  "@onlineRateMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineRateSeconds": "{count, plural, =1{1 second} other{{count} seconds}}",
+  "@onlineRateSeconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineRetryReady": "You can retry now"
 }

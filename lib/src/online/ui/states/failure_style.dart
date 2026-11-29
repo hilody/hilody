@@ -1,0 +1,42 @@
+import '../../domain/failure/online_failure.dart';
+
+/// How a failed search is shown, after the plan's failure mapping.
+enum OnlineFailureStyle {
+  /// The device has no network.
+  offline,
+
+  /// The source's server does not answer.
+  serverDown,
+
+  /// 429 or a pause.
+  rateLimited,
+
+  /// A required setting is missing or the credentials are refused.
+  needsConfig,
+
+  /// The plugin or the package cannot read the source: an update may fix it.
+  invalid,
+
+  /// The plugin is gone: leave the page.
+  pluginMissing,
+}
+
+OnlineFailureStyle failureStyleOf(OnlineFailureKind kind) => switch (kind) {
+  OnlineFailureKind.network => OnlineFailureStyle.offline,
+  OnlineFailureKind.server ||
+  OnlineFailureKind.timeout ||
+  OnlineFailureKind.busy ||
+  OnlineFailureKind.gone ||
+  OnlineFailureKind.unsupported ||
+  OnlineFailureKind.pluginChanged => OnlineFailureStyle.serverDown,
+  OnlineFailureKind.rateLimited ||
+  OnlineFailureKind.paused => OnlineFailureStyle.rateLimited,
+  OnlineFailureKind.needsConfig ||
+  OnlineFailureKind.authRequired ||
+  OnlineFailureKind.authFailed => OnlineFailureStyle.needsConfig,
+  OnlineFailureKind.invalidOutput ||
+  OnlineFailureKind.blockedHost ||
+  OnlineFailureKind.noScript ||
+  OnlineFailureKind.internal => OnlineFailureStyle.invalid,
+  OnlineFailureKind.pluginMissing => OnlineFailureStyle.pluginMissing,
+};
