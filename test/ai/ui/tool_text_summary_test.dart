@@ -48,4 +48,27 @@ void main() {
     expect(toolSummary(vi, 'list_playlists', '{"items":["0|A|3"]}'), '1 mục');
     expect(toolSummary(en, 'list_playlists', '{"items":["0|A|3"]}'), '1 item');
   });
+
+  test('the library overview reads as counts, never raw JSON', () {
+    const overview =
+        '{"songs":895,"albums":120,"artists":80,"playlists":4,"totalDurationSec":99}';
+    expect(
+      toolSummary(vi, 'get_library_overview', overview),
+      '895 bài · 120 album · 80 nghệ sĩ',
+    );
+    expect(
+      toolSummary(en, 'get_library_overview', overview),
+      '895 songs · 120 albums · 80 artists',
+    );
+  });
+
+  test('any other JSON object gets a plain done line, not its text', () {
+    expect(
+      toolSummary(vi, 'get_now_playing', '{"title":"x","a":1}'),
+      'Đã xong',
+    );
+    expect(toolSummary(en, 'get_now_playing', '{"title":"x","a":1}'), 'Done');
+    // An object missing the overview fields falls back too.
+    expect(toolSummary(en, 'get_library_overview', '{"songs":1}'), 'Done');
+  });
 }

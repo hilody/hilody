@@ -75,8 +75,31 @@ String toolSummary(AppLocalizations l10n, String tool, String resultText) {
         ? l10n.aiChatToolSummaryItemsMore(items.length, total)
         : l10n.aiChatToolSummaryItems(items.length, total);
   }
+  // A JSON object that is not a list: a readable line, never the raw JSON.
+  final object = _objectOf(text);
+  if (object != null) {
+    if (tool == 'get_library_overview') {
+      final songs = object['songs'];
+      final albums = object['albums'];
+      final artists = object['artists'];
+      if (songs is int && albums is int && artists is int) {
+        return l10n.aiChatToolSummaryOverview(songs, albums, artists);
+      }
+    }
+    return l10n.aiChatToolSummaryDone;
+  }
   final first = text.split('\n').first;
   return first.length > 80 ? '${first.substring(0, 79)}…' : first;
+}
+
+Map<String, Object?>? _objectOf(String text) {
+  if (!text.startsWith('{')) return null;
+  try {
+    final v = jsonDecode(text);
+    return v is Map ? v.cast<String, Object?>() : null;
+  } on FormatException {
+    return null;
+  }
 }
 
 /// Arguments of a call as the open card shows them.
