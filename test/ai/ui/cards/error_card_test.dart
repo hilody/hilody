@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
@@ -303,6 +305,26 @@ void main() {
       await tester.tap(find.text('Thử lại'));
       await settle(tester);
       expect(_retries(setup), 2);
+    });
+
+    testWidgets('Thử lại is disabled while the retry is on its way', (
+      tester,
+    ) async {
+      final row = _stored('server');
+      final setup = await pumpCard(tester, row, messages: [userRow(1), row]);
+      setup.session.retryGate = Completer<void>();
+      setup.session.retryResult = const DriverBusy();
+      final button = find.text('Thử lại');
+      expect(tester.getSemantics(button), isSemantics(isEnabled: true));
+      await tester.tap(button);
+      await tester.pump();
+      expect(tester.getSemantics(button), isSemantics(isEnabled: false));
+      await tester.tap(button, warnIfMissed: false);
+      setup.session.retryGate!.complete();
+      await settle(tester);
+      expect(_retries(setup), 1);
+      // The turn did not start: the card is open for another try.
+      expect(tester.getSemantics(button), isSemantics(isEnabled: true));
     });
 
     testWidgets('the cut-off card offers Thử lại', (tester) async {
