@@ -79,6 +79,16 @@ An update or repair keeps `installed_at`, so it keeps the uid. Rows of an older 
 
 Rule for later PRs (playback, resolver): a track's source belongs to the live install only when `sources.root == installId && sources.account == pluginSourceAccount(row)`. Several `sources` rows can share one `root`; otherwise the track is unplayable (source removed). `ensurePluginSource` throws `ArgumentError` for a removed row or a plugin that is not streaming. A live source keeps its stored name when the plugin is renamed by an update.
 
+## Sources
+
+State of the streaming plugins as the list of online sources (no UI yet). Pure rules in `online/domain/source/`, state in `online/state/source/`.
+
+- **Prefs.** Setting `online.sources`, JSON `{current, used: {installId: epochMs}, pins: [installId]}` (`OnlineSourcePrefs`; a bad shape falls back to the default). `pick(from, to, now)` stamps the last use of both the source the user saw as current and the new one. Writes prune `used` and `pins` to installed ids, only when the installed list is known, and never touch `current`; write errors are logged.
+- **Current source** is derived, never written back: the stored one when it is listed and not locked, else the first unlocked row by pinned (Pro only), last use (newest first), install order. A reinstalled source or a late license grant therefore becomes current again.
+- **Order.** Current, pinned (Pro only), rest; inside a group newest use first, never used by install order. Locked rows keep their place.
+- **Lock rule = the Free rule** (`lockedStreamingIds`, `plugins/domain/install/free_rule.dart`) over the same inputs as the store: live streaming installs oldest first, `pluginActivityProvider` missing folders (none while it loads), `pluginStreamingUnlockedProvider`. `onlineSourcesProvider` passes loading and read errors through; `onlineSourceLockedProvider(id)` is true only when the list is loaded and the id is locked.
+- Rows with a manifest that does not parse or a missing folder are listed with `broken` and still count for the lock. Labels (`source_labels.dart`): last use (in use, today, yesterday, n days, never) counts calendar days; the capability line comes from the manifest scripts. The UI passes `onlineClockProvider` as `now`.
+
 ## Track writer
 
 Rows are written only when the user refers to them: `OnlineTrackWriter.upsertCards` (play from a list) and `saveAsNewPlaylist`. The proxy and search never write; the garbage collector keeps referenced rows, and `updated_at` is set on every write so its grace period restarts.
