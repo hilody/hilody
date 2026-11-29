@@ -77,15 +77,25 @@ class OnlineSearchController extends Notifier<OnlineSearchView> {
   /// The user changed the source's settings (the caller debounces).
   void onConfigChanged() => _retryConfigFailure();
 
+  static const _configKinds = {
+    OnlineFailureKind.needsConfig,
+    OnlineFailureKind.authRequired,
+    OnlineFailureKind.authFailed,
+  };
+
+  /// A first page or a later page that failed for a setting tries again:
+  /// the first page from the start, a later page with its own token (the
+  /// rows stay).
   void _retryConfigFailure() {
     final s = state;
-    if (s is SearchFailed &&
-        const {
-          OnlineFailureKind.needsConfig,
-          OnlineFailureKind.authRequired,
-          OnlineFailureKind.authFailed,
-        }.contains(s.failure.kind)) {
+    if (s is SearchFailed && _configKinds.contains(s.failure.kind)) {
       _loadFirst();
+    } else if (s is SearchResults && s.next != null) {
+      final paging = s.paging;
+      if (paging is PagingFailed &&
+          _configKinds.contains(paging.failure.kind)) {
+        _loadNext(s);
+      }
     }
   }
 
@@ -193,7 +203,7 @@ class OnlineSearchController extends Notifier<OnlineSearchView> {
   }
 }
 
-final onlineSearchProvider = NotifierProvider.autoDispose
+final onlineSourceSearchProvider = NotifierProvider.autoDispose
     .family<OnlineSearchController, OnlineSearchView, SearchKey>(
       OnlineSearchController.new,
     );

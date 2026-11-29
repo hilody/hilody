@@ -31,6 +31,12 @@ void main() {
     expect(of(['Ed Sheeran', 'ed sheeran']).entries, ['ed sheeran']);
   });
 
+  test('inner runs of spaces count as one: the newest spelling wins', () {
+    final h = of(['Shape of You', 'Shape  of You']);
+    expect(h.entries, ['Shape  of You']);
+    expect(of(['Shape  of You', 'Shape of You']).entries, ['Shape of You']);
+  });
+
   test('keeps at most 20', () {
     final h = of([for (var i = 0; i < 25; i++) 'song $i']);
     expect(h.entries.length, maxSearchHistory);

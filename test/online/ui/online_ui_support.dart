@@ -168,7 +168,7 @@ Future<OnlineHarness> pumpOnline(
       onlineCapabilitiesProvider(sourceId)
           .overrideWith((ref) => ref.watch(testCapabilities)),
       // Any results page gets a loading search unless a test supplies one.
-      onlineSearchProvider.overrideWith2(
+      onlineSourceSearchProvider.overrideWith2(
         (key) => search ?? FakeSearch(const SearchLoading(), key),
       ),
       ...overrides,

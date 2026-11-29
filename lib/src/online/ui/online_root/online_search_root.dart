@@ -46,7 +46,8 @@ class OnlineSearchRoot extends ConsumerWidget {
           padding: EdgeInsets.symmetric(horizontal: desktop ? gutter : 0),
           child: RecentSearchList(
             sourceName: source,
-            onOpen: (q) => openResults(context, ref, installId, q),
+            onOpen: (q) =>
+                openResults(context, ref, installId, q, viaInput: true),
             onFill: (q) => context.push(OnlineLocations.input(installId, q: q)),
           ),
         );

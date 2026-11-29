@@ -42,7 +42,7 @@ class _ConfigRetryState extends ConsumerState<ConfigRetry> {
   PluginConfigStatus? _last;
 
   OnlineSearchController get _search =>
-      ref.read(onlineSearchProvider(widget.searchKey).notifier);
+      ref.read(onlineSourceSearchProvider(widget.searchKey).notifier);
 
   @override
   void initState() {

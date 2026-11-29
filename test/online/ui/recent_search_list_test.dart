@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart' show TextButton;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/domain/search_history/search_history.dart';
+import 'package:kanaru/src/library/state/search_history/search_history_provider.dart';
 import 'package:kanaru/src/online/ui/states/online_icons.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../search/search_test_support.dart' show captureLogs, flat;
 import 'online_ui_support.dart';
 
 const _recent = ['Blinding Lights', 'Shape of You', 'Levitating'];
+
+/// A history whose writes fail (the text of the error holds a query).
+class _FailingWrites extends SearchHistoryNotifier {
+  @override
+  Future<void> set(SearchHistory value) =>
+      Future.error(StateError('Shape of You'));
+}
 
 void main() {
   testWidgets('× removes, Hoàn tác restores at the same index', (tester) async {
@@ -54,5 +64,36 @@ void main() {
     );
     expect(iconButton(onlineFillQueryIcon), findsNWidgets(3));
     semantics.dispose();
+  });
+
+  group('a failed history write', () {
+    Future<void> open(WidgetTester tester) => pumpOnline(
+      tester,
+      history: _recent,
+      overrides: [searchHistoryProvider.overrideWith(_FailingWrites.new)],
+    );
+
+    testWidgets('× is logged by type and does not throw', (tester) async {
+      final logs = captureLogs();
+      await open(tester);
+      await tester.tap(iconButton(KIcons.close).at(1));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(flat(logs), contains('StateError'));
+      expect(flat(logs), isNot(contains('Shape of You')));
+    });
+
+    testWidgets('Xoá tất cả is logged by type and does not throw', (
+      tester,
+    ) async {
+      final logs = captureLogs();
+      await open(tester);
+      await tester.tap(find.text('Xoá tất cả'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xoá tất cả').last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(flat(logs), contains('StateError'));
+    });
   });
 }

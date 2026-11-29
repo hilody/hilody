@@ -53,7 +53,7 @@ class OnlineResultsPage extends StatelessWidget {
                     builder: (context, ref, _) => PageHeader(
                       title: title,
                       titleInContent: ref.watch(
-                        onlineSearchProvider(searchKey)
+                        onlineSourceSearchProvider(searchKey)
                             .select(showsResultsHeading),
                       ),
                       shellActions: false,

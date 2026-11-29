@@ -25,17 +25,22 @@ class SearchHistory {
 
   List<String> encode() => List.unmodifiable(entries);
 
-  /// [raw] first; an entry equal after folding case and diacritics is
-  /// replaced. A blank or too long query returns this same instance.
+  /// What makes two entries "the same search": case and diacritics folded,
+  /// runs of whitespace collapsed to one space.
+  static String _key(String s) =>
+      foldDiacritics(s.replaceAll(RegExp(r'\s+'), ' '));
+
+  /// [raw] first; an entry equal by [_key] is replaced (the stored text is
+  /// the user's latest spelling, trimmed). A blank or too long query returns this same instance.
   SearchHistory record(String raw) {
     final text = raw.trim();
     if (text.isEmpty || text.runes.length > maxRecordedQueryRunes) return this;
-    final key = foldDiacritics(text);
+    final key = _key(text);
     return SearchHistory(
       _capped([
         text,
         for (final e in entries)
-          if (foldDiacritics(e) != key) e,
+          if (_key(e) != key) e,
       ]),
     );
   }
@@ -50,8 +55,8 @@ class SearchHistory {
   /// Puts [entry] back at [index] (undo of [remove]) unless an equal entry
   /// exists now.
   SearchHistory restore(String entry, int index) {
-    final key = foldDiacritics(entry);
-    if (entries.any((e) => foldDiacritics(e) == key)) return this;
+    final key = _key(entry);
+    if (entries.any((e) => _key(e) == key)) return this;
     final at = index.clamp(0, entries.length);
     return SearchHistory(_capped([...entries]..insert(at, entry)));
   }

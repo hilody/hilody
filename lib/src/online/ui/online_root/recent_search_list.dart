@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -71,13 +74,20 @@ class RecentSearchList extends ConsumerWidget {
     // The messenger outlives this row, which is gone once the entry is.
     final messenger = ScaffoldMessenger.of(context);
     final history = ref.read(searchHistoryProvider.notifier);
-    final index = await history.remove(q);
+    final int index;
+    try {
+      index = await history.remove(q);
+    } on Object catch (e) {
+      _logWriteFailed(e);
+      return;
+    }
     if (index < 0) return;
     showAppSnackBarOn(
       messenger,
       l10n.onlineRecentRemoved(q),
       actionLabel: l10n.libraryMenuUndo,
-      onAction: () => history.restore(q, index),
+      onAction: () =>
+          unawaited(history.restore(q, index).catchError(_logWriteFailed)),
     );
   }
 
@@ -90,9 +100,20 @@ class RecentSearchList extends ConsumerWidget {
       confirmLabel: l10n.onlineClearAll,
       destructive: true,
     );
-    if (ok) await ref.read(searchHistoryProvider.notifier).clear();
+    if (!ok) return;
+    try {
+      await ref.read(searchHistoryProvider.notifier).clear();
+    } on Object catch (e) {
+      _logWriteFailed(e);
+    }
   }
 }
+
+final _log = Logger('online.history');
+
+/// A failed history write is logged by type only: the entries are private.
+void _logWriteFailed(Object e) =>
+    _log.warning('recent searches not saved: ${e.runtimeType}');
 
 class _Heading extends StatelessWidget {
   const _Heading(this.text);

@@ -47,9 +47,14 @@ class OnlinePlayAction {
       final ids = await writer.upsertCards(installId, window.items);
       // A newer tap (here or in the library) owns the player now.
       if (!requests.isNewest(request)) return OnlinePlayResult.superseded;
-      onUpserted?.call({
-        for (var i = 0; i < ids.length; i++) window.items[i].id: ids[i],
-      });
+      try {
+        onUpserted?.call({
+          for (var i = 0; i < ids.length; i++) window.items[i].id: ids[i],
+        });
+      } on Object catch (e) {
+        // The "playing" mark is a nicety: it never stops the play.
+        _log.warning('play mark failed: ${e.runtimeType}');
+      }
       await commands.playTracks(
         ids,
         startIndex: window.index,
@@ -84,7 +89,11 @@ class PlayedIds extends Notifier<Map<String, TrackId>> {
   @override
   Map<String, TrackId> build() => const {};
 
-  void record(Map<String, TrackId> idsByCard) => state = idsByCard;
+  /// A mark that arrives after the page is gone is dropped.
+  void record(Map<String, TrackId> idsByCard) {
+    if (!ref.mounted) return;
+    state = idsByCard;
+  }
 }
 
 final playedIdsProvider = NotifierProvider.autoDispose

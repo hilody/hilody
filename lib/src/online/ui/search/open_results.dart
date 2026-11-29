@@ -18,12 +18,17 @@ bool isSearchableQuery(String query) =>
 /// Records [query] in the recent searches and opens its results page. Done
 /// when the user comes back. A query the results route would refuse does
 /// nothing.
+///
+/// [viaInput] first opens the input page with [query] in the box and puts
+/// the results on top of it, so Back from the results lands on the input
+/// page (the root page has no input page below it).
 Future<void> openResults(
   BuildContext context,
   WidgetRef ref,
   String installId,
-  String query,
-) async {
+  String query, {
+  bool viaInput = false,
+}) async {
   final q = query.trim();
   if (!isSearchableQuery(q)) return;
   // Not awaited: a slow settings write must not delay the page. A failed
@@ -33,5 +38,6 @@ Future<void> openResults(
       _log.warning('recent search not saved: ${e.runtimeType}');
     }),
   );
+  if (viaInput) unawaited(context.push(OnlineLocations.input(installId, q: q)));
   await context.push(OnlineLocations.results(installId, q));
 }

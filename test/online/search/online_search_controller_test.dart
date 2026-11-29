@@ -38,10 +38,10 @@ void main() {
   });
 
   OnlineSearchView view([SearchKey key = _q]) =>
-      c.read(onlineSearchProvider(key));
+      c.read(onlineSourceSearchProvider(key));
 
   ProviderSubscription<OnlineSearchView> open([SearchKey key = _q]) =>
-      c.listen(onlineSearchProvider(key), (_, _) {});
+      c.listen(onlineSourceSearchProvider(key), (_, _) {});
 
   T as<T>(OnlineSearchView v) => v as T;
 
@@ -98,9 +98,9 @@ void main() {
       for (final e in cases.entries) {
         final r = FakePluginRunner()..answer(install, 'search', e.value);
         final cc = containerOver(r);
-        cc.listen(onlineSearchProvider(_q), (_, _) {});
+        cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
         await settle();
-        final v = cc.read(onlineSearchProvider(_q));
+        final v = cc.read(onlineSourceSearchProvider(_q));
         expect(v, isA<SearchFailed>(), reason: '${e.key}');
         expect((v as SearchFailed).failure.kind, e.key);
       }
@@ -111,9 +111,9 @@ void main() {
       () async {
         final logs = captureLogs();
         final crashing = containerOver(runner, client: _CrashingClient(runner));
-        crashing.listen(onlineSearchProvider(_q), (_, _) {});
+        crashing.listen(onlineSourceSearchProvider(_q), (_, _) {});
         await settle();
-        final v = crashing.read(onlineSearchProvider(_q)) as SearchFailed;
+        final v = crashing.read(onlineSourceSearchProvider(_q)) as SearchFailed;
         expect(v.failure.kind, OnlineFailureKind.internal);
         expect(flat(logs), contains('StateError'));
         expect(flat(logs), isNot(contains('Shape of You')));
@@ -156,7 +156,7 @@ void main() {
       );
       open();
       await settle();
-      c.read(onlineSearchProvider(_q).notifier).retry();
+      c.read(onlineSourceSearchProvider(_q).notifier).retry();
       await settle();
       expect(runner.callsOf(install, 'search'), 1);
       expect(view(), isA<SearchFailed>());
@@ -174,7 +174,7 @@ void main() {
       open();
       await settle();
       expect(view(), isA<SearchFailed>());
-      c.read(onlineSearchProvider(_q).notifier).retry();
+      c.read(onlineSourceSearchProvider(_q).notifier).retry();
       expect(view(), isA<SearchLoading>());
       await settle();
       expect(view(), isA<SearchResults>());
@@ -200,11 +200,11 @@ void main() {
           const RunCancelled(RunCancelReason.pluginChanged),
         );
       final c2 = containerOver(r2);
-      c2.listen(onlineSearchProvider(_q), (_, _) {});
+      c2.listen(onlineSourceSearchProvider(_q), (_, _) {});
       await settle();
       expect(r2.callsOf(install, 'search'), 2);
       expect(
-        (c2.read(onlineSearchProvider(_q)) as SearchFailed).failure.kind,
+        (c2.read(onlineSourceSearchProvider(_q)) as SearchFailed).failure.kind,
         OnlineFailureKind.pluginChanged,
       );
     });
@@ -218,7 +218,7 @@ void main() {
         ]);
         open();
         await settle();
-        c.read(onlineSearchProvider(_q).notifier).onConfigReady();
+        c.read(onlineSourceSearchProvider(_q).notifier).onConfigReady();
         await settle();
         expect(view(), isA<SearchResults>());
       },
@@ -232,7 +232,7 @@ void main() {
       );
       open();
       await settle();
-      final n = c.read(onlineSearchProvider(_q).notifier);
+      final n = c.read(onlineSourceSearchProvider(_q).notifier);
       n.onConfigReady();
       n.onConfigChanged();
       await settle();
@@ -246,7 +246,7 @@ void main() {
       ]);
       open();
       await settle();
-      c.read(onlineSearchProvider(_q).notifier).onConfigChanged();
+      c.read(onlineSourceSearchProvider(_q).notifier).onConfigChanged();
       await settle();
       expect(view(), isA<SearchResults>());
     });
@@ -351,20 +351,20 @@ void main() {
       final r = FakePluginRunner()
         ..answer(install, 'search', pageJson(list: songs([1])));
       final cc = containerOver(r);
-      var sub = cc.listen(onlineSearchProvider(_q), (_, _) {});
+      var sub = cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
       await tester.pump();
       sub.close();
       await tester.pump(const Duration(minutes: 4));
-      sub = cc.listen(onlineSearchProvider(_q), (_, _) {});
+      sub = cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
       await tester.pump();
       expect(r.callsOf(install, 'search'), 1);
-      expect(cc.read(onlineSearchProvider(_q)), isA<SearchResults>());
+      expect(cc.read(onlineSourceSearchProvider(_q)), isA<SearchResults>());
       sub.close();
       await tester.pump(const Duration(minutes: 4));
       // The timer restarted when the last listener left again.
-      cc.listen(onlineSearchProvider(_q), (_, _) {}).close();
+      cc.listen(onlineSourceSearchProvider(_q), (_, _) {}).close();
       await tester.pump(const Duration(minutes: 5, seconds: 1));
-      cc.listen(onlineSearchProvider(_q), (_, _) {});
+      cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
       await tester.pump();
       expect(r.callsOf(install, 'search'), 2);
     });
@@ -373,14 +373,14 @@ void main() {
   testWidgets('no results are kept 5 minutes too', (tester) async {
     final r = FakePluginRunner()..answer(install, 'search', pageJson());
     final cc = containerOver(r);
-    final sub = cc.listen(onlineSearchProvider(_q), (_, _) {});
+    final sub = cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
     sub.close();
     await tester.pump(const Duration(minutes: 4));
-    cc.listen(onlineSearchProvider(_q), (_, _) {});
+    cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
     expect(r.callsOf(install, 'search'), 1);
-    expect(cc.read(onlineSearchProvider(_q)), isA<SearchEmpty>());
+    expect(cc.read(onlineSourceSearchProvider(_q)), isA<SearchEmpty>());
   });
 
   testWidgets('a hold dropped while covered is taken back on resume', (
@@ -389,7 +389,7 @@ void main() {
     final r = FakePluginRunner()
       ..answer(install, 'search', pageJson(list: songs([1])));
     final cc = containerOver(r);
-    final sub = cc.listen(onlineSearchProvider(_q), (_, _) {});
+    final sub = cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
     sub.pause();
     await tester.pump(const Duration(minutes: 6));
@@ -397,7 +397,7 @@ void main() {
     await tester.pump();
     sub.close();
     await tester.pump(const Duration(minutes: 4));
-    cc.listen(onlineSearchProvider(_q), (_, _) {});
+    cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
     expect(r.callsOf(install, 'search'), 1);
   });
@@ -408,21 +408,21 @@ void main() {
     final r = FakePluginRunner()
       ..answer(install, 'search', pageJson(list: songs([1])));
     final cc = containerOver(r);
-    var sub = cc.listen(onlineSearchProvider(_q), (_, _) {});
+    var sub = cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
-    cc.invalidate(onlineSearchProvider(_q));
-    cc.read(onlineSearchProvider(_q)); // the rebuild is lazy
+    cc.invalidate(onlineSourceSearchProvider(_q));
+    cc.read(onlineSourceSearchProvider(_q)); // the rebuild is lazy
     await tester.pump();
     expect(r.callsOf(install, 'search'), 2);
-    expect(cc.read(onlineSearchProvider(_q)), isA<SearchResults>());
+    expect(cc.read(onlineSourceSearchProvider(_q)), isA<SearchResults>());
     sub.close();
     await tester.pump(const Duration(minutes: 4));
-    sub = cc.listen(onlineSearchProvider(_q), (_, _) {});
+    sub = cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
     expect(r.callsOf(install, 'search'), 2);
     sub.close();
     await tester.pump(const Duration(minutes: 5, seconds: 1));
-    cc.listen(onlineSearchProvider(_q), (_, _) {});
+    cc.listen(onlineSourceSearchProvider(_q), (_, _) {});
     await tester.pump();
     expect(r.callsOf(install, 'search'), 3);
   });
@@ -435,7 +435,7 @@ void main() {
       ]);
       open();
       await settle();
-      final n = c.read(onlineSearchProvider(_q).notifier);
+      final n = c.read(onlineSourceSearchProvider(_q).notifier);
       n.loadMore();
       n.loadMore();
       expect(as<SearchResults>(view()).paging, isA<PagingLoading>());
@@ -451,7 +451,7 @@ void main() {
       runner.answer(install, 'search', pageJson(list: songs([1])));
       open();
       await settle();
-      c.read(onlineSearchProvider(_q).notifier).loadMore();
+      c.read(onlineSourceSearchProvider(_q).notifier).loadMore();
       await settle();
       expect(runner.callsOf(install, 'search'), 1);
     });
@@ -464,7 +464,7 @@ void main() {
       ]);
       open();
       await settle();
-      final n = c.read(onlineSearchProvider(_q).notifier);
+      final n = c.read(onlineSourceSearchProvider(_q).notifier);
       n.loadMore();
       await settle();
       var r = as<SearchResults>(view());
@@ -477,6 +477,39 @@ void main() {
       expect(r.sections.single.cards.length, 3);
     });
 
+    for (final (name, fail, hook) in [
+      (
+        'auth, config change',
+        const RunScriptError(RunErrorKind.auth, 'm'),
+        (OnlineSearchController n) => n.onConfigChanged(),
+      ),
+      (
+        'needs config, config ready',
+        const RunNeedsConfig(['Key']),
+        (OnlineSearchController n) => n.onConfigReady(),
+      ),
+    ]) {
+      test('a page that failed on a setting loads again: $name', () async {
+        runner.answerInOrder(install, 'search', [
+          pageJson(list: songs([1, 2]), next: 'p2'),
+          fail,
+          pageJson(list: songs([3]), next: null),
+        ]);
+        open();
+        await settle();
+        final n = c.read(onlineSourceSearchProvider(_q).notifier);
+        n.loadMore();
+        await settle();
+        expect(as<SearchResults>(view()).paging, isA<PagingFailed>());
+        hook(n);
+        await settle();
+        final r = as<SearchResults>(view());
+        expect(r.paging, isA<PagingIdle>());
+        expect(r.sections.single.cards.length, 3);
+        expect((runner.calls.last.input! as Map)['next'], 'p2');
+      });
+    }
+
     test('the same cards under fresh tokens stop paging', () async {
       var n = 0;
       runner.on(
@@ -486,7 +519,7 @@ void main() {
       );
       open();
       await settle();
-      final ctl = c.read(onlineSearchProvider(_q).notifier);
+      final ctl = c.read(onlineSourceSearchProvider(_q).notifier);
       ctl.loadMore();
       await settle();
       final r = as<SearchResults>(view());
@@ -509,7 +542,7 @@ void main() {
         });
         final sub = open();
         await settle();
-        c.read(onlineSearchProvider(_q).notifier).loadMore();
+        c.read(onlineSourceSearchProvider(_q).notifier).loadMore();
         await settle();
         sub.pause();
         await settle();

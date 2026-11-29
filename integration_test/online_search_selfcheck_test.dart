@@ -24,7 +24,6 @@ import 'package:kanaru/src/online/ui/online_root/online_search_root.dart';
 import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
 import 'package:kanaru/src/online/ui/search/online_results_page.dart';
-import 'package:kanaru/src/platform/data/app_paths_factory.dart';
 import 'package:kanaru/src/playback/domain/playback_commands.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
@@ -393,7 +392,7 @@ Future<void> _openPluginSettingsAndBack(WidgetTester tester) async {
       pluginConfigStatusProvider.overrideWith(
         (ref, id) => AsyncData(configStatus(missing: ['API key'])),
       ),
-      onlineSearchProvider.overrideWith2(
+      onlineSourceSearchProvider.overrideWith2(
         (key) => FakeSearch(
           failed(OnlineFailureKind.needsConfig, fields: ['API key']),
           key,
@@ -498,10 +497,8 @@ RunOk _page(String prefix, int page, int perPage, {String? next}) => RunOk(
 /// three runs; every run writes new tracks. Prints `MEASURE` lines.
 Future<void> _measure(int rows) async {
   const perPage = 20;
-  final paths = await createAppPaths();
-  final dir = await Directory('${paths.cacheDir.path}/online-search-measure')
-      .create(recursive: true);
-  final work = await dir.createTemp('run');
+  // Under the system temp folder, never the app's own cache.
+  final work = await Directory.systemTemp.createTemp('online-search-measure');
   final db = AppDatabase.file(File('${work.path}/kanaru.db'));
   addTearDown(() async {
     await db.close();
@@ -534,13 +531,13 @@ Future<void> _measure(int rows) async {
     );
     addTearDown(container.dispose);
     final key = (installId: installId, query: 'Blinding Lights');
-    final sub = container.listen(onlineSearchProvider(key), (_, _) {});
+    final sub = container.listen(onlineSourceSearchProvider(key), (_, _) {});
     addTearDown(sub.close);
 
     Future<SearchResults> settled(bool Function(SearchResults) done) async {
       final deadline = DateTime.now().add(const Duration(seconds: 20));
       while (DateTime.now().isBefore(deadline)) {
-        final v = container.read(onlineSearchProvider(key));
+        final v = container.read(onlineSourceSearchProvider(key));
         if (v is SearchResults && done(v)) return v;
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
@@ -550,7 +547,7 @@ Future<void> _measure(int rows) async {
     var view = await settled((v) => v.paging is PagingIdle);
     while (view.rowsLoaded < rows) {
       final before = view.rowsLoaded;
-      container.read(onlineSearchProvider(key).notifier).loadMore();
+      container.read(onlineSourceSearchProvider(key).notifier).loadMore();
       view = await settled(
         (v) => v.paging is PagingIdle && v.rowsLoaded > before,
       );
@@ -657,7 +654,7 @@ Future<void> _livePath(WidgetTester tester) async {
   unawaited(router.push(OnlineLocations.results(installId, query)));
   await app.pumpUntil(
     () {
-      final v = c.read(onlineSearchProvider(key));
+      final v = c.read(onlineSourceSearchProvider(key));
       if (v is SearchFailed) {
         throw TestFailure('live search failed: ${v.failure.kind.name}');
       }
@@ -668,7 +665,7 @@ Future<void> _livePath(WidgetTester tester) async {
   );
   await saveShot(tester, desktopShell, Brightness.light, 'live-results');
 
-  final view = c.read(onlineSearchProvider(key)) as SearchResults;
+  final view = c.read(onlineSourceSearchProvider(key)) as SearchResults;
   final queue = playQueueCards(view.sections);
   final row = find.byType(OnlineSongRow).at(1);
   final tapped = tester.widget<OnlineSongRow>(row).card;

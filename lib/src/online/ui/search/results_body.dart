@@ -8,6 +8,7 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_search_controller.dart';
 import '../../state/search/online_search_state.dart';
+import '../../state/search/online_play.dart' show playedIdsProvider;
 import '../../state/search/play_queue_cards.dart';
 import '../rows/online_section.dart';
 import '../states/failure_style.dart';
@@ -65,13 +66,15 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
   /// pages stop adding rows.
   bool _onMetrics(ScrollMetrics m) {
     if (m.axis == Axis.vertical && m.extentAfter < m.viewportDimension) {
-      ref.read(onlineSearchProvider(widget.searchKey).notifier).loadMore();
+      ref
+          .read(onlineSourceSearchProvider(widget.searchKey).notifier)
+          .loadMore();
     }
     return false;
   }
 
   void _retry() =>
-      ref.read(onlineSearchProvider(widget.searchKey).notifier).retry();
+      ref.read(onlineSourceSearchProvider(widget.searchKey).notifier).retry();
 
   bool _isGone(OnlineSearchView view) {
     final failure = switch (view) {
@@ -96,9 +99,12 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
 
   @override
   Widget build(BuildContext context) {
-    final view = ref.watch(onlineSearchProvider(widget.searchKey));
+    final view = ref.watch(onlineSourceSearchProvider(widget.searchKey));
     final gutter = libraryGutter(context);
     final l10n = AppLocalizations.of(context);
+    // Keeps the "playing" mark alive for every row-less page too (a top
+    // card or a shelf plays without any song row listening).
+    ref.watch(playedIdsProvider(widget.searchKey));
     final results = view is SearchResults ? view : null;
     _queue = results == null ? const [] : playQueueCards(results.sections);
     _leaveWhenGone(view);
