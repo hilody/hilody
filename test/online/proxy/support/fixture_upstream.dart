@@ -1,0 +1,153 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:kanaru/src/online/data/proxy/range_request.dart';
+
+import 'proxy_cert.dart';
+
+/// One request the fixture saw.
+class FixtureRequest {
+  FixtureRequest(this.path, this.range, this.headers);
+
+  final String path;
+  final String? range;
+
+  /// Lower-case names, first value.
+  final Map<String, String> headers;
+}
+
+/// An https server that serves [body] like a media host. Knobs are plain
+/// fields set per test; request indexes count from 0.
+class FixtureUpstream {
+  FixtureUpstream._(this._server, this.body);
+
+  final HttpServer _server;
+  final Uint8List body;
+  final requests = <FixtureRequest>[];
+
+  /// Answer `200` with the whole body whatever the `Range`.
+  bool ignoreRange = false;
+
+  /// No `content-length`: chunked.
+  bool omitLength = false;
+
+  /// Answer with `content-encoding: gzip`.
+  bool gzip = false;
+
+  /// Answer every ranged request with its first byte only.
+  bool tinyRanges = false;
+
+  /// Bytes per write, 0 = all at once, and the pause after each.
+  int piece = 0;
+  Duration pauseBetweenPieces = Duration.zero;
+
+  /// Stop writing after this many body bytes and hold the socket.
+  int? stallAfter;
+
+  /// Completes to let the answers go; until then no head is sent.
+  Completer<void>? holdHead;
+
+  /// The first request index [holdHead] applies to.
+  int holdFromIndex = 0;
+
+  final _statuses = <int, ({int code, Map<String, String> headers})>{};
+  final _redirects = <String, ({String to, int code})>{};
+
+  static Future<FixtureUpstream> start(Uint8List body) async {
+    final server = await HttpServer.bindSecure(
+      InternetAddress.loopbackIPv4,
+      0,
+      proxyServerContext(),
+    );
+    final fixture = FixtureUpstream._(server, body);
+    server.listen((request) {
+      unawaited(fixture._serve(request).catchError((Object _) {}));
+    }, onError: (_) {});
+    return fixture;
+  }
+
+  int get port => _server.port;
+
+  /// Sockets the server still holds. The server only notices a client that
+  /// left after it answered, so tests assert closing on the client side
+  /// ([ProxyHarness.settledSockets]).
+  int get openConnections => _server.connectionsInfo().total;
+
+  /// The request with index [index] answers [code] with [headers] and no body.
+  void status(int index, int code, [Map<String, String> headers = const {}]) =>
+      _statuses[index] = (code: code, headers: headers);
+
+  /// Every request for [path] answers [code] with `Location: to`.
+  void redirect(String path, String to, [int code = 302]) =>
+      _redirects[path] = (to: to, code: code);
+
+  Future<void> close() => _server.close(force: true);
+
+  Future<void> _serve(HttpRequest request) async {
+    final index = requests.length;
+    final headers = <String, String>{};
+    request.headers.forEach((name, values) => headers[name] = values.first);
+    final range = request.headers.value('range');
+    requests.add(FixtureRequest(request.uri.path, range, headers));
+    final hold = holdHead;
+    if (hold != null && index >= holdFromIndex) await hold.future;
+    final response = request.response..persistentConnection = false;
+    final forced = _statuses[index];
+    if (forced != null) {
+      response.statusCode = forced.code;
+      forced.headers.forEach(response.headers.set);
+      return response.close();
+    }
+    final redirect = _redirects[request.uri.path];
+    if (redirect != null) {
+      response.statusCode = redirect.code;
+      response.headers.set('location', redirect.to);
+      return response.close();
+    }
+    return _body(response, range);
+  }
+
+  Future<void> _body(HttpResponse response, String? rangeHeader) async {
+    final asked = RangeRequest.parse(rangeHeader);
+    var start = 0;
+    var end = body.length - 1;
+    if (ignoreRange || !asked.partial) {
+      response.statusCode = 200;
+    } else {
+      final span = asked.within(body.length);
+      if (span == null) {
+        response.statusCode = 416;
+        response.headers.set('content-range', 'bytes */${body.length}');
+        return response.close();
+      }
+      start = span.start;
+      end = tinyRanges ? span.start : span.end;
+      response.statusCode = 206;
+      response.headers.set('content-range', 'bytes $start-$end/${body.length}');
+    }
+    var slice = Uint8List.sublistView(body, start, end + 1);
+    if (gzip) {
+      response.headers.set('content-encoding', 'gzip');
+      slice = Uint8List.fromList(GZipCodec().encode(slice));
+    }
+    if (!omitLength && !gzip) response.contentLength = slice.length;
+    final step = piece > 0 ? piece : slice.length;
+    final stopAt = stallAfter;
+    for (var at = 0; at < slice.length; at += step) {
+      final next = at + step > slice.length ? slice.length : at + step;
+      if (stopAt != null && next > stopAt) {
+        response.add(Uint8List.sublistView(slice, at, stopAt));
+        await response.flush();
+        // Hold the socket until the client drops it.
+        return response.done.then((_) {}, onError: (_) {});
+      }
+      response.add(Uint8List.sublistView(slice, at, next));
+      await response.flush();
+      if (pauseBetweenPieces > Duration.zero) {
+        await Future<void>.delayed(pauseBetweenPieces);
+      }
+    }
+    await response.close();
+  }
+}
