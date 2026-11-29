@@ -666,14 +666,22 @@ void main() {
   });
 
   test(
-    'a remote failure queued during dispose is not a track failure',
+    'a remote failure queued behind a task at dispose is not a track failure',
     () async {
       final port = _Port()..fallback = _failure(RemoteFailureKind.busy);
       final h = await _make(port, remote: 2);
       await h.play();
       await _settle(h);
+      // Hold the chain on a pause, queue the failure behind it, then dispose.
+      final gate = Completer<void>();
+      h.engine.pauseGate = gate.future;
+      unawaited(h.c.pause());
+      await pumpEventQueue();
       h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
-      await h.c.dispose();
+      await pumpEventQueue();
+      final disposed = h.c.dispose();
+      gate.complete();
+      await disposed;
       expect(h.notices.whereType<TrackFailed>(), isEmpty);
     },
   );
