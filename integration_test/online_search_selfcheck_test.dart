@@ -28,6 +28,9 @@ import 'package:kanaru/src/playback/domain/playback_commands.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
 import 'package:kanaru/src/plugins/domain/catalog/repo_url.dart';
+import 'package:kanaru/src/plugins/data/install/plugin_activity.dart';
+import 'package:kanaru/src/plugins/state/store_ops.dart'
+    show pluginIconProvider;
 import 'package:kanaru/src/plugins/domain/install/install_result.dart';
 import 'package:kanaru/src/plugins/domain/install/repo_results.dart';
 import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
@@ -388,6 +391,17 @@ Future<void> _openPluginSettingsAndBack(WidgetTester tester) async {
     width: 412,
     height: 915,
     overrides: [
+      // The tab is the real source root: it reads the sources list.
+      installedPluginsProvider.overrideWith(
+        (ref) => Stream.value([audiusInstalled()]),
+      ),
+      pluginRowsProvider.overrideWithValue(OnlineTestRows()),
+      pluginActivityProvider.overrideWith(
+        (ref) => Stream.value(const PluginActivitySnapshot()),
+      ),
+      pluginStreamingUnlockedProvider.overrideWithValue(true),
+      pluginIconProvider.overrideWith((ref, id) async => null),
+      onlineCapabilitiesProvider(sourceId).overrideWith((ref) => null),
       installedPluginProvider(sourceId).overrideWithValue(AsyncData(audius())),
       pluginConfigStatusProvider.overrideWith(
         (ref, id) => AsyncData(configStatus(missing: ['API key'])),

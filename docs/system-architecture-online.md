@@ -112,7 +112,7 @@ Rows are written only when the user refers to them: `OnlineTrackWriter.upsertCar
 
 ## Search UI
 
-Search-only slice (plan U0a, 2026-11-28). Nothing links to these pages yet: the online root page and the source picker come with U0b, so today the pages are reached only through the router (and the integration self-check).
+Search-only slice (plan U0a, 2026-11-28). The Trực tuyến tab is live (see Root page): the search pages open from the root's 🔍 button and recent searches.
 
 **Routes** (`ui/search/online_search_routes.dart`, children of `/online`; paths from `OnlineLocations`):
 
@@ -123,7 +123,7 @@ Search-only slice (plan U0a, 2026-11-28). Nothing links to these pages yet: the 
 
 A results link with a blank query or one over 2000 code points leaves the page after the frame. `OnlineSourceGate` gives each page the plugin's display name; a plugin that is gone, or locked by the Free rule (`onlineSourceLockedProvider`, false while the list or the activity is unknown), sends the user to `/online` once. `OnlineSearchRoot` (`ui/online_root/`) is the body of a search-only source's root page: the recent searches, or the needs-config strip while a required setting is empty.
 
-**Root page** (`ui/online_root/`, built, not routed yet). `OnlineSourceRoot` watches `onlineSourcesProvider`:
+**Root page** (`ui/online_root/`, live: `OnlinePage` at `/online` returns `OnlineSourceRoot`). `OnlineSourceRoot` watches `onlineSourcesProvider`:
 
 - Loading or a failed read (logged once per change, error type only): the bare frame with the title "Trực tuyến", no buttons, empty body. No sources: `NoSourcePage` (`KEmpty` with a button to the streaming store, and the sources button; no search, there is nothing to search).
 - A current source: the title is its name, the header holds `OnlineSearchButton` (opens the input page of the source) then `OnlineSourcesButton` (its `KSourceAvatar` 32, or the puzzle piece with no source; opens the sources sheet). The body is `OnlineSearchRoot` under a `ValueKey(installId)`, so a switch starts the body at the top. The current source is the `plugins.streamingSlot` setting. With sources but none usable (all locked) only the sources button shows.
@@ -159,7 +159,7 @@ Under kept rows a failed page shows the same strips compact (title only) as a fo
 
 **Recent searches** are shared with the library: see [system-architecture-library.md](./system-architecture-library.md) § Search history. A query is recorded when the user opens its results (`openResults`), not while typing.
 
-**Not in U0a** (later PRs): an entry point and source picker (U0b); filters / `more` sections; shelf arrows and shelf cards that open albums, playlists and artists (shelf cards are shown, tapping does nothing); heart and ⋮ menus on rows; stream resolving, so playback of a written row skips with `Unplayable(remote)` until P2a; HLS and radio (v2). Device self-check: `integration_test/online_search_selfcheck_test.dart`.
+**Not in U0a** (later PRs): filters / `more` sections; shelf arrows and shelf cards that open albums, playlists and artists (shelf cards are shown, tapping does nothing); heart and ⋮ menus on rows; stream resolving, so playback of a written row skips with `Unplayable(remote)` until P2a; HLS and radio (v2). Device self-checks: `integration_test/online_search_selfcheck_test.dart` (search pages), `integration_test/online_sources_selfcheck_test.dart` (tab, sources sheet, Free / Pro / lapsed, keys, screenshots).
 
 ## Fixtures
 

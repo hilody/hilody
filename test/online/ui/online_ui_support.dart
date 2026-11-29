@@ -166,23 +166,24 @@ Future<OnlineHarness> pumpOnline(
   Stream<List<PluginRow>>? installed,
   Stream<PluginActivitySnapshot>? activity,
   bool unlocked = true,
+  MemorySettingsStore? settings,
 }) async {
   tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final settings = MemorySettingsStore();
+  final settingsStore = settings ?? MemorySettingsStore();
   for (final e in store.entries) {
-    await settings.write(e.key, e.value);
+    await settingsStore.write(e.key, e.value);
   }
   if (history.isNotEmpty) {
-    await settings.write('library.searchHistory', history);
+    await settingsStore.write('library.searchHistory', history);
   }
   final suggest = FakeSuggest(suggestions);
   final container = ProviderContainer(
     // No automatic retry of a failed read: its timer outlives the test.
     retry: (_, _) => null,
     overrides: <Override>[
-      settingsStoreProvider.overrideWithValue(settings),
+      settingsStoreProvider.overrideWithValue(settingsStore),
       // The sources list and the Free lock the root and the gate read: by
       // default the one fake source, nothing missing, Pro unlocked.
       installedPluginsProvider.overrideWith(
