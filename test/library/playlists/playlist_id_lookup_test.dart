@@ -154,4 +154,14 @@ void main() {
     expect(rows, hasLength(1));
     expect(rows.single.summary.id, isNot(favoritesPlaylistId));
   });
+
+  test('saved queues from the list carry their real ids', () async {
+    final a = await addPlaylist(f.db, kind: PlaylistKind.queue, uid: 'qa');
+    final b = await addPlaylist(f.db, kind: PlaylistKind.queue, uid: 'qb');
+    final rows = await loadSavedQueues(f.db);
+    expect(
+      {for (final r in rows) r.summary.uid: r.summary.id},
+      {'qa': a, 'qb': b},
+    );
+  });
 }

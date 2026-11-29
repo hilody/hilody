@@ -9,7 +9,7 @@ import '../playlists/playlist_reads.dart';
 /// `hidden` now.
 const _savedQueuesSql =
     '''
-SELECT p.uid, p.name, p.description, p.created_at, p.updated_at,
+SELECT p.id, p.uid, p.name, p.description, p.created_at, p.updated_at,
   COALESCE(p.saved_at, p.created_at) AS saved_at, p.context_kind, p.context_ref, p.context_label,
 $playlistStatsSql,
   (SELECT COUNT(DISTINCT e.track_id) FROM playlist_entries e
