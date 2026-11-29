@@ -76,7 +76,8 @@ class ChatSessionController extends Notifier<ChatSessionState> {
 
   // ── Conversations ──────────────────────────────────────────────────────
 
-  /// Opens a new empty conversation (the open one when it is still empty)
+  /// Opens a new empty conversation (the open one when it is still empty, else
+  /// the newest empty one)
   /// on the default plugin and returns its id.
   Future<int> newConversation() => _exclusive(() async {
     final current = state.conversationId;
@@ -86,6 +87,13 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       return current;
     }
     await _closeDriver();
+    // Reuse the newest empty conversation (left by an earlier launch) rather
+    // than adding another one.
+    final empty = await _store.latestEmpty();
+    if (empty != null) {
+      await _start(empty.id);
+      return empty.id;
+    }
     return _openNew();
   });
 

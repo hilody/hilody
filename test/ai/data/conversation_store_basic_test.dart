@@ -58,6 +58,7 @@ void main() {
     store = ConversationStore(db, clock: () => now++);
     final a = await newChat(store, title: 'A');
     final b = await newChat(store, title: 'B');
+    await addUser(store, b.id);
     await addUser(store, a.id);
     expect([for (final c in await store.list()) c.title], ['A', 'B']);
     expect(await store.setAutoTitle(b.id, 'Generated'), isTrue);
@@ -66,6 +67,27 @@ void main() {
     final got = (await store.conversation(b.id))!;
     expect(got.title, 'Mine');
     expect(got.titleAuto, isFalse);
+  });
+
+  test('list and search leave out conversations with no message', () async {
+    final empty = await newChat(store, title: 'Needle empty');
+    final used = await newChat(store, title: 'Needle used');
+    await addUser(store, used.id);
+    expect([for (final c in await store.list()) c.id], [used.id]);
+    expect([for (final c in await store.list(limit: 5)) c.id], [used.id]);
+    expect([for (final c in await store.search('needle')) c.id], [used.id]);
+    expect((await store.latestEmpty())?.id, empty.id);
+  });
+
+  test('latestEmpty is the newest chat without messages', () async {
+    expect(await store.latestEmpty(), isNull);
+    final a = await newChat(store);
+    final b = await newChat(store);
+    expect((await store.latestEmpty())!.id, b.id);
+    await addUser(store, b.id);
+    expect((await store.latestEmpty())!.id, a.id);
+    await addUser(store, a.id);
+    expect(await store.latestEmpty(), isNull);
   });
 
   test('deleteAll removes conversations and messages', () async {
@@ -92,6 +114,7 @@ void main() {
     final a = await newChat(store, title: 'Nhạc buồn');
     final b = await newChat(store, title: 'Other');
     final c = await newChat(store, title: 'Third');
+    await addUser(store, a.id, 'hi');
     await addUser(store, b.id, 'Tìm bài về MÙA ĐÔNG');
     await store.append(
       NewAiMessage(
