@@ -10204,4 +10204,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineSourcesCloudOnedriveDesc => 'Sign in with Microsoft';
+
+  @override
+  String onlineSourcesButton(String source) {
+    return 'Extensions: $source';
+  }
+
+  @override
+  String get onlineSourcesButtonNone => 'Extensions: no source yet';
 }

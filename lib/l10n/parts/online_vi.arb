@@ -252,5 +252,14 @@
   "onlineSourcesCloudDropbox": "Dropbox",
   "onlineSourcesCloudDropboxDesc": "Đăng nhập Dropbox",
   "onlineSourcesCloudOnedrive": "OneDrive",
-  "onlineSourcesCloudOnedriveDesc": "Đăng nhập Microsoft"
+  "onlineSourcesCloudOnedriveDesc": "Đăng nhập Microsoft",
+  "onlineSourcesButton": "Tiện ích: {source}",
+  "@onlineSourcesButton": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesButtonNone": "Tiện ích: chưa có nguồn"
 }

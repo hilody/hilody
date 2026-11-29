@@ -8187,5 +8187,14 @@
   "onlineSourcesCloudDropbox": "Dropbox",
   "onlineSourcesCloudDropboxDesc": "Sign in with Dropbox",
   "onlineSourcesCloudOnedrive": "OneDrive",
-  "onlineSourcesCloudOnedriveDesc": "Sign in with Microsoft"
+  "onlineSourcesCloudOnedriveDesc": "Sign in with Microsoft",
+  "onlineSourcesButton": "Extensions: {source}",
+  "@onlineSourcesButton": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesButtonNone": "Extensions: no source yet"
 }

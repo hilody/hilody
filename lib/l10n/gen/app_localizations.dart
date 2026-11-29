@@ -15032,6 +15032,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign in with Microsoft'**
   String get onlineSourcesCloudOnedriveDesc;
+
+  /// No description provided for @onlineSourcesButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Extensions: {source}'**
+  String onlineSourcesButton(String source);
+
+  /// No description provided for @onlineSourcesButtonNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Extensions: no source yet'**
+  String get onlineSourcesButtonNone;
 }
 
 class _AppLocalizationsDelegate

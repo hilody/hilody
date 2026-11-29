@@ -91,7 +91,7 @@ State of the streaming plugins as the list of online sources, and the sheet that
 
 ### Sources sheet
 
-`online/ui/sheet/`. `showOnlineSourcesSheet(context)` opens the "Tiện ích" side sheet (`showKSideSheet`, shell width, `rowArrows`, no `returnFocus`) and completes with `SourcesSheetResult.closed` or `.navigated`; the opener refocuses its button only on `closed`, because after `navigated` the user is on another page. Nothing opens it yet.
+`online/ui/sheet/`. `showOnlineSourcesSheet(context)` opens the "Tiện ích" side sheet (`showKSideSheet`, shell width, `rowArrows`, no `returnFocus`) and completes with `SourcesSheetResult.closed` or `.navigated`; the opener refocuses its button only on `closed`, because after `navigated` the user is on another page.  `OnlineSourceRoot` opens it from its header button.
 
 - **Files.** `online_sources_sheet.dart` (show function, frame, body: chips, filter, list, footer), `sources_sheet_header.dart` (title with N, plugin store button, ✕ with the first focus), `source_row.dart` (one `SelectionRow`: `KSourceAvatar` 40, state line, ⚙ quiet action, 📌 toggled action with Pro, `proLabel` when locked), `cloud_rows.dart` (five dim announced rows), `sources_sheet_empty.dart` (`KEmpty` + add button), `sheet_actions.dart` (what a tap does).
 - **Rows.** `onlineSourcesProvider`. The chip (Nguồn nhạc / Đám mây) and the filter reset on every open. The filter field shows from six sources, folds diacritics (`foldDiacritics`) and matches names of the chosen chip. N is the row count of the chosen chip. The list is a plain `Column` in a scroll view so the sheet's ↑ ↓ traversal reaches every row.
@@ -121,7 +121,14 @@ Search-only slice (plan U0a, 2026-11-28). Nothing links to these pages yet: the 
 | `/online/search/:installId` (`?q=` pre-fills the box) | `OnlineInputPage`: field, recent searches, suggestions |
 | `/online/search/:installId/results?q=` | `OnlineResultsPage`: header, `ResultsBody` |
 
-A results link with a blank query or one over 2000 code points leaves the page after the frame. `OnlineSourceGate` gives each page the plugin's display name; a plugin that is gone sends the user to `/online` once. `OnlineSearchRoot` (`ui/online_root/`) is the body of a search-only source's root page: the recent searches, or the needs-config strip while a required setting is empty. It has no live place before U0b.
+A results link with a blank query or one over 2000 code points leaves the page after the frame. `OnlineSourceGate` gives each page the plugin's display name; a plugin that is gone, or locked by the Free rule (`onlineSourceLockedProvider`, false while the list or the activity is unknown), sends the user to `/online` once. `OnlineSearchRoot` (`ui/online_root/`) is the body of a search-only source's root page: the recent searches, or the needs-config strip while a required setting is empty.
+
+**Root page** (`ui/online_root/`, built, not routed yet). `OnlineSourceRoot` watches `onlineSourcesProvider`:
+
+- Loading or a failed read (logged once per change, error type only): the bare frame with the title "Trực tuyến", no buttons, empty body. No sources: `NoSourcePage` (`KEmpty` with a button to the streaming store, and the sources button; no search, there is nothing to search).
+- A current source: the title is its name, the header holds `OnlineSearchButton` (opens the input page of the source) then `OnlineSourcesButton` (its `KSourceAvatar` 32, or the puzzle piece with no source; opens the sources sheet). The body is `OnlineSearchRoot` under a `ValueKey(installId)`, so a switch starts the body at the top. The current source is the `plugins.streamingSlot` setting. With sources but none usable (all locked) only the sources button shows.
+- `OnlineRootFrame` is the frame shared by these states: readable width on desktop, the gutter around the header only, `PageHeader(shellActions: false)` so the shell's ✦ and ⚙ do not show.
+- The sources button's `FocusNode` belongs to the root state (outside the re-keyed body) and takes focus only when the sheet returns `closed`.
 
 **Controllers** (`state/search/`):
 

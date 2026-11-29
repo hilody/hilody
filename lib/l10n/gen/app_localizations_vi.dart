@@ -9484,4 +9484,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineSourcesCloudOnedriveDesc => 'Đăng nhập Microsoft';
+
+  @override
+  String onlineSourcesButton(String source) {
+    return 'Tiện ích: $source';
+  }
+
+  @override
+  String get onlineSourcesButtonNone => 'Tiện ích: chưa có nguồn';
 }

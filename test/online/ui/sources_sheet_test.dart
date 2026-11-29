@@ -517,26 +517,45 @@ void main() {
     expect(find.text(freeLine), findsNothing);
   });
 
-  testWidgets('Esc inside the filter field closes the sheet', (tester) async {
+  testWidgets(
+    'Esc in the filter field clears the text, a second Esc closes the sheet',
+    (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [for (var i = 0; i < 6; i++) TestSource('id-$i', 'Source $i')],
+        unlocked: true,
+        preferred: 'id-0',
+      );
+      await env.open(tester);
+      await tester.enterText(find.byType(TextField), 'so');
+      await tester.pump();
+      // First Esc clears the typed text; the sheet stays.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(env.results, isEmpty);
+      expect(find.text('so'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(env.results, [SourcesSheetResult.closed]);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('the Free footer is hidden while the filter matches nothing', (
+    tester,
+  ) async {
     final env = await pumpSheet(
       tester,
       sources: [for (var i = 0; i < 6; i++) TestSource('id-$i', 'Source $i')],
-      unlocked: true,
       preferred: 'id-0',
     );
     await env.open(tester);
-    await tester.enterText(find.byType(TextField), 'so');
+    expect(find.text(freeLine), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'zzz');
     await tester.pump();
-    // First Esc clears the typed text; the sheet stays.
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(env.results, isEmpty);
-    expect(find.text('so'), findsNothing);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(env.results, [SourcesSheetResult.closed]);
-    expect(tester.takeException(), isNull);
+    expect(find.text('Source 0'), findsNothing);
+    expect(find.text(freeLine), findsNothing);
   });
 
   testWidgets('Esc closes the sheet', (tester) async {
