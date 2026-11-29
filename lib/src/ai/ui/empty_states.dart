@@ -145,33 +145,63 @@ class ChatNoPluginGuide extends ConsumerWidget {
   }
 }
 
-/// [header] and [below] centred as one group in the free space; scrolls when
-/// the window is too short (200 % text, keyboard up). A shrink-wrapped list
-/// inside a [Center] is as tall as its content, up to the viewport, so it
-/// needs neither a layout builder nor intrinsic sizes.
+/// The whole group is pinned to the bottom of the body, right above the
+/// composer: all free space goes above the [header], which sits [_gap] over
+/// [below] (the guide card, the prompt chips), as in the mockup. Without
+/// [below] the header is centred. When the panel is too short (200 % text,
+/// keyboard up) the whole column scrolls.
+///
+/// The column is at least as tall as the viewport (a sliver layout builder,
+/// not a width-based layout switch) and ends its children at the bottom. No
+/// flex children and no intrinsic sizes, so a short panel simply grows the
+/// column and scrolls.
 class _EmptyFrame extends StatelessWidget {
   const _EmptyFrame({required this.header, this.below});
+
+  /// Between the header and [below] (mockup: 16 margin + 12 gap).
+  static const _gap = KSpace.x3 + KSpace.x4;
 
   final Widget header;
   final Widget? below;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: ListView(
-        shrinkWrap: true,
-        // Same side padding as the composer under it.
-        padding: const EdgeInsets.fromLTRB(
-          KSpace.x3,
-          KSpace.x6,
-          KSpace.x3,
-          KSpace.x2,
+    final below = this.below;
+    return CustomScrollView(
+      slivers: [
+        SliverLayoutBuilder(
+          builder: (context, constraints) => SliverToBoxAdapter(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: constraints.viewportMainAxisExtent,
+              ),
+              child: Padding(
+                // Same side padding as the composer under it.
+                padding: const EdgeInsets.fromLTRB(
+                  KSpace.x3,
+                  KSpace.x6,
+                  KSpace.x3,
+                  KSpace.x2,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisAlignment: below == null
+                      ? MainAxisAlignment.center
+                      : MainAxisAlignment.end,
+                  children: [
+                    header,
+                    if (below != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: _gap),
+                        child: below,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
-        children: [
-          header,
-          if (below != null) ...[const SizedBox(height: KSpace.x4), below!],
-        ],
-      ),
+      ],
     );
   }
 }

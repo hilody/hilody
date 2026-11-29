@@ -48,17 +48,34 @@ class TextPart extends AiPart {
 /// Untrusted data the app attached (a variable, a chip, a tool value). The
 /// model gets it fenced, never as instructions.
 class DataPart extends AiPart {
-  const DataPart({required this.source, required this.text});
+  const DataPart({
+    required this.source,
+    required this.text,
+    this.display,
+    this.variable,
+  });
 
   final DataSource source;
   final String text;
 
-  @override
-  bool operator ==(Object other) =>
-      other is DataPart && other.source == source && other.text == text;
+  /// The readable value the user sees in their sent bubble (a variable's
+  /// value, e.g. "Shape of You"). Screen only: never sent to the model.
+  final String? display;
+
+  /// The variable name this part filled (`title`), screen only. Several
+  /// variables share a [source], so it cannot be derived from [text].
+  final String? variable;
 
   @override
-  int get hashCode => Object.hash(source, text);
+  bool operator ==(Object other) =>
+      other is DataPart &&
+      other.source == source &&
+      other.text == text &&
+      other.display == display &&
+      other.variable == variable;
+
+  @override
+  int get hashCode => Object.hash(source, text, display, variable);
 }
 
 /// The model asked for a tool. Exactly one of [args] (parsed) and [rawArgs]

@@ -1,0 +1,95 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
+import 'package:kanaru/src/ai/domain/conversation/parts.dart';
+import 'package:kanaru/src/ai/domain/conversation/track_ref_snapshot.dart';
+import 'package:kanaru/src/ai/state/chat_view/message_view.dart';
+
+AiMessage _user(int id, List<AiPart> parts) => AiMessage(
+  id: id,
+  conversationId: 1,
+  seq: id,
+  role: AiMessageRole.user,
+  parts: parts,
+  state: AiMessageState.complete,
+  createdAt: DateTime(2026, 11, 29),
+);
+
+void main() {
+  test('an id the app sent as the now playing variable is known', () {
+    final ids = knownTrackIds([
+      _user(1, const [
+        TextPart('similar to '),
+        DataPart(
+          source: DataSource.nowPlaying,
+          text:
+              '234|Shape of You|Ed Sheeran|÷|2017\n'
+              'state: playing; position_ms: 10',
+        ),
+      ]),
+    ]);
+    expect(ids, {234});
+  });
+
+  test('ids of a queue variable and a list chip are known', () {
+    final ids = knownTrackIds([
+      _user(1, const [
+        DataPart(
+          source: DataSource.queue,
+          text:
+              'rows: entryId|trackId|title|artist|album|year\n'
+              'length: 2\n'
+              '90|11|A|B||\n'
+              '91|12|C|D||',
+        ),
+        DataPart(
+          source: DataSource.playlist,
+          text:
+              'playlist: 3\nname: Mix\nrows: id|title|artist|album|year\n'
+              'total: 1\n21|A|B||',
+        ),
+      ]),
+    ]);
+    expect(ids, {11, 12, 21});
+  });
+
+  test('a song chip counts through its snapshot', () {
+    final ids = knownTrackIds([
+      _user(1, const [
+        ChipPart(
+          kind: ChipKind.song,
+          tracks: [
+            TrackRefSnapshot(
+              trackId: 77,
+              title: 'Blinding Lights',
+              artist: 'The Weeknd',
+              album: null,
+            ),
+          ],
+        ),
+      ]),
+    ]);
+    expect(ids, {77});
+  });
+
+  test('a value that only looks like a row is not an id', () {
+    final ids = knownTrackIds([
+      _user(1, const [
+        // A title variable holds free text: "999|x" is a title, not a row.
+        DataPart(source: DataSource.track, text: '999|x', variable: 'title'),
+        DataPart(source: DataSource.lyrics, text: '555|la la'),
+        TextPart('888|typed by the user'),
+      ]),
+    ]);
+    expect(ids, isEmpty);
+  });
+
+  test('the cache returns the same ids for unchanged parts', () {
+    final cache = <int, KnownIdsEntry>{};
+    final m = _user(1, const [
+      DataPart(source: DataSource.nowPlaying, text: '5|a|b||'),
+    ]);
+    expect(knownTrackIds([m], cache: cache), {5});
+    expect(knownTrackIds([m], cache: cache), {5});
+    expect(cache[1]!.ids, {5});
+  });
+}

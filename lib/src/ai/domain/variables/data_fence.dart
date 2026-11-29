@@ -10,5 +10,17 @@ export '../input/system_prompt.dart' show newChatBoundary;
 String fenceText(String text) => fenceSafe(text);
 
 /// A fenced data part: untrusted [text] of [source], never a [TextPart].
-DataPart fencedData(DataSource source, String text) =>
-    DataPart(source: source, text: fenceText(text));
+///
+/// [display] and [variable] are what the sent bubble shows for a variable;
+/// they stay on screen and never reach the request.
+DataPart fencedData(
+  DataSource source,
+  String text, {
+  String? display,
+  String? variable,
+}) => DataPart(
+  source: source,
+  text: fenceText(text),
+  display: display,
+  variable: variable,
+);

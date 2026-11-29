@@ -43,8 +43,8 @@ class UserMessage extends StatelessWidget {
                     horizontal: KSpace.x3 + 2,
                     vertical: KSpace.x2 + 2,
                   ),
-                  child: Text(
-                    text,
+                  child: _BubbleText(
+                    parts: item.message.parts,
                     style: Theme.of(context).textTheme.bodyLarge
                         ?.copyWith(color: scheme.onPrimaryContainer),
                   ),
@@ -72,6 +72,52 @@ class UserMessage extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The words of a sent message with each filled variable shown as its value
+/// (or as its `{{name}}` marker when only the name is known): dotted underline,
+/// tooltip = `{{name}}`. A data part with neither (older messages, chips) is
+/// not drawn. Same text as [messageText], which copy uses.
+class _BubbleText extends StatelessWidget {
+  const _BubbleText({required this.parts, required this.style});
+
+  final List<AiPart> parts;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    final spans = <InlineSpan>[];
+    for (final p in parts) {
+      switch (p) {
+        case TextPart():
+          spans.add(TextSpan(text: p.text));
+        case DataPart(:final variable?) when dataPartShown(p) != null:
+          spans.add(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              // The value is read as part of the sentence; the tooltip would
+              // add "{{name}}" as an extra label.
+              child: Tooltip(
+                message: '{{$variable}}',
+                excludeFromSemantics: true,
+                child: Text(
+                  dataPartShown(p)!,
+                  style: style?.copyWith(
+                    decoration: TextDecoration.underline,
+                    decorationStyle: TextDecorationStyle.dotted,
+                  ),
+                ),
+              ),
+            ),
+          );
+        case DataPart(:final display?):
+          spans.add(TextSpan(text: display));
+        default:
+      }
+    }
+    return Text.rich(TextSpan(children: spans), style: style);
   }
 }
 

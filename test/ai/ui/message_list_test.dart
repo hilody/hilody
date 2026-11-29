@@ -38,7 +38,8 @@ ScrollPosition _position(WidgetTester tester) =>
 /// The first user message in view: its text and where it sits.
 ({String text, double top}) _firstVisible(WidgetTester tester) {
   final finder = find.textContaining('question').first;
-  final text = tester.widget<Text>(finder).data!;
+  final widget = tester.widget<Text>(finder);
+  final text = widget.data ?? widget.textSpan!.toPlainText();
   return (text: text, top: tester.getTopLeft(finder).dy);
 }
 

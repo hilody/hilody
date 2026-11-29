@@ -91,6 +91,31 @@ void main() {
       }
     });
 
+    test(
+      'a data part keeps display and variable; old JSON decodes as before',
+      () {
+        const filled = DataPart(
+          source: DataSource.track,
+          text: 'Shape of You',
+          display: 'Shape of You',
+          variable: 'title',
+        );
+        final json = partToJson(filled);
+        expect(json['display'], 'Shape of You');
+        expect(json['variable'], 'title');
+        expect(partFromJson(json), filled);
+
+        const plain = DataPart(source: DataSource.track, text: 'x');
+        expect(partToJson(plain).containsKey('display'), isFalse);
+        expect(partToJson(plain).containsKey('variable'), isFalse);
+
+        const old =
+            '{"v":1,"parts":[{"t":"data","source":"track","text":"x"}]}';
+        expect(decodeParts(old), [plain]);
+        expect(plain, isNot(filled));
+      },
+    );
+
     test('the text carries the format version', () {
       final json = jsonDecode(encodeParts(const [TextPart('a')]));
       expect(json, {
