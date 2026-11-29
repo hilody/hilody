@@ -34,6 +34,45 @@ String joinRow(Iterable<Object?> cells) =>
 String trackRowText(TrackRow t) =>
     joinRow([t.id, t.title, t.artist, t.album, t.year]);
 
+/// Tools whose result rows name songs, with the column of the song (track)
+/// id in each row. Other leading columns are rank or entry ids, which are
+/// not track ids. The tool descriptions state the same layouts; a result of
+/// a tool not listed here never makes a song id known.
+const Map<String, int> songRowIdColumn = {
+  'search_library': 0,
+  'get_track_info': 0,
+  'get_now_playing': 0,
+  'get_playlist_tracks': 1,
+  'get_queue': 1,
+  'get_listening_stats': 1,
+  // Its result has no rows, only a top-level `trackId`.
+  'get_lyrics': 0,
+};
+
+/// The cell at [column] of a row written by [joinRow] as a song id, or null
+/// when the row is too short, the cell is empty or not a plain integer.
+/// Splits on `|` that is not escaped, so a `\|` inside a title never moves
+/// the column.
+int? trackIdOfRow(String row, int column) {
+  var index = 0;
+  final cell = StringBuffer();
+  for (var i = 0; i < row.length; i++) {
+    final ch = row[i];
+    if (ch == r'\' && i + 1 < row.length) {
+      if (index == column) cell.write(row.substring(i, i + 2));
+      i++;
+    } else if (ch == '|') {
+      if (index == column) break;
+      index++;
+    } else if (index == column) {
+      cell.write(ch);
+    }
+  }
+  if (index != column) return null;
+  final text = cell.toString();
+  return RegExp(r'^\d{1,18}$').hasMatch(text) ? int.parse(text) : null;
+}
+
 /// A list result: [rows] (already formatted, never cut), the [total] of the
 /// whole list and the [offset] of its first row. When the encoded result
 /// would pass [maxBytes], only the first rows that fit are kept and the

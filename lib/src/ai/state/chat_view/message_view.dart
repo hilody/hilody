@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart';
+import '../../domain/tools/tool_rows.dart';
 
 /// One thing the message list draws, derived from the stored rows. Cards for
 /// confirmations, results and errors are [ChatCardItem]s: a later part draws
@@ -131,18 +132,6 @@ bool _isToolCard(AiMessage m) {
   return !m.parts.any((p) => p is ConfirmPart || p is DonePart);
 }
 
-/// Tools whose result lists songs as `id|title|…` rows. A result of any other
-/// tool (a plugin's, a playlist list) never makes an id known.
-const _songTools = {
-  'search_library',
-  'get_playlist_tracks',
-  'get_queue',
-  'get_now_playing',
-  'get_track_info',
-  'get_listening_stats',
-  'get_lyrics',
-};
-
 final _rowId = RegExp(r'^(\d{1,18})\|');
 
 /// The ids one message made known, kept with the parts they were read from.
@@ -180,9 +169,10 @@ Set<int> _idsOfMessage(AiMessage m) {
   final ids = <int>{};
   for (final p in m.parts) {
     switch (p) {
-      case ToolResultPart() when _songTools.contains(p.name) && !p.isError:
+      case ToolResultPart()
+          when songRowIdColumn.containsKey(p.name) && !p.isError:
         for (final c in p.content.whereType<TextPart>()) {
-          ids.addAll(_idsOfResult(c.text));
+          ids.addAll(_idsOfResult(c.text, songRowIdColumn[p.name]!));
         }
       case DonePart():
         ids
@@ -232,7 +222,9 @@ Iterable<int> _idsOfData(DataPart p) sync* {
   }
 }
 
-Iterable<int> _idsOfResult(String text) sync* {
+/// Song ids of one tool result: the id column of each `items` row and of
+/// `track` (see [songRowIdColumn]), and a top-level `trackId`.
+Iterable<int> _idsOfResult(String text, int idColumn) sync* {
   final Object? json;
   try {
     json = jsonDecode(text);
@@ -245,8 +237,8 @@ Iterable<int> _idsOfResult(String text) sync* {
     json['track'],
   ];
   for (final r in rows) {
-    final match = r is String ? _rowId.firstMatch(r) : null;
-    if (match != null) yield int.parse(match[1]!);
+    final id = r is String ? trackIdOfRow(r, idColumn) : null;
+    if (id != null) yield id;
   }
   final trackId = json['trackId'];
   if (trackId is int) yield trackId;
