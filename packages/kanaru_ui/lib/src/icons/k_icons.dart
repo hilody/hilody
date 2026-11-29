@@ -254,4 +254,13 @@ abstract final class KIcons {
 
   /// Rate limit / pause of a source.
   static const IconData rateLimited = FluentIcons.timer_24_regular;
+
+  /// Pin: keep an item at the top (outline = not pinned).
+  static const IconData pin = FluentIcons.pin_24_regular;
+
+  /// Pin, filled: the item is pinned.
+  static const IconData pinFilled = FluentIcons.pin_24_filled;
+
+  /// Cloud: a source that lives online.
+  static const IconData cloud = FluentIcons.cloud_24_regular;
 }

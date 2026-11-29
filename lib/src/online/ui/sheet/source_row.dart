@@ -1,0 +1,131 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/state/plugin_store_providers.dart';
+import '../../../plugins/state/store_ops.dart' show pluginIconProvider;
+import '../../domain/contract/online_capabilities.dart';
+import '../../domain/source/source_list.dart';
+
+/// One streaming plugin in the sources sheet: picture, name, one state line,
+/// ⚙ (its plugin page) and, with Pro, 📌. The current source is the tinted
+/// row; a locked one is dimmed with a Pro label but still takes taps.
+class SourceRow extends ConsumerWidget {
+  const SourceRow({
+    super.key,
+    required this.row,
+    required this.unlocked,
+    required this.now,
+    required this.onPick,
+    required this.onSettings,
+    required this.onPin,
+  });
+
+  final SourceRowData row;
+
+  /// Pro is active: pins are available.
+  final bool unlocked;
+  final DateTime now;
+  final VoidCallback onPick;
+  final VoidCallback onSettings;
+  final VoidCallback onPin;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    // The config problem is this row's own business, so only this row
+    // rebuilds when a plugin's settings change.
+    final missing = ref
+        .watch(pluginConfigStatusProvider(row.installId))
+        .value
+        ?.missingRequired;
+    final needs = missing == null || missing.isEmpty
+        ? null
+        : missing.first.title;
+    final line = _line(l10n, needs);
+    final locked = row.locked;
+    return SelectionRow(
+      key: ValueKey(row.installId),
+      selected: row.isCurrent,
+      leading: KSourceAvatar(
+        label: row.name,
+        size: 40,
+        imageBytes: ref.watch(pluginIconProvider(row.installId)).value,
+      ),
+      title: Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: line.text == null
+          ? null
+          : Text(line.text!, maxLines: 1, overflow: TextOverflow.ellipsis),
+      problem: line.problem,
+      proLabel: locked ? l10n.proBadge : null,
+      hint: locked ? l10n.onlineSourcesLockedHint : null,
+      onTap: onPick,
+      actions: [
+        SelectionRowAction(
+          icon: KIcons.settings,
+          tooltip: l10n.onlineSourcesSettings(row.name),
+          quiet: true,
+          onPressed: onSettings,
+        ),
+        if (unlocked && !locked)
+          SelectionRowAction(
+            icon: KIcons.pin,
+            selectedIcon: KIcons.pinFilled,
+            toggled: row.pinned,
+            tooltip: row.pinned
+                ? l10n.onlineSourcesUnpin
+                : l10n.onlineSourcesPin,
+            onPressed: onPin,
+          ),
+      ],
+    );
+  }
+
+  /// The state line. A locked row never shows an error: its plugin does not
+  /// run, so a setup problem is not what the user can act on.
+  ({String? text, bool problem}) _line(AppLocalizations l10n, String? needs) {
+    if (!row.locked) {
+      if (row.broken) return (text: l10n.pluginsPageBrokenTitle, problem: true);
+      if (needs != null) {
+        return (text: l10n.onlineNeedsConfigTitle(needs), problem: true);
+      }
+      if (row.isCurrent) return (text: l10n.onlineSourcesInUse, problem: false);
+    }
+    return (
+      text: usedLine(l10n, row.usedAt, now) ?? _capability(l10n),
+      problem: false,
+    );
+  }
+
+  String? _capability(AppLocalizations l10n) {
+    final c = row.capabilities;
+    if (c == null) return null;
+    if (c.home || c.genre) return capabilityParts(l10n, c).join(' · ');
+    return c.resolve
+        ? l10n.onlineSourcesCapSearchLink
+        : l10n.onlineSourcesCapSearchOnly;
+  }
+}
+
+/// "Trang chủ · Thể loại · Tìm · Link": the parts [c] has.
+List<String> capabilityParts(AppLocalizations l10n, OnlineCapabilities c) => [
+  if (c.home) l10n.onlineSourcesCapHome,
+  if (c.genre) l10n.onlineSourcesCapGenre,
+  l10n.onlineSourcesCapSearch,
+  if (c.resolve) l10n.onlineSourcesCapLink,
+];
+
+/// "Dùng hôm nay / hôm qua / n ngày trước" by calendar day; null when the
+/// source was never used.
+String? usedLine(AppLocalizations l10n, DateTime? usedAt, DateTime now) {
+  if (usedAt == null) return null;
+  final days = DateTime(
+    now.year,
+    now.month,
+    now.day,
+  ).difference(DateTime(usedAt.year, usedAt.month, usedAt.day)).inDays;
+  if (days <= 0) return l10n.onlineSourcesUsedToday;
+  if (days == 1) return l10n.onlineSourcesUsedYesterday;
+  return l10n.onlineSourcesUsedDaysAgo(days);
+}

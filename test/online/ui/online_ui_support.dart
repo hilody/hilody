@@ -14,6 +14,12 @@ import 'package:kanaru/src/online/state/search/online_search_controller.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/state/search/suggest_controller.dart';
 import 'package:kanaru/src/online/ui/search/online_search_routes.dart';
+import 'package:kanaru/src/plugins/data/install/plugin_activity.dart';
+import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
+import 'package:kanaru/src/plugins/domain/package/plugin_manifest.dart';
+import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
+import 'package:kanaru/src/plugins/state/store_ops.dart'
+    show pluginIconProvider;
 import 'package:kanaru/src/online/ui/states/online_clock.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
@@ -22,6 +28,7 @@ import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../plugins/domain/plugin_test_support.dart';
 import '../../screens/plugins/support/page_fixtures.dart';
 import 'fake_search.dart';
 import '../../support/memory_settings_store.dart';
@@ -110,6 +117,17 @@ class FakeSuggest extends SuggestController {
   void submitted() => submits++;
 }
 
+/// Manifests by install id for the sources list; every source parses and
+/// offers search and stream.
+class OnlineTestRows extends Fake implements PluginRows {
+  @override
+  PluginManifest? manifestOf(PluginRow row) =>
+      parseOk(streamingManifest(script: {'search': 's.js', 'stream': 't.js'}));
+}
+
+/// The fake source as an installed row (install id [sourceId]).
+PluginRow audiusInstalled() => audius().copyWith(installId: sourceId);
+
 PluginRow audius() => pageRow(name: 'Audius', kind: 'streaming');
 
 class OnlineHarness {
@@ -144,16 +162,39 @@ Future<OnlineHarness> pumpOnline(
   DateTime Function()? clock,
   List<RouteBase> extraRoutes = const [],
   List<String> configMissing = const [],
+  Map<String, Object?> store = const {},
+  Stream<List<PluginRow>>? installed,
+  Stream<PluginActivitySnapshot>? activity,
+  bool unlocked = true,
+  MemorySettingsStore? settings,
 }) async {
   tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final store = MemorySettingsStore();
-  if (history.isNotEmpty) await store.write('library.searchHistory', history);
+  final settingsStore = settings ?? MemorySettingsStore();
+  for (final e in store.entries) {
+    await settingsStore.write(e.key, e.value);
+  }
+  if (history.isNotEmpty) {
+    await settingsStore.write('library.searchHistory', history);
+  }
   final suggest = FakeSuggest(suggestions);
   final container = ProviderContainer(
+    // No automatic retry of a failed read: its timer outlives the test.
+    retry: (_, _) => null,
     overrides: <Override>[
-      settingsStoreProvider.overrideWithValue(store),
+      settingsStoreProvider.overrideWithValue(settingsStore),
+      // The sources list and the Free lock the root and the gate read: by
+      // default the one fake source, nothing missing, Pro unlocked.
+      installedPluginsProvider.overrideWith(
+        (ref) => installed ?? Stream.value([audiusInstalled()]),
+      ),
+      pluginRowsProvider.overrideWithValue(OnlineTestRows()),
+      pluginActivityProvider.overrideWith(
+        (ref) => activity ?? Stream.value(const PluginActivitySnapshot()),
+      ),
+      pluginStreamingUnlockedProvider.overrideWithValue(unlocked),
+      pluginIconProvider.overrideWith((ref, id) async => null),
       installedPluginProvider(sourceId)
           .overrideWithValue(plugin ?? AsyncData(audius())),
       pluginConfigStatusProvider.overrideWith(

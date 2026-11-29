@@ -7,10 +7,12 @@ import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/document_picker_provider.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/memory_settings_store.dart';
 import '../data/services_test_support.dart';
 
 class TestPaths implements AppPaths {
@@ -30,6 +32,7 @@ class StateHarness {
     dir = tempDir();
     container = ProviderContainer(
       overrides: [
+        settingsStoreProvider.overrideWithValue(settings),
         appDatabaseProvider.overrideWithValue(db),
         appPathsProvider.overrideWithValue(TestPaths(dir)),
         documentPickerProvider.overrideWithValue(
@@ -45,6 +48,8 @@ class StateHarness {
     );
   }
 
+  /// The settings the providers read (the streaming slot preference).
+  final settings = MemorySettingsStore();
   late final AppDatabase db;
   late final Directory dir;
   late final ProviderContainer container;

@@ -173,5 +173,93 @@
       }
     }
   },
-  "onlineRetryReady": "You can retry now"
+  "onlineRetryReady": "You can retry now",
+  "onlineSourcesTitle": "Extensions",
+  "onlineSourcesCount": "· {count}",
+  "@onlineSourcesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineSourcesStore": "Open plugin store",
+  "onlineSourcesClose": "Close",
+  "onlineSourcesFilterHint": "Search extensions",
+  "onlineSourcesChips": "Extension type",
+  "onlineSourcesChipMusic": "Music sources",
+  "onlineSourcesChipCloud": "Cloud",
+  "onlineSourcesInUse": "In use",
+  "onlineSourcesUsedToday": "Used today",
+  "onlineSourcesUsedYesterday": "Used yesterday",
+  "onlineSourcesUsedDaysAgo": "{n, plural, other{Used {n} days ago}}",
+  "@onlineSourcesUsedDaysAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineSourcesCapHome": "Home",
+  "onlineSourcesCapGenre": "Genres",
+  "onlineSourcesCapSearch": "Search",
+  "onlineSourcesCapLink": "Link",
+  "onlineSourcesCapSearchLink": "Search and open links only",
+  "onlineSourcesCapSearchOnly": "Search only",
+  "onlineSourcesSettings": "{name} settings",
+  "@onlineSourcesSettings": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesPin": "Pin to top",
+  "onlineSourcesUnpin": "Unpin",
+  "onlineSourcesLockedHint": "Needs Kanaru Pro",
+  "onlineSourcesFreeLine": "The Free version uses one music source. Pro uses several.",
+  "onlineSourcesEmpty": "No music sources yet.",
+  "onlineSourcesNoMatch": "No source matches “{query}”.",
+  "@onlineSourcesNoMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesCloudNoMatch": "Nothing matches “{query}”.",
+  "@onlineSourcesCloudNoMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesSoon": "{desc} · Coming soon",
+  "@onlineSourcesSoon": {
+    "placeholders": {
+      "desc": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesCloudSubsonic": "Subsonic / Navidrome",
+  "onlineSourcesCloudSubsonicDesc": "Your own music server",
+  "onlineSourcesCloudWebdav": "WebDAV",
+  "onlineSourcesCloudWebdavDesc": "Nextcloud, Synology, rclone…",
+  "onlineSourcesCloudDrive": "Google Drive",
+  "onlineSourcesCloudDriveDesc": "Sign in with Google",
+  "onlineSourcesCloudDropbox": "Dropbox",
+  "onlineSourcesCloudDropboxDesc": "Sign in with Dropbox",
+  "onlineSourcesCloudOnedrive": "OneDrive",
+  "onlineSourcesCloudOnedriveDesc": "Sign in with Microsoft",
+  "onlineSourcesButton": "Extensions: {source}",
+  "@onlineSourcesButton": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesButtonNone": "Extensions: no source yet"
 }

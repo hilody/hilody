@@ -10075,4 +10075,141 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineRetryReady => 'You can retry now';
+
+  @override
+  String get onlineSourcesTitle => 'Extensions';
+
+  @override
+  String onlineSourcesCount(int count) {
+    return '· $count';
+  }
+
+  @override
+  String get onlineSourcesStore => 'Open plugin store';
+
+  @override
+  String get onlineSourcesClose => 'Close';
+
+  @override
+  String get onlineSourcesFilterHint => 'Search extensions';
+
+  @override
+  String get onlineSourcesChips => 'Extension type';
+
+  @override
+  String get onlineSourcesChipMusic => 'Music sources';
+
+  @override
+  String get onlineSourcesChipCloud => 'Cloud';
+
+  @override
+  String get onlineSourcesInUse => 'In use';
+
+  @override
+  String get onlineSourcesUsedToday => 'Used today';
+
+  @override
+  String get onlineSourcesUsedYesterday => 'Used yesterday';
+
+  @override
+  String onlineSourcesUsedDaysAgo(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Used $n days ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onlineSourcesCapHome => 'Home';
+
+  @override
+  String get onlineSourcesCapGenre => 'Genres';
+
+  @override
+  String get onlineSourcesCapSearch => 'Search';
+
+  @override
+  String get onlineSourcesCapLink => 'Link';
+
+  @override
+  String get onlineSourcesCapSearchLink => 'Search and open links only';
+
+  @override
+  String get onlineSourcesCapSearchOnly => 'Search only';
+
+  @override
+  String onlineSourcesSettings(String name) {
+    return '$name settings';
+  }
+
+  @override
+  String get onlineSourcesPin => 'Pin to top';
+
+  @override
+  String get onlineSourcesUnpin => 'Unpin';
+
+  @override
+  String get onlineSourcesLockedHint => 'Needs Kanaru Pro';
+
+  @override
+  String get onlineSourcesFreeLine =>
+      'The Free version uses one music source. Pro uses several.';
+
+  @override
+  String get onlineSourcesEmpty => 'No music sources yet.';
+
+  @override
+  String onlineSourcesNoMatch(String query) {
+    return 'No source matches “$query”.';
+  }
+
+  @override
+  String onlineSourcesCloudNoMatch(String query) {
+    return 'Nothing matches “$query”.';
+  }
+
+  @override
+  String onlineSourcesSoon(String desc) {
+    return '$desc · Coming soon';
+  }
+
+  @override
+  String get onlineSourcesCloudSubsonic => 'Subsonic / Navidrome';
+
+  @override
+  String get onlineSourcesCloudSubsonicDesc => 'Your own music server';
+
+  @override
+  String get onlineSourcesCloudWebdav => 'WebDAV';
+
+  @override
+  String get onlineSourcesCloudWebdavDesc => 'Nextcloud, Synology, rclone…';
+
+  @override
+  String get onlineSourcesCloudDrive => 'Google Drive';
+
+  @override
+  String get onlineSourcesCloudDriveDesc => 'Sign in with Google';
+
+  @override
+  String get onlineSourcesCloudDropbox => 'Dropbox';
+
+  @override
+  String get onlineSourcesCloudDropboxDesc => 'Sign in with Dropbox';
+
+  @override
+  String get onlineSourcesCloudOnedrive => 'OneDrive';
+
+  @override
+  String get onlineSourcesCloudOnedriveDesc => 'Sign in with Microsoft';
+
+  @override
+  String onlineSourcesButton(String source) {
+    return 'Extensions: $source';
+  }
+
+  @override
+  String get onlineSourcesButtonNone => 'Extensions: no source yet';
 }

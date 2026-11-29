@@ -117,6 +117,42 @@ void main() {
     h = StateHarness();
   });
 
+  test('the last-used streaming plugin keeps the slot without Pro', () async {
+    h = StateHarness();
+    final first = await install(
+      'a',
+      manifest: streamingManifest(),
+      extra: {'src/stream.js': 'x'},
+    );
+    final second = await install(
+      'b',
+      manifest: streamingManifest(),
+      extra: {'src/stream.js': 'x'},
+    );
+    await h.settings.write('plugins.streamingSlot', second);
+    final result = await alerts();
+    expect(result.of(first), {PluginAlert.proRequired});
+    expect(result.of(second), isEmpty);
+  });
+
+  test('a bad stored preference reads as none: the oldest holds', () async {
+    h = StateHarness();
+    final first = await install(
+      'a',
+      manifest: streamingManifest(),
+      extra: {'src/stream.js': 'x'},
+    );
+    final second = await install(
+      'b',
+      manifest: streamingManifest(),
+      extra: {'src/stream.js': 'x'},
+    );
+    await h.settings.write('plugins.streamingSlot', 1);
+    final result = await alerts();
+    expect(result.of(first), isEmpty);
+    expect(result.of(second), {PluginAlert.proRequired});
+  });
+
   test(
     'the oldest streaming plugin is offline: the working one keeps the slot',
     () async {

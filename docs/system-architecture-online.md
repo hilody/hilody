@@ -79,6 +79,27 @@ An update or repair keeps `installed_at`, so it keeps the uid. Rows of an older 
 
 Rule for later PRs (playback, resolver): a track's source belongs to the live install only when `sources.root == installId && sources.account == pluginSourceAccount(row)`. Several `sources` rows can share one `root`; otherwise the track is unplayable (source removed). `ensurePluginSource` throws `ArgumentError` for a removed row or a plugin that is not streaming. A live source keeps its stored name when the plugin is renamed by an update.
 
+## Sources
+
+State of the streaming plugins as the list of online sources, and the sheet that shows it. Pure rules in `online/domain/source/`, state in `online/state/source/`.
+
+- **Prefs.** Setting `online.sources`, JSON `{used: {installId: epochMs}, pins: [installId]}` (`OnlineSourcePrefs`; a bad shape falls back to the default, an old `current` key is ignored). `pick(from, to, now)` stamps the last use of both the source the user saw as current and the new one, and writes the slot setting. Under Free it refuses (returns false, no write) a source that is locked, unlisted, or while the list is unknown. Writes prune `used` and `pins` to installed ids, only when the installed list is known; write errors are logged.
+- **Current source** is derived, never written back by the list: see the lock rule below.
+- **Order.** Current, pinned (Pro only), rest; inside a group newest use first, never used by install order. Locked rows keep their place.
+- **Lock rule = the Free rule** (`lockedStreamingIds`, `plugins/domain/install/free_rule.dart`) over the same inputs as the store: live streaming installs oldest first, `pluginActivityProvider` missing folders (none while it loads), `pluginStreamingUnlockedProvider`, and the last-used source `streamingSlotPreferenceProvider` (`plugins.streamingSlot`) as `preferred`. The gate needs the plugin activity known too, so `onlineSourceLockedProvider` stays false until it loads. The current source **is** that setting: `OnlineSourcePrefsNotifier.pick` writes it (and the `used` stamps of `online.sources`, which no longer stores a current); current = the setting when listed and not locked, else the first unlocked by pins, use, install order. After a Pro lapse the last-picked source holds the Free slot and the oldest is locked; a removed or folderless preferred source hands the slot to the oldest. `onlineSourcesProvider` passes loading and read errors through; `onlineSourceLockedProvider(id)` is true only when the list is loaded and the id is locked.
+- Rows with a manifest that does not parse or a missing folder are listed with `broken` and still count for the lock. Labels (`source_labels.dart`): last use (in use, today, yesterday, n days, never) counts calendar days; the capability line comes from the manifest scripts. The UI passes `onlineClockProvider` as `now`.
+
+### Sources sheet
+
+`online/ui/sheet/`. `showOnlineSourcesSheet(context)` opens the "Tiện ích" side sheet (`showKSideSheet`, shell width, `rowArrows`, no `returnFocus`) and completes with `SourcesSheetResult.closed` or `.navigated`; the opener refocuses its button only on `closed`, because after `navigated` the user is on another page.  `OnlineSourceRoot` opens it from its header button.
+
+- **Files.** `online_sources_sheet.dart` (show function, frame, body: chips, filter, list, footer), `sources_sheet_header.dart` (title with N, plugin store button, ✕ with the first focus), `source_row.dart` (one `SelectionRow`: `KSourceAvatar` 40, state line, ⚙ quiet action, 📌 toggled action with Pro, `proLabel` when locked), `cloud_rows.dart` (five dim announced rows), `sources_sheet_empty.dart` (`KEmpty` + add button), `sheet_actions.dart` (what a tap does).
+- **Rows.** `onlineSourcesProvider`. The chip (Nguồn nhạc / Đám mây) and the filter reset on every open. The filter field shows from six sources, folds diacritics (`foldDiacritics`) and matches names of the chosen chip. N is the row count of the chosen chip. The list is a plain `Column` in a scroll view so the sheet's ↑ ↓ traversal reaches every row.
+- **State line.** Locked: last use, else capability, never an error. Otherwise: manifest or folder broken (`pluginsPageBrokenTitle`, error tone, the row can still be picked), a required config field missing (`onlineNeedsConfigTitle`, error tone, read from `pluginConfigStatusProvider` by the row itself), current ("Đang dùng"), last use by calendar day, else capability from the manifest scripts.
+- **Taps.** The current row only closes. An unlocked row calls `OnlineSourcePrefsNotifier.pick(from: currentId, ...)` and closes. A locked row, or a `pick` that returns false (Free refusal, list still loading), shows the Free line as a toast and the sheet stays. ⚙ and the plugin store button capture `GoRouter.of(context)` before the pop, then push `onlinePluginPageLocation(id)` / `onlineStreamingStoreLocation`. A guard ignores taps once the sheet is closing.
+- **Interim locked tap.** The approved design opens the Kanaru Pro intro sheet over this sheet; that sheet does not exist yet, so the sheet is wrapped in its own `ScaffoldMessenger` and transparent `Scaffold`, which draws the toast inside the sheet above the scrim. That Scaffold also answers Esc with a disabled drawer action, so the frame adds a `DismissIntent` action below it that pops the sheet. When the intro sheet exists, only `SheetActions` changes.
+- **Footer.** Under Free (and a lapsed license) the line "Bản Free dùng một nguồn nhạc. Pro dùng nhiều nguồn." closes the Nguồn nhạc list; never under the empty state.
+
 ## Track writer
 
 Rows are written only when the user refers to them: `OnlineTrackWriter.upsertCards` (play from a list) and `saveAsNewPlaylist`. The proxy and search never write; the garbage collector keeps referenced rows, and `updated_at` is set on every write so its grace period restarts.
@@ -91,7 +112,7 @@ Rows are written only when the user refers to them: `OnlineTrackWriter.upsertCar
 
 ## Search UI
 
-Search-only slice (plan U0a, 2026-11-28). Nothing links to these pages yet: the online root page and the source picker come with U0b, so today the pages are reached only through the router (and the integration self-check).
+Search-only slice (plan U0a, 2026-11-28). The Trực tuyến tab is live (see Root page): the search pages open from the root's 🔍 button and recent searches.
 
 **Routes** (`ui/search/online_search_routes.dart`, children of `/online`; paths from `OnlineLocations`):
 
@@ -100,7 +121,14 @@ Search-only slice (plan U0a, 2026-11-28). Nothing links to these pages yet: the 
 | `/online/search/:installId` (`?q=` pre-fills the box) | `OnlineInputPage`: field, recent searches, suggestions |
 | `/online/search/:installId/results?q=` | `OnlineResultsPage`: header, `ResultsBody` |
 
-A results link with a blank query or one over 2000 code points leaves the page after the frame. `OnlineSourceGate` gives each page the plugin's display name; a plugin that is gone sends the user to `/online` once. `OnlineSearchRoot` (`ui/online_root/`) is the body of a search-only source's root page: the recent searches, or the needs-config strip while a required setting is empty. It has no live place before U0b.
+A results link with a blank query or one over 2000 code points leaves the page after the frame. `OnlineSourceGate` gives each page the plugin's display name; a plugin that is gone, or locked by the Free rule (`onlineSourceLockedProvider`, false while the list or the activity is unknown), sends the user to `/online` once. `OnlineSearchRoot` (`ui/online_root/`) is the body of a search-only source's root page: the recent searches, or the needs-config strip while a required setting is empty.
+
+**Root page** (`ui/online_root/`, live: `OnlinePage` at `/online` returns `OnlineSourceRoot`). `OnlineSourceRoot` watches `onlineSourcesProvider`:
+
+- Loading or a failed read (logged once per change, error type only): the bare frame with the title "Trực tuyến", no buttons, empty body. No sources: `NoSourcePage` (`KEmpty` with a button to the streaming store, and the sources button; no search, there is nothing to search).
+- A current source: the title is its name, the header holds `OnlineSearchButton` (opens the input page of the source) then `OnlineSourcesButton` (its `KSourceAvatar` 32, or the puzzle piece with no source; opens the sources sheet). The body is `OnlineSearchRoot` under a `ValueKey(installId)`, so a switch starts the body at the top. The current source is the `plugins.streamingSlot` setting. With sources but none usable (all locked) only the sources button shows.
+- `OnlineRootFrame` is the frame shared by these states: readable width on desktop, the gutter around the header only, `PageHeader(shellActions: false)` so the shell's ✦ and ⚙ do not show.
+- The sources button's `FocusNode` belongs to the root state (outside the re-keyed body) and takes focus only when the sheet returns `closed`.
 
 **Controllers** (`state/search/`):
 
@@ -131,7 +159,7 @@ Under kept rows a failed page shows the same strips compact (title only) as a fo
 
 **Recent searches** are shared with the library: see [system-architecture-library.md](./system-architecture-library.md) § Search history. A query is recorded when the user opens its results (`openResults`), not while typing.
 
-**Not in U0a** (later PRs): an entry point and source picker (U0b); filters / `more` sections; shelf arrows and shelf cards that open albums, playlists and artists (shelf cards are shown, tapping does nothing); heart and ⋮ menus on rows; stream resolving, so playback of a written row skips with `Unplayable(remote)` until P2a; HLS and radio (v2). Device self-check: `integration_test/online_search_selfcheck_test.dart`.
+**Not in U0a** (later PRs): filters / `more` sections; shelf arrows and shelf cards that open albums, playlists and artists (shelf cards are shown, tapping does nothing); heart and ⋮ menus on rows; stream resolving, so playback of a written row skips with `Unplayable(remote)` until P2a; HLS and radio (v2). Device self-checks: `integration_test/online_search_selfcheck_test.dart` (search pages), `integration_test/online_sources_selfcheck_test.dart` (tab, sources sheet, Free / Pro / lapsed, keys, screenshots).
 
 ## Fixtures
 

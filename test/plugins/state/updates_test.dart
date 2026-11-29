@@ -123,6 +123,39 @@ void main() {
     expect(u.count, 1);
   });
 
+  test(
+    'a streaming plugin without the slot follows the last-used source',
+    () async {
+      final entry = {
+        'type': 'streaming',
+        'version': 2,
+        'hosts': ['www.youtube.com', '*.googlevideo.com'],
+      };
+      await setUpRepo([
+        {'slug': 'a', ...entry},
+        {'slug': 'b', ...entry},
+      ]);
+      for (final s in ['a', 'b']) {
+        await h.container
+            .read(pluginRowsProvider)
+            .installOrRevive(
+              repoInstallId(_url, s),
+              draftOf(
+                packageOf(streamingManifest(), {'src/stream.js': 'x'}),
+                'v1-1',
+              ),
+              PluginSource.repo(_url, s),
+            );
+      }
+
+      await h.settings.write('plugins.streamingSlot', repoInstallId(_url, 'b'));
+      final u = await updates();
+
+      expect([for (final x in u.silent) x.entry.slug], ['b']);
+      expect(u.count, 1);
+    },
+  );
+
   test('a plugin from a removed repository has no update', () async {
     await install('a');
     expect((await updates()).count, 0);

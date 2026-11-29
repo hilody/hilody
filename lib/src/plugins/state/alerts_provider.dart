@@ -9,6 +9,7 @@ import 'async_join.dart';
 import '../domain/package/plugin_kind.dart';
 import 'plugin_actions_provider.dart';
 import 'plugin_store_providers.dart';
+import 'streaming_slot_preference.dart';
 
 enum PluginAlert {
   /// A required setting has no value.
@@ -56,7 +57,11 @@ final pluginAlertsProvider = Provider<AsyncValue<PluginAlerts>>((ref) {
     for (final row in live.requireValue)
       if (row.pluginKind == PluginKind.streaming) row.installId,
   ];
-  final holder = streamingSlotHolder(streamingIds, missing.keys.toSet());
+  final holder = streamingSlotHolder(
+    streamingIds,
+    missing.keys.toSet(),
+    preferred: ref.watch(streamingSlotPreferenceProvider),
+  );
   for (final row in live.requireValue) {
     final alerts = <PluginAlert>{};
     final manifest = rows.manifestOf(row);
