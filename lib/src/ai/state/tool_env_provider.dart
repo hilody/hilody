@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../../library/state/history/history_providers.dart';
 import '../../library/state/library_overview_provider.dart';
@@ -8,6 +9,7 @@ import '../../library/state/playlists/playlist_providers.dart';
 import '../../library/state/track_search_provider.dart';
 import '../../lyrics/domain/lyrics_status.dart';
 import '../../media/domain/track_id.dart';
+import '../../media/domain/track_info.dart';
 import '../../lyrics/state/stored_track_lyrics_provider.dart';
 import '../../playback/state/playback_position_provider.dart';
 import '../../playback/state/playback_providers.dart';
@@ -40,7 +42,7 @@ ToolEnv buildToolEnv(Ref ref) {
     library: LibraryPortImpl(
       trackSearch: ref.read(trackSearchProvider),
       trackLookup: lookup,
-      trackInfo: (id) => ref.read(trackInfoProvider(id).future),
+      trackInfo: (id) => _storedTrackInfo(ref, id),
       overviewReader: ref.read(libraryOverviewReaderProvider),
     ),
     playback: PlaybackPortImpl(
@@ -79,17 +81,30 @@ ToolEnv buildToolEnv(Ref ref) {
   );
 }
 
-/// The stored lyrics of [id], once they have left loading. The providers are
-/// auto-dispose and nothing in the chat listens to them, so a bare `read`
-/// of the future lets them dispose mid-load (a `ProviderException`); a
-/// subscription held until the answer keeps them alive. Never starts an online
-/// lookup. A read that does not settle in time answers loading.
-Future<TrackLyrics> _storedLyrics(Ref ref, TrackId id) async {
-  final done = Completer<TrackLyrics>();
-  final sub = ref.container.listen<TrackLyrics>(
-    storedTrackLyricsProvider(id),
+/// Listens to [provider] until [settled] returns a record (null = still loading) (or the provider
+/// errors), then closes the subscription. The providers read here are
+/// auto-dispose and nothing in the chat listens to them, so a bare `read` of
+/// their future lets them dispose mid-load (a `ProviderException`). A read
+/// that does not settle within [timeout] answers [onTimeout], or throws a
+/// `TimeoutException` when that is null. The subscription is always closed.
+Future<T> _settledRead<S, T>(
+  Ref ref,
+  ProviderListenable<S> provider, {
+  required ({T value})? Function(S value) settled,
+  required Duration timeout,
+  T Function()? onTimeout,
+}) async {
+  final done = Completer<T>();
+  final sub = ref.container.listen<S>(
+    provider,
     (_, next) {
-      if (next is! LyricsLoading && !done.isCompleted) done.complete(next);
+      if (done.isCompleted) return;
+      try {
+        final v = settled(next);
+        if (v != null) done.complete(v.value);
+      } catch (e, s) {
+        done.completeError(e, s);
+      }
     },
     fireImmediately: true,
     onError: (e, s) {
@@ -97,11 +112,29 @@ Future<TrackLyrics> _storedLyrics(Ref ref, TrackId id) async {
     },
   );
   try {
-    return await done.future.timeout(
-      const Duration(seconds: 5),
-      onTimeout: () => const LyricsLoading(),
-    );
+    return await done.future.timeout(timeout, onTimeout: onTimeout);
   } finally {
     sub.close();
   }
 }
+
+/// The stored lyrics of [id], once they have left loading. Never starts an
+/// online lookup. A read that does not settle in time answers loading.
+Future<TrackLyrics> _storedLyrics(Ref ref, TrackId id) =>
+    _settledRead<TrackLyrics, TrackLyrics>(
+      ref,
+      storedTrackLyricsProvider(id),
+      settled: (next) => next is LyricsLoading ? null : (value: next),
+      timeout: const Duration(seconds: 5),
+      onTimeout: () => const LyricsLoading(),
+    );
+
+/// The info of track [id] (null when the track is gone), once the first value
+/// has arrived. A stream error is rethrown.
+Future<TrackInfo?> _storedTrackInfo(Ref ref, TrackId id) =>
+    _settledRead<AsyncValue<TrackInfo?>, TrackInfo?>(
+      ref,
+      trackInfoProvider(id),
+      settled: (next) => next.isLoading ? null : (value: next.requireValue),
+      timeout: const Duration(seconds: 5),
+    );
