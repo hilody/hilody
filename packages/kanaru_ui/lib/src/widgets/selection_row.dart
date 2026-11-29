@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
-import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_shape.dart';
@@ -9,23 +8,41 @@ import '../tokens/k_space.dart';
 import 'k_check_mark.dart';
 import 'collections/k_media_card.dart';
 import 'k_gap.dart';
-import 'k_icon_button.dart';
 import 'k_inset_shape.dart';
 import 'k_row_edges.dart';
+import 'pro_badge.dart';
 import 'selection_action_row.dart';
+import 'selection_row_trailing.dart';
 
 /// A small action at the end of a [SelectionRow] (a ✕ that removes the
 /// option). It sits inside the row, so the row's tint covers it; tapping it
 /// never selects the row.
+///
+/// [quiet] actions show on the desktop shell only while the row is hovered,
+/// has focus inside it or is selected (their slot stays, so titles do not
+/// shift); touch shells always show them. A non-null [toggled] makes it a
+/// toggle button (a pin): on in `primary`, off dimmed.
 class SelectionRowAction {
   const SelectionRowAction({
     required this.icon,
     required this.tooltip,
     required this.onPressed,
+    this.quiet = false,
+    this.toggled,
+    this.selectedIcon,
   });
 
   final IconData icon;
   final String tooltip;
+
+  /// Shown only on hover / focus / selection on the desktop shell.
+  final bool quiet;
+
+  /// Null: a plain button. Otherwise the toggle state (semantics included).
+  final bool? toggled;
+
+  /// Glyph while [toggled] is true; [icon] when null.
+  final IconData? selectedIcon;
 
   /// Null: shown dimmed and inert.
   final VoidCallback? onPressed;
@@ -60,6 +77,9 @@ class SelectionRow extends StatelessWidget {
     this.hint,
     this.onTap,
     this.trailingAction,
+    this.actions = const [],
+    this.proLabel,
+    this.problem = false,
   }) : action = false,
        disabledReason = null,
        opensMore = false,
@@ -100,7 +120,10 @@ class SelectionRow extends StatelessWidget {
        mediaLine2 = null,
        mediaTag = null,
        circleCover = false,
-       trailingAction = null;
+       trailingAction = null,
+       actions = const [],
+       proLabel = null,
+       problem = false;
 
   /// A row with a cover (song, album, artist, playlist, image): the library's
   /// [KMediaCard] row (size, cover, text styles, padding, gap below) with the
@@ -131,7 +154,10 @@ class SelectionRow extends StatelessWidget {
        disabledReason = null,
        opensMore = false,
        running = false,
-       trailingAction = null;
+       trailingAction = null,
+       actions = const [],
+       proLabel = null,
+       problem = false;
 
   /// Set only by [SelectionRow.media]: the card's title, second line and tag.
   final String? mediaTitle;
@@ -176,6 +202,19 @@ class SelectionRow extends StatelessWidget {
   /// A small action after the title (text and icon rows only), drawn inside
   /// the row so the selected / hover / pressed tint covers it.
   final SelectionRowAction? trailingAction;
+
+  /// Several small actions after the title, in order (text and icon rows
+  /// only), after [trailingAction] when both are given.
+  final List<SelectionRowAction> actions;
+
+  /// Non-null: the row is locked behind Pro. Leading, title and subtitle are
+  /// dimmed to half, a [ProBadge] with this text follows them, the row still
+  /// takes taps (the caller explains the lock) and its [actions] stay at full
+  /// strength. With `enabled: false` it is dimmed and inert, badge included.
+  final String? proLabel;
+
+  /// The subtitle reports a problem: drawn in the error colour.
+  final bool problem;
 
   /// Takes keyboard focus when its route opens (the chosen row of a menu).
   final bool autofocus;
@@ -295,6 +334,129 @@ class SelectionRow extends StatelessWidget {
         : selected
         ? KCheckState.on
         : KCheckState.off;
+    final allActions = [?trailingAction, ...actions];
+    final locked = proLabel != null;
+    final hasQuiet =
+        mobile == false && allActions.any((action) => action.quiet);
+    // Leading, title and subtitle of a Pro-locked row sit at half strength
+    // while its badge and actions keep full strength.
+    Widget dimLocked(Widget child) =>
+        locked && enabled ? Opacity(opacity: 0.5, child: child) : child;
+    Widget rowBody(bool revealed) => Stack(
+      children: [
+        // Tint on the visible shape only; ink and focus use the same
+        // inset shape, taps use the whole row.
+        Positioned.fill(
+          top: band,
+          bottom: band,
+          child: AnimatedContainer(
+            duration: KMotion.fast,
+            decoration: ShapeDecoration(
+              shape: KShape.of(corners),
+              color: selected
+                  ? scheme.secondaryContainer
+                  // Same hue at alpha 0: lerping to black (0x00000000)
+                  // would pass through a grey on the way out.
+                  : scheme.secondaryContainer.withValues(alpha: 0),
+            ),
+          ),
+        ),
+        Material(
+          type: MaterialType.transparency,
+          child: SelectionRowMarker(
+            selected: selected,
+            child: InkWell(
+              customBorder: KInsetShape(KShape.of(corners), band),
+              // M3 state layers (8 % hover, 10 % press/focus of onSurface),
+              // as the mockups draw them; the theme default (4 %) is too
+              // faint to see on surfaceContainerHighest menus.
+              hoverColor: scheme.onSurface.withValues(alpha: 0.08),
+              focusColor: scheme.onSurface.withValues(alpha: 0.10),
+              highlightColor: locked
+                  ? Colors.transparent
+                  : scheme.onSurface.withValues(alpha: 0.10),
+              autofocus: autofocus,
+              onTap: active ? onTap : null,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: minHeight),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal:
+                        (dense ? KSpace.x3 : KSpace.x4) + edges.contentExtra,
+                    vertical: KSpace.x2,
+                  ),
+                  child: Row(
+                    children: [
+                      if (!iconLayout) ...[
+                        KCheckMark(size: _checkSlot, state: state),
+                        const KGap(KSpace.x3),
+                      ] else if (leading != null) ...[
+                        dimLocked(
+                          IconTheme.merge(
+                            data: IconThemeData(color: scheme.onSurfaceVariant),
+                            child: leading!,
+                          ),
+                        ),
+                        KGap(gap),
+                      ],
+                      Expanded(
+                        child: dimLocked(
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              DefaultTextStyle.merge(
+                                style: bodyStyle?.copyWith(
+                                  fontWeight: selected ? FontWeight.w700 : null,
+                                ),
+                                child: title,
+                              ),
+                              if (subtitle != null)
+                                DefaultTextStyle.merge(
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: problem
+                                        ? scheme.error
+                                        : scheme.onSurfaceVariant,
+                                  ),
+                                  child: subtitle!,
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (proLabel case final label?) ...[
+                        const KGap(KSpace.x2),
+                        ProBadge(label: label),
+                      ],
+                      if (iconLayout &&
+                          (multi || (alikeOptions && leading != null))) ...[
+                        const KGap(KSpace.x3),
+                        KCheckMark(
+                          size: _checkSlot,
+                          state: state,
+                          style: KCheckMarkStyle.plain,
+                        ),
+                      ],
+                      if (allActions.isNotEmpty)
+                        SelectionRowActionZone(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: selectionRowActionButtons(
+                              allActions,
+                              dense: dense,
+                              revealed: revealed || !hasQuiet,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
     return Semantics(
       enabled: enabled,
       hint: hint,
@@ -307,107 +469,12 @@ class SelectionRow extends StatelessWidget {
         opacity: enabled ? 1 : 0.5,
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
-          child: Stack(
-            children: [
-              // Tint on the visible shape only; ink and focus use the same
-              // inset shape, taps use the whole row.
-              Positioned.fill(
-                top: band,
-                bottom: band,
-                child: AnimatedContainer(
-                  duration: KMotion.fast,
-                  decoration: ShapeDecoration(
-                    shape: KShape.of(corners),
-                    color: selected
-                        ? scheme.secondaryContainer
-                        // Same hue at alpha 0: lerping to black (0x00000000)
-                        // would pass through a grey on the way out.
-                        : scheme.secondaryContainer.withValues(alpha: 0),
-                  ),
-                ),
-              ),
-              Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  customBorder: KInsetShape(KShape.of(corners), band),
-                  // M3 state layers (8 % hover, 10 % press/focus of onSurface),
-                  // as the mockups draw them; the theme default (4 %) is too
-                  // faint to see on surfaceContainerHighest menus.
-                  hoverColor: scheme.onSurface.withValues(alpha: 0.08),
-                  focusColor: scheme.onSurface.withValues(alpha: 0.10),
-                  highlightColor: scheme.onSurface.withValues(alpha: 0.10),
-                  autofocus: autofocus,
-                  onTap: active ? onTap : null,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: minHeight),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal:
-                            (dense ? KSpace.x3 : KSpace.x4) +
-                            edges.contentExtra,
-                        vertical: KSpace.x2,
-                      ),
-                      child: Row(
-                        children: [
-                          if (!iconLayout) ...[
-                            KCheckMark(size: _checkSlot, state: state),
-                            const KGap(KSpace.x3),
-                          ] else if (leading != null) ...[
-                            IconTheme.merge(
-                              data: IconThemeData(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                              child: leading!,
-                            ),
-                            KGap(gap),
-                          ],
-                          Expanded(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                DefaultTextStyle.merge(
-                                  style: bodyStyle?.copyWith(
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : null,
-                                  ),
-                                  child: title,
-                                ),
-                                if (subtitle != null)
-                                  DefaultTextStyle.merge(
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                    child: subtitle!,
-                                  ),
-                              ],
-                            ),
-                          ),
-                          if (iconLayout &&
-                              (multi || (alikeOptions && leading != null))) ...[
-                            const KGap(KSpace.x3),
-                            KCheckMark(
-                              size: _checkSlot,
-                              state: state,
-                              style: KCheckMarkStyle.plain,
-                            ),
-                          ],
-                          if (trailingAction case final a?)
-                            KIconButton(
-                              icon: a.icon,
-                              tooltip: a.tooltip,
-                              size: dense ? KIconSize.sm : KIconSize.md,
-                              onPressed: a.onPressed,
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          child: hasQuiet
+              ? SelectionRowReveal(
+                  selected: selected,
+                  builder: (_, revealed) => rowBody(revealed),
+                )
+              : rowBody(true),
         ),
       ),
     );
