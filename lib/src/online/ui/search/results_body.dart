@@ -17,6 +17,14 @@ import 'online_locations.dart';
 import 'paging_footer.dart';
 import 'play_feedback.dart';
 
+ThemeData _headingTheme(ThemeData theme) => theme.copyWith(
+  textTheme: theme.textTheme.copyWith(
+    titleLarge: theme.textTheme.headlineSmall?.copyWith(
+      fontWeight: FontWeight.w700,
+    ),
+  ),
+);
+
 /// Scrolling body of the results page: the "Kết quả cho" heading, then the
 /// sections in the plugin's order, then the paging footer. Reaching the end
 /// of the rows asks for the next page.
@@ -111,8 +119,14 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
                     KSpace.x3,
                   ),
                   sliver: SliverToBoxAdapter(
-                    child: KGridHeading(
-                      title: l10n.onlineResultsTitle(widget.searchKey.query),
+                    // Mockup `.kdt.olrh`: 24/32 w700, the M3 headlineSmall role.
+                    // KGridHeading reads titleLarge, so it gets that role
+                    // swapped here instead of a new style in kanaru_ui.
+                    child: Theme(
+                      data: _headingTheme(Theme.of(context)),
+                      child: KGridHeading(
+                        title: l10n.onlineResultsTitle(widget.searchKey.query),
+                      ),
                     ),
                   ),
                 ),

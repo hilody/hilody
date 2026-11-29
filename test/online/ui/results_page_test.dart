@@ -121,6 +121,31 @@ void main() {
     expect(find.byType(OnlineSongRow), findsNothing);
   });
 
+  testWidgets('heading is headlineSmall w700 (24/32)', (tester) async {
+    await _open(tester, resultsOf());
+    final style = tester.widget<Text>(find.text(_title)).style!;
+    final expected = Theme.of(tester.element(find.byType(KGridHeading)))
+        .textTheme
+        .headlineSmall!;
+    expect(style.fontSize, expected.fontSize);
+    expect(style.height, expected.height);
+    expect(style.fontWeight, FontWeight.w700);
+  });
+
+  testWidgets('loading and results keep the title out of the header', (
+    tester,
+  ) async {
+    final (_, search, _) = await _open(tester, const SearchLoading());
+    PageHeader header() => tester.widget<PageHeader>(find.byType(PageHeader));
+    expect(header().titleInContent, isTrue);
+    search.emit(resultsOf());
+    await tester.pumpAndSettle();
+    expect(header().titleInContent, isTrue);
+    search.emit(const SearchEmpty());
+    await tester.pumpAndSettle();
+    expect(header().titleInContent, isFalse);
+  });
+
   testWidgets('desktop content stays within the readable width', (
     tester,
   ) async {

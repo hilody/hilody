@@ -130,6 +130,9 @@ class _OnlineInputPageState extends ConsumerState<OnlineInputPage> {
                   ),
                   Expanded(
                     child: SingleChildScrollView(
+                      // Mockup `.mpad`: rows start 8 px under the divider
+                      // on mobile.
+                      padding: EdgeInsets.only(top: desktop ? 0 : KSpace.x2),
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
                       child: typed

@@ -38,6 +38,10 @@ class OnlineSearchHeader extends StatefulWidget {
 }
 
 class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
+  /// Side padding of the mobile back button: the mockup's 40 wide box holds
+  /// a 20 px glyph, so (40 - [KIconSize.sm]) / 2.
+  static const double _backPadding = (40 - KIconSize.sm) / 2;
+
   @override
   void initState() {
     super.initState();
@@ -99,6 +103,10 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
             enabledBorder: InputBorder.none,
             focusedBorder: InputBorder.none,
             filled: false,
+            // Mockup: the text sits 3 px inside the field box on mobile.
+            contentPadding: desktop
+                ? null
+                : const EdgeInsetsDirectional.only(start: 3),
           ),
         ),
       ),
@@ -119,16 +127,24 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 72),
-          child: Row(
-            children: [
-              KIconButton(
-                icon: KIcons.back,
-                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                onPressed: widget.onBack,
-              ),
-              Expanded(child: field),
-              ?clear,
-            ],
+          // Mockup `.ksv`: 4 px padding and gap, a 40 wide back box holding a
+          // 20 px glyph, the field text 3 px into its box.
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x1),
+            child: Row(
+              spacing: KSpace.x1,
+              children: [
+                KIconButton(
+                  icon: KIcons.back,
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  size: KIconSize.sm,
+                  padding: const EdgeInsets.symmetric(horizontal: _backPadding),
+                  onPressed: widget.onBack,
+                ),
+                Expanded(child: field),
+                ?clear,
+              ],
+            ),
           ),
         ),
       );

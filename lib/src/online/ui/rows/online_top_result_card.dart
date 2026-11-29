@@ -115,7 +115,7 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
               Padding(
                 padding: const EdgeInsetsDirectional.only(
                   start: OnlineTopResultCard._cover + KSpace.x4,
-                  top: KSpace.x3,
+                  top: KSpace.x4,
                 ),
                 child: button,
               ),

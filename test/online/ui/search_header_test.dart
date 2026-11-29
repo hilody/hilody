@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/online/ui/online_root/recent_search_list.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
+import 'package:kanaru/src/online/ui/search/online_search_header.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import 'online_ui_support.dart';
@@ -9,6 +11,29 @@ import 'online_ui_support.dart';
 void main() {
   Finder field() => find.byType(EditableText);
   EditableText editable(WidgetTester t) => t.widget<EditableText>(field());
+
+  testWidgets('mobile: field text starts at the mockup x of 51', (
+    tester,
+  ) async {
+    await pumpOnline(tester, width: 412);
+    await tester.enterText(field(), 'x');
+    await tester.pump();
+    final left = tester.getTopLeft(find.byType(EditableText)).dx;
+    expect(left, closeTo(51, 1));
+    // Back glyph: 20 px, centred in a 40 wide box starting at x 4.
+    final glyph = tester.getRect(find.byIcon(KIcons.back));
+    expect(glyph.left, closeTo(14, 0.5));
+    expect(glyph.width, 20);
+  });
+
+  testWidgets('mobile: rows start 8 px under the header divider', (
+    tester,
+  ) async {
+    await pumpOnline(tester, width: 412);
+    final divider = tester.getBottomLeft(find.byType(OnlineSearchHeader)).dy;
+    final first = tester.getTopLeft(find.byType(RecentSearchList)).dy;
+    expect(first, divider + 8);
+  });
 
   for (final (name, width) in [('mobile', 412.0), ('desktop', 1280.0)]) {
     group(name, () {

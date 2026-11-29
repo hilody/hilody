@@ -79,6 +79,30 @@ void main() {
     expect(b2.dy, lessThan(t2.dy + 60));
   });
 
+  testWidgets(
+    'mockup gaps: 16 under the head on mobile, 16 beside on desktop',
+    (tester) async {
+      await _pump(
+        tester,
+        OnlineTopResultCard(card: topSong, onPlay: () {}),
+        width: 412,
+      );
+      final coverBottom = tester.getBottomLeft(find.byType(KCover)).dy;
+      expect(tester.getTopLeft(find.byType(FilledButton)).dy - coverBottom, 16);
+
+      await _pump(
+        tester,
+        OnlineTopResultCard(card: topSong, onPlay: () {}),
+        width: 1280,
+      );
+      final coverRight = tester.getTopRight(find.byType(KCover)).dx;
+      expect(
+        tester.getTopLeft(find.text('Blinding Lights')).dx - coverRight,
+        16,
+      );
+    },
+  );
+
   for (final card in [albumCard, artistCard, playlistCard]) {
     testWidgets('${card.kind.name}: no button, not tappable', (tester) async {
       final semantics = tester.ensureSemantics();

@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'failure_test_support.dart';
@@ -17,7 +18,9 @@ const _more = 'Đang tải thêm…';
 
 void main() {
   group('first page', () {
-    testWidgets('no results: one message, no heading', (tester) async {
+    testWidgets('no results: one message, title only in the header', (
+      tester,
+    ) async {
       await openResults(tester, const SearchEmpty());
       expect(
         find.text('Audius không có kết quả cho “the weeknd”.'),
@@ -27,10 +30,14 @@ void main() {
         find.text('Thử từ khoá khác, hoặc tìm trên nguồn khác.'),
         findsOneWidget,
       );
-      expect(find.text(resultsTitle), findsNothing);
+      // The content heading is hidden; the header shows the title once.
+      expect(find.text(resultsTitle), findsOneWidget);
+      expect(find.byType(KGridHeading), findsNothing);
     });
 
-    testWidgets('offline: message and Thử lại, no heading', (tester) async {
+    testWidgets('offline: message and Thử lại, title only in the header', (
+      tester,
+    ) async {
       final (_, search) = await openResults(
         tester,
         failed(OnlineFailureKind.network),
@@ -42,7 +49,9 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text(resultsTitle), findsNothing);
+      // The content heading is hidden; the header shows the title once.
+      expect(find.text(resultsTitle), findsOneWidget);
+      expect(find.byType(KGridHeading), findsNothing);
       await tester.tap(find.text('Thử lại'));
       expect(search.retries, 1);
     });

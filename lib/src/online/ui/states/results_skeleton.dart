@@ -12,12 +12,18 @@ class ResultsSkeleton extends StatelessWidget {
 
   static const int rows = 5;
 
+  /// Keys for tests of the rendered sizes.
+  @visibleForTesting
+  static const rowKey = ValueKey('online-skeleton-row');
+  @visibleForTesting
+  static const tileKey = ValueKey('online-skeleton-tile');
+
   @override
   Widget build(BuildContext context) {
     final gutter = libraryGutter(context);
     final scaler = MediaQuery.textScalerOf(context);
-    final desktop = FormFactor.of(context) == FormFactor.desktop;
-    final tile = desktop ? 150.0 : 128.0;
+    // Mockup `.olsk`: shelf cards are 140 on both shells.
+    const tile = 140.0;
     return Semantics(
       container: true,
       label: AppLocalizations.of(context).onlineLoading,
@@ -28,12 +34,13 @@ class ResultsSkeleton extends StatelessWidget {
             _SectionTitle(gutter: gutter),
             for (var i = 0; i < rows; i++)
               Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: libraryRowGutter(context),
-                ),
+                padding: EdgeInsets.symmetric(horizontal: gutter),
                 child: SizedBox(
+                  key: rowKey,
+                  // Same height and cover as a real result row, so the page
+                  // does not jump when results arrive.
                   height: KMediaCard.extentOf(scaler),
-                  child: const KMediaCard(title: '', loading: true),
+                  child: const _SkeletonRow(),
                 ),
               ),
             const KGap(KSpace.x3),
@@ -52,6 +59,49 @@ class ResultsSkeleton extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// One placeholder row: cover and two bars on the page background (no row
+/// tint), like the mockup's `.olsk`.
+class _SkeletonRow extends StatelessWidget {
+  const _SkeletonRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      spacing: KSpace.x3,
+      children: [
+        SizedBox.square(
+          dimension: KMediaCard.coverSize,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: KMediaCard.coverRadius,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KSkeletonLine(
+                fontSize: 14,
+                widthFactor: 0.6,
+                color: scheme.surfaceContainerHighest,
+              ),
+              KSkeletonLine(
+                fontSize: 12,
+                widthFactor: 0.35,
+                color: scheme.surfaceContainerHighest,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -78,8 +128,9 @@ class _ShelfTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bar = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.12);
+    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
+      key: ResultsSkeleton.tileKey,
       width: side,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -88,14 +139,22 @@ class _ShelfTile extends StatelessWidget {
             height: side,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: bar,
+                color: scheme.surfaceContainerHigh,
                 borderRadius: KMediaCard.coverRadius,
               ),
             ),
           ),
           const KGap(KSpace.x2),
-          const KSkeletonLine(fontSize: 14, widthFactor: 0.8),
-          const KSkeletonLine(fontSize: 12, widthFactor: 0.5),
+          KSkeletonLine(
+            fontSize: 14,
+            widthFactor: 0.8,
+            color: scheme.surfaceContainerHighest,
+          ),
+          KSkeletonLine(
+            fontSize: 12,
+            widthFactor: 0.5,
+            color: scheme.surfaceContainerHighest,
+          ),
         ],
       ),
     );
