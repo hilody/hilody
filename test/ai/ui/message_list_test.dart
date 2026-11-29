@@ -196,6 +196,23 @@ void main() {
       expect(jumpVisible(tester), isTrue);
     });
 
+    testWidgets('after a jump the scroll state is live again', (tester) async {
+      await open(tester);
+      final p = _position(tester);
+      p.jumpTo(p.maxScrollExtent - p.viewportDimension - 100);
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byType(ChatJumpButton));
+      await settle(tester);
+      expect(jumpVisible(tester), isFalse);
+
+      // A later scroll up is tracked (the jump flag did not stay set).
+      p.jumpTo(p.maxScrollExtent - p.viewportDimension - 100);
+      await tester.pump();
+      await tester.pump();
+      expect(jumpVisible(tester), isTrue);
+    });
+
     testWidgets('the jump button returns to the end and follows again', (
       tester,
     ) async {

@@ -202,11 +202,16 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     } else {
       _jumping = true;
       unawaited(
-        p.animateTo(
-          p.maxScrollExtent,
-          duration: KMotion.normal,
-          curve: KMotion.emphasized,
-        ),
+        p
+            .animateTo(
+              p.maxScrollExtent,
+              duration: KMotion.normal,
+              curve: KMotion.emphasized,
+            )
+            // No ScrollEnd arrives when already at the end: clear here too.
+            .whenComplete(() {
+              if (mounted) _jumping = false;
+            }),
       );
     }
   }

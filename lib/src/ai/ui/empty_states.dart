@@ -158,8 +158,9 @@ class ChatNoPluginGuide extends ConsumerWidget {
 class _EmptyFrame extends StatelessWidget {
   const _EmptyFrame({required this.header, this.below});
 
-  /// Between the header and [below] (mockup: 16 margin + 12 gap).
-  static const _gap = KSpace.x3 + KSpace.x4;
+  /// Between the header and [below] (mockup `_chat.css`: 16 top margin, no
+  /// grid gap).
+  static const _gap = KSpace.x4;
 
   final Widget header;
   final Widget? below;
@@ -233,15 +234,15 @@ class _RenderEmptyLayout extends RenderBox
     required double minHeight,
     required double gap,
     required EdgeInsets padding,
-  }) // Named parameters cannot be private, so the lint cannot apply.
-    // ignore_for_file: prefer_initializing_formals
-    : _minHeight = minHeight,
-       _gap = gap,
-       _padding = padding;
+  }) {
+    _minHeight = minHeight;
+    _gap = gap;
+    _padding = padding;
+  }
 
-  double _minHeight;
-  double _gap;
-  EdgeInsets _padding;
+  late double _minHeight;
+  late double _gap;
+  late EdgeInsets _padding;
 
   set minHeight(double v) {
     if (v == _minHeight) return;

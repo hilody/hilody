@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
@@ -138,3 +139,19 @@ Future<TrackInfo?> _storedTrackInfo(Ref ref, TrackId id) =>
       settled: (next) => next.isLoading ? null : (value: next.requireValue),
       timeout: const Duration(seconds: 5),
     );
+
+/// [_settledRead] for tests (timeout and error paths).
+@visibleForTesting
+Future<T> settledReadForTest<S, T>(
+  Ref ref,
+  ProviderListenable<S> provider, {
+  required ({T value})? Function(S value) settled,
+  required Duration timeout,
+  T Function()? onTimeout,
+}) => _settledRead<S, T>(
+  ref,
+  provider,
+  settled: settled,
+  timeout: timeout,
+  onTimeout: onTimeout,
+);

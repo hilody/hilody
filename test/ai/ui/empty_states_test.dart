@@ -73,8 +73,8 @@ void main() {
     expect(card.width, 400 - 2 * KSpace.x3);
     // The foot is the last item: its text plus 4 padding, then 8 to the bottom.
     expect(800 - foot.bottom, closeTo(KSpace.x2 + KSpace.x1, 0.5));
-    // Header stays at least the 28 gap above the card top.
-    expect(card.top - body.bottom, greaterThanOrEqualTo(KSpace.x4 + KSpace.x3));
+    // Header stays at least the 16 gap above the card top.
+    expect(card.top - body.bottom, greaterThanOrEqualTo(KSpace.x4));
     expect(cardTitle.top, greaterThan(card.top));
     expect(title.top, greaterThan(0));
   });
@@ -93,7 +93,7 @@ void main() {
     expect(800 - chips.bottom, closeTo(KSpace.x2, 0.5));
     expect(
       chips.top - text.bottom,
-      greaterThanOrEqualTo(KSpace.x4 + KSpace.x3),
+      greaterThanOrEqualTo(KSpace.x4),
     );
     expect(title.top, greaterThan(0));
   });
