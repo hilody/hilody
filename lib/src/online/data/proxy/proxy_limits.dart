@@ -1,0 +1,65 @@
+/// Every size, time and count the proxy works with. One const object so a
+/// test can pass small values and production keeps the defaults.
+class ProxyLimits {
+  const ProxyLimits({
+    this.chunkBytes = 8 * 1024 * 1024,
+    this.readBytes = 64 * 1024,
+    this.markerScan = 64 * 1024,
+    this.maxTagBytes = 1024 * 1024,
+    this.minChunkProgress = 256 * 1024,
+    this.openDeadline = const Duration(seconds: 41),
+    this.resolveDeadline = const Duration(seconds: 26),
+    this.readyWait = const Duration(milliseconds: 1500),
+    this.chunkHeadDeadline = const Duration(seconds: 15),
+    this.stall = const Duration(seconds: 15),
+    this.maxRedirects = 3,
+    this.gateReuse = const Duration(seconds: 1),
+    this.gateTimeout = const Duration(seconds: 2),
+    this.headKeep = const Duration(seconds: 60),
+    this.failureTtl = const Duration(minutes: 2),
+    this.failureCap = 256,
+    this.serverIdle = const Duration(seconds: 10),
+    this.maxConnections = 32,
+    this.maxBodies = 6,
+    this.maxBodiesPerUrl = 2,
+  });
+
+  // Sizes.
+  final int chunkBytes;
+  final int readBytes;
+  final int markerScan;
+  final int maxTagBytes;
+  final int minChunkProgress;
+
+  // Open.
+  final Duration openDeadline;
+  final Duration resolveDeadline;
+  final Duration readyWait;
+
+  // Chunks.
+  final Duration chunkHeadDeadline;
+  final Duration stall;
+  final int maxRedirects;
+
+  // Lock gate.
+  final Duration gateReuse;
+  final Duration gateTimeout;
+
+  // Head.
+  final Duration headKeep;
+
+  // Failure memory.
+  final Duration failureTtl;
+  final int failureCap;
+
+  // Server.
+  final Duration serverIdle;
+  final int maxConnections;
+  final int maxBodies;
+  final int maxBodiesPerUrl;
+
+  /// Upstream requests one playthrough may make: four per chunk (head,
+  /// redirects, one retry) plus a fixed allowance.
+  int requestBudget(int total) =>
+      4 * ((total + chunkBytes - 1) ~/ chunkBytes) + 8;
+}
