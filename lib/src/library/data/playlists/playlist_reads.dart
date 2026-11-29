@@ -87,9 +87,7 @@ PlaylistSummary summaryOfRow(
       ((jsonDecode(r.read<String>('covers')) as List).cast<List<Object?>>())
           .map((c) => (group: c[1] as String, coverKey: c[0] as String?));
   return PlaylistSummary(
-    // The saved-queue list query does not select `p.id` yet. 0 is the
-    // Favorites id, so use -1: it never resolves (real ids are above 0).
-    id: isFavorites ? favoritesPlaylistId : (r.readNullable<int>('id') ?? -1),
+    id: isFavorites ? favoritesPlaylistId : r.read<int>('id'),
     uid: r.read<String>('uid'),
     name: r.read<String>('name'),
     description: r.read<String>('description'),

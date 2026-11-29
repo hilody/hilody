@@ -121,15 +121,39 @@ class ConversationStore {
     return r == null ? null : conversationFromRow(r);
   }
 
-  /// Newest activity first.
+  /// Newest activity first. Only conversations with at least one message are
+  /// history: the empty one the chat keeps open is left out.
   Future<List<AiConversation>> list({int? limit, int offset = 0}) async {
     final q = _db.select(_db.aiConversations)
+      ..where(
+        (c) => existsQuery(
+          _db.select(_db.aiMessages)
+            ..where((m) => m.conversationId.equalsExp(c.id)),
+        ),
+      )
       ..orderBy([
         (c) => OrderingTerm.desc(c.lastMessageAt),
         (c) => OrderingTerm.desc(c.id),
       ]);
     if (limit != null) q.limit(limit, offset: offset);
     return [for (final r in await q.get()) conversationFromRow(r)];
+  }
+
+  /// The newest conversation that has no message row, or null. The chat
+  /// reopens it after a launch instead of making another one.
+  Future<AiConversation?> latestEmpty() async {
+    final r =
+        await (_db.select(_db.aiConversations)
+              ..where(
+                (c) => notExistsQuery(
+                  _db.select(_db.aiMessages)
+                    ..where((m) => m.conversationId.equalsExp(c.id)),
+                ),
+              )
+              ..orderBy([(c) => OrderingTerm.desc(c.id)])
+              ..limit(1))
+            .getSingleOrNull();
+    return r == null ? null : conversationFromRow(r);
   }
 
   /// Conversations whose title or message text contains [query]

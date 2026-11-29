@@ -12345,6 +12345,18 @@ abstract class AppLocalizations {
   /// **'{n, plural, =1{1 item} other{{n} items}}'**
   String aiChatToolSummaryItemsCount(int n);
 
+  /// Header of the library overview tool card: counts of songs, albums and artists.
+  ///
+  /// In en, this message translates to:
+  /// **'{songs, plural, =1{1 song} other{{songs} songs}} · {albums, plural, =1{1 album} other{{albums} albums}} · {artists, plural, =1{1 artist} other{{artists} artists}}'**
+  String aiChatToolSummaryOverview(int songs, int albums, int artists);
+
+  /// Header of a tool card whose result is a JSON object with no dedicated summary.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get aiChatToolSummaryDone;
+
   /// Name of the search_library tool on a tool card.
   ///
   /// In en, this message translates to:

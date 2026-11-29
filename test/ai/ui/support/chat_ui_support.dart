@@ -73,6 +73,10 @@ class FakeChatSession extends ChatSessionController {
   CardAnswer cardAnswer = CardAnswer.accepted;
   Completer<void>? cardAnswerGate;
 
+  /// Holds `retry` / `replayQueue` back until completed (null: at once).
+  Completer<void>? retryGate;
+  Completer<void>? replayGate;
+
   /// What `retry` answers.
   DriverStart retryResult = DriverStarted(Future.value());
 
@@ -94,12 +98,14 @@ class FakeChatSession extends ChatSessionController {
   @override
   Future<DriverStart> retry() async {
     calls.add('retry');
+    await retryGate?.future;
     return retryResult;
   }
 
   @override
   Future<ReplayResult> replayQueue(int messageId) async {
     calls.add('replay $messageId');
+    await replayGate?.future;
     return replayResult;
   }
 

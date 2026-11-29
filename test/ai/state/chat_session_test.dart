@@ -219,6 +219,43 @@ void main() {
     expect(rows.last.message.state, AiMessageState.stopped);
   });
 
+  test('a new launch reopens the empty conversation, not another', () async {
+    await start();
+    final first = await t.session.newConversation();
+    t.container.invalidate(chatSessionProvider); // nothing open after a launch
+    expect(t.session.state.conversationId, isNull);
+
+    expect(await t.session.newConversation(), first);
+    expect(await t.store.latestSeq(first), 0);
+    expect(await t.h.db.select(t.h.db.aiConversations).get(), hasLength(1));
+  });
+
+  test('a reused empty chat is rebound when its plugin is gone', () async {
+    await start();
+    final first = await t.session.newConversation();
+    expect((await t.store.conversation(first))!.installId, t.installId);
+    expect(await t.h.actions.remover.remove(t.installId), RemoveResult.removed);
+    t.container.invalidate(chatSessionProvider);
+
+    expect(await t.session.newConversation(), first);
+    final chat = (await t.store.conversation(first))!;
+    expect(chat.installId, isNull);
+    expect(chat.model, isNull);
+  });
+
+  test('a launch after a used chat opens one new empty chat', () async {
+    await start();
+    final used = await t.session.newConversation();
+    await addUser(t.store, used);
+    t.container.invalidate(chatSessionProvider);
+
+    final next = await t.session.newConversation();
+    expect(next, isNot(used));
+    t.container.invalidate(chatSessionProvider);
+    expect(await t.session.newConversation(), next);
+    expect([for (final c in await t.store.list()) c.id], [used]);
+  });
+
   test('open refuses a conversation that does not exist', () async {
     await start();
     await t.session.newConversation();
@@ -281,7 +318,8 @@ void main() {
     await t.session.deleteAll();
 
     expect(t.logs.cleared, [t.installId]);
-    final all = await t.store.list();
+    expect(await t.store.list(), isEmpty, reason: 'no history is left');
+    final all = await t.h.db.select(t.h.db.aiConversations).get();
     expect(all, hasLength(1), reason: 'only the new empty chat is left');
     expect(await t.store.latestSeq(all.single.id), 0);
   });

@@ -73,6 +73,25 @@ void main() {
     expect(_answers(setup), ['allow t1-r1-1']);
   });
 
+  testWidgets('both answers are disabled while one is on its way', (
+    tester,
+  ) async {
+    final setup = await pumpCard(tester, _row(), preview: _preview(6));
+    setup.session.cardAnswerGate = Completer<void>();
+    setup.session.cardAnswer = CardAnswer.notPending;
+    final allow = find.text('Cho phép');
+    final deny = find.text('Từ chối');
+    expect(tester.getSemantics(allow), isSemantics(isEnabled: true));
+    await tester.tap(allow);
+    await tester.pump();
+    expect(tester.getSemantics(allow), isSemantics(isEnabled: false));
+    expect(tester.getSemantics(deny), isSemantics(isEnabled: false));
+    // A refused answer leaves the card open: the buttons come back.
+    setup.session.cardAnswerGate!.complete();
+    await settle(tester);
+    expect(tester.getSemantics(allow), isSemantics(isEnabled: true));
+  });
+
   testWidgets('Deny calls controller once on double tap', (tester) async {
     final setup = await pumpCard(tester, _row(), preview: _preview(6));
     setup.session.cardAnswerGate = Completer<void>();

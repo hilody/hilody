@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show KCappedList;
 import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
@@ -225,6 +227,25 @@ void main() {
     await settle(tester);
     expect(setup.host.calls, ['openQueue']);
     expect(setup.session.calls.where((c) => c.startsWith('replay')), isEmpty);
+  });
+
+  testWidgets('the replay button is disabled while the replay runs', (
+    tester,
+  ) async {
+    final setup = await pumpCard(tester, _done(_play, _replaced()));
+    setup.session.replayGate = Completer<void>();
+    final button = find.text('Phát lại hàng đợi cũ');
+    expect(tester.getSemantics(button), isSemantics(isEnabled: true));
+    await tester.tap(button);
+    await tester.pump();
+    expect(tester.getSemantics(button), isSemantics(isEnabled: false));
+    await tester.tap(button, warnIfMissed: false);
+    setup.session.replayGate!.complete();
+    await settle(tester);
+    expect(setup.session.calls.where((c) => c.startsWith('replay')), [
+      'replay 2',
+    ]);
+    expect(tester.getSemantics(button), isSemantics(isEnabled: true));
   });
 
   testWidgets('a failed replay leaves the button ready for another try', (

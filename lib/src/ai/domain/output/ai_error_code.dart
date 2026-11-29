@@ -41,8 +41,9 @@ enum AiErrorCode {
 /// - `network`: the request never got an answer (stored kind `server`).
 /// - `host_not_allowed`: the host is blocked or not consented to.
 /// - `limit_reached`: the turn hit its item or call limit.
+/// - `timeout`: the plugin or request ran out of time.
+/// - `plugin_error`: the plugin failed without a contract code.
 ///
-/// Every other card is stored under the snake-case name of its kind
-/// (`timeout`, `plugin_error`, ...). A plugin can never produce these codes:
+/// Every other card is stored under the snake-case name of its kind. A plugin can never produce these codes:
 /// `AiErrorCode.parse` only knows the contract.
 const appErrorCodes = {'network', 'host_not_allowed', 'limit_reached'};

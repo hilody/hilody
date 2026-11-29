@@ -43,7 +43,7 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
 
   Future<void> _answer(Future<CardAnswer> Function() send) async {
     if (_answering) return;
-    _answering = true;
+    setState(() => _answering = true);
     var accepted = false;
     try {
       accepted = await send() == CardAnswer.accepted;
@@ -52,7 +52,7 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
     }
     // An accepted answer moves the card (the state change resets the flag);
     // any other result leaves it open for a new try.
-    if (!accepted && mounted) _answering = false;
+    if (!accepted && mounted) setState(() => _answering = false);
   }
 
   @override
@@ -103,12 +103,16 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
           : [
               KActionCardAction(
                 label: l10n.aiChatCardDeny,
-                onPressed: () => unawaited(_answer(() => controller.deny(id))),
+                onPressed: _answering
+                    ? null
+                    : () => unawaited(_answer(() => controller.deny(id))),
               ),
               KActionCardAction(
                 label: l10n.aiChatCardAllow,
                 primary: true,
-                onPressed: () => unawaited(_answer(() => controller.allow(id))),
+                onPressed: _answering
+                    ? null
+                    : () => unawaited(_answer(() => controller.allow(id))),
               ),
             ],
     );

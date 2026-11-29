@@ -44,7 +44,7 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
 
   Future<void> _retry() async {
     if (_retrying) return;
-    _retrying = true;
+    setState(() => _retrying = true);
     var started = false;
     try {
       started =
@@ -53,7 +53,7 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
       _log.warning('retry failed: ${e.runtimeType}', e, s);
     }
     // A started turn adds a newer message, which makes this card read-only.
-    if (!started && mounted) _retrying = false;
+    if (!started && mounted) setState(() => _retrying = false);
   }
 
   String _countdownLabel(AppLocalizations l10n, KCountdownLeft left) =>
@@ -77,7 +77,7 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
       ChatCardAction.none => null,
       ChatCardAction.retry => KActionCardAction(
         label: l10n.aiChatMessagesRetry,
-        onPressed: () => unawaited(_retry()),
+        onPressed: _retrying ? null : () => unawaited(_retry()),
       ),
       ChatCardAction.openPluginSettings => KActionCardAction(
         label: l10n.aiChatActionOpenPluginSettings,

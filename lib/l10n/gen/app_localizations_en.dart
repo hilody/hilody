@@ -8359,6 +8359,42 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String aiChatToolSummaryOverview(int songs, int albums, int artists) {
+    final intl.NumberFormat songsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String songsString = songsNumberFormat.format(songs);
+    final intl.NumberFormat albumsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String albumsString = albumsNumberFormat.format(albums);
+    final intl.NumberFormat artistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String artistsString = artistsNumberFormat.format(artists);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$songsString songs',
+      one: '1 song',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      albums,
+      locale: localeName,
+      other: '$albumsString albums',
+      one: '1 album',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      artists,
+      locale: localeName,
+      other: '$artistsString artists',
+      one: '1 artist',
+    );
+    return '$_temp0 · $_temp1 · $_temp2';
+  }
+
+  @override
+  String get aiChatToolSummaryDone => 'Done';
+
+  @override
   String get aiChatToolSearchLibrary => 'Search the library';
 
   @override

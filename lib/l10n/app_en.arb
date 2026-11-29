@@ -6403,6 +6403,28 @@
       }
     }
   },
+  "aiChatToolSummaryOverview": "{songs, plural, =1{1 song} other{{songs} songs}} · {albums, plural, =1{1 album} other{{albums} albums}} · {artists, plural, =1{1 artist} other{{artists} artists}}",
+  "@aiChatToolSummaryOverview": {
+    "description": "Header of the library overview tool card: counts of songs, albums and artists.",
+    "placeholders": {
+      "songs": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "albums": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "artists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "aiChatToolSummaryDone": "Done",
+  "@aiChatToolSummaryDone": {
+    "description": "Header of a tool card whose result is a JSON object with no dedicated summary."
+  },
   "aiChatToolSearchLibrary": "Search the library",
   "@aiChatToolSearchLibrary": {
     "description": "Name of the search_library tool on a tool card."

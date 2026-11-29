@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/kanaru.dart';
 import 'package:kanaru/src/ai/ai_extension.dart';
+import 'package:kanaru/src/ai/ui/chat_host.dart';
 import 'package:kanaru/src/ai/state/chat_session.dart';
 import 'package:kanaru/src/ai/state/chat_view/chat_view_state.dart';
 import 'package:kanaru/src/ai/state/chat_view/composer_draft.dart';
@@ -280,6 +281,23 @@ void main() {
       await tester.pumpAndSettle();
       expect(_stack(container).last, '/chat');
       expect(_stack(container).where((l) => l == '/chat'), hasLength(1));
+    });
+
+    testWidgets('a page opened from the chat returns to the chat on Back', (
+      tester,
+    ) async {
+      final (container, _) = await _pumpApp(tester, width: 400);
+      await tester.tap(byIconButton('AI chat'));
+      await tester.pumpAndSettle();
+      container.read(chatHostProvider).openSettings('/gear');
+      await tester.pumpAndSettle();
+      expect(_stack(container).last, '/gear');
+      expect(find.byType(ChatPageMobile), findsNothing);
+
+      container.read(routerProvider).pop();
+      await tester.pumpAndSettle();
+      expect(_stack(container).last, '/chat');
+      expect(find.byType(ChatPageMobile), findsOneWidget);
     });
 
     testWidgets('the close button pops the page', (tester) async {

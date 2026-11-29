@@ -37,7 +37,7 @@ class _DoneCardState extends ConsumerState<DoneCard> {
 
   Future<void> _replay() async {
     if (_replaying) return;
-    _replaying = true;
+    setState(() => _replaying = true);
     try {
       final result = await ref
           .read(chatSessionProvider.notifier)
@@ -46,7 +46,7 @@ class _DoneCardState extends ConsumerState<DoneCard> {
     } on Object catch (e, s) {
       _log.warning('replay failed: ${e.runtimeType}', e, s);
     } finally {
-      _replaying = false;
+      if (mounted) setState(() => _replaying = false);
     }
   }
 
@@ -122,7 +122,7 @@ class _DoneCardState extends ConsumerState<DoneCard> {
       actions = [
         KActionCardAction(
           label: l10n.aiChatCardReplayQueue,
-          onPressed: () => unawaited(_replay()),
+          onPressed: _replaying ? null : () => unawaited(_replay()),
         ),
         openQueue,
       ];

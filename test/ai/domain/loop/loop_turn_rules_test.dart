@@ -13,6 +13,7 @@ import 'package:kanaru/src/ai/domain/loop/may_execute.dart';
 import 'package:kanaru/src/ai/domain/output/chat_outcome.dart';
 import 'package:kanaru/src/ai/domain/permission.dart';
 import 'package:kanaru/src/ai/domain/settings/tool_groups.dart';
+import 'package:kanaru/src/ai/state/stored_error_card.dart';
 import 'package:kanaru/src/ai/domain/tools/ai_tool.dart';
 import 'package:kanaru/src/ai/domain/tools/item_caps.dart';
 import 'package:kanaru/src/ai/domain/tools/tool_env.dart';
@@ -244,6 +245,26 @@ void main() {
         ),
       );
       expect(code, 'host_not_allowed');
+    });
+
+    test('a timeout reloads as the timeout card', () async {
+      final code = await storedCode(
+        (ctl) async => const RunFailed(RunFailReason.timeout),
+      );
+      expect(
+        cardOfStoredError(code: code, kind: 'server').card,
+        ChatCardKind.timeout,
+      );
+    });
+
+    test('a plugin error reloads as the plugin error card', () async {
+      final code = await storedCode(
+        (ctl) async => const RunFailed(RunFailReason.internal),
+      );
+      expect(
+        cardOfStoredError(code: code, kind: 'server').card,
+        ChatCardKind.pluginError,
+      );
     });
   });
 }

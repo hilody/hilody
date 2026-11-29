@@ -7795,6 +7795,24 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String aiChatToolSummaryOverview(int songs, int albums, int artists) {
+    final intl.NumberFormat songsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String songsString = songsNumberFormat.format(songs);
+    final intl.NumberFormat albumsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String albumsString = albumsNumberFormat.format(albums);
+    final intl.NumberFormat artistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String artistsString = artistsNumberFormat.format(artists);
+
+    return '$songsString bài · $albumsString album · $artistsString nghệ sĩ';
+  }
+
+  @override
+  String get aiChatToolSummaryDone => 'Đã xong';
+
+  @override
   String get aiChatToolSearchLibrary => 'Tìm trong thư viện';
 
   @override

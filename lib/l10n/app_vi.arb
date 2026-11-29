@@ -6315,6 +6315,28 @@
       }
     }
   },
+  "aiChatToolSummaryOverview": "{songs} bài · {albums} album · {artists} nghệ sĩ",
+  "@aiChatToolSummaryOverview": {
+    "description": "Header of the library overview tool card: counts of songs, albums and artists.",
+    "placeholders": {
+      "songs": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "albums": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "artists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "aiChatToolSummaryDone": "Đã xong",
+  "@aiChatToolSummaryDone": {
+    "description": "Header of a tool card whose result is a JSON object with no dedicated summary."
+  },
   "aiChatToolSearchLibrary": "Tìm trong thư viện",
   "@aiChatToolSearchLibrary": {
     "description": "Name of the search_library tool on a tool card."
