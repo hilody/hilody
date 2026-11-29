@@ -76,10 +76,12 @@ class ChatSessionController extends Notifier<ChatSessionState> {
 
   // ── Conversations ──────────────────────────────────────────────────────
 
-  /// Opens a new empty conversation (the open one when it is still empty, else
-  /// the newest empty one) and returns its id. A reused empty chat is bound
-  /// again to the plugin and model a brand-new chat would get now, so a
-  /// changed default or a removed plugin never leaves it on a stale one.
+  /// Opens a new empty conversation and returns its id. The open conversation,
+  /// when still empty, is kept as it is (the user may have chosen its plugin
+  /// in view). Otherwise the newest empty one from the store is reused and
+  /// rebound to the current default plugin and model, like a new chat, so a
+  /// changed default or a removed plugin never leaves it stale; its
+  /// permission setting is kept.
   Future<int> newConversation() => _exclusive(() async {
     final current = state.conversationId;
     if (current != null &&
@@ -89,7 +91,8 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     }
     await _closeDriver();
     // Reuse the newest empty conversation (left by an earlier launch) rather
-    // than adding another one.
+    // than adding another one; rebind plugin and model to the current
+    // default, the permission setting stays.
     final empty = await _store.latestEmpty();
     if (empty != null) {
       final row = await defaultChatRow(ref);
