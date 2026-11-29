@@ -340,7 +340,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   - **Per-load slots** (`HandedOutSlots`, `LoadSlot(token, url, options, start, abandoned)`): one per remote load mpv
     holds (at most current + next), consumed once, first unconsumed slot whose URL equals mpv's `path`. They are keyed
     by load, not by URL, because repeat one and the same track queued twice share a URL. `replace` and `stop` clear
-    them; a promoted entry drops the slots of earlier loads; clearing completes their `abandoned` signals.
+    them; a promoted entry drops the slots of earlier loads; clearing completes their `abandoned` signals. Once a next is slotted the slot owns its abandon signal (the coordinator lets go of it), so a later `setNext`, `begin` or `beginNext` cannot abandon the track that is playing.
   - **The hook** (`runRemoteLoadHook`, pure over `MpvProperties`; registered on media_kit's `on_load` after the
     player is created) only reads and sets properties:
     1. read `path`; a **positive local match** (non-empty, starts with `/` and parses with scheme `''`, or starts with
