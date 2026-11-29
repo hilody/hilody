@@ -6319,9 +6319,18 @@
   "@aiChatToolSummaryOverview": {
     "description": "Header of the library overview tool card: counts of songs, albums and artists.",
     "placeholders": {
-      "songs": {"type": "int", "format": "decimalPattern"},
-      "albums": {"type": "int", "format": "decimalPattern"},
-      "artists": {"type": "int", "format": "decimalPattern"}
+      "songs": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "albums": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "artists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
     }
   },
   "aiChatToolSummaryDone": "Đã xong",
