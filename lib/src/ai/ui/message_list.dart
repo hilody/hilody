@@ -23,13 +23,19 @@ final _log = Logger('ai.message_list');
 /// How far from the oldest loaded message the next page is asked for.
 const double _olderTrigger = 600;
 
+/// How close to the end (logical px) the reader must be for the list to keep
+/// following new text. Deliberately tiny: a reader who scrolled up to reread
+/// something must never be pulled back by a layout change.
+const double _followSlop = 8;
+
 /// The conversation's messages, oldest at the top, the newest at the bottom.
 ///
 /// Built around a centre: the first message loaded (or the one the list was
 /// scrolled to before the chat was rebuilt) sits at offset 0, older pages are
 /// added above it and new text grows below it, so neither moves what the
-/// reader looks at. Within about one screen of the end the list follows new
-/// text; further up it keeps its place and shows the "Xuống cuối" button.
+/// reader looks at. At the very end the list follows new text; once the reader
+/// scrolls up it keeps its place, and past one screen it shows the "Xuống cuối"
+/// button.
 class ChatMessageList extends ConsumerStatefulWidget {
   const ChatMessageList({
     super.key,
@@ -52,7 +58,12 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   final _knownCache = <int, KnownIdsEntry>{};
   final _showJump = ValueNotifier<bool>(false);
   late int _centerId;
-  bool _atBottom = true;
+  // Follow the end: true only at the very end and not while a finger drives.
+  bool _following = true;
+  // A drag or the fling after it is running.
+  bool _userScrolling = false;
+  // The jump button's animation to the end is running.
+  bool _jumping = false;
   bool _loadingOlder = false;
   double _lastMax = 0;
 
@@ -67,7 +78,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     final anchor = ref.read(chatScrollAnchorProvider);
     final restored = anchor != null && messages.any((m) => m.id == anchor);
     _centerId = restored ? anchor : messages.first.id;
-    _atBottom = !restored;
+    _following = !restored;
     _showJump.value = restored;
   }
 
@@ -91,9 +102,10 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     if (max != _lastMax) {
       _lastMax = max;
       // The newest text grew (or the first layout measured): stay at the end.
-      if (_atBottom) {
+      if (_following && !_userScrolling) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !_controller.hasClients || !_atBottom) return;
+          if (!mounted || !_controller.hasClients) return;
+          if (!_following || _userScrolling) return;
           final p = _controller.position;
           if (p.pixels != p.maxScrollExtent) p.jumpTo(p.maxScrollExtent);
         });
@@ -104,12 +116,36 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
 
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0) return false;
+    final m = n.metrics;
+    if (n is ScrollStartNotification && n.dragDetails != null) {
+      _userScrolling = true;
+      _jumping = false;
+    }
     if (n is! ScrollUpdateNotification && n is! ScrollEndNotification) {
       return false;
     }
-    final m = n.metrics;
-    _atBottom = m.maxScrollExtent - m.pixels <= m.viewportDimension;
-    _showJump.value = !_atBottom;
+    if (n is ScrollUpdateNotification && n.dragDetails != null) {
+      _userScrolling = true;
+      _jumping = false;
+    }
+    if (n is ScrollEndNotification) _userScrolling = false;
+    final fromEnd = m.maxScrollExtent - m.pixels;
+    if (_jumping) {
+      // The jump button animates: the button stays hidden, and a lazily laid
+      // out list may have grown past the target on the way.
+      if (n is ScrollEndNotification) {
+        _jumping = false;
+        if (fromEnd > _followSlop) {
+          _jumpToEnd();
+          return false;
+        }
+      } else {
+        return false;
+      }
+    }
+    _following = !_userScrolling && fromEnd <= _followSlop;
+    // The button follows the spec: more than one screen above the end.
+    _showJump.value = fromEnd > m.viewportDimension;
     if (m.pixels - m.minScrollExtent < _olderTrigger) _loadOlder();
     if (n is ScrollEndNotification) _rememberPlace();
     return false;
@@ -133,7 +169,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   /// chat opens where the reader was.
   void _rememberPlace() {
     final anchor = ref.read(chatScrollAnchorProvider.notifier);
-    if (_atBottom) {
+    if (_following) {
       anchor.set(null);
       return;
     }
@@ -158,17 +194,24 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   void _jumpToEnd() {
     if (!_controller.hasClients) return;
     final p = _controller.position;
-    _atBottom = true;
+    _following = true;
+    _userScrolling = false;
     _showJump.value = false;
     if (MediaQuery.disableAnimationsOf(context)) {
       p.jumpTo(p.maxScrollExtent);
     } else {
+      _jumping = true;
       unawaited(
-        p.animateTo(
-          p.maxScrollExtent,
-          duration: KMotion.normal,
-          curve: KMotion.emphasized,
-        ),
+        p
+            .animateTo(
+              p.maxScrollExtent,
+              duration: KMotion.normal,
+              curve: KMotion.emphasized,
+            )
+            // No ScrollEnd arrives when already at the end: clear here too.
+            .whenComplete(() {
+              if (mounted) _jumping = false;
+            }),
       );
     }
   }

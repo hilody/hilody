@@ -43,8 +43,15 @@ Future<AppLocalizations> _pump(
   return AppLocalizations.of(tester.element(find.byType(Scaffold)));
 }
 
+/// Vertical centre of the header block (icon top to body-text bottom).
+double _headerCentre(WidgetTester tester, String title, String body) {
+  final icon = tester.getRect(find.byIcon(KIcons.ai)).top;
+  final bottom = tester.getRect(find.text(body)).bottom;
+  return (icon + bottom) / 2;
+}
+
 void main() {
-  testWidgets('guide group is pinned to the bottom, header 28 above it', (
+  testWidgets('guide group is pinned to the bottom, header clear of it', (
     tester,
   ) async {
     final l10n = await _pump(tester, const ChatNoPluginGuide());
@@ -66,14 +73,13 @@ void main() {
     expect(card.width, 400 - 2 * KSpace.x3);
     // The foot is the last item: its text plus 4 padding, then 8 to the bottom.
     expect(800 - foot.bottom, closeTo(KSpace.x2 + KSpace.x1, 0.5));
-    // Header bottom is 28 above the card top.
-    expect(card.top - body.bottom, closeTo(KSpace.x4 + KSpace.x3, 4));
+    // Header stays at least the 16 gap above the card top.
+    expect(card.top - body.bottom, greaterThanOrEqualTo(KSpace.x4));
     expect(cardTitle.top, greaterThan(card.top));
-    // All free space is above the header, not between header and card.
-    expect(title.top, greaterThan(200));
+    expect(title.top, greaterThan(0));
   });
 
-  testWidgets('greeting chips are pinned to the bottom, header 28 above', (
+  testWidgets('greeting chips are pinned to the bottom, header clear of them', (
     tester,
   ) async {
     final l10n = await _pump(
@@ -85,9 +91,62 @@ void main() {
     final text = tester.getRect(find.text(l10n.aiChatEmptyBody));
 
     expect(800 - chips.bottom, closeTo(KSpace.x2, 0.5));
-    expect(chips.top - text.bottom, closeTo(KSpace.x4 + KSpace.x3, 4));
-    expect(title.top, greaterThan(200));
+    expect(
+      chips.top - text.bottom,
+      greaterThanOrEqualTo(KSpace.x4),
+    );
+    expect(title.top, greaterThan(0));
   });
+
+  for (final size in [const Size(390, 700), const Size(420, 900)]) {
+    testWidgets(
+      'header is centred in the body (${size.width}x${size.height})',
+      (tester) async {
+        // The guide block is tall: on a phone-height body it already pushes
+        // the header up, so check it in a body with room for both.
+        final tallBody = Size(size.width, 900);
+        final l10n = await _pump(
+          tester,
+          const ChatNoPluginGuide(),
+          size: tallBody,
+        );
+        expect(
+          _headerCentre(tester, l10n.aiChatGuideTitle, l10n.aiChatGuideBody),
+          closeTo(tallBody.height / 2, 1),
+        );
+
+        final g = await _pump(
+          tester,
+          const ChatEmptyGreeting(chips: SizedBox(key: _chipsKey, height: 120)),
+          size: size,
+        );
+        expect(
+          _headerCentre(tester, g.aiChatEmptyTitle, g.aiChatEmptyBody),
+          closeTo(size.height / 2, 1),
+        );
+      },
+    );
+
+    testWidgets('tall bottom block pushes the header up without overlap '
+        '(${size.width}x${size.height})', (tester) async {
+      final tall = size.height * 0.6;
+      final l10n = await _pump(
+        tester,
+        ChatEmptyGreeting(
+          chips: SizedBox(key: _chipsKey, height: tall),
+        ),
+        size: size,
+      );
+      final chips = tester.getRect(find.byKey(_chipsKey));
+      final bodyBottom = tester.getRect(find.text(l10n.aiChatEmptyBody)).bottom;
+      expect(bodyBottom + 16, lessThanOrEqualTo(chips.top + 0.5));
+      expect(
+        _headerCentre(tester, l10n.aiChatEmptyTitle, l10n.aiChatEmptyBody),
+        lessThan(size.height / 2),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final scale in [1.0, 2.0]) {
     testWidgets('short panel scrolls without overflow (text x$scale)', (

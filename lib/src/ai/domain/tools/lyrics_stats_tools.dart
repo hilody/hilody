@@ -96,7 +96,8 @@ class GetListeningStatsTool extends AiTool {
   @override
   String get description =>
       'The most played songs in a time range, with play counts. Items are '
-      '"rank|id|title|artist|album|year|plays". Unavailable when the user '
+      '"rank|id|title|artist|album|year|plays" (id is the song id, not rank). '
+      'Unavailable when the user '
       'does not record listening history.';
   @override
   AiToolGroup get group => AiToolGroup.listeningStats;

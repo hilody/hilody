@@ -41,7 +41,8 @@ class GetNowPlayingTool extends AiTool {
   @override
   String get description =>
       'The song that is loaded in the player: its title, artist, album, year, '
-      'whether it is playing, the position and its place in the queue.';
+      'whether it is playing, the position and its place in the queue. '
+      '`track` is "id|title|artist|album|year" and `trackId` is the song id.';
   @override
   AiToolGroup get group => AiToolGroup.nowPlaying;
   @override
