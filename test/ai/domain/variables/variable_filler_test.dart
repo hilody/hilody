@@ -58,9 +58,19 @@ void main() {
     final done = r as FillDone;
     expect(done.parts, [
       const TextPart('Who is '),
-      const DataPart(source: DataSource.track, text: 'Artist'),
+      const DataPart(
+        source: DataSource.track,
+        text: 'Artist',
+        display: 'Artist',
+        variable: 'artist',
+      ),
       const TextPart('? Title: '),
-      const DataPart(source: DataSource.track, text: 'Song 3'),
+      const DataPart(
+        source: DataSource.track,
+        text: 'Song 3',
+        display: 'Song 3',
+        variable: 'title',
+      ),
       const TextPart('.'),
     ]);
     expect(done.displayText, 'Who is Artist? Title: Song 3.');
@@ -129,7 +139,13 @@ void main() {
       on: (g) => g != AiToolGroup.lyrics,
       bypass: true,
     ) as FillDone;
-    expect(r.parts, [const DataPart(source: DataSource.lyrics, text: 'a\nb')]);
+    expect(r.parts, [
+      const DataPart(
+        source: DataSource.lyrics,
+        text: 'a\nb',
+        variable: 'lyrics',
+      ),
+    ]);
   });
 
   test('leftover input -> not sent', () async {

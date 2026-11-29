@@ -43,9 +43,23 @@ final class ChatSwitchItem extends ChatItem {
   final String? model;
 }
 
-/// Text of the [TextPart]s of [message], in order.
-String messageText(AiMessage message) =>
-    message.parts.whereType<TextPart>().map((p) => p.text).join();
+/// What the sent bubble shows for [part]: its short [DataPart.display], else
+/// the `{{name}}` marker when only the variable is known (lyrics, queue), else
+/// null (chips, older rows): not drawn.
+String? dataPartShown(DataPart part) =>
+    part.display ?? (part.variable == null ? null : '{{${part.variable}}}');
+
+/// Text of a sent message exactly as the bubble shows it: the [TextPart]s with
+/// each filled variable as its value or marker, in order. Also what copy gives.
+String messageText(AiMessage message) => message.parts
+    .map(
+      (p) => switch (p) {
+        TextPart() => p.text,
+        DataPart() => dataPartShown(p) ?? '',
+        _ => '',
+      },
+    )
+    .join();
 
 /// Text to draw for [message] once it is not streaming: the stored
 /// [TextPart]s, else the received [AiMessage.liveText] (a turn cut off by
@@ -135,7 +149,8 @@ final _rowId = RegExp(r'^(\d{1,18})\|');
 typedef KnownIdsEntry = ({List<AiPart> parts, Set<int> ids});
 
 /// Track ids this conversation has seen: song rows of tool results, songs a
-/// write tool changed, songs the user attached. `[[t:ID]]` in an answer is a
+/// write tool changed, songs the user attached, songs the app itself sent
+/// through a variable or chip value. `[[t:ID]]` in an answer is a
 /// track row only for one of these; the model cannot make up a song row.
 ///
 /// Only the loaded messages are read: an id seen on an older page that is not
@@ -175,10 +190,46 @@ Set<int> _idsOfMessage(AiMessage m) {
           ..addAll(p.removed.map((t) => t.trackId));
       case ChipPart():
         ids.addAll(p.tracks.map((t) => t.trackId));
+      case DataPart():
+        ids.addAll(_idsOfData(p));
       default:
     }
   }
   return ids;
+}
+
+final _queueRowId = RegExp(r'^\d{1,18}\|(\d{1,18})\|');
+final _rowsHeader = RegExp(r'^rows: ');
+
+/// Song ids in a data part the app attached (a variable or chip value), read
+/// with the layout the app writes it in. Sources whose value is free text
+/// (`track` holds a title, artist or album; `lyrics`; `input`) give none.
+Iterable<int> _idsOfData(DataPart p) sync* {
+  final lines = p.text.split('\n');
+  switch (p.source) {
+    case DataSource.nowPlaying:
+      // First line is the song row; the second is player state.
+      final match = lines.isEmpty ? null : _rowId.firstMatch(lines.first);
+      if (match != null) yield int.parse(match[1]!);
+    case DataSource.queue:
+      // `rows: entryId|trackId|…` header, then metadata lines, then rows.
+      for (final l in lines.skipWhile((l) => !_rowsHeader.hasMatch(l))) {
+        final match = _queueRowId.firstMatch(l);
+        if (match != null) yield int.parse(match[1]!);
+      }
+    case DataSource.album ||
+        DataSource.artist ||
+        DataSource.genre ||
+        DataSource.language ||
+        DataSource.playlist:
+      // `rows: id|title|…` header, then `id|…` rows.
+      for (final l in lines.skipWhile((l) => !_rowsHeader.hasMatch(l))) {
+        final match = _rowId.firstMatch(l);
+        if (match != null) yield int.parse(match[1]!);
+      }
+    case DataSource.lyrics || DataSource.track || DataSource.input:
+      break;
+  }
 }
 
 Iterable<int> _idsOfResult(String text) sync* {

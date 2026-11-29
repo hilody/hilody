@@ -66,10 +66,12 @@ List<AiPart> partsFromJsonList(List<Object?> list) => [
 /// The JSON of one part.
 Map<String, Object?> partToJson(AiPart part) => switch (part) {
   TextPart(:final text) => {'t': 'text', 'text': text},
-  DataPart(:final source, :final text) => {
+  DataPart(:final source, :final text, :final display, :final variable) => {
     't': 'data',
     'source': source.wire,
     'text': text,
+    'display': ?display,
+    'variable': ?variable,
   },
   ToolCallPart() => {
     't': 'tool_call',
@@ -150,7 +152,12 @@ AiPart? _known(Map<String, Object?> j) {
     case 'data':
       final source = DataSource.fromWire(j['source']);
       if (source == null) return null;
-      return DataPart(source: source, text: _str(j, 'text'));
+      return DataPart(
+        source: source,
+        text: _str(j, 'text'),
+        display: _optStr(j, 'display'),
+        variable: _optStr(j, 'variable'),
+      );
     case 'tool_call':
       final args = j['args'];
       final raw = j['rawArgs'];

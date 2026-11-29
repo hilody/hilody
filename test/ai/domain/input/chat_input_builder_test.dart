@@ -42,6 +42,34 @@ List<String> roles(ChatInputResult r) => [
 ];
 
 void main() {
+  test('display and variable of a data part never reach the request', () {
+    final plain = built(
+      build([
+        user(
+          'x',
+          extra: [const DataPart(source: DataSource.track, text: 'A')],
+        ),
+      ]),
+    );
+    final filled = built(
+      build([
+        user(
+          'x',
+          extra: [
+            const DataPart(
+              source: DataSource.track,
+              text: 'A',
+              display: 'Shown',
+              variable: 'title',
+            ),
+          ],
+        ),
+      ]),
+    );
+    expect(jsonEncode(filled), jsonEncode(plain));
+    expect(jsonEncode(filled), isNot(contains('Shown')));
+  });
+
   test('golden input matches contract for a two-round turn', () {
     final history = [
       user(

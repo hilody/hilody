@@ -142,7 +142,19 @@ Future<FillResult> fillVariables({
     if (useShort) shortened.add(s.variable!);
     var value = useShort ? found.short : found.full;
     value = clipUtf8(value, maxBytes);
-    parts.add(fencedData(s.variable!.source, value));
+    parts.add(
+      fencedData(
+        s.variable!.source,
+        value,
+        // Lyrics and the queue are long: the bubble shows the `{{name}}`
+        // marker for them, not a value.
+        display:
+            s.variable == AiVariable.lyrics || s.variable == AiVariable.queue
+            ? null
+            : clipUtf8(found.display, maxBytes),
+        variable: s.variable!.name,
+      ),
+    );
     display.write(useShort ? clipUtf8(found.display, maxBytes) : found.display);
   }
   literal(text.substring(cursor));
