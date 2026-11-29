@@ -230,6 +230,19 @@ void main() {
     expect(await t.h.db.select(t.h.db.aiConversations).get(), hasLength(1));
   });
 
+  test('a reused empty chat is rebound when its plugin is gone', () async {
+    await start();
+    final first = await t.session.newConversation();
+    expect((await t.store.conversation(first))!.installId, t.installId);
+    expect(await t.h.actions.remover.remove(t.installId), RemoveResult.removed);
+    t.container.invalidate(chatSessionProvider);
+
+    expect(await t.session.newConversation(), first);
+    final chat = (await t.store.conversation(first))!;
+    expect(chat.installId, isNull);
+    expect(chat.model, isNull);
+  });
+
   test('a launch after a used chat opens one new empty chat', () async {
     await start();
     final used = await t.session.newConversation();

@@ -77,8 +77,9 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   // ── Conversations ──────────────────────────────────────────────────────
 
   /// Opens a new empty conversation (the open one when it is still empty, else
-  /// the newest empty one)
-  /// on the default plugin and returns its id.
+  /// the newest empty one) and returns its id. A reused empty chat is bound
+  /// again to the plugin and model a brand-new chat would get now, so a
+  /// changed default or a removed plugin never leaves it on a stale one.
   Future<int> newConversation() => _exclusive(() async {
     final current = state.conversationId;
     if (current != null &&
@@ -91,6 +92,15 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     // than adding another one.
     final empty = await _store.latestEmpty();
     if (empty != null) {
+      final row = await defaultChatRow(ref);
+      await _store.bind(
+        empty.id,
+        installId: row?.installId,
+        installGeneration: row?.installedAt,
+        model: row == null
+            ? null
+            : await pluginDefaultModel(ref, row.installId),
+      );
       await _start(empty.id);
       return empty.id;
     }
