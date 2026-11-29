@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -145,16 +146,15 @@ class ChatNoPluginGuide extends ConsumerWidget {
   }
 }
 
-/// The whole group is pinned to the bottom of the body, right above the
-/// composer: all free space goes above the [header], which sits [_gap] over
-/// [below] (the guide card, the prompt chips), as in the mockup. Without
-/// [below] the header is centred. When the panel is too short (200 % text,
-/// keyboard up) the whole column scrolls.
+/// The [header] is centred vertically in the whole body; [below] (the guide
+/// card, the prompt chips) stays pinned to the bottom, right above the
+/// composer. When [below] is taller than half the body the header moves up
+/// just enough to stay [_gap] clear of it. When the panel is too short for
+/// both (200 % text, keyboard up) the whole column scrolls.
 ///
-/// The column is at least as tall as the viewport (a sliver layout builder,
-/// not a width-based layout switch) and ends its children at the bottom. No
-/// flex children and no intrinsic sizes, so a short panel simply grows the
-/// column and scrolls.
+/// This is the mockup's grid `1fr auto 1fr` (see [_EmptyLayout]). The column
+/// is at least as tall as the viewport (a sliver layout builder, not a
+/// width-based layout switch).
 class _EmptyFrame extends StatelessWidget {
   const _EmptyFrame({required this.header, this.below});
 
@@ -171,37 +171,158 @@ class _EmptyFrame extends StatelessWidget {
       slivers: [
         SliverLayoutBuilder(
           builder: (context, constraints) => SliverToBoxAdapter(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: constraints.viewportMainAxisExtent,
+            child: _EmptyLayout(
+              minHeight: constraints.viewportMainAxisExtent,
+              gap: _gap,
+              // Same side padding as the composer under it; the bottom
+              // padding is the composer's, the top one keeps the header off
+              // the panel edge.
+              padding: const EdgeInsets.fromLTRB(
+                KSpace.x3,
+                KSpace.x6,
+                KSpace.x3,
+                KSpace.x2,
               ),
-              child: Padding(
-                // Same side padding as the composer under it.
-                padding: const EdgeInsets.fromLTRB(
-                  KSpace.x3,
-                  KSpace.x6,
-                  KSpace.x3,
-                  KSpace.x2,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  mainAxisAlignment: below == null
-                      ? MainAxisAlignment.center
-                      : MainAxisAlignment.end,
-                  children: [
-                    header,
-                    if (below != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: _gap),
-                        child: below,
-                      ),
-                  ],
-                ),
-              ),
+              children: [header, ?below],
             ),
           ),
         ),
       ],
     );
   }
+}
+
+/// Lays out `[header, below?]` in a column of at least [minHeight].
+///
+/// The header is centred in that height and `below` sits at the bottom. When
+/// `below` is taller than half the height the header moves up just enough to
+/// keep [gap] clear of it (the `1fr auto 1fr` rows of the mockup). If both do
+/// not fit in [minHeight] the column grows past it and the parent scrolls.
+class _EmptyLayout extends MultiChildRenderObjectWidget {
+  const _EmptyLayout({
+    required this.minHeight,
+    required this.gap,
+    required this.padding,
+    required super.children,
+  });
+
+  final double minHeight;
+  final double gap;
+  final EdgeInsets padding;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderEmptyLayout(minHeight: minHeight, gap: gap, padding: padding);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderEmptyLayout r) {
+    r
+      ..minHeight = minHeight
+      ..gap = gap
+      ..padding = padding;
+  }
+}
+
+class _EmptyParentData extends ContainerBoxParentData<RenderBox> {}
+
+class _RenderEmptyLayout extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _EmptyParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _EmptyParentData> {
+  _RenderEmptyLayout({
+    required double minHeight,
+    required double gap,
+    required EdgeInsets padding,
+  }) // Named parameters cannot be private, so the lint cannot apply.
+    // ignore_for_file: prefer_initializing_formals
+    : _minHeight = minHeight,
+       _gap = gap,
+       _padding = padding;
+
+  double _minHeight;
+  double _gap;
+  EdgeInsets _padding;
+
+  set minHeight(double v) {
+    if (v == _minHeight) return;
+    _minHeight = v;
+    markNeedsLayout();
+  }
+
+  set gap(double v) {
+    if (v == _gap) return;
+    _gap = v;
+    markNeedsLayout();
+  }
+
+  set padding(EdgeInsets v) {
+    if (v == _padding) return;
+    _padding = v;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _EmptyParentData) {
+      child.parentData = _EmptyParentData();
+    }
+  }
+
+  RenderBox get _header => firstChild!;
+  RenderBox? get _below => childAfter(firstChild!);
+
+  @override
+  void performLayout() {
+    final width = constraints.maxWidth;
+    final inner = BoxConstraints.tightFor(width: width - _padding.horizontal);
+    final loose = inner.loosen();
+    _header.layout(loose, parentUsesSize: true);
+    final below = _below?..layout(loose, parentUsesSize: true);
+    final headerH = _header.size.height;
+    final belowH = below?.size.height ?? 0;
+
+    // Smallest column that holds everything without overlap.
+    final stacked =
+        _padding.top +
+        headerH +
+        _padding.bottom +
+        (below == null ? 0.0 : belowH + _gap);
+    final height = constraints.constrainHeight(
+      stacked > _minHeight ? stacked : _minHeight,
+    );
+    size = Size(width, height);
+
+    final left = _padding.left;
+    // Centred in the whole body, but never lower than the point where it
+    // would come within [_gap] of `below` (it moves up instead), and never
+    // above the top padding.
+    final belowTop = height - _padding.bottom - belowH;
+    final lowest = below == null ? height - headerH : belowTop - _gap - headerH;
+    final headerTop = ((height - headerH) / 2).clamp(
+      _padding.top,
+      lowest < _padding.top ? _padding.top : lowest,
+    );
+    (_header.parentData! as _EmptyParentData).offset = Offset(left, headerTop);
+    if (below != null) {
+      (below.parentData! as _EmptyParentData).offset = Offset(left, belowTop);
+    }
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _minHeight;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _minHeight;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      Size(constraints.maxWidth, constraints.constrainHeight(_minHeight));
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
 }
