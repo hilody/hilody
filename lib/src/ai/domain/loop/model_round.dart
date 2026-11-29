@@ -308,7 +308,12 @@ class ModelRound {
   /// a plain stop.
   String? _codeOf(ChatOutcomeView view) {
     final card = view.card;
-    if (card == ChatCardKind.network || card == ChatCardKind.hostNotAllowed) {
+    // These cards carry the contract's `server` on the wire; the app stores
+    // its own code so the reloaded card matches the live one.
+    if (card == ChatCardKind.network ||
+        card == ChatCardKind.hostNotAllowed ||
+        card == ChatCardKind.timeout ||
+        card == ChatCardKind.pluginError) {
       return snakeCase(card!.name);
     }
     final code = view.errorCode?.wire;
