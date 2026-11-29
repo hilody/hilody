@@ -90,5 +90,8 @@ class ChatHostShell implements ChatHost {
   }
 
   @override
-  void openSettings(String location) => _router().go(location);
+  // The panel sits beside the page, so `go` swaps the page under it. On the
+  // phone the chat is a page: push, so Back returns to the chat.
+  void openSettings(String location) =>
+      isPanel ? _router().go(location) : unawaited(_router().push(location));
 }
