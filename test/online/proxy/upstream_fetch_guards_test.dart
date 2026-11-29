@@ -26,10 +26,16 @@ void main() {
         rig.h.fixture.holdHead = Completer<void>();
         rig.h.fixture.holdFromIndex = 1;
         final watch = Stopwatch()..start();
-        final result = await follow(
+        final pending = follow(
           'https://stream.example.test/a',
           deadline: const Duration(seconds: 3),
         );
+        // The second hop must be held at the fixture before the deadline.
+        while (rig.h.fixture.requests.length < 2) {
+          await Future<void>.delayed(const Duration(milliseconds: 5));
+          expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+        }
+        final result = await pending;
         final failure = (result as Err<UpstreamOpen, RemoteFailure?>).error;
         expect(failure?.kind, RemoteFailureKind.busy);
         expect(failure?.code, 'timeout');
