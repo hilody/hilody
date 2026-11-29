@@ -5,21 +5,18 @@ void main() {
   final now = DateTime(2026, 11, 29, 10);
   final ms = now.millisecondsSinceEpoch;
 
-  test('round trip keeps current, last use and pins', () {
+  test('round trip keeps last use and pins', () {
     final prefs = OnlineSourcePrefs(
-      current: 'a',
       usedAtMs: {'a': 5, 'b': 7},
       pins: const ['b'],
     );
     final back = OnlineSourcePrefs.decode(prefs.encode());
-    expect(back.current, 'a');
     expect(back.usedAtMs, {'a': 5, 'b': 7});
     expect(back.pins, ['b']);
   });
 
   test('unknown keys are ignored, a missing key is empty', () {
     final p = OnlineSourcePrefs.decode({'extra': 1});
-    expect(p.current, isNull);
     expect(p.usedAtMs, isEmpty);
     expect(p.pins, isEmpty);
   });
@@ -27,7 +24,6 @@ void main() {
   test('a value of the wrong shape throws FormatException', () {
     for (final bad in <Object?>[
       'x',
-      {'current': 1},
       {'used': []},
       {
         'used': {'a': 'x'},
@@ -45,9 +41,8 @@ void main() {
     }
   });
 
-  test('pick stamps both the shown current and the new one', () {
+  test('pick stamps both the shown source and the new one', () {
     final p = const OnlineSourcePrefs().pick(from: 'a', to: 'b', now: now);
-    expect(p.current, 'b');
     expect(p.usedAtMs, {'a': ms, 'b': ms});
   });
 
@@ -62,13 +57,11 @@ void main() {
     expect(on.togglePin('a').pins, isEmpty);
   });
 
-  test('prunedTo drops used and pins of other ids but never current', () {
+  test('prunedTo drops used and pins of other ids', () {
     final p = OnlineSourcePrefs(
-      current: 'gone',
       usedAtMs: {'a': 1, 'gone': 2},
       pins: const ['gone', 'a'],
     ).prunedTo({'a'});
-    expect(p.current, 'gone');
     expect(p.usedAtMs, {'a': 1});
     expect(p.pins, ['a']);
   });

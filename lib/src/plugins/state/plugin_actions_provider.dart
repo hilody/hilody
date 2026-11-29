@@ -8,6 +8,7 @@ import '../data/install/restore_reinstall.dart';
 import '../data/logs/plugin_log_reader.dart';
 import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
+import 'streaming_slot_preference.dart';
 
 /// The Pro feature that lifts the Free one-music-source rule.
 const multiStreamingFeature = ProFeature('plugins.multi-streaming');
@@ -41,6 +42,7 @@ final pluginActionsProvider = Provider<PluginActions>((ref) {
     streamingUnlocked: () =>
         ref.read(proFeatureStatusProvider(multiStreamingFeature)) ==
         LicenseStatus.granted,
+    streamingPreferred: () => ref.read(streamingSlotPreferenceProvider),
     startupRestore: services.startupRestore,
     findMissing: services.findMissingPackages,
   );

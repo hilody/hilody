@@ -292,6 +292,24 @@ void main() {
       expect(await install(await h.prepareRepo(repo, 'b')), isA<Installed>());
     });
 
+    test(
+      'the preferred streaming plugin holds the slot after a lapse',
+      () async {
+        h.unlocked = true;
+        await installStreaming('One');
+        await installStreaming('Two');
+        final ids = [for (final row in await h.rows.live()) row.installId];
+        h.unlocked = false;
+        expect(await h.actions.gate.lockedIds(), {ids[1]});
+        h.preferred = ids[1];
+        expect(await h.actions.gate.lockedIds(), {ids[0]});
+        expect(await h.actions.gate.streamingInstallAllowed(ids[1]), isTrue);
+        expect(await h.actions.gate.streamingInstallAllowed(ids[0]), isFalse);
+        h.preferred = 'gone';
+        expect(await h.actions.gate.lockedIds(), {ids[1]});
+      },
+    );
+
     test('updating the one streaming plugin is never blocked', () async {
       await installStreaming('One');
       final result = await installStreaming('One', 2);

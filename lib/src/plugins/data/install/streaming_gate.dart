@@ -12,11 +12,18 @@ class StreamingGate {
     required this._rows,
     required this._files,
     required this._unlocked,
+    this._preferred = _noPreference,
   });
+
+  static String? _noPreference() => null;
 
   final PluginRows _rows;
   final PluginFiles _files;
   final bool Function() _unlocked;
+
+  /// The streaming plugin used last (see `streamingSlotHolder`); read at every
+  /// check.
+  final String? Function() _preferred;
 
   /// The streaming plugins that do not hold the slot (none with Pro).
   Future<Set<String>> lockedIds() async {
@@ -26,14 +33,14 @@ class StreamingGate {
       unlocked: false,
       liveStreamingIds: live,
       missingIds: missing,
+      preferred: _preferred(),
     );
   }
 
   /// Whether the streaming plugin [installId] may be written: with Pro, or
-  /// when it holds the slot (the oldest live streaming plugin with a working
-  /// folder) or no streaming plugin exists. Applied to every write of a
-  /// streaming package: install, update, repair, restore. For the screens
-  /// too (install button, store row).
+  /// when it is the slot holder (`streamingSlotHolder`) or no streaming
+  /// plugin exists. Applied to every write of a streaming package: install,
+  /// update, repair, restore. For the screens too (install button, store row).
   Future<bool> streamingInstallAllowed(String installId) async {
     if (_unlocked()) return true;
     final (live, missing) = await _streamingState();
@@ -42,6 +49,7 @@ class StreamingGate {
       installId: installId,
       liveStreamingIds: live,
       missingIds: missing,
+      preferred: _preferred(),
     );
   }
 

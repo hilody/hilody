@@ -14,6 +14,7 @@ import 'plugin_actions_provider.dart';
 import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
 import 'store_filter.dart';
+import 'streaming_slot_preference.dart';
 
 export 'store_filter.dart';
 
@@ -57,13 +58,21 @@ class StoreSections {
 final storeItemsProvider = Provider<AsyncValue<List<StoreItem>>>((ref) {
   final catalogs = ref.watch(pluginServicesProvider).catalogs;
   final unlocked = ref.watch(pluginStreamingUnlockedProvider);
+  final preferred = ref.watch(streamingSlotPreferenceProvider);
   final missing =
       ref.watch(pluginActivityProvider).value?.missing.keys.toSet() ??
       const <String>{};
   return joinAsync(
     ref.watch(pluginReposProvider),
     ref.watch(installedPluginsProvider),
-    (repos, live) => buildStoreItems(repos, live, catalogs, unlocked, missing),
+    (repos, live) => buildStoreItems(
+      repos,
+      live,
+      catalogs,
+      unlocked,
+      missing,
+      preferred: preferred,
+    ),
   );
 });
 
@@ -73,8 +82,9 @@ List<StoreItem> buildStoreItems(
   List<PluginRow> live,
   CatalogCache catalogs,
   bool unlocked,
-  Set<String> missingIds,
-) {
+  Set<String> missingIds, {
+  String? preferred,
+}) {
   final byId = {for (final row in live) row.installId: row};
   final streaming = [
     for (final row in live)
@@ -84,6 +94,7 @@ List<StoreItem> buildStoreItems(
     unlocked: unlocked,
     liveStreamingIds: streaming,
     missingIds: missingIds,
+    preferred: preferred,
   );
   return [
     for (final repo in repos)

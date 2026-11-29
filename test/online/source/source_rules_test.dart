@@ -12,11 +12,13 @@ OnlineSourcesView _build(
   OnlineSourcePrefs prefs = const OnlineSourcePrefs(),
   bool unlocked = true,
   Set<String> missing = const {},
+  String? preferred,
 }) => buildSourceList(
   entries: [for (final i in ids) _e(i)],
   missing: missing,
   unlocked: unlocked,
   prefs: prefs,
+  preferred: preferred,
 );
 
 List<String> _order(OnlineSourcesView v) => [
@@ -30,8 +32,8 @@ void main() {
       () {
         final v = _build(
           ['a', 'b', 'c', 'd', 'e'],
+          preferred: 'd',
           prefs: OnlineSourcePrefs(
-            current: 'd',
             usedAtMs: {'b': 10, 'c': 20, 'e': 5},
             pins: const ['e'],
           ),
@@ -63,15 +65,40 @@ void main() {
     });
   });
 
+  group('last-used source holds the Free slot', () {
+    test('preferred with a folder holds the slot, the oldest is locked', () {
+      final v = _build(['a', 'b'], unlocked: false, preferred: 'b');
+      expect(v.lockedIds, {'a'});
+      expect(v.currentId, 'b');
+    });
+
+    test('lapse keeps the last picked source working', () {
+      final pro = _build(['a', 'b', 'c'], preferred: 'c');
+      expect(pro.currentId, 'c');
+      final lapsed = _build(['a', 'b', 'c'], unlocked: false, preferred: 'c');
+      expect(lapsed.currentId, 'c');
+      expect(lapsed.lockedIds, {'a', 'b'});
+    });
+
+    test('preferred without a folder or not installed: oldest holds', () {
+      expect(
+        _build(
+          ['a', 'b'],
+          unlocked: false,
+          missing: {'b'},
+          preferred: 'b',
+        ).lockedIds,
+        {'b'},
+      );
+      expect(_build(['a', 'b'], unlocked: false, preferred: 'gone').lockedIds, {
+        'b',
+      });
+    });
+  });
+
   group('current', () {
     test('stored current is used when listed and unlocked', () {
-      expect(
-        _build([
-          'a',
-          'b',
-        ], prefs: const OnlineSourcePrefs(current: 'b')).currentId,
-        'b',
-      );
+      expect(_build(['a', 'b'], preferred: 'b').currentId, 'b');
     });
 
     test(
@@ -79,7 +106,8 @@ void main() {
       () {
         final v = _build(
           ['a', 'b', 'c'],
-          prefs: OnlineSourcePrefs(current: 'gone', usedAtMs: {'b': 1, 'c': 2}),
+          preferred: 'gone',
+          prefs: OnlineSourcePrefs(usedAtMs: {'b': 1, 'c': 2}),
         );
         expect(v.currentId, 'c');
       },
@@ -93,13 +121,9 @@ void main() {
       expect(v.currentId, 'b');
     });
 
-    test('locked stored current resolves to the slot holder', () {
-      final v = _build(
-        ['a', 'b'],
-        unlocked: false,
-        prefs: const OnlineSourcePrefs(current: 'b'),
-      );
-      expect(v.currentId, 'a');
+    test('under Free the preferred source is the slot holder and current', () {
+      final v = _build(['a', 'b'], unlocked: false, preferred: 'b');
+      expect(v.currentId, 'b');
       expect(v.rows.first.isCurrent, isTrue);
     });
 

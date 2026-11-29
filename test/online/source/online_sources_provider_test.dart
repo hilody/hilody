@@ -24,6 +24,7 @@ import 'package:kanaru/src/plugins/domain/install/install_id.dart';
 import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
 import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:kanaru/src/plugins/state/streaming_slot_preference.dart';
 
 import '../../database/support/test_db.dart';
 import '../../plugins/data/services_test_support.dart' show tempDir;
@@ -205,16 +206,91 @@ void main() {
     expect((await s.view()).lockedIds, {s.id('b')});
   });
 
-  test('a late grant restores the stored current and writes nothing', () async {
+  test('a pick of a locked source under Free is refused', () async {
+    s = _Setup();
+    listen();
+    listen(onlineSourcePrefsProvider);
+    await s.install('a');
+    await s.install('b');
+    await s.store.write('plugins.streamingSlot', s.id('b'));
+    final v = await s.view();
+    expect(v.currentId, s.id('b'));
+    final picked = s.container
+        .read(onlineSourcePrefsProvider.notifier)
+        .pick(from: v.currentId, to: s.id('a'), now: DateTime(2026, 11, 29, 9));
+    await pumpEventQueue();
+    expect(picked, isFalse);
+    expect(s.container.read(onlineSourcePrefsProvider).usedAtMs, isEmpty);
+    expect(s.store.read('plugins.streamingSlot'), s.id('b'));
+    expect((await s.view()).currentId, s.id('b'));
+  });
+
+  test(
+    'under Free a pick of the holder is applied, an unlisted id is not',
+    () async {
+      s = _Setup();
+      listen();
+      listen(onlineSourcePrefsProvider);
+      await s.install('a');
+      await s.install('b');
+      await s.view();
+      final notifier = s.container.read(onlineSourcePrefsProvider.notifier);
+      final now = DateTime(2026, 11, 29, 9);
+      expect(notifier.pick(to: 'gone', now: now), isFalse);
+      expect(s.store.read('plugins.streamingSlot'), isNull);
+      expect(notifier.pick(to: s.id('a'), now: now), isTrue);
+      await pumpEventQueue();
+      expect(s.store.read('plugins.streamingSlot'), s.id('a'));
+      expect(s.container.read(onlineSourcePrefsProvider).usedAtMs.keys, {
+        s.id('a'),
+      });
+    },
+  );
+
+  test('a pick under Free is refused while the list is unknown', () async {
+    s = _Setup(loadingList: true);
+    listen(onlineSourcePrefsProvider);
+    final picked = s.container
+        .read(onlineSourcePrefsProvider.notifier)
+        .pick(to: 'a', now: DateTime(2026, 11, 29));
+    expect(picked, isFalse);
+    expect(s.store.read('plugins.streamingSlot'), isNull);
+    expect(s.container.read(onlineSourcePrefsProvider).usedAtMs, isEmpty);
+  });
+
+  test('a pick with Pro stamps the shown source and moves the slot', () async {
+    s = _Setup();
+    listen();
+    listen(onlineSourcePrefsProvider);
+    await s.install('a');
+    await s.install('b');
+    s.license.set(LicenseStatus.granted);
+    final v = await s.view();
+    final shown = v.currentId;
+    final picked = s.container
+        .read(onlineSourcePrefsProvider.notifier)
+        .pick(from: shown, to: s.id('b'), now: DateTime(2026, 11, 29, 9));
+    await pumpEventQueue();
+    expect(picked, isTrue);
+    expect(s.container.read(onlineSourcePrefsProvider).usedAtMs.keys, {
+      s.id('b'),
+      ?shown,
+    });
+    expect(s.store.read('plugins.streamingSlot'), s.id('b'));
+    expect((await s.view()).currentId, s.id('b'));
+  });
+
+  test('working out the current source never writes', () async {
     s = _Setup();
     listen();
     await s.install('a');
     await s.install('b');
-    await s.view();
-    // The user picked b while Pro was granted earlier; the store holds it.
-    await s.store.write('online.sources', {'current': s.id('b')});
+    await s.store.write('plugins.streamingSlot', s.id('b'));
+    s.activity.add(
+      PluginActivitySnapshot(missing: {s.id('b'): RestoreAction.download}),
+    );
     var v = await s.view();
-    expect(v.currentId, s.id('a'), reason: 'b is locked at first');
+    expect(v.currentId, s.id('a'), reason: 'b has no folder, a holds');
     var writes = 0;
     final sub = s.store.changes.listen((_) => writes++);
     s.license.set(LicenseStatus.granted);
@@ -224,21 +300,38 @@ void main() {
     expect(writes, 0);
   });
 
-  test('pick in the locked window stamps the derived current', () async {
+  test('a bad stored slot value reads as none: the oldest holds', () async {
     s = _Setup();
     listen();
-    listen(onlineSourcePrefsProvider);
     await s.install('a');
     await s.install('b');
-    await s.store.write('online.sources', {'current': s.id('b')});
+    await s.store.write('plugins.streamingSlot', 1);
     final v = await s.view();
-    final now = DateTime(2026, 11, 29, 9);
-    s.container
-        .read(onlineSourcePrefsProvider.notifier)
-        .pick(from: v.currentId, to: s.id('a'), now: now);
-    final prefs = s.container.read(onlineSourcePrefsProvider);
-    expect(prefs.usedAtMs.keys, {s.id('a')});
-    expect(prefs.current, s.id('a'));
+    expect(v.currentId, s.id('a'));
+    expect(v.lockedIds, {s.id('b')});
+  });
+
+  test('the locked set follows the preference like the store rule', () async {
+    s = _Setup();
+    listen();
+    await s.install('a');
+    await s.install('b');
+    await s.store.write('plugins.streamingSlot', s.id('b'));
+    s.activity.add(const PluginActivitySnapshot());
+    final v = await s.view();
+    final rows = s.container.read(installedPluginsProvider).requireValue;
+    expect(
+      v.lockedIds,
+      lockedStreamingIds(
+        unlocked: false,
+        liveStreamingIds: [
+          for (final r in rows)
+            if (r.pluginKind == PluginKind.streaming) r.installId,
+        ],
+        preferred: s.id('b'),
+      ),
+    );
+    expect(v.lockedIds, {s.id('a')});
   });
 
   test('a missing folder moves the slot holder as the store does', () async {
@@ -263,10 +356,11 @@ void main() {
     await s.install('a');
     await s.install('b');
     await s.view();
+    s.license.set(LicenseStatus.granted);
+    await s.view();
     s.container
         .read(onlineSourcePrefsProvider.notifier)
         .pick(to: s.id('b'), now: DateTime(2026, 11, 29));
-    s.license.set(LicenseStatus.granted);
     expect((await s.view()).currentId, s.id('b'));
     await s.container.read(pluginRowsProvider).remove(s.id('b'));
     expect((await s.view()).currentId, s.id('a'));
@@ -360,18 +454,52 @@ void main() {
 
   test('a settings store that throws is logged, not uncaught', () async {
     s = _Setup(store: _ThrowingStore());
+    listen();
     listen(onlineSourcePrefsProvider);
+    await s.install('a');
+    s.license.set(LicenseStatus.granted);
+    await s.view();
     final records = <LogRecord>[];
     final sub = Logger('online_sources').onRecord.listen(records.add);
     addTearDown(sub.cancel);
     await runZonedGuarded(() async {
       s.container
           .read(onlineSourcePrefsProvider.notifier)
-          .pick(to: 'a', now: DateTime(2026, 11, 29));
+          .pick(to: s.id('a'), now: DateTime(2026, 11, 29));
       await pumpEventQueue();
     }, (e, _) => fail('uncaught: $e'));
-    expect(s.container.read(onlineSourcePrefsProvider).current, 'a');
-    expect(records.where((r) => r.level == Level.WARNING), hasLength(1));
+    expect(s.container.read(streamingSlotPreferenceProvider), s.id('a'));
+    // One warning per failed write: the prefs and the slot.
+    expect(records.where((r) => r.level == Level.WARNING), hasLength(2));
+  });
+
+  test('lapse keeps the last picked source and locks the oldest', () async {
+    s = _Setup();
+    listen();
+    listen(onlineSourcePrefsProvider);
+    await s.install('a');
+    await s.install('b');
+    s.license.set(LicenseStatus.granted);
+    await s.view();
+    s.container
+        .read(onlineSourcePrefsProvider.notifier)
+        .pick(from: s.id('a'), to: s.id('b'), now: DateTime(2026, 11, 29));
+    expect(s.store.read('plugins.streamingSlot'), s.id('b'));
+    s.license.set(LicenseStatus.locked);
+    final v = await s.view();
+    expect(v.currentId, s.id('b'));
+    expect(v.lockedIds, {s.id('a')});
+  });
+
+  test('a removed preferred source lets the oldest hold the slot', () async {
+    s = _Setup();
+    listen();
+    await s.install('a');
+    await s.install('b');
+    await s.store.write('plugins.streamingSlot', s.id('b'));
+    expect((await s.view()).currentId, s.id('b'));
+    await s.container.read(pluginRowsProvider).remove(s.id('b'));
+    expect((await s.view()).currentId, s.id('a'));
   });
 
   test('a pick persists across a new container', () async {

@@ -9,6 +9,7 @@ import 'async_join.dart';
 import 'plugin_actions_provider.dart';
 import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
+import 'streaming_slot_preference.dart';
 
 /// The updates the catalogs offer for the installed repository plugins.
 class PluginUpdates {
@@ -33,6 +34,7 @@ class PluginUpdates {
 final updatesProvider = Provider<AsyncValue<PluginUpdates>>((ref) {
   final catalogs = ref.watch(pluginServicesProvider).catalogs;
   final unlocked = ref.watch(pluginStreamingUnlockedProvider);
+  final preferred = ref.watch(streamingSlotPreferenceProvider);
   final missing =
       ref.watch(pluginActivityProvider).value?.missing.keys.toSet() ??
       const <String>{};
@@ -49,6 +51,7 @@ final updatesProvider = Provider<AsyncValue<PluginUpdates>>((ref) {
             if (row.pluginKind == PluginKind.streaming) row.installId,
         ],
         missingIds: missing,
+        preferred: preferred,
       );
       final updates = findUpdates(
         live: live,

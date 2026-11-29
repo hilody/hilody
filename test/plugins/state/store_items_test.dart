@@ -197,6 +197,28 @@ void main() {
     },
   );
 
+  test('the last-used streaming plugin is not locked, the oldest is', () async {
+    h = StateHarness();
+    Map<String, Object?> entry(String slug) => {
+      'slug': slug,
+      'type': 'streaming',
+      'version': 2,
+      'hosts': ['www.youtube.com'],
+    };
+    await addRepo([entry('a'), entry('b'), entry('c')]);
+    await install('a', kind: 'streaming');
+    await install('b', kind: 'streaming');
+    await h.settings.write('plugins.streamingSlot', repoInstallId(_url, 'b'));
+
+    final s = await sections();
+
+    // The locked one is no update; the holder is. `c` is not installed and
+    // the rule locks it as before.
+    expect(slugs(s.updates), ['b']);
+    expect(slugs(s.installed), ['a']);
+    expect(s.notInstalled.single.state, StoreItemState.locked);
+  });
+
   test('a database error is the error state', () async {
     h = StateHarness(
       more: [
