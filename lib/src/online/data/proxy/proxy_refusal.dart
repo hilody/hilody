@@ -1,5 +1,6 @@
 import '../../../playback/domain/playback_notice.dart';
 import '../../../playback/domain/remote_playback.dart';
+import 'lock_gate.dart' show GateAnswer;
 
 /// Codes of a track failure notice. Fixed strings, never data.
 const codeBadAnswer = 'bad-answer';
@@ -35,12 +36,22 @@ enum ProxyRefusal {
   /// The lock gate errored or timed out.
   gateUnavailable,
 
+  /// The loopback server died: its open bodies went with it.
+  serverDown,
+
   /// The install is gone, or its generation changed.
   sourceRemoved,
 
   /// Streaming is locked (Free / Pro).
   proLocked,
 }
+
+/// Why the lock gate's [answer] refuses; null when the source is free.
+ProxyRefusal? gateRefusal(GateAnswer answer) => switch (answer) {
+  GateAnswer.free => null,
+  GateAnswer.locked => ProxyRefusal.proLocked,
+  GateAnswer.unknown => ProxyRefusal.gateUnavailable,
+};
 
 RemoteFailure trackFailure(
   String installId,
@@ -95,7 +106,7 @@ RemoteFailure failureOfRefusal(
       sourceName,
       codeTimeout,
     ),
-    ProxyRefusal.gateUnavailable => plainFailure(
+    ProxyRefusal.gateUnavailable || ProxyRefusal.serverDown => plainFailure(
       RemoteFailureKind.busy,
       installId,
       sourceName,

@@ -16,12 +16,15 @@ import 'package:kanaru/src/online/data/proxy/proxy_token.dart';
 import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
 import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../lyrics/support/fake_plugin_runner.dart';
 import '../../../playback/support/manual_open_clock.dart';
+import '../../../plugins/data/store_test_support.dart'
+    show draftOf, packageOf, testInstallId;
 import '../../tracks/tracks_test_support.dart';
 import 'fixture_upstream.dart';
 import 'proxy_net.dart';
@@ -130,19 +133,21 @@ class ProxyWorld {
     await watcher.ready;
   }
 
-  Future<PluginRow> _install(String? id) => rows.transaction(() async {
-    final row = await installStreaming(
-      rows,
-      installId: id,
-      manifest: streamingWith(hosts: ['example.com']),
-    );
-    await (db.update(
-      db.plugins,
-    )..where((t) => t.installId.equals(row.installId))).write(
-      PluginsCompanion(consentedHostsJson: Value(jsonEncode(worldHosts))),
-    );
-    return (await rows.byId(row.installId))!;
-  });
+  Future<PluginRow> _install(String? id, {PluginSource source = repoSource}) =>
+      rows.transaction(() async {
+        final row = await installStreaming(
+          rows,
+          installId: id,
+          source: source,
+          manifest: streamingWith(hosts: ['example.com']),
+        );
+        await (db.update(
+          db.plugins,
+        )..where((t) => t.installId.equals(row.installId))).write(
+          PluginsCompanion(consentedHostsJson: Value(jsonEncode(worldHosts))),
+        );
+        return (await rows.byId(row.installId))!;
+      });
 
   /// `stream.js` answers [url] with [mime].
   void scriptStream({String url = streamUrl, String mime = 'audio/mpeg'}) =>
@@ -150,6 +155,44 @@ class ProxyWorld {
         installId,
         'stream',
         RunOk(jsonEncode({'url': url, 'mimeType': mime})),
+      );
+
+  /// A second streaming install that answers the same stream; returns its
+  /// id. The database check at [close] counts it as set up, not written.
+  Future<String> installAnother() async {
+    final row = await _install(
+      testInstallId(2),
+      source: const PluginSource.repo(
+        'https://repo.example.com/plugins.json',
+        'second',
+      ),
+    );
+    _counts = await counts(db);
+    runner.answer(
+      row.installId,
+      'stream',
+      RunOk(jsonEncode({'url': streamUrl, 'mimeType': 'audio/mpeg'})),
+    );
+    await until(() => watcher.view(row.installId) != null);
+    return row.installId;
+  }
+
+  /// An update of the plugin (same install, same generation, new package).
+  /// The consent is written back in the same transaction: the fixture hosts
+  /// are not the manifest's, so an update would otherwise reset it.
+  Future<void> updatePlugin() => rows.transaction(() async {
+    final json = streamingWith(hosts: ['example.com']);
+    final package = packageOf(json, {
+      for (final f in (json['script']! as Map).values)
+        'src/$f': 'function execute(i) { return i; }',
+    });
+    await rows.switchPackage(installId, draftOf(package, 'v3-2000'));
+    await _consent(installId);
+  });
+
+  Future<void> _consent(String id) =>
+      (db.update(db.plugins)..where((t) => t.installId.equals(id))).write(
+        PluginsCompanion(consentedHostsJson: Value(jsonEncode(worldHosts))),
       );
 
   int get gen => watcher.view(installId)!.installedAt;

@@ -71,8 +71,6 @@ class Playthrough {
   int waiters = 0;
   int refs = 0;
 
-  /// Upstream requests left for the bodies (set when the open is done).
-  int requestsLeft = 0;
   bool ended = false;
 
   /// The newest call that counted: failures found while serving are recorded
@@ -114,13 +112,6 @@ class Playthrough {
     _head = null;
     _headTimer?.cancel();
     _headTimer = null;
-  }
-
-  /// Spends one upstream request of the budget; false when it is spent.
-  bool spendRequest() {
-    if (requestsLeft <= 0) return false;
-    requestsLeft--;
-    return true;
   }
 
   /// Registers a way to cut an open body; returns the unregister function.

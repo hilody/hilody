@@ -47,7 +47,7 @@ void main() {
       expect(w.playthroughs.lookup(w.key(u))!.refs, 2);
     });
 
-    test('the open sets the head, digest, total and request budget', () async {
+    test('the open sets the head, digest and total', () async {
       await start();
       final u = w.url();
       await w.open(u);
@@ -55,7 +55,6 @@ void main() {
       expect(p.total, 10000);
       expect(p.head!.length, p.headLength);
       expect(p.headMatches(mp3Stream(10000).sublist(0, p.headLength)), isTrue);
-      expect(p.requestsLeft, w.limits.requestBudget(10000));
       expect(contentTypeOf(p.format!), 'audio/mpeg');
     });
 

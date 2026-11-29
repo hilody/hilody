@@ -38,6 +38,10 @@ class FixtureUpstream {
   /// Answer every ranged request with its first byte only.
   bool tinyRanges = false;
 
+  /// Send only this many bytes of every ranged body, then end it (use with
+  /// [omitLength]: the answer still claims the whole range).
+  int? shortBodyBytes;
+
   /// Bytes per write, 0 = all at once, and the pause after each.
   int piece = 0;
   Duration pauseBetweenPieces = Duration.zero;
@@ -127,6 +131,10 @@ class FixtureUpstream {
       response.headers.set('content-range', 'bytes $start-$end/${body.length}');
     }
     var slice = Uint8List.sublistView(body, start, end + 1);
+    final shortTo = shortBodyBytes;
+    if (shortTo != null && shortTo < slice.length) {
+      slice = Uint8List.sublistView(slice, 0, shortTo);
+    }
     if (gzip) {
       response.headers.set('content-encoding', 'gzip');
       slice = Uint8List.fromList(GZipCodec().encode(slice));

@@ -132,7 +132,6 @@ Future<OpenOutcome> _sniff(
         p.format = format;
         p.total = open.total;
         p.target = open.target;
-        p.requestsLeft = limits.requestBudget(open.total);
         p.setHead(bytes);
         return const OpenDone();
       case SniffRefused():

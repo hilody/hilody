@@ -98,6 +98,7 @@ void main() {
         ),
         ProxyRefusal.timeout: (RemoteFailureKind.busy, null, 'timeout'),
         ProxyRefusal.gateUnavailable: (RemoteFailureKind.busy, null, null),
+        ProxyRefusal.serverDown: (RemoteFailureKind.busy, null, null),
         ProxyRefusal.sourceRemoved: (
           RemoteFailureKind.sourceRemoved,
           null,

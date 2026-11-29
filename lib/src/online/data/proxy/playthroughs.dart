@@ -53,9 +53,9 @@ class Playthroughs {
   var _seq = 0;
   var _closed = false;
   static void _noCut(String u, int o, RemoteFailure f) {}
-
   bool get isClosed => _closed;
   int get count => _live.length;
+  int nextSeq() => _seq++; // a new open episode number
   Playthrough? lookup(String url) => _live[url];
 
   Future<RemoteOpenOptions?> open(Uri uri, Future<void> abandoned) async {
@@ -152,10 +152,15 @@ class Playthroughs {
   }
 
   /// An install was removed or reinstalled: its playthroughs end.
-  void dropInstall(String installId) {
-    for (final p in _live.values.toList()) {
-      if (p.installId != installId) continue;
-      fail(p.url, p.seq, installId, ProxyRefusal.sourceRemoved);
+  void dropInstall(String installId) =>
+      _endWhere((p) => p.installId == installId, ProxyRefusal.sourceRemoved);
+
+  /// The server died: every playthrough ends, busy; the next open is afresh.
+  void endAll() => _endWhere((_) => true, ProxyRefusal.serverDown);
+
+  void _endWhere(bool Function(Playthrough) test, ProxyRefusal why) {
+    for (final p in _live.values.where(test).toList()) {
+      fail(p.url, p.seq, p.installId, why);
       p.end();
     }
   }
@@ -169,12 +174,6 @@ class Playthroughs {
     final view = installs.view(t.installId);
     return view != null && view.installedAt == t.gen ? view : null;
   }
-
-  ProxyRefusal? gateRefusal(GateAnswer a) => switch (a) {
-    GateAnswer.free => null,
-    GateAnswer.locked => ProxyRefusal.proLocked,
-    GateAnswer.unknown => ProxyRefusal.gateUnavailable,
-  };
 
   RemoteOpenOptions? removed(String url, OpenCall call, ProxyTarget t) =>
       fail(url, call.seq, t.installId, ProxyRefusal.sourceRemoved);

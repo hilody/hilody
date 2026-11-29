@@ -59,7 +59,7 @@ class OpenFlow {
     if (call.abandoned || r.isClosed) return null;
     final view = r.view(t);
     if (view == null) return r.removed(url, call, t);
-    final refused = r.gateRefusal(first);
+    final refused = gateRefusal(first);
     if (refused != null) return r.fail(url, call.seq, t.installId, refused);
 
     // Join or begin.
@@ -99,7 +99,7 @@ class OpenFlow {
       r.leave(p, call);
       return r.removed(url, call, t);
     }
-    final locked = r.gateRefusal(second);
+    final locked = gateRefusal(second);
     if (locked != null) {
       r.leave(p, call);
       return r.fail(url, call.seq, t.installId, locked);
