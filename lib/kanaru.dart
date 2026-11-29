@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -32,6 +33,7 @@ import 'src/lyrics/state/lyrics_reader_provider.dart';
 import 'src/lyrics/state/translation/translation_engine_providers.dart';
 import 'src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'src/online/online_extension.dart';
+import 'src/online/state/online_playback_providers.dart';
 import 'src/platform/data/app_paths_factory.dart';
 import 'src/platform/data/file_device_id.dart';
 import 'src/platform/data/json_settings_store.dart';
@@ -39,6 +41,7 @@ import 'src/platform/data/native_library.dart';
 import 'src/platform/state/device_id_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
+import 'src/playback/state/playback_data_providers.dart';
 import 'src/router/state/router_provider.dart';
 import 'src/router/ui/kanaru_app.dart';
 import 'src/screens/screens_extension.dart';
@@ -81,10 +84,22 @@ final askAiEntryOverride = askAiEntryProvider.overrideWith(
   (ref) => AskAiEntryShell(ref, () => ref.read(routerProvider)),
 );
 
+/// Plugin streams play through the online module's loopback proxy. The player
+/// reads this provider once and keeps the instance (it is app-lifetime).
+final remotePlaybackOverride = remotePlaybackProvider.overrideWith(
+  (ref) => ref.read(onlineRemotePlaybackProvider),
+);
+
 /// Starts the app: native library, paths, settings, device id, database, extensions, then the UI.
-/// [extensions] are registered after the built-in ones. A startup failure is
-/// logged and shown by a minimal error app instead of leaving a blank window.
-Future<void> runKanaru({List<KanaruExtension> extensions = const []}) async {
+/// [extensions] are registered after the built-in ones. [overrides] are extra
+/// provider overrides, added to the app's own; overriding a provider that is
+/// already overridden here is an error, so tests override inner providers such
+/// as `onlineRemotePlaybackProvider`. A startup failure is logged and shown by
+/// a minimal error app instead of leaving a blank window.
+Future<void> runKanaru({
+  List<KanaruExtension> extensions = const [],
+  List<Override> overrides = const [],
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
   setupLogging();
 
@@ -145,6 +160,8 @@ Future<void> runKanaru({List<KanaruExtension> extensions = const []}) async {
         translationAppLanguageOverride,
         chatHostOverride,
         askAiEntryOverride,
+        remotePlaybackOverride,
+        ...overrides,
       ],
       child: const KanaruApp(),
     ),

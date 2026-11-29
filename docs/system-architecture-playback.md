@@ -263,14 +263,21 @@ distinct id. `RemoteStream.toString` never prints the URI (it holds the proxy to
 installId = sources.root, account = sources.account, locator, durationMs)`. The port is `RemotePlayback`
 (`domain/remote_playback.dart`, no Flutter import); the resolver is built with `ref.read(remotePlaybackProvider)`.
 
-- **Port:** `urlFor(ref)` is a pure lookup (no run, no registration): a `RemoteStream` of the ref's own install, or
-  `Unplayable(remote | sourceRemoved | proLocked)`. `openOptionsFor(uri, abandoned:)` resolves the stream, sniffs it
+- **Port:** `urlFor(ref)` is an in-memory lookup: it never runs a script, never queries the database and never
+  registers the URL. It may wait up to 1.5 s for the first plugin rows snapshot and the proxy's first bind, both
+  started when the provider is built. The URL carries the install's generation (`installed_at`). It answers a
+  `RemoteStream` of the ref's own install, or `Unplayable(remote | sourceRemoved | proLocked)`. `openOptionsFor(uri, abandoned:)` resolves the stream, sniffs it
   and re-checks installed, unlocked and install generation at that moment; null means refused, with the failure
   recorded first; it stops its work when `abandoned` completes. `failureOf(uri)` answers from memory. `prepare(uri)`
-  warms a next stream (no caller yet). `RemoteOpenOptions(format)` carries only the demuxer format; the engine adds the
+  warms a next stream (no caller yet; the online implementation does nothing until the prefetch exists). `RemoteOpenOptions(format)` carries only the demuxer format; the engine adds the
   whitelist.
-- **Default:** `NoRemotePlayback` answers `Unplayable(remote)` for every ref, which is what `decidePlayable` returns
-  for a remote row, so nothing changes until the online module overrides `remotePlaybackProvider`. The provider is
+- **Implementation:** `online/data/playback/remote_playback_impl.dart` (`OnlineRemotePlayback`, the loopback proxy of
+  `system-architecture-online.md` § Playback proxy), overridden once in `lib/kanaru.dart` (`remotePlaybackOverride`
+  reads `onlineRemotePlaybackProvider`; `runKanaru(overrides:)` is additive, so a test overrides the inner provider,
+  never `remotePlaybackProvider`). After `on_load` pins the format, the GET starts with the head the proxy already
+  sniffed.
+- **Default:** `NoRemotePlayback` (a bare container, or a test) answers `Unplayable(remote)` for every ref, which is
+  what `decidePlayable` returns for a remote row. The provider is
   app-lifetime (a plain `Provider`, never `autoDispose`, watches nothing); every reader uses `ref.read`.
 - **Isolation:** each `urlFor` call is bounded by 2 s and has its own catch; a throw, a hang or an answer that is not
   its own install's `RemoteStream` (a local file, another install) leaves only that entry `Unplayable(remote)`. Other
