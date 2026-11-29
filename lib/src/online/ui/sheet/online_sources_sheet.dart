@@ -1,0 +1,213 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/text/text_fold.dart';
+import '../../../plugins/state/plugin_actions_provider.dart';
+import '../../domain/source/source_list.dart';
+import '../../state/source/online_sources_provider.dart';
+import '../states/online_clock.dart';
+import 'cloud_rows.dart';
+import 'sheet_actions.dart';
+import 'sheet_result.dart';
+import 'source_row.dart';
+import 'sources_sheet_empty.dart';
+import 'sources_sheet_header.dart';
+
+export 'sheet_result.dart';
+
+/// Opens the sources ("Tiện ích") side sheet and completes when it is gone.
+/// The opener refocuses its button only on [SourcesSheetResult.closed]: after
+/// [SourcesSheetResult.navigated] the user is on another page.
+Future<SourcesSheetResult> showOnlineSourcesSheet(BuildContext context) async {
+  final result = await showKSideSheet<SourcesSheetResult>(
+    context,
+    rowArrows: true,
+    builder: (_) => const _SheetFrame(),
+  );
+  return result ?? SourcesSheetResult.closed;
+}
+
+/// Its own messenger and a transparent scaffold, so a toast is drawn inside
+/// the sheet, above the scrim, not on the page below.
+///
+/// A [Scaffold] answers Esc (`DismissIntent`) itself with a disabled drawer
+/// action, which would swallow the key before the sheet's own handler; the
+/// action below it sends Esc back to the sheet's route.
+class _SheetFrame extends StatelessWidget {
+  const _SheetFrame();
+
+  @override
+  Widget build(BuildContext context) => ScaffoldMessenger(
+    child: Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Actions(
+        actions: {
+          DismissIntent: CallbackAction<DismissIntent>(
+            onInvoke: (_) {
+              Navigator.of(context).maybePop();
+              return null;
+            },
+          ),
+        },
+        child: const _SheetBody(),
+      ),
+    ),
+  );
+}
+
+enum _Chip { music, cloud }
+
+class _SheetBody extends ConsumerStatefulWidget {
+  const _SheetBody();
+
+  @override
+  ConsumerState<_SheetBody> createState() => _SheetBodyState();
+}
+
+class _SheetBodyState extends ConsumerState<_SheetBody> {
+  // Both reset on each open: the sheet is built fresh.
+  _Chip _chip = _Chip.music;
+  final _query = TextEditingController();
+  late final SheetActions _actions = SheetActions(context, ref);
+
+  /// The filter field appears from this many sources on.
+  static const _filterFrom = 6;
+
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final view = ref.watch(onlineSourcesProvider).value;
+    final rows = view?.rows ?? const <SourceRowData>[];
+    final count = _chip == _Chip.cloud
+        ? cloudRowCount
+        : (view == null ? null : rows.length);
+    final empty = view != null && rows.isEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SourcesSheetHeader(
+          count: count,
+          onStore: _actions.openStore,
+          onClose: _actions.close,
+        ),
+        if (rows.length >= _filterFrom)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.x4,
+              0,
+              KSpace.x4,
+              KSpace.x2,
+            ),
+            child: KFilterField(
+              controller: _query,
+              hint: l10n.onlineSourcesFilterHint,
+              persistent: true,
+              autofocus: false,
+              onClose: () {},
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+        _chips(l10n),
+        Expanded(
+          child: empty && _chip == _Chip.music
+              ? SourcesSheetEmpty(onAdd: _actions.openStore)
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: KSpace.x4),
+                  child: _list(l10n, view),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _chips(AppLocalizations l10n) => Semantics(
+    container: true,
+    label: l10n.onlineSourcesChips,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(KSpace.x4, 0, KSpace.x4, KSpace.x2),
+      child: Wrap(
+        spacing: KSpace.x2,
+        runSpacing: KSpace.x2,
+        children: [
+          KChip(
+            label: Text(l10n.onlineSourcesChipMusic),
+            selected: _chip == _Chip.music,
+            outlined: true,
+            onTap: () => setState(() => _chip = _Chip.music),
+          ),
+          KChip(
+            label: Text(l10n.onlineSourcesChipCloud),
+            selected: _chip == _Chip.cloud,
+            outlined: true,
+            onTap: () => setState(() => _chip = _Chip.cloud),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _list(AppLocalizations l10n, OnlineSourcesView? view) {
+    final q = _query.text.trim();
+    final folded = foldDiacritics(q);
+    if (_chip == _Chip.cloud) {
+      return CloudRows(
+        folded: folded,
+        empty: _none(l10n.onlineSourcesCloudNoMatch(q)),
+      );
+    }
+    if (view == null) return const SizedBox.shrink();
+    final now = ref.watch(onlineClockProvider)();
+    final shown = [
+      for (final r in view.rows)
+        if (folded.isEmpty || foldDiacritics(r.name).contains(folded)) r,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (shown.isEmpty) _none(l10n.onlineSourcesNoMatch(q)),
+        for (final r in shown)
+          SourceRow(
+            key: ValueKey(r.installId),
+            row: r,
+            unlocked: view.unlocked,
+            now: now,
+            onPick: () => _actions.pick(r.installId),
+            onSettings: () => _actions.openPluginPage(r.installId),
+            onPin: () => _actions.togglePin(r.installId),
+          ),
+        if (shown.isNotEmpty && !ref.watch(pluginStreamingUnlockedProvider))
+          _freeLine(l10n),
+      ],
+    );
+  }
+
+  Widget _none(String text) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: KSpace.x4,
+      vertical: KSpace.x6,
+    ),
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
+  );
+
+  Widget _freeLine(AppLocalizations l10n) => Padding(
+    padding: const EdgeInsets.fromLTRB(KSpace.x4, KSpace.x3, KSpace.x4, 0),
+    child: Text(
+      l10n.onlineSourcesFreeLine,
+      style: Theme.of(context).textTheme.bodySmall
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
+  );
+}

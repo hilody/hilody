@@ -1,0 +1,552 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/online/state/source/online_source_prefs_provider.dart';
+import 'package:kanaru/src/online/ui/sheet/online_sources_sheet.dart';
+import 'package:kanaru/src/online/ui/states/online_plugin_links.dart';
+import 'package:kanaru/src/plugins/domain/search/store_search.dart';
+import 'package:kanaru/src/online/ui/sheet/sources_sheet_header.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+
+import '../../support/icon_button_finders.dart';
+import '../../support/kanaru_ui_finders.dart';
+import 'sources_sheet_support.dart';
+
+const freeLine = 'Bản Free dùng một nguồn nhạc. Pro dùng nhiều nguồn.';
+
+const audius = TestSource('id-audius', 'Audius');
+const youtube = TestSource('id-youtube', 'YouTube');
+const soundcloud = TestSource('id-soundcloud', 'SoundCloud');
+const jamendo = TestSource('id-jamendo', 'Jamendo');
+
+/// A prefs value: [used] ms by id, [pins] in order.
+Map<String, Object?> prefs({
+  Map<String, int> used = const {},
+  List<String> pins = const [],
+}) => {
+  'online.sources': {'used': used, 'pins': pins},
+};
+
+int daysAgo(int n) =>
+    sheetNow.subtract(Duration(days: n)).millisecondsSinceEpoch;
+
+class _RefusingPrefs extends OnlineSourcePrefsNotifier {
+  @override
+  bool pick({String? from, required String to, required DateTime now}) => false;
+}
+
+void main() {
+  final brokenTitle = lookupAppLocalizations(const Locale('vi'))
+      .pluginsPageBrokenTitle;
+
+  group('states', () {
+    testWidgets('Free with one source: in use, footer, no pin, N = 1', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final env = await pumpSheet(
+        tester,
+        sources: [audius],
+        preferred: audius.id,
+      );
+      await env.open(tester);
+      expect(bySemanticsSelected('Audius'), findsOneWidget);
+      expect(find.text('Đang dùng'), findsOneWidget);
+      expect(find.text(freeLine), findsOneWidget);
+      expect(byIconButton('Ghim lên đầu'), findsNothing);
+      expect(find.textContaining('· 1'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('Pro with four sources: current, pinned, rest; pin reorders', (
+      tester,
+    ) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, youtube, soundcloud, jamendo],
+        unlocked: true,
+        preferred: audius.id,
+        store: prefs(used: {youtube.id: daysAgo(1)}, pins: [soundcloud.id]),
+      );
+      await env.open(tester);
+      const names = ['Audius', 'YouTube', 'SoundCloud', 'Jamendo'];
+      expect(rowOrder(tester, names), [
+        'Audius',
+        'SoundCloud',
+        'YouTube',
+        'Jamendo',
+      ]);
+      expect(find.text(freeLine), findsNothing);
+      expect(find.text('Dùng hôm qua'), findsOneWidget);
+      expect(byIconButton('Bỏ ghim'), findsOneWidget);
+
+      await tester.tap(byIconButton('Ghim lên đầu').at(1));
+      await tester.pumpAndSettle();
+      // YouTube was used and is now pinned too: it leads the pinned group.
+      expect(rowOrder(tester, names), [
+        'Audius',
+        'YouTube',
+        'SoundCloud',
+        'Jamendo',
+      ]);
+      expect(byIconButton('Bỏ ghim'), findsNWidgets(2));
+      expect(find.byType(SourcesSheetHeader), findsOneWidget);
+      expect(env.results, isEmpty);
+    });
+
+    testWidgets(
+      'lapsed Pro: other sources locked, tap shows a toast inside the sheet',
+      (tester) async {
+        final env = await pumpSheet(
+          tester,
+          sources: [audius, youtube, soundcloud, jamendo],
+          preferred: youtube.id,
+        );
+        await env.open(tester);
+        expect(find.text('Pro'), findsNWidgets(3));
+        expect(byIconButton('Ghim lên đầu'), findsNothing);
+        expect(find.text(freeLine), findsOneWidget);
+
+        await tester.tap(find.text('SoundCloud'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text(freeLine), findsNWidgets(2));
+        final snack = find.byType(SnackBar);
+        final host = find.ancestor(of: snack, matching: find.byType(Scaffold));
+        expect(
+          find.descendant(of: host, matching: find.byType(SourcesSheetHeader)),
+          findsWidgets,
+        );
+        expect(env.results, isEmpty);
+        expect(env.current, youtube.id);
+      },
+    );
+
+    testWidgets('the settings button of a locked row opens its plugin page', (
+      tester,
+    ) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, youtube],
+        preferred: youtube.id,
+      );
+      await env.open(tester);
+      await tester.tap(byIconButton('Cài đặt Audius'));
+      await tester.pumpAndSettle();
+      expect(env.location, '/settings/plugins/p/id-audius');
+      expect(env.results, [SourcesSheetResult.navigated]);
+    });
+
+    testWidgets('a source that needs setting up says which field', (
+      tester,
+    ) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [
+          audius,
+          const TestSource('id-zing', 'ZingMP3', missingField: 'Cookie phiên'),
+        ],
+        unlocked: true,
+        preferred: audius.id,
+      );
+      await env.open(tester);
+      expect(find.text('Cần cấu hình: Cookie phiên'), findsOneWidget);
+    });
+
+    testWidgets('a locked source shows no setup error', (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [
+          audius,
+          const TestSource('id-zing', 'ZingMP3', missingField: 'Cookie phiên'),
+        ],
+        preferred: audius.id,
+      );
+      await env.open(tester);
+      expect(find.text('Cần cấu hình: Cookie phiên'), findsNothing);
+    });
+
+    testWidgets('empty: sentence and a button that opens the store', (
+      tester,
+    ) async {
+      final env = await pumpSheet(tester, sources: const []);
+      await env.open(tester);
+      expect(find.text('Chưa có nguồn nhạc nào.'), findsOneWidget);
+      expect(find.text(freeLine), findsNothing);
+      expect(find.textContaining('· 0'), findsOneWidget);
+      await tester.tap(find.text('Thêm nguồn nhạc'));
+      await tester.pumpAndSettle();
+      expect(env.location, '/settings/plugins');
+      expect(env.results, [SourcesSheetResult.navigated]);
+    });
+
+    testWidgets('cloud chip: five dim rows, Subsonic first, Pro on three', (
+      tester,
+    ) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius],
+        preferred: audius.id,
+      );
+      await env.open(tester);
+      await tester.tap(find.text('Đám mây'));
+      await tester.pumpAndSettle();
+      expect(
+        rowOrder(tester, [
+          'Subsonic / Navidrome',
+          'WebDAV',
+          'Google Drive',
+          'Dropbox',
+          'OneDrive',
+        ]),
+        [
+          'Subsonic / Navidrome',
+          'WebDAV',
+          'Google Drive',
+          'Dropbox',
+          'OneDrive',
+        ],
+      );
+      expect(find.text('Pro'), findsNWidgets(3));
+      expect(find.text('Máy chủ nhạc của bạn · Sắp có'), findsOneWidget);
+      expect(find.textContaining('· 5'), findsOneWidget);
+      expect(find.text(freeLine), findsNothing);
+      await tester.tap(find.text('Dropbox'));
+      await tester.pumpAndSettle();
+      expect(env.results, isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+
+      await env.setUnlocked(tester, true);
+      expect(find.text('Pro'), findsNothing);
+    });
+  });
+
+  testWidgets('chips: the unselected one is outlined, the chosen one tinted', (
+    tester,
+  ) async {
+    final env = await pumpSheet(
+      tester,
+      sources: [audius],
+      preferred: audius.id,
+    );
+    await env.open(tester);
+    final chips = tester.widgetList<KChip>(find.byType(KChip)).toList();
+    expect(chips.map((c) => c.selected), [true, false]);
+    expect(chips.every((c) => c.outlined), isTrue);
+  });
+
+  group('filter', () {
+    final many = [
+      audius,
+      youtube,
+      soundcloud,
+      jamendo,
+      const TestSource('id-nhac', 'Nhạc Của Tui'),
+      const TestSource('id-radio', 'Radio Browser'),
+    ];
+
+    testWidgets(
+      'shown from six sources, folds diacritics, says when nothing matches',
+      (tester) async {
+        final env = await pumpSheet(
+          tester,
+          sources: many,
+          unlocked: true,
+          preferred: audius.id,
+        );
+        await env.open(tester);
+        expect(find.byType(KFilterField), findsOneWidget);
+        await tester.enterText(find.byType(TextField), 'nhac');
+        await tester.pumpAndSettle();
+        expect(find.text('Nhạc Của Tui'), findsOneWidget);
+        expect(find.text('Audius'), findsNothing);
+        await tester.enterText(find.byType(TextField), 'zzz');
+        await tester.pumpAndSettle();
+        expect(find.text('Không có nguồn nào khớp “zzz”.'), findsOneWidget);
+        expect(find.text(freeLine), findsNothing);
+        await tester.tap(find.text('Đám mây'));
+        await tester.pumpAndSettle();
+        expect(find.text('Không có mục nào khớp “zzz”.'), findsOneWidget);
+      },
+    );
+
+    testWidgets('absent under six sources', (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: many.take(5).toList(),
+        unlocked: true,
+        preferred: audius.id,
+      );
+      await env.open(tester);
+      expect(find.byType(KFilterField), findsNothing);
+    });
+  });
+
+  group('taps', () {
+    testWidgets('an unlocked row becomes current and closes the sheet', (
+      tester,
+    ) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, youtube],
+        unlocked: true,
+        preferred: audius.id,
+      );
+      await env.open(tester);
+      await tester.tap(find.text('YouTube'));
+      await tester.pumpAndSettle();
+      expect(env.current, youtube.id);
+      expect(env.results, [SourcesSheetResult.closed]);
+      expect(find.byType(SourcesSheetHeader), findsNothing);
+      expect((prefsOf(env)! as Map)['used'], {
+        audius.id: sheetNow.millisecondsSinceEpoch,
+        youtube.id: sheetNow.millisecondsSinceEpoch,
+      });
+    });
+
+    testWidgets('a double tap picks once and pops once', (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, youtube],
+        unlocked: true,
+        preferred: audius.id,
+      );
+      await env.open(tester);
+      await tester.tap(find.text('YouTube'));
+      await tester.tap(find.text('YouTube'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(env.results, [SourcesSheetResult.closed]);
+      expect(find.text('open sheet'), findsOneWidget);
+    });
+
+    testWidgets('the current row only closes', (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, youtube],
+        unlocked: true,
+        preferred: audius.id,
+      );
+      await env.open(tester);
+      await tester.tap(find.text('Audius'));
+      await tester.pumpAndSettle();
+      expect(env.results, [SourcesSheetResult.closed]);
+      expect(env.current, audius.id);
+      expect((prefsOf(env)! as Map)['used'], isEmpty);
+    });
+
+    testWidgets('a refused pick keeps the sheet open and the source', (
+      tester,
+    ) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, youtube],
+        unlocked: true,
+        preferred: audius.id,
+        overrides: [onlineSourcePrefsProvider.overrideWith(_RefusingPrefs.new)],
+      );
+      await env.open(tester);
+      await tester.tap(find.text('YouTube'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(env.results, isEmpty);
+      expect(env.current, audius.id);
+      expect(find.byType(SourcesSheetHeader), findsOneWidget);
+    });
+
+    testWidgets(
+      'the plugin store button closes the sheet and opens the store',
+      (tester) async {
+        final env = await pumpSheet(
+          tester,
+          sources: [audius],
+          preferred: audius.id,
+        );
+        await env.open(tester);
+        await tester.tap(byIconButton('Mở kho plugin'));
+        await tester.pumpAndSettle();
+        expect(env.location, '/settings/plugins');
+        expect(env.results, [SourcesSheetResult.navigated]);
+      },
+    );
+
+    testWidgets('the close button closes', (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius],
+        preferred: audius.id,
+      );
+      await env.open(tester);
+      await tester.tap(byIconButton('Đóng'));
+      await tester.pumpAndSettle();
+      expect(env.results, [SourcesSheetResult.closed]);
+    });
+
+    testWidgets(
+      'a broken package is listed with an error line and can be picked',
+      (tester) async {
+        final env = await pumpSheet(
+          tester,
+          sources: [
+            audius,
+            const TestSource('id-bad', 'Old Plugin', broken: true),
+          ],
+          unlocked: true,
+          preferred: audius.id,
+        );
+        await env.open(tester);
+        expect(find.text(brokenTitle), findsOneWidget);
+        await tester.tap(find.text('Old Plugin'));
+        await tester.pumpAndSettle();
+        expect(env.current, 'id-bad');
+      },
+    );
+  });
+
+  group('live changes', () {
+    testWidgets('a removed install disappears and N follows', (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, youtube, soundcloud],
+        unlocked: true,
+        preferred: audius.id,
+      );
+      await env.open(tester);
+      expect(find.textContaining('· 3'), findsOneWidget);
+      await env.setSources(tester, [audius, soundcloud]);
+      expect(find.text('YouTube'), findsNothing);
+      expect(find.textContaining('· 2'), findsOneWidget);
+    });
+
+    testWidgets('a license change locks and unlocks rows', (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius, youtube],
+        unlocked: true,
+        preferred: audius.id,
+      );
+      await env.open(tester);
+      expect(find.text('Pro'), findsNothing);
+      expect(byIconButton('Ghim lên đầu'), findsNWidgets(2));
+      await env.setUnlocked(tester, false);
+      expect(find.text('Pro'), findsOneWidget);
+      expect(byIconButton('Ghim lên đầu'), findsNothing);
+      expect(find.text(freeLine), findsOneWidget);
+      await env.setUnlocked(tester, true);
+      expect(find.text('Pro'), findsNothing);
+    });
+  });
+
+  group('layout', () {
+    final fifty = [
+      for (var i = 0; i < 50; i++) TestSource('id-$i', 'Source $i'),
+    ];
+
+    testWidgets('fifty rows scroll to the last one', (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: fifty,
+        unlocked: true,
+        preferred: 'id-0',
+      );
+      await env.open(tester);
+      await tester.scrollUntilVisible(
+        find.text('Source 49'),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('Source 49'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final dark in [false, true]) {
+      testWidgets(
+        'a long name at 200 % text does not overflow (${dark ? 'dark' : 'light'}, reduced motion)',
+        (tester) async {
+          final env = await pumpSheet(
+            tester,
+            sources: [
+              audius,
+              const TestSource(
+                'id-long',
+                'Nhạc Của Tui — Tuyển tập nhạc trẻ Việt Nam hay nhất mọi thời đại',
+                missingField: 'Cookie phiên đăng nhập của tài khoản',
+              ),
+            ],
+            unlocked: true,
+            preferred: audius.id,
+            textScale: 2,
+            brightness: dark ? Brightness.dark : Brightness.light,
+            disableAnimations: true,
+          );
+          await env.open(tester);
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.text('Đám mây'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.text('Subsonic / Navidrome'), findsOneWidget);
+          expect(find.text('OneDrive'), findsOneWidget);
+        },
+      );
+    }
+  });
+
+  testWidgets('the store location is one the store reads as streaming', (
+    tester,
+  ) async {
+    final kind = Uri.parse(onlineStreamingStoreLocation)
+        .queryParameters['kind'];
+    expect(storeSearchForKind(kind), '#streaming ');
+    expect(Uri.parse(onlineStreamingStoreLocation).path, '/settings/plugins');
+  });
+
+  testWidgets('a list that is not loaded shows no count and no rows', (
+    tester,
+  ) async {
+    final env = await pumpSheet(
+      tester,
+      sources: [audius],
+      preferred: audius.id,
+      loading: true,
+    );
+    await env.open(tester);
+    expect(find.byType(SourcesSheetHeader), findsOneWidget);
+    expect(find.textContaining('·'), findsNothing);
+    expect(find.text('Audius'), findsNothing);
+    expect(find.text(freeLine), findsNothing);
+  });
+
+  testWidgets('Esc inside the filter field closes the sheet', (tester) async {
+    final env = await pumpSheet(
+      tester,
+      sources: [for (var i = 0; i < 6; i++) TestSource('id-$i', 'Source $i')],
+      unlocked: true,
+      preferred: 'id-0',
+    );
+    await env.open(tester);
+    await tester.enterText(find.byType(TextField), 'so');
+    await tester.pump();
+    // First Esc clears the typed text; the sheet stays.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(env.results, isEmpty);
+    expect(find.text('so'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(env.results, [SourcesSheetResult.closed]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Esc closes the sheet', (tester) async {
+    final env = await pumpSheet(
+      tester,
+      sources: [audius],
+      preferred: audius.id,
+    );
+    await env.open(tester);
+    await key(tester, LogicalKeyboardKey.escape);
+    expect(env.results, [SourcesSheetResult.closed]);
+  });
+}

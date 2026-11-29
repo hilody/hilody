@@ -7968,5 +7968,84 @@
       }
     }
   },
-  "onlineRetryReady": "Có thể thử lại"
+  "onlineRetryReady": "Có thể thử lại",
+  "onlineSourcesTitle": "Tiện ích",
+  "onlineSourcesCount": "· {count}",
+  "@onlineSourcesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineSourcesStore": "Mở kho plugin",
+  "onlineSourcesClose": "Đóng",
+  "onlineSourcesFilterHint": "Tìm tiện ích",
+  "onlineSourcesChips": "Loại tiện ích",
+  "onlineSourcesChipMusic": "Nguồn nhạc",
+  "onlineSourcesChipCloud": "Đám mây",
+  "onlineSourcesInUse": "Đang dùng",
+  "onlineSourcesUsedToday": "Dùng hôm nay",
+  "onlineSourcesUsedYesterday": "Dùng hôm qua",
+  "onlineSourcesUsedDaysAgo": "{n, plural, other{Dùng {n} ngày trước}}",
+  "@onlineSourcesUsedDaysAgo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineSourcesCapHome": "Trang chủ",
+  "onlineSourcesCapGenre": "Thể loại",
+  "onlineSourcesCapSearch": "Tìm",
+  "onlineSourcesCapLink": "Link",
+  "onlineSourcesCapSearchLink": "Chỉ tìm và mở link",
+  "onlineSourcesCapSearchOnly": "Chỉ tìm",
+  "onlineSourcesSettings": "Cài đặt {name}",
+  "@onlineSourcesSettings": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesPin": "Ghim lên đầu",
+  "onlineSourcesUnpin": "Bỏ ghim",
+  "onlineSourcesLockedHint": "Cần Kanaru Pro",
+  "onlineSourcesFreeLine": "Bản Free dùng một nguồn nhạc. Pro dùng nhiều nguồn.",
+  "onlineSourcesEmpty": "Chưa có nguồn nhạc nào.",
+  "onlineSourcesNoMatch": "Không có nguồn nào khớp “{query}”.",
+  "@onlineSourcesNoMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesCloudNoMatch": "Không có mục nào khớp “{query}”.",
+  "@onlineSourcesCloudNoMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesSoon": "{desc} · Sắp có",
+  "@onlineSourcesSoon": {
+    "placeholders": {
+      "desc": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSourcesCloudSubsonic": "Subsonic / Navidrome",
+  "onlineSourcesCloudSubsonicDesc": "Máy chủ nhạc của bạn",
+  "onlineSourcesCloudWebdav": "WebDAV",
+  "onlineSourcesCloudWebdavDesc": "Nextcloud, Synology, rclone…",
+  "onlineSourcesCloudDrive": "Google Drive",
+  "onlineSourcesCloudDriveDesc": "Đăng nhập Google",
+  "onlineSourcesCloudDropbox": "Dropbox",
+  "onlineSourcesCloudDropboxDesc": "Đăng nhập Dropbox",
+  "onlineSourcesCloudOnedrive": "OneDrive",
+  "onlineSourcesCloudOnedriveDesc": "Đăng nhập Microsoft"
 }

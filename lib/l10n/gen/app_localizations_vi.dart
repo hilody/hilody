@@ -9355,4 +9355,133 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineRetryReady => 'Có thể thử lại';
+
+  @override
+  String get onlineSourcesTitle => 'Tiện ích';
+
+  @override
+  String onlineSourcesCount(int count) {
+    return '· $count';
+  }
+
+  @override
+  String get onlineSourcesStore => 'Mở kho plugin';
+
+  @override
+  String get onlineSourcesClose => 'Đóng';
+
+  @override
+  String get onlineSourcesFilterHint => 'Tìm tiện ích';
+
+  @override
+  String get onlineSourcesChips => 'Loại tiện ích';
+
+  @override
+  String get onlineSourcesChipMusic => 'Nguồn nhạc';
+
+  @override
+  String get onlineSourcesChipCloud => 'Đám mây';
+
+  @override
+  String get onlineSourcesInUse => 'Đang dùng';
+
+  @override
+  String get onlineSourcesUsedToday => 'Dùng hôm nay';
+
+  @override
+  String get onlineSourcesUsedYesterday => 'Dùng hôm qua';
+
+  @override
+  String onlineSourcesUsedDaysAgo(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'Dùng $n ngày trước',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onlineSourcesCapHome => 'Trang chủ';
+
+  @override
+  String get onlineSourcesCapGenre => 'Thể loại';
+
+  @override
+  String get onlineSourcesCapSearch => 'Tìm';
+
+  @override
+  String get onlineSourcesCapLink => 'Link';
+
+  @override
+  String get onlineSourcesCapSearchLink => 'Chỉ tìm và mở link';
+
+  @override
+  String get onlineSourcesCapSearchOnly => 'Chỉ tìm';
+
+  @override
+  String onlineSourcesSettings(String name) {
+    return 'Cài đặt $name';
+  }
+
+  @override
+  String get onlineSourcesPin => 'Ghim lên đầu';
+
+  @override
+  String get onlineSourcesUnpin => 'Bỏ ghim';
+
+  @override
+  String get onlineSourcesLockedHint => 'Cần Kanaru Pro';
+
+  @override
+  String get onlineSourcesFreeLine =>
+      'Bản Free dùng một nguồn nhạc. Pro dùng nhiều nguồn.';
+
+  @override
+  String get onlineSourcesEmpty => 'Chưa có nguồn nhạc nào.';
+
+  @override
+  String onlineSourcesNoMatch(String query) {
+    return 'Không có nguồn nào khớp “$query”.';
+  }
+
+  @override
+  String onlineSourcesCloudNoMatch(String query) {
+    return 'Không có mục nào khớp “$query”.';
+  }
+
+  @override
+  String onlineSourcesSoon(String desc) {
+    return '$desc · Sắp có';
+  }
+
+  @override
+  String get onlineSourcesCloudSubsonic => 'Subsonic / Navidrome';
+
+  @override
+  String get onlineSourcesCloudSubsonicDesc => 'Máy chủ nhạc của bạn';
+
+  @override
+  String get onlineSourcesCloudWebdav => 'WebDAV';
+
+  @override
+  String get onlineSourcesCloudWebdavDesc => 'Nextcloud, Synology, rclone…';
+
+  @override
+  String get onlineSourcesCloudDrive => 'Google Drive';
+
+  @override
+  String get onlineSourcesCloudDriveDesc => 'Đăng nhập Google';
+
+  @override
+  String get onlineSourcesCloudDropbox => 'Dropbox';
+
+  @override
+  String get onlineSourcesCloudDropboxDesc => 'Đăng nhập Dropbox';
+
+  @override
+  String get onlineSourcesCloudOnedrive => 'OneDrive';
+
+  @override
+  String get onlineSourcesCloudOnedriveDesc => 'Đăng nhập Microsoft';
 }

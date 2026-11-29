@@ -14810,6 +14810,228 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You can retry now'**
   String get onlineRetryReady;
+
+  /// No description provided for @onlineSourcesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Extensions'**
+  String get onlineSourcesTitle;
+
+  /// No description provided for @onlineSourcesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'· {count}'**
+  String onlineSourcesCount(int count);
+
+  /// No description provided for @onlineSourcesStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Open plugin store'**
+  String get onlineSourcesStore;
+
+  /// No description provided for @onlineSourcesClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get onlineSourcesClose;
+
+  /// No description provided for @onlineSourcesFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search extensions'**
+  String get onlineSourcesFilterHint;
+
+  /// No description provided for @onlineSourcesChips.
+  ///
+  /// In en, this message translates to:
+  /// **'Extension type'**
+  String get onlineSourcesChips;
+
+  /// No description provided for @onlineSourcesChipMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Music sources'**
+  String get onlineSourcesChipMusic;
+
+  /// No description provided for @onlineSourcesChipCloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Cloud'**
+  String get onlineSourcesChipCloud;
+
+  /// No description provided for @onlineSourcesInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'In use'**
+  String get onlineSourcesInUse;
+
+  /// No description provided for @onlineSourcesUsedToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Used today'**
+  String get onlineSourcesUsedToday;
+
+  /// No description provided for @onlineSourcesUsedYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Used yesterday'**
+  String get onlineSourcesUsedYesterday;
+
+  /// No description provided for @onlineSourcesUsedDaysAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, other{Used {n} days ago}}'**
+  String onlineSourcesUsedDaysAgo(int n);
+
+  /// No description provided for @onlineSourcesCapHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get onlineSourcesCapHome;
+
+  /// No description provided for @onlineSourcesCapGenre.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres'**
+  String get onlineSourcesCapGenre;
+
+  /// No description provided for @onlineSourcesCapSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get onlineSourcesCapSearch;
+
+  /// No description provided for @onlineSourcesCapLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get onlineSourcesCapLink;
+
+  /// No description provided for @onlineSourcesCapSearchLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Search and open links only'**
+  String get onlineSourcesCapSearchLink;
+
+  /// No description provided for @onlineSourcesCapSearchOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Search only'**
+  String get onlineSourcesCapSearchOnly;
+
+  /// No description provided for @onlineSourcesSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} settings'**
+  String onlineSourcesSettings(String name);
+
+  /// No description provided for @onlineSourcesPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to top'**
+  String get onlineSourcesPin;
+
+  /// No description provided for @onlineSourcesUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get onlineSourcesUnpin;
+
+  /// No description provided for @onlineSourcesLockedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Kanaru Pro'**
+  String get onlineSourcesLockedHint;
+
+  /// No description provided for @onlineSourcesFreeLine.
+  ///
+  /// In en, this message translates to:
+  /// **'The Free version uses one music source. Pro uses several.'**
+  String get onlineSourcesFreeLine;
+
+  /// No description provided for @onlineSourcesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No music sources yet.'**
+  String get onlineSourcesEmpty;
+
+  /// No description provided for @onlineSourcesNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No source matches “{query}”.'**
+  String onlineSourcesNoMatch(String query);
+
+  /// No description provided for @onlineSourcesCloudNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing matches “{query}”.'**
+  String onlineSourcesCloudNoMatch(String query);
+
+  /// No description provided for @onlineSourcesSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'{desc} · Coming soon'**
+  String onlineSourcesSoon(String desc);
+
+  /// No description provided for @onlineSourcesCloudSubsonic.
+  ///
+  /// In en, this message translates to:
+  /// **'Subsonic / Navidrome'**
+  String get onlineSourcesCloudSubsonic;
+
+  /// No description provided for @onlineSourcesCloudSubsonicDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own music server'**
+  String get onlineSourcesCloudSubsonicDesc;
+
+  /// No description provided for @onlineSourcesCloudWebdav.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV'**
+  String get onlineSourcesCloudWebdav;
+
+  /// No description provided for @onlineSourcesCloudWebdavDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Nextcloud, Synology, rclone…'**
+  String get onlineSourcesCloudWebdavDesc;
+
+  /// No description provided for @onlineSourcesCloudDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'Google Drive'**
+  String get onlineSourcesCloudDrive;
+
+  /// No description provided for @onlineSourcesCloudDriveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Google'**
+  String get onlineSourcesCloudDriveDesc;
+
+  /// No description provided for @onlineSourcesCloudDropbox.
+  ///
+  /// In en, this message translates to:
+  /// **'Dropbox'**
+  String get onlineSourcesCloudDropbox;
+
+  /// No description provided for @onlineSourcesCloudDropboxDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Dropbox'**
+  String get onlineSourcesCloudDropboxDesc;
+
+  /// No description provided for @onlineSourcesCloudOnedrive.
+  ///
+  /// In en, this message translates to:
+  /// **'OneDrive'**
+  String get onlineSourcesCloudOnedrive;
+
+  /// No description provided for @onlineSourcesCloudOnedriveDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with Microsoft'**
+  String get onlineSourcesCloudOnedriveDesc;
 }
 
 class _AppLocalizationsDelegate

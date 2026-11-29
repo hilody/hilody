@@ -1,0 +1,76 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../state/source/online_source_prefs_provider.dart';
+import '../../state/source/online_sources_provider.dart';
+import '../states/online_clock.dart';
+import '../states/online_plugin_links.dart';
+import 'sheet_result.dart';
+
+/// What a tap in the sources sheet does. [context] is below the sheet's own
+/// `ScaffoldMessenger`, so a toast shows inside the sheet, above the scrim.
+class SheetActions {
+  SheetActions(this.context, this.ref);
+
+  final BuildContext context;
+  final WidgetRef ref;
+
+  /// Set by the first action that leaves the sheet: a second tap while the
+  /// close animation runs does nothing.
+  bool _closing = false;
+
+  /// A tap on a source row: the current one just closes, a locked or refused
+  /// one explains the Free limit and the sheet stays, any other becomes the
+  /// current source.
+  void pick(String id) {
+    if (_closing) return;
+    final view = ref.read(onlineSourcesProvider).value;
+    final row = view?.rows.where((r) => r.installId == id).firstOrNull;
+    if (view == null || row == null) return;
+    if (row.isCurrent) return _close(SourcesSheetResult.closed);
+    if (row.locked) return _freeLine();
+    final applied = ref
+        .read(onlineSourcePrefsProvider.notifier)
+        .pick(
+          from: view.currentId,
+          to: id,
+          now: ref.read(onlineClockProvider)(),
+        );
+    if (!applied) return _freeLine();
+    _close(SourcesSheetResult.closed);
+  }
+
+  void togglePin(String id) {
+    if (_closing) return;
+    ref.read(onlineSourcePrefsProvider.notifier).togglePin(id);
+  }
+
+  void openPluginPage(String id) => _navigate(onlinePluginPageLocation(id));
+
+  void openStore() => _navigate(onlineStreamingStoreLocation);
+
+  void close() {
+    if (!_closing) _close(SourcesSheetResult.closed);
+  }
+
+  void _freeLine() => showAppSnackBar(
+    context,
+    AppLocalizations.of(context).onlineSourcesFreeLine,
+  );
+
+  void _close(SourcesSheetResult result) {
+    _closing = true;
+    Navigator.of(context).pop(result);
+  }
+
+  /// The router is taken before the pop: the sheet's context is gone after it.
+  void _navigate(String location) {
+    if (_closing) return;
+    final router = GoRouter.of(context);
+    _close(SourcesSheetResult.navigated);
+    router.push<void>(location);
+  }
+}
