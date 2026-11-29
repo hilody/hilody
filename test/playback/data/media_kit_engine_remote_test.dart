@@ -452,6 +452,37 @@ void main() {
     expect(port.calls, hasLength(1), reason: 'the resolve is adopted');
   });
 
+  for (final replacement in <String, EngineMedia?>{
+    'cleared': null,
+    'replaced by a local': _local(9, 'z.flac', handoff: 9),
+  }.entries) {
+    test(
+      'a kept pending next that is ${replacement.key} is never appended',
+      () async {
+        await engine.load(
+          _local(1, 'a.flac'),
+          next: _remote(2, _b, handoff: 2),
+          play: true,
+        );
+        await _settle();
+        // The remote current keeps the pending next (same URL handed again).
+        await engine.load(
+          _remote(3, _a),
+          next: _remote(2, _b, handoff: 3),
+          play: true,
+        );
+        await passGrace();
+        await engine.setNext(replacement.value);
+        await _settle();
+        expect(port.abandoned[Uri.parse(_b)], isTrue);
+        port.answer(_a);
+        port.answer(_b);
+        await _settle();
+        expect(mpv.loads.where((c) => c[1] == _b && c[2] == 'append'), isEmpty);
+      },
+    );
+  }
+
   test('a local load keeps the pending next that is handed again', () async {
     await engine.load(
       _local(1, 'a.flac'),

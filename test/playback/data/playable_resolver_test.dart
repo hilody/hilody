@@ -288,6 +288,23 @@ void main() {
           sourceName: 'Zing',
         ),
         const Unplayable(UnplayableReason.missing),
+        for (final url in [
+          'file:///etc/passwd',
+          'http://example.com:80/x',
+          'https://example.com/x',
+          'https://127.0.0.1:1/x',
+          'http://localhost:1/x',
+          'http://[::1]:1/x',
+          'http://127.0.0.1/x',
+          'http://u:p@127.0.0.1:1/x',
+          'http://127.0.0.1:1',
+        ])
+          RemoteStream(
+            Uri.parse(url),
+            null,
+            installId: 'inst-1',
+            sourceName: 'Zing',
+          ),
       ];
       for (final answer in bad) {
         final r = LocalPlayableResolver(db, remote: _Fixed(answer));

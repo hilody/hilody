@@ -353,10 +353,11 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
 
   @override
   Future<void> setNext(EngineMedia? next) {
-    if (_open.onSetNext(next)) return Future.value(); // handed after the open
     // A replaced or cleared next is given up at the call, not when the chain
-    // gets to it (the same URL keeps its resolve).
+    // gets to it (the same URL keeps its resolve). This also covers a next
+    // kept by a waiting current open, which would otherwise be appended later.
     _open.abandonNextExcept(next != null && next.remote ? _urlOf(next) : null);
+    if (_open.onSetNext(next)) return Future.value(); // handed after the open
     return _run(() => _setNext(next));
   }
 
@@ -372,6 +373,8 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       unawaited(_handNext(pending, next));
       return;
     }
+    // No remote next any more: a still-pending one must not be appended.
+    _open.abandonNextExcept(null);
     await _applyNext(next, s);
     _keepOnlyCurrentSlot();
   }

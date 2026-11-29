@@ -665,6 +665,19 @@ void main() {
     });
   });
 
+  test(
+    'a remote failure queued during dispose is not a track failure',
+    () async {
+      final port = _Port()..fallback = _failure(RemoteFailureKind.busy);
+      final h = await _make(port, remote: 2);
+      await h.play();
+      await _settle(h);
+      h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+      await h.c.dispose();
+      expect(h.notices.whereType<TrackFailed>(), isEmpty);
+    },
+  );
+
   test('retry after dispose does nothing and throws nothing', () async {
     final port = _Port()..fallback = _failure(RemoteFailureKind.busy);
     final h = await _make(port, remote: 2);

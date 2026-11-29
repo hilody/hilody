@@ -967,9 +967,6 @@ class PlayerController implements PlaybackCommands {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
-    _remoteUri.clear();
-    _blocks.clear();
-    _offline = null;
     // The recorder outlives the controller: end the open listen first, so a
     // rebuilt controller's observation is never ended by this one.
     _listens.observe(null);

@@ -114,13 +114,24 @@ class LocalPlayableResolver implements PlayableResolver {
   /// The port may only hand out a stream of this ref's own install, or say why
   /// it cannot; anything else (a local file, another install) fails closed.
   static bool _acceptable(Playable got, RemoteTrackRef ref) => switch (got) {
-    RemoteStream(:final installId) => installId == ref.installId,
+    RemoteStream(:final installId, :final uri) =>
+      installId == ref.installId && _isLoopbackStream(uri),
     Unplayable(:final reason) =>
       reason == UnplayableReason.remote ||
           reason == UnplayableReason.sourceRemoved ||
           reason == UnplayableReason.proLocked,
     LocalFile() => false,
   };
+
+  /// The only URL shape the seam plays: the local proxy, `http://127.0.0.1:<port>/…`.
+  /// Anything else (a `file:` URI, another host) would play unpinned or reach
+  /// the network around the plugin's host allowlist.
+  static bool _isLoopbackStream(Uri uri) =>
+      uri.scheme == 'http' &&
+      uri.host == '127.0.0.1' &&
+      uri.hasPort &&
+      uri.userInfo.isEmpty &&
+      uri.path.length > 1;
 
   /// One isolated call: a throw or a hang leaves only this entry unplayable.
   Future<Playable> _urlFor(RemoteTrackRef ref) async {
