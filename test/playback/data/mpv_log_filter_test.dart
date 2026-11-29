@@ -72,4 +72,36 @@ void main() {
     );
     expect(scrubPaths('a / b and 3/4'), 'a / b and 3/4');
   });
+
+  test('a loopback proxy URL loses its whole path and query', () {
+    for (final url in [
+      'http://127.0.0.1:4000/s3cr3t/a.mp3',
+      'http://127.0.0.1:4000/s3cr3t',
+      'http://127.0.0.1:4000/s?t=s3cr3t',
+      'http://127.0.0.1:4000/?k=s3cr3t',
+    ]) {
+      expect(
+        redactProxyToken('open $url failed'),
+        'open http://127.0.0.1:4000/<redacted> failed',
+        reason: url,
+      );
+      expect(scrubPaths('GET $url'), isNot(contains('s3cr3t')), reason: url);
+    }
+    expect(
+      redactProxyToken('http://localhost:1/tok/x and http://[::1]:2/tok2/y'),
+      'http://localhost:1/<redacted> and http://[::1]:2/<redacted>',
+    );
+    expect(
+      redactProxyToken('https://example.com/abc/x.mp3'),
+      'https://example.com/abc/x.mp3',
+    );
+    final out = feed(
+      MpvLogFilter(),
+      'error',
+      'file',
+      'http://127.0.0.1:4000/s3cr3t',
+      0,
+    );
+    expect(out.join(), isNot(contains('s3cr3t')));
+  });
 }

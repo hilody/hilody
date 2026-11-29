@@ -33,6 +33,36 @@ void main() {
     expect(noticeText(en, const FocusDenied()), contains('another app'));
   });
 
+  test('skips for a removed plugin or a locked source have their words', () {
+    final en = AppLocalizationsEn();
+    final vi = AppLocalizationsVi();
+    const removed = TrackSkipped(
+      'Shape of You',
+      UnplayableReason.sourceRemoved,
+      1,
+    );
+    const removedMany = TrackSkipped(
+      'Shape of You',
+      UnplayableReason.sourceRemoved,
+      3,
+    );
+    const locked = TrackSkipped('Shape of You', UnplayableReason.proLocked, 1);
+    const lockedMany = TrackSkipped(
+      'Shape of You',
+      UnplayableReason.proLocked,
+      3,
+    );
+    expect(noticeText(vi, removed), 'Bỏ qua “Shape of You”: plugin đã gỡ');
+    expect(noticeText(vi, removedMany), contains('và 2 bài nữa: plugin đã gỡ'));
+    expect(noticeText(vi, locked), 'Bỏ qua “Shape of You”: cần Kanaru Pro');
+    expect(
+      noticeText(vi, lockedMany),
+      contains('và 2 bài nữa: cần Kanaru Pro'),
+    );
+    expect(noticeText(en, removed), contains('plugin was removed'));
+    expect(noticeText(en, lockedMany), contains('2 more'));
+  });
+
   testWidgets('a notice becomes a snack bar while a track is current', (
     tester,
   ) async {

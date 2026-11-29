@@ -2,18 +2,21 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-/// Monotonic time source; a test passes its own to move time in big jumps.
+/// Clock of the countdown; a test passes its own to move time in big jumps.
 typedef MonotonicNow = Duration Function();
 
-final Stopwatch _monotonic = Stopwatch()..start();
+/// Wall-clock time: keeps running while the device sleeps (a Stopwatch does
+/// not on Android).
+Duration systemWallNow() =>
+    Duration(microseconds: DateTime.now().microsecondsSinceEpoch);
 
-/// Time since the first use of the countdown clock; never goes back.
-Duration systemMonotonicNow() => _monotonic.elapsed;
+/// The clock the countdown uses unless a caller passes its own.
+const MonotonicNow defaultCountdownClock = systemWallNow;
 
 /// Floating snack bar with a sentence that changes every second and an action
 /// that is disabled while [remaining] is above zero. Used by the rate-limit
 /// pause notice: the bar stays until the count ends plus [lingerAfterEnd]
-/// instead of the usual 4 s. The count follows a deadline on a monotonic
+/// instead of the usual 4 s. The count follows a deadline on the wall
 /// clock, so a delayed timer never leaves the text or the button behind real
 /// time. It replaces the snack bar on screen and never shows a close button or
 /// an icon, like the other notices.
@@ -24,7 +27,7 @@ void showCountdownSnackBar(
   required String actionLabel,
   required VoidCallback onAction,
   Duration lingerAfterEnd = const Duration(seconds: 4),
-  MonotonicNow now = systemMonotonicNow,
+  MonotonicNow now = defaultCountdownClock,
 }) {
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
@@ -87,7 +90,9 @@ class _CountdownContentState extends State<_CountdownContent> {
       _timer = Timer.periodic(_tick, (_) {
         if (!mounted) return;
         setState(() {
-          _remaining = _deadline - widget.now();
+          // A wall clock set backwards never shows more than the first value.
+          final left = _deadline - widget.now();
+          _remaining = left > widget.remaining ? widget.remaining : left;
           if (_remaining <= Duration.zero) {
             _remaining = Duration.zero;
             _timer?.cancel();

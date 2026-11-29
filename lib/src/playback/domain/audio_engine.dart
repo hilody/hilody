@@ -27,12 +27,22 @@ class EngineToken {
       'EngineToken(entry $entryId, gen $generation, handoff $handoff)';
 }
 
-/// A file to play and the token its events carry.
+/// A file (or remote stream) to play and the token its events carry.
 class EngineMedia {
-  const EngineMedia(this.token, this.path);
+  /// A local file at [path].
+  const EngineMedia(this.token, this.path) : remote = false;
+
+  /// A stream the app handed out: [url] is the canonical URL.
+  const EngineMedia.remote(this.token, String url) : path = url, remote = true;
 
   final EngineToken token;
+
+  /// File path, or the URL of a remote stream.
   final String path;
+  final bool remote;
+
+  /// What mpv is given.
+  String get uri => remote ? path : Uri.file(path).toString();
 }
 
 sealed class EngineEvent {
@@ -54,9 +64,13 @@ class EngineLoaded extends EngineEvent {
 
 /// The entry could not be played.
 class EngineFailed extends EngineEvent {
-  const EngineFailed(this.token, this.message);
+  const EngineFailed(this.token, this.message, {this.code});
   final EngineToken token;
   final String message;
+
+  /// Why a remote entry was refused before it played (`options-not-applied`,
+  /// `options-timeout`); null for every other failure.
+  final String? code;
 }
 
 /// The last entry reached its end and nothing was handed after it.
@@ -78,6 +92,9 @@ class EngineSeeked extends EngineEvent {
 abstract interface class AudioEngine {
   /// Replaces what is loaded: [current] (from [start]) and optionally [next]
   /// for a gapless advance. Starts playing only when [play] is true.
+  ///
+  /// For a remote [current] it returns once the open is registered: the file
+  /// reaches mpv when its options are resolved, and events follow as usual.
   Future<void> load(
     EngineMedia current, {
     EngineMedia? next,

@@ -14,6 +14,7 @@ import '../data/playable_resolver.dart';
 import '../data/queue_repository.dart';
 import '../domain/playable.dart';
 import '../domain/playback_focus.dart';
+import '../domain/remote_playback.dart';
 import '../domain/track_title_lookup.dart';
 import 'media_session_bridge.dart';
 
@@ -23,8 +24,19 @@ final queueRepositoryProvider = Provider<QueueRepository>(
   (ref) => QueueRepository(ref.watch(appDatabaseProvider)),
 );
 
+/// The online module overrides it (lib/kanaru.dart); default: remote rows
+/// cannot play. App-lifetime: never autoDispose, watches nothing, never
+/// rebuilt; every reader uses `ref.read` (controller and engine keep the
+/// instance).
+final remotePlaybackProvider = Provider<RemotePlayback>(
+  (ref) => const NoRemotePlayback(),
+);
+
 final playableResolverProvider = Provider<PlayableResolver>(
-  (ref) => LocalPlayableResolver(ref.watch(appDatabaseProvider)),
+  (ref) => LocalPlayableResolver(
+    ref.watch(appDatabaseProvider),
+    remote: ref.read(remotePlaybackProvider),
+  ),
 );
 
 final playLogWriterProvider = Provider<PlayLogWriter>(

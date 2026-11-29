@@ -1,12 +1,17 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
+import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/data/playable_resolver.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';
+import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 
 import '../../database/support/test_db.dart';
+import '../support/fake_remote_playback.dart';
 
 void main() {
   late AppDatabase db;
@@ -123,4 +128,237 @@ void main() {
       const Unplayable(UnplayableReason.unknownTrack),
     );
   });
+
+  group('remote rows', () {
+    late int plugin;
+    late FakeRemotePlayback port;
+    late LocalPlayableResolver remote;
+
+    setUp(() async {
+      port = FakeRemotePlayback();
+      remote = LocalPlayableResolver(db, remote: port);
+      plugin = await addSource(db, kind: SourceKind.plugin, root: 'inst-1');
+      await (db.update(db.sources)..where((s) => s.id.equals(plugin))).write(
+        const SourcesCompanion(account: Value('g2')),
+      );
+    });
+
+    Future<int> remoteTrack(String locator, {int? durationMs}) async {
+      final id = await addTrack(
+        db,
+        plugin,
+        locator: locator,
+        status: TrackStatus.remote,
+      );
+      await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+        TracksCompanion(durationMs: Value(durationMs)),
+      );
+      return id;
+    }
+
+    Future<Playable> askRemote(int id) async =>
+        (await remote.resolve([TrackId(id)]))[TrackId(id)]!;
+
+    test('the default port keeps remote tracks unplayable', () async {
+      final id = await remoteTrack('a');
+      expect(await one(id), const Unplayable(UnplayableReason.remote));
+    });
+
+    test('a plugin row asks the port with its ref', () async {
+      final id = await remoteTrack('a b', durationMs: 5000);
+      final got = await askRemote(id);
+      expect(got, isA<RemoteStream>());
+      expect((got as RemoteStream).installId, 'inst-1');
+      expect(got.durationMs, 5000);
+      expect(
+        port.refs.single,
+        RemoteTrackRef(
+          sourceId: plugin,
+          installId: 'inst-1',
+          account: 'g2',
+          locator: 'a b',
+          durationMs: 5000,
+        ),
+      );
+    });
+
+    test('removed and locked answers pass through', () async {
+      final id = await remoteTrack('a');
+      port.removed.add('inst-1');
+      expect(
+        await askRemote(id),
+        const Unplayable(UnplayableReason.sourceRemoved),
+      );
+      port.removed.clear();
+      port.locked.add('inst-1');
+      expect(await askRemote(id), const Unplayable(UnplayableReason.proLocked));
+    });
+
+    test(
+      'a deleted source is removedSource and the port is not called',
+      () async {
+        final id = await remoteTrack('a');
+        await (db.update(db.sources)..where((s) => s.id.equals(plugin))).write(
+          const SourcesCompanion(deletedAt: Value(5)),
+        );
+        expect(
+          await askRemote(id),
+          const Unplayable(UnplayableReason.removedSource),
+        );
+        expect(port.urlForCalls, 0);
+      },
+    );
+
+    test('a webdav remote row is unplayable without a port call', () async {
+      final dav = await addSource(
+        db,
+        kind: SourceKind.webdav,
+        root: 'https://x',
+      );
+      final id = await addTrack(
+        db,
+        dav,
+        locator: 'a',
+        status: TrackStatus.remote,
+      );
+      expect(await askRemote(id), const Unplayable(UnplayableReason.remote));
+      expect(port.urlForCalls, 0);
+    });
+
+    test(
+      'one throwing and one hanging urlFor leave only those entries',
+      () async {
+        final ok = await remoteTrack('ok');
+        final boom = await remoteTrack('boom');
+        final hang = await remoteTrack('hang');
+        port.throwing.add('boom');
+        port.hanging.add('hang');
+        // Real time: the resolver waits 2 s for the hanging call.
+        final sw = Stopwatch()..start();
+        final out = await remote.resolve([
+          TrackId(ok),
+          TrackId(boom),
+          TrackId(hang),
+        ]);
+        sw.stop();
+        expect(sw.elapsed, lessThan(const Duration(seconds: 3)));
+        expect(port.urlForCalls, 3);
+        expect(out[TrackId(ok)], isA<RemoteStream>());
+        expect(out[TrackId(boom)], const Unplayable(UnplayableReason.remote));
+        expect(out[TrackId(hang)], const Unplayable(UnplayableReason.remote));
+      },
+    );
+
+    test('120 remote ids are each asked once', () async {
+      final ids = [for (var i = 0; i < 120; i++) await remoteTrack('t$i')];
+      final out = await remote.resolve([for (final i in ids) TrackId(i)]);
+      expect(out.values.whereType<RemoteStream>(), hasLength(120));
+      expect(port.urlForCalls, 120);
+    });
+
+    test(
+      'the resolver keeps its port when the port provider is invalidated',
+      () {
+        var builds = 0;
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            remotePlaybackProvider.overrideWith((ref) {
+              builds++;
+              return port;
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
+        final first = container.read(playableResolverProvider);
+        container.invalidate(remotePlaybackProvider);
+        expect(container.read(playableResolverProvider), same(first));
+        expect(builds, 1);
+      },
+    );
+
+    test('a port answer outside its contract is unplayable', () async {
+      final id = await remoteTrack('a');
+      final bad = [
+        const LocalFile('/etc/passwd', null),
+        RemoteStream(
+          Uri.parse('http://127.0.0.1:1/t'),
+          null,
+          installId: 'other',
+          sourceName: 'Zing',
+        ),
+        const Unplayable(UnplayableReason.missing),
+        for (final url in [
+          'file:///etc/passwd',
+          'http://example.com:80/x',
+          'https://example.com/x',
+          'https://127.0.0.1:1/x',
+          'http://localhost:1/x',
+          'http://[::1]:1/x',
+          'http://127.0.0.1/x',
+          'http://u:p@127.0.0.1:1/x',
+          'http://127.0.0.1:1',
+        ])
+          RemoteStream(
+            Uri.parse(url),
+            null,
+            installId: 'inst-1',
+            sourceName: 'Zing',
+          ),
+      ];
+      for (final answer in bad) {
+        final r = LocalPlayableResolver(db, remote: _Fixed(answer));
+        expect(
+          (await r.resolve([TrackId(id)]))[TrackId(id)],
+          const Unplayable(UnplayableReason.remote),
+        );
+      }
+    });
+
+    test('a plugin row without an install id never reaches the port', () async {
+      final bare = await addSource(db, kind: SourceKind.plugin);
+      final id = await addTrack(
+        db,
+        bare,
+        locator: 'a',
+        status: TrackStatus.remote,
+      );
+      expect(await askRemote(id), const Unplayable(UnplayableReason.remote));
+      expect(port.urlForCalls, 0);
+    });
+
+    test('a hidden plugin row never reaches the port', () async {
+      final id = await addTrack(
+        db,
+        plugin,
+        locator: 'a',
+        status: TrackStatus.hidden,
+      );
+      expect(await askRemote(id), const Unplayable(UnplayableReason.hidden));
+      expect(port.urlForCalls, 0);
+    });
+
+    test('a local row beside a plugin source still joins its mount', () async {
+      await addMount(db, plugin, root: '/elsewhere');
+      final id = await addTrack(db, src, locator: 'x/a.flac');
+      expect(await askRemote(id), const LocalFile('/music/x/a.flac', null));
+      expect(port.urlForCalls, 0);
+    });
+  });
+}
+
+class _Fixed implements RemotePlayback {
+  _Fixed(this.answer);
+  final Playable answer;
+  @override
+  Future<Playable> urlFor(RemoteTrackRef ref) async => answer;
+  @override
+  Future<RemoteOpenOptions?> openOptionsFor(
+    Uri uri, {
+    required Future<void> abandoned,
+  }) async => null;
+  @override
+  Future<RemoteFailure?> failureOf(Uri uri) async => null;
+  @override
+  void prepare(Uri uri) {}
 }

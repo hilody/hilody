@@ -9,6 +9,7 @@ import '../../platform/domain/settings_store.dart';
 import '../data/queue_repository.dart';
 import '../domain/audio_engine.dart';
 import '../domain/cleanup_kind.dart';
+import '../domain/remote_playback.dart';
 import '../domain/removed_queue_entry.dart';
 import '../domain/replaced_queue.dart';
 import '../domain/now_playing.dart';
@@ -31,6 +32,7 @@ import 'session_restore.dart';
 
 part 'player_controller_events.dart';
 part 'player_controller_reconcile.dart';
+part 'player_controller_remote.dart';
 part 'player_controller_session.dart';
 part 'player_controller_sleep.dart';
 part 'player_controller_sleep_fade.dart';
@@ -61,7 +63,13 @@ class PlayerController implements PlaybackCommands {
     this._keys = const KeyGen(),
     this._undoWindow = const Duration(seconds: 4),
     this._focusTimeout = const Duration(seconds: 2),
+    this._remote = const NoRemotePlayback(),
+
+    /// Makes the one-shot timer that bounds the port's answer after a remote
+    /// entry failed; tests fire it by hand.
+    Timer Function(Duration, void Function())? oneShot,
   }) : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
+       _oneShot = oneShot ?? Timer.new,
        _periodic = periodic ?? ((d, f) => Timer.periodic(d, (_) => f())),
        _random = random ?? Random(),
        _homeZone = Zone.current,
@@ -96,6 +104,8 @@ class PlayerController implements PlaybackCommands {
   final KeyGen _keys;
   final Duration _undoWindow;
   final Duration _focusTimeout;
+  final RemotePlayback _remote;
+  final Timer Function(Duration, void Function()) _oneShot;
   final Zone _homeZone;
   late final SerialChain _chain;
 
@@ -157,6 +167,20 @@ class PlayerController implements PlaybackCommands {
   final Set<int> _bad = {};
   int? _savedCurrent;
   List<int> _savedRun = const [];
+
+  // Remote entries (see player_controller_remote.dart). [_remoteUri] holds the
+  // loaded and handed-over tokens only; [_blocks] the paused installs, keyed
+  // by install id, and [_offline] the pause that covers every remote entry.
+  final Map<EngineToken, _RemoteInfo> _remoteUri = {};
+  final Map<String, _Block> _blocks = {};
+  _Block? _offline;
+  int _blockEpisode = 0;
+  (int, int)? _lastBlockNotice;
+  ({String installId, int count})? _trackFails;
+  int? _reresolveEntry;
+
+  /// Duration of a remote current that is not opened (restore, paused browse).
+  int? _heldDurationMs;
 
   /// Entries skipped on the way to the handed-over next, announced when the
   /// engine really gets there.
@@ -348,7 +372,7 @@ class PlayerController implements PlaybackCommands {
       PlaybackPosition(
         entryId: cur?.entryId,
         position: _position,
-        duration: _loadedOk ? _duration : null,
+        duration: _loadedOk ? _duration : _heldDuration,
       ),
     );
     _transport.add(TransportView(intent: _intent, volume: _volume));
@@ -463,6 +487,7 @@ class PlayerController implements PlaybackCommands {
     _position = Duration.zero;
     _startAt = Duration.zero;
     _loadedOk = false;
+    _heldDurationMs = null;
   }
 
   /// A new current entry: forget position, failures and skipped marks.
@@ -474,6 +499,7 @@ class PlayerController implements PlaybackCommands {
     _bad.clear();
     _atEnd = false;
     _forceReload = true;
+    _liftUserBlocks();
   }
 
   @override
@@ -528,6 +554,7 @@ class PlayerController implements PlaybackCommands {
       _failuresInRow = 0;
       _bad.clear();
     }
+    _liftUserBlocks();
     _intent = PlayIntent.playing;
   }
 
@@ -624,6 +651,7 @@ class PlayerController implements PlaybackCommands {
     if (user) {
       _failuresInRow = 0;
       _bad.clear();
+      _liftUserBlocks();
       if (_intent == PlayIntent.stopped) _intent = PlayIntent.playing;
     }
   }

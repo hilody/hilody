@@ -6,7 +6,18 @@
 /// `/` the match runs to the last `/` before a quote or the end of the line.
 /// Text after a path on the same line that comes before a later `/` is dropped
 /// too; losing a few words is better than leaking a directory name.
-String scrubPaths(String text) => text.replaceAll(_dirPart, '');
+String scrubPaths(String text) =>
+    redactProxyToken(text).replaceAll(_dirPart, '');
+
+/// Replaces everything after host:port of a loopback http(s) URL (path and
+/// query: wherever the proxy keeps its secret) by `/<redacted>`.
+String redactProxyToken(String text) =>
+    text.replaceAllMapped(_proxyUrl, (m) => '${m[1]}/<redacted>');
+
+final _proxyUrl = RegExp(
+  r'(https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?)[/?#][^\s\x27"]*',
+  caseSensitive: false,
+);
 
 final _dirPart = RegExp('(?:file://)?(?<![\\w.])/(?=\\S)[^\'"\\n]*/');
 

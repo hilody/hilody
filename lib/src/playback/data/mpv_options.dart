@@ -14,6 +14,12 @@ const Map<String, String> mpvOptions = {
   'demuxer-lavf-o': 'protocol_whitelist=file',
   'ytdl': 'no',
   'vid': 'no',
+  // Covers only the GET after `on_load`, which the proxy serves from the
+  // chunk it already sniffed; media_kit's 5 s fails a slow first byte.
+  'network-timeout': '45',
+  // Prefetch would open the next URL before `on_load` could pin it: the
+  // per-file pins are the barrier, so it stays off.
+  'prefetch-playlist': 'no',
 };
 
 /// Options read back after setting, with the value that must come back.
@@ -21,6 +27,8 @@ const Map<String, String> mpvOptions = {
 /// on `yes`.
 const Map<String, String> mpvExpected = {
   'gapless-audio': 'weak',
+  'demuxer': 'lavf',
+  'prefetch-playlist': 'no',
   'demuxer-lavf-o': 'protocol_whitelist=file',
   'keep-open': 'yes',
 };

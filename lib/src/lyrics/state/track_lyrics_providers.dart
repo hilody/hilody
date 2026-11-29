@@ -70,6 +70,8 @@ final localLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
           if (!cancel.isCancelled) rethrow;
           return await Completer<LocalLyricsRead>().future;
         }
+      case RemoteStream():
+        return const LocalLyricsRead.unavailable(UnplayableReason.remote);
       case Unplayable(:final reason):
         return LocalLyricsRead.unavailable(reason);
       case null:

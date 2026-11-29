@@ -28,6 +28,17 @@ class FakeAudioEngine implements AudioEngine {
   /// whose open fails does; the failure is reported through the same guard
   /// the real engine uses.
   Object? loadError;
+
+  /// Remote media given to `load` (as current) and to `load` / `setNext` (as
+  /// next).
+  int remoteLoads = 0;
+  int remoteNexts = 0;
+
+  /// Every remote `load` fails at once, the way mpv reports a refused entry:
+  /// `EngineFailed(current)`, then `EngineAdvanced(next)` and, when the next
+  /// is remote too, its failure (all back to back, as one tracker snapshot).
+  bool failEveryRemoteLoad = false;
+  String? failCode;
   final _events = StreamController<EngineEvent>.broadcast();
   final _position = StreamController<Duration>.broadcast();
   final _playing = StreamController<bool>.broadcast();
@@ -45,6 +56,8 @@ class FakeAudioEngine implements AudioEngine {
     commands.add('load');
     loads.add(current);
     nexts.add(next);
+    if (current.remote) remoteLoads++;
+    if (next?.remote ?? false) remoteNexts++;
     lastStart = start;
     lastLoadPlay = play;
     await guardLoad(
@@ -57,12 +70,40 @@ class FakeAudioEngine implements AudioEngine {
         if (error != null) throw error;
       },
     );
+    if (failEveryRemoteLoad && current.remote) {
+      emit(EngineFailed(current.token, 'open failed', code: failCode));
+      if (next != null) {
+        emit(EngineAdvanced(next.token));
+        if (next.remote) {
+          emit(EngineFailed(next.token, 'open failed', code: failCode));
+        }
+      }
+    }
+  }
+
+  /// What one snapshot of the playlist tracker can carry: [current] failed
+  /// and mpv already moved on to [next], which then opens ([nextFails] false)
+  /// or fails.
+  void emitFailedThenAdvanced(
+    EngineToken current,
+    EngineToken next, {
+    String? code,
+    bool nextFails = false,
+  }) {
+    emit(EngineFailed(current, 'open failed', code: code));
+    emit(EngineAdvanced(next));
+    emit(
+      nextFails
+          ? EngineFailed(next, 'open failed', code: code)
+          : EngineLoaded(next, const Duration(seconds: 100)),
+    );
   }
 
   @override
   Future<void> setNext(EngineMedia? next) async {
     commands.add('setNext');
     nexts.add(next);
+    if (next?.remote ?? false) remoteNexts++;
   }
 
   @override

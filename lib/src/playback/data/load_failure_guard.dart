@@ -11,7 +11,9 @@ final _log = Logger('LoadFailureGuard');
 /// half set up. The handed-over next entry is not reported: it was never
 /// tried, and the controller loads it itself after skipping [current]. The
 /// error is logged, never rethrown: the controller's failure path (notice,
-/// skip, failure cap) takes over.
+/// skip, failure cap) takes over. A remote open that never reaches mpv (the
+/// port refused it, or its wait ran out) is not a load failure: the engine
+/// reports it directly.
 Future<void> guardLoad({
   required EngineMedia current,
   required void Function(EngineEvent event) emit,

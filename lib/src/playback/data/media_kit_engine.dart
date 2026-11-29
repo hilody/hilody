@@ -1,15 +1,22 @@
 import 'dart:async';
 
 import 'package:logging/logging.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:media_kit/media_kit.dart';
 
 import '../domain/audio_engine.dart';
+import '../domain/remote_playback.dart';
+import 'handed_out_urls.dart';
 import 'load_failure_guard.dart';
 import 'mpv_append.dart';
 import 'mpv_log_filter.dart';
 import 'mpv_options.dart';
 import 'mpv_playlist_tracker.dart';
 import 'mpv_resume.dart';
+import 'remote_load_hook.dart';
+import 'remote_open_coordinator.dart';
+
+part 'media_kit_engine_remote.dart';
 
 final _log = Logger('MediaKitEngine');
 
@@ -37,21 +44,33 @@ class _PlayerMpvConsole implements MpvConsole {
 /// fresh values from mpv (never `player.state.playlist`, which lags) and does
 /// the commands.
 ///
-/// Resume: the file opens paused without a start offset, then one seek moves
-/// it (see [seekToResume]). An entry appended with a raw `loadfile` has no
-/// media_kit counterpart; its lookup in `on_load` is out of range and
+/// Resume of a local file: it opens paused without a start offset, then one
+/// seek moves it (see [seekToResume]). An entry appended with a raw `loadfile`
+/// has no media_kit counterpart; its lookup in `on_load` is out of range and
 /// swallowed there, which is harmless because only `open` (which resets
 /// media_kit's list) ever reloads an entry.
+///
+/// Remote streams (URLs the app handed out, see `remote_playback.dart`): the
+/// options are resolved by [RemoteOpenCoordinator] before `loadfile`, outside
+/// the command chain, so Pause / Seek / Stop never wait behind a slow open.
+/// The `on_load` hook only applies the pins resolved beforehand and refuses
+/// anything it cannot vouch for; it never waits and never sends a command.
 class MediaKitEngine implements AudioEngine, MpvConsole {
-  MediaKitEngine({Player? player, MpvConsole? mpv})
-    : _player = mpv != null
-          ? null
-          : (player ??
-                Player(
-                  configuration: const PlayerConfiguration(
-                    logLevel: MPVLogLevel.warn,
-                  ),
-                )) {
+  MediaKitEngine({
+    Player? player,
+    MpvConsole? mpv,
+    RemotePlayback remote = const NoRemotePlayback(),
+    @visibleForTesting RemoteOpenCoordinator? coordinator,
+    this.disposeBound = const Duration(seconds: 5),
+  }) : _player = mpv != null
+           ? null
+           : (player ??
+                 Player(
+                   configuration: const PlayerConfiguration(
+                     logLevel: MPVLogLevel.warn,
+                   ),
+                 )),
+       _open = coordinator ?? RemoteOpenCoordinator(remote.openOptionsFor) {
     final p = _player;
     if (p != null) {
       final native = p.platform as NativePlayer;
@@ -60,6 +79,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       // A rejected mpv command does not throw: it only shows in mpv's log.
       // `stream.error` repeats part of this stream, so it is not listened to.
       _subs.add(p.stream.log.listen(_logMpv));
+      native.onLoadHooks.add(_onLoad);
     } else {
       _native = null;
       _mpv = mpv!;
@@ -67,6 +87,23 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   }
 
   final _logFilter = MpvLogFilter();
+  final RemoteOpenCoordinator _open;
+  final _slots = HandedOutSlots();
+
+  /// Longest wait for each part of the teardown.
+  final Duration disposeBound;
+
+  /// Bumped by every load, stop and dispose: a remote launch that started
+  /// before a newer one must not put its slot into mpv.
+  int _loadGen = 0;
+  bool _initDone = false;
+
+  /// Refusal codes set by the hook, keyed by load, consumed once.
+  final _codes = <EngineToken, String>{};
+
+  /// The current entry was loaded with a raw `loadfile`: media_kit's own
+  /// state is stale, so Play unpauses mpv directly.
+  bool _rawCurrent = false;
 
   void _logMpv(PlayerLog l) {
     final lines = _logFilter.accept(
@@ -124,23 +161,43 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     return c.future;
   }
 
+  /// Runs the `on_load` hook once, for tests that drive it with a scripted
+  /// console.
+  @visibleForTesting
+  Future<HookOutcome> runLoadHookForTest() => _runHook();
+
   Future<void> _start() => _started ??= () async {
-    await applyMpvOptions(this);
-    final native = _native;
-    if (native != null) {
-      for (final p in _observed) {
-        await native.observeProperty(p, (_) async => _poke());
+    // Logs only: a hung init is visible, never acted on.
+    final clock = Stopwatch()..start();
+    final dog = Timer(_initWarnAfter, () {
+      _log.warning('player init not done after ${_initWarnAfter.inSeconds} s');
+    });
+    try {
+      await applyMpvOptions(this);
+      final native = _native;
+      if (native != null) {
+        for (final p in _observed) {
+          await native.observeProperty(p, (_) async => _poke());
+        }
+      }
+      final player = _player;
+      if (player != null) {
+        _subs.add(
+          player.stream.playing.listen((p) {
+            if (!_disposed && !_eof) _playing.add(p);
+          }),
+        );
+      }
+      _initDone = true;
+    } finally {
+      dog.cancel();
+      if (clock.elapsed > _initWarnAfter) {
+        _log.info('player init took ${clock.elapsedMilliseconds} ms');
       }
     }
-    final player = _player;
-    if (player != null) {
-      _subs.add(
-        player.stream.playing.listen((p) {
-          if (!_disposed && !_eof) _playing.add(p);
-        }),
-      );
-    }
   }();
+
+  static const _initWarnAfter = Duration(seconds: 10);
 
   bool _eof = false;
 
@@ -218,7 +275,22 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     }
     for (final e in events) {
       if (e is EngineEnded) _afterEnd = true;
-      if (!_events.isClosed) _events.add(e);
+      if (!_events.isClosed) _events.add(_mapEvent(e));
+    }
+  }
+
+  /// Bookkeeping that follows an event: a promoted entry drops the slots of
+  /// earlier loads; a failure carries the code the hook recorded for it.
+  EngineEvent _mapEvent(EngineEvent e) {
+    switch (e) {
+      case EngineAdvanced(:final token):
+        _slots.promoteTo(token);
+        return e;
+      case EngineFailed(:final token, :final message):
+        final code = _codes.remove(token);
+        return code == null ? e : EngineFailed(token, message, code: code);
+      default:
+        return e;
     }
   }
 
@@ -231,52 +303,114 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     EngineMedia? next,
     required bool play,
     Duration start = Duration.zero,
-  }) => _run(
-    () => guardLoad(
-      current: current,
-      emit: (e) => _emit([e]),
-      onFailed: _tracker.reset,
-      body: () async {
-        await _start();
-        _tracker.reset();
-        _afterEnd = false;
-        _wantPlay = play;
-        final uri = Uri.file(current.path).toString();
-        if (_player case final p?) {
-          await p.open(Media(uri), play: false);
-        } else {
-          await set('pause', 'yes');
-          await command(['loadfile', uri, 'replace']);
-        }
-        final id = await _idOfIndex(0);
-        if (id == null) throw StateError('mpv has no entry after open');
-        _tracker.startLoad(current.token, id);
-        await seekToResume(this, start, disposed: () => _disposed);
-        await _setNext(next);
-        if (play) {
+  }) {
+    if (current.remote) {
+      return _loadRemote(current, next: next, play: play, start: start);
+    }
+    // A local load replaces everything: pending remote opens are given up now
+    // (a remote next with the same URL keeps its resolve).
+    _loadGen++;
+    _open.abandonCurrentExceptNext(
+      next != null && next.remote ? canonicalUrl(next.uri) : null,
+    );
+    _slots.clear();
+    _codes.clear();
+    return _run(
+      () => guardLoad(
+        current: current,
+        emit: (e) => _emit([e]),
+        onFailed: _tracker.reset,
+        body: () async {
+          await _start();
+          _tracker.reset();
+          _afterEnd = false;
+          _rawCurrent = false;
+          _wantPlay = play;
+          final uri = current.uri;
           if (_player case final p?) {
-            await p.play();
+            await p.open(Media(uri), play: false);
           } else {
-            await _unpause();
+            await set('pause', 'yes');
+            await command(['loadfile', uri, 'replace']);
           }
-        }
-        await _poll();
-      },
-    ),
-  );
+          final id = await _idOfIndex(0);
+          if (id == null) throw StateError('mpv has no entry after open');
+          _tracker.startLoad(current.token, id);
+          await seekToResume(this, start, disposed: () => _disposed);
+          await _setNext(next);
+          if (play) {
+            if (_player case final p?) {
+              await p.play();
+            } else {
+              await _unpause();
+            }
+          }
+          await _poll();
+        },
+      ),
+    );
+  }
 
   @override
-  Future<void> setNext(EngineMedia? next) => _run(() => _setNext(next));
+  Future<void> setNext(EngineMedia? next) {
+    // A replaced or cleared next is given up at the call, not when the chain
+    // gets to it (the same URL keeps its resolve). This also covers a next
+    // kept by a waiting current open, which would otherwise be appended later.
+    _open.abandonNextExcept(next != null && next.remote ? _urlOf(next) : null);
+    if (_open.onSetNext(next)) return Future.value(); // handed after the open
+    return _run(() => _setNext(next));
+  }
 
   Future<void> _setNext(EngineMedia? next) async {
     // mpv may already have moved to the old next: promote first.
-    var s = await _snapshot();
+    final s = await _snapshotAndPromote();
+    if (next != null && next.remote) {
+      // The old next leaves mpv now; the new one is appended once its options
+      // are in hand (see _handNext), never earlier.
+      await _dropNext(s);
+      _keepOnlyCurrentSlot();
+      final pending = _open.beginNext(next.token, _urlOf(next));
+      unawaited(_handNext(pending, next));
+      return;
+    }
+    // No remote next any more: a still-pending one must not be appended.
+    _open.abandonNextExcept(null);
+    await _applyNext(next, s);
+    _keepOnlyCurrentSlot();
+  }
+
+  Future<MpvSnapshot> _snapshotAndPromote() async {
+    final s = await _snapshot();
     _emit(_tracker.onSnapshot(s));
+    return s;
+  }
+
+  /// Slots of a next that left mpv are dropped (and abandoned).
+  void _keepOnlyCurrentSlot() {
+    final cur = _tracker.currentToken;
+    if (cur != null) _slots.promoteTo(cur);
+  }
+
+  String _urlOf(EngineMedia m) => m.remote ? canonicalUrl(m.uri) : m.uri;
+
+  Future<void> _dropNext(MpvSnapshot s) async {
+    if (_tracker.nextMpvId == null) return;
+    if (s.count > s.playingPos + 1) {
+      await command(['playlist-remove', '${s.playingPos + 1}']);
+    }
+    _tracker.clearNext();
+  }
+
+  /// Appends [next] (local, or remote with its slot already added) after the
+  /// current entry and registers it, or removes the stale next when [next] is
+  /// null. [first] is the snapshot taken (and promoted) just before.
+  Future<void> _applyNext(EngineMedia? next, MpvSnapshot first) async {
+    var s = first;
     final hadNext = _tracker.nextMpvId != null;
     if (next != null) {
       final appended = await appendEntry(
         this,
-        Uri.file(next.path).toString(),
+        _urlOf(next),
         currentId: _tracker.currentMpvId,
       );
 
@@ -334,44 +468,82 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
 
   void _emit(List<EngineEvent> events) {
     for (final e in events) {
-      if (!_events.isClosed) _events.add(e);
+      if (!_events.isClosed) _events.add(_mapEvent(e));
     }
   }
 
   @override
-  Future<void> play() => _run(() async {
-    _wantPlay = true;
-    final p = _player;
-    if (_afterEnd || p == null) {
-      await _unpause();
-    } else {
-      await p.play();
+  Future<void> play() {
+    if (_open.onPlayPause(true)) {
+      _wantPlay = true; // the waiting open starts playing when it loads
+      return Future.value();
     }
-  });
+    return _run(() async {
+      _wantPlay = true;
+      final p = _player;
+      if (_afterEnd || _rawCurrent || p == null) {
+        await _unpause();
+      } else {
+        await p.play();
+      }
+    });
+  }
 
   @override
-  Future<void> pause() => _run(() async {
-    _wantPlay = false;
-    if (_player case final p?) {
-      await p.pause();
-    } else {
-      await set('pause', 'yes');
+  Future<void> pause() {
+    if (_open.onPlayPause(false)) {
+      _wantPlay = false;
+      return Future.value();
     }
-  });
+    return _run(() async {
+      _wantPlay = false;
+      if (_player case final p?) {
+        await p.pause();
+      } else {
+        await set('pause', 'yes');
+      }
+    });
+  }
 
   @override
-  Future<void> stop() => _run(() async {
-    _wantPlay = false;
-    _tracker.reset();
+  Future<void> stop() {
+    _abandonRemote();
+    return _run(() async {
+      _wantPlay = false;
+      _tracker.reset();
+      _rawCurrent = false;
+      await _stopMpv();
+    });
+  }
+
+  Future<void> _stopMpv() async {
     if (_player case final p?) {
       await p.stop();
     } else {
       await command(['stop']);
     }
-  });
+  }
+
+  /// Gives up every pending remote open and drops every slot, at the call
+  /// (never queued behind a command that may be blocked).
+  void _abandonRemote() {
+    _loadGen++;
+    _open.abandonAll();
+    _slots.clear();
+    _codes.clear();
+  }
 
   @override
-  Future<void> seek(Duration position) => _run(() async {
+  Future<void> seek(Duration position) {
+    if (_open.onSeek(position)) {
+      // The waiting open starts there; mpv has nothing loaded yet.
+      if (!_events.isClosed) _events.add(EngineSeeked(position));
+      return Future.value();
+    }
+    return _seekNow(position);
+  }
+
+  Future<void> _seekNow(Duration position) => _run(() async {
     if (_player case final p?) {
       await p.seek(position);
     } else {
@@ -399,6 +571,10 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   Stream<Duration> get position =>
       _player?.stream.position ?? const Stream.empty();
 
+  /// Informational. After a raw remote `loadfile` media_kit's own `playing`
+  /// state stays false (`stop` disallows its state change and the raw unpause
+  /// never re-allows it), so nothing may read this for a remote stream: the
+  /// controller's intent decides.
   @override
   Stream<bool> get playing => _playing.stream;
 
@@ -406,21 +582,37 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    _abandonRemote();
+    // Everything that may wait on the player is bounded together: a hung init
+    // must not hang teardown. One warning, then it goes on.
+    var hung = false;
+    Future<void> bounded(Future<void> f) => f.timeout(
+      disposeBound,
+      onTimeout: () {
+        if (!hung) {
+          hung = true;
+          _log.warning('engine teardown did not finish in time; going on');
+        }
+      },
+    );
     final native = _native;
-    if (native != null) {
+    // unobserveProperty waits for the player's init: skip it when init never
+    // completed.
+    if (native != null && _initDone) {
       for (final p in _observed) {
         try {
-          await native.unobserveProperty(p);
+          await bounded(native.unobserveProperty(p));
         } on Object {
           // already gone
         }
       }
     }
     for (final s in _subs) {
-      await s.cancel();
+      await bounded(s.cancel());
     }
-    await _chain;
-    await _player?.dispose();
+    await bounded(_chain);
+    final player = _player;
+    if (player != null) await bounded(player.dispose());
     await _events.close();
     await _playing.close();
   }

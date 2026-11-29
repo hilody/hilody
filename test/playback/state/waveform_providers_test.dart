@@ -4,10 +4,12 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/playback_views.dart';
 import 'package:kanaru/src/playback/domain/queue_state.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/domain/waveform.dart';
+import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 import 'package:kanaru/src/playback/state/queue_view_provider.dart';
 import 'package:kanaru/src/playback/state/waveform_loader.dart';
 import 'package:kanaru/src/playback/state/waveform_providers.dart';
@@ -147,4 +149,34 @@ void main() {
       sub.close();
     });
   });
+
+  test('a remote stream has no waveform path', () async {
+    final container = ProviderContainer(
+      overrides: [
+        waveformRepositoryProvider.overrideWithValue(FakeWaveformRepository()),
+        playableResolverProvider.overrideWithValue(
+          _FixedResolver(
+            RemoteStream(
+              Uri.parse('http://127.0.0.1:1/t/x'),
+              null,
+              installId: 'i',
+              sourceName: 'Zing',
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final loader = container.read(waveformLoaderProvider);
+    expect(await loader.pathOf(const TrackId(1)), isNull);
+  });
+}
+
+class _FixedResolver implements PlayableResolver {
+  _FixedResolver(this.answer);
+  final Playable answer;
+  @override
+  Future<Map<TrackId, Playable>> resolve(List<TrackId> ids) async => {
+    for (final id in ids) id: answer,
+  };
 }
