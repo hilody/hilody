@@ -12,6 +12,7 @@ import '../../domain/scan/scan_folder.dart';
 import '../../domain/scan/scan_versions.dart';
 import '../../domain/scan/tag_read.dart';
 import '../../domain/tags/extra_tags.dart';
+import '../../../foundation/path/posix_path.dart';
 
 /// What to write to `track_details` for a track.
 class DetailsPatch {
@@ -53,13 +54,6 @@ String? _joined(List<String> values) {
   return parts.isEmpty ? null : parts.join('; ');
 }
 
-/// The file name without its folder and last extension.
-String stemOf(String locator) {
-  final name = locator.substring(locator.lastIndexOf('/') + 1);
-  final dot = name.lastIndexOf('.');
-  return dot <= 0 ? name : name.substring(0, dot);
-}
-
 /// Builds the row for [file] from its tag [read], following the stored-column
 /// rule of `docs/system-architecture-library.md` (every derived column comes
 /// from the `media/domain/library_keys.dart` functions).
@@ -91,7 +85,7 @@ BuiltTrack buildTrackRow({
   final transientNew = error != null && error.transient;
   final locator = file.locator;
 
-  final title = _blank(f?.title) ?? stemOf(locator);
+  final title = _blank(f?.title) ?? fileStemOf(locator);
   final rawArtists = [
     for (final a in f?.artists ?? const <String>[]) ?_blank(a),
   ];
@@ -130,7 +124,7 @@ BuiltTrack buildTrackRow({
     sizeBytes: Value(transientNew ? null : file.sizeBytes),
     songKey: Value(songKey(title: title, artists: names)),
     // Same-song key of duplicate hiding; rewritten on every read.
-    nameKey: Value(groupKey(stemOf(locator))),
+    nameKey: Value(groupKey(fileStemOf(locator))),
     title: Value(title),
     titleSort: Value(sortForm(_blank(f?.titleSort) ?? title)),
     titleSearch: Value(searchForm(title)),

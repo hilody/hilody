@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/info/song_details.dart';
 import 'song_info_formats.dart';
+import '../../../foundation/path/posix_path.dart';
 
 /// The one notice above the groups; the order is the priority.
 enum SongInfoNoticeKind { fileMissing, scanError, fewTags }
@@ -23,7 +24,7 @@ SongInfoNoticeKind? songInfoNoticeKind(SongDetails d) {
       (d.album ?? '').trim().isEmpty &&
       (d.genre ?? '').trim().isEmpty &&
       d.year == null;
-  if (bare && path != null && d.title == fileStem(path)) {
+  if (bare && path != null && d.title == fileStemOf(path)) {
     return SongInfoNoticeKind.fewTags;
   }
   return null;

@@ -1,5 +1,6 @@
 import '../../../storage/domain/local_folder_listing.dart';
 import 'format_groups.dart';
+import '../../../foundation/path/posix_path.dart';
 
 /// The user's scan rules, read once at the start of a pass.
 class ScanRules {
@@ -34,7 +35,7 @@ class ScanRules {
   bool accepts(ListedFile file) {
     final size = file.sizeBytes;
     if (minSizeBytes > 0 && size > 0 && size < minSizeBytes) return false;
-    return allowedExtensions.contains(_extensionOf(file.locator));
+    return allowedExtensions.contains(fileExtensionOf(file.locator));
   }
 
   /// [listing] without the files [accepts] refuses; they are counted in
@@ -50,10 +51,4 @@ class ScanRules {
     if (dropped == 0) return listing;
     return listing.withFiles(kept, extraRuleOut: dropped);
   }
-}
-
-String _extensionOf(String locator) {
-  final name = locator.substring(locator.lastIndexOf('/') + 1);
-  final dot = name.lastIndexOf('.');
-  return dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
 }

@@ -134,13 +134,6 @@ String? toLocator(String root, String path) {
 bool isUnderFolderKey(String locator, String key) =>
     key.isEmpty || locator.startsWith('$key/');
 
-/// The folder key of [locator]: everything before the last `/`, `''` for a
-/// file at the root.
-String folderKeyOf(String locator) {
-  final slash = locator.lastIndexOf('/');
-  return slash < 0 ? '' : locator.substring(0, slash);
-}
-
 /// Whether a music folder is still there, asked after a pass saw files
 /// vanish (see `LocalFolderSource.presenceCheck`).
 class RootPresence {

@@ -1,22 +1,17 @@
+import '../../foundation/path/posix_path.dart';
+
 /// Lower-case extensions the library scans.
 const Set<String> audioExtensions = {
   'mp3', 'flac', 'm4a', 'aac', 'alac', 'ogg', 'oga', 'opus', //
   'wav', 'aif', 'aiff', 'ape', 'wv', 'dsf', 'dff',
 };
 
-String _baseName(String path) => path.substring(path.lastIndexOf('/') + 1);
-
-String _extension(String path) {
-  final name = _baseName(path);
-  final dot = name.lastIndexOf('.');
-  return dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
-}
-
 /// Whether [path] ends in one of [audioExtensions] (any case).
-bool isAudioPath(String path) => audioExtensions.contains(_extension(path));
+bool isAudioPath(String path) =>
+    audioExtensions.contains(fileExtensionOf(path));
 
 /// Whether [path] is a `.lrc` lyrics sidecar (any case).
-bool isLyricsSidecarPath(String path) => _extension(path) == 'lrc';
+bool isLyricsSidecarPath(String path) => fileExtensionOf(path) == 'lrc';
 
 const Set<String> _junkFolderNames = {
   'lost+found',

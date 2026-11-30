@@ -11,6 +11,7 @@ import '../../domain/music_folder.dart';
 import '../../domain/scan/folder_edit_results.dart';
 import '../../domain/scan/folder_paths.dart';
 import '../../domain/scan/root_rules.dart';
+import '../../../foundation/path/posix_path.dart';
 
 export '../../domain/scan/folder_edit_results.dart';
 
@@ -139,12 +140,12 @@ class MusicFolderEditor {
         path = normalizeRootPath('$parent/${folderBaseName(path)}');
       }
       final root = normalizeRootPath(folder.root);
-      if (path == root || !isSameOrInside(path, root)) {
+      if (path == root || !isPathInside(path, root)) {
         return ExcludeFolderResult.outsideFolder;
       }
       final key = path.substring(root.length + 1);
       final current = await excludedPaths();
-      if (current.any((p) => isSameOrInside(path, p))) {
+      if (current.any((p) => isPathInside(path, p))) {
         return ExcludeFolderResult.alreadyExcluded;
       }
       await exclusions.exclude(folder, key, displayPath: path);
@@ -174,7 +175,7 @@ class MusicFolderEditor {
       for (final f in folders) {
         final root = normalizeRootPath(f.root);
         if (path != root &&
-            isSameOrInside(path, root) &&
+            isPathInside(path, root) &&
             (best == null || root.length > best.root.length)) {
           best = f;
         }

@@ -94,11 +94,3 @@ bool codecDiffersFromFormat(String? codec, String? format) {
   if (format == null || format.trim().isEmpty) return true;
   return _family(codec) != _family(format);
 }
-
-/// File name of [path] without its extension (`01 - Song`), for the
-/// "title comes from the file name" check.
-String fileStem(String path) {
-  final name = path.substring(path.lastIndexOf('/') + 1);
-  final dot = name.lastIndexOf('.');
-  return dot > 0 ? name.substring(0, dot) : name;
-}

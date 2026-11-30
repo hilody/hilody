@@ -10,6 +10,7 @@ import '../../state/browse/folder_providers.dart';
 import '../../../foundation/text/text_fold.dart';
 import '../../../media/domain/library_keys.dart';
 import 'folder_locations.dart';
+import '../../../foundation/path/posix_path.dart';
 
 /// What the Folders page shows for a [FolderLocation] and the folder trees.
 sealed class FolderPlace {
@@ -60,20 +61,15 @@ final class LevelPlace extends FolderPlace {
   @override
   FolderLocation? get parent {
     if (node.key.isEmpty) return multiRoot ? FolderLocation.top : null;
-    var key = _parentKey(node.key);
+    var key = folderKeyOf(node.key);
     while (compact && key.isNotEmpty) {
       final up = root.nodeAt(key);
       // A folder with no files and one subfolder is a link of a chain.
       if (up == null || up.directSongs > 0 || up.children.length != 1) break;
-      key = _parentKey(key);
+      key = folderKeyOf(key);
     }
     return FolderLocation(sourceUid: sourceUid, key: key);
   }
-}
-
-String _parentKey(String key) {
-  final slash = key.lastIndexOf('/');
-  return slash < 0 ? '' : key.substring(0, slash);
 }
 
 /// The flat view: every folder that holds songs of its own.
@@ -115,8 +111,7 @@ FolderPlace resolveFolderPlace(
       var key = location.key;
       var node = root.nodeAt(key);
       while (node == null && key.isNotEmpty) {
-        final slash = key.lastIndexOf('/');
-        key = slash < 0 ? '' : key.substring(0, slash);
+        key = folderKeyOf(key);
         node = root.nodeAt(key);
       }
       node ??= root.node;

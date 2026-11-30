@@ -5,14 +5,13 @@ import 'package:drift/drift.dart' show Variable;
 import '../../../database/database.dart';
 import '../../../storage/data/m3u/m3u_line_resolver.dart';
 import '../../domain/playlists/playlist_import.dart';
-import '../../domain/scan/root_rules.dart';
 import '../../domain/scan/scan_folder.dart';
 import '../scan/scan_folders.dart';
-import '../scan/track_row_builder.dart' show stemOf;
 import '../../../media/domain/track_id.dart';
 import 'm3u_index_check.dart';
 import 'm3u_results.dart';
 import 'm3u_scan_rules.dart';
+import '../../../foundation/path/posix_path.dart';
 
 typedef _Place = ({int sourceId, String root, String locator});
 typedef _Row = ({int id, String status});
@@ -39,7 +38,7 @@ Future<M3uMatch> matchM3uLines(
   _Place? place(String path) {
     _Place? best;
     for (final r in roots) {
-      if (!isSameOrInside(path, r.root)) continue;
+      if (!isPathInside(path, r.root)) continue;
       if (best != null && best.root.length >= r.root.length) continue;
       final locator = r.root == '/'
           ? path.substring(1)
@@ -112,7 +111,7 @@ Future<M3uMatch> matchM3uLines(
         ImportedMissing(
           sourceId: p.sourceId,
           locator: p.locator,
-          title: title.isEmpty ? stemOf(p.locator) : title,
+          title: title.isEmpty ? fileStemOf(p.locator) : title,
           artist: info?.artist,
           durationMs: info?.durationMs,
         ),

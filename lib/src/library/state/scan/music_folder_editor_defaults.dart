@@ -5,8 +5,8 @@ import '../../../platform/domain/media_permissions.dart';
 import '../../data/scan/scan_folders.dart';
 import '../../domain/music_folder.dart';
 import '../../domain/scan/folder_paths.dart';
-import '../../domain/scan/root_rules.dart';
 import 'music_folder_editor.dart';
+import '../../../foundation/path/posix_path.dart';
 
 final _log = Logger('library.folders');
 

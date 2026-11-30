@@ -7,6 +7,7 @@ import '../../../platform/domain/local_audio_catalog.dart';
 import '../../domain/m3u/m3u_line_form.dart';
 import '../../domain/m3u/m3u_parse.dart';
 import 'm3u_fs_probe.dart';
+import '../../../foundation/path/posix_path.dart';
 
 /// Why a line did not become a file path.
 enum M3uUnresolvedReason {
@@ -41,12 +42,6 @@ class M3uResolvedLine {
 Future<FileSystemEntityType> _statFollowingLinks(String path) =>
     FileSystemEntity.type(path, followLinks: true);
 
-/// Same rule as the library's `isSameOrInside`; storage cannot import library,
-/// a test pins both equal. Both paths normalised.
-bool isSameOrInsideRoot(String inner, String outer) =>
-    inner == outer ||
-    (outer == '/' ? inner.startsWith('/') : inner.startsWith('$outer/'));
-
 /// Resolves [entries] to canonical audio paths, in order, [batch] at a time.
 /// Only audio files are statted; each stat gets [statTimeout] (a stale mount
 /// counts as not found). [onProgress] fires with `(0, total)` first, then
@@ -62,7 +57,7 @@ Future<List<M3uResolvedLine>> resolveM3uLines(
   void Function(int done, int total)? onProgress,
 }) async {
   if (batch < 1) throw ArgumentError.value(batch, 'batch', 'must be >= 1');
-  final roots = [for (final r in liveRoots) trimTrailingSlashes(r)];
+  final roots = [for (final r in liveRoots) normalizeRootPath(r)];
   final probe = M3uFsProbe(
     canonicalize: canonicalize,
     stat: stat,
@@ -77,7 +72,7 @@ Future<List<M3uResolvedLine>> resolveM3uLines(
     final folder = await probe.folder(p.posix.dirname(joined));
     final name = p.posix.basename(joined);
     final full = folder.path == '/' ? '/$name' : '${folder.path}/$name';
-    final inside = roots.any((r) => isSameOrInsideRoot(full, r));
+    final inside = roots.any((r) => isPathInside(full, r));
     if (!await probe.isFile(full, folder)) {
       return M3uResolvedLine(
         entry,

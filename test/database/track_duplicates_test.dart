@@ -9,8 +9,7 @@ import 'package:kanaru/src/library/data/playlists/playlist_reads.dart';
 import 'package:kanaru/src/playback/data/track_info_rows.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/library/data/scan/library_counts.dart';
-import 'package:kanaru/src/library/data/scan/track_row_builder.dart'
-    show stemOf;
+import 'package:kanaru/src/foundation/path/posix_path.dart' show fileStemOf;
 import 'package:kanaru/src/library/domain/browse/list_sort.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/library/domain/browse/song_scope.dart';
@@ -20,6 +19,8 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 
 import '../library/playlists/support/playlist_fixtures.dart';
 import 'support/test_db.dart';
+
+import 'package:kanaru/src/foundation/path/posix_path.dart';
 
 void main() {
   late AppDatabase db;
@@ -45,7 +46,7 @@ void main() {
     final id = await addTrack(db, source, locator: locator, status: status);
     await db.customStatement(
       'UPDATE tracks SET codec = ?, bitrate = ?, name_key = ? WHERE id = ?',
-      [codec, bitrate, groupKey(stemOf(locator)), id],
+      [codec, bitrate, groupKey(fileStemOf(locator)), id],
     );
     return id;
   }
@@ -285,7 +286,7 @@ void main() {
     await db.batch((b) {
       for (final r in rows) {
         b.customStatement('UPDATE tracks SET name_key = ? WHERE id = ?', [
-          groupKey(stemOf(r.read<String>('locator'))),
+          groupKey(fileStemOf(r.read<String>('locator'))),
           r.read<int>('id'),
         ]);
       }

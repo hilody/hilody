@@ -1,5 +1,6 @@
 import '../music_folder.dart';
 import 'natural_compare.dart';
+import '../../../foundation/path/posix_path.dart';
 
 /// A music file seen by the folder tree: its source, `/`-separated locator
 /// relative to the source root, and cover key. A record, so a large list can
@@ -116,27 +117,17 @@ class _Dir {
   final children = <_Dir>[];
 }
 
-String _dirOf(String locator) {
-  final i = locator.lastIndexOf('/');
-  return i < 0 ? '' : locator.substring(0, i);
-}
-
-String _parentOf(String key) {
-  final i = key.lastIndexOf('/');
-  return i < 0 ? '' : key.substring(0, i);
-}
-
 FolderNode _buildTree(String rootName, List<FolderRow> rows) {
   final dirs = <String, _Dir>{'': _Dir('')};
   for (final r in rows) {
-    final key = _dirOf(r.locator);
+    final key = folderKeyOf(r.locator);
     var d = dirs[key];
     if (d == null) {
       d = dirs[key] = _Dir(key);
       // Create the missing ancestors, linking each to its parent.
       var child = d;
       while (child.key.isNotEmpty) {
-        final parentKey = _parentOf(child.key);
+        final parentKey = folderKeyOf(child.key);
         final existing = dirs[parentKey];
         if (existing != null) {
           existing.children.add(child);
