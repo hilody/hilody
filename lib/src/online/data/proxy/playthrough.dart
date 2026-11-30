@@ -1,0 +1,153 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+
+import '../../../playback/data/remote_open_coordinator.dart' show OpenClock;
+import '../../../playback/domain/remote_playback.dart';
+import '../../../plugins/data/run/run_cancel.dart';
+import '../../../plugins/domain/net/cancel_token.dart';
+import '../../domain/contract/stream_answer.dart';
+import 'proxy_limits.dart';
+import 'upstream_chunk.dart';
+
+/// How the shared open of a playthrough ended.
+sealed class OpenOutcome {
+  const OpenOutcome();
+}
+
+final class OpenDone extends OpenOutcome {
+  const OpenDone();
+}
+
+/// [failure] null = cancelled (the engine let go, or a drop that already
+/// recorded its own failure): nothing to record.
+final class OpenFailed extends OpenOutcome {
+  const OpenFailed(this.failure);
+
+  final RemoteFailure? failure;
+}
+
+/// What the proxy knows about one stream URL: one shared resolve, first
+/// chunk and sniff, and the counts that decide how long it is served.
+class Playthrough {
+  Playthrough({
+    required this.url,
+    required this.installId,
+    required this.gen,
+    required this.itemId,
+    required this.limits,
+    required this.clock,
+    required this.onCut,
+    required this._onEnded,
+  });
+
+  final String url;
+  final String installId;
+  final int gen;
+  final String itemId;
+  final ProxyLimits limits;
+  final OpenClock clock;
+
+  /// Called when a body of this URL is cut after [offset] bytes.
+  final void Function(String url, int offset, RemoteFailure failure) onCut;
+  final void Function(Playthrough) _onEnded;
+
+  /// The shared open; completes once.
+  final opened = Completer<OpenOutcome>();
+
+  /// Stops the `stream.js` run.
+  final run = RunCancel();
+
+  /// Stops every upstream request of this URL; cancelled when it ends.
+  final token = CancelToken();
+
+  String? format;
+  int total = 0;
+  StreamAnswer? answer;
+  UpstreamTarget? target;
+
+  /// Calls waiting for the shared open, and completed calls not abandoned.
+  int waiters = 0;
+  int refs = 0;
+
+  bool ended = false;
+
+  /// The newest call that counted: failures found while serving are recorded
+  /// in its episode, so a lock or removal is not replaced by a milder one.
+  int seq = 0;
+
+  /// Set before a deliberate cut: later read errors are ignored.
+  bool closing = false;
+
+  /// [end] cancelled the open before it finished (a drop, a close or the
+  /// last waiter leaving): the caller recorded what it needed to.
+  bool cancelledByUs = false;
+
+  Uint8List? _head;
+  Digest? _headDigest;
+  int headLength = 0;
+  Timer? _headTimer;
+  final _bodies = <void Function()>{};
+
+  /// The sniffed bytes, until released.
+  Uint8List? get head => _head;
+
+  /// Whether [bytes] are the bytes that were sniffed.
+  bool headMatches(Uint8List bytes) =>
+      _headDigest != null &&
+      bytes.length == headLength &&
+      sha256.convert(bytes) == _headDigest;
+
+  void setHead(Uint8List bytes) {
+    _head = bytes;
+    headLength = bytes.length;
+    _headDigest = sha256.convert(bytes);
+    _headTimer?.cancel();
+    _headTimer = clock.timer(limits.headKeep, releaseHead);
+  }
+
+  /// Frees the head bytes; the length and digest stay.
+  void releaseHead() {
+    _head = null;
+    _headTimer?.cancel();
+    _headTimer = null;
+  }
+
+  /// Registers a way to cut an open body; returns the unregister function.
+  void Function() trackBody(void Function() cut) {
+    _bodies.add(cut);
+    return () => _bodies.remove(cut);
+  }
+
+  int get openBodies => _bodies.length;
+
+  /// Stops the shared work without ending the playthrough.
+  void cancelWork() {
+    run.cancel();
+    token.cancel();
+  }
+
+  /// Ends it: cuts bodies (nothing is recorded here), cancels every request,
+  /// frees the head and leaves the registry. Idempotent.
+  void end() {
+    if (ended) return;
+    ended = true;
+    closing = true;
+    cancelWork();
+    if (!opened.isCompleted) {
+      cancelledByUs = true;
+      opened.complete(const OpenFailed(null));
+    }
+    final cuts = _bodies.toList();
+    _bodies.clear();
+    for (final cut in cuts) {
+      cut();
+    }
+    releaseHead();
+    _onEnded(this);
+  }
+
+  @override
+  String toString() => 'Playthrough';
+}

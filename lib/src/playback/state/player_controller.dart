@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 
 import '../../media/domain/play_context.dart';
 import '../../media/domain/track_id.dart';
+import '../../platform/domain/setting.dart';
 import '../../platform/domain/settings_store.dart';
 import '../data/queue_repository.dart';
 import '../domain/audio_engine.dart';
@@ -326,13 +327,26 @@ class PlayerController implements PlaybackCommands {
   Future<void> flushPlayback({bool listens = true}) async {
     final saved = _saver.snapshot();
     if (saved != null) {
-      for (final (key, value) in [
-        (positionMsSetting.key, saved.position.inMilliseconds),
-        (currentEntrySetting.key, saved.entryId),
-        (contextSetting.key, contextSetting.encode(saved.context)),
+      for (final (key, write) in <(String, Future<void> Function())>[
+        (
+          positionMsSetting.key,
+          () => writeSetting(
+            _settings,
+            positionMsSetting,
+            saved.position.inMilliseconds,
+          ),
+        ),
+        (
+          currentEntrySetting.key,
+          () => writeSetting(_settings, currentEntrySetting, saved.entryId),
+        ),
+        (
+          contextSetting.key,
+          () => writeSetting(_settings, contextSetting, saved.context),
+        ),
       ]) {
         try {
-          await _settings.write(key, value);
+          await write();
         } on Object catch (e) {
           _log.warning('could not save $key on flush: $e');
         }
@@ -398,7 +412,7 @@ class PlayerController implements PlaybackCommands {
     final id = _queue.currentItem?.entryId;
     if (id == _savedCurrent) return;
     _savedCurrent = id;
-    _write(currentEntrySetting.key, id);
+    _writeSetting(currentEntrySetting, id);
   }
 
   /// The play-next run, written when it changes, so a "play next" after a
@@ -408,12 +422,12 @@ class PlayerController implements PlaybackCommands {
     final ids = _queue.playNextRunIds.toList();
     if (listEquals(ids, _savedRun)) return;
     _savedRun = ids;
-    _write(playNextRunSetting.key, playNextRunSetting.encode(ids));
+    _writeSetting(playNextRunSetting, ids);
   }
 
-  void _write(String key, Object? value) {
-    _settings.write(key, value).catchError((Object e) {
-      _log.warning('could not save $key: $e');
+  void _writeSetting<T>(Setting<T> setting, T value) {
+    writeSetting(_settings, setting, value).catchError((Object e) {
+      _log.warning('could not save ${setting.key}: $e');
     });
   }
 
@@ -473,9 +487,9 @@ class PlayerController implements PlaybackCommands {
     _undo = null;
     _resetPlayback();
     _thaw();
-    _write(shuffleSetting.key, shuffled);
-    _write(contextSetting.key, contextSetting.encode(context));
-    _write(positionMsSetting.key, 0);
+    _writeSetting(shuffleSetting, shuffled);
+    _writeSetting(contextSetting, context);
+    _writeSetting(positionMsSetting, 0);
     if (replaced != null) _replacedCtrl.add(replaced);
   }
 
@@ -701,13 +715,13 @@ class PlayerController implements PlaybackCommands {
   Future<void> _applyVolume(int volume) async {
     if (volume == 0 && _volume > 0) {
       _volumeBeforeMute = _volume;
-      _write(volumeBeforeMuteSetting.key, _volumeBeforeMute);
+      _writeSetting(volumeBeforeMuteSetting, _volumeBeforeMute);
     } else if (volume > 0 && _volumeBeforeMute != null) {
       _volumeBeforeMute = null;
-      _write(volumeBeforeMuteSetting.key, null);
+      _writeSetting(volumeBeforeMuteSetting, null);
     }
     _volume = volume;
-    _write(volumeSetting.key, volume);
+    _writeSetting(volumeSetting, volume);
     if (_restoreVolumePending) {
       await _restoreVolumeUnlessDirty();
     } else {
@@ -720,7 +734,7 @@ class PlayerController implements PlaybackCommands {
   Future<void> setRepeat(RepeatMode mode) => _cmd(() async {
     if (_queue.repeat == mode && _repeatTimes == 0) return;
     _queue = _queue.copyWith(repeat: mode);
-    _write(repeatSetting.key, repeatSetting.encode(mode));
+    _writeSetting(repeatSetting, mode);
     _dropRepeatTimes();
   });
 
@@ -738,10 +752,10 @@ class PlayerController implements PlaybackCommands {
     }
     if (_queue.repeat == RepeatMode.one) {
       _queue = _queue.copyWith(repeat: RepeatMode.off);
-      _write(repeatSetting.key, repeatSetting.encode(RepeatMode.off));
+      _writeSetting(repeatSetting, RepeatMode.off);
     }
     _repeatTimes = count;
-    _write(repeatCountSetting.key, count);
+    _writeSetting(repeatCountSetting, count);
   });
 
   /// Playback is stopped, or the queue is empty or ran out and waits for Play.
@@ -752,7 +766,7 @@ class PlayerController implements PlaybackCommands {
   void _dropRepeatTimes() {
     if (_repeatTimes == 0) return;
     _repeatTimes = 0;
-    _write(repeatCountSetting.key, 0);
+    _writeSetting(repeatCountSetting, 0);
   }
 
   /// The last entry of a pass under "repeat all, reshuffled", with no extra
@@ -767,7 +781,7 @@ class PlayerController implements PlaybackCommands {
   /// the first entry current.
   Future<void> _newPass() async {
     await _applyEdit(reshufflePass(_queue, _random, _keys));
-    _write(shuffleSetting.key, true);
+    _writeSetting(shuffleSetting, true);
   }
 
   /// The index to go on to. At the end of a reshuffled pass the new pass is
@@ -787,13 +801,13 @@ class PlayerController implements PlaybackCommands {
     await _applyEdit(
       on ? shuffleUpcoming(_queue, _random, _keys) : unshuffle(_queue),
     );
-    _write(shuffleSetting.key, on);
+    _writeSetting(shuffleSetting, on);
   });
 
   /// Shuffles the upcoming entries again (shuffle turns on if it was off).
   Future<void> reshuffleUpcoming() => _cmd(() async {
     await _applyEdit(shuffleUpcoming(_queue, _random, _keys));
-    _write(shuffleSetting.key, true);
+    _writeSetting(shuffleSetting, true);
   });
 
   // ---- queue edits ----
@@ -903,8 +917,8 @@ class PlayerController implements PlaybackCommands {
     _undo = null;
     _resetPlayback();
     _thaw();
-    _write(positionMsSetting.key, 0);
-    _write(contextSetting.key, contextSetting.encode(null));
+    _writeSetting(positionMsSetting, 0);
+    _writeSetting(contextSetting, null);
     _replacedCtrl.add(cleared);
   });
 

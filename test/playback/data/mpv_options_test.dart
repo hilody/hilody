@@ -13,6 +13,18 @@ class _Mpv implements MpvProperties {
   Future<void> set(String name, String value) async => props[name] = value;
 }
 
+class _Throwing implements MpvProperties {
+  _Throwing(this.values);
+  final Map<String, String> values;
+
+  @override
+  Future<String> get(String name) async =>
+      values[name] ?? (throw StateError('property unavailable'));
+
+  @override
+  Future<void> set(String name, String value) async {}
+}
+
 void main() {
   test('remote playback options are set and expected', () {
     expect(mpvOptions['network-timeout'], '45');
@@ -30,5 +42,26 @@ void main() {
       _Mpv({'demuxer': 'auto', 'prefetch-playlist': 'yes'}),
     );
     expect(wrong, {'demuxer': 'auto', 'prefetch-playlist': 'yes'});
+  });
+
+  group('MpvPropertyRead', () {
+    final mpv = _Throwing({'a': '12', 'b': '1.5', 'c': 'yes'});
+
+    test('tryGet returns the value, null when mpv throws', () async {
+      expect(await mpv.tryGet('c'), 'yes');
+      expect(await mpv.tryGet('missing'), isNull);
+    });
+
+    test('tryInt parses, null when unreadable or not an int', () async {
+      expect(await mpv.tryInt('a'), 12);
+      expect(await mpv.tryInt('missing'), isNull);
+      expect(await mpv.tryInt('c'), isNull);
+    });
+
+    test('tryDouble parses, null when unreadable or not a number', () async {
+      expect(await mpv.tryDouble('b'), 1.5);
+      expect(await mpv.tryDouble('missing'), isNull);
+      expect(await mpv.tryDouble('c'), isNull);
+    });
   });
 }

@@ -1,0 +1,201 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:logging/logging.dart';
+
+import '../../../playback/data/remote_open_coordinator.dart'
+    show OpenClock, SystemOpenClock;
+import '../../../playback/domain/playable.dart';
+import '../../../playback/domain/remote_playback.dart';
+import '../../../plugins/data/net/plugin_http.dart';
+import '../../../plugins/data/store/plugin_rows.dart';
+import '../../domain/contract/item_ref.dart';
+import '../proxy/failure_memory.dart';
+import '../proxy/install_watcher.dart';
+import '../proxy/lock_gate.dart';
+import '../proxy/loopback_listener.dart';
+import '../proxy/playthroughs.dart';
+import '../proxy/proxy_handler.dart';
+import '../proxy/proxy_limits.dart';
+import '../proxy/proxy_refusal.dart' show plainFailure;
+import '../proxy/proxy_paths.dart';
+import '../proxy/proxy_token.dart';
+import '../run/streaming_run_client.dart';
+
+final _log = Logger('online.proxy');
+
+/// `RemotePlayback` of the online module: plugin streams play through the
+/// loopback proxy. Built once per app run; the constructor starts the server
+/// and the install watcher (its only start-up I/O).
+class OnlineRemotePlayback implements RemotePlayback {
+  OnlineRemotePlayback({
+    required PluginRows rows,
+    required StreamingRunClient runs,
+    required PluginHttpClient http,
+    required Future<Set<String>> Function() lockedIds,
+    this.limits = const ProxyLimits(),
+    this.clock = const SystemOpenClock(),
+    BindServer? bind,
+  }) {
+    gate = LockGate(lockedIds, clock: clock, limits: limits);
+    memory = FailureMemory(clock: clock, limits: limits);
+    watcher = InstallWatcher(
+      rows,
+      onDrop: (id) => playthroughs.dropInstall(id),
+    );
+    playthroughs = Playthroughs(
+      token: token,
+      installs: watcher,
+      gate: gate,
+      runs: runs,
+      http: http,
+      memory: memory,
+      clock: clock,
+      limits: limits,
+    );
+    final handler = ProxyHandler(
+      hub: playthroughs,
+      token: token,
+      port: () => listener.port,
+    );
+    listener = LoopbackListener(
+      token: token,
+      limits: limits,
+      handler: handler.call,
+      onDown: playthroughs.endAll,
+      bind: bind ?? (address, port) => HttpServer.bind(address, port),
+    );
+    _bind();
+  }
+
+  final ProxyLimits limits;
+  final OpenClock clock;
+  final token = ProxyToken();
+  late final LockGate gate;
+  late final FailureMemory memory;
+  late final InstallWatcher watcher;
+  late final Playthroughs playthroughs;
+  late final LoopbackListener listener;
+  var _closed = false;
+
+  /// Starts the server when it is not up. A failed bind is logged (the type
+  /// only); the next call tries again.
+  void _bind() {
+    if (_closed || listener.isUp) return;
+    listener.start().then(
+      (_) {},
+      onError: (Object e) => _log.warning('bind failed (${e.runtimeType})'),
+    );
+  }
+
+  /// Waits up to `readyWait` for the first rows snapshot and the first bind.
+  Future<bool> _ready() async {
+    bool ok() => watcher.isReady && listener.port != null;
+    if (ok()) return true;
+    _bind();
+    final done = Completer<void>();
+    final timer = clock.timer(limits.readyWait, () {
+      if (!done.isCompleted) done.complete();
+    });
+    unawaited(
+      Future.wait([watcher.ready, listener.ready]).then((_) {
+        if (!done.isCompleted) done.complete();
+      }, onError: (Object _) {}),
+    );
+    await done.future;
+    timer.cancel();
+    return ok();
+  }
+
+  /// In-memory lookup: it never runs a script, never queries the database
+  /// and never registers the URL. It may wait up to `readyWait` for the first
+  /// rows snapshot and the first bind; without them no URL can be formed (the
+  /// URL carries the install's generation and a port).
+  @override
+  Future<Playable> urlFor(RemoteTrackRef ref) async {
+    const remote = Unplayable(UnplayableReason.remote);
+    final locator = ref.locator;
+    if (locator.isEmpty ||
+        locator == '.' ||
+        locator == '..' ||
+        decodeItemId(encodeItemId(locator)) != locator) {
+      return remote;
+    }
+    if (!await _ready() || _closed) return remote;
+    final view = watcher.view(ref.installId);
+    if (view == null || ref.account != view.account) {
+      return const Unplayable(UnplayableReason.sourceRemoved);
+    }
+    if (gate.recent(ref.installId) == GateAnswer.locked) {
+      return const Unplayable(UnplayableReason.proLocked);
+    }
+    return RemoteStream(
+      Uri.parse(
+        buildProxyUrl(
+          listener.port!,
+          token.value,
+          ref.installId,
+          view.installedAt,
+          locator,
+        ),
+      ),
+      ref.durationMs,
+      installId: ref.installId,
+      sourceName: view.name,
+    );
+  }
+
+  /// Binds again first when the server is down; when it still cannot bind,
+  /// the failure is recorded (source busy) and the answer is null.
+  @override
+  Future<RemoteOpenOptions?> openOptionsFor(
+    Uri uri, {
+    required Future<void> abandoned,
+  }) async {
+    if (!listener.isUp && !_closed) {
+      try {
+        await listener.start();
+      } on Object catch (e) {
+        _log.warning('bind failed (${e.runtimeType})');
+      }
+      if (!listener.isUp && !_closed) {
+        _recordDown(uri);
+        return null;
+      }
+    }
+    return playthroughs.open(uri, abandoned);
+  }
+
+  void _recordDown(Uri uri) {
+    final key = canonicalProxyUrl(uri.toString());
+    final segments = uri.pathSegments;
+    if (key == null || segments.length != 5) return;
+    final id = segments[2];
+    memory.record(
+      key,
+      plainFailure(RemoteFailureKind.busy, id, watcher.nameOf(id) ?? ''),
+      seq: playthroughs.nextSeq(),
+    );
+  }
+
+  @override
+  Future<RemoteFailure?> failureOf(Uri uri) async {
+    final key = canonicalProxyUrl(uri.toString());
+    return key == null ? null : memory.of(key);
+  }
+
+  /// Does nothing: warming the next stream is not built yet, and a stream the
+  /// proxy has not opened is never served.
+  @override
+  void prepare(Uri uri) {}
+
+  /// Ends the watcher, every playthrough, the server and the gate's timer.
+  Future<void> close() async {
+    if (_closed) return;
+    _closed = true;
+    playthroughs.close();
+    gate.close();
+    await watcher.close();
+    await listener.close();
+  }
+}

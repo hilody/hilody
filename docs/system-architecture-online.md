@@ -1,6 +1,6 @@
 # Online sources architecture
 
-The `online` module (`lib/src/online/`) sits above `library`, `playback` and `plugins` (`architecture.yaml`). It owns what streaming plugins (`metadata.type = streaming`) return and how the app turns it into rows and playback. This document grows with the module; today it covers the contract, the run client, failures, source rows, the track writer and the search UI.
+The `online` module (`lib/src/online/`) sits above `library`, `playback` and `plugins` (`architecture.yaml`). It owns what streaming plugins (`metadata.type = streaming`) return and how the app turns it into rows and playback. This document grows with the module; today it covers the contract, the run client, failures, source rows, the track writer, the search UI and the playback proxy.
 
 ## Layout
 
@@ -9,7 +9,8 @@ The `online` module (`lib/src/online/`) sits above `library`, `playback` and `pl
 - `data/run/`: `StreamingRunClient`, `InstallRunQueue`, the isolate runner.
 - `domain/tracks/`: `persistableCoverUrl` (cover rule) and `playWindow`.
 - `data/tracks/`: `ensurePluginSource`, `cardTrackRow`, `OnlineTrackWriter`.
-- `state/online_data_providers.dart`: run client, writer and capabilities providers.
+- `data/proxy/`: the loopback playback proxy (see Playback proxy). `data/playback/remote_playback_impl.dart`: `OnlineRemotePlayback`, the `RemotePlayback` port.
+- `state/online_data_providers.dart`: run client, writer and capabilities providers. `state/online_playback_providers.dart`: the app-lifetime port provider and its two test seams.
 - `state/search/`: search controllers and play action (see Search UI). `ui/{search,rows,states,online_root}/`: the pages and their parts.
 - `data/contract/`: readers that check plugin output once. They use `cleanText` and `pluginRequestHeaders` from `plugins/domain`.
 
@@ -110,6 +111,21 @@ Rows are written only when the user refers to them: `OnlineTrackWriter.upsertCar
 - **Cover rule** (`persistableCoverUrl`). `cover_url` is stored only for an `https` link without user info, port or fragment, to a public name the plugin's manifest hosts cover (a host the user typed never does), at most 2000 characters, with no query parameter named like a credential (`t`, `s`, `u`, `token`, `key`, `sig`, `api_key`, `x-amz-signature`, `x-amz-credential`, `key-pair-id`, `policy`, `hdnts`, `hmac`, ... compared in lower case) and no query value or path segment equal to a value the user entered in the plugin's settings. Otherwise null, including a link whose percent escapes cannot be decoded (the rule never throws, so one bad card does not stop the others). The card in memory keeps its `artworkUrl` for display.
 - **Measured cost (Linux, load about 4.6, 200 new cards with artist and cover, median of 3):** about 210 ms in memory, about 260 ms on a file database on the background isolate. Above the 50 ms goal; it is latency off the UI isolate (one statement per row). A multi-row upsert helper in `database/` is the follow-up if it matters.
 
+## Playback proxy
+
+`OnlineRemotePlayback` implements the `RemotePlayback` port (`system-architecture-playback.md` § Remote rows). It composes the pieces of `data/proxy/`; the provider `onlineRemotePlaybackProvider` is a plain `Provider` (never `autoDispose`, `ref.read` only, closes the server on dispose). Two narrow seams for tests: `onlineStreamingLocksProvider` (the Free / Pro locked ids; the proxy has no rule of its own and asks only `StreamingGate.lockedIds()`) and `onlineProxyLimitsProvider` (sizes and times). The proxy never writes the database.
+
+- **URL.** `http://127.0.0.1:<port>/<token>/source-plugin/<installId>/<gen>/<item>`: a random 32-byte token per run (constant-time compare), `gen` = the install's `installed_at` (it changes on remove + reinstall, not on update), the item id in `encodeItemId` spelling. A path must equal its own re-encoding, so each id has one spelling. `urlFor` forms it from memory (see the playback doc); the failure memory is keyed by the canonical form.
+- **Pre-check and caps.** Before shelf sees a request, `preCheck` on `dart:io` requires the raw `Host` to be `127.0.0.1:<port>`, no `x-forwarded-*`, no absolute-form target, `GET` or `HEAD` (else 405), and the path and token. Refusals are 404 with no body and no CORS header. At most 32 connections (extras get 503), idle 10 s, at most 2 bodies per URL and 6 in total. A server that dies ends every playthrough (busy) and binds again on the last port; if that port is taken, a new port breaks the URLs already handed out, so those entries fail and are retried at the next Play; `openOptionsFor` binds lazily and records busy when it still cannot.
+- **Open sequence** (`openOptionsFor`, one 41 s deadline from entry, below the engine's 46 s): check A (install live and streaming, generation equal, Free / Pro gate answers free) → resolve `stream.js` through `StreamingRunClient` (at most 26 s) → the first upstream chunk → a full-window sniff (at least 64 KiB or end of file; ID3 up to 1 MiB plus a frame; marker scan over the head) that decides `mp3`, `mov` or `matroska` → check B (the gate once more, then synchronously: not ended, install, generation, free) → the call counts (refcount of completed, not abandoned calls). Every failure is recorded before the answer is null; the engine's own cancel is not recorded. A GET is served only while some call is counted.
+- **Upstream rules.** Every hop (first URL, each of at most 3 redirects, the cached final URL before each chunk) is judged (`judgePluginUrl`: https, declared and consented host, no IP literal, port or userinfo) and dialled through `PluginHttpClient` with pinned public IPs. Ranges are closed 8 MiB chunks (a `200` to a ranged request is refused); each chunk must progress at least 256 KiB (except the last) and a request budget limits one playthrough. The final URL and headers are cached; a 403 / 410 on it is re-followed once. A hop to another host keeps only `user-agent`, `accept`, `accept-language`, cumulatively. The request asks `accept-encoding: identity`; any other encoding is refused. The head is served from memory, or refetched and checked against its sha256 once released (after serving or 60 s).
+- **Failure mapping** (`remote_failure_map.dart`, `proxy_refusal.dart`; codes in the old spellings): track level `http-<status>`, `bad-answer`, `blocked-host`, `blocked-address`, `redirect-blocked`, `redirect-address`, `format-unsupported`; source level busy (plugin server / timeout / internal / changed, stalls, the open deadline: code `timeout`), `rateLimited` with `until`, `authRequired`, `needsConfig`; `offline` for DNS, connect and TLS errors while opening; `sourceRemoved` and `proLocked`. A cancelled run or an own close records nothing.
+- **Drop watcher** (`InstallWatcher` over `PluginRows.watchLive()`): an install that is gone or whose `installed_at` changed records `sourceRemoved`, cancels its tokens and cuts its bodies; an update changes the view and cuts nothing.
+- **Free / Pro.** Checked at open start and end, on every GET and every chunk, through `LockGate`: single flight, a result reused for at most 1 s, a 2 s timeout; an error or timeout is `unknown` and fails closed at open and GET. A lock found at a GET is recorded before the 404.
+- **Timeouts.** `urlFor` ready wait 1.5 s; open 41 s; resolve 26 s; later chunk head 15 s; body stall 15 s; head kept 60 s; server idle 10 s; failure memory 2 min and 256 entries (longer than the engine's open wait plus `network-timeout`).
+- **Logging.** `Logger('online.proxy')`: install id, status, byte counts, code and error type only. Never a token, host, URL, header value or plugin text.
+- **Left for later.** Expiry margin, one fresh resolve on 403, the dead mark, fine failure codes and the plugin log, the cut record (`onCut` is a no-op hook), `prepare` prefetch and a parked first chunk, serving upstreams that ignore `Range`, HLS.
+
 ## Search UI
 
 Search-only slice (plan U0a, 2026-11-28). The Trực tuyến tab is live (see Root page): the search pages open from the root's 🔍 button and recent searches.
@@ -159,7 +175,7 @@ Under kept rows a failed page shows the same strips compact (title only) as a fo
 
 **Recent searches** are shared with the library: see [system-architecture-library.md](./system-architecture-library.md) § Search history. A query is recorded when the user opens its results (`openResults`), not while typing.
 
-**Not in U0a** (later PRs): filters / `more` sections; shelf arrows and shelf cards that open albums, playlists and artists (shelf cards are shown, tapping does nothing); heart and ⋮ menus on rows; stream resolving, so playback of a written row skips with `Unplayable(remote)` until P2a; HLS and radio (v2). Device self-checks: `integration_test/online_search_selfcheck_test.dart` (search pages), `integration_test/online_sources_selfcheck_test.dart` (tab, sources sheet, Free / Pro / lapsed, keys, screenshots).
+**Not in U0a** (later PRs): filters / `more` sections; shelf arrows and shelf cards that open albums, playlists and artists (shelf cards are shown, tapping does nothing); heart and ⋮ menus on rows; HLS and radio (v2). Device self-checks: `integration_test/online_search_selfcheck_test.dart` (search pages), `integration_test/online_sources_selfcheck_test.dart` (tab, sources sheet, Free / Pro / lapsed, keys, screenshots).
 
 ## Fixtures
 

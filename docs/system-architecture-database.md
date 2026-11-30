@@ -124,7 +124,7 @@ The full list is in [Foreign key list](#foreign-key-list).
 
 ### Online rows
 
-- A `remote` row is upserted on every reference (playlist, history, queue) and on every successful resolve for playback. The upsert runs in the same transaction as the referencing insert.
+- A `remote` row is upserted on every reference (playlist, history, queue). The upsert runs in the same transaction as the referencing insert. The playback proxy never writes `tracks`.
 - Helpers accept a `DatabaseConnectionUser`, so any database object can call them inside its own transaction.
 - Last write wins on snapshot columns. User columns are untouched.
 

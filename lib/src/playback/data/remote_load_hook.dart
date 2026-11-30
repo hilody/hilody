@@ -22,6 +22,28 @@ const _pinFormat = 'file-local-options/demuxer-lavf-format';
 const _pinOptions = 'file-local-options/demuxer-lavf-o';
 const _pinStart = 'file-local-options/start';
 
+const _pinWhitelist = 'protocol_whitelist=none';
+const _pinTableOfContents = 'usetoc=1';
+
+/// The per-file `demuxer-lavf-o` list for [format] (mpv key-value list).
+/// ffmpeg's mp3 demuxer uses a Xing/Info TOC to seek only with `usetoc=1`;
+/// without it a seek in a remote file reads every byte up to the target. A
+/// file without a TOC falls back to the normal seek.
+String _lavfOptions(String format) => format == 'mp3'
+    ? 'protocol_whitelist=[none],$_pinTableOfContents'
+    : 'protocol_whitelist=[none]';
+
+/// Checks mpv's read-back (bracket-free) of the options list. The whitelist
+/// pin is security and must be there; nothing but `usetoc=1` may sit beside it.
+/// Returns null when the pin is wrong, else whether `usetoc=1` stuck.
+bool? _readBackOptions(String got) {
+  final items = got.split(',');
+  if (items.where((i) => i == _pinWhitelist).length != 1) return null;
+  final rest = items.where((i) => i != _pinWhitelist).toList();
+  if (rest.any((i) => i != _pinTableOfContents)) return null;
+  return rest.isNotEmpty;
+}
+
 /// What mpv hands out for a local path: absolute path (no scheme) or file URI.
 bool _isLocalPath(String path) {
   if (path.isEmpty) return false;
@@ -69,7 +91,7 @@ Future<HookOutcome> runRemoteLoadHook({
   }
   try {
     await mpv.set(_pinFormat, format);
-    await mpv.set(_pinOptions, 'protocol_whitelist=[none]');
+    await mpv.set(_pinOptions, _lavfOptions(format));
     if (slot.start > Duration.zero) {
       final s = (slot.start.inMicroseconds / 1e6).toStringAsFixed(3);
       await mpv.set(_pinStart, s);
@@ -79,7 +101,12 @@ Future<HookOutcome> runRemoteLoadHook({
     final gotOptions = (await mpv.get(_pinOptions))
         .replaceAll('[', '')
         .replaceAll(']', '');
-    if (gotFormat == format && gotOptions == 'protocol_whitelist=none') {
+    final toc = _readBackOptions(gotOptions);
+    if (gotFormat == format && toc != null) {
+      // A missing `usetoc` only makes seeks slow, so it never refuses.
+      if (format == 'mp3' && !toc && !quiet) {
+        _log.warning('mp3 seek TOC option did not stick; seeks read forward');
+      }
       return HookOutcome.pinned;
     }
     onCode(slot.token, codeOptionsNotApplied);

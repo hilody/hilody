@@ -148,7 +148,9 @@ rebase conflict, take either side and run the two commands again.
   call it inside a widget or provider body.
 - Name it `<module>.<name>` (`app` is the prefix for global appearance keys). A value a decoder does not understand falls back to
   the default and is logged; a store is never a reason to crash.
-- Write through the notifier's `set`, which updates state at once. Nothing
+- Write through the notifier's `set`, which updates state at once. Outside a
+  notifier read with `readSetting(store, setting)` and write with
+  `writeSetting(store, setting, value)` (platform/domain/setting.dart). Nothing
   reads the file directly.
 - A setting that must survive a crash mid-action is flushed by a flush hook
   (ARCHITECTURE.md, Flush and exit).

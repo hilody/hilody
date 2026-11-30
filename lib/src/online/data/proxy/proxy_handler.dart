@@ -1,0 +1,96 @@
+import 'dart:io';
+
+import 'package:logging/logging.dart';
+import 'package:shelf/shelf.dart';
+
+import 'body_pump.dart';
+import 'playthroughs.dart';
+import 'proxy_answer.dart';
+import 'proxy_paths.dart';
+import 'proxy_token.dart';
+import 'range_request.dart';
+
+final _log = Logger('online.proxy');
+
+/// The shelf side of the proxy, behind `preCheck`: answers `GET` and `HEAD`
+/// of an opened stream with `200`, `206` or `416`, from the playthrough's
+/// total and sniffed format. Nothing a plugin or upstream says reaches the
+/// headers.
+class ProxyHandler {
+  ProxyHandler({required this.hub, required this.token, required this.port});
+
+  final Playthroughs hub;
+  final ProxyToken token;
+
+  /// The port the server is bound to now.
+  final int? Function() port;
+
+  var _bodies = 0;
+
+  /// Bodies being sent, all URLs.
+  int get openBodies => _bodies;
+
+  /// Never throws: a failure is a `502` and its type in the log.
+  Future<Response> call(Request request, ProxyTarget target) async {
+    try {
+      return await _serve(request, target);
+    } on Object catch (e) {
+      _log.warning('handler failed (${e.runtimeType})');
+      return Response(HttpStatus.badGateway);
+    }
+  }
+
+  Future<Response> _serve(Request request, ProxyTarget t) async {
+    final bound = port();
+    final url = bound == null || t.itemId == '.' || t.itemId == '..'
+        ? null
+        : canonicalProxyUrl(
+            buildProxyUrl(bound, token.value, t.installId, t.gen, t.itemId),
+          );
+    // A lock, a drop or an unknown gate is recorded before this says no.
+    if (url == null || !await hub.servableNow(url)) {
+      return emptyAnswer(HttpStatus.notFound);
+    }
+    final p = hub.lookup(url);
+    final format = p?.format;
+    if (p == null || p.ended || format == null) {
+      return emptyAnswer(HttpStatus.notFound);
+    }
+    final isGet = request.method == 'GET';
+    final limits = hub.limits;
+    if (isGet &&
+        (p.openBodies >= limits.maxBodiesPerUrl ||
+            _bodies >= limits.maxBodies)) {
+      return emptyAnswer(HttpStatus.serviceUnavailable);
+    }
+    final range = RangeRequest.parse(request.headers['range']);
+    final span = range.within(p.total);
+    if (span == null) {
+      _log.info('${request.method} ${t.installId} 416 */${p.total}');
+      return unsatisfiableAnswer(p.total);
+    }
+    final status = range.partial ? HttpStatus.partialContent : HttpStatus.ok;
+    _log.info(
+      '${request.method} ${t.installId} $status '
+      '${span.start}-${span.end}/${p.total}',
+    );
+    final headers = mediaHeaders(
+      format: format,
+      start: span.start,
+      end: span.end,
+      total: p.total,
+      partial: range.partial,
+    );
+    if (!isGet) return mediaAnswer(status, headers, null);
+    // The body counts from here to its end: the next request sees it.
+    _bodies++;
+    final pump = BodyPump(
+      hub,
+      p,
+      from: span.start,
+      end: span.end,
+      onClosed: () => _bodies--,
+    );
+    return mediaAnswer(status, headers, pump.stream);
+  }
+}

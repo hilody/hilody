@@ -1,6 +1,7 @@
 import 'package:logging/logging.dart';
 
 import '../../platform/domain/app_paths.dart';
+import '../../platform/domain/setting.dart';
 import '../../platform/domain/settings_store.dart';
 import '../domain/app_font.dart';
 import '../domain/builtin_fonts.dart';
@@ -59,7 +60,7 @@ Future<String> prepareStartupFont({
     );
     if (raw != null && raw != id) {
       try {
-        await settings.write(fontSetting.key, fontSetting.encode(id));
+        await writeSetting(settings, fontSetting, id);
       } on Object catch (e, st) {
         _log.warning('Could not rewrite the font setting', e, st);
       }

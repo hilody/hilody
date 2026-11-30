@@ -14,24 +14,24 @@ import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/online/state/online_playback_providers.dart';
 import 'package:kanaru/src/playback/data/media_kit_engine.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/playback/domain/playback_views.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
-import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:media_kit/media_kit.dart' hide Playable;
 import 'package:material_ui/material_ui.dart' show Navigator;
 
 import '../test/database/support/test_db.dart';
 import '../test/playback/support/remote_loopback.dart';
-import 'support/seam_app_start.dart';
+import 'support/harness.dart';
 
 /// The remote playback seam through the real app engine (libmpv), with a fake
-/// port that hands out URLs of an in-test loopback server (no proxy exists
-/// yet) and plugin rows seeded into the real database.
+/// port that hands out URLs of an in-test loopback server (not the online
+/// proxy: the test overrides `onlineRemotePlaybackProvider`) and plugin rows seeded into the real database.
 ///
 /// Steps: local-only queue (next / previous / pause / seek); local -> remote ->
 /// local; port offline (one "no network" notice, paused on the entry, Retry
@@ -64,10 +64,10 @@ void main() {
     final port = _SeamPort(server, token);
     final hooks = <Map<String, String>>[];
 
-    final app = await startKanaruWithOverrides(
+    final app = await startKanaru(
       tester,
       overrides: [
-        remotePlaybackProvider.overrideWithValue(port),
+        onlineRemotePlaybackProvider.overrideWithValue(port),
         audioEngineFactoryProvider.overrideWithValue(() {
           final player = Player(
             configuration: const PlayerConfiguration(

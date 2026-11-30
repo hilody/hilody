@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:logging/logging.dart';
 
 import '../../../database/state/database_providers.dart';
 import '../../../platform/domain/setting.dart';
@@ -17,19 +16,6 @@ import 'duplicate_hiding.dart';
 import 'scan_controller.dart';
 import 'read_rules_settings.dart';
 import 'scan_settings.dart';
-
-/// Reads a boolean setting from the store at call time, falling back to the
-/// default for a missing or unreadable value.
-bool _flag(Ref ref, Setting<bool> setting) {
-  final raw = ref.read(settingsStoreProvider).read(setting.key);
-  if (raw == null) return setting.defaultValue;
-  try {
-    return setting.decode(raw);
-  } on FormatException catch (e) {
-    Logger('library.scan').warning('bad value for ${setting.key}: $e');
-    return setting.defaultValue;
-  }
-}
 
 /// The scanner. It watches only the database and the app paths: settings,
 /// permissions, catalog and native ports are read when a pass starts, so a
@@ -64,7 +50,8 @@ final scanControllerProvider = Provider<ScanController>((ref) {
         runScanPass(deps(), session, hooks, full: full),
     runCoverMisses: (session, hooks, keys) =>
         runCoverMisses(deps(), session, hooks, keys),
-    isSetupDone: () => _flag(ref, setupDoneSetting),
+    isSetupDone: () =>
+        readSetting(ref.read(settingsStoreProvider), setupDoneSetting),
     collectGarbage: () async {
       await runTrackGc(db, now: now());
     },
