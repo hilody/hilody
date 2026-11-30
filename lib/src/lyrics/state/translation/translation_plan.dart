@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../media/domain/track_id.dart';
 import '../../data/translation/translation_job_types.dart';
 import '../../domain/lyrics_status.dart';
-import '../../domain/translation/lyrics_content_hash.dart';
+import '../../domain/lyrics_content_hash.dart';
 import '../../domain/translation/translate_input.dart';
 import '../../domain/translation/translation_language.dart';
 import '../../domain/translation/translation_lines.dart';

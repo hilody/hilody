@@ -215,8 +215,8 @@ class PluginConfigStore {
   ) async {
     final valuesText = jsonEncode(values);
     final choicesText = encodeChoices(choices);
-    if (utf8Length(valuesText) > maxConfigJsonBytes ||
-        utf8Length(choicesText) > maxConfigJsonBytes) {
+    if (utf8.encode(valuesText).length > maxConfigJsonBytes ||
+        utf8.encode(choicesText).length > maxConfigJsonBytes) {
       return ConfigWrite.tooLarge;
     }
     final changed = await _db.customUpdate(

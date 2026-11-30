@@ -45,14 +45,12 @@ class VariableMissing extends VariableRead {
   final String reason;
 }
 
-int utf8Length(String s) => utf8.encode(s).length;
-
 /// Cuts [text] to at most [maxBytes] UTF-8 bytes on a character boundary and
 /// ends it with `\n[…]` when something was cut.
 String clipUtf8(String text, int maxBytes) {
-  if (utf8Length(text) <= maxBytes) return text;
+  if (utf8.encode(text).length <= maxBytes) return text;
   const marker = '\n[…]';
-  final room = maxBytes - utf8Length(marker);
+  final room = maxBytes - utf8.encode(marker).length;
   if (room <= 0) return '';
   final out = StringBuffer();
   var used = 0;

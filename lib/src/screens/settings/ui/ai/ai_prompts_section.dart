@@ -11,7 +11,7 @@ import '../../../../ai/domain/variables/template_analysis.dart';
 import '../../../../ai/state/ai_settings_providers.dart';
 import '../../../../ai/state/prompt_template_ops.dart';
 import '../../settings_routes.dart';
-import 'ai_catalog_labels.dart';
+import '../../../../ai/ui/ai_builtin_texts.dart';
 
 final _log = Logger('settings.ai_prompts');
 

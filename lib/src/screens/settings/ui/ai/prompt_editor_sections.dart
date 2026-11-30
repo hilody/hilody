@@ -5,7 +5,7 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../ai/domain/variables/template_analysis.dart';
 import '../../../../ai/domain/variables/variable_catalog.dart';
 import '../settings_scaffold.dart';
-import 'ai_catalog_labels.dart';
+import '../../../../ai/ui/ai_builtin_texts.dart';
 import 'prompt_editor_delete_block.dart';
 import 'prompt_editor_fields.dart';
 import 'prompt_editor_preview.dart';

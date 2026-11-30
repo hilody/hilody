@@ -4,7 +4,6 @@ import 'package:drift/drift.dart';
 
 import '../../../database/app_database.dart';
 import '../install/write_queue.dart';
-import 'plugin_store_rules.dart';
 
 /// What a run starts from: the stored map and the clear counter it was read
 /// at. `json` is empty when nothing is stored.
@@ -21,8 +20,8 @@ int storageSizeBytes(String json) {
     var total = 0;
     for (final e in decoded.entries) {
       final value = e.value;
-      total += utf8Length(e.key as String);
-      if (value is String) total += utf8Length(value);
+      total += utf8.encode(e.key as String).length;
+      if (value is String) total += utf8.encode(value).length;
     }
     return total;
   } on FormatException {

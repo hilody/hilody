@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/data/online/lyrics_run_client.dart';
 import 'package:kanaru/src/lyrics/data/online/run_online_lookup.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_cache_pick.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
 import 'package:kanaru/src/plugins/data/run/run_cancel.dart';

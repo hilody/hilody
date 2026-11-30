@@ -1,4 +1,5 @@
 import '../lyrics.dart';
+import '../lyrics_content_hash.dart';
 import '../lyrics_status.dart';
 import 'lyrics_match.dart';
 import 'lyrics_source.dart';

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../conversation/parts.dart';
 import '../tools/tool_env.dart';
 import 'data_fence.dart';
@@ -119,7 +121,7 @@ Future<FillResult> fillVariables({
   final over = [
     for (final e in reads.entries)
       if (e.value is VariableFound &&
-          utf8Length((e.value as VariableFound).full) > maxBytes)
+          utf8.encode((e.value as VariableFound).full).length > maxBytes)
         e.key,
   ];
   if (over.isNotEmpty && !shortVersion) return FillOversize(over);

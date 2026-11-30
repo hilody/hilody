@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../../database/app_database.dart';
@@ -55,7 +57,7 @@ class PluginRepoRows {
     required AddressKind addressKind,
     required int now,
   }) {
-    if (utf8Length(catalogJson) > maxCatalogJsonBytes) {
+    if (utf8.encode(catalogJson).length > maxCatalogJsonBytes) {
       return Future.value((RepoWrite.tooLarge, null));
     }
     return _db.transaction(() async {
@@ -86,7 +88,7 @@ class PluginRepoRows {
     required AddressKind addressKind,
     required int now,
   }) async {
-    if (utf8Length(catalogJson) > maxCatalogJsonBytes) {
+    if (utf8.encode(catalogJson).length > maxCatalogJsonBytes) {
       return RepoWrite.tooLarge;
     }
     return _update(

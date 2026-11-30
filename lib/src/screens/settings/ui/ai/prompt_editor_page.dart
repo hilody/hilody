@@ -12,7 +12,7 @@ import '../../settings_routes.dart';
 import '../../state/ai_prompt_editor.dart';
 import '../../state/ai_prompt_editor_guard.dart';
 import '../settings_scaffold.dart';
-import 'ai_catalog_labels.dart';
+import '../../../../ai/ui/ai_builtin_texts.dart';
 import 'prompt_editor_dialogs.dart';
 import 'prompt_editor_fields.dart';
 import 'prompt_editor_footer.dart';

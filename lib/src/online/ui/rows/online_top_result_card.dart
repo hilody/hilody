@@ -5,7 +5,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/contract/online_card.dart';
 
 /// Label of a card kind: "Bài hát", "Album", "Playlist", "Nghệ sĩ".
-String onlineKindLabel(AppLocalizations l10n, OnlineCardKind kind) =>
+String onlineCardKindLabel(AppLocalizations l10n, OnlineCardKind kind) =>
     switch (kind) {
       OnlineCardKind.track => l10n.onlineKindSong,
       OnlineCardKind.album => l10n.onlineKindAlbum,
@@ -77,7 +77,7 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
     final card = widget.card;
     final onPlay = widget.onPlay;
     final artist = card.artist;
-    final kind = onlineKindLabel(l10n, card.kind);
+    final kind = onlineCardKindLabel(l10n, card.kind);
     final button = onPlay == null
         ? null
         : FilledButton.icon(

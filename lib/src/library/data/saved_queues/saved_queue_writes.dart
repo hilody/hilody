@@ -18,7 +18,7 @@ Future<bool> deleteSavedQueueRow(AppDatabase db, String uid) async =>
 /// Hard-deletes the entries of saved queue [uid] whose track is `missing` or
 /// `hidden` at the time of the call, and returns how many went. No tombstone:
 /// a saved queue is not synced. Does not touch `saved_at` or `updated_at`.
-Future<int> removeMissingEntries(AppDatabase db, String uid) =>
+Future<int> removeMissingSavedQueueEntries(AppDatabase db, String uid) =>
     writeNotifyingOnChange(
       db,
       'DELETE FROM playlist_entries WHERE playlist_id = '

@@ -9,7 +9,7 @@ import '../../../../ai/domain/variables/variable_catalog.dart';
 import '../../../../ai/state/ai_settings_providers.dart';
 import '../../../../platform/state/settings_providers.dart';
 import '../../../../playback/state/playback_settings_providers.dart';
-import 'ai_catalog_labels.dart';
+import '../../../../ai/ui/ai_builtin_texts.dart';
 
 final _log = Logger('settings.ai_tools');
 

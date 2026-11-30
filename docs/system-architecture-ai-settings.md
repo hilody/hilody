@@ -48,7 +48,7 @@ returns true, and with "Hiện lại lần sau" unticked it writes `ai.auto_ask`
 false. A toast names the new state and, when unticked, where to turn the
 question back on.
 
-## Template and variable labels (`ai_catalog_labels.dart`)
+## Template and variable labels (`ai/ui/ai_builtin_texts.dart`)
 
 The engine stores keys only. `builtinTemplateText(l10n, key)` returns the
 label and body of a builtin template (`BuiltinTemplateKeys`), `null` for any
