@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../foundation/text/text_fold.dart' show asciiLower;
 import '../../domain/local_audio_catalog.dart';
 import '../local_files/walk_isolate.dart' show defaultWalkTimeout;
 import 'media_index_targets.dart';
@@ -15,12 +16,6 @@ import 'media_store_like_pattern.dart';
 final _volumeAppData = RegExp(
   r'^/storage/(?:emulated/\d+|[^/]+)/Android(?:/|$)',
 );
-final _upper = RegExp('[A-Z]');
-
-/// ASCII-only lower-casing: SQLite's `LIKE` folds nothing else, so the Dart
-/// re-check must not either.
-String _fold(String s) =>
-    s.replaceAllMapped(_upper, (m) => m[0]!.toLowerCase());
 
 /// [LocalAudioCatalog] for Android, over MediaStore (paths, no SAF).
 ///
@@ -86,7 +81,7 @@ class MediaStoreAudioCatalog implements LocalAudioCatalog {
   /// the path is outside. Case follows SQLite `LIKE` (ASCII only).
   static String? _relDir(String path, String prefix) {
     if (path.length <= prefix.length ||
-        _fold(path.substring(0, prefix.length)) != _fold(prefix)) {
+        asciiLower(path.substring(0, prefix.length)) != asciiLower(prefix)) {
       return null;
     }
     final rel = path.substring(prefix.length);

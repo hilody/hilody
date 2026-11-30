@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/text/text_fold.dart' show foldedMatcher;
 import '../../domain/playlists/playlist_ids.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../playlist_common/playlist_cover.dart';
@@ -96,6 +97,12 @@ class AddToPlaylistPickerContent {
   /// Non-null (the picker shows its filter field) above 10 playlists.
   String? get filterHint =>
       showFilter(_rows.rows.length) ? l10n.playlistFilterHint : null;
+
+  /// The picker's filter (folds like the app's search), or null below the
+  /// threshold.
+  MultiSelectionFilter? get filter => filterHint == null
+      ? null
+      : MultiSelectionFilter(hint: filterHint!, matcher: foldedMatcher);
 
   String get cancelLabel => l10n.playlistCancel;
 

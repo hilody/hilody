@@ -32,6 +32,16 @@ final _options = [
 ];
 final _favorites = _opt('Favorites', 'Yêu thích');
 
+/// A filter whose matcher is a plain case-insensitive substring test; every
+/// query it is given lands in [queries].
+MultiSelectionFilter _filter([List<String>? queries]) => MultiSelectionFilter(
+  hint: 'Filter',
+  matcher: (query) {
+    queries?.add(query);
+    return (text) => text.toLowerCase().contains(query.toLowerCase());
+  },
+);
+
 /// Opens the picker; `result` is the future the picker returned.
 class _Run {
   Future<Set<String>?>? result;
@@ -43,7 +53,7 @@ Widget _opener(
   List<SelectionOption<String>> pinned = const [],
   Set<String> initial = const {},
   MultiSelectionAction<String>? leadingAction,
-  String? filterHint,
+  MultiSelectionFilter? filter,
   Future<bool> Function(Set<String>)? confirm,
   Duration? confirmTimeout = const Duration(seconds: 10),
   bool Function(Set<String>)? canConfirm,
@@ -61,7 +71,7 @@ Widget _opener(
       pinned: pinned,
       initial: initial,
       leadingAction: leadingAction,
-      filterHint: filterHint,
+      filter: filter,
       selectAllLabel: selectAllLabel,
       selectedCountLabel: selectAllLabel == null ? null : (n, t) => '$n / $t',
       footerNote: (context, s) =>
@@ -86,7 +96,7 @@ Future<_Run> _show(
   List<SelectionOption<String>> pinned = const [],
   Set<String> initial = const {},
   MultiSelectionAction<String>? leadingAction,
-  String? filterHint,
+  MultiSelectionFilter? filter,
   Future<bool> Function(Set<String>)? confirm,
   Duration? confirmTimeout = const Duration(seconds: 10),
   bool Function(Set<String>)? canConfirm,
@@ -106,7 +116,7 @@ Future<_Run> _show(
         pinned: pinned,
         initial: initial,
         leadingAction: leadingAction,
-        filterHint: filterHint,
+        filter: filter,
         confirm: confirm,
         confirmTimeout: confirmTimeout,
         canConfirm: canConfirm,
@@ -358,13 +368,13 @@ void main() {
   });
 
   group('filter', () {
-    testWidgets('no field without filterHint', (tester) async {
+    testWidgets('no field without a filter', (tester) async {
       await _show(tester);
       expect(find.byType(KFilterField), findsNothing);
     });
 
     testWidgets('the field does not take focus on open', (tester) async {
-      await _show(tester, filterHint: 'Filter');
+      await _show(tester, filter: _filter());
       expect(
         tester
             .widget<EditableText>(find.byType(EditableText))
@@ -375,7 +385,7 @@ void main() {
     });
 
     testWidgets('hides rows but keeps their ticks', (tester) async {
-      final run = await _show(tester, filterHint: 'Filter');
+      final run = await _show(tester, filter: _filter());
       await tester.tap(_row('Rock'));
       await tester.pump();
       await tester.enterText(find.byType(TextField), 'jazz');
@@ -395,7 +405,7 @@ void main() {
     testWidgets('the cross clears the text and the applied filter', (
       tester,
     ) async {
-      await _show(tester, filterHint: 'Filter');
+      await _show(tester, filter: _filter());
       await tester.enterText(find.byType(TextField), 'jazz');
       await tester.pumpAndSettle();
       expect(find.byType(SelectionRow), findsOneWidget);
@@ -408,17 +418,17 @@ void main() {
       );
     });
 
-    testWidgets('matches filterText folded, never the title widget', (
-      tester,
-    ) async {
+    testWidgets('matches filterText with the given matcher, never the title '
+        'widget', (tester) async {
+      final queries = <String>[];
       await _show(
         tester,
-        filterHint: 'Filter',
+        filter: _filter(queries),
         options: [
           const SelectionOption<String>(
             value: 'a',
             title: Text('Rock'),
-            filterText: 'Metal Vũ Cát',
+            filterText: 'Metal Band',
           ),
           const SelectionOption<String>(value: 'b', title: Text('Always')),
         ],
@@ -427,17 +437,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Rock'), findsNothing, reason: 'title is not searched');
       expect(find.text('Always'), findsOneWidget, reason: 'no filterText');
-      await tester.enterText(find.byType(TextField), 'vu cat');
+      await tester.enterText(find.byType(TextField), 'metal');
       await tester.pumpAndSettle();
       expect(find.text('Rock'), findsOneWidget);
+      expect(queries.last, 'metal', reason: 'the typed text reaches the rule');
+      expect(queries, contains('rock'));
     });
 
     testWidgets('pinned rows filter; divider goes when none is visible', (
       tester,
     ) async {
-      await _show(tester, filterHint: 'Filter', pinned: [_favorites]);
+      await _show(tester, filter: _filter(), pinned: [_favorites]);
       expect(find.byType(Divider), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'yeu');
+      await tester.enterText(find.byType(TextField), 'thích');
       await tester.pumpAndSettle();
       expect(_row('Favorites'), findsOneWidget);
       expect(find.byType(Divider), findsNothing, reason: 'nothing follows');
@@ -448,7 +460,7 @@ void main() {
     });
 
     testWidgets('no match leaves no rows and no error', (tester) async {
-      await _show(tester, filterHint: 'Filter');
+      await _show(tester, filter: _filter());
       await tester.enterText(find.byType(TextField), 'zzz');
       await tester.pumpAndSettle();
       expect(find.byType(SelectionRow), findsNothing);
@@ -742,7 +754,7 @@ void main() {
           tester,
           size: size,
           textScale: 2,
-          filterHint: 'Filter',
+          filter: _filter(),
           pinned: [_favorites],
           leadingAction: _action([]),
           title: const Text(

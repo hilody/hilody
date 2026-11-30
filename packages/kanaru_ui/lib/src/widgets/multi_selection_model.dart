@@ -1,6 +1,16 @@
-import 'fold_for_match.dart';
 import 'multi_selection_parts.dart';
 import 'selection_picker.dart';
+
+/// The filter field of a multi picker: its [hint] and the rule that decides
+/// which rows stay. A field without a rule cannot be built.
+class MultiSelectionFilter {
+  const MultiSelectionFilter({required this.hint, required this.matcher});
+
+  final String hint;
+
+  /// Called with the typed text; returns the test for a row's filter text.
+  final bool Function(String) Function(String query) matcher;
+}
 
 /// What one entry of the scrolling list of a multi picker is.
 enum MultiKind { banner, selectAll, option, divider, action, empty, footer }
@@ -26,6 +36,7 @@ class MultiSelectionView<T> {
     required this.options,
     required this.chosen,
     required String query,
+    this.filter,
     required this.action,
     required this.hasBanner,
     required this.hasEmptyNote,
@@ -52,9 +63,9 @@ class MultiSelectionView<T> {
         allRows.where((o) => o.enabled).every((o) => o.leading != null);
     showAll = hasSelectAll && enabledValues.length >= 2;
 
-    final match = foldedMatcher(query);
+    final match = filter?.matcher(query);
     bool shown(SelectionOption<T> o) =>
-        o.filterText == null || match(o.filterText!);
+        match == null || o.filterText == null || match(o.filterText!);
     final visiblePinned = pinned.where(shown).toList();
     final visibleAdded = addedRows.where(shown).toList();
     final visibleOptions = options.where(shown).toList();
@@ -77,6 +88,7 @@ class MultiSelectionView<T> {
   final List<SelectionOption<T>> pinned;
   final List<SelectionOption<T>> options;
   final Set<T> chosen;
+  final MultiSelectionFilter? filter;
   final MultiSelectionAction<T>? action;
   final bool hasBanner;
   final bool hasEmptyNote;

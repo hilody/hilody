@@ -28,7 +28,7 @@ void Function(BuildContext) _open(
       options: c.options,
       pinned: c.pinned,
       leadingAction: c.leadingAction,
-      filterHint: c.filterHint,
+      filter: c.filter,
       footerNote: c.footerNote,
       cancelLabel: c.cancelLabel,
       confirmLabel: c.confirmLabel,
@@ -199,6 +199,39 @@ void main() {
     await tester.enterText(find.byType(TextField), '');
     await tester.pumpAndSettle();
     expect(_ticked(tester, 'List 10'), isTrue);
+  });
+
+  testWidgets('the filter folds diacritics like the app search', (
+    tester,
+  ) async {
+    final s = await _fixture(tester, playlists: 11);
+    await tester.runAsync(() async {
+      s.fx.clock += 100;
+      await s.fx.repo.createPlaylist(
+        name: 'Metal Vũ Cát',
+        tracks: [s.tracks.first],
+      );
+      s.fx.clock += 100;
+      await s.fx.repo.createPlaylist(name: 'Yêu', tracks: [s.tracks.first]);
+      s.fx.clock += 100;
+      await s.fx.repo.createPlaylist(
+        name: 'Blinding Lights',
+        tracks: [s.tracks.first],
+      );
+    });
+    final c = await _content(tester, s);
+    await pumpOpener(tester, onOpen: _open(c, _Opened()));
+    await openIt(tester);
+
+    await tester.enterText(find.byType(TextField), 'vu cat');
+    await tester.pumpAndSettle();
+    expect(_row('Metal Vũ Cát'), findsOneWidget);
+    expect(_row('Blinding Lights'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'yeu');
+    await tester.pumpAndSettle();
+    expect(_row('Yêu'), findsOneWidget);
+    expect(_row('Metal Vũ Cát'), findsNothing);
   });
 
   testWidgets('new playlist: named in a dialog, ticked, recorded in order', (
