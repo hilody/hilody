@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import 'track_ref_snapshot.dart';
 
 /// One piece of a message. Stored as JSON by `parts_codec.dart`; a part type
@@ -111,7 +113,7 @@ class ToolCallPart extends AiPart {
       other.providerId == providerId &&
       other.name == name &&
       other.rawArgs == rawArgs &&
-      _jsonEquals(other.args, args);
+      const DeepCollectionEquality().equals(other.args, args);
 
   @override
   int get hashCode => Object.hash(id, providerId, name, rawArgs);
@@ -140,7 +142,7 @@ class ToolResultPart extends AiPart {
       other.providerId == providerId &&
       other.name == name &&
       other.isError == isError &&
-      _jsonEquals(other.content, content);
+      const DeepCollectionEquality().equals(other.content, content);
 
   @override
   int get hashCode => Object.hash(id, providerId, name, isError);
@@ -216,8 +218,8 @@ class ReplacedQueueSnapshot {
       other is ReplacedQueueSnapshot &&
       other.shuffled == shuffled &&
       other.previousIndex == previousIndex &&
-      _jsonEquals(other.tracks, tracks) &&
-      _jsonEquals(other.userOrder, userOrder);
+      const DeepCollectionEquality().equals(other.tracks, tracks) &&
+      const DeepCollectionEquality().equals(other.userOrder, userOrder);
 
   @override
   int get hashCode => Object.hash(shuffled, previousIndex, tracks.length);
@@ -246,9 +248,9 @@ class DonePart extends AiPart {
       other is DonePart &&
       other.callId == callId &&
       other.replacedQueue == replacedQueue &&
-      _jsonEquals(other.added, added) &&
-      _jsonEquals(other.removed, removed) &&
-      _jsonEquals(other.absent, absent);
+      const DeepCollectionEquality().equals(other.added, added) &&
+      const DeepCollectionEquality().equals(other.removed, removed) &&
+      const DeepCollectionEquality().equals(other.absent, absent);
 
   @override
   int get hashCode => Object.hash(callId, added.length, removed.length);
@@ -336,7 +338,7 @@ class ChipPart extends AiPart {
       other.kind == kind &&
       other.ref == ref &&
       other.label == label &&
-      _jsonEquals(other.tracks, tracks);
+      const DeepCollectionEquality().equals(other.tracks, tracks);
 
   @override
   int get hashCode => Object.hash(kind, ref, label, tracks.length);
@@ -354,29 +356,9 @@ class UnknownPart extends AiPart {
 
   @override
   bool operator ==(Object other) =>
-      other is UnknownPart && _jsonEquals(other.json, json);
+      other is UnknownPart &&
+      const DeepCollectionEquality().equals(other.json, json);
 
   @override
   int get hashCode => json.length.hashCode;
-}
-
-/// Structural equality for the JSON-shaped values parts hold (lists, maps,
-/// scalars and parts).
-bool _jsonEquals(Object? a, Object? b) {
-  if (identical(a, b)) return true;
-  if (a is List && b is List) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (!_jsonEquals(a[i], b[i])) return false;
-    }
-    return true;
-  }
-  if (a is Map && b is Map) {
-    if (a.length != b.length) return false;
-    for (final key in a.keys) {
-      if (!b.containsKey(key) || !_jsonEquals(a[key], b[key])) return false;
-    }
-    return true;
-  }
-  return a == b;
 }

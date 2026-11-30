@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import '../../../media/domain/library_keys.dart';
 import 'browse_items.dart';
 
@@ -90,17 +92,9 @@ class ArtistAlbums {
   @override
   bool operator ==(Object other) =>
       other is ArtistAlbums &&
-      _same(other.own, own) &&
-      _same(other.appears, appears);
+      const ListEquality<AlbumSummary>().equals(other.own, own) &&
+      const ListEquality<AlbumSummary>().equals(other.appears, appears);
 
   @override
   int get hashCode => Object.hash(Object.hashAll(own), Object.hashAll(appears));
-}
-
-bool _same<T>(List<T> a, List<T> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }

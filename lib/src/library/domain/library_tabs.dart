@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 /// The sub-lists of the Library page.
 enum LibraryTab { songs, albums, artists, genres, languages, folders }
 
@@ -102,7 +104,7 @@ class LibraryTabsConfig {
   @override
   bool operator ==(Object other) =>
       other is LibraryTabsConfig &&
-      _sameList(other.order, order) &&
+      const ListEquality<LibraryTab>().equals(other.order, order) &&
       other.enabled.length == enabled.length &&
       other.enabled.containsAll(enabled);
 
@@ -111,12 +113,4 @@ class LibraryTabsConfig {
 
   @override
   String toString() => 'LibraryTabsConfig($visible)';
-}
-
-bool _sameList(List<LibraryTab> a, List<LibraryTab> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }

@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/browse/detail_queries.dart';
+import 'package:kanaru/src/library/domain/browse/browse_items.dart';
+import 'package:kanaru/src/library/domain/browse/detail_data.dart';
 import 'package:kanaru/src/library/domain/browse/song_scope.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 
@@ -104,5 +106,30 @@ void main() {
     final unknown = await add('4.flac');
     expect(unknown, greaterThan(0));
     expect((await groupTotals(db, const SongScope.language(null))).tracks, 1);
+  });
+
+  test('GroupShelves compares both lists by element', () {
+    AlbumSummary album(String key) => AlbumSummary(
+      key: key,
+      title: key,
+      artist: null,
+      year: null,
+      trackCount: 1,
+      durationMs: 1,
+      coverKey: null,
+      addedAt: 0,
+    );
+    GroupShelves shelves(List<AlbumSummary> albums) =>
+        GroupShelves(artists: const [], albums: albums);
+
+    expect(
+      shelves([album('a'), album('b')]),
+      shelves([album('a'), album('b')]),
+    );
+    expect(
+      shelves([album('a'), album('b')]) == shelves([album('a'), album('c')]),
+      isFalse,
+    );
+    expect(shelves([album('a')]) == shelves([album('a'), album('b')]), isFalse);
   });
 }

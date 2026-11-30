@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../library/domain/ask_ai_target.dart';
@@ -28,9 +29,10 @@ class ChatAttachments {
 bool sameChip(ChipPart a, ChipPart b) =>
     a.kind == b.kind &&
     a.ref == b.ref &&
-    a.tracks.length == b.tracks.length &&
-    [for (final t in a.tracks) t.trackId].join(',') ==
-        [for (final t in b.tracks) t.trackId].join(',');
+    listEquals(
+      [for (final t in a.tracks) t.trackId],
+      [for (final t in b.tracks) t.trackId],
+    );
 
 /// The chips of the composer. An attached chip stays until the user removes
 /// it or a send is accepted (`clearAttached`); a refused send keeps them.

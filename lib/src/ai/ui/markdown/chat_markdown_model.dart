@@ -1,5 +1,7 @@
-// What the assistant's answer is made of after parsing. Pure Dart: no Flutter
-// import, and no field holds a URL, so nothing parsed from a model's text can
+import 'package:flutter/foundation.dart' show listEquals;
+
+// What the assistant's answer is made of after parsing. No widget import (only
+// the foundation equality helpers), and no field holds a URL, so nothing parsed from a model's text can
 // become a tap target.
 
 /// A run of text inside a line.
@@ -112,7 +114,7 @@ final class ChatTrackList extends ChatBlock {
 
   @override
   bool operator ==(Object other) =>
-      other is ChatTrackList && _sameIds(other.ids, ids);
+      other is ChatTrackList && listEquals(other.ids, ids);
 
   @override
   int get hashCode => Object.hash('tl', ids.length, ids.first);
@@ -125,23 +127,7 @@ final class ChatTrackList extends ChatBlock {
 /// own scroll; a shorter one is shown whole.
 const int chatListMaxRows = 8;
 
-bool _sameIds(List<String> a, List<String> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
-}
-
-bool _same(List<List<ChatSpan>> a, List<List<ChatSpan>> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    final x = a[i];
-    final y = b[i];
-    if (x.length != y.length) return false;
-    for (var j = 0; j < x.length; j++) {
-      if (x[j] != y[j]) return false;
-    }
-  }
-  return true;
-}
+/// Row-by-row equality of nested span lists.
+bool _same(List<List<ChatSpan>> a, List<List<ChatSpan>> b) =>
+    a.length == b.length &&
+    [for (var i = 0; i < a.length; i++) i].every((i) => listEquals(a[i], b[i]));

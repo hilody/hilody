@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_id.dart';
 import '../browse/menu_targets.dart';
@@ -179,7 +181,7 @@ class SongDetails {
     for (var i = 0; i < a.length; i++) {
       final x = a[i], y = b[i];
       if (x is List && y is List) {
-        if (!_sameList(x, y)) return false;
+        if (!const ListEquality<Object?>().equals(x, y)) return false;
       } else if (x != y) {
         return false;
       }
@@ -191,12 +193,4 @@ class SongDetails {
   int get hashCode => Object.hashAll([
     for (final p in _props) p is List ? Object.hashAll(p) : p,
   ]);
-}
-
-bool _sameList(List<Object?> a, List<Object?> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }

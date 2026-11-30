@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import '../catalog/catalog.dart';
 import '../package/host_rules.dart';
 import '../package/plugin_package.dart';
@@ -111,15 +113,13 @@ List<CatalogMismatch> catalogMatches(
   return [
     if (entry.kind != manifest.kind) CatalogMismatch.kind,
     if (entry.version != manifest.version) CatalogMismatch.version,
-    if (!_sameSet(entry.hosts, manifest.hosts)) CatalogMismatch.hosts,
+    if (!const SetEquality<String>().equals(
+      entry.hosts.toSet(),
+      manifest.hosts.toSet(),
+    ))
+      CatalogMismatch.hosts,
     if (entry.sha256 != null && entry.sha256 != package.sha256)
       CatalogMismatch.sha256,
     if (entry.size != null && entry.size != package.size) CatalogMismatch.size,
   ];
-}
-
-bool _sameSet(List<String> a, List<String> b) {
-  final left = a.toSet();
-  final right = b.toSet();
-  return left.length == right.length && left.containsAll(right);
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/state/database_providers.dart';
@@ -50,7 +51,7 @@ final songIdsProvider = StreamProvider.family<List<TrackId>, SongListKey>((
     },
     () => songIds(db, key.scope, key.sort, key.filter),
     interval: ref.watch(browseRefreshIntervalProvider),
-    equals: sameElements,
+    equals: listEquals,
   );
 }, isAutoDispose: true);
 
@@ -80,13 +81,3 @@ final songCountProvider = StreamProvider.family<int, SongScope>((ref, scope) {
     interval: ref.watch(browseRefreshIntervalProvider),
   );
 }, isAutoDispose: true);
-
-/// List equality by element `==` (used to drop an unchanged reload).
-bool sameElements<T>(List<T> a, List<T> b) {
-  if (identical(a, b)) return true;
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
-}

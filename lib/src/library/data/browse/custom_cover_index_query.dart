@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Variable;
+import 'package:flutter/foundation.dart' show setEquals;
 
 import '../../../database/database.dart';
 
@@ -13,7 +14,4 @@ Stream<Set<String>> watchCustomCoverItemKeys(AppDatabase db, String kind) => db
     )
     .watch()
     .map((rows) => {for (final r in rows) r.read<String>('item_key')})
-    .distinct(_sameKeys);
-
-bool _sameKeys(Set<String> a, Set<String> b) =>
-    a.length == b.length && a.containsAll(b);
+    .distinct(setEquals);

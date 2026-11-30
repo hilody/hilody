@@ -1,14 +1,7 @@
+import 'package:collection/collection.dart';
+
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
-
-bool _sameList<T>(List<T> a, List<T> b) {
-  if (identical(a, b)) return true;
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
-}
 
 /// What a saved queue (`PlaylistKind.queue`) adds to its [PlaylistSummary]:
 /// when it was saved and what it was playing from. The context fields are the
@@ -98,7 +91,7 @@ class PlaylistSummary {
       other.createdAt == createdAt &&
       other.updatedAt == updatedAt &&
       other.savedQueue == savedQueue &&
-      _sameList(other.autoCoverKeys, autoCoverKeys);
+      const ListEquality<String>().equals(other.autoCoverKeys, autoCoverKeys);
 
   @override
   int get hashCode => Object.hash(
@@ -133,7 +126,7 @@ class PlaylistSummaries {
   bool operator ==(Object other) =>
       other is PlaylistSummaries &&
       other.favorites == favorites &&
-      _sameList(other.playlists, playlists);
+      const ListEquality<PlaylistSummary>().equals(other.playlists, playlists);
 
   @override
   int get hashCode => Object.hash(favorites, Object.hashAll(playlists));
@@ -230,7 +223,7 @@ class PlaylistDetail {
   bool operator ==(Object other) =>
       other is PlaylistDetail &&
       other.summary == summary &&
-      _sameList(other.entries, entries);
+      const ListEquality<PlaylistEntryView>().equals(other.entries, entries);
 
   @override
   int get hashCode => Object.hash(summary, Object.hashAll(entries));
@@ -263,7 +256,7 @@ class PlaylistRemoval {
       other is PlaylistRemoval &&
       other.playlistUid == playlistUid &&
       other.removedAt == removedAt &&
-      _sameList(other.entryUids, entryUids);
+      const ListEquality<String>().equals(other.entryUids, entryUids);
 
   @override
   int get hashCode =>
@@ -327,8 +320,11 @@ class AddToPlaylistsResult {
       other is AddToPlaylistsResult &&
       other.addedTrackCount == addedTrackCount &&
       other.skippedTrackCount == skippedTrackCount &&
-      _sameList(other.outcomes, outcomes) &&
-      _sameList(other.goneUids, goneUids);
+      const ListEquality<PlaylistAddOutcome>().equals(
+        other.outcomes,
+        outcomes,
+      ) &&
+      const ListEquality<String>().equals(other.goneUids, goneUids);
 
   @override
   int get hashCode => Object.hash(
@@ -358,7 +354,7 @@ class AddToPlaylistRequest {
       other is AddToPlaylistRequest &&
       other.sourceLabel == sourceLabel &&
       other.excludePlaylistUid == excludePlaylistUid &&
-      _sameList(other.tracks, tracks);
+      const ListEquality<TrackId>().equals(other.tracks, tracks);
 
   @override
   int get hashCode =>

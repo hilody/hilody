@@ -47,4 +47,21 @@ void main() {
     expect(all.action, MenuAction.favorite(trackIds(4), on: false));
     expect(all.title, 'Remove from favorites');
   });
+
+  test('track actions compare their id lists by element', () {
+    expect(
+      FavoriteAction(trackIds(3), on: true),
+      FavoriteAction(trackIds(3), on: true),
+    );
+    expect(
+      FavoriteAction(trackIds(3), on: true) ==
+          FavoriteAction(trackIds(2), on: true),
+      isFalse,
+    );
+    expect(
+      FavoriteAction(trackIds(3), on: true) ==
+          FavoriteAction(trackIds(3), on: false),
+      isFalse,
+    );
+  });
 }

@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import 'list_sort.dart';
 
 /// An ordered, non-empty list of sort criteria with distinct criteria: the
@@ -81,14 +83,10 @@ class SortOrder {
   }
 
   @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    if (other is! SortOrder || other.specs.length != specs.length) return false;
-    for (var i = 0; i < specs.length; i++) {
-      if (specs[i] != other.specs[i]) return false;
-    }
-    return true;
-  }
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SortOrder &&
+          const ListEquality<SortSpec>().equals(specs, other.specs));
 
   @override
   int get hashCode => Object.hashAll(specs);

@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import '../../media/domain/track_id.dart';
 import 'online/lyrics_candidate.dart';
 
@@ -70,7 +72,7 @@ class LyricsFacts {
       other.file == file &&
       other.title == title &&
       other.artist == artist &&
-      _sameList(other.artists, artists) &&
+      const ListEquality<String>().equals(other.artists, artists) &&
       other.album == album &&
       other.duration == duration;
 
@@ -107,12 +109,4 @@ List<String> lrcProbeCandidates(String audioPath) {
   final dot = audioPath.lastIndexOf('.');
   final stem = dot > slash + 1 ? audioPath.substring(0, dot) : audioPath;
   return ['$stem.lrc', '$stem.LRC'];
-}
-
-bool _sameList(List<String> a, List<String> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }

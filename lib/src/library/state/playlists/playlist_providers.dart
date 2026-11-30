@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/state/database_providers.dart';
@@ -65,13 +66,8 @@ class TrackIdList {
   final List<TrackId> ids;
 
   @override
-  bool operator ==(Object other) {
-    if (other is! TrackIdList || other.ids.length != ids.length) return false;
-    for (var i = 0; i < ids.length; i++) {
-      if (other.ids[i] != ids[i]) return false;
-    }
-    return true;
-  }
+  bool operator ==(Object other) =>
+      other is TrackIdList && listEquals(other.ids, ids);
 
   @override
   int get hashCode => Object.hashAll(ids);
