@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/track_playable.dart';
 import '../../domain/history/history_days.dart';
 import '../../domain/history/history_models.dart';
 import '../../domain/history/history_ranges.dart';
@@ -17,7 +18,6 @@ import '../menus/open_menu.dart';
 import 'history_delete_day.dart';
 import 'history_labels.dart';
 import 'history_locations.dart';
-import 'history_row.dart' show HistoryDayQueue;
 import 'history_toasts.dart';
 
 /// Opens the ⋮ menu of one day (also opened by long press or right click on
@@ -44,7 +44,7 @@ MenuSpec buildHistoryDayMenu(
   DateTime today, {
   required bool clearing,
 }) {
-  final ids = HistoryDayQueue(day.plays).ids;
+  final ids = PlayableQueue(day.plays.map((p) => p.track)).ids;
   final full = historyFullDate(l10n, day.start);
   final label = historyDayLabel(l10n, day.start, today);
   return MenuSpec(

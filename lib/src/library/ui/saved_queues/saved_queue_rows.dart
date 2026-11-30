@@ -2,7 +2,6 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../media/domain/track_info.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../browse/library_list_scaffold.dart';
 import '../playlists/page/playlist_page_states.dart' show PlaylistStateSliver;
@@ -30,7 +29,7 @@ List<Widget> savedQueueSlivers(BuildContext context, PlaylistDetail detail) {
       ),
     ];
   }
-  final ids = savedQueuePlayableIds(detail);
+  final ids = detail.playableIds;
   final playContext = savedQueuePlayContext(info);
   // Place of each playable row among the playable ones (the play queue); a
   // song listed twice marks only its first row as the playing one.
@@ -40,7 +39,7 @@ List<Widget> savedQueueSlivers(BuildContext context, PlaylistDetail detail) {
   var place = 0;
   for (var i = 0; i < detail.entries.length; i++) {
     final e = detail.entries[i];
-    final playable = e.info.status == TrackAvailability.present;
+    final playable = e.available;
     placeOf.add(playable ? place++ : 0);
     if (seen.add(e.info.id.value)) firstRow.add(i);
   }
@@ -70,7 +69,7 @@ List<Widget> savedQueueSlivers(BuildContext context, PlaylistDetail detail) {
         delegate: SliverChildBuilderDelegate(
           (context, i) {
             final entry = detail.entries[i];
-            final playable = entry.info.status == TrackAvailability.present;
+            final playable = entry.available;
             return SongTile(
               // Keyed by entry: a row whose place now holds another entry
               // starts over, so a swipe never acts on the wrong one.

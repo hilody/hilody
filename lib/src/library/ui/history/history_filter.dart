@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/track_playable.dart';
 import '../../state/history/history_providers.dart';
 import '../browse/library_list_scaffold.dart';
 import 'history_line_metrics.dart';
@@ -29,14 +30,14 @@ class HistoryFilterList extends ConsumerStatefulWidget {
 
 class _HistoryFilterListState extends ConsumerState<HistoryFilterList> {
   HistoryFilterResult? _source;
-  HistoryDayQueue? _queue;
+  PlayableQueue? _queue;
   Set<String> _newestOfSong = const {};
 
   /// What every row of one result shares, built once per result.
   void _prepare(HistoryFilterResult result) {
     if (identical(_source, result)) return;
     _source = result;
-    _queue = HistoryDayQueue(result.plays);
+    _queue = PlayableQueue(result.plays.map((p) => p.track));
     final seen = <int>{};
     _newestOfSong = {
       for (final p in result.plays)

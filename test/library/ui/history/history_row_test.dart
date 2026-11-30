@@ -1,9 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/ui/history/history_row.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
@@ -104,37 +102,6 @@ void main() {
       expect(h.store.removed, [
         ['p1'],
       ]);
-    });
-  });
-
-  group('day queue', () {
-    test('keeps each song at its first play and drops the unplayable', () {
-      final q = HistoryDayQueue([
-        playAt(1, DateTime(2026, 11, 20, 20), track: info(1), uid: 'a'),
-        playAt(
-          2,
-          DateTime(2026, 11, 20, 19),
-          track: info(2, status: TrackAvailability.hidden),
-          uid: 'b',
-        ),
-        playAt(3, DateTime(2026, 11, 20, 18), track: info(3), uid: 'c'),
-        playAt(4, DateTime(2026, 11, 20, 17), track: info(1), uid: 'd'),
-      ]);
-      expect(q.ids.map((t) => t.value), [1, 3]);
-      expect(q.indexOf(const TrackId(3)), 1);
-      expect(q.indexOf(const TrackId(1)), 0);
-      expect(q.indexOf(const TrackId(2)), 0);
-    });
-
-    test('an all-missing day queues nothing', () {
-      final q = HistoryDayQueue([
-        playAt(
-          1,
-          DateTime(2026, 11, 20, 20),
-          track: info(1, status: TrackAvailability.missing),
-        ),
-      ]);
-      expect(q.ids, isEmpty);
     });
   });
 

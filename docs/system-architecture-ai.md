@@ -92,8 +92,8 @@ Flutter) with the adapters in `ai/data/tool_env_impl.dart`.
 | `get_listening_stats` | `HistoryStore.top(window:, limit:)` and `overview()` via `historyStoreProvider`; window from `MostPlayedRange.days(now)`; unavailable when `historyEnabledProvider` is false | `library/domain/history/history_store.dart:22,29`, `library/state/history/history_providers.dart:23`, `library/domain/history/history_ranges.dart:20,40`, `library/domain/history/history_models.dart:106,122`, `playback/state/playback_settings_providers.dart:17` |
 | `list_playlists` | `PlaylistStore.listWritable()` (Favorites id 0, then user playlists by creation; saved queues and mood playlists excluded), counts from `watchSummaries().first` by uid | `library/domain/playlists/playlist_store.dart:109,14`, `library/data/playlists/playlist_id_lookups.dart:43`, `library/domain/playlists/playlist_models.dart:123,180` |
 | `get_playlist_tracks` | `resolvePlaylistIds([id])` then `loadPlaylist(uid)`; `PlaylistDetail.entries` (`PlaylistEntryView.id` is the entry id) | `library/domain/playlists/playlist_store.dart:105,21`, `library/domain/playlists/playlist_models.dart:143,207` |
-| `play_tracks` | `visibleOf`, then `PlayerController.playTracksForTool(visible, contextLabel:, startIndex:)` returning `ToolPlayResult` (`previous`: `ReplacedQueue?`, `previousIndex`, `shuffled`) via `playerControllerProvider` | `playback/state/player_controller.dart:836`, `playback/domain/removed_queue_entry.dart:28`, `playback/domain/replaced_queue.dart:7`, `playback/state/playback_providers.dart:25` |
-| `queue_tracks` | `visibleOf`, then `PlaybackCommands.playNext` (position next) or `enqueue` (end) via `playbackCommandsProvider` | `playback/domain/playback_commands.dart:23,26`, `playback/state/player_controller.dart:480,496`, `playback/state/playback_providers.dart:66` |
+| `play_tracks` | `playableOf`, then `PlayerController.playTracksForTool(visible, contextLabel:, startIndex:)` returning `ToolPlayResult` (`previous`: `ReplacedQueue?`, `previousIndex`, `shuffled`) via `playerControllerProvider` | `playback/state/player_controller.dart:836`, `playback/domain/removed_queue_entry.dart:28`, `playback/domain/replaced_queue.dart:7`, `playback/state/playback_providers.dart:25` |
+| `queue_tracks` | `playableOf`, then `PlaybackCommands.playNext` (position next) or `enqueue` (end) via `playbackCommandsProvider` | `playback/domain/playback_commands.dart:23,26`, `playback/state/player_controller.dart:480,496`, `playback/state/playback_providers.dart:66` |
 | `remove_from_queue` | `PlayerController.removeEntriesForTool(entryIds)` returning the `RemovedQueueEntry` list really removed | `playback/state/player_controller.dart:805`, `playback/domain/removed_queue_entry.dart:4` |
 | `create_playlist` | `visibleOf`, then `PlaylistStore.createPlaylist(name:, tracks:)` (returns the uid) | `library/domain/playlists/playlist_store.dart:28` |
 | `add_to_playlist` | `resolvePlaylistIds`, `visibleOf`, `PlaylistStore.addToPlaylists(tracks:, playlistUids:)` returning `AddToPlaylistsResult` | `library/domain/playlists/playlist_store.dart:56,105`, `library/domain/playlists/playlist_models.dart:274,305` |
@@ -113,8 +113,14 @@ Gaps the adapters work around (all inside `ai/data`):
   with `newPlaylistNames` would create and add in one transaction but also
   returns counts only; `createPlaylist(tracks:)` is used because it keeps every
   given track.
+- **`play_tracks`, `queue_tracks`, `get_queue`, `remove_from_queue` and the
+  queue replay use `playableOf`, not `visibleOf`.**
+  `TrackLookup.playableOf` / `LibraryPort.playableOf` follow the app's playable
+  rule (`isPlayableTrack`): online songs count; missing, hidden and
+  duplicate-hidden songs are absent.
+  Playlist tools and variables keep `visibleOf` (on-disk songs only).
 - **`remove_from_queue` returns entry and track ids, no titles.** Snapshot
-  titles come from `visibleOf`; a track hidden since then gets its id as
+  titles come from `playableOf`; a track hidden since then gets its id as
   title.
 - **`get_track_info` reads one track at a time.** `TrackHit` has no genre,
   language or duration, and `trackInfoProvider` has no batch form; with at

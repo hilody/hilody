@@ -524,6 +524,23 @@ void main() {
     },
   );
 
+  test('replayQueue plays online songs of the replaced queue', () async {
+    await start(library: FakeLibrary(trackCount: 2, remoteIds: {3}));
+    t.engine.rounds
+      ..add(
+        ScriptedRound.calls([
+          {'name': 'swap_queue', 'args': <String, Object?>{}},
+        ]),
+      )
+      ..add(ScriptedRound.reply('swapped'));
+    await t.sendAndWait('swap');
+    final tool = (await transcript()).firstWhere(
+      (m) => m.role == AiMessageRole.tool,
+    );
+    expect(await t.session.replayQueue(tool.id), ReplayResult.played);
+    expect(t.playbackWrite.plays.single.ids, [1, 2, 3]);
+  });
+
   test('replayQueue dropped by a play started during its reads', () async {
     final library = _HeldLibrary();
     await start(library: library);
@@ -633,16 +650,16 @@ void main() {
   }
 }
 
-/// A library whose `visibleOf` waits for the test once [hold] is set.
+/// A library whose `playableOf` waits for the test once [hold] is set.
 class _HeldLibrary extends FakeLibrary {
   bool hold = false;
   final release = Completer<void>();
 
   @override
-  Future<({List<TrackRow> visible, List<int> absent})> visibleOf(
+  Future<({List<TrackRow> visible, List<int> absent})> playableOf(
     List<int> ids,
   ) async {
     if (hold) await release.future;
-    return super.visibleOf(ids);
+    return super.playableOf(ids);
   }
 }

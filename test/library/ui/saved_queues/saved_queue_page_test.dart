@@ -17,6 +17,7 @@ PlaylistDetail _q({
   String uid = 'a',
   List<int> ids = const [1, 2, 3, 4, 5],
   Set<int> missing = const {},
+  Set<int> remote = const {},
   String? kind = 'album',
   String? label = 'm-tp M-TP',
 }) => savedQueue(
@@ -24,6 +25,7 @@ PlaylistDetail _q({
   savedAt: _saved,
   ids: ids,
   missing: missing,
+  remote: remote,
   kind: kind,
   label: label,
 );
@@ -147,6 +149,32 @@ void main() {
         call.context,
         const PlayContext(PlayContextKind.genre, label: 'Indie'),
       );
+    });
+
+    testWidgets('online songs are not dimmed and a tap plays from them', (
+      t,
+    ) async {
+      final playback = FakePlaybackCommands();
+      await _pump(
+        t,
+        _q(ids: [1, 2, 3], remote: {2}, missing: {3}),
+        playback: playback,
+      );
+      // Only the missing song is unavailable; the online one is a normal row.
+      final tiles = t.widgetList<SongTile>(find.byType(SongTile)).toList();
+      expect(tiles.map((w) => w.unavailable), [false, false, true]);
+      await t.tap(find.text('Song 2'));
+      await settle(t);
+      expect(find.text(l10nOf(t).historyMissingTap), findsNothing);
+      final call = playback.calls.single as PlayTracksCall;
+      expect(call.tracks.map((i) => i.value), [1, 2]);
+      expect(call.startIndex, 1);
+    });
+
+    testWidgets('a queue of only online songs can play', (t) async {
+      await _pump(t, _q(ids: [1, 2], remote: {1, 2}));
+      expect(_play(t).onPressed, isNotNull);
+      expect(_shuffle(t).onPressed, isNotNull);
     });
 
     testWidgets('every song gone: Play and shuffle are off', (t) async {

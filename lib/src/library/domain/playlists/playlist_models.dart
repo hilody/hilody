@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../media/domain/track_playable.dart';
 
 /// What a saved queue (`PlaylistKind.queue`) adds to its [PlaylistSummary]:
 /// when it was saved and what it was playing from. The context fields are the
@@ -145,11 +146,8 @@ class PlaylistEntryView {
   final String uid;
   final TrackInfo info;
 
-  /// False for a track that is missing or hidden. A `remote` track counts as
-  /// available (the resolver decides at playback).
-  bool get available =>
-      info.status != TrackAvailability.missing &&
-      info.status != TrackAvailability.hidden;
+  /// Whether the track can be queued (see [isPlayableTrack]).
+  bool get available => isPlayableTrack(info);
 
   @override
   bool operator ==(Object other) =>

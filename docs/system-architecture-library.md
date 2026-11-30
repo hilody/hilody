@@ -517,6 +517,19 @@ list page, the playlist page and their behaviour:
 - Known gap: the dialogs use `AlertDialog` inside `showKDialog` because
   `kanaru_ui` has no form-dialog frame yet (only `confirmAction`).
 
+## One playable rule
+
+`isPlayableTrack` (`media/domain/track_playable.dart`) decides whether a
+library song can go in a play queue, for History, Most played, playlists,
+Favorites and saved queues: not missing and not hidden. An online (`remote`)
+song counts when its source is available; a list cannot see that yet (a song
+carries no install id), so the player checks it when the song comes up and
+skips it with a notice when its plugin was removed or is locked.
+`PlayableQueue` is the ordered, de-duplicated id list of the playable songs of a
+list, with the place of each. The SQL twin is `playableTrackWhere` in
+`database/track_visibility.dart` (playlist to Favorites); a test keeps the two
+in step. Browse lists still show on-disk songs only (`visibleTrackWhere`).
+
 ## Saved queues (data)
 
 Domain `library/domain/saved_queues/` (`SavedQueueStore`, `SavedQueueRow`:
@@ -577,13 +590,14 @@ store). Strings: arb part `savedqueue` (prefix `savedQueue`); the nav label is
   hero (`saved_queue_hero.dart`) is the playlist hero without a description:
   name, `N songs · length`, source, `[▶ Play] [shuffle] [⋮]`. The bar says
   `N songs, in played order` (no sort, filter or edit). Rows
-  (`saved_queue_rows.dart`) are `SongTile`s; a missing song is dimmed, answers a
-  tap with a toast and has no ✕. A tap on a song that can play starts the
+  (`saved_queue_rows.dart`) are `SongTile`s; a song that cannot be queued
+  (missing or hidden) is dimmed, answers a tap with a toast and has no ✕; an
+  online song is a normal row. A tap on a song that can play starts the
   playable songs from it under the saved source. Deleted, dropped or not a
   queue: "not found" (`saved_queue_states.dart`).
 - **Replay** (`saved_queue_play.dart`, `playSavedQueue`): takes a play request
-  number, reads the queue now, keeps the songs with `status = present` (the
-  rule of the match), `touch`es the queue (it moves to the top and is renamed by
+  number, reads the queue now, keeps the songs that can be queued (`PlaylistDetail.playableIds`, the
+  one rule above), `touch`es the queue (it moves to the top and is renamed by
   the time), then `playTracks` under the saved `PlayContext` (a plain queue
   context when none), shuffle as for any play. The toast is `Playing queue
   <name> (N songs). The previous queue was saved.` with no Undo. Nothing
@@ -1830,7 +1844,7 @@ and the page is tinted from the first cover (`watchCoverTint` in `detail/detail_
 - **Rows**: `HistoryRow` = `SongTile` with `detailLine` (`21:42 · play #6`, or
   `21:42 · can't play` for a missing / hidden song), `markCurrent` only on the
   newest play of the song in the shown year, `onDelete` (desktop Delete on the
-  focused row) and `onUnavailableTap` (toast). A tap plays `HistoryDayQueue`
+  focused row) and `onUnavailableTap` (toast). A tap plays `PlayableQueue`
   (the day's songs, each once at its first play, unplayable ones out) from the
   tapped song, `PlayContextKind.history`. Selection is by track, so every row
   of a selected song shows selected.
@@ -1937,7 +1951,7 @@ menu on desktop.
   `historyFilterCap` = 1000 plays of `historyFilterProvider`, `foldedMatcher`
   over title, artist and album) and a "showing the first 1000" line when cut;
   nothing matching shows an empty state. A tap plays the matched songs (one
-  `HistoryDayQueue` for the result). When results start, the page scrolls the
+  `PlayableQueue` for the result). When results start, the page scrolls the
   bar into view and remembers its offset; when the query empties (clear, Esc or
   the filter button) the new `HistoryTimeline` gets `restoreOffset` and puts the
   page back there. Switching year clears the query. The jump button is off
@@ -1999,7 +2013,7 @@ imports `data/` or `database/`: it watches `mostPlayedRangeProvider`,
   keep the old number and do not reopen the picker. `checkMostPlayedLimitText`
   (domain) judges the text.
 - **Rows** (`mostPlayedRows`, `MostPlayedRow`): `SongTile` with `rank` and
-  `detailLine` `10 plays · album • year`; `TopQueue` (domain) holds the playable
+  `detailLine` `10 plays · album • year`; `PlayableQueue` (`media/domain/track_playable.dart`) holds the playable
   songs in rank order, so a tap plays them from the tapped row
   (`PlayContextKind.mostPlayed`). A song whose file is gone is dimmed, says "can't
   play", answers a tap with a toast, is left out of every play action and its ⋮

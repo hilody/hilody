@@ -19,6 +19,18 @@ String visibleTrackWhere(String alias) {
   return "$alias.status = '${TrackStatus.present}' AND $alias.dup_hidden = 0";
 }
 
+/// SQL condition for songs that can be put in a play queue: not `missing`
+/// and not `hidden`; `remote` rows count. The SQL twin of `isPlayableTrack`
+/// (`media/domain/track_playable.dart`), which a test keeps in step.
+///
+/// Throws [ArgumentError] when [alias] is not a plain SQL identifier.
+String playableTrackWhere(String alias) {
+  if (!_aliasPattern.hasMatch(alias)) {
+    throw ArgumentError.value(alias, 'alias', 'must be a plain SQL identifier');
+  }
+  return "$alias.status NOT IN ('${TrackStatus.missing}', '${TrackStatus.hidden}')";
+}
+
 /// Typed form of [visibleTrackWhere]: use in `select(tracks)..where(...)`.
 Expression<bool> isVisibleTrack($TracksTable tracks) =>
     tracks.status.equals(TrackStatus.present) & tracks.dupHidden.equals(0);

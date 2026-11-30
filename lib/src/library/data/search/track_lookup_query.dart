@@ -18,6 +18,16 @@ class TrackLookupQuery implements TrackLookup {
   @override
   Future<({List<TrackHit> visible, List<int> absent})> visibleOf(
     List<int> ids,
+  ) => _lookup(ids, visibleTrackWhere('t'));
+
+  @override
+  Future<({List<TrackHit> visible, List<int> absent})> playableOf(
+    List<int> ids,
+  ) => _lookup(ids, '${playableTrackWhere('t')} AND t.dup_hidden = 0');
+
+  Future<({List<TrackHit> visible, List<int> absent})> _lookup(
+    List<int> ids,
+    String where,
   ) async {
     final unique = ids.toSet().toList();
     final found = <int, TrackHit>{};
@@ -27,7 +37,7 @@ class TrackLookupQuery implements TrackLookup {
       final rows = await _db
           .customSelect(
             'SELECT t.id, t.title, t.artist, t.album, t.year FROM tracks t '
-            'WHERE ${visibleTrackWhere('t')} '
+            'WHERE $where '
             'AND t.id IN (${List.filled(chunk.length, '?').join(',')})',
             variables: [for (final id in chunk) Variable.withInt(id)],
             readsFrom: {_db.tracks},

@@ -4,8 +4,8 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_lines.dart';
+import '../../../media/domain/track_playable.dart';
 import '../../domain/history/history_models.dart';
-import '../../domain/history/top_queue.dart';
 import '../browse/library_list_scaffold.dart' show libraryRowGutter;
 import '../history/history_locations.dart';
 import '../menus/menu_model.dart';
@@ -16,7 +16,7 @@ import '../songs/song_tile.dart';
 /// a row queues the playable ones from that row on.
 Widget mostPlayedRows(BuildContext context, List<TopEntry> entries) {
   final l10n = AppLocalizations.of(context);
-  final queue = TopQueue(entries);
+  final queue = PlayableQueue(entries.map((e) => e.track));
   final playContext = PlayContext(
     PlayContextKind.mostPlayed,
     label: l10n.libraryNavMostPlayed,
@@ -57,7 +57,7 @@ class MostPlayedRow extends StatelessWidget {
   });
 
   final TopEntry entry;
-  final TopQueue queue;
+  final PlayableQueue queue;
 
   /// Where a tap starts the playback from (the list's source).
   final PlayContext playContext;
@@ -66,7 +66,7 @@ class MostPlayedRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final track = entry.track;
-    final missing = !canPlayTrack(track);
+    final missing = !isPlayableTrack(track);
     final plays = l10n.historyMostPlayedPlays(entry.count);
     final history = _historyRow(l10n, track.id.value);
     return SongTile(

@@ -90,18 +90,22 @@ typedef ResolvedTracks = ({
   String? refusal,
 });
 
-/// Looks every id up through `visibleOf` and checks the turn's add limit.
+/// Looks every id up through `visibleOf` (`playableOf` with [forPlay], for the
+/// tools that queue songs) and checks the turn's add limit.
 /// Absent ids are reported, never sent on. No visible track at all is a
 /// refusal (the model most likely invented the ids) unless [allowEmpty].
 Future<({ResolvedTracks tracks, bool limit})> resolveTracks(
   ToolEnv env,
   List<int> ids, {
   bool allowEmpty = false,
+  bool forPlay = false,
 }) async {
   final unique = ids.toSet().toList();
   final found = unique.isEmpty
       ? (visible: <TrackRow>[], absent: <int>[])
-      : await env.library.visibleOf(unique);
+      : await (forPlay
+            ? env.library.playableOf(unique)
+            : env.library.visibleOf(unique));
   if (found.visible.isEmpty && !allowEmpty) {
     return (
       tracks: (

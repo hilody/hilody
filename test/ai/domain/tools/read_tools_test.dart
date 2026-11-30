@@ -161,6 +161,16 @@ void main() {
       ]);
     });
 
+    test('an online song in the queue is listed, not unavailable', () async {
+      final env = fakeEnv(
+        library: FakeLibrary(trackCount: 1, remoteIds: {2}),
+        playback: FakePlayback(q: queue(3, current: 0)),
+      );
+      final r = _decode(await tool('get_queue').run({}, env));
+      expect((r['items'] as List)[1], startsWith('101|2|Song 2'));
+      expect((r['items'] as List)[2], r'102||(unavailable)');
+    });
+
     test('limit over 50 is refused', () async {
       final o = await tool('get_queue').run({'limit': 51}, fakeEnv());
       expect(o.isError, isTrue);

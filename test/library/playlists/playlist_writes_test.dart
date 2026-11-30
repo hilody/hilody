@@ -303,6 +303,16 @@ void main() {
     expect((await f.repo.addAllToFavorites(uid)).skippedTrackCount, 3);
   });
 
+  test('addAllToFavorites includes online songs', () async {
+    final a = await f.track('a');
+    final r1 = await f.track('r', status: TrackStatus.remote);
+    final h = await f.track('h', status: TrackStatus.hidden);
+    final uid = await f.repo.createPlaylist(name: 'P', tracks: [a, r1, h]);
+    final r = await f.repo.addAllToFavorites(uid);
+    expect(r.addedTrackCount, 2);
+    expect(await f.liveTracks('favorites'), [a.value, r1.value]);
+  });
+
   test('addAllToFavorites reports a gone source', () async {
     final r = await f.repo.addAllToFavorites('nope');
     expect(r.goneUids, ['nope']);

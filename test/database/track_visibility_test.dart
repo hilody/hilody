@@ -1,6 +1,9 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/media/domain/track_info.dart';
+import 'package:kanaru/src/media/domain/track_playable.dart';
 
 import 'support/test_db.dart';
 
@@ -50,6 +53,48 @@ void main() {
 
   test('only present rows are visible; remote never is', () async {
     expect(await typed(), {'present.flac', 'removed.flac', 'disabled.flac'});
+  });
+
+  test(
+    'the SQL play rule agrees with isPlayableTrack for every status',
+    () async {
+      await addTrack(
+        db,
+        local,
+        locator: 'hidden.flac',
+        status: TrackStatus.hidden,
+      );
+      final byStatus = {
+        TrackStatus.present: TrackAvailability.present,
+        TrackStatus.missing: TrackAvailability.missing,
+        TrackStatus.hidden: TrackAvailability.hidden,
+        TrackStatus.remote: TrackAvailability.remote,
+      };
+      final rows = await db
+          .customSelect(
+            'SELECT t.locator, t.status, ${playableTrackWhere('t')} AS ok '
+            'FROM tracks t',
+          )
+          .get();
+      final seen = <String>{};
+      expect(rows, isNotEmpty);
+      for (final r in rows) {
+        final status = r.read<String>('status');
+        seen.add(status);
+        final info = TrackInfo(
+          id: const TrackId(1),
+          title: 't',
+          status: byStatus[status]!,
+          relPath: 'x',
+        );
+        expect(r.read<bool>('ok'), isPlayableTrack(info), reason: status);
+      }
+      expect(seen, byStatus.keys.toSet());
+    },
+  );
+
+  test('playableTrackWhere rejects a bad alias', () {
+    expect(() => playableTrackWhere('t; DROP'), throwsArgumentError);
   });
 
   test('removing a source or disabling a mount hides its tracks', () async {

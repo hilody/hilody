@@ -29,9 +29,9 @@ enum ReplayResult {
 
 /// Restores the queue that the tool row [messageId] replaced.
 ///
-/// The old queue is rebuilt in the order it played, from the tracks that are
-/// still visible; playback starts at the entry that was playing (the first
-/// one when none was loaded). The shuffle flag is not restored.
+/// The old queue is rebuilt in the order it played, from the tracks that can
+/// still be played (online songs included); playback starts at the entry that
+/// was playing (the first one when none was loaded). The shuffle flag is not restored.
 Future<ReplayResult> replayReplacedQueue(
   Ref ref, {
   required ConversationStore store,
@@ -63,7 +63,7 @@ Future<ReplayResult> replayReplacedQueue(
   }
 
   final env = sessionToolEnv(ref);
-  final visible = await env.library.visibleOf(snapshot.tracks);
+  final visible = await env.library.playableOf(snapshot.tracks);
   final playable = {for (final t in visible.visible) t.id};
   final ids = [
     for (final id in snapshot.tracks)

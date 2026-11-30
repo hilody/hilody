@@ -38,7 +38,7 @@ class PlayTracksTool extends WriteTool {
     if (ids.isNotEmpty && start >= ids.length) {
       return const WritePlan.refuse('startIndex is past the end of trackIds');
     }
-    final r = await resolveTracks(env, ids);
+    final r = await resolveTracks(env, ids, forPlay: true);
     final t = r.tracks;
     if (t.refusal != null) {
       return WritePlan.refuse(t.refusal!, limitReached: r.limit);
@@ -102,7 +102,7 @@ class QueueTracksTool extends WriteTool {
 
   @override
   Future<WritePlan> plan(Map<String, Object?> args, ToolEnv env) async {
-    final r = await resolveTracks(env, args.trackIds);
+    final r = await resolveTracks(env, args.trackIds, forPlay: true);
     final t = r.tracks;
     if (t.refusal != null) {
       return WritePlan.refuse(t.refusal!, limitReached: r.limit);
@@ -169,7 +169,7 @@ class RemoveFromQueueTool extends WriteTool {
       for (final id in ids)
         if (wanted.containsKey(id)) wanted[id]!,
     ];
-    final shown = await env.library.visibleOf(inQueue);
+    final shown = await env.library.playableOf(inQueue);
     final byId = {for (final v in shown.visible) v.id: v};
     final preview = [
       for (final id in inQueue)
@@ -179,7 +179,7 @@ class RemoveFromQueueTool extends WriteTool {
       ToolPreview(summary: 'remove from queue', tracks: preview),
       () async {
         final removed = await env.playbackWrite.removeEntries(ids);
-        final titles = await env.library.visibleOf([
+        final titles = await env.library.playableOf([
           for (final e in removed) e.trackId,
         ]);
         final titleById = {for (final v in titles.visible) v.id: v};

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../media/domain/track_lines.dart';
+import '../../../../media/domain/track_playable.dart';
 import '../../../../playback/ui/track_cover.dart';
 import '../../../domain/history/history_models.dart';
 import '../../../state/history/history_actions.dart';
@@ -64,7 +65,7 @@ class _TrackHistoryHeroState extends ConsumerState<TrackHistoryHero> {
     final l10n = AppLocalizations.of(context);
     final history = widget.history;
     final track = history.track;
-    final missing = !canPlayTrack(track);
+    final missing = !isPlayableTrack(track);
     final artist = trackArtistLine(track);
     final summary = trackHistorySummary(
       l10n,

@@ -2,8 +2,10 @@
 /// Riverpod. `data/tool_env_impl.dart` implements them on the real library,
 /// playback, lyrics and history APIs; tests use fakes.
 ///
-/// Every track id a model sends goes through [LibraryPort.visibleOf] first:
-/// a hidden, missing, remote or duplicate-hidden track is "not found".
+/// Every track id a model sends goes through [LibraryPort.visibleOf] first
+/// (a hidden, missing, remote or duplicate-hidden track is "not found"), or
+/// [LibraryPort.playableOf] for the tools that play or queue songs (online
+/// songs count, the others stay "not found").
 library;
 
 import 'item_caps.dart';
@@ -65,6 +67,12 @@ abstract interface class LibraryPort {
   /// Splits [ids] into visible tracks and absent ids, in input order, each id
   /// once.
   Future<({List<TrackRow> visible, List<int> absent})> visibleOf(List<int> ids);
+
+  /// Like [visibleOf] for the play / queue tools: online songs count, a
+  /// missing, hidden or duplicate-hidden one is absent.
+  Future<({List<TrackRow> visible, List<int> absent})> playableOf(
+    List<int> ids,
+  );
 
   /// Visible tracks matching [query], best first; `total` counts all matches.
   Future<({List<TrackRow> rows, int total})> search(

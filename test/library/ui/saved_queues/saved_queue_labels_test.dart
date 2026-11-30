@@ -204,6 +204,6 @@ void main() {
 
   test('playable ids keep the played order and skip missing songs', () {
     final detail = savedQueue('q', savedAt: 0, ids: [5, 3, 9, 3], missing: {9});
-    expect(savedQueuePlayableIds(detail).map((i) => i.value), [5, 3, 3]);
+    expect(detail.playableIds.map((i) => i.value), [5, 3, 3]);
   });
 }
