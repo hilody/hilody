@@ -65,6 +65,10 @@ class OpenRecord {
 
   /// `Xing`, `Info` or `VBRI` when the first MPEG frame carries it.
   String? vbrHeader;
+
+  /// The flags word of the Xing / Info header (bit 0 frames, 1 bytes, 2 TOC,
+  /// 3 quality), when the first frame carries one.
+  int? vbrFlags;
   bool answered = false;
 }
 
@@ -108,6 +112,7 @@ class SpyPlayback implements RemotePlayback {
       record.headBytes = head.length;
       record.id3Bytes = id3SizeOf(head);
       record.vbrHeader = vbrHeaderOf(head);
+      record.vbrFlags = vbrFlagsOf(head);
     }
     return options;
   }
@@ -321,4 +326,26 @@ class OnlineWorld {
     await crafted.close();
     await tripwire.close();
   }
+}
+
+/// The flags word of the `Xing` / `Info` header in [head] (bit 0 frames, bit 1
+/// bytes, bit 2 TOC, bit 3 quality), or null when there is none. The tag sits
+/// at a fixed offset behind the 4-byte frame header and the side info.
+int? vbrFlagsOf(Uint8List head) {
+  var at = id3SizeOf(head) ?? 0;
+  while (at + 4 < head.length &&
+      !(head[at] == 0xFF && (head[at + 1] & 0xE0) == 0xE0)) {
+    at++;
+  }
+  if (at + 4 >= head.length) return null;
+  final mpeg1 = (head[at + 1] >> 3) & 3 == 3;
+  final mono = (head[at + 3] >> 6) & 3 == 3;
+  final tagAt = at + 4 + (mpeg1 ? (mono ? 17 : 32) : (mono ? 9 : 17));
+  if (tagAt + 8 > head.length) return null;
+  final tag = String.fromCharCodes(head.sublist(tagAt, tagAt + 4));
+  if (tag != 'Xing' && tag != 'Info') return null;
+  return head[tagAt + 4] << 24 |
+      head[tagAt + 5] << 16 |
+      head[tagAt + 6] << 8 |
+      head[tagAt + 7];
 }

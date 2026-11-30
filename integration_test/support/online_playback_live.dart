@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
+import 'package:media_kit/media_kit.dart' hide Playable;
 import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/library/ui/browse/play_actions.dart';
@@ -67,6 +68,10 @@ Future<void> liveAudius(WidgetTester tester) async {
   });
   addTearDown(logSub.cancel);
 
+  // What the engine's own load hook left in mpv for each load, plus the demuxer
+  // cache at the time of the seek (a seek inside the cache sends no request).
+  final hookReads = <String>[];
+  NativePlayer? native;
   final spy = SpyHolder();
   final app = await startKanaru(
     tester,
@@ -75,9 +80,35 @@ Future<void> liveAudius(WidgetTester tester) async {
       audioEngineFactoryProvider.overrideWith((ref) {
         final remote = ref.read(remotePlaybackProvider);
         return () {
-          final engine = MediaKitEngine(remote: remote);
+          final player = Player(
+            configuration: const PlayerConfiguration(
+              logLevel: MPVLogLevel.warn,
+            ),
+          );
+          native = player.platform as NativePlayer;
+          final engine = MediaKitEngine(player: player, remote: remote);
+          native!.onLoadHooks.add(() async {
+            try {
+              hookReads.add(
+                await native!.getProperty('file-local-options/demuxer-lavf-o'),
+              );
+            } on Object catch (e) {
+              hookReads.add('<${e.runtimeType}>');
+            }
+          });
           // No sound in the desktop session; the phone plays for real.
           if (Platform.isLinux) unawaited(engine.set('ao', 'null'));
+          // This cap is TEST-ONLY. Production keeps mpv's default demuxer
+          // cache, which can hold a whole remote track (9 MB of Audius fits),
+          // so a seek is often served from memory and sends no request. The
+          // cap makes the seek reach the proxy, which proves the `usetoc=1`
+          // TOC seek.
+          for (final (k, v) in const [
+            ('demuxer-max-bytes', '512KiB'),
+            ('demuxer-max-back-bytes', '0'),
+          ]) {
+            unawaited(engine.set(k, v));
+          }
           return engine;
         };
       }),
@@ -174,6 +205,14 @@ Future<void> liveAudius(WidgetTester tester) async {
   );
   final firstByteMs = tapped.elapsedMilliseconds;
   final firstEntry = now();
+  final flags = spy.spy?.opens.firstOrNull?.vbrFlags;
+  note(
+    'VBR header flags: '
+    '${flags == null ? 'none' : '0x${flags.toRadixString(16)} '
+              '(frames ${flags & 1 != 0}, bytes ${flags & 2 != 0}, '
+              'TOC ${flags & 4 != 0}, quality ${flags & 8 != 0})'}; '
+    'hook read-back demuxer-lavf-o: $hookReads',
+  );
   final id3 = spy.spy?.opens.firstOrNull?.id3Bytes;
   note(
     'first byte (tap -> position > 0): $firstByteMs ms; first ID3 tag: $id3 B',
@@ -195,6 +234,19 @@ Future<void> liveAudius(WidgetTester tester) async {
       ? firstLength ~/ 2
       : pos() + const Duration(seconds: 30);
   final getsBeforeSeek = proxyGets.length;
+  final cacheState = <String>[];
+  for (final p in const [
+    'demuxer-cache-duration',
+    'demuxer-cache-time',
+    'cache-buffering-state',
+  ]) {
+    try {
+      cacheState.add('$p=${await native!.getProperty(p)}');
+    } on Object catch (e) {
+      cacheState.add('$p=<${e.runtimeType}>');
+    }
+  }
+  note('before the seek: ${cacheState.join(' ')}');
   final seekClock = Stopwatch()..start();
   await controller.seek(seekTo);
   await app.pumpUntil(
