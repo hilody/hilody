@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show SetupSection;
 import 'package:kanaru/src/plugins/data/install/sweep_and_restore.dart';
 import 'package:kanaru/src/plugins/domain/install/install_result.dart';
 import 'package:kanaru/src/plugins/domain/install/prepare_result.dart';
@@ -204,6 +205,42 @@ void main() {
     ) async {
       await _pump(tester, pageData(row: pageRow(origin: 'file')));
       expect(find.textContaining('New version'), findsNothing);
+    });
+  });
+
+  group('section gaps', () {
+    testWidgets('every section is one gap below the one before', (
+      tester,
+    ) async {
+      final config = parseOk(
+        withConfig({
+          'token': {
+            'title': 'Token',
+            'mode': 'input',
+            'format': 'text',
+            'required': false,
+          },
+        }),
+      );
+      await _pump(
+        tester,
+        pageData(manifest: config),
+        size: const Size(400, 4000),
+      );
+      Finder section(String title) => find.ancestor(
+        of: find.text(title),
+        matching: find.byType(SetupSection),
+      );
+      final details = tester.getBottomLeft(section('Details')).dy;
+      final settingsTop = tester
+          .getTopLeft(section('The plugin’s settings'))
+          .dy;
+      final settingsBottom = tester
+          .getBottomLeft(section('The plugin’s settings'))
+          .dy;
+      final connectionTop = tester.getTopLeft(section('Connection')).dy;
+      expect(settingsTop - details, greaterThan(0));
+      expect(settingsTop - details, connectionTop - settingsBottom);
     });
   });
 

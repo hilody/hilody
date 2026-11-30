@@ -11,6 +11,10 @@ import '../../first_run/ui/folder_sheet_states.dart';
 /// banner, then [children] separated by block spacing. A page with a
 /// [parentPath] shows a back arrow that leads there when there is no history.
 class SettingsScaffold extends ConsumerWidget {
+  /// The gap between the blocks of a settings page; a page that groups blocks
+  /// in one child spaces them with this.
+  static const double blockGap = KSpace.x5;
+
   const SettingsScaffold({
     super.key,
     required this.title,
@@ -76,10 +80,10 @@ class SettingsScaffold extends ConsumerWidget {
             isError: true,
             child: Text(l10n.settingsSaveFailed),
           ),
-          const KGap(KSpace.x5),
+          const KGap(SettingsScaffold.blockGap),
         ],
         for (var i = 0; i < children.length; i++) ...[
-          if (spaced && i > 0) const KGap(KSpace.x5),
+          if (spaced && i > 0) const KGap(SettingsScaffold.blockGap),
           children[i],
         ],
       ],
@@ -139,10 +143,10 @@ class SettingsScaffold extends ConsumerWidget {
                       isError: true,
                       child: Text(l10n.settingsSaveFailed),
                     ),
-                    const KGap(KSpace.x5),
+                    const KGap(SettingsScaffold.blockGap),
                   ],
                   for (var i = 0; i < children.length; i++) ...[
-                    if (spaced && i > 0) const KGap(KSpace.x5),
+                    if (spaced && i > 0) const KGap(SettingsScaffold.blockGap),
                     children[i],
                   ],
                 ],
