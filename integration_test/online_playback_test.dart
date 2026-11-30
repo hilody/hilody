@@ -42,7 +42,7 @@ import 'support/online_proxy_fixture.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  group('hermetic', skip: !Platform.isLinux, () {
+  group('hermetic', skip: !Platform.isLinux || liveRun, () {
     testWidgets('plugin streams play through the proxy', _hermetic);
   });
 
@@ -66,6 +66,8 @@ Future<void> _hermetic(WidgetTester tester) async {
   addTearDown(tester.view.reset);
 
   // Set before the app starts so the start-up records reach the log scan.
+  final previousLevel = Logger.root.level;
+  addTearDown(() => Logger.root.level = previousLevel);
   Logger.root.level = Level.ALL;
   final logs = <String>[];
   // Every `GET <install> 206 start-end/total` the proxy answered, as
@@ -85,6 +87,7 @@ Future<void> _hermetic(WidgetTester tester) async {
   final world = await OnlineWorld.start();
   addTearDown(world.close);
   final hooks = <Map<String, String>>[];
+  final usetocErrors = <String>[];
   var token = '';
   String red(String s) => token.isEmpty ? s : s.replaceAll(token, '<token>');
   void note(String s) => debugPrint('[online-it] ${red(s)}');
@@ -111,12 +114,31 @@ Future<void> _hermetic(WidgetTester tester) async {
           final engine = MediaKitEngine(player: player, remote: remote);
           // Runs after the engine's own hook: what that hook left in mpv.
           native.onLoadHooks.add(() async {
+            // Production's pin first: the read-back must show what the
+            // engine set, not the test's addition below.
             final r = <String, String>{};
             for (final p in _hookProps) {
               try {
                 r[p] = await native.getProperty(p);
               } on Object catch (e) {
                 r[p] = '<${e.runtimeType}>';
+              }
+            }
+            // ffmpeg's mp3 demuxer reads a Xing/Info TOC only with
+            // `usetoc=1`; by default a seek reads forward to the target. The
+            // engine does not set it yet (follow-up), so the test adds it for
+            // pinned remote mp3 items only, to check the proxy answers a real
+            // ranged seek.
+            final pinned = r['file-local-options/demuxer-lavf-format'] == 'mp3';
+            final opts = r['file-local-options/demuxer-lavf-o'] ?? '';
+            if (pinned && opts.contains('protocol_whitelist')) {
+              try {
+                await native.setProperty(
+                  'file-local-options/demuxer-lavf-o',
+                  '$opts,usetoc=1',
+                );
+              } on Object catch (e) {
+                usetocErrors.add('$e');
               }
             }
             hooks.add(r);
@@ -274,6 +296,11 @@ Future<void> _hermetic(WidgetTester tester) async {
   );
 
   // ---- 2. seek A to 50 % ----
+  expect(
+    usetocErrors,
+    isEmpty,
+    reason: 'the test could not add usetoc=1 to the pinned mp3 item',
+  );
   final getsBefore = proxyGets.length;
   await bounded(controller.seek(_songLength ~/ 2), 'seek to 50 %');
   await until(
@@ -298,6 +325,22 @@ Future<void> _hermetic(WidgetTester tester) async {
         'forward instead?): $seekGets',
   );
   expect(nowId(), a);
+  // The old body stopped: once the seek settled, the upstream is read only
+  // near the new position, never again in the skipped range.
+  await Future<void>.delayed(const Duration(seconds: 1));
+  final settled = world.main.requests.length;
+  await Future<void>.delayed(const Duration(seconds: 3));
+  final late = world.main.requests
+      .skip(settled)
+      .where((r) => r.path == '/a.mp3')
+      .map((r) => rangeStart(r.range))
+      .toList();
+  note('step 2: upstream A range starts 1-4 s after the seek: $late');
+  expect(
+    late.every((s) => s >= mainBodyBytes * 0.4),
+    isTrue,
+    reason: 'the old body kept downloading the skipped part: $late',
+  );
 
   // ---- 3. gapless hand-over A -> B (remote) -> L1 (local as the next) ----
   await bounded(

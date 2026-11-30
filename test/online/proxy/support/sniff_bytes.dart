@@ -11,11 +11,29 @@ Uint8List mpegFrame() {
   return frame;
 }
 
-/// [bytes] long, made of repeated valid frames.
-Uint8List mp3Stream(int bytes) {
+/// [bytes] long, made of repeated valid frames. With [infoToc] the first frame
+/// is a CBR `Info` frame (frame count, byte count, linear 100-entry TOC) like
+/// the LAME header of real files: a demuxer then seeks by byte offset instead
+/// of reading forward to the target.
+Uint8List mp3Stream(int bytes, {bool infoToc = false}) {
   final out = Uint8List(bytes);
   final frame = mpegFrame();
-  for (var i = 0; i < bytes; i += frame.length) {
+  var from = 0;
+  if (infoToc && bytes >= frame.length) {
+    final info = mpegFrame();
+    // Stereo MPEG-1: the tag sits after 4 header + 32 side-info bytes.
+    info.setRange(36, 40, ascii.encode('Info'));
+    final d = ByteData.sublistView(info);
+    d.setUint32(40, 0x0F); // frames, bytes, toc, quality
+    d.setUint32(44, bytes ~/ frame.length);
+    d.setUint32(48, bytes);
+    for (var i = 0; i < 100; i++) {
+      info[52 + i] = (i * 256 ~/ 100).clamp(0, 255);
+    }
+    out.setRange(0, frame.length, info);
+    from = frame.length;
+  }
+  for (var i = from; i < bytes; i += frame.length) {
     final n = i + frame.length > bytes ? bytes - i : frame.length;
     out.setRange(i, i + n, frame);
   }

@@ -62,6 +62,9 @@ class OpenRecord {
   int? answeredAtMs;
   int? headBytes;
   int? id3Bytes;
+
+  /// `Xing`, `Info` or `VBRI` when the first MPEG frame carries it.
+  String? vbrHeader;
   bool answered = false;
 }
 
@@ -104,6 +107,7 @@ class SpyPlayback implements RemotePlayback {
     if (head != null) {
       record.headBytes = head.length;
       record.id3Bytes = id3SizeOf(head);
+      record.vbrHeader = vbrHeaderOf(head);
     }
     return options;
   }
@@ -149,6 +153,24 @@ int? id3SizeOf(Uint8List head) {
       (head[8] & 0x7F) << 7 |
       (head[9] & 0x7F);
   return 10 + body;
+}
+
+/// `Xing`, `Info` or `VBRI` when the first MPEG frame after the ID3 tag
+/// carries that header (they sit within the first 60 bytes of the frame), else
+/// null.
+String? vbrHeaderOf(Uint8List head) {
+  var at = id3SizeOf(head) ?? 0;
+  while (at + 2 < head.length &&
+      !(head[at] == 0xFF && (head[at + 1] & 0xE0) == 0xE0)) {
+    at++;
+  }
+  if (at + 4 >= head.length) return null;
+  final end = at + 60 > head.length ? head.length : at + 60;
+  final frame = String.fromCharCodes(head.sublist(at, end));
+  for (final tag in const ['Xing', 'Info', 'VBRI']) {
+    if (frame.contains(tag)) return tag;
+  }
+  return null;
 }
 
 /// A plain `http` loopback server that only counts requests: the crafted
@@ -198,7 +220,9 @@ class OnlineWorld {
 
   static Future<OnlineWorld> start() async {
     final tripwire = await TripwireServer.start();
-    final main = await FixtureUpstream.start(mp3Stream(mainBodyBytes));
+    final main = await FixtureUpstream.start(
+      mp3Stream(mainBodyBytes, infoToc: true),
+    );
     // ID3 tag, then a playlist that points at the tripwire, dribbled 4 bytes
     // at a time so a first-read sniff would see only the tag.
     final crafted = await FixtureUpstream.start(

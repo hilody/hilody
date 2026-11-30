@@ -44,6 +44,13 @@ void main() {
       expect(_sniff(mp3Stream(_window)), _format('mp3'));
     });
 
+    test('a stream that opens with an Info frame is still mp3', () {
+      final body = mp3Stream(_window, infoToc: true);
+      expect(String.fromCharCodes(body.sublist(36, 40)), 'Info');
+      expect(ByteData.sublistView(body).getUint32(48), _window);
+      expect(_sniff(body), _format('mp3'));
+    });
+
     test('small limits are honoured', () {
       const limits = ProxyLimits(markerScan: 8);
       expect(

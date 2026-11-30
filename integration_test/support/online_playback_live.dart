@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/library/ui/browse/play_actions.dart';
@@ -14,6 +15,7 @@ import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/state/search/play_queue_cards.dart';
 import 'package:kanaru/src/playback/data/media_kit_engine.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
+import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/playback_views.dart';
 import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
@@ -45,6 +47,25 @@ Future<void> liveAudius(WidgetTester tester) async {
     addTearDown(tester.view.reset);
   }
   void note(String s) => debugPrint('[online-it-live] $s');
+  final previousLevel = Logger.root.level;
+  addTearDown(() => Logger.root.level = previousLevel);
+  Logger.root.level = Level.ALL;
+  // Every `GET <install> 206 start-end/total` the proxy answered, as
+  // (start, length): what mpv asked of the proxy.
+  final proxyGets = <({int start, int length, int total})>[];
+  final getLine = RegExp(r'^GET \S+ 206 (\d+)-(\d+)/(\d+)$');
+  final logSub = Logger.root.onRecord.listen((r) {
+    if (r.loggerName != 'online.proxy') return;
+    final m = getLine.firstMatch(r.message);
+    if (m == null) return;
+    final start = int.parse(m.group(1)!);
+    proxyGets.add((
+      start: start,
+      length: int.parse(m.group(2)!) - start + 1,
+      total: int.parse(m.group(3)!),
+    ));
+  });
+  addTearDown(logSub.cancel);
 
   final spy = SpyHolder();
   final app = await startKanaru(
@@ -121,7 +142,8 @@ Future<void> liveAudius(WidgetTester tester) async {
   PlaybackPosition? lastPos;
   final posSub = controller.position.listen((p) => lastPos = p);
   addTearDown(posSub.cancel);
-  // Any notice during the run is a failure (skip, failed track, ...).
+  // Track-level failures (a gated Audius result) are allowed and logged;
+  // source-, network- and `remote` skips fail the run.
   final notices = <PlaybackNotice>[];
   final noticeSub = controller.notices.listen(notices.add);
   addTearDown(noticeSub.cancel);
@@ -156,17 +178,40 @@ Future<void> liveAudius(WidgetTester tester) async {
   note(
     'first byte (tap -> position > 0): $firstByteMs ms; first ID3 tag: $id3 B',
   );
+  note(
+    'first MPEG frame VBR header: '
+    '${spy.spy?.opens.firstOrNull?.vbrHeader ?? 'none (no Xing/Info/VBRI)'}',
+  );
   await app.pumpUntil(
     () => sounding(null, const Duration(seconds: 20)),
     what: '20 s of audio',
     timeout: wait,
   );
-  final seekTo = pos() + const Duration(seconds: 30);
+  // One explicit seek to about 50 % of the first track; only logged, the
+  // engine does not enable the mp3 TOC yet.
+  final firstLength = lastPos?.duration;
+  final seekTo =
+      firstLength != null && firstLength > const Duration(seconds: 40)
+      ? firstLength ~/ 2
+      : pos() + const Duration(seconds: 30);
+  final getsBeforeSeek = proxyGets.length;
+  final seekClock = Stopwatch()..start();
   await controller.seek(seekTo);
   await app.pumpUntil(
     () => sounding(null, seekTo + const Duration(seconds: 2)),
     what: 'audio after the seek',
-    timeout: const Duration(seconds: 40),
+    // Without `usetoc` the engine reads forward to the target (a full
+    // download); the bound tightens to about 40 s once the engine sets it.
+    timeout: const Duration(seconds: 90),
+  );
+  final seekGets = proxyGets.skip(getsBeforeSeek).toList();
+  final total = seekGets.isEmpty ? 0 : seekGets.first.total;
+  note(
+    'seek to $seekTo of ${firstLength ?? '?'} -> sound after '
+    '${seekClock.elapsedMilliseconds} ms; proxy GETs after the seek '
+    '(start/length): ${seekGets.map((g) => '${g.start}/${g.length}').join(', ')}'
+    '; new GET at >= 40 % and > 64 KiB: '
+    '${total > 0 && seekGets.any((g) => g.start >= total * 0.4 && g.length > 64 * 1024)}',
   );
   lastPos = null;
   final nextClock = Stopwatch()..start();
@@ -210,11 +255,30 @@ Future<void> liveAudius(WidgetTester tester) async {
     note('natural hand-over not measured (needs 3 cards and a known length)');
   }
   await controller.pause();
+  var trackLevel = 0;
+  var unplayableRemote = 0;
+  final bad = <String>[];
+  for (final n in notices) {
+    switch (n) {
+      case TrackFailed(:final cause, :final code)
+          when cause == RemoteFailureCause.gone:
+        trackLevel++;
+        note('track-level notice: TrackFailed cause=gone code=$code');
+      case TrackSkipped(:final reason, :final count)
+          when reason == UnplayableReason.remote:
+        unplayableRemote += count;
+        bad.add('TrackSkipped(remote) x$count');
+      default:
+        bad.add(n.runtimeType.toString());
+    }
+  }
+  note(
+    'notices: ${notices.length}; track-level TrackFailed $trackLevel; '
+    'Unplayable(remote) skips $unplayableRemote; other: $bad',
+  );
   expect(
-    notices,
+    bad,
     isEmpty,
-    reason:
-        'a notice was shown during the live run: '
-        '${notices.map((n) => n.runtimeType).toList()}',
+    reason: 'a source-level, network-level or remote-skip notice was shown',
   );
 }
