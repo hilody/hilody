@@ -4,6 +4,7 @@ import '../../data/scan/scan_folders.dart';
 import '../../domain/scan/folder_paths.dart';
 import '../../domain/scan/root_rules.dart';
 import 'music_folder_editor.dart';
+import '../../../foundation/path/posix_path.dart';
 
 /// The lists the Android sheets and the first-run subtitles are built from.
 /// They come from the folders MediaStore reports (`audioFolders()`, each
@@ -36,8 +37,8 @@ extension MusicFolderLists on MusicFolderEditor {
     final excluded = await excludedPaths();
     return [
       for (final f in withAncestors(raw, volumes))
-        if (roots.any((r) => f.path != r && isSameOrInside(f.path, r)) &&
-            !excluded.any((e) => isSameOrInside(f.path, e)))
+        if (roots.any((r) => f.path != r && isPathInside(f.path, r)) &&
+            !excluded.any((e) => isPathInside(f.path, e)))
           f,
     ];
   }
@@ -57,8 +58,8 @@ extension MusicFolderLists on MusicFolderEditor {
     var total = 0;
     for (final f in raw) {
       final path = normalizeRootPath(f.path);
-      if (roots.any((r) => isSameOrInside(path, r)) &&
-          !excluded.any((e) => isSameOrInside(path, e))) {
+      if (roots.any((r) => isPathInside(path, r)) &&
+          !excluded.any((e) => isPathInside(path, e))) {
         total += f.audioCount;
       }
     }
@@ -78,8 +79,8 @@ extension MusicFolderLists on MusicFolderEditor {
       var total = 0;
       for (final f in folders) {
         final path = normalizeRootPath(f.path);
-        if (isSameOrInside(path, base) &&
-            (path == base || !excluded.any((e) => isSameOrInside(path, e)))) {
+        if (isPathInside(path, base) &&
+            (path == base || !excluded.any((e) => isPathInside(path, e)))) {
           total += f.audioCount;
         }
       }
@@ -112,7 +113,7 @@ List<AudioFolderSummary> withAncestors(
     var parent = folderParentPath(path);
     while (parent != '/' &&
         parent != volumeRoot &&
-        isSameOrInside(parent, volumeRoot)) {
+        isPathInside(parent, volumeRoot)) {
       counts[parent] = (counts[parent] ?? 0) + f.audioCount;
       parent = folderParentPath(parent);
     }

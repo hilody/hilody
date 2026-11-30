@@ -4,7 +4,6 @@ import 'dart:math';
 
 import 'package:path/path.dart' as p;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/library/domain/scan/root_rules.dart' as lib;
 import 'package:kanaru/src/storage/data/m3u/m3u_line_resolver.dart';
 import 'package:kanaru/src/storage/domain/m3u/m3u_parse.dart';
 
@@ -381,37 +380,13 @@ void main() {
 
   test('canonicalize: an Exception falls back, an Error propagates', () async {
     touch('a/x.mp3');
-    final r = await run(
-      ['a/x.mp3'],
-      canonicalize: (_) => throw const FormatException('odd'),
-    );
+    final r = await run([
+      'a/x.mp3',
+    ], canonicalize: (_) => throw const FormatException('odd'));
     expect(r.single.path, '$root/a/x.mp3');
     await expectLater(
       run(['a/x.mp3'], canonicalize: (_) => throw StateError('bug')),
       throwsStateError,
     );
-  });
-
-  test('root prefix rule equals the library rule', () {
-    const roots = ['/', '/m', '/m/Live', '/a b'];
-    const paths = [
-      '/',
-      '/m',
-      '/m/Live',
-      '/m/Live Albums',
-      '/m/Live/x',
-      '/mm',
-      '/a b/c',
-      '/z',
-    ];
-    for (final inner in paths) {
-      for (final outer in roots) {
-        expect(
-          isSameOrInsideRoot(inner, outer),
-          lib.isSameOrInside(inner, outer),
-          reason: '$inner in $outer',
-        );
-      }
-    }
   });
 }

@@ -4,8 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/scan/scan_pipeline.dart';
-import 'package:kanaru/src/library/data/scan/track_row_builder.dart'
-    show stemOf;
+import 'package:kanaru/src/foundation/path/posix_path.dart' show fileStemOf;
 import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/library/domain/scan/scan_rules.dart';
 import 'package:kanaru/src/library/state/scan/duplicate_hiding.dart';
@@ -18,6 +17,8 @@ import '../../database/support/test_db.dart';
 import 'support/cover_fixtures.dart';
 import 'support/pipeline_fixtures.dart';
 import 'support/scan_fixtures.dart';
+
+import 'package:kanaru/src/foundation/path/posix_path.dart';
 
 void main() {
   late AppDatabase db;
@@ -34,7 +35,7 @@ void main() {
   Future<int> addKeyed(int source, String locator) async {
     final id = await addTrack(db, source, locator: locator);
     await db.customStatement('UPDATE tracks SET name_key = ? WHERE id = ?', [
-      groupKey(stemOf(locator)),
+      groupKey(fileStemOf(locator)),
       id,
     ]);
     return id;

@@ -4,8 +4,8 @@ import 'package:logging/logging.dart';
 
 import '../../../foundation/text/text_fold.dart' show asciiLower;
 import '../../../platform/domain/local_audio_catalog.dart';
-import '../../../platform/domain/storage_volumes.dart' show isPathInside;
 import 'm3u_scan_rules.dart';
+import '../../../foundation/path/posix_path.dart';
 
 final _log = Logger('library.m3u.index');
 

@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
+import '../../../foundation/path/posix_path.dart';
+
 final _log = Logger('storage.m3u');
 
 /// Most missing levels walked up before giving up on a lexical path.
@@ -11,15 +13,6 @@ const _maxAncestorWalk = 32;
 
 /// A canonical folder path, and whether looking it up timed out.
 typedef M3uFolder = ({String path, bool stalled});
-
-/// [path] without trailing slashes; `/` stays `/`.
-String trimTrailingSlashes(String path) {
-  var end = path.length;
-  while (end > 1 && path[end - 1] == '/') {
-    end--;
-  }
-  return path.substring(0, end);
-}
 
 /// File-system questions of the resolver, each bounded by [timeout] so a dead
 /// network mount cannot hold the import. A folder that timed out is
@@ -64,7 +57,7 @@ class M3uFsProbe {
     M3uFolder lexical(bool stalled) {
       if (stalled) _log.warning('file system timed out under $folder');
       return (
-        path: trimTrailingSlashes(p.posix.normalize(folder)),
+        path: normalizeRootPath(p.posix.normalize(folder)),
         stalled: stalled,
       );
     }
@@ -72,8 +65,8 @@ class M3uFsProbe {
     final type = await _type(folder);
     if (type == null) return lexical(true);
     if (type == FileSystemEntityType.notFound) {
-      final norm = trimTrailingSlashes(p.posix.normalize(folder));
-      if (norm != trimTrailingSlashes(folder)) return _folderAt(norm, up);
+      final norm = normalizeRootPath(p.posix.normalize(folder));
+      if (norm != normalizeRootPath(folder)) return _folderAt(norm, up);
       final parent = p.posix.dirname(norm);
       if (parent == norm) return (path: norm, stalled: false);
       // A hostile deep path must not cost one stat per level.
@@ -87,7 +80,7 @@ class M3uFsProbe {
     }
     try {
       final path = await canonicalize(folder).timeout(timeout);
-      return (path: trimTrailingSlashes(path), stalled: false);
+      return (path: normalizeRootPath(path), stalled: false);
     } on TimeoutException {
       return lexical(true);
     } on Exception catch (error) {

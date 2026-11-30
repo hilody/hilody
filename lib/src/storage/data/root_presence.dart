@@ -6,16 +6,13 @@ import 'package:logging/logging.dart';
 import '../../platform/data/local_files/mount_points.dart';
 import '../../platform/domain/local_audio_catalog.dart';
 import '../domain/local_folder_listing.dart';
+import '../../foundation/path/posix_path.dart';
 
 /// How long listing a root's first entry may take before it counts as gone
 /// (a dead network mount can hang).
 const Duration rootPresenceTimeout = Duration(seconds: 10);
 
 final _log = Logger('storage.presence');
-
-bool _sameOrInside(String inner, String outer) =>
-    inner == outer ||
-    (outer == '/' ? inner.startsWith('/') : inner.startsWith('$outer/'));
 
 /// Builds the check behind `TagPassDeps.rootStillThere`. Call it before the
 /// listing: it remembers which mounts the folder depended on at that moment.
@@ -56,11 +53,11 @@ Future<RootPresence> Function() rootPresenceCheck({
   final before = beforeAll.where((m) => m != '/').toSet();
   final under = {
     for (final m in before)
-      if (_sameOrInside(base, m)) m,
+      if (isPathInside(base, m)) m,
   };
   final nested = {
     for (final m in before)
-      if (m != base && _sameOrInside(m, base)) m,
+      if (m != base && isPathInside(m, base)) m,
   };
   return () async {
     try {

@@ -1,5 +1,5 @@
 import '../../domain/local_audio_catalog.dart';
-import '../../domain/storage_volumes.dart';
+import '../../../foundation/path/posix_path.dart';
 
 /// Lists the sub-directories (full paths) of a directory; empty when it cannot
 /// be read.

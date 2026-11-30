@@ -1,4 +1,5 @@
 import '../../../storage/domain/local_folder_listing.dart';
+import '../../../foundation/path/posix_path.dart';
 
 /// The `.lrc` sidecar matched to an audio file.
 class LrcMatch {
@@ -20,12 +21,6 @@ class LrcMatch {
   int get hashCode => Object.hash(locator, revision);
 }
 
-String _stem(String locator) {
-  final name = locator.substring(locator.lastIndexOf('/') + 1);
-  final dot = name.lastIndexOf('.');
-  return (dot <= 0 ? name : name.substring(0, dot)).toLowerCase();
-}
-
 /// The `<mtimeMs>:<sizeBytes>` revision string of a file.
 String revisionOf(int mtimeMs, int sizeBytes) => '$mtimeMs:$sizeBytes';
 
@@ -40,7 +35,7 @@ class LyricsIndex {
       final sorted = [...entry.value]
         ..sort((a, b) => a.locator.compareTo(b.locator));
       for (final l in sorted) {
-        byStem.putIfAbsent(_stem(l.locator), () => l);
+        byStem.putIfAbsent(fileStemOf(l.locator).toLowerCase(), () => l);
       }
     }
   }
@@ -50,7 +45,8 @@ class LyricsIndex {
   /// The sidecar in the same folder with the same stem as [locator] (any
   /// case), or null.
   LrcMatch? match(String locator) {
-    final l = _byFolder[folderKeyOf(locator)]?[_stem(locator)];
+    final l =
+        _byFolder[folderKeyOf(locator)]?[fileStemOf(locator).toLowerCase()];
     if (l == null) return null;
     return LrcMatch(
       locator: l.locator,

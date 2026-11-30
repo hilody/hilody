@@ -10,6 +10,7 @@ import '../local_files/walk_isolate.dart' show defaultWalkTimeout;
 import 'media_index_targets.dart';
 import 'media_store_channel_client.dart';
 import 'media_store_like_pattern.dart';
+import '../../../foundation/path/posix_path.dart';
 
 /// `<volume>/Android/...`: app data and messenger voice notes, not music.
 /// Skipped by absolute path, so the scan and the folder sheet agree.
@@ -85,8 +86,7 @@ class MediaStoreAudioCatalog implements LocalAudioCatalog {
       return null;
     }
     final rel = path.substring(prefix.length);
-    final slash = rel.lastIndexOf('/');
-    return slash < 0 ? '' : rel.substring(0, slash);
+    return folderKeyOf(rel);
   }
 
   static bool _inSkippedFolder(String relDir) =>

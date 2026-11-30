@@ -348,12 +348,6 @@ void main() {
         '2018-03-09',
       );
     });
-
-    test('file stem', () {
-      expect(fileStem('/a/b/07 - Song.flac'), '07 - Song');
-      expect(fileStem('/a/noext'), 'noext');
-      expect(fileStem('/a/.hidden'), '.hidden');
-    });
   });
 
   test('Vietnamese labels follow the mockup', () {

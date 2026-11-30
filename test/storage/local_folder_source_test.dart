@@ -67,8 +67,6 @@ void main() {
     expect(toLocator('/a/b', '/a/b/'), isNull);
     expect(toLocator('/a/b', '/a/b/../x.mp3'), isNull);
     expect(toLocator('/a/b', '/a/b//x.mp3'), isNull);
-    expect(folderKeyOf('c/d.mp3'), 'c');
-    expect(folderKeyOf('d.mp3'), '');
     expect(isUnderFolderKey('c/d.mp3', 'c'), isTrue);
     expect(isUnderFolderKey('cc/d.mp3', 'c'), isFalse);
     expect(isUnderFolderKey('d.mp3', ''), isTrue);

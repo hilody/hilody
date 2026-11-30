@@ -4,6 +4,7 @@ import '../../platform/domain/local_audio_catalog.dart';
 import '../domain/local_folder_listing.dart';
 import '../../platform/data/local_files/mount_points.dart' show readMountPoints;
 import 'root_presence.dart';
+import '../../foundation/path/posix_path.dart';
 
 /// Lists one music folder through the platform catalog and returns locators
 /// with the scan rules applied (the catalog already applies junk and hidden

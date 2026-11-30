@@ -1,3 +1,5 @@
+import '../../foundation/path/posix_path.dart';
+
 enum StorageVolumeKind { internal, sdCard, usb, home, other }
 
 /// A mounted storage the user can keep music on.
@@ -46,11 +48,4 @@ StorageVolume volumeForPath(List<StorageVolume> volumes, String path) {
     }
   }
   return best ?? otherVolume;
-}
-
-/// Whether [path] is [root] or below it, on path segments (`/sd2/a` is not
-/// inside `/sd`).
-bool isPathInside(String path, String root) {
-  final prefix = root.endsWith('/') ? root : '$root/';
-  return path == root || path.startsWith(prefix);
 }

@@ -12,11 +12,11 @@ import '../../../library/state/music_folders_providers.dart';
 import '../../../library/state/scan/music_folder_editor.dart';
 import '../../../library/state/scan/music_folder_editor_provider.dart';
 import '../../../library/state/scan_providers.dart';
-import '../../../library/domain/scan/root_rules.dart';
 import '../../../platform/domain/local_audio_catalog.dart';
 import '../../../platform/state/local_audio_catalog_provider.dart';
 import 'folder_picker_sheet.dart';
 import 'setup_mode.dart';
+import '../../../foundation/path/posix_path.dart';
 
 final _log = Logger('screens.first_run');
 
@@ -35,7 +35,7 @@ List<String> topLevelPicks(Iterable<String> picked) {
   final sorted = picked.toList()..sort((a, b) => a.length - b.length);
   final kept = <String>[];
   for (final path in sorted) {
-    if (!kept.any((k) => isSameOrInside(path, k))) kept.add(path);
+    if (!kept.any((k) => isPathInside(path, k))) kept.add(path);
   }
   return kept;
 }
