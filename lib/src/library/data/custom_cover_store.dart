@@ -152,11 +152,24 @@ class CustomCoverStore implements CustomCoverController {
     } on TimeoutException {
       // A late success has no row: drop its files once it returns (in the
       // queue, so no other import is cut short); else the GC gets them.
+      // The cleanup itself can fail (a database or file error): log the cover
+      // key only, never a path, so nothing reaches the zone as unhandled.
+      String? lateKey;
       unawaited(
-        pending.then<void>((late) {
-          final k = late.key;
-          if (k != null) return _serial(() => _deleteIfUnreferenced(k));
-        }, onError: (Object _) {}),
+        pending
+            .then<void>((late) {
+              final k = lateKey = late.key;
+              if (k != null) return _serial(() => _deleteIfUnreferenced(k));
+            }, onError: (Object _) {})
+            .catchError((Object e, StackTrace s) {
+              // Stack trace only: the error text may contain a path.
+              _log.warning(
+                'late cover import cleanup failed (${e.runtimeType}) '
+                'for $lateKey',
+                null,
+                s,
+              );
+            }),
       );
       throw FileSystemException(
         'cover import timed out after $importTimeout',
