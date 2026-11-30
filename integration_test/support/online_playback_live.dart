@@ -9,6 +9,7 @@ import 'package:media_kit/media_kit.dart' hide Playable;
 import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/library/ui/browse/play_actions.dart';
+import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/state/search/online_search_controller.dart';
@@ -336,4 +337,33 @@ Future<void> liveAudius(WidgetTester tester) async {
     isEmpty,
     reason: 'a source-level, network-level or remote-skip notice was shown',
   );
+
+  // ---- 4. time the 200-row play-window upsert (last step) ----
+  // The write `OnlinePlayAction.playFrom` does for a play window: the same
+  // `OnlineTrackWriter.upsertCards`, from the app's own provider.
+  const songs = [
+    ('Shape of You', 'Ed Sheeran'),
+    ('Blinding Lights', 'The Weeknd'),
+    ('Someone Like You', 'Adele'),
+    ('Bad Guy', 'Billie Eilish'),
+    ('Uptown Funk', 'Mark Ronson'),
+  ];
+  final synthetic = [
+    for (var n = 0; n < 200; n++)
+      OnlineCard(
+        kind: OnlineCardKind.track,
+        id: 'kanaru-it-upsert-$n',
+        title: songs[n % songs.length].$1,
+        artist: songs[n % songs.length].$2,
+        duration: Duration(milliseconds: 180000 + n * 1000),
+      ),
+  ];
+  final writer = c.read(onlineTrackWriterProvider);
+  final coldClock = Stopwatch()..start();
+  await writer.upsertCards(installId, synthetic);
+  final coldMs = coldClock.elapsedMilliseconds;
+  final warmClock = Stopwatch()..start();
+  await writer.upsertCards(installId, synthetic);
+  final warmMs = warmClock.elapsedMilliseconds;
+  note('200-row upsert: cold $coldMs ms, warm $warmMs ms');
 }
