@@ -11,7 +11,7 @@ import 'package:kanaru/src/playback/ui/transport_buttons.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KWaveformSeekBar;
+import 'package:kanaru_ui/kanaru_ui.dart' show KMarqueeText, KWaveformSeekBar;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shell/support/desktop_now_playing_host.dart';
@@ -26,6 +26,9 @@ final _routes = <RouteBase>[
     builder: (_, _) => const Text('artist page'),
   ),
 ];
+
+Finder _label(String text) =>
+    find.byWidgetPredicate((w) => w is KMarqueeText && w.text == text);
 
 Future<DesktopHost> _open(
   WidgetTester tester, {
@@ -161,6 +164,73 @@ void main() {
       host.router!.routerDelegate.currentConfiguration.last.matchedLocation,
       LibraryLocations.album(AlbumKey('art one', 'alb')),
     );
+  });
+
+  testWidgets('the artist and album lines are marquee labels', (tester) async {
+    await _open(tester, tagged: true);
+    expect(_label('Art One'), findsOneWidget);
+    expect(_label('Alb'), findsOneWidget);
+  });
+
+  testWidgets('a title past two lines has its full text as a tooltip', (
+    tester,
+  ) async {
+    final long = 'A very long song title ' * 6;
+    await _open(tester, title: long);
+    expect(
+      find.byWidgetPredicate((w) => w is Tooltip && w.message == long),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a short title has no tooltip', (tester) async {
+    await _open(tester);
+    expect(
+      find.ancestor(of: find.text('T0'), matching: find.byType(Tooltip)),
+      findsNothing,
+    );
+  });
+
+  Finder tooltipFor(String t) =>
+      find.byWidgetPredicate((w) => w is Tooltip && w.message == t);
+
+  Future<void> setTitle(WidgetTester tester, DesktopHost host, String t) async {
+    await host.run(tester, () async {
+      await host.h.db.customUpdate(
+        "UPDATE tracks SET title = '$t' WHERE id = (SELECT id FROM tracks "
+        'LIMIT 1)',
+        updates: {host.h.db.tracks},
+      );
+    });
+    await host.letStreamsArrive(tester);
+    await tester.pump();
+  }
+
+  testWidgets('the tooltip follows the title from short to long and back', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    final long = 'A very long song title ' * 6;
+    await setTitle(tester, host, long);
+    expect(tooltipFor(long), findsOneWidget);
+    await setTitle(tester, host, 'Short');
+    expect(tooltipFor(long), findsNothing);
+    expect(find.text('Short'), findsOneWidget);
+    await setTitle(tester, host, long);
+    expect(tooltipFor(long), findsOneWidget);
+  });
+
+  testWidgets('narrowing the window makes the same title need a tooltip', (
+    tester,
+  ) async {
+    final title = 'A very long song title ' * 2;
+    await _open(tester, size: const Size(1920, 800), title: title.trim());
+    expect(tooltipFor(title.trim()), findsNothing);
+    tester.view.physicalSize = const Size(1200, 800);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.pump();
+    await tester.pump();
+    expect(tooltipFor(title.trim()), findsOneWidget);
   });
 
   testWidgets('the artist line goes to the artist page', (tester) async {

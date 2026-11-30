@@ -24,6 +24,7 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/track_info_card.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:kanaru_ui/src/widgets/k_marquee_text_loop.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../playback/support/ui_host.dart';
@@ -42,6 +43,7 @@ Future<UiHost> _open(
   Size? size,
   double textScale = 1,
   List<Override> overrides = const [],
+  bool settle = true,
 }) async {
   final host = await pumpWithPlayer(
     tester,
@@ -53,10 +55,25 @@ Future<UiHost> _open(
   );
   host.router!.push('/now-playing');
   await tester.pump();
+  if (!settle) {
+    await tester.pump(const Duration(milliseconds: 50));
+    return host;
+  }
   await tester.pump(const Duration(milliseconds: 400));
   await host.letStreamsArrive(tester);
   return host;
 }
+
+/// The scrolling loop of the Now Playing line showing [text] (none when the
+/// text fits).
+Finder _labelOf(String text) =>
+    find.byWidgetPredicate((w) => w is KMarqueeText && w.text == text);
+
+Finder _loopOf(String text) =>
+    find.descendant(of: _labelOf(text), matching: find.byType(KMarqueeLoop));
+
+bool _loopActive(WidgetTester tester, String text) =>
+    tester.widget<KMarqueeLoop>(_loopOf(text)).active;
 
 /// Loads a 240 s duration for the playing entry, so the seek bar seeks.
 Future<void> _loadDuration(WidgetTester tester, UiHost host) async {
@@ -410,17 +427,15 @@ void main() {
           matching: find.textContaining('A' * 200),
         );
         expect(album, findsOneWidget);
-        // Each is one ellipsized line, not a block wrapped and clipped.
-        for (final long in [
-          find.text(_longTitle),
-          find.text(_longArtist),
-          album,
-        ]) {
-          expect(
-            tester.renderObject<RenderParagraph>(long.first).didExceedMaxLines,
-            isTrue,
-          );
+        // Title and artist are one scrolling line each, not a wrapped block.
+        for (final long in [_longTitle, _longArtist]) {
+          expect(_loopOf(long), findsOneWidget);
         }
+        // The album stays one ellipsized line.
+        expect(
+          tester.renderObject<RenderParagraph>(album.first).didExceedMaxLines,
+          isTrue,
+        );
         final cases = <String, TrackInfo? Function(TrackInfo)>{
           'no info (track row gone)': (_) => null,
           'no artist, album or format': _bare,
@@ -440,6 +455,49 @@ void main() {
         expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 56);
       });
     }
+  });
+
+  group('the title and artist scroll', () {
+    testWidgets('long lines are marquee labels that run once settled', (
+      tester,
+    ) async {
+      await _open(tester, overrides: [_SwitchableInfo().override]);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(_labelOf(_longTitle), findsOneWidget);
+      expect(_labelOf(_longArtist), findsOneWidget);
+      expect(_loopActive(tester, _longTitle), isTrue);
+      expect(_loopActive(tester, _longArtist), isTrue);
+    });
+
+    testWidgets('they hold still while the queue sheet moves the text', (
+      tester,
+    ) async {
+      await _open(tester, overrides: [_SwitchableInfo().override]);
+      await tester.pump(const Duration(milliseconds: 500));
+      final flight = tester
+          .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
+          .flight;
+      flight.hidden.value = true;
+      await tester.pump();
+      expect(_loopActive(tester, _longTitle), isFalse);
+      expect(_loopActive(tester, _longArtist), isFalse);
+      flight.hidden.value = false;
+      await tester.pump();
+      expect(_loopActive(tester, _longTitle), isTrue);
+    });
+
+    testWidgets('they hold still until the page has finished opening', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        overrides: [_SwitchableInfo().override],
+        settle: false,
+      );
+      expect(_loopActive(tester, _longTitle), isFalse);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(_loopActive(tester, _longTitle), isTrue);
+    });
   });
 
   group('the info card skeleton', () {

@@ -77,6 +77,21 @@ abstract final class KMotion {
   /// Step of a countdown label (`KActionCard`) while under an hour is left.
   static const Duration countdownTick = Duration(seconds: 1);
 
+  /// `KMarqueeText`: wait at the start of every loop before the text moves
+  /// (screens/00-marquee.md).
+  static const Duration marqueeWait = Duration(seconds: 2);
+
+  /// `KMarqueeText`: scroll speed in logical px per second.
+  static const double marqueeSpeed = 35;
+
+  /// `KMarqueeText`: logical px between the end of the text and its repeated
+  /// copy (length of the motion, not a layout gap).
+  static const double marqueeGap = 48;
+
+  /// `KMarqueeText`: logical px of the edge fade (right always, left while the
+  /// text start is away from the left edge).
+  static const double marqueeFade = 20;
+
   /// Animation style for a route a helper opens (dialog, sheet, popover):
   /// none when the platform or the app turns animations off, else null (the
   /// route's own default). Flutter routes do not read `disableAnimations`.

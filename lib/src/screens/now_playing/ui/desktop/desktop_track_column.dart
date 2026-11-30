@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderObject, RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -131,13 +132,7 @@ class _TitleBlock extends ConsumerWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          info?.title ?? '',
-          maxLines: splitTitleLines,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: desktopTitleStyle(context),
-        ),
+        _Title(title: info?.title ?? '', style: desktopTitleStyle(context)),
         if (info != null && canGoToArtist(info)) ...[
           const SizedBox(height: splitLineGap),
           _Line(
@@ -155,6 +150,67 @@ class _TitleBlock extends ConsumerWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The title, ellipsized after [splitTitleLines] lines; the full title is a
+/// tooltip only when it does not fit.
+class _Title extends StatefulWidget {
+  const _Title({required this.title, required this.style});
+
+  final String title;
+  final TextStyle? style;
+
+  @override
+  State<_Title> createState() => _TitleState();
+}
+
+class _TitleState extends State<_Title> {
+  final _textKey = GlobalKey();
+  bool _exceeds = false;
+
+  /// Reads the laid-out paragraph after each frame that rebuilt this widget
+  /// (a new title, window size or text scale).
+  void _measure() {
+    if (!mounted) return;
+    final paragraph = _firstParagraph(
+      _textKey.currentContext?.findRenderObject(),
+    );
+    final exceeds = paragraph?.didExceedMaxLines ?? false;
+    if (exceeds != _exceeds) setState(() => _exceeds = exceeds);
+  }
+
+  /// The first paragraph at or below [node], so a render object wrapped
+  /// around the text cannot hide it.
+  static RenderParagraph? _firstParagraph(RenderObject? node) {
+    if (node is RenderParagraph) return node;
+    RenderParagraph? found;
+    node?.visitChildren((child) => found ??= _firstParagraph(child));
+    return found;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // A text scale change rebuilds this; a width change comes through the
+    // size notification below.
+    MediaQuery.textScalerOf(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    final text = Text(
+      widget.title,
+      key: _textKey,
+      maxLines: splitTitleLines,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: widget.style,
+    );
+    final body = _exceeds ? Tooltip(message: widget.title, child: text) : text;
+    return NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+        return false;
+      },
+      child: SizeChangedLayoutNotifier(child: body),
     );
   }
 }
@@ -178,10 +234,8 @@ class _Line extends StatelessWidget {
           child: InkWell(
             borderRadius: KRadius.xs,
             onTap: onTap,
-            child: Text(
+            child: KMarqueeText(
               text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: desktopLineStyle(context)
                   ?.copyWith(color: scheme.onSurfaceVariant),
             ),
