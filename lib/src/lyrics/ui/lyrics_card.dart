@@ -2,12 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../foundation/format/time_of_day_text.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/lyrics_status.dart';
 import '../state/lyrics_settings.dart';
 import '../state/playing_lyrics_providers.dart';
 import 'lyrics_labels.dart';
-import 'online/online_labels.dart';
 import 'online/online_source_of.dart';
 import 'online/plugin_avatar.dart';
 import 'lyrics_card_lines.dart';
@@ -168,9 +168,9 @@ class _CardBody extends ConsumerWidget {
       case LyricsLookupFailed(:final retryAt):
         status = retryAt == null
             ? l10n.lyricsFailedTitle
-            : l10n.lyricsCardFailedRetry(formatClock(context, retryAt));
+            : l10n.lyricsCardFailedRetry(timeOfDayText(retryAt));
       case LyricsLookupPaused(:final until):
-        status = l10n.lyricsCardPaused(formatClock(context, until));
+        status = l10n.lyricsCardPaused(timeOfDayText(until));
       case LyricsOff():
         status = l10n.lyricsCardOff;
       case LyricsSearching():

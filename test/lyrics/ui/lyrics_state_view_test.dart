@@ -175,7 +175,7 @@ void main() {
       expect(
         find.text(
           'Network error searching 2 enabled sources · trying again at '
-          '9:05 PM.',
+          '21:05.',
         ),
         findsOneWidget,
       );
@@ -208,9 +208,7 @@ void main() {
         ),
       );
       expect(
-        find.text(
-          'The lyrics sources did not answer · trying again at 9:05 PM.',
-        ),
+        find.text('The lyrics sources did not answer · trying again at 21:05.'),
         findsOneWidget,
       );
     });
@@ -224,7 +222,7 @@ void main() {
     expect(find.text('Lyrics sources are paused'), findsOneWidget);
     expect(
       find.text(
-        'The lyrics sources are paused until 9:05 PM: the server reported '
+        'The lyrics sources are paused until 21:05: the server reported '
         'too many requests. Kanaru searches again then.',
       ),
       findsOneWidget,

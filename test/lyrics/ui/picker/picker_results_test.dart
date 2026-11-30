@@ -319,7 +319,7 @@ void main() {
           size: size,
         );
         await settle(tester);
-        expect(find.text('LRCLIB is paused until 9:05 PM'), findsOneWidget);
+        expect(find.text('LRCLIB is paused until 21:05'), findsOneWidget);
       });
 
       testWidgets('a newer search wins whatever order the answers come in', (

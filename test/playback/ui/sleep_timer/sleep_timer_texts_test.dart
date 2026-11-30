@@ -53,7 +53,7 @@ void main() {
     expect(t.unitMinutes(90), 'phút · 1 giờ 30 phút');
   });
 
-  testWidgets('stops-at texts follow the device 24 hour setting', (
+  testWidgets('stops-at texts are 24 hour whatever the device setting', (
     tester,
   ) async {
     var t = await texts(tester);
@@ -62,7 +62,7 @@ void main() {
     expect(t.stopsAt(_now, 45), 'Dừng lúc 00:10');
     expect(t.stopsAfterTracks(3), 'Tạm dừng sau 3 bài, tính cả bài này');
     t = await texts(tester, locale: 'en', use24: false);
-    expect(t.tileUntil(_now, 15), allOf(contains('11:40'), contains('PM')));
+    expect(t.tileUntil(_now, 15), 'until 23:40');
   });
 
   testWidgets('end-of rows', (tester) async {

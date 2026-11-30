@@ -133,6 +133,10 @@ prefix, a key missing in one locale, or an unknown part file.
 `lib/l10n/app_*.arb` and `lib/l10n/gen/` are generated: never edit them. On a
 rebase conflict, take either side and run the two commands again.
 
+## Times of day
+
+- Times of day: `timeOfDayText` (`foundation/format`), always 24 h, never the device 12 / 24 h setting.
+
 ## Settings
 
 - One store: `SettingsStore` (`settings.json` in `configDir`). Do not add a second

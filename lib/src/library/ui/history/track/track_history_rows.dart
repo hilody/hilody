@@ -108,7 +108,7 @@ class TrackHistoryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final time = historyClock(l10n, play.playedAt);
+    final time = historyClock(play.playedAt);
     final base = theme.textTheme.bodyMedium;
     final figures = base?.copyWith(
       fontFeatures: const [FontFeature.tabularFigures()],

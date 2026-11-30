@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../foundation/format/time_of_day_text.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/conversation/ai_conversation.dart';
 import '../state/chat_view/history_view.dart';
@@ -170,7 +171,7 @@ class _DetailLine extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final when = today
-        ? chatClock(conversation.lastMessageAt)
+        ? timeOfDayText(conversation.lastMessageAt)
         : chatDayMonth(conversation.lastMessageAt);
     return Text.rich(
       TextSpan(

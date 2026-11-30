@@ -27,7 +27,7 @@ void main() {
       expect(savedQueueName(_vi, _at(2026, 11, 21), today), 'Hôm nay · 21:17');
       expect(
         savedQueueName(_vi, _at(2026, 11, 20, 8, 5), today),
-        'Hôm qua · 8:05',
+        'Hôm qua · 08:05',
       );
       expect(savedQueueName(_en, _at(2026, 11, 21), today), 'Today · 21:17');
     });

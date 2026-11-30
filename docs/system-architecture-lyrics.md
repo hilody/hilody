@@ -442,7 +442,7 @@ Lyrics plugins (`metadata.type = lyrics`: `search` and `lyrics` scripts) add a s
   always the letter on `outlineVariant`. Radius is a quarter of the size. `PluginAvatar(providerId, name, size)` feeds it from
   `pluginIconProvider` and `onlineSourceRemovedProvider` (no installed lyrics plugin with that id in `installedPluginsProvider`; decided from the list alone); the name comes from the lyrics reference, so a removed plugin keeps its name.
 - `online_labels.dart`: `onlineRowSubtitle`, `onlineSourceLabel`, failure reasons (`failReasonLong` / `failReasonShort`), `failedAreaMessage`,
-  `formatClock` (the user's 12 / 24 hour clock). `online_row_info.dart`: `OnlineRowInfo`, `onlineRowInfoOf`. `online_source_of.dart`:
+  (times of day come from `timeOfDayText` in foundation, always 24 h). `online_row_info.dart`: `OnlineRowInfo`, `onlineRowInfoOf`. `online_source_of.dart`:
   `onlineShownOf(trackLyrics)`. `online_source_providers.dart`: `onlineSourceRemovedProvider`, `onlineSourceCountsProvider`.
 - `open_online_targets.dart` `openFindOnline(context, trackId)` is the single place that decides what "Tìm lời trực tuyến…" and "Tìm thủ
   công…" of the lyrics area open: the Chọn lời picker, with ← back to "Lời cho bài này". `open_lyrics_plugin_store.dart`

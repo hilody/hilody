@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_models.dart';
@@ -53,8 +53,7 @@ class StoreBanner extends ConsumerWidget {
         message: at == null
             ? ''
             : l10n.pluginsRepoShowingSaved(
-                DateFormat.Hm(l10n.localeName)
-                    .format(DateTime.fromMillisecondsSinceEpoch(at)),
+                timeOfDayText(DateTime.fromMillisecondsSinceEpoch(at)),
               ),
         actionLabel: l10n.pluginsRetry,
         onAction: () => ops.refresh(repo.id),

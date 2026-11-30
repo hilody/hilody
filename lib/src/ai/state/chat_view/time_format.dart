@@ -1,13 +1,9 @@
-/// "14:32" in the device's time zone. Never a weekday, never a date.
-String chatClock(DateTime at) {
-  final t = at.toLocal();
-  return '${_two(t.hour)}:${_two(t.minute)}';
-}
+import '../../../foundation/format/time_of_day_text.dart';
 
 /// "14:32 · 14/11/2026", what the footer time shows when it is opened.
 String chatClockWithDate(DateTime at) {
   final t = at.toLocal();
-  return '${chatClock(t)} · ${_two(t.day)}/${_two(t.month)}/${t.year}';
+  return '${timeOfDayText(t)} · ${_two(t.day)}/${_two(t.month)}/${t.year}';
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/sleep_timer_state.dart';
 import '../../state/sleep_estimates.dart';
@@ -11,23 +12,14 @@ import '../playback_time_label.dart';
 class SleepTimerTexts {
   const SleepTimerTexts(this.l10n, this.clockAt);
 
-  /// Texts for [context]: the app's language, and wall-clock times in the
-  /// device's 12 / 24 hour format.
-  factory SleepTimerTexts.of(BuildContext context) {
-    final material = MaterialLocalizations.of(context);
-    final use24 = MediaQuery.alwaysUse24HourFormatOf(context);
-    return SleepTimerTexts(
-      AppLocalizations.of(context),
-      (t) => material.formatTimeOfDay(
-        TimeOfDay.fromDateTime(t),
-        alwaysUse24HourFormat: use24,
-      ),
-    );
-  }
+  /// Texts for [context]: the app's language, and wall-clock times in 24
+  /// hours.
+  factory SleepTimerTexts.of(BuildContext context) =>
+      SleepTimerTexts(AppLocalizations.of(context), timeOfDayText);
 
   final AppLocalizations l10n;
 
-  /// A wall-clock time as the device shows it ("23:40" / "11:40 PM").
+  /// A wall-clock time ("23:40").
   final String Function(DateTime) clockAt;
 
   // ---- durations ----

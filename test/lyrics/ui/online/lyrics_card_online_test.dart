@@ -100,7 +100,7 @@ void main() {
       ),
     );
     expect(
-      find.text('Couldn’t find lyrics · trying again at 9:05 PM'),
+      find.text('Couldn’t find lyrics · trying again at 21:05'),
       findsOneWidget,
     );
     expect(byLyricsSpinner(), findsNothing);
@@ -116,7 +116,7 @@ void main() {
 
   testWidgets('paused: until when', (tester) async {
     await _pump(tester, LyricsLookupPaused(DateTime(2030, 1, 1, 21, 5)));
-    expect(find.text('Lyrics sources paused until 9:05 PM'), findsOneWidget);
+    expect(find.text('Lyrics sources paused until 21:05'), findsOneWidget);
   });
 
   for (final (lyrics, text) in <(TrackLyrics, String)>[

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../foundation/format/time_of_day_text.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/domain/scan_status.dart';
 import '../../../../library/state/scan/library_counts_provider.dart';
@@ -58,7 +59,7 @@ class LibraryOverviewCard extends ConsumerWidget {
                     if (last != null)
                       Text(
                         l10n.settingsLibraryLastScan(
-                          _clock(last.at.toLocal()),
+                          timeOfDayText(last.at),
                           last.added,
                         ),
                         style: textTheme.bodySmall?.copyWith(
@@ -83,9 +84,4 @@ class LibraryOverviewCard extends ConsumerWidget {
       ],
     );
   }
-
-  /// "09:05": 24-hour time, as the spec writes it.
-  static String _clock(DateTime t) =>
-      '${t.hour.toString().padLeft(2, '0')}:'
-      '${t.minute.toString().padLeft(2, '0')}';
 }

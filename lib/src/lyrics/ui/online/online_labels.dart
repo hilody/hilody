@@ -1,16 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/online/lookup_outcome.dart';
 import '../../domain/online/online_lyrics_ref.dart';
 import 'online_row_info.dart';
-
-/// "21:05": a time of day in the user's clock style (12 or 24 hours).
-String formatClock(BuildContext context, DateTime time) =>
-    MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(time),
-      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-    );
 
 /// "Đồng bộ" / "Thường".
 String onlineKindLabel(AppLocalizations l10n, {required bool synced}) =>
@@ -86,5 +80,5 @@ String failedAreaMessage(
   final why = failReasonLong(l10n, reason, asked);
   return retryAt == null
       ? l10n.lyricsFailedMessage(why)
-      : l10n.lyricsFailedMessageRetry(why, formatClock(context, retryAt));
+      : l10n.lyricsFailedMessageRetry(why, timeOfDayText(retryAt));
 }

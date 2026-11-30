@@ -27,7 +27,7 @@ String trackPlayLabel(AppLocalizations l10n, HistoryPlay play) {
   final listened = trackPlayListened(play.listenedMs);
   return [
     historyDate(play.playedAt),
-    historyClock(l10n, play.playedAt),
+    historyClock(play.playedAt),
     if (listened != null) l10n.historyTrackListened(listened),
   ].join(', ');
 }
@@ -58,6 +58,6 @@ String _lastPlayWhen(AppLocalizations l10n, int epochMs, DateTime today) {
   final day = localDay(DateTime.fromMillisecondsSinceEpoch(epochMs));
   return l10n.historyTrackWhen(
     historyDayLabel(l10n, day, today).toLowerCase(),
-    historyClock(l10n, epochMs),
+    historyClock(epochMs),
   );
 }

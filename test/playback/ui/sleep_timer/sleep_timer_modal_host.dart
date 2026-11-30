@@ -271,7 +271,6 @@ Future<SleepModalHost> pumpSleepModal(
           child: MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(textScale),
-              alwaysUse24HourFormat: true,
               disableAnimations: reduceMotion,
             ),
             child: app!,

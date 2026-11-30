@@ -686,7 +686,7 @@ final _statusCases = [
       asked: 2,
       retryAt: DateTime(2030, 1, 1, 21, 5),
     ),
-    'Couldn’t find lyrics · network error · trying again at 9:05 PM',
+    'Couldn’t find lyrics · network error · trying again at 21:05',
   ),
   const LyricsStatusCase(
     'failed (needs config) without a retry time',
@@ -696,7 +696,7 @@ final _statusCases = [
   LyricsStatusCase(
     'paused',
     LyricsLookupPaused(DateTime(2030, 1, 1, 21, 5)),
-    'The lyrics sources are paused until 9:05 PM '
+    'The lyrics sources are paused until 21:05 '
         '(the server reported too many requests)',
   ),
   const LyricsStatusCase(

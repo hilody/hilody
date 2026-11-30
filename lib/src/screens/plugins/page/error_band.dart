@@ -2,10 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/state/alerts_provider.dart';
 import '../../../plugins/state/install_ops.dart';
@@ -145,9 +145,7 @@ class _PluginPausedBandState extends State<PluginPausedBand> {
       icon: KIcons.warning,
       tone: KInlineNoticeTone.errorFilled,
       title: l10n.pluginsPausedTitle(_minutes),
-      message: l10n.pluginsPausedBody(
-        DateFormat('HH:mm').format(widget.until.toLocal()),
-      ),
+      message: l10n.pluginsPausedBody(timeOfDayText(widget.until)),
       actionLabel: l10n.pluginsPageLog,
       onAction: () => context.push(PluginPaths.pluginLogs(widget.installId)),
     );

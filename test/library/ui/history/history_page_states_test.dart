@@ -254,7 +254,7 @@ void main() {
           2026: [playAt(1, DateTime(2026, 11, 20, 9, 5), track: hidden)],
         },
       );
-      expect(find.text('9:05 · không phát được'), findsOneWidget);
+      expect(find.text('09:05 · không phát được'), findsOneWidget);
     });
   });
 

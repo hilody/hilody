@@ -3,11 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../playback/state/now_playing_panel.dart';
 import '../../domain/online/online_search_state.dart';
 import '../lyrics_settings_link.dart';
-import '../online/online_labels.dart';
 import '../lyrics_spinner.dart';
 
 /// "Đang tìm trong LRCLIB…": a source that has not answered yet (or, with
@@ -98,7 +98,7 @@ String pickerFailureMessage(
     SourceSearchPhase.needsConfig => l10n.lyricsPickerNeedsConfig(name),
     SourceSearchPhase.paused => l10n.lyricsPickerPaused(
       name,
-      part.until == null ? '' : formatClock(context, part.until!),
+      part.until == null ? '' : timeOfDayText(part.until!),
     ),
     _ => switch (part.failure) {
       SourceSearchFailure.server => l10n.lyricsPickerFailServer(name),

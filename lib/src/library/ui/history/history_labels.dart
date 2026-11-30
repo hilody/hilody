@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/history/history_days.dart';
 import '../../domain/history/history_models.dart';
@@ -16,9 +17,8 @@ String historyFullDate(AppLocalizations l10n, DateTime day) =>
     DateFormat.yMMMMEEEEd(l10n.localeName).format(day);
 
 /// `21:42` (24 hours) of an epoch-ms time, in the local zone.
-String historyClock(AppLocalizations l10n, int epochMs) =>
-    DateFormat.Hm(l10n.localeName)
-        .format(DateTime.fromMillisecondsSinceEpoch(epochMs));
+String historyClock(int epochMs) =>
+    timeOfDayText(DateTime.fromMillisecondsSinceEpoch(epochMs));
 
 /// Name of a day in a header: Today, Yesterday, the weekday up to six days
 /// back, then `dd/MM`. [today] is the local day the screen is on.
@@ -47,7 +47,7 @@ String historyRowLine(
   HistoryPlay play, {
   required bool missing,
 }) {
-  final time = historyClock(l10n, play.playedAt);
+  final time = historyClock(play.playedAt);
   return missing
       ? l10n.historyRowMissing(time)
       : l10n.historyRowOrdinal(time, play.ordinal);

@@ -30,7 +30,7 @@ void main() {
       },
     );
     expect(find.text('21:42 · lần thứ 6'), findsOneWidget);
-    expect(find.text('9:05 · lần thứ 1'), findsOneWidget);
+    expect(find.text('09:05 · lần thứ 1'), findsOneWidget);
   });
 
   testWidgets('English words the same line', (tester) async {

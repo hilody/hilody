@@ -5,6 +5,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart';
@@ -16,7 +17,6 @@ import '../../state/chat_view/card_view.dart';
 import '../../state/chat_view/chat_view_state.dart';
 import '../../state/chat_view/composer_inputs.dart';
 import '../../state/chat_view/message_view.dart';
-import '../../state/chat_view/time_format.dart';
 import '../../state/stored_error_card.dart';
 import '../chat_host.dart';
 import '../ai_settings_link.dart';
@@ -63,7 +63,9 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
           seconds == 0
               ? l10n.aiChatCardRetryInMinutes(minutes)
               : l10n.aiChatCardRetryInMinutesSeconds(minutes, seconds),
-        KCountdownAt(:final until) => l10n.aiChatCardRetryAt(chatClock(until)),
+        KCountdownAt(:final until) => l10n.aiChatCardRetryAt(
+          timeOfDayText(until),
+        ),
       };
 
   KActionCardAction? _action(

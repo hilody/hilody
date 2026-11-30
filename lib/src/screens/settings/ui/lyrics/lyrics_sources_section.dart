@@ -4,11 +4,11 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../foundation/format/time_of_day_text.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/domain/online/lyrics_source.dart';
 import '../../../../lyrics/state/online/lyrics_sources_provider.dart';
 import '../../../../lyrics/ui/lyrics_settings_link.dart';
-import '../../../../lyrics/ui/online/online_labels.dart';
 import '../../../../lyrics/ui/online/plugin_avatar.dart';
 
 final _log = Logger('settings.lyrics_sources');
@@ -114,7 +114,7 @@ class LyricsSourcesSection extends ConsumerWidget {
       SourceProblem.needsConfig => l10n.lyricsSettingsSourceNeedsConfig,
       SourceProblem.broken => l10n.lyricsSettingsSourceBroken,
       SourceProblem.paused => l10n.lyricsSettingsSourcePaused(
-        s.pausedUntil == null ? '' : formatClock(context, s.pausedUntil!),
+        s.pausedUntil == null ? '' : timeOfDayText(s.pausedUntil!),
       ),
     };
     return ReorderableToggleItem<String>(
