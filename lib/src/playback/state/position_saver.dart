@@ -1,6 +1,7 @@
 import 'package:logging/logging.dart';
 
 import '../../media/domain/play_context.dart';
+import '../../platform/domain/setting.dart';
 import '../../platform/domain/settings_store.dart';
 import '../domain/playback_settings.dart';
 
@@ -67,9 +68,11 @@ class PositionSaver {
     _position = position;
     if (frozen || _entryId == null) return;
     _lastWritten = position;
-    _settings
-        .write(positionMsSetting.key, position.inMilliseconds)
-        .catchError((Object e) => _log.warning('could not save position: $e'));
+    writeSetting(
+      _settings,
+      positionMsSetting,
+      position.inMilliseconds,
+    ).catchError((Object e) => _log.warning('could not save position: $e'));
   }
 
   /// What a flush writes; null when frozen or nothing is loaded.

@@ -51,7 +51,7 @@ extension _Events on PlayerController {
       } else if (index == _queue.current && _repeatTimes > 0) {
         // The same entry again: a loop of a counted repeat uses one play up.
         _repeatTimes--;
-        _write(repeatCountSetting.key, _repeatTimes);
+        _writeSetting(repeatCountSetting, _repeatTimes);
       }
       _queue = _queue.withCurrent(index, _queue.playNextRunIds);
       _loaded = token;

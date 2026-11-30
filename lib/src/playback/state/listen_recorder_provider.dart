@@ -5,13 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../platform/domain/settings_store.dart';
+import '../../platform/domain/setting.dart' show readSetting;
 import '../../platform/state/device_id_provider.dart';
 import '../../platform/state/settings_providers.dart';
 import '../domain/listen_accumulator.dart' show ListenRule;
 import '../domain/playback_settings.dart';
 import 'listen_recorder.dart';
 import 'playback_data_providers.dart';
-import 'session_restore.dart' show readSetting;
 
 /// The one recorder of listens. The player feeds it and the history screens
 /// clear through it; it lives as long as the container, so a player rebuild
