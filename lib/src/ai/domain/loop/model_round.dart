@@ -1,3 +1,4 @@
+import '../../../foundation/async/serial_chain.dart';
 import '../../../plugins/domain/run/run_outcome.dart';
 import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
@@ -348,7 +349,7 @@ class _LiveText {
   final StringBuffer _buffer = StringBuffer();
   DateTime _lastFlush;
   bool _wroteFirst = false;
-  Future<void> _chain = Future.value();
+  final SerialChain _writes = SerialChain();
 
   void add(String delta) {
     _buffer.write(delta);
@@ -363,9 +364,9 @@ class _LiveText {
   /// write never overtakes a newer one.
   Future<void> flush() {
     _lastFlush = ctx.now();
-    if (_buffer.isEmpty) return _chain;
+    if (_buffer.isEmpty) return _writes.whenSettled();
     _wroteFirst = true;
-    return _chain = _chain.then((_) async {
+    return _writes.run(() async {
       try {
         await ctx.store.updateLiveText(messageId, _buffer.toString());
       } on Object catch (e, s) {

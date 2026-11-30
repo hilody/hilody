@@ -21,6 +21,13 @@ void main() {
     await dir.delete(recursive: true);
   });
 
+  /// Real file I/O finishes outside the event queue: poll up to 5 s.
+  Future<void> settle(bool Function() done) async {
+    for (var i = 0; i < 100 && !done(); i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  }
+
   List<File> badCopies() => dir
       .listSync()
       .whereType<File>()
@@ -168,6 +175,53 @@ void main() {
     },
     testOn: 'linux',
   );
+
+  test('a retry timer made by a failed flush saves later and a later write '
+      'schedules a new timer', () async {
+    final timers = <void Function()>[];
+    final store = await JsonSettingsStore.open(
+      file,
+      timerFactory: (_, cb) {
+        // Run the callback in the zone a real Timer would use.
+        timers.add(Zone.current.bindCallback(cb));
+        return Timer(const Duration(days: 1), () {});
+      },
+    );
+    Process.runSync('chmod', ['500', dir.path]);
+    addTearDown(() => Process.runSync('chmod', ['700', dir.path]));
+    try {
+      File('${dir.path}/probe').writeAsStringSync('x');
+      File('${dir.path}/probe').deleteSync();
+      markTestSkipped('permissions not enforced (running as root)');
+      return;
+    } on FileSystemException {
+      // Expected: the directory is read-only.
+    }
+    await store.write('a.b', 1);
+    expect(timers, hasLength(1));
+    await store.flush(); // fails: records the retry timer
+    expect(store.isFailing, isTrue);
+    expect(timers, hasLength(2));
+
+    Process.runSync('chmod', ['700', dir.path]);
+    timers.last(); // the retry fires after its task ended
+    await settle(() => !store.isFailing);
+    expect(store.isFailing, isFalse);
+    var json = jsonDecode(await file.readAsString()) as Map;
+    expect((json['values'] as Map)['a.b'], 1);
+
+    await store.write('a.b', 2);
+    expect(timers, hasLength(3), reason: 'a new timer, not a stale one');
+    timers.last();
+    await settle(
+      () =>
+          ((jsonDecode(file.readAsStringSync()) as Map)['values']
+              as Map)['a.b'] ==
+          2,
+    );
+    json = jsonDecode(await file.readAsString()) as Map;
+    expect((json['values'] as Map)['a.b'], 2);
+  }, testOn: 'linux');
 
   group('save status', () {
     test('is not failing before any write', () async {

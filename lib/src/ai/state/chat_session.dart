@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../foundation/async/serial_chain.dart';
 import '../../plugins/domain/package/chat_spec.dart';
 import '../../plugins/domain/package/plugin_kind.dart';
 import '../../plugins/state/plugin_logs_provider.dart';
@@ -46,7 +47,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   StreamSubscription<({int messageId, String text})>? _liveSub;
   final _live = StreamController<({int messageId, String text})>.broadcast();
   ({int messageId, String text})? _lastLive;
-  Future<void> _queue = Future.value();
+  final SerialChain _queue = SerialChain();
   Map<String, int>? _knownInstalls;
   bool _swept = false;
 
@@ -307,12 +308,10 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   }
 
   /// Runs [op] after the earlier switching operations; one at a time.
-  Future<T> _exclusive<T>(Future<T> Function() op) {
-    final previous = _queue;
-    final done = Completer<void>();
-    _queue = done.future;
-    return previous.then((_) => op()).whenComplete(done.complete);
-  }
+  /// Handlers a task registers (the driver subscriptions) can fire while that
+  /// task still runs (e.g. during `driver.inspect()`); a handler that calls
+  /// this must hop to a zone outside the task first.
+  Future<T> _exclusive<T>(Future<T> Function() op) => _queue.run(op);
 
   Future<int> _openNew() async {
     final row = await defaultChatRow(ref);

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:logging/logging.dart';
 
+import '../../foundation/async/serial_chain.dart';
 import '../domain/settings_save_status.dart';
 import '../domain/settings_store.dart';
 import 'atomic_file.dart';
@@ -31,7 +32,7 @@ class JsonSettingsStore implements SettingsStore, SettingsSaveStatus {
   int _failures = 0;
   Timer? _timer;
   bool _dirty = false;
-  Future<void> _writing = Future.value();
+  final SerialChain _writes = SerialChain();
 
   /// Loads [file]. A file that cannot be used as ours is copied to
   /// `<file>.bad-<epoch ms>` and the store starts empty; this never throws.
@@ -129,7 +130,7 @@ class JsonSettingsStore implements SettingsStore, SettingsSaveStatus {
     _timer?.cancel();
     _timer = null;
     // Chain so two flushes never write the same temp file at once.
-    return _writing = _writing.then((_) => _persist());
+    return _writes.run(_persist);
   }
 
   Future<void> _persist() async {

@@ -63,6 +63,15 @@ enforced by the gate. This file covers the rest.
   `package:logging`. No silent catches.
 - Platform differences sit behind an interface in `platform/`.
 - Keep files under about 200 lines; split along module boundaries.
+- Serial async work (one task at a time, in call order) uses `SerialChain`
+  (`foundation/async/serial_chain.dart`), never a hand-rolled `_tail.then`.
+  Debug builds assert on any `run` on a chain from code running in the zone of
+  one of that chain's tasks while that task is still running, awaited or not;
+  callbacks that fire after their task ended are fine. Code that must call the
+  chain from inside a task hops out through a zone captured outside every task
+  (`_homeZone`). Not on it, by design: `MediaKitEngine._run`,
+  `PluginWriteQueue`, `PluginRunLog._enqueue` (one queue per key) and
+  `WaveformLoader._showing` (a gate, not a queue).
 - Choice lists in UI are rows with the value on the left and a check mark on
   the right of the selected row, not radio buttons.
 
