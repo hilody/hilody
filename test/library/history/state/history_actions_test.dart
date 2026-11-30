@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
@@ -108,6 +110,57 @@ void main() {
       );
     },
   );
+
+  group('shuffle starts at the injected random song', () {
+    late ProviderContainer pinned;
+    setUp(() {
+      pinned = ProviderContainer(
+        parent: c,
+        overrides: [
+          historyActionsProvider.overrideWith(
+            (ref) => HistoryActions(ref, random: _FixedRandom(1)),
+          ),
+        ],
+      );
+    });
+    tearDown(() => pinned.dispose());
+
+    test('playAllHistory', () async {
+      store.playedTracks = [
+        for (final i in [4, 3, 2, 1]) TrackId(i),
+      ];
+      expect(
+        await pinned.read(historyActionsProvider).playAllHistory(shuffle: true),
+        isTrue,
+      );
+      final call = commands.calls.single as PlayTracksCall;
+      expect(call.shuffle, isTrue);
+      expect(call.startIndex, 1);
+    });
+
+    test('playDay and playTop', () async {
+      final a = pinned.read(historyActionsProvider);
+      final day = HistoryDay(DateTime(2026, 6, 1), [
+        for (var i = 0; i < 4; i++) play(i + 1, 2026, track: infos[i]),
+      ]);
+      expect(await a.playDay(day, shuffle: true), isTrue);
+      expect(await a.playDay(day), isTrue);
+      final entries = [
+        for (var i = 0; i < 4; i++)
+          TopEntry(rank: i + 1, track: infos[i], count: 4 - i, lastPlayedAt: 1),
+      ];
+      expect(await a.playTop(entries, shuffle: true, label: 'Top'), isTrue);
+      final calls = commands.calls.cast<PlayTracksCall>();
+      expect(calls[0].startIndex, 1);
+      expect(calls[1].startIndex, 0);
+      expect(calls[2].startIndex, 1);
+      expect(calls[2].shuffle, isTrue);
+      expect(
+        calls[2].context,
+        const PlayContext(PlayContextKind.mostPlayed, label: 'Top'),
+      );
+    });
+  });
 
   test('playAllHistory with nothing playable plays nothing', () async {
     store.playedTracks = [TrackId(2), TrackId(4)];
@@ -278,4 +331,19 @@ void main() {
     await pumpEventQueue();
     expect(c.read(historyClearingProvider), isFalse);
   });
+}
+
+/// A [Random] whose every `nextInt` answers [value] (below the bound).
+class _FixedRandom implements Random {
+  _FixedRandom(this.value);
+  final int value;
+
+  @override
+  int nextInt(int max) => value < max ? value : 0;
+
+  @override
+  bool nextBool() => false;
+
+  @override
+  double nextDouble() => 0;
 }

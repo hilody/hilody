@@ -27,18 +27,20 @@ final playRequestsProvider = NotifierProvider<PlayRequests, int>(
 );
 
 /// The one place that turns ids into a `playTracks` call: [shuffle] starts at
-/// a random id, otherwise at [startIndex]. Empty [ids] play nothing.
+/// a random id (from [random] when given), otherwise at [startIndex]. Empty
+/// [ids] play nothing.
 Future<void> playIds(
   PlaybackCommands commands,
   List<TrackId> ids,
   PlayContext context, {
   bool shuffle = false,
   int startIndex = 0,
+  Random? random,
 }) async {
   if (ids.isEmpty) return;
   await commands.playTracks(
     ids,
-    startIndex: shuffle ? Random().nextInt(ids.length) : startIndex,
+    startIndex: shuffle ? (random ?? Random()).nextInt(ids.length) : startIndex,
     shuffle: shuffle,
     context: context,
   );

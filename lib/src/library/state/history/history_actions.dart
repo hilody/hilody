@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -27,9 +29,11 @@ const _epochFloor = -(1 << 52);
 final historyActionsProvider = Provider<HistoryActions>(HistoryActions.new);
 
 class HistoryActions {
-  HistoryActions(this._ref);
+  /// [random] picks the start of a shuffled play; tests pin it.
+  HistoryActions(this._ref, {this._random});
 
   final Ref _ref;
+  final Random? _random;
 
   HistoryRemovalHolder get _holder => _ref.read(historyRemovalHolderProvider);
 
@@ -131,14 +135,14 @@ class HistoryActions {
     // start; the others take theirs here, in the synchronous step that plays.
     if (request == null) _ref.read(playRequestsProvider.notifier).begin();
     try {
-      await _ref
-          .read(playbackCommandsProvider)
-          .playTracks(
-            ids,
-            startIndex: startIndex,
-            shuffle: shuffle,
-            context: PlayContext(kind, label: label),
-          );
+      await playIds(
+        _ref.read(playbackCommandsProvider),
+        ids,
+        PlayContext(kind, label: label),
+        shuffle: shuffle,
+        startIndex: startIndex,
+        random: _random,
+      );
       return true;
     } on Object catch (e) {
       _log.warning('Playing history failed: ${e.runtimeType}');
