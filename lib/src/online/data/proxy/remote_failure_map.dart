@@ -81,14 +81,13 @@ RemoteFailure _paused(
 
 /// The failure of an upstream HTTP exchange that never got a status. Null
 /// for [PluginHttpFailure.cancelled]: the proxy or the engine cancelled it,
-/// nothing is recorded. [opening] is false once the head arrived (a read
-/// that went idle or broke mid-body); [onHop] is true while following a
-/// redirect.
+/// nothing is recorded. A [PluginHttpFailure.timeout] is busy (a socket
+/// connected, no head or body came in time); [onHop] is true while following
+/// a redirect.
 RemoteFailure? failureOfHttp(
   PluginHttpFailure failure, {
   required String installId,
   required String sourceName,
-  bool opening = true,
   bool onHop = false,
 }) => switch (failure) {
   PluginHttpFailure.cancelled => null,
@@ -97,15 +96,17 @@ RemoteFailure? failureOfHttp(
     installId,
     sourceName,
   ),
-  PluginHttpFailure.timeout =>
-    opening
-        ? plainFailure(RemoteFailureKind.offline, installId, sourceName)
-        : plainFailure(
-            RemoteFailureKind.busy,
-            installId,
-            sourceName,
-            codeTimeout,
-          ),
+  PluginHttpFailure.connectTimeout => plainFailure(
+    RemoteFailureKind.offline,
+    installId,
+    sourceName,
+  ),
+  PluginHttpFailure.timeout => plainFailure(
+    RemoteFailureKind.busy,
+    installId,
+    sourceName,
+    codeTimeout,
+  ),
   PluginHttpFailure.blockedAddress => trackFailure(
     installId,
     sourceName,

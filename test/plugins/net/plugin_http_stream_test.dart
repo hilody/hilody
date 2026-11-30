@@ -195,6 +195,58 @@ void main() {
     await expectNoSockets();
   });
 
+  group('open timeouts', () {
+    PluginHttpStreamClient hung({
+      Duration connect = const Duration(seconds: 10),
+    }) => PluginHttpStreamClient(
+      PluginHttpClient(
+        resolver: FakeResolver({
+          'repo.example.test': [fakePublicIp],
+        }).call,
+        dialer: HangingDialer().call,
+        context: trustingTestCert(),
+        connectLimit: connect,
+      ),
+    );
+
+    Future<PluginHttpFailure> failure(
+      PluginHttpStreamClient c,
+      Duration deadline,
+    ) async => switch (await c.open(request(), deadline: deadline)) {
+      Err(:final error) => error,
+      Ok() => fail('expected a failure'),
+    };
+
+    test('a hung dial hits the connect limit: connectTimeout', () async {
+      expect(
+        await failure(
+          hung(connect: const Duration(milliseconds: 200)),
+          const Duration(seconds: 5),
+        ),
+        PluginHttpFailure.connectTimeout,
+      );
+    });
+
+    test('a deadline inside a hung dial is connectTimeout', () async {
+      expect(
+        await failure(hung(), const Duration(milliseconds: 200)),
+        PluginHttpFailure.connectTimeout,
+      );
+    });
+
+    test('connected but no head before the deadline is timeout', () async {
+      tls.handler = (r) async {
+        final socket = await r.response.detachSocket(writeHeaders: false);
+        socket.listen((_) {}, onError: (_) {});
+        await Completer<void>().future;
+      };
+      expect(
+        await failure(streams, const Duration(milliseconds: 400)),
+        PluginHttpFailure.timeout,
+      );
+    });
+  });
+
   test('body over 16 MiB fails tooLarge and closes', () async {
     final block = Uint8List(256 * 1024);
     tls.handler = (r) async {

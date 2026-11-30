@@ -48,9 +48,9 @@ String? headerOf(List<(String, String)> headers, String name) {
 /// [url] is judged from a parsed value, which no longer shows a spelled
 /// `:443`: the caller must judge the raw first URL with `judgeUpstreamUrl`.
 /// [takeRequest], when given, is called before every upstream request; a
-/// `false` answer (budget spent) refuses the chain as a bad answer. Any
-/// timeout (lookup, connect or head) is `busy`; a failed lookup or connection
-/// is `offline`.
+/// `false` answer (budget spent) refuses the chain as a bad answer. A head
+/// timeout (a socket connected, no head came) is `busy`; a failed or timed
+/// out lookup or connection is `offline`.
 /// Nothing is thrown and no failure carries a URL, host or header.
 Future<UpstreamResult<UpstreamOpen>> openFollowing(
   Uri url,
@@ -69,22 +69,12 @@ Future<UpstreamResult<UpstreamOpen>> openFollowing(
     installId: site.installId,
     sourceName: site.sourceName,
   );
-  // `PluginHttpFailure.timeout` covers lookup, connect and head timeouts and
-  // they cannot be told apart here, so all of them map to busy.
-  RemoteFailure? ended(PluginHttpFailure why, int hop) =>
-      why == PluginHttpFailure.timeout
-      ? plainFailure(
-          RemoteFailureKind.busy,
-          site.installId,
-          site.sourceName,
-          codeTimeout,
-        )
-      : failureOfHttp(
-          why,
-          installId: site.installId,
-          sourceName: site.sourceName,
-          onHop: hop > 0,
-        );
+  RemoteFailure? ended(PluginHttpFailure why, int hop) => failureOfHttp(
+    why,
+    installId: site.installId,
+    sourceName: site.sourceName,
+    onHop: hop > 0,
+  );
 
   final clock = Stopwatch()..start();
   final streams = PluginHttpStreamClient(client);

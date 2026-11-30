@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/online/data/proxy/loopback_listener.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:shelf/shelf.dart';
 
 import 'support/proxy_rig.dart';
 import 'support/rig_checks.dart';
@@ -142,6 +145,78 @@ void main() {
         extra: ['Range: bytes=0-9'],
       );
       expect(again.status, 206);
+    });
+  });
+
+  group('busy cap counts requests in flight, not sockets', () {
+    const cap = 3;
+    const capped = ProxyLimits(maxConnections: cap);
+
+    Future<int> statusOf(String path, int port) async {
+      final s = await Socket.connect(InternetAddress.loopbackIPv4, port);
+      try {
+        s.write(
+          'GET $path HTTP/1.1\r\nHost: 127.0.0.1:$port\r\n'
+          'Connection: close\r\n\r\n',
+        );
+        await s.flush();
+        final text = await utf8.decodeStream(s);
+        return int.parse(text.split(' ')[1]);
+      } finally {
+        s.destroy();
+      }
+    }
+
+    Future<LoopbackListener> startListener(
+      Future<Response> Function() h,
+    ) async {
+      final l = LoopbackListener(
+        token: rig.w.token,
+        limits: capped,
+        handler: (request, target) => h(),
+        onDown: () {},
+      );
+      await l.start();
+      return l;
+    }
+
+    test('idle sockets over the cap do not refuse a real request', () async {
+      rig = await ProxyRig.start();
+      final l = await startListener(() async => Response.ok('x'));
+      final idle = <Socket>[];
+      try {
+        for (var i = 0; i < cap + 2; i++) {
+          idle.add(await Socket.connect(InternetAddress.loopbackIPv4, l.port!));
+        }
+        expect(await statusOf(rig.url().path, l.port!), 200);
+      } finally {
+        for (final s in idle) {
+          s.destroy();
+        }
+        await l.close();
+      }
+    });
+
+    test('more requests in flight than the cap: 503, then served', () async {
+      rig = await ProxyRig.start();
+      final release = Completer<void>();
+      var entered = 0;
+      final l = await startListener(() async {
+        entered++;
+        await release.future;
+        return Response.ok('x');
+      });
+      try {
+        final path = rig.url().path;
+        final held = [for (var i = 0; i < cap; i++) statusOf(path, l.port!)];
+        await rig.until(() => entered == cap);
+        expect(await statusOf(path, l.port!), 503);
+        release.complete();
+        expect(await Future.wait(held), everyElement(200));
+      } finally {
+        if (!release.isCompleted) release.complete();
+        await l.close();
+      }
     });
   });
 }

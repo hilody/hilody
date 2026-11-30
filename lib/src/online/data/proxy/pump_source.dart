@@ -148,7 +148,6 @@ class PumpSource {
             error,
             installId: _p.installId,
             sourceName: _hub.installs.nameOf(_p.installId) ?? '',
-            opening: false,
           );
           if (failure != null) cut(failure);
           return -1;

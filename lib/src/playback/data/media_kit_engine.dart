@@ -60,6 +60,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     Player? player,
     MpvConsole? mpv,
     RemotePlayback remote = const NoRemotePlayback(),
+    this.remoteCache = const {},
     @visibleForTesting RemoteOpenCoordinator? coordinator,
     this.disposeBound = const Duration(seconds: 5),
   }) : _player = mpv != null
@@ -85,6 +86,9 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       _mpv = mpv!;
     }
   }
+
+  /// Per-file demuxer cache caps for remote entries (option name to bytes).
+  final Map<String, int> remoteCache;
 
   final _logFilter = MpvLogFilter();
   final RemoteOpenCoordinator _open;

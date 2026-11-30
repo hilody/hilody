@@ -77,7 +77,8 @@ class HttpPluginFetchHandler implements PluginFetchHandler {
           PluginHttpFailure.tooLarge => EngineFetchOutcome.invalidResponse,
           PluginHttpFailure.cancelled => EngineFetchOutcome.abandoned,
           PluginHttpFailure.network ||
-          PluginHttpFailure.timeout => EngineFetchOutcome.network,
+          PluginHttpFailure.timeout ||
+          PluginHttpFailure.connectTimeout => EngineFetchOutcome.network,
         });
       case Ok(:final value):
         // 10, 11: every status is an answer; a 429 / 503 is only noted.

@@ -55,6 +55,7 @@ const _hookProps = [
   'path',
   'file-local-options/demuxer-lavf-format',
   'file-local-options/demuxer-lavf-o',
+  'file-local-options/demuxer-max-bytes',
   'stream-open-filename',
 ];
 
@@ -110,7 +111,14 @@ Future<void> _hermetic(WidgetTester tester) async {
             ),
           );
           final native = player.platform as NativePlayer;
-          final engine = MediaKitEngine(player: player, remote: remote);
+          final engine = MediaKitEngine(
+            player: player,
+            remote: remote,
+            remoteCache: const {
+              'demuxer-max-bytes': 512 * 1024,
+              'demuxer-max-back-bytes': 0,
+            },
+          );
           // Runs after the engine's own hook: what that hook left in mpv.
           native.onLoadHooks.add(() async {
             // What the engine's own hook left in mpv.
@@ -124,22 +132,10 @@ Future<void> _hermetic(WidgetTester tester) async {
             }
             hooks.add(r);
           });
-          // No sound in the desktop session. A small demuxer cache keeps mpv
-          // from reading the whole stream ahead, so a seek past it must reach
-          // the proxy (a seek inside the cache sends no request).
-          for (final (k, v) in const [
-            ('demuxer-max-bytes', '512KiB'),
-            ('demuxer-max-back-bytes', '0'),
-          ]) {
-            unawaited(
-              engine
-                  .set(k, v)
-                  .then<void>(
-                    (_) {},
-                    onError: (Object e) => note('could not set $k: $e'),
-                  ),
-            );
-          }
+          // The per-file cap in `remoteCache` keeps mpv from reading the whole
+          // stream ahead, so a seek past it must reach the proxy (a seek inside
+          // the cache sends no request). No global cap: only it can do that.
+          // No sound in the desktop session.
           unawaited(
             engine
                 .set('ao', 'null')
@@ -246,6 +242,11 @@ Future<void> _hermetic(WidgetTester tester) async {
   final aOpen = spy.of('a').first;
   final pinned = hooks.firstWhere((h) => itemOf(h) == 'a');
   expect(pinned['file-local-options/demuxer-lavf-format'], 'mp3');
+  expect(
+    double.tryParse(pinned['file-local-options/demuxer-max-bytes'] ?? ''),
+    524288,
+    reason: 'the per-file cap reached mpv',
+  );
   expect(
     pinned['file-local-options/demuxer-lavf-o'],
     allOf(

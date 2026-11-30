@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/media_kit_engine.dart';
+import '../data/mpv_options.dart';
 import '../data/silent_audio_engine.dart';
 import '../domain/audio_engine.dart';
 import 'playback_data_providers.dart';
@@ -16,5 +17,9 @@ final audioEngineFactoryProvider = Provider<AudioEngine Function()>((ref) {
   final remote = ref.read(remotePlaybackProvider);
   return () => Platform.environment['FLUTTER_TEST'] == 'true'
       ? SilentAudioEngine()
-      : MediaKitEngine(remote: remote);
+      : MediaKitEngine(
+          remote: remote,
+          // Remote entries only; local files keep media_kit's cache.
+          remoteCache: Platform.isAndroid ? androidRemoteCache : const {},
+        );
 });

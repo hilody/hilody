@@ -24,6 +24,14 @@ class _Mpv implements MpvConsole {
   bool breakPins = false;
   double? duration = 180.0;
 
+  /// Property writes that throw once, by name; an append that throws once.
+  final failSetOnce = <String>{};
+  bool failAppendOnce = false;
+  bool failPlaylistNextOnce = false;
+
+  /// The playing entry reaches its end as soon as an append lands.
+  bool eofOnAppend = false;
+
   /// While set, every mpv call waits for it (a blocked command chain).
   Completer<void>? gate;
   int _nextId = 10;
@@ -34,6 +42,16 @@ class _Mpv implements MpvConsole {
   @override
   Future<void> command(List<String> args) async {
     await gate?.future;
+    if (args.length == 3 && args[2] == 'append' && failAppendOnce) {
+      failAppendOnce = false;
+      throw StateError('append failed');
+    }
+    if (args.length == 1 &&
+        args[0] == 'playlist-next' &&
+        failPlaylistNextOnce) {
+      failPlaylistNextOnce = false;
+      throw StateError('playlist-next failed');
+    }
     commands.add(args);
     switch (args) {
       case ['loadfile', _, 'replace']:
@@ -45,6 +63,7 @@ class _Mpv implements MpvConsole {
         eofReached = false;
       case ['loadfile', _, 'append']:
         ids.add(_nextId++);
+        if (eofOnAppend) eofReached = true;
       case ['playlist-remove', final i]:
         final idx = int.parse(i);
         ids.removeAt(idx);
@@ -90,6 +109,7 @@ class _Mpv implements MpvConsole {
   @override
   Future<void> set(String name, String value) async {
     await gate?.future;
+    if (failSetOnce.remove(name)) throw StateError('set failed: $name');
     props[name] = value;
   }
 }
@@ -232,6 +252,29 @@ void main() {
     },
   );
 
+  test('the engine hands its remoteCache to the load hook', () async {
+    final capped = MediaKitEngine(
+      mpv: mpv,
+      remote: port,
+      remoteCache: const {'demuxer-max-bytes': 524288},
+      coordinator: RemoteOpenCoordinator(
+        port.openOptionsFor,
+        grace: _grace,
+        wait: _wait,
+        clock: clock,
+      ),
+      disposeBound: const Duration(milliseconds: 50),
+    );
+    addTearDown(capped.dispose);
+    await capped.load(_remote(1, _a), play: true);
+    await passGrace();
+    port.answer(_a);
+    await _settle();
+    mpv.props['path'] = _a;
+    expect(await capped.runLoadHookForTest(), HookOutcome.pinned);
+    expect(mpv.props['file-local-options/demuxer-max-bytes'], '524288');
+  });
+
   test('null options: EngineFailed without a code, no loadfile', () async {
     await engine.load(_remote(1, _a), play: true);
     await passGrace();
@@ -241,6 +284,52 @@ void main() {
     expect(f.token, _tok(1));
     expect(f.code, isNull);
     expect(mpv.loads, isEmpty);
+  });
+
+  test(
+    'a start that fails before the slot completes the abandon signal',
+    () async {
+      await engine.load(_remote(1, _a), play: true);
+      await passGrace();
+      expect(port.abandoned[Uri.parse(_a)], isFalse);
+      mpv.failSetOnce.add('pause');
+      port.answer(_a);
+      await _settle();
+      expect(events.whereType<EngineFailed>().single.token, _tok(1));
+      expect(port.abandoned[Uri.parse(_a)], isTrue);
+      expect(mpv.loads, isEmpty);
+    },
+  );
+
+  test('a failed append of a remote next drops its slot and signal', () async {
+    await engine.load(
+      _local(1, 'a.flac'),
+      next: _remote(2, _b, handoff: 2),
+      play: true,
+    );
+    await _settle();
+    expect(port.abandoned[Uri.parse(_b)], isFalse);
+    mpv.failAppendOnce = true;
+    port.answer(_b);
+    await _settle();
+    expect(port.abandoned[Uri.parse(_b)], isTrue);
+  });
+
+  test('a throw after the next is registered keeps its slot', () async {
+    await engine.load(
+      _local(1, 'a.flac'),
+      next: _remote(2, _b, handoff: 2),
+      play: true,
+    );
+    await _settle();
+    mpv
+      ..eofOnAppend = true
+      ..failPlaylistNextOnce = true;
+    port.answer(_b);
+    await _settle();
+    expect(mpv.loads.where((c) => c[2] == 'append'), hasLength(1));
+    expect(mpv.failPlaylistNextOnce, isFalse, reason: 'the throw happened');
+    expect(port.abandoned[Uri.parse(_b)], isFalse);
   });
 
   test('an open that waits too long fails with options-timeout', () async {

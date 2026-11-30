@@ -124,32 +124,23 @@ void main() {
   });
 
   group('http failures', () {
-    RemoteFailure? http(
-      PluginHttpFailure f, {
-      bool opening = true,
-      bool hop = false,
-    }) => failureOfHttp(
-      f,
-      installId: _id,
-      sourceName: 'Src',
-      opening: opening,
-      onHop: hop,
-    );
+    RemoteFailure? http(PluginHttpFailure f, {bool hop = false}) =>
+        failureOfHttp(f, installId: _id, sourceName: 'Src', onHop: hop);
 
-    test('network and connect timeout while opening are offline', () {
+    test('network and a connect timeout are offline', () {
       expectFailure(
         http(PluginHttpFailure.network)!,
         RemoteFailureKind.offline,
       );
       expectFailure(
-        http(PluginHttpFailure.timeout)!,
+        http(PluginHttpFailure.connectTimeout)!,
         RemoteFailureKind.offline,
       );
     });
 
-    test('a stall after the head is busy timeout', () {
+    test('a timeout after connect is busy timeout', () {
       expectFailure(
-        http(PluginHttpFailure.timeout, opening: false)!,
+        http(PluginHttpFailure.timeout)!,
         RemoteFailureKind.busy,
         code: 'timeout',
       );
@@ -181,7 +172,6 @@ void main() {
 
     test('cancelled records nothing', () {
       expect(http(PluginHttpFailure.cancelled), isNull);
-      expect(http(PluginHttpFailure.cancelled, opening: false), isNull);
     });
   });
 }

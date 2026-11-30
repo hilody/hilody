@@ -70,7 +70,7 @@ class PluginHttpStreamClient {
       session.stop();
     }
 
-    headTimer = Timer(deadline, () => abort(PluginHttpFailure.timeout));
+    headTimer = Timer(deadline, () => abort(session.timeoutKind));
     if (lifetime != null) {
       lifeTimer = Timer(lifetime, () => abort(PluginHttpFailure.network));
     }

@@ -8,6 +8,7 @@ extension _RemoteLoads on MediaKitEngine {
   Future<HookOutcome> _runHook() => runRemoteLoadHook(
     mpv: _mpv,
     slots: _slots,
+    remoteCache: remoteCache,
     onCode: (token, code) => _codes[token] = code,
     // After dispose the player may be gone: the refusal still goes out, its
     // warnings are noise.
@@ -102,10 +103,16 @@ extension _RemoteLoads on MediaKitEngine {
     _open.release(pending);
     pending.slotted = true;
     final url = pending.url;
+    // Once the slot holds the signal, the slot owns it; before that a failed
+    // start must complete it so the proxy stops serving this URL.
+    var handedToSlots = false;
     return guardLoad(
       current: current,
       emit: (e) => _emit([e]),
-      onFailed: _tracker.reset,
+      onFailed: () {
+        _tracker.reset();
+        if (!handedToSlots) pending.abandon();
+      },
       body: () async {
         await _start();
         _tracker.reset();
@@ -128,6 +135,7 @@ extension _RemoteLoads on MediaKitEngine {
             abandoned: pending.abandonedSignal,
           ),
         );
+        handedToSlots = true;
         // Raw `loadfile`: `Player.open` would leave the URL (with its token)
         // in a temporary playlist for seconds.
         await command(['loadfile', url, 'replace']);
@@ -173,7 +181,17 @@ extension _RemoteLoads on MediaKitEngine {
             abandoned: pending.abandonedSignal,
           ),
         );
-        await _applyNext(next, s);
+        try {
+          await _applyNext(next, s);
+        } on Object {
+          // The slot was added before the append: a throw before the entry
+          // registered must not leave it (and its signal) behind.
+          if (_tracker.nextToken != next.token &&
+              _tracker.currentToken != next.token) {
+            _slots.dropToken(next.token);
+          }
+          rethrow;
+        }
         if (_tracker.nextToken != next.token &&
             _tracker.currentToken != next.token) {
           // Not registered (the append failed): nothing for the hook to pin.

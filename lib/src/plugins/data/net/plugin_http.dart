@@ -48,8 +48,11 @@ enum PluginHttpFailure {
   /// Socket, TLS, lookup or protocol failure.
   network,
 
-  /// The overall time passed.
+  /// The overall time passed after a socket was connected (head or body).
   timeout,
+
+  /// No socket connected in time: lookup, dial or TLS handshake.
+  connectTimeout,
 
   /// The name resolved to an address a plugin may not reach.
   blockedAddress,
@@ -104,7 +107,7 @@ class PluginHttpClient {
       stop();
     }
 
-    final timer = Timer(deadline, () => abort(PluginHttpFailure.timeout));
+    final timer = Timer(deadline, () => abort(session.timeoutKind));
     final unlisten = cancel?.listen(() => abort(PluginHttpFailure.cancelled));
     if (!result.isCompleted) {
       _exchange(session, request).then(
@@ -157,6 +160,7 @@ class PluginHttpClient {
       }
       return ConnectionTask.fromSocket(
         task.socket.then((socket) {
+          session.connected = true;
           if (session.stopped) {
             socket.destroy();
             refuse();
@@ -206,6 +210,14 @@ class PluginHttpSession {
 
   /// Set by [stop]; a dial that finishes after it is destroyed.
   bool stopped = false;
+
+  /// Set once a socket connected (TCP and TLS done); read when a deadline
+  /// fires to tell a connect timeout from a head timeout.
+  bool connected = false;
+
+  /// The failure for a deadline that fires now.
+  PluginHttpFailure get timeoutKind =>
+      connected ? PluginHttpFailure.timeout : PluginHttpFailure.connectTimeout;
 
   /// Destroys every socket of the session. Safe to call again.
   void stop() {
@@ -262,9 +274,8 @@ PluginHttpFailure pluginHttpFailureOf(Object error) {
       _ => PluginHttpFailure.network,
     };
   }
-  if (error is TimeoutException || error is ConnectTimeout) {
-    return PluginHttpFailure.timeout;
-  }
+  if (error is ConnectTimeout) return PluginHttpFailure.connectTimeout;
+  if (error is TimeoutException) return PluginHttpFailure.timeout;
   // Socket, TLS, HTTP, closed client and anything else: the text of the
   // original may name the address, so it is dropped.
   return PluginHttpFailure.network;

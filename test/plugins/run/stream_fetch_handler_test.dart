@@ -168,6 +168,16 @@ void main() {
       expect(ctx.maskValues, contains('cookiesecret'));
     });
 
+    test('a connect timeout on open is a network failure', () async {
+      final ctx = streamJob();
+      final table = StreamTable(ctx.cancel);
+      addTearDown(table.dispose);
+      final reply = await handler(
+        streams: _FailingOpenClient(PluginHttpFailure.connectTimeout),
+      ).handle(openCall(1, _url), ctx, table);
+      expect(reply.outcome, EngineFetchOutcome.network);
+    });
+
     test('a 429 answer is an answer and the run notes the wait', () async {
       server.handler = (r) async {
         r.response.statusCode = 429;
@@ -512,6 +522,20 @@ class _LateClient extends PluginHttpStreamClient {
     await Future<void>.delayed(const Duration(milliseconds: 100));
     return super.open(request, deadline: deadline, lifetime: lifetime);
   }
+}
+
+class _FailingOpenClient extends PluginHttpStreamClient {
+  _FailingOpenClient(this.failure) : super(PluginHttpClient());
+
+  final PluginHttpFailure failure;
+
+  @override
+  Future<Result<PluginHttpStreamHandle, PluginHttpFailure>> open(
+    PluginHttpRequest request, {
+    required Duration deadline,
+    CancelToken? cancel,
+    Duration? lifetime,
+  }) async => Err(failure);
 }
 
 class _ThrowingClient extends PluginHttpStreamClient {
