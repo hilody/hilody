@@ -164,6 +164,10 @@ void main() {
     Future<void> openModalFromMore() async {
       await tester.tap(_iconButton(l10n().playbackMore));
       await waitOpen(find.text(l10n().playbackLyricsSource), 'the song menu');
+      // The menu is taller than the 900 px window (the app's own Ask AI
+      // entry adds rows): scroll the row into view before tapping it.
+      await tester.ensureVisible(find.text(l10n().playbackLyricsSource));
+      await tester.pump();
       await tester.tap(find.text(l10n().playbackLyricsSource));
       await waitOpen(modal, 'Lời cho bài này');
     }
