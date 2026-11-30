@@ -2,6 +2,12 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 final RegExp _combiningMarks = RegExp('[̀-ͯ]');
 final RegExp _whitespace = RegExp(r'\s+');
+final RegExp _asciiUpper = RegExp('[A-Z]');
+
+/// ASCII-only lower-casing (`A-Z` only): SQLite's `LIKE` folds nothing else,
+/// so a Dart re-check of its result must not either.
+String asciiLower(String s) =>
+    s.replaceAllMapped(_asciiUpper, (m) => m[0]!.toLowerCase());
 
 /// Reference fold: NFD, drop combining marks (U+0300-U+036F), NFC (keeps kana
 /// dakuten), map đ/Đ to d/D, lower case.

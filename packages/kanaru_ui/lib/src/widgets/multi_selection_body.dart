@@ -44,7 +44,7 @@ class MultiSelectionBody<T> extends StatefulWidget {
     this.onChanged,
     this.initial = const {},
     this.leadingAction,
-    this.filterHint,
+    this.filter,
     this.confirm,
     this.confirmTimeout,
     this.canConfirm,
@@ -91,7 +91,7 @@ class MultiSelectionBody<T> extends StatefulWidget {
   final String? cancelLabel;
   final Set<T> initial;
   final MultiSelectionAction<T>? leadingAction;
-  final String? filterHint;
+  final MultiSelectionFilter? filter;
   final Future<bool> Function(Set<T> selected)? confirm;
   final Duration? confirmTimeout;
   final bool Function(Set<T> selected)? canConfirm;
@@ -138,6 +138,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>> {
     options: widget.options,
     chosen: _chosen,
     query: _query,
+    filter: widget.filter,
     action: widget.leadingAction,
     hasBanner: widget.banner != null,
     hasEmptyNote: widget.emptyNote != null,
@@ -263,7 +264,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           MultiSelectionHeader(title: widget.title, subtitle: widget.subtitle),
-          if (widget.filterHint != null)
+          if (widget.filter != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 KSpace.x4,
@@ -273,7 +274,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>> {
               ),
               child: KFilterField(
                 controller: _filter,
-                hint: widget.filterHint!,
+                hint: widget.filter!.hint,
                 autofocus: false,
                 onChanged: (text) => setState(() => _query = text),
                 onClose: () {},

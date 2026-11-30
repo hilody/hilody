@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:logging/logging.dart';
 
+import '../../../foundation/text/text_fold.dart' show asciiLower;
 import '../../../platform/domain/local_audio_catalog.dart';
 import '../../../platform/domain/storage_volumes.dart' show isPathInside;
 import 'm3u_scan_rules.dart';
@@ -43,9 +44,6 @@ typedef M3uIndexCheck = Future<Map<String, M3uIndexVerdict>> Function(
 /// Whole-check budget: a stuck MediaStore must not hold the import.
 const m3uIndexCheckBudget = Duration(seconds: 20);
 
-String _fold(String path) =>
-    path.replaceAllMapped(RegExp('[A-Z]'), (m) => m[0]!.toLowerCase());
-
 String _parent(String path) => path.substring(0, path.lastIndexOf('/'));
 
 /// `/storage/<volume>` and `/storage/emulated/<n>`: listing one would read
@@ -63,7 +61,7 @@ M3uIndexCheck catalogIndexCheck(
 }) => (paths) async {
   final parents = {for (final p in paths) _parent(p)}
     ..removeWhere(_volumeRoot.hasMatch);
-  final foldedParents = {for (final d in parents) d: _fold(d)};
+  final foldedParents = {for (final d in parents) d: asciiLower(d)};
   final dirs = [
     for (final d in parents)
       if (!parents.any(
@@ -86,7 +84,7 @@ M3uIndexCheck catalogIndexCheck(
           skipShorterThanMs: 0,
         );
         if (r.reachable) {
-          listings[dir] = {for (final f in r.audio) _fold(f.path): f};
+          listings[dir] = {for (final f in r.audio) asciiLower(f.path): f};
         } else {
           _log.warning(
             'M3U index check: $dir unreachable (${r.unreachableReason})',
@@ -109,8 +107,10 @@ M3uIndexCheck catalogIndexCheck(
 
   final out = <String, M3uIndexVerdict>{};
   for (final path in paths) {
-    final folded = _fold(path);
-    final dir = dirs.where((d) => isPathInside(folded, _fold(d))).firstOrNull;
+    final folded = asciiLower(path);
+    final dir = dirs
+        .where((d) => isPathInside(folded, asciiLower(d)))
+        .firstOrNull;
     // Not covered (volume root) or not listed in time: unknown.
     if (dir == null || !listings.containsKey(dir)) continue;
     final listing = listings[dir];

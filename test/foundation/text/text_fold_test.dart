@@ -5,6 +5,30 @@ import 'package:kanaru/src/foundation/text/text_fold.dart';
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 void main() {
+  group('asciiLower', () {
+    test('lowers A-Z only', () {
+      expect(asciiLower('ABC xyz /Storage/Music'), 'abc xyz /storage/music');
+    });
+    test('leaves non-ASCII letters alone', () {
+      expect(asciiLower('ĐÉ VŨ'), 'ĐÉ vŨ');
+    });
+    test('empty string', () => expect(asciiLower(''), ''));
+  });
+
+  group('folds the scripts the picker filter once covered', () {
+    test('Vietnamese, Latin, Czech, mixed with CJK', () {
+      expect(foldDiacritics('Vũ Cát Tường'), 'vu cat tuong');
+      expect(foldDiacritics('Đặng Thị Ngọc Ánh'), 'dang thi ngoc anh');
+      expect(foldDiacritics('ỳ ý ỷ ỹ ỵ ế ề ể ễ ệ'), 'y y y y y e e e e e');
+      expect(foldDiacritics('Müller'), 'muller');
+      expect(foldDiacritics('Mötley Crüe'), 'motley crue');
+      expect(foldDiacritics('Beyoncé'), 'beyonce');
+      expect(foldDiacritics('Año ç Lódź'), 'ano c lodz');
+      expect(foldDiacritics('Čeština Ščučí'), 'cestina scuci');
+      expect(foldDiacritics('ABC 日本語'), 'abc 日本語');
+    });
+  });
+
   group('foldDiacritics', () {
     test('Vietnamese alphabet', () {
       expect(

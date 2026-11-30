@@ -8,6 +8,7 @@ import 'anchored_panel_layout.dart';
 import 'k_anchored_panel.dart';
 import 'k_sheet.dart';
 import 'multi_selection_body.dart';
+import 'multi_selection_model.dart' show MultiSelectionFilter;
 import 'selection_picker.dart';
 import 'k_row_edges.dart';
 
@@ -29,8 +30,8 @@ const double _dialogMaxHeight = 620;
 /// least two enabled options); its subtitle is [selectedCountLabel]. It acts
 /// on every enabled row, whether the filter shows it or not.
 ///
-/// [filterHint] non-null adds a filter field (not focused on open) that
-/// matches [SelectionOption.filterText] only; rows it hides stay chosen.
+/// [filter] non-null adds a filter field (not focused on open) that
+/// matches [SelectionOption.filterText] with [MultiSelectionFilter.matcher]; rows it hides stay chosen.
 ///
 /// Confirm is on only while something is chosen and [canConfirm] (when given)
 /// agrees. [confirm] runs before closing: while it runs the confirm button
@@ -60,7 +61,7 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
   String? minSelectedNote,
   List<SelectionOption<T>> pinned = const [],
   MultiSelectionAction<T>? leadingAction,
-  String? filterHint,
+  MultiSelectionFilter? filter,
   Future<bool> Function(Set<T> selected)? confirm,
   Duration? confirmTimeout = const Duration(seconds: 10),
   bool Function(Set<T> selected)? canConfirm,
@@ -76,7 +77,7 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
         pinned: pinned,
         initial: initial,
         leadingAction: leadingAction,
-        filterHint: filterHint,
+        filter: filter,
         footerNote: footerNote,
         selectAllLabel: selectAllLabel,
         selectedCountLabel: selectedCountLabel,

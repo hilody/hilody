@@ -129,7 +129,7 @@ Future<void> _flow(
       pinned: content.pinned,
       options: content.options,
       leadingAction: content.leadingAction,
-      filterHint: content.filterHint,
+      filter: content.filter,
       footerNote: content.footerNote,
       cancelLabel: content.cancelLabel,
       confirmLabel: content.confirmLabel,
