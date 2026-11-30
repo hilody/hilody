@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart' hide Playable;
+import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/library/ui/browse/play_actions.dart';
@@ -359,11 +361,54 @@ Future<void> liveAudius(WidgetTester tester) async {
       ),
   ];
   final writer = c.read(onlineTrackWriterProvider);
-  final coldClock = Stopwatch()..start();
-  await writer.upsertCards(installId, synthetic);
-  final coldMs = coldClock.elapsedMilliseconds;
-  final warmClock = Stopwatch()..start();
-  await writer.upsertCards(installId, synthetic);
-  final warmMs = warmClock.elapsedMilliseconds;
-  note('200-row upsert: cold $coldMs ms, warm $warmMs ms');
+  var coldMs = 0;
+  var warmMs = 0;
+  var bodyOk = false;
+  try {
+    final coldClock = Stopwatch()..start();
+    await writer.upsertCards(installId, synthetic);
+    coldMs = coldClock.elapsedMilliseconds;
+    final warmClock = Stopwatch()..start();
+    await writer.upsertCards(installId, synthetic);
+    warmMs = warmClock.elapsedMilliseconds;
+    note('200-row upsert: cold $coldMs ms, warm $warmMs ms');
+    bodyOk = true;
+  } finally {
+    // No run leaves junk in the device's app data. Rows only: the plugin's
+    // source row is the Audius install's own and stays. The tracks FK is
+    // ON DELETE RESTRICT, so a referenced row makes the delete throw.
+    final db = c.read(appDatabaseProvider);
+    final sourceId = (await (db.select(
+      db.sources,
+    )..where((s) => s.root.equals(installId))).getSingle()).id;
+    Future<int> remaining() async =>
+        (await (db.select(db.tracks)..where(
+                  (t) =>
+                      t.sourceId.equals(sourceId) &
+                      t.locator.like('kanaru-it-upsert-%'),
+                ))
+                .get())
+            .length;
+    try {
+      final removed =
+          await (db.delete(db.tracks)..where(
+                (t) =>
+                    t.sourceId.equals(sourceId) &
+                    t.locator.like('kanaru-it-upsert-%'),
+              ))
+              .go();
+      note('synthetic rows removed: $removed');
+    } catch (e) {
+      // Never hide the failure of the body above.
+      note('synthetic rows cleanup failed: $e');
+      if (bodyOk) rethrow;
+    }
+    if (bodyOk) {
+      expect(
+        await remaining(),
+        0,
+        reason: 'synthetic upsert rows were left behind',
+      );
+    }
+  }
 }
