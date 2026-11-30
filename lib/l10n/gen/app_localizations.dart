@@ -10965,12 +10965,6 @@ abstract class AppLocalizations {
   /// **'{kind} · AI · plugin API {api}'**
   String pluginsPageTypeValueAi(String kind, int api);
 
-  /// No description provided for @pluginsPageSourceCode.
-  ///
-  /// In en, this message translates to:
-  /// **'Source code'**
-  String get pluginsPageSourceCode;
-
   /// No description provided for @pluginsPageUseLyrics.
   ///
   /// In en, this message translates to:

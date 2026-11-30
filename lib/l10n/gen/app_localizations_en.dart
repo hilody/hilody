@@ -7428,9 +7428,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsPageSourceCode => 'Source code';
-
-  @override
   String get pluginsPageUseLyrics => 'Find lyrics automatically';
 
   @override
