@@ -9,7 +9,7 @@ import '../data/play_log_writer.dart';
 import '../domain/audio_engine.dart';
 import '../domain/listen_accumulator.dart';
 import '../domain/listen_clear_scope.dart';
-import 'command_chain.dart';
+import '../../foundation/async/serial_chain.dart';
 
 part 'listen_recorder_clear.dart';
 

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:drift/drift.dart' show QueryRow;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
+import 'package:kanaru/src/database/saved_queue_store.dart'
+    show SavedQueueOutcome;
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/replaced_queue.dart';
@@ -105,6 +107,28 @@ void main() {
     slow.dispose();
   });
 
+  test('idle is a snapshot: later writes do not delay it', () async {
+    final writer = _GatedWriter(db);
+    final snap = SavedQueueRecorder(writer: writer, now: () => clock += 10);
+    snap.onReplaced(event(a));
+    await pumpEventQueue();
+    expect(writer.gates, hasLength(1));
+    var idle = false;
+    final waiting = snap.idle.then((_) => idle = true);
+    snap.onReplaced(event(b)); // queued after `idle` was read
+    await pumpEventQueue();
+    expect(idle, isFalse, reason: 'the first write is held');
+    writer.gates[0].complete();
+    await waiting;
+    expect(idle, isTrue);
+    await pumpEventQueue();
+    expect(writer.gates, hasLength(2), reason: 'the second write is held');
+    expect(writer.gates[1].isCompleted, isFalse);
+    writer.gates[1].complete();
+    await snap.idle;
+    snap.dispose();
+  });
+
   test('a failed write is logged and the next one still saves', () async {
     final logs = <LogRecord>[];
     final sub = Logger('playback.saved_queue').onRecord.listen(logs.add);
@@ -134,4 +158,19 @@ void main() {
       expect(await rows(), isEmpty);
     },
   );
+}
+
+/// Writer whose every save waits for its own completer in [gates].
+class _GatedWriter extends SavedQueueWriter {
+  _GatedWriter(super.db);
+
+  final gates = <Completer<void>>[];
+
+  @override
+  Future<SavedQueueOutcome> save(ReplacedQueue e, int now) async {
+    final gate = Completer<void>();
+    gates.add(gate);
+    await gate.future;
+    return SavedQueueOutcome.tooShort;
+  }
 }

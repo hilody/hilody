@@ -407,8 +407,8 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   stack): history never breaks playback. After `dispose` no new write starts (one already running finishes); `idle` completes when
   the queued writes ended.
 
-- **One chain** (`command_chain.dart`): UI commands, media-control commands and engine events run in
-  call order. A task that runs another task of the same chain asserts in debug. After the last
+- **One chain** (`foundation/async/serial_chain.dart`): UI commands, media-control commands and engine events run in
+  call order. Debug builds assert on a call to the chain from code running in a still-running task's zone (awaited or not); callbacks that fire after their task ended are fine. After the last
   queued task the chain runs the reconcile once, so ten taps on Next give one `load`.
 - **Completion:** a command's future completes after validation and persistence, never after the
   engine load. Validation errors (`ArgumentError`, `RangeError`) leave the state untouched. Memory

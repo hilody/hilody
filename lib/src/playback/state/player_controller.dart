@@ -25,7 +25,7 @@ import '../domain/playback_views.dart';
 import '../domain/sleep_stop_policy.dart';
 import '../domain/queue_logic.dart' hide remove, move, undo, enqueue;
 import '../domain/queue_logic.dart' as q show remove, move, undo, enqueue;
-import 'command_chain.dart';
+import '../../foundation/async/serial_chain.dart';
 import 'listen_recorder.dart';
 import 'position_saver.dart';
 import 'replay_stream.dart';
@@ -107,6 +107,11 @@ class PlayerController implements PlaybackCommands {
   final Duration _focusTimeout;
   final RemotePlayback _remote;
   final Timer Function(Duration, void Function()) _oneShot;
+
+  /// The zone the controller was made in, outside every chain task. Code that
+  /// may run while a task still runs and calls the chain (event handlers, a
+  /// fade timer) is registered through it: the chain asserts on calls from a
+  /// running task's zone (see `SerialChain`).
   final Zone _homeZone;
   late final SerialChain _chain;
 

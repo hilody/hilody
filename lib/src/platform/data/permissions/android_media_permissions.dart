@@ -1,6 +1,7 @@
 import 'package:logging/logging.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../foundation/async/serial_chain.dart';
 import '../../domain/media_permissions.dart';
 import 'permission_mapping.dart';
 
@@ -39,7 +40,7 @@ class AndroidMediaPermissions implements MediaPermissions {
 
   MediaPermissionStatus? _lastAudio, _lastImages;
   Future<MediaPermissionState>? _audioInFlight, _imagesInFlight;
-  Future<void> _queue = Future.value();
+  final SerialChain _chain = SerialChain();
 
   static const _failed = MediaPermissionState(
     audio: MediaPermissionStatus.denied,
@@ -81,19 +82,10 @@ class AndroidMediaPermissions implements MediaPermissions {
     }
   }
 
-  /// Runs [body] after every earlier request has finished.
-  Future<MediaPermissionState> _serial(
-    Future<MediaPermissionState> Function() body,
-  ) {
-    final run = _queue.then((_) => _safe(body));
-    _queue = run.then((_) {});
-    return run;
-  }
-
   @override
   Future<MediaPermissionState> status() => _safe(() async {
     // A read that overlaps a request would see the dialog's old state.
-    await _queue.timeout(statusWait, onTimeout: () {});
+    await _chain.whenSettled().timeout(statusWait, onTimeout: () {});
     return _state();
   });
 
@@ -101,11 +93,13 @@ class AndroidMediaPermissions implements MediaPermissions {
   Future<MediaPermissionState> requestAudio() {
     final running = _audioInFlight;
     if (running != null) return running;
-    final run = _serial(() async {
-      final permissions = permissionsForSdk(await sdkInt());
-      _lastAudio = mapStatus(await requestPermission(permissions.audio));
-      return _state();
-    });
+    final run = _chain.run(
+      () => _safe(() async {
+        final permissions = permissionsForSdk(await sdkInt());
+        _lastAudio = mapStatus(await requestPermission(permissions.audio));
+        return _state();
+      }),
+    );
     _audioInFlight = run;
     return run.whenComplete(() => _audioInFlight = null);
   }
@@ -114,11 +108,13 @@ class AndroidMediaPermissions implements MediaPermissions {
   Future<MediaPermissionState> requestImages() {
     final running = _imagesInFlight;
     if (running != null) return running;
-    final run = _serial(() async {
-      final permissions = permissionsForSdk(await sdkInt());
-      _lastImages = mapStatus(await requestPermission(permissions.images));
-      return _state();
-    });
+    final run = _chain.run(
+      () => _safe(() async {
+        final permissions = permissionsForSdk(await sdkInt());
+        _lastImages = mapStatus(await requestPermission(permissions.images));
+        return _state();
+      }),
+    );
     _imagesInFlight = run;
     return run.whenComplete(() => _imagesInFlight = null);
   }

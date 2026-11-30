@@ -48,8 +48,9 @@ extension _Reconcile on PlayerController {
     if (existing != null) return existing;
     final engine = _engineFactory();
     _engine = engine;
-    // Subscribe in the zone the controller was made in, so handlers may run
-    // chain tasks.
+    // Subscribe in the zone the controller was made in: this runs inside a
+    // chain task, and a handler in that zone would call the chain while the
+    // task still runs, which the chain asserts against.
     _homeZone.run(() {
       _subs.add(
         engine.events.listen((e) {

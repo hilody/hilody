@@ -34,8 +34,9 @@ class SleepAlbumKeys {
   final void Function() onAnswer;
 
   /// The zone the keys were made in. The policy asks from inside the player's
-  /// command chain; an answer run in that zone would call the chain from one
-  /// of its own tasks.
+  /// command chain; an answer run in that zone while that task still runs
+  /// would call the chain from its own running task, which the chain asserts
+  /// against.
   final Zone _zone = Zone.current;
 
   final Map<TrackId, AlbumKey?> _answers = {};

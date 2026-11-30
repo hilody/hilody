@@ -94,6 +94,49 @@ class _FakeImporter implements CoverImporter {
   }
 }
 
+/// A pending import that is done the moment its timeout fires, and that runs
+/// a callback registered after the timeout at once: the late cleanup is
+/// started while the import task still runs (the window of the microtasks
+/// between the timeout and the end of the task).
+class _DoneAtTimeout implements Future<CoverImportResult> {
+  _DoneAtTimeout(this._result);
+  final CoverImportResult _result;
+
+  @override
+  Future<CoverImportResult> timeout(
+    Duration timeLimit, {
+    FutureOr<CoverImportResult> Function()? onTimeout,
+  }) => Future.error(TimeoutException('now', timeLimit));
+
+  @override
+  Future<R> then<R>(
+    FutureOr<R> Function(CoverImportResult value) onValue, {
+    Function? onError,
+  }) => Future<R>.sync(() => onValue(_result));
+
+  @override
+  Stream<CoverImportResult> asStream() => Stream.value(_result);
+  @override
+  Future<CoverImportResult> catchError(
+    Function onError, {
+    bool Function(Object error)? test,
+  }) => this;
+  @override
+  Future<CoverImportResult> whenComplete(FutureOr<void> Function() action) =>
+      this;
+}
+
+class _DoneAtTimeoutImporter implements CoverImporter {
+  _DoneAtTimeoutImporter(this.result);
+  final CoverImportResult result;
+  @override
+  Future<CoverImportResult> import({
+    required String path,
+    required String outDir,
+    CoverCrop? crop,
+  }) => _DoneAtTimeout(result);
+}
+
 List<int> _img(int seed) => [
   0x47,
   ...List.generate(64, (i) => (i * seed) & 0xFF),
@@ -369,6 +412,59 @@ void main() {
         expect(warnings.single.message, isNot(contains(root.path)));
       },
     );
+
+    test('an import that finishes as the timeout fires cleans up without an '
+        'assertion or an uncaught error', () async {
+      final key = _FakeImporter.keyOf(_img(1));
+      final records = <LogRecord>[];
+      final sub = Logger.root.onRecord.listen(records.add);
+      addTearDown(sub.cancel);
+      final level = Logger.root.level;
+      Logger.root.level = Level.ALL;
+      addTearDown(() => Logger.root.level = level);
+      final uncaught = <Object>[];
+      {
+        final quick = CustomCoverStore(
+          db,
+          Directory('${root.path}/data'),
+          previewDir: Directory('${root.path}/preview'),
+          importer: _DoneAtTimeoutImporter(
+            CoverImportResult.done(key: key, colors: null),
+          ),
+          gcMinAge: const Duration(hours: 1),
+          importTimeout: const Duration(milliseconds: 20),
+        );
+        final done = Completer<void>();
+        runZonedGuarded(
+          () async {
+            await expectLater(
+              quick.importCover(
+                CustomCoverKind.album,
+                _album,
+                source('s', _img(1)),
+              ),
+              throwsA(isA<FileSystemException>()),
+            );
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            // A no-op queued behind the late cleanup: it has run when this
+            // returns.
+            await quick.removeCover(CustomCoverKind.playlist, 'none');
+            done.complete();
+          },
+          (e, _) {
+            uncaught.add(e);
+            if (!done.isCompleted) done.complete();
+          },
+        );
+        await done.future.timeout(const Duration(seconds: 10));
+      }
+      expect(uncaught, isEmpty);
+      // A cleanup failure (such as an assertion) is logged, not raised.
+      expect(
+        records.where((r) => r.loggerName == 'kanaru.library.custom_cover'),
+        isEmpty,
+      );
+    });
 
     test(
       'a stalled import times out, the queue runs on, late files go',

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:logging/logging.dart';
 
 import '../../database/database.dart';
+import '../../foundation/async/serial_chain.dart';
 import '../../media/domain/cover_colors.dart' as media;
 import '../../media/domain/cover_files.dart';
 import '../../media/domain/library_keys.dart';
@@ -41,7 +42,8 @@ class CustomCoverStore implements CustomCoverController {
     this.gcMinAge = const Duration(hours: 1),
     this.importTimeout = const Duration(seconds: 60),
     this._clock = DateTime.now,
-  }) : _dir = Directory('${dataDir.path}/$customCoversDirName');
+  }) : _dir = Directory('${dataDir.path}/$customCoversDirName'),
+       _homeZone = Zone.current;
 
   final AppDatabase _db;
   final Directory _dir;
@@ -61,7 +63,12 @@ class CustomCoverStore implements CustomCoverController {
   /// Longest wait for the native import. The Rust thread stays busy until a
   /// stalled read returns; its late files get no row and the GC removes them.
   final Duration importTimeout;
-  Future<void> _tail = Future.value();
+  final SerialChain _chain = SerialChain();
+
+  /// The zone the store was built in, outside every queue task. A callback
+  /// registered from inside a task that may fire while the task still runs
+  /// is registered through it, so its queue call is not taken for the task's.
+  final Zone _homeZone;
 
   /// Folder the previews are written to (a cache folder, so clearing the cache
   /// removes leftovers; the app sweeps it at startup).
@@ -69,12 +76,6 @@ class CustomCoverStore implements CustomCoverController {
 
   /// The folder passed to the importer as `outDir`.
   Directory get directory => _dir;
-
-  Future<T> _serial<T>(Future<T> Function() op) {
-    final result = _tail.then((_) => op());
-    _tail = result.then<void>((_) {}, onError: (Object _) {});
-    return result;
-  }
 
   /// The stored image of [coverKey] in [size], or null when the key is
   /// malformed or the file is gone.
@@ -111,7 +112,7 @@ class CustomCoverStore implements CustomCoverController {
     CoverChoice choice,
   ) async {
     _checkItem(kind, itemKey);
-    return _serial(() async {
+    return _chain.run(() async {
       final String? newKey;
       switch (choice) {
         case AutomaticCover():
@@ -133,7 +134,7 @@ class CustomCoverStore implements CustomCoverController {
         previousKey: previous,
         currentKey: newKey,
         onUndo: (c) => _undo(kind, itemKey, c),
-        onRelease: (c) => _serial(() => _releaseNow(c)),
+        onRelease: (c) => _chain.run(() => _releaseNow(c)),
       );
     });
   }
@@ -151,25 +152,31 @@ class CustomCoverStore implements CustomCoverController {
       result = await pending.timeout(importTimeout);
     } on TimeoutException {
       // A late success has no row: drop its files once it returns (in the
-      // queue, so no other import is cut short); else the GC gets them.
+      // queue, so no other import is cut short); else the GC gets them. It is
+      // registered in the home zone: `pending` may complete while this task
+      // still runs, and the queue refuses calls from a running task's zone.
       // The cleanup itself can fail (a database or file error): log the cover
       // key only, never a path, so nothing reaches the zone as unhandled.
       String? lateKey;
       unawaited(
-        pending
-            .then<void>((late) {
-              final k = lateKey = late.key;
-              if (k != null) return _serial(() => _deleteIfUnreferenced(k));
-            }, onError: (Object _) {})
-            .catchError((Object e, StackTrace s) {
-              // Stack trace only: the error text may contain a path.
-              _log.warning(
-                'late cover import cleanup failed (${e.runtimeType}) '
-                'for $lateKey',
-                null,
-                s,
-              );
-            }),
+        _homeZone.run(
+          () => pending
+              .then<void>((late) {
+                final k = lateKey = late.key;
+                if (k != null) {
+                  return _chain.run(() => _deleteIfUnreferenced(k));
+                }
+              }, onError: (Object _) {})
+              .catchError((Object e, StackTrace s) {
+                // Stack trace only: the error text may contain a path.
+                _log.warning(
+                  'late cover import cleanup failed (${e.runtimeType}) '
+                  'for $lateKey',
+                  null,
+                  s,
+                );
+              }),
+        ),
       );
       throw FileSystemException(
         'cover import timed out after $importTimeout',
@@ -204,7 +211,7 @@ class CustomCoverStore implements CustomCoverController {
     CustomCoverKind kind,
     String itemKey,
     StoreCoverChange change,
-  ) => _serial(() async {
+  ) => _chain.run(() async {
     if (change.released) return false;
     var done = false;
     try {
@@ -293,7 +300,7 @@ class CustomCoverStore implements CustomCoverController {
   }
 
   @override
-  Future<int> collectUnreferencedFiles() => _serial(() async {
+  Future<int> collectUnreferencedFiles() => _chain.run(() async {
     final keep = await referencedCustomCoverKeys(_db);
     final cutoff = _clock().subtract(gcMinAge);
     var deleted = 0;

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -6,6 +7,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:logging/logging.dart';
 
+import '../../foundation/async/serial_chain.dart';
 import '../../platform/data/atomic_file.dart';
 import '../domain/app_font.dart';
 import '../domain/custom_font.dart';
@@ -22,12 +24,13 @@ class CustomFontStore {
   CustomFontStore(this._storage);
 
   final FontStorage _storage;
-  Future<void> _tail = Future.value();
+  final SerialChain _chain = SerialChain();
 
   File get _manifestFile =>
       File('${_storage.customDir.path}/custom_fonts.json');
 
-  /// Imported fonts, sorted by name (case-insensitive). Never throws.
+  /// Imported fonts, sorted by name (case-insensitive). Never throws. Never
+  /// call it from a store task: it queues a manifest write on the same chain.
   List<CustomFont> list() {
     final manifest = _readManifest();
     final rebuilt = <String, String>{};
@@ -60,19 +63,23 @@ class CustomFontStore {
   /// Writes labels re-read from the font files back to the manifest, in the
   /// serial queue, so a lost manifest is not lost for good.
   void _persistRebuilt(Map<String, String> rebuilt) {
-    _serial(() async {
-      final manifest = _readManifest();
-      var changed = false;
-      for (final e in rebuilt.entries) {
-        if (manifest.containsKey(e.key)) continue;
-        if (_filesOf(e.key).isEmpty) continue; // deleted meanwhile
-        manifest[e.key] = e.value;
-        changed = true;
-      }
-      if (changed) await _writeManifest(manifest);
-    }).catchError((Object e, StackTrace st) {
-      _log.warning('Cannot save the rebuilt font manifest', e, st);
-    });
+    unawaited(
+      _chain
+          .run(() async {
+            final manifest = _readManifest();
+            var changed = false;
+            for (final e in rebuilt.entries) {
+              if (manifest.containsKey(e.key)) continue;
+              if (_filesOf(e.key).isEmpty) continue; // deleted meanwhile
+              manifest[e.key] = e.value;
+              changed = true;
+            }
+            if (changed) await _writeManifest(manifest);
+          })
+          .catchError((Object e, StackTrace st) {
+            _log.warning('Cannot save the rebuilt font manifest', e, st);
+          }),
+    );
   }
 
   /// The family name stored in the font file of [id]; null when unreadable.
@@ -91,11 +98,11 @@ class CustomFontStore {
   /// font. Throws [CustomFontException]; a failed import leaves no folder and
   /// no manifest entry.
   Future<CustomFont> importBytes(String fileName, Uint8List bytes) =>
-      _serial(() => _import(fileName, bytes));
+      _chain.run(() => _import(fileName, bytes));
 
   /// Deletes the folder of [id] and its manifest entry. Missing is fine.
   /// Throws [FontDeleteException] when the folder cannot be removed.
-  Future<void> delete(String id) => _serial(() async {
+  Future<void> delete(String id) => _chain.run(() async {
     final dir = _storage.fontDir(AppFontKind.custom, id);
     try {
       if (dir.existsSync()) dir.deleteSync(recursive: true);
@@ -110,12 +117,6 @@ class CustomFontStore {
       _log.warning('Cannot update the font manifest', e, st);
     }
   });
-
-  Future<T> _serial<T>(Future<T> Function() action) {
-    final run = _tail.then((_) => action());
-    _tail = run.then<void>((_) {}, onError: (_) {});
-    return run;
-  }
 
   List<File> _filesOf(String id) => _storage.fontFiles(
     AppFont(id: id, label: id, family: id, kind: AppFontKind.custom),

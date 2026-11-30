@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:logging/logging.dart';
 
+import '../../foundation/async/serial_chain.dart';
 import '../data/saved_queue_writer.dart';
 import '../domain/replaced_queue.dart';
 
@@ -17,11 +18,11 @@ class SavedQueueRecorder {
 
   final SavedQueueWriter _writer;
   final int Function() _now;
-  Future<void> _tail = Future.value();
+  final SerialChain _chain = SerialChain();
   bool _disposed = false;
 
   /// Completes when every write queued so far has finished (or failed).
-  Future<void> get idle => _tail;
+  Future<void> get idle => _chain.whenSettled();
 
   void onReplaced(ReplacedQueue e) {
     if (_disposed) return;
@@ -29,15 +30,17 @@ class SavedQueueRecorder {
     // queue would be a copy of the one that is playing again.
     final next = e.next;
     if (next != null && listEquals(e.userOrder, next)) return;
-    _tail = _tail.then((_) async {
-      // A write still queued when the recorder is disposed is dropped.
-      if (_disposed) return;
-      try {
-        await _writer.save(e, _now());
-      } on Object catch (err, st) {
-        _log.warning('saving the replaced queue failed: $err', err, st);
-      }
-    });
+    unawaited(
+      _chain.run(() async {
+        // A write still queued when the recorder is disposed is dropped.
+        if (_disposed) return;
+        try {
+          await _writer.save(e, _now());
+        } on Object catch (err, st) {
+          _log.warning('saving the replaced queue failed: $err', err, st);
+        }
+      }),
+    );
   }
 
   /// Ignores events from now on and drops writes that have not started.

@@ -48,7 +48,8 @@ extension _SleepFade on PlayerController {
     _fadeLengthMs = max(1, length.inMilliseconds);
     final gen = _fadeGen;
     // The timer is made in the controller's own zone: made inside the chain
-    // task it would run its callbacks in the chain's zone.
+    // task its callbacks could fire while that task still runs and call the
+    // chain, which the chain asserts against.
     _fadeTimer = _homeZone.run(
       () => _periodic(_fadeTick, () => _onFadeTick(gen)),
     );

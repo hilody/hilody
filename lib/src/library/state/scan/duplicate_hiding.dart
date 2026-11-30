@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import '../../../database/database.dart';
 import '../../../database/state/database_providers.dart';
 import '../../../database/track_duplicates.dart';
+import '../../../foundation/async/serial_chain.dart';
 import '../../domain/scan/format_groups.dart';
 import 'scan_settings.dart';
 
@@ -26,22 +27,18 @@ class DuplicateHiding {
 
   /// Reads the setting now.
   final bool Function() enabled;
-  Future<void> _tail = Future.value();
+  final SerialChain _chain = SerialChain();
 
   /// Recomputes from the current setting. Completes after this run; errors
-  /// reach the caller (the listener and the pipeline log them).
-  Future<void> apply() {
-    final run = _tail.then(
-      (_) => applyDuplicateHiding(
-        db,
-        enabled: enabled(),
-        rules: libraryDuplicateRules,
-      ),
-    );
-    // A failed run must not block the next one.
-    _tail = run.catchError((Object _) {});
-    return run;
-  }
+  /// reach the caller (the listener and the pipeline log them). A failed run
+  /// does not block the next one.
+  Future<void> apply() => _chain.run(
+    () => applyDuplicateHiding(
+      db,
+      enabled: enabled(),
+      rules: libraryDuplicateRules,
+    ),
+  );
 }
 
 /// The one serialiser shared by the scan pipeline, the setting listener and
