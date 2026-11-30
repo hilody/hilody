@@ -1791,7 +1791,9 @@ and the page is tinted from the first cover (`watchCoverTint` in `detail/detail_
   selected, no check mark; the filter field sits under the count line while
   open) then `HistoryTimeline` or, while a query is typed, `HistoryFilterList`.
   `HistoryHero` has Play all / shuffle (`playAllHistory`, a toast when nothing
-  plays) and the page ⋮ (see "Menus, dialogs, filter and jump").
+  plays) and the page ⋮ (see "Menus, dialogs, filter and jump"). Shuffle on
+  History and Most played (hero, menus, day menu) starts at a random song, as
+  in the rest of the library (`playIds`); a plain play keeps its start.
 - **Recording off**: `HistoryRecordingNotice` is a `KInlineNotice` above the
   hero. Turn on calls `enableRecording()`, shows the toast and folds the strip
   with `HistoryCollapse` (`KMotion.normal`, `AnimatedSize` + `AnimatedSwitcher`;
