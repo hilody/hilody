@@ -30,9 +30,12 @@ Future<HttpServer> _bindPlain(InternetAddress address, int port) =>
 /// The `dart:io` server on `127.0.0.1` that mpv reads from.
 ///
 /// Every request goes through [preCheck] before shelf sees it. At most
-/// `limits.maxConnections` connections are served; more are answered `503`
-/// and closed, and an idle connection is closed after `limits.serverIdle`
-/// (dart:io checks on that period, so within one to two periods). When the
+/// `limits.maxConnections` requests are served at once (dart:io counts a
+/// request from its parse, so the current one is included); more are answered
+/// `503` and closed. Idle sockets, even ones that never sent a byte, do not
+/// count: they cannot starve a real request. An idle connection is closed
+/// after `limits.serverIdle` (dart:io checks on that period, so within one to
+/// two periods). When the
 /// server dies it calls [onDown] (the owner ends every playthrough) and
 /// binds again, on the last port first. Errors are logged by type only: a
 /// message can name the request path, token included.
@@ -145,7 +148,7 @@ class LoopbackListener {
 
   void _onRequest(HttpServer server, HttpRequest request) {
     try {
-      if (server.connectionsInfo().total > limits.maxConnections) {
+      if (server.connectionsInfo().active > limits.maxConnections) {
         refuseRequest(request, HttpStatus.serviceUnavailable);
         return;
       }

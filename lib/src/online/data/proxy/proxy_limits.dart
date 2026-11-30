@@ -54,6 +54,8 @@ class ProxyLimits {
 
   // Server.
   final Duration serverIdle;
+
+  /// Requests in flight at once; more get 503. Idle sockets do not count.
   final int maxConnections;
   final int maxBodies;
   final int maxBodiesPerUrl;
