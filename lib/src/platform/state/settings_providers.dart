@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:logging/logging.dart';
 
 import '../domain/setting.dart';
 import '../domain/settings_store.dart';
@@ -21,21 +20,10 @@ class SettingNotifier<T> extends Notifier<T> {
   T build() {
     final store = ref.watch(settingsStoreProvider);
     final sub = store.changes.where((k) => k == setting.key).listen((_) {
-      state = _read(store);
+      state = readSetting(store, setting);
     });
     ref.onDispose(sub.cancel);
-    return _read(store);
-  }
-
-  T _read(SettingsStore store) {
-    final raw = store.read(setting.key);
-    if (raw == null) return setting.defaultValue;
-    try {
-      return setting.decode(raw);
-    } on Object catch (e) {
-      Logger('settings').warning('Bad value for ${setting.key}, using default: $e');
-      return setting.defaultValue;
-    }
+    return readSetting(store, setting);
   }
 
   /// Stores [value] and updates the state at once.
@@ -44,11 +32,12 @@ class SettingNotifier<T> extends Notifier<T> {
     // Before the write: two quick sets never show the older value again, and
     // nothing touches the notifier after an await (it may be disposed by then).
     state = value;
-    return store.write(setting.key, setting.encode(value));
+    return writeSetting(store, setting, value);
   }
 }
 
 /// Declare once per setting as a top-level final:
 /// `final repeatProvider = settingNotifierProvider(repeatSetting);`
-NotifierProvider<SettingNotifier<T>, T> settingNotifierProvider<T>(Setting<T> setting) =>
-    NotifierProvider<SettingNotifier<T>, T>(() => SettingNotifier<T>(setting));
+NotifierProvider<SettingNotifier<T>, T> settingNotifierProvider<T>(
+  Setting<T> setting,
+) => NotifierProvider<SettingNotifier<T>, T>(() => SettingNotifier<T>(setting));

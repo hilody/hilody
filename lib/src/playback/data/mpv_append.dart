@@ -28,16 +28,16 @@ Future<AppendedEntry?> appendEntry(
   String uri, {
   required int? currentId,
 }) async {
-  final before = await _readInt(mpv, 'playlist-count') ?? 0;
+  final before = await mpv.tryInt('playlist-count') ?? 0;
   await mpv.command(['loadfile', uri, 'append']);
-  final after = await _readInt(mpv, 'playlist-count') ?? 0;
+  final after = await mpv.tryInt('playlist-count') ?? 0;
   if (after != before + 1) {
     _log.warning(
       'append of ${scrubPaths(uri)} not applied: playlist-count $before -> $after',
     );
     return null;
   }
-  final id = await _readInt(mpv, 'playlist/${after - 1}/id');
+  final id = await mpv.tryInt('playlist/${after - 1}/id');
   if (id == null || id == currentId) {
     _log.warning('append of ${scrubPaths(uri)} gave no new entry id (got $id)');
     return null;
@@ -45,19 +45,11 @@ Future<AppendedEntry?> appendEntry(
   return (id: id, count: after);
 }
 
-Future<int?> _readInt(MpvProperties mpv, String name) async {
-  try {
-    return int.tryParse(await mpv.get(name));
-  } on Object {
-    return null; // unavailable while nothing is loaded
-  }
-}
-
 /// Removes every playlist entry after position [playingPos], last first, so
 /// nothing untracked stays behind the playing entry.
 Future<void> removeEntriesAfter(MpvConsole mpv, int playingPos) async {
   if (playingPos < 0) return;
-  final count = await _readInt(mpv, 'playlist-count');
+  final count = await mpv.tryInt('playlist-count');
   if (count == null) {
     _log.warning('could not read playlist-count to trim after $playingPos');
     return;

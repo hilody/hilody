@@ -23,25 +23,14 @@ Future<bool> seekToResume(
 }) async {
   if (start <= Duration.zero) return false;
   for (var i = 0; i < attempts && !disposed(); i++) {
-    final seconds = await _readDouble(mpv, 'duration');
+    final seconds = await mpv.tryDouble('duration');
     if (seconds != null && seconds > 0) {
       final target = math.min(start.inMicroseconds / 1e6, seconds);
       await mpv.command(['seek', target.toStringAsFixed(3), 'absolute']);
       return true;
     }
-    if (await _readString(mpv, 'idle-active') == 'yes') return false;
+    if (await mpv.tryGet('idle-active') == 'yes') return false;
     await Future<void>.delayed(pollEvery);
   }
   return false;
 }
-
-Future<String?> _readString(MpvProperties mpv, String name) async {
-  try {
-    return await mpv.get(name);
-  } on Object {
-    return null; // unavailable while nothing is loaded
-  }
-}
-
-Future<double?> _readDouble(MpvProperties mpv, String name) async =>
-    double.tryParse(await _readString(mpv, name) ?? '');

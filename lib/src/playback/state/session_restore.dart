@@ -31,18 +31,6 @@ class RestoredSession {
   final int repeatTimes;
 }
 
-/// The stored value of [setting], or its default when missing or unreadable.
-T readSetting<T>(SettingsStore store, Setting<T> setting) {
-  final raw = store.read(setting.key);
-  if (raw == null) return setting.defaultValue;
-  try {
-    return setting.decode(raw);
-  } on Object catch (e) {
-    _log.warning('bad value for ${setting.key}, using the default: $e');
-    return setting.defaultValue;
-  }
-}
-
 /// Shuffle and repeat as saved, for a start with no queue to restore: they
 /// are the user's modes and apply to the next queue they open.
 QueueState emptyQueueWithModes(SettingsStore settings) => QueueState(

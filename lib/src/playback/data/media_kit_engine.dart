@@ -233,23 +233,13 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     } while (_pollAgain && !_disposed);
   }
 
-  Future<String?> _try(String property) async {
-    try {
-      return await get(property);
-    } on Object {
-      return null; // unavailable while nothing is loaded
-    }
-  }
-
   Future<MpvSnapshot> _snapshot() async {
-    final pos = int.tryParse(await _try('playlist-playing-pos') ?? '') ?? -1;
-    final count = int.tryParse(await _try('playlist-count') ?? '') ?? 0;
-    final idle = (await _try('idle-active')) == 'yes';
-    final eof = (await _try('eof-reached')) == 'yes';
-    final seconds = double.tryParse(await _try('duration') ?? '');
-    final id = pos >= 0
-        ? int.tryParse(await _try('playlist/$pos/id') ?? '')
-        : null;
+    final pos = await tryInt('playlist-playing-pos') ?? -1;
+    final count = await tryInt('playlist-count') ?? 0;
+    final idle = (await tryGet('idle-active')) == 'yes';
+    final eof = (await tryGet('eof-reached')) == 'yes';
+    final seconds = await tryDouble('duration');
+    final id = pos >= 0 ? await tryInt('playlist/$pos/id') : null;
     _eof = eof;
     return MpvSnapshot(
       playingPos: pos,
@@ -294,8 +284,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     }
   }
 
-  Future<int?> _idOfIndex(int index) async =>
-      int.tryParse(await _try('playlist/$index/id') ?? '');
+  Future<int?> _idOfIndex(int index) async => tryInt('playlist/$index/id');
 
   @override
   Future<void> load(

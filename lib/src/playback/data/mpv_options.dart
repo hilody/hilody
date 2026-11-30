@@ -39,6 +39,27 @@ abstract interface class MpvProperties {
   Future<String> get(String name);
 }
 
+/// Reads that return null instead of throwing: mpv refuses a property while
+/// nothing is loaded.
+extension MpvPropertyRead on MpvProperties {
+  /// [name], or null while it cannot be read (nothing loaded).
+  Future<String?> tryGet(String name) async {
+    try {
+      return await get(name);
+    } on Object {
+      return null;
+    }
+  }
+
+  /// [name] as an int, or null when unreadable or not a number.
+  Future<int?> tryInt(String name) async =>
+      int.tryParse(await tryGet(name) ?? '');
+
+  /// [name] as a double, or null when unreadable or not a number.
+  Future<double?> tryDouble(String name) async =>
+      double.tryParse(await tryGet(name) ?? '');
+}
+
 /// [MpvProperties] plus raw commands; the media_kit player in production.
 abstract interface class MpvConsole implements MpvProperties {
   Future<void> command(List<String> args);
