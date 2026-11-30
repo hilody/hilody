@@ -52,7 +52,7 @@ Future<void> playSavedQueue(
       say(l10n.savedQueueNotFoundTitle);
       return;
     }
-    final ids = savedQueuePlayableIds(detail);
+    final ids = detail.playableIds;
     if (ids.isEmpty) {
       say(l10n.libraryNothingToPlay);
       return;

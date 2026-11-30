@@ -7,7 +7,7 @@ import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
-import '../../domain/history/history_models.dart';
+import '../../../media/domain/track_playable.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../../state/browse/song_list_providers.dart'
     show trackRowLoaderProvider;
@@ -132,11 +132,7 @@ Future<void> _addAllToPlaylist(BuildContext context) async {
         .read(historyStoreProvider)
         .playedTracksNewestFirst();
     final infos = await container.read(trackRowLoaderProvider)(all);
-    final seen = <int>{};
-    ids = [
-      for (final t in infos)
-        if (canPlayTrack(t) && seen.add(t.id.value)) t.id,
-    ];
+    ids = PlayableQueue(infos).ids;
   } on Object catch (e) {
     _log.warning('Reading the played songs failed: ${e.runtimeType}');
     if (context.mounted) showAppSnackBar(context, l10n.playlistAddFailed);

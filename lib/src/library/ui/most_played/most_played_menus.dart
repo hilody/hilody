@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
+import '../../../media/domain/track_playable.dart';
 import '../../domain/history/history_models.dart';
 import '../../domain/history/history_ranges.dart';
-import '../../domain/history/top_queue.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../../state/favorites_providers.dart';
 import '../../state/history/history_actions.dart';
@@ -76,7 +76,7 @@ MenuSpec buildMostPlayedMenu(
   required DateTime today,
   required bool stale,
 }) {
-  final queue = TopQueue(data.entries);
+  final queue = PlayableQueue(data.entries.map((e) => e.track));
   final enabled = !stale && queue.ids.isNotEmpty;
   final exportEnabled = !stale && data.entries.isNotEmpty;
   final name = mostPlayedListName(l10n, range, today);

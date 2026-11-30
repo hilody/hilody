@@ -1,6 +1,6 @@
+import '../../../media/domain/track_playable.dart';
 import '../../domain/history/history_models.dart';
 import 'history_line_metrics.dart';
-import 'history_row.dart';
 import 'history_timeline_index.dart';
 
 /// What the timeline draws, derived from the plays of a year and the line
@@ -36,7 +36,7 @@ class HistoryTimelineData {
 
   /// Line of each play, by uid (keeps a row's state when lines move).
   final Map<String, int> lineOfPlay = {};
-  final Map<int, HistoryDayQueue> _queues = {};
+  final Map<int, PlayableQueue> _queues = {};
 
   /// Same plays, same sizes: nothing to rebuild.
   bool matches(
@@ -50,8 +50,10 @@ class HistoryTimelineData {
       index.hasOlderYear == hasOlderYear;
 
   /// What a tap on a row of day [day] queues; built once per day.
-  HistoryDayQueue queueOf(int day) =>
-      _queues.putIfAbsent(day, () => HistoryDayQueue(days[day].plays));
+  PlayableQueue queueOf(int day) => _queues.putIfAbsent(
+    day,
+    () => PlayableQueue(days[day].plays.map((p) => p.track)),
+  );
 
   HistoryLineMetrics get metrics => index.metrics;
 

@@ -5,36 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/play_context.dart';
-import '../../../media/domain/track_id.dart';
+import '../../../media/domain/track_playable.dart';
 import '../../domain/history/history_models.dart';
 import '../songs/song_tile.dart';
 import 'history_labels.dart';
 import 'history_remove_toast.dart';
 import 'history_row_menu.dart';
-
-/// The songs a tap on a row of one day queues, in the order the day shows
-/// them: each song once at its first play, the ones that cannot play left
-/// out. Built once per day and shared by its rows.
-class HistoryDayQueue {
-  HistoryDayQueue(List<HistoryPlay> plays) {
-    final seen = <int, int>{};
-    final ids = <TrackId>[];
-    for (final p in plays) {
-      final t = p.track;
-      if (!canPlayTrack(t) || seen.containsKey(t.id.value)) continue;
-      seen[t.id.value] = ids.length;
-      ids.add(t.id);
-    }
-    this.ids = ids;
-    _index = seen;
-  }
-
-  late final List<TrackId> ids;
-  late final Map<int, int> _index;
-
-  /// Place of [track] in [ids]; 0 for a song that is not in it.
-  int indexOf(TrackId track) => _index[track.value] ?? 0;
-}
 
 /// One play of the timeline: a [SongTile] whose third line says when the
 /// play began and which time it was ("21:42 · play #6").
@@ -54,7 +30,7 @@ class HistoryRow extends StatelessWidget {
   });
 
   final HistoryPlay play;
-  final HistoryDayQueue queue;
+  final PlayableQueue queue;
 
   /// True for the newest play of its song in the shown list.
   final bool markCurrent;
@@ -62,7 +38,7 @@ class HistoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final missing = !canPlayTrack(play.track);
+    final missing = !isPlayableTrack(play.track);
     return SongTile(
       info: play.track,
       index: queue.indexOf(play.track.id),

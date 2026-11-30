@@ -2,8 +2,6 @@ import 'package:intl/intl.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/play_context.dart';
-import '../../../media/domain/track_id.dart';
-import '../../../media/domain/track_info.dart';
 import '../../domain/history/history_days.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../browse/library_labels.dart';
@@ -88,10 +86,3 @@ PlayContext savedQueuePlayContext(SavedQueueInfo info) {
   if (kind == null) return const PlayContext(PlayContextKind.queue);
   return PlayContext(kind, ref: info.contextRef, label: info.contextLabel);
 }
-
-/// The songs a saved queue can play now, in played order: a missing or hidden
-/// one is left out, and so is anything that is not on disk.
-List<TrackId> savedQueuePlayableIds(PlaylistDetail detail) => [
-  for (final e in detail.entries)
-    if (e.info.status == TrackAvailability.present) e.info.id,
-];

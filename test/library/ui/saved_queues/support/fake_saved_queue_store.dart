@@ -19,13 +19,15 @@ TrackInfo song(
   durationMs: durationMs,
 );
 
-/// A saved queue with songs [ids] (an id in [missing] is a missing song).
+/// A saved queue with songs [ids] (an id in [missing] is a missing song, one
+/// in [remote] an online song).
 /// `trackCount` and the duration count each distinct song once, as the store.
 PlaylistDetail savedQueue(
   String uid, {
   required int savedAt,
   required List<int> ids,
   Set<int> missing = const {},
+  Set<int> remote = const {},
   String? kind,
   String? ref,
   String? label,
@@ -39,6 +41,8 @@ PlaylistDetail savedQueue(
           ids[i],
           status: missing.contains(ids[i])
               ? TrackAvailability.missing
+              : remote.contains(ids[i])
+              ? TrackAvailability.remote
               : TrackAvailability.present,
         ),
       ),

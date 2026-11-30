@@ -10,7 +10,6 @@ import '../../domain/playlists/playlist_models.dart';
 import '../../state/favorites_providers.dart';
 import '../../state/saved_queues/saved_queue_providers.dart';
 import '../add_to_playlist/add_to_playlist.dart';
-import 'saved_queue_labels.dart';
 import 'saved_queue_read.dart';
 
 final _log = Logger('library.saved_queues');
@@ -33,7 +32,7 @@ Future<List<TrackId>?> _playableOrSay(
     showAppSnackBar(root, l10n.savedQueueNotFoundTitle);
     return null;
   }
-  final ids = savedQueuePlayableIds(detail);
+  final ids = detail.playableIds;
   if (ids.isEmpty) {
     showAppSnackBar(root, l10n.libraryNothingToPlay);
     return null;

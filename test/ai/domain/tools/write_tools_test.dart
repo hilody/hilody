@@ -94,7 +94,7 @@ void main() {
     });
 
     test(
-      'refuses remote rows (not visible), nothing reaches the player',
+      'refuses ids that are not songs in the library, nothing is played',
       () async {
         final pw = FakePlaybackWrite();
         final o = await tool('play_tracks').run({
@@ -105,6 +105,21 @@ void main() {
         expect(pw.plays, isEmpty);
       },
     );
+
+    test('an online song id is accepted', () async {
+      final pw = FakePlaybackWrite();
+      final o = await tool('play_tracks').run(
+        {
+          'trackIds': [1, 500],
+        },
+        fakeEnv(
+          library: FakeLibrary(remoteIds: {500}),
+          playbackWrite: pw,
+        ),
+      );
+      expect(o.isError, isFalse);
+      expect(pw.plays.single.ids, [1, 500]);
+    });
 
     test('over 200 ids refused', () async {
       final pw = FakePlaybackWrite();
@@ -130,6 +145,21 @@ void main() {
       expect(json(o)['note'], contains('started'));
       expect(o.done!.absent, [77]);
       expect(o.done!.added.map((t) => t.trackId), [1, 2]);
+    });
+
+    test('an online song id is accepted', () async {
+      final pw = FakePlaybackWrite();
+      final o = await tool('queue_tracks').run(
+        {
+          'trackIds': [500],
+        },
+        fakeEnv(
+          library: FakeLibrary(remoteIds: {500}),
+          playbackWrite: pw,
+        ),
+      );
+      expect(o.isError, isFalse);
+      expect(pw.queued.single.ids, [500]);
     });
 
     test('position defaults to end', () async {
@@ -167,6 +197,22 @@ void main() {
       expect(o.done!.removed.map((t) => t.trackId), [1, 3]);
       expect(json(o)['removed'], 2);
       expect(json(o)['notInQueue'], [999]);
+    });
+
+    test('an online song is shown by title, not as unknown', () async {
+      final env = fakeEnv(
+        library: FakeLibrary(trackCount: 1, remoteIds: {2}),
+        playback: FakePlayback(q: QueueSnapshot(items: entries)),
+        playbackWrite: FakePlaybackWrite()..entries = entries,
+      );
+      final p = await tool('remove_from_queue').describe({
+        'entryIds': [102],
+      }, env);
+      expect(p!.tracks.single.title, 'Song 2');
+      final o = await tool('remove_from_queue').run({
+        'entryIds': [102],
+      }, env);
+      expect(o.done!.removed.single.title, 'Song 2');
     });
 
     test('describe shows the entries in the queue now', () async {
@@ -281,6 +327,22 @@ void main() {
       expect(o.done!.added.map((t) => t.trackId), [1]);
       expect(o.done!.absent, [55]);
       expect(json(o)['alreadyThere'], 1);
+    });
+
+    test('playlist tools still refuse an online song id', () async {
+      final pw = FakePlaylistsWrite();
+      final o = await tool('create_playlist').run(
+        {
+          'name': 'Mix',
+          'trackIds': [1, 500],
+        },
+        fakeEnv(
+          library: FakeLibrary(remoteIds: {500}),
+          playlistsWrite: pw,
+        ),
+      );
+      expect(o.done!.absent, [500]);
+      expect(pw.created.single.ids, [1]);
     });
 
     test('add_to_playlist to a playlist that is not listed fails', () async {

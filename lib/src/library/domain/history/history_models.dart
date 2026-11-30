@@ -1,4 +1,5 @@
 import '../../../media/domain/track_info.dart';
+import '../../../media/domain/track_playable.dart';
 import 'history_days.dart';
 
 /// One counted play, with the all-time number of this play of its song.
@@ -148,19 +149,14 @@ class HistoryBatch {
   List<TrackInfo> shown,
   TrackInfo tapped,
 ) {
-  if (!canPlayTrack(tapped)) return null;
+  if (!isPlayableTrack(tapped)) return null;
   final seen = <int>{};
   final tracks = <TrackInfo>[
     for (final t in shown)
-      if (canPlayTrack(t) && seen.add(t.id.value)) t,
+      if (isPlayableTrack(t) && seen.add(t.id.value)) t,
   ];
   final start = tracks.indexWhere((t) => t.id == tapped.id);
   return start < 0
       ? (tracks: [tapped], startIndex: 0)
       : (tracks: tracks, startIndex: start);
 }
-
-/// Whether a song can be played: a missing or hidden one cannot.
-bool canPlayTrack(TrackInfo t) =>
-    t.status != TrackAvailability.missing &&
-    t.status != TrackAvailability.hidden;

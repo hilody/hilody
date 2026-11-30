@@ -52,8 +52,7 @@ class _SavedQueueHeroState extends ConsumerState<SavedQueueHero> {
     final l10n = AppLocalizations.of(context);
     final summary = widget.detail.summary;
     final info = summary.savedQueue;
-    final enabled =
-        savedQueuePlayableIds(widget.detail).isNotEmpty && !_serving;
+    final enabled = widget.detail.playableIds.isNotEmpty && !_serving;
     return KDetailHero(
       framedCover: true,
       coverBuilder: (context, side, radius) => PlaylistCover(

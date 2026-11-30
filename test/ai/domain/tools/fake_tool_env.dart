@@ -17,6 +17,7 @@ class FakeLibrary implements LibraryPort {
   FakeLibrary({
     this.trackCount = 10,
     this.titles = const {},
+    this.remoteIds = const {},
     this.totals = const LibraryTotals(
       songs: 1284,
       albums: 97,
@@ -30,6 +31,9 @@ class FakeLibrary implements LibraryPort {
 
   final int trackCount;
   final Map<int, String> titles;
+
+  /// Online songs: absent for `visibleOf`, accepted by `playableOf`.
+  final Set<int> remoteIds;
   final List<List<int>> lookups = [];
 
   TrackRow _t(int id) => fakeTrack(id, title: titles[id]);
@@ -48,6 +52,25 @@ class FakeLibrary implements LibraryPort {
       absent: [
         for (final id in unique)
           if (id < 1 || id > trackCount) id,
+      ],
+    );
+  }
+
+  @override
+  Future<({List<TrackRow> visible, List<int> absent})> playableOf(
+    List<int> ids,
+  ) async {
+    lookups.add(ids);
+    final unique = ids.toSet().toList();
+    bool ok(int id) => (id >= 1 && id <= trackCount) || remoteIds.contains(id);
+    return (
+      visible: [
+        for (final id in unique)
+          if (ok(id)) _t(id),
+      ],
+      absent: [
+        for (final id in unique)
+          if (!ok(id)) id,
       ],
     );
   }

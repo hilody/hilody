@@ -80,7 +80,7 @@ Future<AddToPlaylistsResult> addAllToFavoritesWrite(
         'SELECT e.track_id FROM playlist_entries e '
         'JOIN tracks t ON t.id = e.track_id '
         'WHERE e.playlist_id = ? AND e.deleted_at IS NULL '
-        "AND t.status NOT IN ('${TrackStatus.missing}', '${TrackStatus.hidden}') "
+        'AND ${playableTrackWhere('t')} '
         'ORDER BY e.sort_key, e.uid',
         variables: [Variable.withInt(sourceId)],
       )

@@ -21,11 +21,13 @@ PlaylistDetail _q({
   String uid = 'a',
   List<int> ids = const [1, 2, 3, 4],
   Set<int> missing = const {},
+  Set<int> remote = const {},
 }) => savedQueue(
   uid,
   savedAt: _saved,
   ids: ids,
   missing: missing,
+  remote: remote,
   kind: 'playlist',
   ref: 'pl1',
   label: 'Chạy bộ',
@@ -102,6 +104,19 @@ void main() {
       expect(find.textContaining('Đang phát hàng đợi'), findsOneWidget);
     });
 
+    testWidgets('Play includes the online songs', (t) async {
+      final playback = FakePlaybackCommands();
+      await _openMenu(
+        t,
+        queue: _q(missing: {2}, remote: {3}),
+        playback: playback,
+      );
+      await t.tap(find.text(l10nOf(t).savedQueueMenuPlay));
+      await settle(t);
+      final call = playback.calls.single as PlayTracksCall;
+      expect(call.tracks.map((i) => i.value), [1, 3, 4]);
+    });
+
     testWidgets('Shuffle plays shuffled', (t) async {
       final playback = FakePlaybackCommands();
       await _openMenu(t, playback: playback);
@@ -156,6 +171,21 @@ void main() {
       final call = playback.calls.single as EnqueueCall;
       expect(call.tracks.map((i) => i.value), [1, 2, 3]);
       expect(find.text(l10nOf(t).libraryMenuQueued), findsOneWidget);
+    });
+
+    testWidgets('Add to the end of the queue includes the online songs', (
+      t,
+    ) async {
+      final playback = FakePlaybackCommands();
+      await _openMenu(
+        t,
+        queue: _q(missing: {4}, remote: {1}),
+        playback: playback,
+      );
+      await t.tap(find.text(l10nOf(t).savedQueueMenuAppend));
+      await settle(t);
+      final call = playback.calls.single as EnqueueCall;
+      expect(call.tracks.map((i) => i.value), [1, 2, 3]);
     });
 
     testWidgets('Save as playlist opens the picker', (t) async {

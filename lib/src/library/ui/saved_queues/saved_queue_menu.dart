@@ -66,7 +66,7 @@ MenuSpec buildSavedQueueMenu(
       if (!e.available) e.info.id.value,
   }.length;
   final anyUnavailable = detail.unavailableCount > 0;
-  final canPlay = savedQueuePlayableIds(detail).isNotEmpty;
+  final canPlay = detail.playableIds.isNotEmpty;
   return MenuSpec(
     header: MenuHeader(
       image: MenuImage.playlist,

@@ -20,6 +20,11 @@ class _Lookup implements TrackLookup {
   final asked = <List<int>>[];
 
   @override
+  Future<({List<TrackHit> visible, List<int> absent})> playableOf(
+    List<int> ids,
+  ) => visibleOf(ids);
+
+  @override
   Future<({List<TrackHit> visible, List<int> absent})> visibleOf(
     List<int> ids,
   ) async {

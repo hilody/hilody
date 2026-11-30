@@ -10,4 +10,10 @@ abstract interface class TrackLookup {
   /// id is reported once, at its first position). `absent` keeps input order
   /// and each id once.
   Future<({List<TrackHit> visible, List<int> absent})> visibleOf(List<int> ids);
+
+  /// Like [visibleOf], for songs a play queue may take: on-disk and online
+  /// songs, never a missing, hidden or duplicate-hidden one.
+  Future<({List<TrackHit> visible, List<int> absent})> playableOf(
+    List<int> ids,
+  );
 }

@@ -107,7 +107,8 @@ class GetQueueTool extends AiTool {
     if (offset > total) offset = total;
     final end = (offset + limit) > total ? total : offset + limit;
     final window = queue.items.sublist(offset, end);
-    final found = await env.library.visibleOf([
+    // The queue can hold online songs, so look them up as play does.
+    final found = await env.library.playableOf([
       for (final e in window) e.trackId,
     ]);
     final byId = {for (final t in found.visible) t.id: t};

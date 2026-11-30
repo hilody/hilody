@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../media/domain/track_playable.dart';
 import '../../../playback/state/listen_recorder_provider.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/playback_settings_providers.dart';
@@ -76,7 +77,7 @@ class HistoryActions {
       if (!_ref.read(playRequestsProvider.notifier).isNewest(request)) {
         return true;
       }
-      final playable = _playableIds(infos);
+      final playable = PlayableQueue(infos).ids;
       if (playable.isEmpty) return false;
       return await _play(
         playable,
@@ -104,21 +105,13 @@ class HistoryActions {
     label: label,
   );
 
-  List<TrackId> _playableIds(List<TrackInfo> infos) {
-    final seen = <int>{};
-    return [
-      for (final t in infos)
-        if (canPlayTrack(t) && seen.add(t.id.value)) t.id,
-    ];
-  }
-
   Future<bool> _playInfos(
     List<TrackInfo> infos, {
     required bool shuffle,
     required PlayContextKind kind,
     String? label,
   }) {
-    final ids = _playableIds(infos);
+    final ids = PlayableQueue(infos).ids;
     if (ids.isEmpty) return Future.value(false);
     return _play(ids, shuffle: shuffle, kind: kind, label: label);
   }

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/track_playable.dart';
 import '../../domain/history/history_models.dart';
 import '../../domain/history/history_ranges.dart';
 import '../../domain/playlists/playlist_cover_rule.dart';
@@ -18,7 +19,7 @@ import 'most_played_menus.dart';
 /// ranks, best first (at most four; songs whose file is gone are skipped),
 /// picked by the playlist rule.
 List<String> mostPlayedCoverKeys(List<TopEntry> entries) => pickAutoCoverKeys(
-  entries.where((e) => canPlayTrack(e.track)).map((e) {
+  entries.where((e) => isPlayableTrack(e.track)).map((e) {
     final album = e.track.albumKey;
     return (
       group: album == null
@@ -59,7 +60,7 @@ class MostPlayedHero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final enabled = !stale && data.entries.any((e) => canPlayTrack(e.track));
+    final enabled = !stale && data.entries.any((e) => isPlayableTrack(e.track));
     return KDetailHero(
       framedCover: true,
       coverBuilder: (context, side, radius) => ExcludeSemantics(

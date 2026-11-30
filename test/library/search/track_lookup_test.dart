@@ -51,6 +51,49 @@ void main() {
     expect(r.absent, [hidden, missing, remote, dup, 9999]);
   });
 
+  test(
+    'playableOf takes online songs, never hidden or dup-hidden ones',
+    () async {
+      final ok = await addSearchTrack(db, src, locator: 'a', title: 'A');
+      final hidden = await addSearchTrack(
+        db,
+        src,
+        locator: 'b',
+        title: 'B',
+        status: TrackStatus.hidden,
+      );
+      final missing = await addSearchTrack(
+        db,
+        src,
+        locator: 'c',
+        title: 'C',
+        status: TrackStatus.missing,
+      );
+      final remote = await addSearchTrack(
+        db,
+        src,
+        locator: 'd',
+        title: 'D',
+        status: TrackStatus.remote,
+      );
+      final dup = await addSearchTrack(db, src, locator: 'e', title: 'E');
+      await db.customStatement(
+        'UPDATE tracks SET dup_hidden = 1 WHERE id = $dup',
+      );
+
+      final r = await lookup.playableOf([
+        remote,
+        ok,
+        hidden,
+        missing,
+        dup,
+        9999,
+      ]);
+      expect([for (final t in r.visible) t.id.value], [remote, ok]);
+      expect(r.absent, [hidden, missing, dup, 9999]);
+    },
+  );
+
   test('visible ids keep input order', () async {
     final a = await addSearchTrack(
       db,
