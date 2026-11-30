@@ -187,8 +187,8 @@ Future<void> liveAudius(WidgetTester tester) async {
     what: '20 s of audio',
     timeout: wait,
   );
-  // One explicit seek to about 50 % of the first track; only logged, the
-  // engine does not enable the mp3 TOC yet.
+  // One explicit seek to about 50 % of the first track; the engine
+  // pins `usetoc=1` for mp3, so the seek must open a new proxy GET.
   final firstLength = lastPos?.duration;
   final seekTo =
       firstLength != null && firstLength > const Duration(seconds: 40)
@@ -200,9 +200,7 @@ Future<void> liveAudius(WidgetTester tester) async {
   await app.pumpUntil(
     () => sounding(null, seekTo + const Duration(seconds: 2)),
     what: 'audio after the seek',
-    // Without `usetoc` the engine reads forward to the target (a full
-    // download); the bound tightens to about 40 s once the engine sets it.
-    timeout: const Duration(seconds: 90),
+    timeout: const Duration(seconds: 40),
   );
   final seekGets = proxyGets.skip(getsBeforeSeek).toList();
   final total = seekGets.isEmpty ? 0 : seekGets.first.total;
@@ -212,6 +210,11 @@ Future<void> liveAudius(WidgetTester tester) async {
     '(start/length): ${seekGets.map((g) => '${g.start}/${g.length}').join(', ')}'
     '; new GET at >= 40 % and > 64 KiB: '
     '${total > 0 && seekGets.any((g) => g.start >= total * 0.4 && g.length > 64 * 1024)}',
+  );
+  expect(
+    seekGets,
+    isNotEmpty,
+    reason: 'the seek must open a new proxy GET (usetoc=1 pinned for mp3)',
   );
   lastPos = null;
   final nextClock = Stopwatch()..start();

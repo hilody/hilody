@@ -87,7 +87,6 @@ Future<void> _hermetic(WidgetTester tester) async {
   final world = await OnlineWorld.start();
   addTearDown(world.close);
   final hooks = <Map<String, String>>[];
-  final usetocErrors = <String>[];
   var token = '';
   String red(String s) => token.isEmpty ? s : s.replaceAll(token, '<token>');
   void note(String s) => debugPrint('[online-it] ${red(s)}');
@@ -114,31 +113,13 @@ Future<void> _hermetic(WidgetTester tester) async {
           final engine = MediaKitEngine(player: player, remote: remote);
           // Runs after the engine's own hook: what that hook left in mpv.
           native.onLoadHooks.add(() async {
-            // Production's pin first: the read-back must show what the
-            // engine set, not the test's addition below.
+            // What the engine's own hook left in mpv.
             final r = <String, String>{};
             for (final p in _hookProps) {
               try {
                 r[p] = await native.getProperty(p);
               } on Object catch (e) {
                 r[p] = '<${e.runtimeType}>';
-              }
-            }
-            // ffmpeg's mp3 demuxer reads a Xing/Info TOC only with
-            // `usetoc=1`; by default a seek reads forward to the target. The
-            // engine does not set it yet (follow-up), so the test adds it for
-            // pinned remote mp3 items only, to check the proxy answers a real
-            // ranged seek.
-            final pinned = r['file-local-options/demuxer-lavf-format'] == 'mp3';
-            final opts = r['file-local-options/demuxer-lavf-o'] ?? '';
-            if (pinned && opts.contains('protocol_whitelist')) {
-              try {
-                await native.setProperty(
-                  'file-local-options/demuxer-lavf-o',
-                  '$opts,usetoc=1',
-                );
-              } on Object catch (e) {
-                usetocErrors.add('$e');
               }
             }
             hooks.add(r);
@@ -267,7 +248,11 @@ Future<void> _hermetic(WidgetTester tester) async {
   expect(pinned['file-local-options/demuxer-lavf-format'], 'mp3');
   expect(
     pinned['file-local-options/demuxer-lavf-o'],
-    allOf(contains('protocol_whitelist'), contains('none')),
+    allOf(
+      contains('protocol_whitelist'),
+      contains('none'),
+      contains('usetoc=1'),
+    ),
   );
   await playsFor(a, const Duration(seconds: 3), 'A');
   await playsFor(a, const Duration(seconds: 20), 'A (20 s)');
@@ -296,11 +281,6 @@ Future<void> _hermetic(WidgetTester tester) async {
   );
 
   // ---- 2. seek A to 50 % ----
-  expect(
-    usetocErrors,
-    isEmpty,
-    reason: 'the test could not add usetoc=1 to the pinned mp3 item',
-  );
   final getsBefore = proxyGets.length;
   await bounded(controller.seek(_songLength ~/ 2), 'seek to 50 %');
   await until(
