@@ -274,22 +274,32 @@ class _TitleRow extends StatelessWidget {
               child: FlightPieceHost(
                 source: flight,
                 piece: FlightPiece.text,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _OneLine(
-                      text: title,
-                      style: titleStyle,
-                      height: titleExtent,
-                    ),
-                    if (a != null)
-                      _OneLine(
-                        text: a,
-                        style: artistStyle,
-                        height: artistExtent,
-                      ),
-                  ],
+                child: _RouteSettled(
+                  builder: (context, settled) => ValueListenableBuilder<bool>(
+                    valueListenable: flight.hidden,
+                    builder: (context, hidden, _) {
+                      final active = settled && !hidden;
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _OneLine(
+                            text: title,
+                            style: titleStyle,
+                            height: titleExtent,
+                            active: active,
+                          ),
+                          if (a != null)
+                            _OneLine(
+                              text: a,
+                              style: artistStyle,
+                              height: artistExtent,
+                              active: active,
+                            ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
@@ -314,29 +324,68 @@ class _TitleRow extends StatelessWidget {
   static const double _fallbackFontSize = 14;
 }
 
-/// One line of text, ellipsized, in a box of exactly [height].
+/// One line of text in a box of exactly [height]; a long text scrolls while
+/// [active].
 class _OneLine extends StatelessWidget {
   const _OneLine({
     required this.text,
     required this.style,
     required this.height,
+    required this.active,
   });
 
   final String text;
   final TextStyle? style;
   final double height;
+  final bool active;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     height: height,
     child: Align(
       alignment: AlignmentDirectional.centerStart,
-      child: Text(
-        text,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: style,
-      ),
+      child: KMarqueeText(text, style: style, active: active),
     ),
   );
+}
+
+/// Tells its builder whether the enclosing route has finished its transition
+/// (a missing route or animation counts as finished).
+class _RouteSettled extends StatefulWidget {
+  const _RouteSettled({required this.builder});
+
+  final Widget Function(BuildContext context, bool settled) builder;
+
+  @override
+  State<_RouteSettled> createState() => _RouteSettledState();
+}
+
+class _RouteSettledState extends State<_RouteSettled> {
+  Animation<double>? _animation;
+
+  bool get _settled =>
+      _animation == null || _animation!.status == AnimationStatus.completed;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = ModalRoute.of(context)?.animation;
+    if (next != _animation) {
+      _animation?.removeStatusListener(_onStatus);
+      _animation = next?..addStatusListener(_onStatus);
+    }
+  }
+
+  void _onStatus(AnimationStatus _) {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _animation?.removeStatusListener(_onStatus);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _settled);
 }
