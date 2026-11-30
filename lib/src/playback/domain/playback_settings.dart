@@ -2,6 +2,7 @@ import '../../media/domain/play_context.dart';
 import '../../platform/domain/setting.dart';
 import 'listen_accumulator.dart';
 import 'repeat_mode.dart';
+import 'replay_gain.dart';
 
 T _enumByName<T extends Enum>(List<T> values, Object? json) {
   if (json is String) {
@@ -161,6 +162,38 @@ final Setting<ListenRule> listenRuleSetting = Setting<ListenRule>(
 /// written to the play log; the rows already there stay.
 final Setting<bool> historyEnabledSetting = Setting<bool>(
   'playback.history_enabled',
+  true,
+  decode: (json) {
+    if (json is bool) return json;
+    throw FormatException('Not a bool: $json');
+  },
+  encode: (v) => v,
+);
+
+/// Settings key `playback.replay_gain_mode`, default [ReplayGainMode.off].
+final Setting<ReplayGainMode> replayGainModeSetting = Setting<ReplayGainMode>(
+  'playback.replay_gain_mode',
+  ReplayGainMode.off,
+  decode: (json) => enumByName(ReplayGainMode.values, json),
+  encode: (v) => v.name,
+);
+
+/// Settings key `playback.replay_gain_preamp_db`, default 0. A stored number
+/// is snapped to the nearest of [replayGainPreampPresets]; a non-finite one
+/// reads as 0.
+final Setting<double> replayGainPreampSetting = Setting<double>(
+  'playback.replay_gain_preamp_db',
+  0,
+  decode: (json) {
+    if (json is! num) throw FormatException('Not a number: $json');
+    return snapReplayGainPreamp(json.toDouble());
+  },
+  encode: snapReplayGainPreamp,
+);
+
+/// Settings key `playback.replay_gain_prevent_clipping`, default on.
+final Setting<bool> replayGainPreventClippingSetting = Setting<bool>(
+  'playback.replay_gain_prevent_clipping',
   true,
   decode: (json) {
     if (json is bool) return json;

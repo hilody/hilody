@@ -5,6 +5,7 @@ import 'package:kanaru/src/platform/domain/setting.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/playback/domain/playback_settings.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
+import 'package:kanaru/src/playback/domain/replay_gain.dart';
 import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 
 import '../../support/memory_settings_store.dart';
@@ -90,4 +91,44 @@ void main() {
       expect(c.read(volumeSettingProvider), 100);
     },
   );
+
+  group('replay gain settings', () {
+    test('keys and defaults', () {
+      expect(replayGainModeSetting.key, 'playback.replay_gain_mode');
+      expect(replayGainPreampSetting.key, 'playback.replay_gain_preamp_db');
+      expect(
+        replayGainPreventClippingSetting.key,
+        'playback.replay_gain_prevent_clipping',
+      );
+      expect(replayGainModeSetting.defaultValue, ReplayGainMode.off);
+      expect(replayGainPreampSetting.defaultValue, 0);
+      expect(replayGainPreventClippingSetting.defaultValue, isTrue);
+    });
+
+    test('round trips', () {
+      for (final m in ReplayGainMode.values) {
+        expect(roundTrip(replayGainModeSetting, m), m);
+      }
+      for (final p in replayGainPreampPresets) {
+        expect(roundTrip(replayGainPreampSetting, p), p);
+      }
+      expect(roundTrip(replayGainPreventClippingSetting, false), isFalse);
+    });
+
+    test('preamp snaps on decode, bad json throws', () {
+      expect(replayGainPreampSetting.decode(2), 3);
+      expect(replayGainPreampSetting.decode(-2.6), -3);
+      expect(replayGainPreampSetting.decode(99), 6);
+      expect(replayGainPreampSetting.decode(double.nan), 0);
+      expect(replayGainPreampSetting.decode(double.infinity), 0);
+      expect(replayGainPreampSetting.encode(double.nan), 0);
+      expect(replayGainPreampSetting.encode(double.infinity), 0);
+      expect(() => replayGainPreampSetting.decode('x'), throwsFormatException);
+      expect(() => replayGainModeSetting.decode('loud'), throwsFormatException);
+      expect(
+        () => replayGainPreventClippingSetting.decode(1),
+        throwsFormatException,
+      );
+    });
+  });
 }
