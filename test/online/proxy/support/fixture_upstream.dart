@@ -55,6 +55,9 @@ class FixtureUpstream {
   /// The first request index [holdHead] applies to.
   int holdFromIndex = 0;
 
+  /// When set, [holdHead] holds only the requests this accepts.
+  bool Function(FixtureRequest request)? holdWhere;
+
   final _statuses = <int, ({int code, Map<String, String> headers})>{};
   final _redirects = <String, ({String to, int code})>{};
 
@@ -93,9 +96,14 @@ class FixtureUpstream {
     final headers = <String, String>{};
     request.headers.forEach((name, values) => headers[name] = values.first);
     final range = request.headers.value('range');
-    requests.add(FixtureRequest(request.uri.path, range, headers));
+    final seen = FixtureRequest(request.uri.path, range, headers);
+    requests.add(seen);
     final hold = holdHead;
-    if (hold != null && index >= holdFromIndex) await hold.future;
+    if (hold != null &&
+        index >= holdFromIndex &&
+        (holdWhere?.call(seen) ?? true)) {
+      await hold.future;
+    }
     final response = request.response..persistentConnection = false;
     final forced = _statuses[index];
     if (forced != null) {
