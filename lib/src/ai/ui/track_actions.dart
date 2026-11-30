@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../library/state/play/play_requests.dart';
 import '../../library/ui/menus/open_menu.dart';
 import '../../media/domain/play_context.dart';
 import '../../media/domain/track_id.dart';
@@ -35,14 +36,18 @@ class _LibraryTrackActions implements ChatTrackActions {
   final Ref _ref;
 
   @override
-  Future<void> play(TrackId id) =>
-      _ref.read(playerControllerProvider).playTracks(
-        [id],
-        context: PlayContext(
-          PlayContextKind.queue,
-          label: _ref.read(aiPlayContextLabelProvider),
-        ),
-      );
+  Future<void> play(TrackId id) {
+    // The tap is the newest play: a slower older one must not replace it.
+    _ref.read(playRequestsProvider.notifier).begin();
+    return playIds(
+      _ref.read(playbackCommandsProvider),
+      [id],
+      PlayContext(
+        PlayContextKind.queue,
+        label: _ref.read(aiPlayContextLabelProvider),
+      ),
+    );
+  }
 
   @override
   Future<void> openMenu(

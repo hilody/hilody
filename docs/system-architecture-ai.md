@@ -584,6 +584,9 @@ an await. `state` is `{conversationId, turnState, lastView}`.
   replaced queue from its still visible tracks in play order, starts at the
   entry that was playing (first when none) through
   `PlaybackWritePort.play`; the shuffle flag is not restored.
+  A chat row tap, the `play_tracks` tool and `replayQueue` each take a library
+  play request number; a replay that a newer play overtook during its reads
+  ends `ReplayResult.superseded` and plays nothing.
 - **Blobs:** a listener on the installed plugins calls
   `clearProviderBlobs(installId)` when a chat plugin is removed or installed
   again (its install time changed). An update or a model switch clears

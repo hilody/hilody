@@ -1285,6 +1285,18 @@ context are taken before the read, so the play still happens, or the failure
 toast shows, when the tile left the tree meanwhile.
 Every call is awaited; a failure is logged and shows a snack bar.
 
+**Play request numbers.** `PlayRequests`, `playRequestsProvider` and `playIds`
+live in `library/state/play/play_requests.dart` (re-exported by
+`play_actions.dart`).
+
+**Every way to replace the queue from the library, online search and the AI chat takes a play request number with `PlayRequests.begin()` in the synchronous part of the action that starts it (a tap or menu handler, the AI tool's play call), before its first await. After any await it calls `playTracks` only in the same synchronous step as an `isNewest(request)` check; a request that is no longer the newest drops silently. A path whose "nothing to play" is known before any await takes no number.**
+
+**One exception — the selection panel** takes its number after its local duration read, as today (`selection_panel.dart` → `playAll` → `_run`): a play started during that read is replaced by the selection's play, and a panel closed during the read takes no number (an older pending ▶ still plays). Accepted: the read is local and short.
+
+History and Most played take the number in `HistoryActions`. A superseded
+`playAllHistory` returns `true` (nothing to tell the user); `false` still means
+"could not play".
+
 ## Songs list
 
 `lib/src/library/ui/songs/{song_tile,song_list,songs_page}.dart`.

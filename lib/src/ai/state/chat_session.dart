@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../foundation/async/serial_chain.dart';
+import '../../library/state/play/play_requests.dart';
 import '../../plugins/domain/package/chat_spec.dart';
 import '../../plugins/domain/package/plugin_kind.dart';
 import '../../plugins/state/plugin_logs_provider.dart';
@@ -229,12 +230,14 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   Future<ReplayResult> replayQueue(int messageId) async {
     final id = state.conversationId;
     if (id == null) return ReplayResult.unavailable;
+    final request = ref.read(playRequestsProvider.notifier).begin();
     try {
       return await replayReplacedQueue(
         ref,
         store: _store,
         conversationId: id,
         messageId: messageId,
+        request: request,
       );
     } on Object catch (e, s) {
       _log.warning('replay failed: ${e.runtimeType}', e, s);

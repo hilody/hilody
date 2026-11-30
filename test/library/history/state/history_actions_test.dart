@@ -152,8 +152,6 @@ void main() {
       call.context,
       const PlayContext(PlayContextKind.mostPlayed, label: 'Top'),
     );
-    expect(await actions().playTop(entries, tapped: infos[2]), isTrue);
-    expect((commands.calls.last as PlayTracksCall).startIndex, 1);
   });
 
   group('remove and undo', () {

@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -15,6 +13,10 @@ import '../../data/browse/song_ids_query.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/sort_order.dart';
 import '../../domain/browse/song_scope.dart';
+import '../../state/play/play_requests.dart';
+
+export '../../state/play/play_requests.dart'
+    show PlayRequests, playRequestsProvider, playIds;
 
 final _log = Logger('library.play');
 
@@ -64,44 +66,6 @@ final scopeIdsReaderProvider = Provider<ScopeIdsReader>((ref) {
   final db = ref.watch(appDatabaseProvider);
   return (scope, sort) => songIds(db, scope, sort, '');
 });
-
-/// Number of the newest library play request. Every way to start playback
-/// from the library (a tap, ▶, a menu's Play, the selection panel) takes a
-/// number first; a scope read that finishes after a newer request started is
-/// dropped, so a slow ▶ cannot replace the queue the user started afterwards.
-/// One counter per [ProviderContainer].
-class PlayRequests extends Notifier<int> {
-  @override
-  int build() => 0;
-
-  /// Starts a library play request; the returned number is its identity.
-  int begin() => ++state;
-
-  /// Whether [request] is still the newest one.
-  bool isNewest(int request) => request == state;
-}
-
-final playRequestsProvider = NotifierProvider<PlayRequests, int>(
-  PlayRequests.new,
-);
-
-/// The one place that turns ids into a `playTracks` call: [shuffle] starts at
-/// a random id, otherwise at [startIndex]. Empty [ids] play nothing.
-Future<void> playIds(
-  PlaybackCommands commands,
-  List<TrackId> ids,
-  PlayContext context, {
-  bool shuffle = false,
-  int startIndex = 0,
-}) async {
-  if (ids.isEmpty) return;
-  await commands.playTracks(
-    ids,
-    startIndex: shuffle ? Random().nextInt(ids.length) : startIndex,
-    shuffle: shuffle,
-    context: context,
-  );
-}
 
 /// Reads the tracks of [scope] in [sort] (default: the default order of
 /// [list]) at the moment
