@@ -6,6 +6,7 @@ import 'package:kanaru/src/lyrics/data/online/online_lyrics_commands.dart';
 import 'package:kanaru/src/lyrics/data/online/pin_store.dart';
 import 'package:kanaru/src/lyrics/data/online/reject_store.dart';
 import 'package:kanaru/src/lyrics/data/online/store_result.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_text.dart';

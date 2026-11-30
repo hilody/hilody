@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../ai/domain/variables/template_analysis.dart';
 import '../../state/ai_prompt_preview.dart';
-import 'ai_catalog_labels.dart';
+import '../../../../ai/ui/ai_builtin_texts.dart';
 import 'prompt_editor_text.dart';
 
 /// "Xem trước": the prompt with each variable replaced by its sample value

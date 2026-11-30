@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/ai/domain/settings/builtin_templates.dart';
 import 'package:kanaru/src/ai/domain/variables/variable_catalog.dart';
-import 'package:kanaru/src/screens/settings/ui/ai/ai_catalog_labels.dart';
+import 'package:kanaru/src/ai/ui/ai_builtin_texts.dart';
 
 void main() {
   final known = {for (final v in variableCatalog) v.name};

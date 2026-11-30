@@ -1,9 +1,6 @@
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart';
-
 import '../lrc_parser.dart';
 import '../lyrics.dart';
+import '../lyrics_content_hash.dart';
 import 'lyrics_candidate.dart';
 
 /// The lines of one stored or fetched online lyrics text.
@@ -23,17 +20,6 @@ OnlineText? parseOnlineText({String? synced, String? plain}) {
     if (lyrics != null) return OnlineText(lyrics.lines, synced: lyrics.synced);
   }
   return null;
-}
-
-/// Identifies the words of a text: hex sha256 of the non-blank line texts
-/// joined with `\n`. Timestamps are ignored, so a re-timed copy of a rejected
-/// text is recognised.
-String lyricsContentHash(List<LyricLine> lines) {
-  final texts = [
-    for (final line in lines)
-      if (line.text.trim().isNotEmpty) line.text,
-  ];
-  return sha256.convert(utf8.encode(texts.join('\n'))).toString();
 }
 
 /// The content hash of [candidate]'s text; null for an instrumental result

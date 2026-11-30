@@ -45,7 +45,7 @@ class SavedQueueRepository implements SavedQueueStore {
 
   @override
   Future<int> removeMissingFromSavedQueue(String uid) =>
-      removeMissingEntries(_db, uid);
+      removeMissingSavedQueueEntries(_db, uid);
 }
 
 bool _sameRows(List<SavedQueueRow> a, List<SavedQueueRow> b) {

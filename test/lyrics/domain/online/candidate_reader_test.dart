@@ -5,7 +5,7 @@ import 'package:kanaru/src/lyrics/domain/online/candidate_reader.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
 
 SearchRead _search(Object? data) =>
-    readSearchOutput(jsonEncode(data), providerId: 'p1');
+    readLyricsSearchOutput(jsonEncode(data), providerId: 'p1');
 
 Matcher get _badOutput => throwsA(isA<PluginOutputException>());
 
@@ -49,7 +49,7 @@ void main() {
     });
 
     test('a whole-number double duration is accepted', () {
-      final out = readSearchOutput(
+      final out = readLyricsSearchOutput(
         '[{"id":"1","title":"a","artist":"b","durationMs":1500.0}]',
         providerId: 'p1',
       );
@@ -139,7 +139,7 @@ void main() {
         'x',
       ]);
       expect(
-        () => readSearchOutput(json, providerId: 'p1'),
+        () => readLyricsSearchOutput(json, providerId: 'p1'),
         throwsA(
           isA<PluginOutputException>().having((e) => e.dropped, 'dropped', [
             'result #1: "artist" must be a non-empty string',
@@ -211,7 +211,7 @@ void main() {
 
     for (final bad in ['null', '{}', '"x"', '3', 'not json', '']) {
       test('output $bad is a bad shape', () {
-        expect(() => readSearchOutput(bad, providerId: 'p1'), _badOutput);
+        expect(() => readLyricsSearchOutput(bad, providerId: 'p1'), _badOutput);
       });
     }
   });

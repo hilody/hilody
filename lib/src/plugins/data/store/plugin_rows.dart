@@ -245,7 +245,7 @@ class PluginRows {
     if (!isSha256Shape(draft.packageSha256)) {
       throw ArgumentError.value(draft.packageSha256, 'packageSha256', 'bad');
     }
-    if (utf8Length(draft.manifestJson) > maxManifestBytes) {
+    if (utf8.encode(draft.manifestJson).length > maxManifestBytes) {
       throw ArgumentError.value(
         draft.manifestJson.length,
         'manifestJson',

@@ -5,19 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/domain/library_tabs.dart';
+import '../../../library/ui/browse/library_labels.dart';
 import '../../../library/state/library_tabs_providers.dart';
 import 'setup_mode.dart';
 
 final _log = Logger('screens.first_run');
-
-String _tabName(AppLocalizations l10n, LibraryTab tab) => switch (tab) {
-  LibraryTab.songs => l10n.libraryTabSongs,
-  LibraryTab.albums => l10n.libraryTabAlbums,
-  LibraryTab.artists => l10n.libraryTabArtists,
-  LibraryTab.genres => l10n.libraryTabGenres,
-  LibraryTab.languages => l10n.libraryTabLanguages,
-  LibraryTab.folders => l10n.libraryTabFolders,
-};
 
 /// The six library tabs: switch each on or off, drag to reorder. The last
 /// enabled tab cannot be switched off. In [SetupMode.settings] the caption
@@ -50,9 +42,9 @@ class LibraryTabsSection extends ConsumerWidget {
             for (final tab in config.order)
               ReorderableToggleItem(
                 value: tab,
-                title: Text(_tabName(l10n, tab)),
+                title: Text(libraryTabLabel(l10n, tab)),
                 enabled: config.enabled.contains(tab),
-                switchLabel: l10n.scanSetupTabShow(_tabName(l10n, tab)),
+                switchLabel: l10n.scanSetupTabShow(libraryTabLabel(l10n, tab)),
               ),
           ],
           onReorder: (from, to) => notifier.reorder(from, to),

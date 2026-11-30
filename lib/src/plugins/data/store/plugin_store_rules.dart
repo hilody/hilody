@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 export '../../domain/package/install_id.dart' show isInstallIdShape;
 
 /// Largest catalog text a repository row keeps (UTF-8 bytes).
@@ -18,6 +16,3 @@ bool isPackageDirShape(String value) => _packageDir.hasMatch(value);
 
 /// Whether [value] is a lower-case hex SHA-256.
 bool isSha256Shape(String value) => _sha256.hasMatch(value);
-
-/// UTF-8 size of [text] in bytes.
-int utf8Length(String text) => utf8.encode(text).length;

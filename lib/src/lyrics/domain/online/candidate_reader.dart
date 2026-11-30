@@ -16,7 +16,7 @@ final _spaces = RegExp(r'\s+');
 ///
 /// Throws [PluginOutputException] for a non-array, and for a non-empty array
 /// without a single valid item (a broken plugin, not "no lyrics").
-SearchRead readSearchOutput(String json, {required String providerId}) {
+SearchRead readLyricsSearchOutput(String json, {required String providerId}) {
   final data = decodePluginOutput(json);
   if (data is! List) {
     throw const PluginOutputException('search output must be an array');

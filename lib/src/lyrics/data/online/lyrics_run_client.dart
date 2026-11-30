@@ -68,8 +68,8 @@ class LyricsRunClient {
     input,
     cancel,
     (json) => json.length > lyricsIsolateThreshold
-        ? _run(() => readSearchOutput(json, providerId: installId))
-        : Future.value(readSearchOutput(json, providerId: installId)),
+        ? _run(() => readLyricsSearchOutput(json, providerId: installId))
+        : Future.value(readLyricsSearchOutput(json, providerId: installId)),
     (read) => read.candidates.isEmpty,
   );
 

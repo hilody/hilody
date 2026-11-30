@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../ai/domain/settings/prompt_template.dart';
 import '../../../../ai/domain/variables/variable_catalog.dart';
-import 'ai_catalog_labels.dart';
+import '../../../../ai/ui/ai_builtin_texts.dart';
 import 'prompt_editor_text.dart';
 
 /// A text controller that never holds more than [maxChars] code points: an

@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/lyrics/data/translation/translate_runner.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics.dart';
-import 'package:kanaru/src/lyrics/domain/translation/lyrics_content_hash.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
 import 'package:kanaru/src/lyrics/data/translation/translation_cache_store.dart';
 import 'package:kanaru/src/lyrics/data/translation/translation_job_types.dart';
 import 'package:kanaru/src/lyrics/data/translation/translation_jobs.dart';

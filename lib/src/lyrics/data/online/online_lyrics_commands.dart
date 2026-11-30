@@ -3,6 +3,7 @@ import 'package:drift/drift.dart' show Variable;
 import '../../../database/app_database.dart';
 import '../../../database/tables.dart';
 import '../../../media/domain/track_id.dart';
+import '../../domain/lyrics_content_hash.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import '../../domain/online/online_lyrics_ref.dart';
 import '../../domain/online/online_text.dart';

@@ -2,7 +2,7 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../ai/domain/settings/tool_groups.dart';
 import '../../../../ai/domain/variables/template_analysis.dart';
 import '../../../../ai/domain/variables/variable_catalog.dart';
-import 'ai_catalog_labels.dart';
+import '../../../../ai/ui/ai_builtin_texts.dart';
 
 /// The sample value a variable shows in the preview (the song Blinding Lights, never
 /// the playing song). Long data is a short tag, not pasted.
