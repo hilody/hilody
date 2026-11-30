@@ -15,8 +15,8 @@ import '../state/playback_providers.dart';
 import '../state/playback_scrub_provider.dart';
 import '../state/seek_bar_style_provider.dart';
 import '../state/waveform_providers.dart';
-import 'playback_time_label.dart';
 import 'seek_bar_look.dart';
+import '../../foundation/format/duration_clock.dart';
 
 /// Waveform seek bar bound to the player: position in, `seek` out. Watching
 /// the waveform here is what keeps the decoder busy: it runs only while one of

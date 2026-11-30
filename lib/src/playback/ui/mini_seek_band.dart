@@ -6,7 +6,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../state/playback_position_provider.dart';
 import '../state/playback_providers.dart';
 import 'mini_seek_bubble.dart';
-import 'playback_time_label.dart';
+import '../../foundation/format/duration_clock.dart';
 
 /// Seek strip along the bottom edge of the mini player card, inside it.
 ///

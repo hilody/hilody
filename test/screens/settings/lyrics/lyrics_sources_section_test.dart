@@ -188,7 +188,10 @@ void main() {
       scaffold: true,
       quietPlugins: false,
       store: _FailingStore(),
-      overrides: [...fixture.overrides, ..._sources([_src(1, name: 'Zing')])],
+      overrides: [
+        ...fixture.overrides,
+        ..._sources([_src(1, name: 'Zing')]),
+      ],
     );
     await tester.tap(_switchOf('Zing'));
     await tester.pumpAndSettle();
@@ -247,13 +250,13 @@ void main() {
         find.text('Needs setup · open the plugin page to fill it in'),
         findsOneWidget,
       );
-      expect(find.text('Paused until 9:05 PM'), findsOneWidget);
+      expect(find.text('Paused until 21:05'), findsOneWidget);
       expect(
         find.text('Broken package · open the plugin page'),
         findsOneWidget,
       );
       final scheme = Theme.of(tester.element(find.text('Keyed'))).colorScheme;
-      final line = tester.widget<Text>(find.text('Paused until 9:05 PM'));
+      final line = tester.widget<Text>(find.text('Paused until 21:05'));
       expect(line.style?.color, scheme.error);
     });
 
@@ -412,11 +415,9 @@ void main() {
     testWidgets('a later ?focus=sources on the same page scrolls again', (
       tester,
     ) async {
-      final h = await _open(
-        tester,
-        [for (var i = 1; i <= 8; i++) _src(i)],
-        size: small,
-      );
+      final h = await _open(tester, [
+        for (var i = 1; i <= 8; i++) _src(i),
+      ], size: small);
       expect(offset(tester), 0);
       h.router.go('/settings/lyrics?focus=sources');
       await settle(tester);

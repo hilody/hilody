@@ -18,12 +18,6 @@ void main() {
     expect(rateLengthText(l10n, const Duration(minutes: 5)), '5 phút');
   });
 
-  test('countdown reads m:ss', () {
-    expect(countdownText(const Duration(seconds: 48)), '0:48');
-    expect(countdownText(const Duration(seconds: 65)), '1:05');
-    expect(countdownText(const Duration(seconds: -3)), '0:00');
-  });
-
   test('kinds map to the styles of the failure table', () {
     expect(
       failureStyleOf(OnlineFailureKind.network),

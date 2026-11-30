@@ -10,6 +10,7 @@ import 'online_clock.dart';
 import 'online_icons.dart';
 import 'online_plugin_links.dart';
 import 'rate_length.dart';
+import '../../../foundation/format/duration_clock.dart';
 
 /// A failure of a source as a strip: needs-config (⧉ opens the plugin's
 /// settings), 429 (countdown to [retryAt], or an enabled retry when the end
@@ -138,7 +139,8 @@ class OnlineFailureBand extends ConsumerWidget {
             )
           : null,
       retryAt: timed && actionLabel != null ? retryAt : null,
-      retryLabelOf: (left) => l10n.onlineRetryIn(countdownText(left)),
+      retryLabelOf: (left) =>
+          l10n.onlineRetryIn(formatClock(left, roundUp: true)),
       readyAnnouncement: l10n.onlineRetryReady,
       retryNow: ref.read(onlineClockProvider),
     );

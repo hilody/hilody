@@ -1,5 +1,5 @@
 import '../../../../../l10n/gen/app_localizations.dart';
-import '../../../../playback/ui/playback_time_label.dart' show formatClock;
+import '../../../../foundation/format/duration_clock.dart';
 import '../../../domain/history/history_days.dart';
 import '../../../domain/history/history_models.dart';
 import '../history_labels.dart';
@@ -27,7 +27,7 @@ String trackPlayLabel(AppLocalizations l10n, HistoryPlay play) {
   final listened = trackPlayListened(play.listenedMs);
   return [
     historyDate(play.playedAt),
-    historyClock(l10n, play.playedAt),
+    historyClock(play.playedAt),
     if (listened != null) l10n.historyTrackListened(listened),
   ].join(', ');
 }
@@ -58,6 +58,6 @@ String _lastPlayWhen(AppLocalizations l10n, int epochMs, DateTime today) {
   final day = localDay(DateTime.fromMillisecondsSinceEpoch(epochMs));
   return l10n.historyTrackWhen(
     historyDayLabel(l10n, day, today).toLowerCase(),
-    historyClock(l10n, epochMs),
+    historyClock(epochMs),
   );
 }

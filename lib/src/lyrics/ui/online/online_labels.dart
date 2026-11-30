@@ -1,16 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../foundation/format/duration_clock.dart';
+import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/online/lookup_outcome.dart';
 import '../../domain/online/online_lyrics_ref.dart';
 import 'online_row_info.dart';
-
-/// "21:05": a time of day in the user's clock style (12 or 24 hours).
-String formatClock(BuildContext context, DateTime time) =>
-    MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(time),
-      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
-    );
 
 /// "Đồng bộ" / "Thường".
 String onlineKindLabel(AppLocalizations l10n, {required bool synced}) =>
@@ -41,17 +36,10 @@ String onlineRowSubtitle(
     info.instrumental
         ? l10n.lyricsOnlineInstrumental
         : onlineKindLabel(l10n, synced: info.synced),
-    if (info.duration != null) _minutes(info.duration!),
+    if (info.duration != null) formatClock(info.duration!),
     if (info.how == OnlineHow.auto) l10n.lyricsOnlineAuto,
   ];
   return parts.join(' · ');
-}
-
-String _minutes(Duration d) {
-  final seconds = d.inSeconds;
-  final m = seconds ~/ 60;
-  final s = (seconds % 60).toString().padLeft(2, '0');
-  return '$m:$s';
 }
 
 /// The failure reason of the lyrics area: "Lỗi mạng khi tìm ở 2 nguồn đang
@@ -86,5 +74,5 @@ String failedAreaMessage(
   final why = failReasonLong(l10n, reason, asked);
   return retryAt == null
       ? l10n.lyricsFailedMessage(why)
-      : l10n.lyricsFailedMessageRetry(why, formatClock(context, retryAt));
+      : l10n.lyricsFailedMessageRetry(why, timeOfDayText(retryAt));
 }

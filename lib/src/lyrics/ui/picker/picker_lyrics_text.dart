@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import '../../domain/online/online_text.dart';
-import 'picker_format.dart';
+import '../../../foundation/format/duration_clock.dart';
 
 /// The whole text of a result's lyrics: a column of `m:ss` timestamps before
 /// the lines when they are synced, "♪" for an instrumental gap, a short space
@@ -89,7 +89,7 @@ class _PickerLyricsTextState extends State<PickerLyricsText> {
           children: [
             SizedBox(
               width: stampWidth,
-              child: Text(formatTrackLength(l.time), style: stamp),
+              child: Text(formatClock(l.time), style: stamp),
             ),
             Expanded(child: words),
           ],

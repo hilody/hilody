@@ -1,6 +1,7 @@
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../foundation/format/time_of_day_text.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/lyrics_status.dart';
 import 'lyrics_searching_view.dart';
@@ -113,7 +114,7 @@ class LyricsStateView extends StatelessWidget {
       LyricsLookupPaused(:final until) => KEmpty(
         icon: KIcons.comingSoon,
         title: l10n.lyricsPausedTitle,
-        message: l10n.lyricsPausedMessage(formatClock(context, until)),
+        message: l10n.lyricsPausedMessage(timeOfDayText(until)),
         action: _button(
           onFindOnline,
           l10n.lyricsFindOnline,

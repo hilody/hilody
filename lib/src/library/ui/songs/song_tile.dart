@@ -11,7 +11,7 @@ import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../media/domain/track_lines.dart';
 import '../../../playback/state/playback_providers.dart';
-import '../../../playback/ui/playback_time_label.dart' show formatClock;
+import '../../../foundation/format/duration_clock.dart';
 import '../../domain/playlists/playlist_ids.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/favorites_providers.dart';

@@ -145,13 +145,13 @@ void main() {
         ),
       ];
       await _pump(tester, store: _store(plays: plays));
-      expect(find.textContaining('Lần cuối: 07/10 8:30'), findsOneWidget);
+      expect(find.textContaining('Lần cuối: 07/10 08:30'), findsOneWidget);
       expect(find.textContaining('Lần đầu: 07/10/2026'), findsOneWidget);
       expect(find.textContaining('Đã nghe tổng'), findsNothing);
     });
 
     for (final (name, at, line) in [
-      ('yesterday', DateTime(2026, 11, 19, 8, 5), 'Lần cuối: hôm qua 8:05'),
+      ('yesterday', DateTime(2026, 11, 19, 8, 5), 'Lần cuối: hôm qua 08:05'),
       ('a weekday', DateTime(2026, 11, 14, 21, 42), 'Lần cuối: thứ bảy 21:42'),
       ('a date', DateTime(2026, 10, 7, 21, 42), 'Lần cuối: 07/10 21:42'),
     ]) {
@@ -242,7 +242,7 @@ void main() {
       expect(_in(0, '3:12'), findsOneWidget);
       expect(_in(1, '18:48'), findsOneWidget);
       // The play with no length has an empty last cell, not a made-up one.
-      expect(_in(2, '8:30'), findsOneWidget);
+      expect(_in(2, '08:30'), findsOneWidget);
       expect(
         find.descendant(of: _row(2), matching: find.textContaining(':')),
         findsOneWidget,
@@ -439,7 +439,7 @@ void main() {
         '20/11/2026, 21:42, đã nghe 3:12',
         '14/11/2026, 21:42, đã nghe 18:48',
         // No length: nothing is said about one.
-        '07/10/2026, 8:30',
+        '07/10/2026, 08:30',
       ]) {
         expect(find.semantics.byLabel(label), findsOneWidget, reason: label);
       }

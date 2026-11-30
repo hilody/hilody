@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../foundation/format/time_of_day_text.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/lyrics_status.dart';
 import '../state/lyrics_settings.dart';
@@ -29,14 +30,14 @@ class LyricsStatusLine extends StatelessWidget {
             ? l10n.lyricsStatusFailed(failReasonShort(l10n, reason))
             : l10n.lyricsStatusFailedRetry(
                 failReasonShort(l10n, reason),
-                formatClock(context, retryAt),
+                timeOfDayText(retryAt),
               ),
         // KIcons names the error circle `offline` and the clock
         // `comingSoon`; the glyphs are what these two states need.
         KIcons.offline,
       ),
       LyricsLookupPaused(:final until) => (
-        l10n.lyricsStatusPaused(formatClock(context, until)),
+        l10n.lyricsStatusPaused(timeOfDayText(until)),
         KIcons.comingSoon,
       ),
       LyricsNotFound(:final asked) => (

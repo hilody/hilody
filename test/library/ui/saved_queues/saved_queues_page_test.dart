@@ -66,7 +66,7 @@ void main() {
           _q('a', _at(20, 9, 5), songs: 9, missing: {8, 9}, kind: null),
         ]),
       );
-      expect(find.text('Hôm qua · 9:05'), findsOneWidget);
+      expect(find.text('Hôm qua · 09:05'), findsOneWidget);
       expect(find.text('9 bài · 9 phút · 2 bài không còn'), findsOneWidget);
       expect(find.textContaining('Từ '), findsNothing);
     });

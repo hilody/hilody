@@ -89,6 +89,13 @@ void main() {
 
     test('audio rows', () {
       expect(rows[InfoRowId.duration]!.value, '5:10');
+      // Length rounds down: 239.6 s reads 3:59, not 4:00.
+      expect(
+        _rows(
+          _groups(fullDetails(durationMs: 239600)),
+        )[InfoRowId.duration]!.value,
+        '3:59',
+      );
       expect(rows[InfoRowId.format]!.value, 'FLAC');
       expect(rows[InfoRowId.bitrate]!.value, '2304 kbps (average)');
       expect(rows[InfoRowId.sampleRate]!.value, '96 kHz');
@@ -321,12 +328,6 @@ void main() {
       expect(formatKhz(48000, 'en'), '48');
       expect(formatKhz(44100, 'en'), '44.1');
       expect(formatKhz(44100, 'vi'), '44,1');
-    });
-
-    test('durations', () {
-      expect(formatInfoDuration(310000), '5:10');
-      expect(formatInfoDuration(3723000), '1:02:03');
-      expect(formatInfoDuration(0), '0:00');
     });
 
     test('channels', () {

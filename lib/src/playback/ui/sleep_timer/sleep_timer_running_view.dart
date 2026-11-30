@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../state/sleep_estimates.dart';
 import '../../state/sleep_timer_provider.dart';
-import '../playback_time_label.dart';
 import 'sleep_timer_announce.dart';
 import 'sleep_timer_focus.dart';
 import 'sleep_timer_parts.dart';
 import 'sleep_timer_running_controls.dart';
 import 'sleep_timer_step_buttons.dart';
 import 'sleep_timer_texts.dart';
+import '../../../foundation/format/duration_clock.dart';
 
 /// Third screen: the clock of the running timer, the buttons that adjust it
 /// and "Tắt hẹn giờ" / "Đổi…". Nothing here talks every second: the clock is
@@ -110,7 +110,7 @@ class _RunningClock extends ConsumerWidget {
         final endsAt = s.endsAt;
         return KClockProgress(
           label: held ? l10n.sleepTimerLabelHeld : l10n.sleepTimerLabelSleepIn,
-          bigText: formatClock(s.remaining),
+          bigText: formatClock(s.remaining, roundUp: true),
           statusLabel: status,
           fraction: set <= 0 ? 0 : s.remaining.inMicroseconds / set,
           held: held,

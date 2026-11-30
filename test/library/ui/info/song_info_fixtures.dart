@@ -28,6 +28,7 @@ SongDetails fullDetails({
   int skipCount = 2,
   String? path = '/home/u/Music/Blue/01 - Song.flac',
   bool languageDetected = true,
+  int durationMs = 310000,
 }) => SongDetails(
   id: TrackId(id),
   title: title,
@@ -56,7 +57,7 @@ SongDetails fullDetails({
   languageDetected: languageDetected,
   comment: 'Nhạc phim Người bất tử',
   description: 'Bài hát chủ đề phim',
-  durationMs: 310000,
+  durationMs: durationMs,
   codec: codec,
   format: format,
   bitrate: 2304,

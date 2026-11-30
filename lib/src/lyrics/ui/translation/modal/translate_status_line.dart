@@ -2,13 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../foundation/format/time_of_day_text.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../domain/translation/translation_status.dart';
 import '../../../state/translation/translation_commands.dart';
 import '../../../state/translation/translation_providers.dart';
 import '../../../state/translation/translation_services_provider.dart';
 import '../../lyrics_spinner.dart';
-import '../../online/online_labels.dart' show formatClock;
 import '../translation_language_name.dart';
 import 'translate_failure_labels.dart';
 import 'translate_frame.dart';
@@ -122,7 +122,7 @@ class TranslateStatusLine extends ConsumerWidget {
                 failure,
                 service: service.name,
                 language: language,
-                clock: (time) => formatClock(context, time),
+                clock: (time) => timeOfDayText(time),
               );
         return TranslateFailureStrip(text: text, onAction: act);
       case StatusIdle() || StatusReady() || StatusOther():

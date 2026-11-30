@@ -5,17 +5,6 @@ import 'package:kanaru/src/lyrics/ui/picker/picker_format.dart';
 import 'picker_harness.dart';
 
 void main() {
-  group('formatTrackLength', () {
-    test('minutes and padded seconds', () {
-      expect(
-        formatTrackLength(const Duration(minutes: 4, seconds: 12)),
-        '4:12',
-      );
-      expect(formatTrackLength(const Duration(seconds: 5)), '0:05');
-      expect(formatTrackLength(const Duration(minutes: 75)), '75:00');
-    });
-  });
-
   group('resultDelta', () {
     const song = Duration(minutes: 4, seconds: 12);
     ResultDelta? delta(int seconds) =>

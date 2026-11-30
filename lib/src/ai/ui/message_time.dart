@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../foundation/format/time_of_day_text.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../state/chat_view/time_format.dart';
 
@@ -84,7 +85,7 @@ class _MessageTimeState extends State<MessageTime> {
             widthFactor: 1,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: KSpace.x1 / 2),
-              child: Text(open ? full : chatClock(widget.at), style: style),
+              child: Text(open ? full : timeOfDayText(widget.at), style: style),
             ),
           ),
         ),

@@ -3,6 +3,7 @@ import '../../domain/info/song_details.dart';
 import 'song_info_formats.dart';
 import 'song_info_row_helpers.dart';
 import 'song_info_spec.dart';
+import '../../../foundation/format/duration_clock.dart';
 
 /// Rows of the Audio, File and Yours groups.
 List<InfoRowSpec> audioRows(AppLocalizations l10n, SongDetails d) {
@@ -16,7 +17,7 @@ List<InfoRowSpec> audioRows(AppLocalizations l10n, SongDetails d) {
     textRow(
       InfoRowId.duration,
       l10n.libraryInfoDuration,
-      duration == null ? null : formatInfoDuration(duration),
+      duration == null ? null : formatClock(Duration(milliseconds: duration)),
     ),
     textRow(InfoRowId.format, l10n.libraryInfoFormat, d.format),
     if (codecDiffersFromFormat(d.codec, d.format))

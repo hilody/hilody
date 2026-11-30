@@ -178,10 +178,6 @@ void main() {
       expect(pauseLengthText(en, const Duration(seconds: 60)), '1 minute');
       expect(pauseLengthText(en, const Duration(seconds: 90)), '2 minutes');
       expect(pauseLengthText(en, const Duration(seconds: 1)), '1 second');
-      expect(countdownText(const Duration(seconds: 48)), '0:48');
-      expect(countdownText(const Duration(seconds: 65)), '1:05');
-      expect(countdownText(const Duration(milliseconds: 100)), '0:01');
-      expect(countdownText(Duration.zero), '0:00');
     });
 
     test('only online notices with something to do carry an action', () {

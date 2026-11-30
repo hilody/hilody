@@ -1276,7 +1276,7 @@ mini player band, `KSeekState.dragging` / `focused` / `keyboardFocus`; a cancell
     (padding 2 / 8, line 20) with radius 8 (`KRadius.xs`), `inverseSurface` with `bubbleLabel(time)` in 12 w700 tabular `onInverseSurface`
     (no letter spacing), or `errorContainer` with `cancelLabel` while
     cancelling. Excluded from semantics (the slider speaks the value).
-  - `PlaybackWaveformSeekBar` passes `formatClock` and `playbackSeekCancel` ("Thả để huỷ" / "Release to cancel").
+  - `PlaybackWaveformSeekBar` passes `formatClock` (`foundation/format/duration_clock.dart`, floors; countdowns such as the sleep timer remaining time pass `roundUp: true`) and `playbackSeekCancel` ("Thả để huỷ" / "Release to cancel").
   - Scrub time: `KSeekGestureArea(onScrub:)` (passed through by `KWaveformSeekBar`; the logic is `SeekScrubReporter`,
     `seek_scrub_reporter.dart`) reports the time under the pointer while holding or dragging and not cancelling, null when that ends
     (cancel, release, pointer cancel, track change, unmount; the last two after the frame), only on change. `PlaybackWaveformSeekBar`

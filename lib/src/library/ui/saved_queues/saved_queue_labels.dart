@@ -21,7 +21,7 @@ String savedQueueName(AppLocalizations l10n, int savedAt, DateTime today) {
     ).format(day),
     _ => historyDayLabel(l10n, day, today),
   };
-  return l10n.savedQueueName(label, historyClock(l10n, savedAt));
+  return l10n.savedQueueName(label, historyClock(savedAt));
 }
 
 /// The name an exported file starts from: it never says "Today", the file

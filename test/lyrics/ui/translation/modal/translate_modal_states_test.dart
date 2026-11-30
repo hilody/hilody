@@ -330,7 +330,7 @@ void main() {
           'paused',
           TranslationFailure.rateLimited(DateTime(2026, 11, 24, 21, 5)),
           'Google Translate is paused',
-          'The server reports too many requests (429) · Kanaru translates again after 9:05 PM',
+          'The server reports too many requests (429) · Kanaru translates again after 21:05',
           <String>[],
         ),
         (

@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
-import '../../../../playback/ui/playback_time_label.dart';
 import 'seek_bar_preview_clock.dart';
 import 'seek_bar_previews.dart';
+import '../../../../foundation/format/duration_clock.dart';
 
 /// A seek bar of [style] at the stored options of its group, moved by
 /// [clock], with the elapsed and total time under it. Touch, drag, drag up to
