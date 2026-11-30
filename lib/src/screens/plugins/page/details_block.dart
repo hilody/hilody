@@ -99,7 +99,6 @@ class DetailsBlock extends ConsumerWidget {
       const Divider(height: 1),
       SoonRow(icon: KIcons.stats, title: Text(l10n.pluginsPkgFacts)),
       SoonRow(icon: KIcons.ai, title: Text(l10n.pluginsPkgAskAi)),
-      SoonRow(icon: KIcons.openInNew, title: Text(l10n.pluginsPageSourceCode)),
     ];
   }
 

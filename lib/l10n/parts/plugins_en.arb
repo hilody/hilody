@@ -931,7 +931,6 @@
       }
     }
   },
-  "pluginsPageSourceCode": "Source code",
   "pluginsPageUseLyrics": "Find lyrics automatically",
   "pluginsPageUseTranslate": "Default translation service",
   "pluginsPageUseTranslateAt": "Change in Settings › Lyrics › Translation",

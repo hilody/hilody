@@ -213,8 +213,13 @@ class _PluginPageState extends ConsumerState<PluginPage>
             PluginPausedBand(installId: widget.installId, until: pausedUntil),
         ],
       ),
+      // Chi tiết and the settings share one child so the lazy list builds the
+      // slot with Chi tiết (the error band's [Mở cấu hình] needs its state);
+      // the spacing is the scaffold's block gap, so every section is apart
+      // by the same amount.
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: SettingsScaffold.blockGap,
         children: [
           DetailsBlock(data: data),
           if (hasConfig)

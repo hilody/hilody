@@ -5,6 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../states/online_icons.dart';
 
+/// Size of the ↖ and × icons: 2/3 of the old 24 dp, the same in every history
+/// and suggestion row (user 30/11).
+const _actionIconSize = KIconSize.xs;
+
 /// One query of the input page: a recent search or a suggestion.
 ///
 /// `[icon] query [↖] [×]`. Tap runs the search ([onTap]); ↖ ([onFill]) copies
@@ -70,6 +74,7 @@ class QueryRow extends StatelessWidget {
               tooltip: l10n.onlineRecentFillTooltip,
               semanticLabel: l10n.onlineRecentFillLabel(query),
               onPressed: onFill,
+              size: _actionIconSize,
               color: scheme.onSurfaceVariant,
             ),
           if (onRemove != null)
@@ -78,6 +83,7 @@ class QueryRow extends StatelessWidget {
               tooltip: l10n.onlineRecentRemoveTooltip,
               semanticLabel: l10n.onlineRecentRemoveLabel(query),
               onPressed: onRemove,
+              size: _actionIconSize,
               color: scheme.onSurfaceVariant,
             ),
           const SizedBox(width: KSpace.x1),

@@ -6929,9 +6929,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get pluginsPageSourceCode => 'Mã nguồn';
-
-  @override
   String get pluginsPageUseLyrics => 'Tự tìm lời';
 
   @override

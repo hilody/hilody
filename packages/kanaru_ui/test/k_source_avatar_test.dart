@@ -13,12 +13,15 @@ final Uint8List _png = base64Decode(
   'gh6qSAAAAABJRU5ErkJggg==',
 );
 
-ColoredBox _face(WidgetTester tester) => tester.widget<ColoredBox>(
-  find.descendant(
-    of: find.byType(KSourceAvatar),
-    matching: find.byType(ColoredBox),
-  ),
+Finder get _backdrop => find.descendant(
+  of: find.byType(KSourceAvatar),
+  matching: find.byType(ColoredBox),
 );
+
+ColoredBox _face(WidgetTester tester) => tester.widget<ColoredBox>(_backdrop);
+
+ColorScheme _scheme(WidgetTester tester) =>
+    Theme.of(tester.element(find.byType(KSourceAvatar))).colorScheme;
 
 void main() {
   testWidgets('without a picture it shows the first letter', (tester) async {
@@ -28,6 +31,7 @@ void main() {
     );
     expect(find.text('L'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
+    expect(_face(tester).color, _scheme(tester).secondaryContainer);
     expect(tester.getSize(find.byType(KSourceAvatar)), const Size(24, 24));
   });
 
@@ -40,6 +44,8 @@ void main() {
     );
     expect(find.byType(Image), findsOneWidget);
     expect(find.text('N'), findsNothing);
+    // No backdrop: a transparent picture keeps its transparency.
+    expect(_backdrop, findsNothing);
   });
 
   testWidgets('the picture is decoded at the size it is drawn', (tester) async {
@@ -62,14 +68,14 @@ void main() {
         KSourceAvatar(label: 'zing', size: 24, imageBytes: _png, removed: true),
       ),
     );
-    final scheme = Theme.of(tester.element(find.byType(KSourceAvatar)))
-        .colorScheme;
     expect(find.byType(Image), findsNothing);
     expect(find.text('Z'), findsOneWidget);
-    expect(_face(tester).color, scheme.outlineVariant);
+    expect(_face(tester).color, _scheme(tester).outlineVariant);
   });
 
-  testWidgets('a damaged picture falls back to the letter', (tester) async {
+  testWidgets('a damaged picture falls back to the letter on tonal', (
+    tester,
+  ) async {
     useWindow(tester, const Size(200, 200));
     await tester.pumpWidget(
       host(
@@ -81,7 +87,12 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
     expect(find.text('M'), findsOneWidget);
+    expect(_face(tester).color, _scheme(tester).secondaryContainer);
   });
 
   test('initialOf handles empty, spaces and non-ASCII names', () {

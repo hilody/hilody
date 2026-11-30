@@ -154,7 +154,6 @@ void main() {
     await _pump(tester, pageData());
     for (final title in [
       'Static facts',
-      'Source code',
       'Requests at once, spacing',
       'Plugin’s own storage',
       'Lyrics saved from this source',
@@ -163,6 +162,7 @@ void main() {
       expect(find.text(title), findsOneWidget, reason: title);
     }
     expect(find.text('Coming soon'), findsWidgets);
+    expect(find.text('Source code'), findsNothing);
     expect(find.text('Track and cover cache'), findsNothing);
   });
 

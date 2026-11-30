@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' show TextButton;
+import 'package:flutter/material.dart' show Size, TextButton;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/domain/search_history/search_history.dart';
 import 'package:kanaru/src/library/state/search_history/search_history_provider.dart';
@@ -27,6 +27,17 @@ void main() {
     await tester.tap(find.text('Hoàn tác'));
     await tester.pumpAndSettle();
     expect(h.history, _recent);
+  });
+
+  testWidgets('the ↖ and × icons are drawn at 16 x 16', (tester) async {
+    await pumpOnline(tester, history: _recent);
+    for (final icon in [onlineFillQueryIcon, KIcons.close]) {
+      final glyph = find.descendant(
+        of: iconButton(icon).first,
+        matching: find.byIcon(icon),
+      );
+      expect(tester.getSize(glyph), const Size(16, 16));
+    }
   });
 
   testWidgets('Xoá tất cả: cancel keeps, confirm empties', (tester) async {
