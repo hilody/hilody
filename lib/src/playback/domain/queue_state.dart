@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import '../../media/domain/track_id.dart';
 import 'repeat_mode.dart';
 
@@ -122,20 +124,13 @@ class QueueState {
   );
 
   @override
-  bool operator ==(Object other) {
-    if (other is! QueueState ||
-        other.current != current ||
-        other.shuffled != shuffled ||
-        other.repeat != repeat ||
-        other.playNextRun != playNextRun ||
-        other.items.length != items.length) {
-      return false;
-    }
-    for (var i = 0; i < items.length; i++) {
-      if (other.items[i] != items[i]) return false;
-    }
-    return true;
-  }
+  bool operator ==(Object other) =>
+      other is QueueState &&
+      other.current == current &&
+      other.shuffled == shuffled &&
+      other.repeat == repeat &&
+      other.playNextRun == playNextRun &&
+      const ListEquality<QueueItem>().equals(other.items, items);
 
   @override
   int get hashCode => Object.hash(

@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 
@@ -80,11 +81,8 @@ class TrackInfo {
   @override
   bool operator ==(Object other) {
     if (other is! TrackInfo) return false;
-    if (artists.length != other.artists.length) return false;
-    for (var i = 0; i < artists.length; i++) {
-      if (artists[i] != other.artists[i]) return false;
-    }
-    return id == other.id &&
+    return const ListEquality<String>().equals(artists, other.artists) &&
+        id == other.id &&
         title == other.title &&
         artist == other.artist &&
         album == other.album &&

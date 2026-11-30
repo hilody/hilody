@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 /// What the user did with the online sources: when each source was last in
 /// use and which ones are pinned. The source picked last is not here: it is
 /// the plugins setting `plugins.streamingSlot`, which also holds the Free
@@ -15,8 +17,8 @@ class OnlineSourcePrefs {
   @override
   bool operator ==(Object other) =>
       other is OnlineSourcePrefs &&
-      _sameMap(other.usedAtMs, usedAtMs) &&
-      _sameList(other.pins, pins);
+      const MapEquality<String, int>().equals(other.usedAtMs, usedAtMs) &&
+      const ListEquality<String>().equals(other.pins, pins);
 
   @override
   int get hashCode => Object.hash(
@@ -25,17 +27,6 @@ class OnlineSourcePrefs {
     ),
     Object.hashAll(pins),
   );
-
-  static bool _sameMap(Map<String, int> a, Map<String, int> b) =>
-      a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
-
-  static bool _sameList(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
 
   /// Install id to the epoch milliseconds when it stopped or started being
   /// the current source.

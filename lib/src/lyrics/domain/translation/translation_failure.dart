@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 /// Why a translation could not be produced. Value equality so state and
 /// tests can compare failures.
 sealed class TranslationFailure {
@@ -56,7 +58,8 @@ final class NeedsConfig extends TranslationFailure {
 
   @override
   bool operator ==(Object other) =>
-      other is NeedsConfig && _sameList(other.fieldTitles, fieldTitles);
+      other is NeedsConfig &&
+      const ListEquality<String>().equals(other.fieldTitles, fieldTitles);
 
   @override
   int get hashCode => Object.hashAll(fieldTitles);
@@ -156,12 +159,4 @@ final class UnsupportedLanguage extends TranslationFailure {
 
   @override
   int get hashCode => Object.hash(UnsupportedLanguage, target);
-}
-
-bool _sameList(List<String> a, List<String> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }

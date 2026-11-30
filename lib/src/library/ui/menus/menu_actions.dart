@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart' show BuildContext;
 
 import '../../../media/domain/play_context.dart';
@@ -81,7 +82,7 @@ class FavoriteAction extends MenuAction {
 
   @override
   bool operator ==(Object other) =>
-      other is FavoriteAction && other.on == on && _same(other.ids, ids);
+      other is FavoriteAction && other.on == on && listEquals(other.ids, ids);
 
   @override
   int get hashCode => Object.hash(on, Object.hashAll(ids));
@@ -150,7 +151,7 @@ class PlayAction extends MenuAction {
       other is PlayAction &&
       other.shuffle == shuffle &&
       other.context == context &&
-      _same(other.ids, ids);
+      listEquals(other.ids, ids);
 
   @override
   int get hashCode => Object.hash(shuffle, context, Object.hashAll(ids));
@@ -193,12 +194,4 @@ class RunOverAction extends MenuAction {
 
   @override
   int get hashCode => run.hashCode;
-}
-
-bool _same<T>(List<T> a, List<T> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }

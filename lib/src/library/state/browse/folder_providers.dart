@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/state/database_providers.dart';
@@ -55,7 +56,7 @@ class _Roots {
     if (other is! _Roots) return false;
     final a = value, b = other.value;
     if (a.hasValue && b.hasValue) {
-      return sameElements(a.requireValue, b.requireValue);
+      return listEquals(a.requireValue, b.requireValue);
     }
     if (a.hasError && b.hasError) return identical(a.error, b.error);
     return !a.hasValue && !a.hasError && !b.hasValue && !b.hasError;

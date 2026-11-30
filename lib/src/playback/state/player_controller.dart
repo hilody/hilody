@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:logging/logging.dart';
 
 import '../../media/domain/play_context.dart';
@@ -400,17 +401,9 @@ class PlayerController implements PlaybackCommands {
   void _persistRun() {
     if (restoring) return;
     final ids = _queue.playNextRunIds.toList();
-    if (_sameIds(ids, _savedRun)) return;
+    if (listEquals(ids, _savedRun)) return;
     _savedRun = ids;
     _write(playNextRunSetting.key, playNextRunSetting.encode(ids));
-  }
-
-  static bool _sameIds(List<int> a, List<int> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
   }
 
   void _write(String key, Object? value) {

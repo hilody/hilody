@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import 'browse_items.dart';
 
 /// Artists and albums inside a genre or language, for the shelves of its
@@ -14,8 +16,8 @@ class GroupShelves {
   @override
   bool operator ==(Object other) =>
       other is GroupShelves &&
-      _same(other.artists, artists) &&
-      _same(other.albums, albums);
+      const ListEquality<ArtistSummary>().equals(other.artists, artists) &&
+      const ListEquality<AlbumSummary>().equals(other.albums, albums);
 
   @override
   int get hashCode =>
@@ -38,12 +40,4 @@ class GroupTotals {
 
   @override
   int get hashCode => Object.hash(tracks, durationMs);
-}
-
-bool _same<T>(List<T> a, List<T> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }

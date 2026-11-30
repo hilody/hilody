@@ -47,6 +47,7 @@ dependencies:
 
   # Utilities & Networking
   archive: ^4.5.2
+  collection: ^1.19.1
   crypto: ^3.0.7
   ffi: ^2.2.0
   intl: ^0.20.3

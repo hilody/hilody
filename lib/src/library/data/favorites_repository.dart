@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 
 import '../../database/database.dart';
 import '../../media/domain/track_id.dart';
@@ -25,7 +26,7 @@ class FavoritesRepository implements FavoritesController {
       )
       .watch()
       .map((rows) => {for (final r in rows) TrackId(r.read<int>('track_id'))})
-      .distinct(_sameSet);
+      .distinct(setEquals);
 
   @override
   Future<void> setFavorite(List<TrackId> tracks, bool favorite) {
@@ -102,6 +103,3 @@ Stream<List<int>> _chunks(List<int> ids) async* {
 }
 
 String _marks(List<int> ids) => List.filled(ids.length, '?').join(',');
-
-bool _sameSet(Set<TrackId> a, Set<TrackId> b) =>
-    a.length == b.length && a.containsAll(b);

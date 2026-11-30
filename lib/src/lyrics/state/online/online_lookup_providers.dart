@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/state/database_providers.dart';
@@ -17,7 +18,6 @@ import '../../data/online/pin_store.dart';
 import '../../data/online/reject_store.dart';
 import '../../data/online/lyrics_run_client.dart';
 import '../../domain/online/lookup_outcome.dart';
-import '../../domain/online/lyrics_source.dart';
 import '../../domain/online/lookup_target.dart';
 import '../../domain/online/online_cache_pick.dart';
 import '../../domain/online/online_rows.dart';
@@ -123,20 +123,12 @@ final onlineLookupsProvider = Provider<OnlineLookups>((ref) {
   // By value: a recompute that changes no source (a plugin row touched, a
   // storage write) must not cancel and restart a running lookup.
   ref.listen(lyricsSourcesProvider, (previous, next) {
-    if (previous == null || !_sameSources(previous, next)) lookups.reset();
+    if (previous == null || !listEquals(previous, next)) lookups.reset();
   });
   ref.listen(lyricsAutoSearchProvider, (_, _) => lookups.reset());
   ref.listen(lyricsSourcesLoadedProvider, (_, _) => lookups.reset());
   return lookups;
 });
-
-bool _sameSources(List<LyricsSource> a, List<LyricsSource> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
-}
 
 /// Starts a timer; tests replace it to fire the wake-up by hand.
 final lyricsWakeTimerProvider = Provider<TimerFactory>(

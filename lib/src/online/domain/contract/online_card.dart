@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 /// What a card stands for.
 enum OnlineCardKind { track, album, playlist, artist }
 
@@ -56,7 +58,7 @@ class OnlineCard {
       other.title == title &&
       other.subtitle == subtitle &&
       other.artist == artist &&
-      _sameList(other.artists, artists) &&
+      const ListEquality<CardRef>().equals(other.artists, artists) &&
       other.album == album &&
       other.duration == duration &&
       other.artworkUrl == artworkUrl &&
@@ -79,12 +81,4 @@ class OnlineCard {
   /// No titles or URLs: cards end up in logs.
   @override
   String toString() => 'OnlineCard(${kind.name}, $id)';
-}
-
-bool _sameList(List<CardRef> a, List<CardRef> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }

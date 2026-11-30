@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/state/database_providers.dart';
@@ -28,7 +29,7 @@ final albumSummariesProvider = StreamProvider.autoDispose<List<AlbumSummary>>((
     {db.tracks, db.trackArtists},
     () => albumSummaries(db),
     interval: ref.watch(browseRefreshIntervalProvider),
-    equals: sameElements,
+    equals: listEquals,
   );
 });
 
@@ -46,7 +47,7 @@ final artistSummariesProvider = StreamProvider.autoDispose<List<ArtistSummary>>(
         );
       },
       interval: ref.watch(browseRefreshIntervalProvider),
-      equals: sameElements,
+      equals: listEquals,
     );
   },
 );
@@ -61,7 +62,7 @@ final genreSummariesProvider = StreamProvider.autoDispose<List<GenreSummary>>((
     {db.tracks},
     () => genreSummaries(db),
     interval: ref.watch(browseRefreshIntervalProvider),
-    equals: sameElements,
+    equals: listEquals,
   );
 });
 
@@ -74,7 +75,7 @@ final languageSummariesProvider =
         {db.tracks},
         () async => _languagesByName(await languageSummaries(db)),
         interval: ref.watch(browseRefreshIntervalProvider),
-        equals: sameElements,
+        equals: listEquals,
       );
     });
 

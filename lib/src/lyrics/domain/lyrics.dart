@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import 'online/online_lyrics_ref.dart';
 
 /// Where a track's lyrics were read from.
@@ -51,21 +53,13 @@ class LyricLine {
       other is LyricLine &&
       other.time == time &&
       other.text == text &&
-      _sameWords(other.words, words);
+      const ListEquality<LyricWord>().equals(other.words, words);
 
   @override
   int get hashCode => Object.hash(time, text, words.length);
 
   @override
   String toString() => 'LyricLine($time, $text)';
-}
-
-bool _sameWords(List<LyricWord> a, List<LyricWord> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }
 
 /// The lyrics of one track: never empty. When [synced], [lines] are sorted by
@@ -122,8 +116,7 @@ class Lyrics {
       other.synced == synced &&
       other.origin == origin &&
       other.online == online &&
-      other.lines.length == lines.length &&
-      _sameLines(other.lines, lines);
+      const ListEquality<LyricLine>().equals(other.lines, lines);
 
   @override
   int get hashCode => Object.hash(synced, origin, online, lines.length);
@@ -131,11 +124,4 @@ class Lyrics {
   @override
   String toString() =>
       'Lyrics(${lines.length} lines, synced: $synced, ${origin.name})';
-}
-
-bool _sameLines(List<LyricLine> a, List<LyricLine> b) {
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }

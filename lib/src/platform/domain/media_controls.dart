@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 /// Repeat as the system media controls know it.
 enum MediaRepeat { none, track, playlist }
 
@@ -22,21 +24,14 @@ class MediaControlsItem {
   final Uri? artUri;
 
   @override
-  bool operator ==(Object other) {
-    if (other is! MediaControlsItem ||
-        other.id != id ||
-        other.title != title ||
-        other.album != album ||
-        other.duration != duration ||
-        other.artUri != artUri ||
-        other.artists.length != artists.length) {
-      return false;
-    }
-    for (var i = 0; i < artists.length; i++) {
-      if (other.artists[i] != artists[i]) return false;
-    }
-    return true;
-  }
+  bool operator ==(Object other) =>
+      other is MediaControlsItem &&
+      other.id == id &&
+      other.title == title &&
+      other.album == album &&
+      other.duration == duration &&
+      other.artUri == artUri &&
+      const ListEquality<String>().equals(other.artists, artists);
 
   @override
   int get hashCode =>

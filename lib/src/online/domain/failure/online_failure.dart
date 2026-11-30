@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 /// Who a failure is about: the one item, the whole source, or the connection.
 enum OnlineFailureClass { track, source, network }
 
@@ -54,7 +56,7 @@ class OnlineFailure {
       other.kind == kind &&
       other.retryAfter == retryAfter &&
       other.until == until &&
-      _sameList(other.fieldTitles, fieldTitles);
+      const ListEquality<String>().equals(other.fieldTitles, fieldTitles);
 
   @override
   int get hashCode =>
@@ -62,14 +64,6 @@ class OnlineFailure {
 
   @override
   String toString() => 'OnlineFailure(${kind.name})';
-}
-
-bool _sameList(List<String> a, List<String> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }
 
 /// The answer of an online call. Switch over it without a default.
