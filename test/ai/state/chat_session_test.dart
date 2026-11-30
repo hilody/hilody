@@ -11,14 +11,17 @@ import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
 import 'package:kanaru/src/ai/domain/output/chat_readiness.dart';
 import 'package:kanaru/src/ai/domain/permission.dart';
 import 'package:kanaru/src/ai/domain/settings/tool_groups.dart';
+import 'package:kanaru/src/ai/domain/tools/tool_env.dart' show TrackRow;
 import 'package:kanaru/src/ai/domain/tools/ai_tool.dart';
 import 'package:kanaru/src/ai/state/chat_attachments.dart';
 import 'package:kanaru/src/ai/state/chat_flush.dart';
 import 'package:kanaru/src/ai/state/chat_session.dart';
 import 'package:kanaru/src/library/domain/ask_ai_target.dart';
+import 'package:kanaru/src/library/state/play/play_requests.dart';
 import 'package:kanaru/src/plugins/data/install/remover.dart';
 
 import '../data/conversation_store_fixtures.dart';
+import '../domain/tools/fake_tool_env.dart';
 import 'chat_harness.dart';
 
 /// A read tool that waits for the test.
@@ -98,11 +101,12 @@ void main() {
   late ChatHarness t;
   late GateTool gateTool;
 
-  Future<void> start({bool ready = true}) async {
+  Future<void> start({bool ready = true, FakeLibrary? library}) async {
     gateTool = GateTool();
     t = await ChatHarness.create(
       ready: ready,
       tools: [gateTool, const SwapQueueTool()],
+      library: library,
     );
   }
 
@@ -520,6 +524,31 @@ void main() {
     },
   );
 
+  test('replayQueue dropped by a play started during its reads', () async {
+    final library = _HeldLibrary();
+    await start(library: library);
+    t.engine.rounds
+      ..add(
+        ScriptedRound.calls([
+          {'name': 'swap_queue', 'args': <String, Object?>{}},
+        ]),
+      )
+      ..add(ScriptedRound.reply('swapped'));
+    await t.sendAndWait('swap');
+    final tool = (await transcript()).firstWhere(
+      (m) => m.role == AiMessageRole.tool,
+    );
+
+    library.hold = true;
+    final replay = t.session.replayQueue(tool.id);
+    await pumpEventQueue();
+    // A row tap while the replay still reads.
+    t.container.read(playRequestsProvider.notifier).begin();
+    library.release.complete();
+    expect(await replay, ReplayResult.superseded);
+    expect(t.playbackWrite.plays, isEmpty);
+  });
+
   test('turn state follows streaming, tools, confirm and idle', () async {
     await start();
     final seen = <TurnState>[];
@@ -601,5 +630,19 @@ void main() {
         expect(t.engine.streamRequests, hasLength(3));
       },
     );
+  }
+}
+
+/// A library whose `visibleOf` waits for the test once [hold] is set.
+class _HeldLibrary extends FakeLibrary {
+  bool hold = false;
+  final release = Completer<void>();
+
+  @override
+  Future<({List<TrackRow> visible, List<int> absent})> visibleOf(
+    List<int> ids,
+  ) async {
+    if (hold) await release.future;
+    return super.visibleOf(ids);
   }
 }

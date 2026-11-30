@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
 import '../../library/state/history/history_providers.dart';
 import '../../library/state/library_overview_provider.dart';
+import '../../library/state/play/play_requests.dart';
 import '../../library/state/playlists/playlist_providers.dart';
 import '../../library/state/track_search_provider.dart';
 import '../../lyrics/domain/lyrics_status.dart';
@@ -62,13 +63,17 @@ ToolEnv buildToolEnv(Ref ref) {
       lookup: lookup,
     ),
     playbackWrite: PlaybackWritePortImpl(
-      playTracks: (visible, {required contextLabel, startIndex = 0}) => ref
-          .read(playerControllerProvider)
-          .playTracksForTool(
-            visible,
-            contextLabel: contextLabel,
-            startIndex: startIndex,
-          ),
+      playTracks: (visible, {required contextLabel, startIndex = 0}) {
+        // The model's play call is a play request of its own.
+        ref.read(playRequestsProvider.notifier).begin();
+        return ref
+            .read(playerControllerProvider)
+            .playTracksForTool(
+              visible,
+              contextLabel: contextLabel,
+              startIndex: startIndex,
+            );
+      },
       playNext: (tracks) => ref.read(playbackCommandsProvider).playNext(tracks),
       enqueue: (tracks) => ref.read(playbackCommandsProvider).enqueue(tracks),
       removeQueueEntries: (ids) =>

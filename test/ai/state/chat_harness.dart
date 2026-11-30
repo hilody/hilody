@@ -57,6 +57,7 @@ class ChatHarness {
     Duration streamWait = const Duration(seconds: 10),
     List<AiTool> tools = const [],
     FakePlaybackWrite? playbackWrite,
+    FakeLibrary? library,
     ConversationStore Function(AppDatabase db)? makeStore,
   }) async {
     final c = ChatHarness._();
@@ -88,7 +89,7 @@ class ChatHarness {
         pluginPausesProvider.overrideWithValue(c.r.pauses),
         pluginLogReaderProvider.overrideWithValue(c.logs),
         toolEnvFactoryProvider.overrideWithValue(
-          (_) => fakeEnv(playbackWrite: c.playbackWrite),
+          (_) => fakeEnv(library: library, playbackWrite: c.playbackWrite),
         ),
         aiToolRegistryProvider.overrideWithValue(
           AiToolRegistry([

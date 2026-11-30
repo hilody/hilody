@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../library/state/play/play_requests.dart';
 import '../data/conversation_store.dart';
 import '../domain/conversation/ai_message.dart';
 import '../domain/conversation/parts.dart';
@@ -19,6 +20,9 @@ enum ReplayResult {
   /// No such tool row in the open conversation.
   unavailable,
 
+  /// A newer play started during the reads; nothing to say.
+  superseded,
+
   /// The player refused or failed.
   failed,
 }
@@ -33,6 +37,7 @@ Future<ReplayResult> replayReplacedQueue(
   required ConversationStore store,
   required int conversationId,
   required int messageId,
+  required int request,
 }) async {
   final stored = await store.message(messageId);
   final message = stored?.message;
@@ -70,6 +75,9 @@ Future<ReplayResult> replayReplacedQueue(
       ? snapshot.tracks[index]
       : null;
   final start = wasPlaying == null ? 0 : ids.indexOf(wasPlaying);
+  if (!ref.read(playRequestsProvider.notifier).isNewest(request)) {
+    return ReplayResult.superseded;
+  }
   await env.playbackWrite.play(
     ids,
     startIndex: start < 0 ? 0 : start,

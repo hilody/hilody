@@ -11,6 +11,7 @@ import '../../domain/history/history_clear_scope.dart';
 import '../../domain/history/history_days.dart';
 import '../../domain/history/history_models.dart';
 import '../browse/song_list_providers.dart' show trackRowLoaderProvider;
+import '../play/play_requests.dart';
 import 'history_providers.dart';
 import 'history_removal_holder.dart';
 
@@ -59,18 +60,26 @@ class HistoryActions {
       );
 
   /// Plays every song ever played, last played first, without the ones that
-  /// cannot play. False when there is nothing to play or the read failed.
+  /// cannot play. False when there is nothing to play or the read failed;
+  /// true when a newer play started during the reads and this one dropped.
   Future<bool> playAllHistory({bool shuffle = false, String? label}) async {
+    final request = _ref.read(playRequestsProvider.notifier).begin();
     try {
       final ids = await _ref
           .read(historyStoreProvider)
           .playedTracksNewestFirst();
       final infos = await _ref.read(trackRowLoaderProvider)(ids);
-      return await _playInfos(
-        infos,
+      if (!_ref.read(playRequestsProvider.notifier).isNewest(request)) {
+        return true;
+      }
+      final playable = _playableIds(infos);
+      if (playable.isEmpty) return false;
+      return await _play(
+        playable,
         shuffle: shuffle,
         kind: PlayContextKind.history,
         label: label,
+        request: request,
       );
     } on Object catch (e) {
       _log.warning('Playing all history failed: ${e.runtimeType}');
@@ -78,32 +87,25 @@ class HistoryActions {
     }
   }
 
-  /// Plays the Most played [entries] in rank order (from [tapped] when
-  /// given), songs that cannot play left out.
+  /// Plays the Most played [entries] in rank order, songs that cannot play
+  /// left out.
   Future<bool> playTop(
     List<TopEntry> entries, {
-    TrackInfo? tapped,
     bool shuffle = false,
     String? label,
-  }) {
-    final infos = [for (final e in entries) e.track];
-    if (tapped != null) {
-      final queue = playableQueue(infos, tapped);
-      if (queue == null) return Future.value(false);
-      return _play(
-        [for (final t in queue.tracks) t.id],
-        startIndex: queue.startIndex,
-        shuffle: shuffle,
-        kind: PlayContextKind.mostPlayed,
-        label: label,
-      );
-    }
-    return _playInfos(
-      infos,
-      shuffle: shuffle,
-      kind: PlayContextKind.mostPlayed,
-      label: label,
-    );
+  }) => _playInfos(
+    [for (final e in entries) e.track],
+    shuffle: shuffle,
+    kind: PlayContextKind.mostPlayed,
+    label: label,
+  );
+
+  List<TrackId> _playableIds(List<TrackInfo> infos) {
+    final seen = <int>{};
+    return [
+      for (final t in infos)
+        if (canPlayTrack(t) && seen.add(t.id.value)) t.id,
+    ];
   }
 
   Future<bool> _playInfos(
@@ -112,11 +114,7 @@ class HistoryActions {
     required PlayContextKind kind,
     String? label,
   }) {
-    final seen = <int>{};
-    final ids = [
-      for (final t in infos)
-        if (canPlayTrack(t) && seen.add(t.id.value)) t.id,
-    ];
+    final ids = _playableIds(infos);
     if (ids.isEmpty) return Future.value(false);
     return _play(ids, shuffle: shuffle, kind: kind, label: label);
   }
@@ -127,7 +125,11 @@ class HistoryActions {
     bool shuffle = false,
     required PlayContextKind kind,
     String? label,
+    int? request,
   }) async {
+    // A caller that read before playing passes the number it took at the
+    // start; the others take theirs here, in the synchronous step that plays.
+    if (request == null) _ref.read(playRequestsProvider.notifier).begin();
     try {
       await _ref
           .read(playbackCommandsProvider)
