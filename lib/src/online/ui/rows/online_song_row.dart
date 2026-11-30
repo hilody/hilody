@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../playback/state/playback_providers.dart';
-import '../../../playback/ui/playback_time_label.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
 import '../../state/search/online_search_controller.dart' show SearchKey;
+import '../../../foundation/format/duration_clock.dart';
 
 /// One row of a `list` section. A track plays on tap; other kinds do nothing.
 /// No heart, no menu. The row that was last played from this page and is the

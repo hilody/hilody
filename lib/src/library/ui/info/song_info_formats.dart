@@ -25,16 +25,6 @@ String formatBytes(int bytes, [String locale = 'en']) {
       : '${NumberFormat('0.0', locale).format(value)} ${units[unit]}';
 }
 
-/// `5:10` / `1:02:03` for a length in milliseconds.
-String formatInfoDuration(int ms) {
-  final total = (ms / 1000).round();
-  final h = total ~/ 3600;
-  final m = (total % 3600) ~/ 60;
-  final s = total % 60;
-  final ss = s.toString().padLeft(2, '0');
-  return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$ss' : '$m:$ss';
-}
-
 /// A moment as `8 thg 6, 2025 21:14` (locale's `yMMMd` + `Hm`), local time.
 String formatInfoDate(int epochMs, String locale) =>
     DateFormat.yMMMd(locale)

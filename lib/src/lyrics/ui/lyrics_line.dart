@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../foundation/format/duration_clock.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
 import 'lyrics_gap_mark.dart';
@@ -24,12 +25,6 @@ const double _fillAlpha = 0.08;
 
 /// Finds the fill of a line (tests read its decoration).
 const Key lyricsLineFillKey = ValueKey('lyrics-line-fill');
-
-/// `m:ss` of [time], for the seek hint.
-String lyricsClock(Duration time) {
-  final seconds = time.inSeconds;
-  return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-}
 
 /// One line of synced lyrics, line [index] of its list. Every built line
 /// listens to the one [active] index and rebuilds only when it becomes or
@@ -156,7 +151,7 @@ class _LyricsLineState extends State<LyricsLine> {
         child: Semantics(
           button: true,
           selected: isCurrent,
-          onTapHint: l10n.lyricsSeekHint(lyricsClock(widget.line.time)),
+          onTapHint: l10n.lyricsSeekHint(formatClock(widget.line.time)),
           child: InkWell(
             onTap: widget.onTap,
             borderRadius: KRadius.md,

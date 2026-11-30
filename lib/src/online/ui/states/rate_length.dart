@@ -7,10 +7,3 @@ String rateLengthText(AppLocalizations l10n, Duration span) {
   if (seconds >= 60) return l10n.onlineRateMinutes((seconds / 60).ceil());
   return l10n.onlineRateSeconds(seconds < 1 ? 1 : seconds);
 }
-
-/// `m:ss` of the countdown label.
-String countdownText(Duration left) {
-  final total = left.inSeconds < 0 ? 0 : left.inSeconds;
-  final s = (total % 60).toString().padLeft(2, '0');
-  return '${total ~/ 60}:$s';
-}

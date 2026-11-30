@@ -11,9 +11,9 @@ import '../../../media/domain/track_lines.dart';
 import '../../domain/queue_state.dart';
 import '../../state/playback_providers.dart';
 import '../../state/queue_row_infos.dart';
-import '../playback_time_label.dart';
 import '../track_cover.dart';
 import 'queue_row_hooks.dart';
+import '../../../foundation/format/duration_clock.dart';
 
 /// One queue row, a flat [KMediaCard] like a library song row: cover (with
 /// the equalizer on the current one), title / artists / `album • year`,

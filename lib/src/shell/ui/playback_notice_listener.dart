@@ -12,6 +12,7 @@ import '../../playback/domain/playback_notice.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../screens/plugins/plugin_paths.dart';
 import 'playback_notice_snack_bar.dart';
+import '../../foundation/format/duration_clock.dart';
 
 final _log = Logger('PlaybackNotice');
 
@@ -147,15 +148,6 @@ String pauseLengthText(AppLocalizations l10n, Duration length) =>
     ? l10n.playbackNoticePauseMinutes((length.inSeconds + 59) ~/ 60)
     : l10n.playbackNoticePauseSeconds(length.inSeconds);
 
-/// `m:ss` of [remaining] in whole seconds, rounded up.
-String countdownText(Duration remaining) {
-  final total = remaining.isNegative
-      ? 0
-      : (remaining.inMilliseconds + 999) ~/ 1000;
-  final seconds = (total % 60).toString().padLeft(2, '0');
-  return '${total ~/ 60}:$seconds';
-}
-
 /// The sentence of a rate-limit pause with [remaining] left; at zero the
 /// "no longer paused" sentence.
 String rateLimitedSentence(
@@ -166,7 +158,7 @@ String rateLimitedSentence(
     ? l10n.playbackNoticePausedRateLimited(
         notice.sourceName,
         pauseLengthText(l10n, notice.pauseLength),
-        countdownText(remaining),
+        formatClock(remaining, roundUp: true),
       )
     : l10n.playbackNoticePauseEnded(notice.sourceName);
 

@@ -5,7 +5,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/cover_files.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../media/domain/track_lines.dart';
-import '../../../playback/ui/playback_time_label.dart' show formatClock;
+import '../../../foundation/format/duration_clock.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../menus/more_button.dart';
 import '../menus/open_menu.dart';

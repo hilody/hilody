@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/lyrics.dart';
 import '../lyrics_gap_mark.dart';
-import '../lyrics_line.dart' show lyricsClock;
+import '../../../foundation/format/duration_clock.dart';
 import '../lyrics_text_styles.dart';
 
 /// Width of the `m:ss` column.
@@ -66,7 +66,7 @@ class FullLyricsLines extends StatelessWidget {
                       width: lyricsStampWidth,
                       child: Padding(
                         padding: const EdgeInsets.only(top: 3),
-                        child: Text(lyricsClock(line.time), style: stampStyle),
+                        child: Text(formatClock(line.time), style: stampStyle),
                       ),
                     ),
                     Expanded(child: text),

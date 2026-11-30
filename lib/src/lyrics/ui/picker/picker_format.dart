@@ -1,11 +1,5 @@
 import '../../domain/online/lyrics_match.dart';
 
-/// "4:12": a track length.
-String formatTrackLength(Duration length) {
-  final seconds = length.inSeconds;
-  return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-}
-
 /// How a result's length compares with the song's.
 enum ResultDeltaKind { match, longer, shorter }
 

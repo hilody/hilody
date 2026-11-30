@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../foundation/format/duration_clock.dart';
 import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/online/lookup_outcome.dart';
@@ -35,17 +36,10 @@ String onlineRowSubtitle(
     info.instrumental
         ? l10n.lyricsOnlineInstrumental
         : onlineKindLabel(l10n, synced: info.synced),
-    if (info.duration != null) _minutes(info.duration!),
+    if (info.duration != null) formatClock(info.duration!),
     if (info.how == OnlineHow.auto) l10n.lyricsOnlineAuto,
   ];
   return parts.join(' · ');
-}
-
-String _minutes(Duration d) {
-  final seconds = d.inSeconds;
-  final m = seconds ~/ 60;
-  final s = (seconds % 60).toString().padLeft(2, '0');
-  return '$m:$s';
 }
 
 /// The failure reason of the lyrics area: "Lỗi mạng khi tìm ở 2 nguồn đang

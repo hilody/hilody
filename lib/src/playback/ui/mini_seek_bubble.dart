@@ -2,7 +2,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'mini_player_body.dart';
-import 'playback_time_label.dart';
+import '../../foundation/format/duration_clock.dart';
 
 /// Gap between the bubble and the card, and between the bubble and the card's
 /// side edges.

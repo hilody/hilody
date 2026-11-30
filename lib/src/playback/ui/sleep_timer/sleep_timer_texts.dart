@@ -4,7 +4,7 @@ import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/sleep_timer_state.dart';
 import '../../state/sleep_estimates.dart';
-import '../playback_time_label.dart';
+import '../../../foundation/format/duration_clock.dart';
 
 /// Every text of the sleep timer screens and entries, from l10n. Two kinds of
 /// time: what is shown counts seconds ([formatClock]); what a screen reader
@@ -72,7 +72,8 @@ class SleepTimerTexts {
 
   // ---- "còn …" of the end-of rows ----
 
-  String leftTime(Duration d) => l10n.sleepTimerLeftTime(formatClock(d));
+  String leftTime(Duration d) =>
+      l10n.sleepTimerLeftTime(formatClock(d, roundUp: true));
 
   /// "còn 4 bài", "còn 7 bài · 29 phút" (with [time]), "còn 100+ bài"
   /// ([capped]: the count is a floor, no time).
@@ -104,7 +105,7 @@ class SleepTimerTexts {
   /// What the pill or ring label shows: "23:41", "3 bài", "Bài" / "Album" /
   /// "Hàng đợi".
   String pillLabel(SleepTimerState s) => switch (s.mode) {
-    SleepTimerMode.minutes => formatClock(s.remaining),
+    SleepTimerMode.minutes => formatClock(s.remaining, roundUp: true),
     SleepTimerMode.tracks => l10n.sleepTimerTracksCount(s.tracksLeft),
     SleepTimerMode.endOfTrack => l10n.sleepTimerPillTrack,
     SleepTimerMode.endOfAlbum => l10n.sleepTimerPillAlbum,
@@ -117,7 +118,7 @@ class SleepTimerTexts {
   String statusText(SleepTimerState s, {bool minutePrecision = false}) {
     final left = minutePrecision
         ? durationWords(_ceilMinutes(s.remaining))
-        : formatClock(s.remaining);
+        : formatClock(s.remaining, roundUp: true);
     return switch (s.mode) {
       SleepTimerMode.minutes =>
         s.countingPaused
@@ -136,7 +137,7 @@ class SleepTimerTexts {
         SleepTimerMode.minutes => l10n.sleepTimerLeftTime(
           minutePrecision
               ? durationWords(_ceilMinutes(s.remaining))
-              : formatClock(s.remaining),
+              : formatClock(s.remaining, roundUp: true),
         ),
         SleepTimerMode.tracks => l10n.sleepTimerLeftTracks(s.tracksLeft),
         SleepTimerMode.endOfTrack => l10n.sleepTimerEntryEndTrack,

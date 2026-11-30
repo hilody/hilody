@@ -1,5 +1,5 @@
 import '../../../../../l10n/gen/app_localizations.dart';
-import '../../../../playback/ui/playback_time_label.dart' show formatClock;
+import '../../../../foundation/format/duration_clock.dart';
 import '../../../domain/history/history_days.dart';
 import '../../../domain/history/history_models.dart';
 import '../history_labels.dart';

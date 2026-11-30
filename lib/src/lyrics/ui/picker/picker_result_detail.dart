@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import 'picker_format.dart';
+import '../../../foundation/format/duration_clock.dart';
 
 /// "4:12 khớp · artist · album"; the difference is "khớp" in `primary`, or
 /// "+5 s" / "−5 s" in bold `error` with a tooltip saying it may be another
@@ -34,7 +35,7 @@ class PickerResultDetail extends StatelessWidget {
       if (length != null)
         TextSpan(
           children: [
-            TextSpan(text: formatTrackLength(length)),
+            TextSpan(text: formatClock(length)),
             if (delta != null) ...[
               const TextSpan(text: ' '),
               WidgetSpan(

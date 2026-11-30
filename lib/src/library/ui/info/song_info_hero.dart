@@ -9,6 +9,7 @@ import '../../../playback/ui/track_cover.dart';
 import '../../domain/info/song_details.dart';
 import '../../state/info/song_details_providers.dart';
 import 'song_info_formats.dart';
+import '../../../foundation/format/duration_clock.dart';
 
 /// Cover, name, `artist · album` and the quality chips (format, bit depth ·
 /// rate, length). Reads [info] (known the moment the page opens) until
@@ -106,7 +107,7 @@ class SongInfoHero extends StatelessWidget {
     return [
       if (d.format != null) d.format!,
       if (quality.isNotEmpty) quality,
-      if (duration != null) formatInfoDuration(duration),
+      if (duration != null) formatClock(Duration(milliseconds: duration)),
     ];
   }
 }

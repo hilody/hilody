@@ -68,6 +68,11 @@ void main() {
   testWidgets('end-of rows', (tester) async {
     final t = await texts(tester);
     expect(t.leftTime(const Duration(minutes: 2, seconds: 48)), 'còn 2:48');
+    expect(
+      t.leftTime(const Duration(minutes: 29, seconds: 59, milliseconds: 400)),
+      'còn 30:00',
+    );
+    expect(t.leftTime(const Duration(milliseconds: 400)), 'còn 0:01');
     expect(t.leftTracks(4), 'còn 4 bài');
     expect(
       t.leftTracks(7, time: const Duration(minutes: 28, seconds: 20)),
