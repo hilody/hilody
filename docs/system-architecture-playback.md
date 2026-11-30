@@ -364,6 +364,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
        nothing, the entry fails with **no request** and mpv goes on to the next entry. If the read-back fails the hook
        logs a warning and completes the slot's `abandoned` (the proxy then refuses its GET). The hook never sends a
        command (`stop` from the hook wipes a queued `replace` and deadlocks under media_kit).
+    7. **cap the demuxer cache** (Android only, via the engine's `remoteCache`; local files and desktop keep media_kit's 32 MiB + 32 MiB): `file-local-options/demuxer-max-bytes` 16 MiB and `demuxer-max-back-bytes` 4 MiB, read back numerically; a failure only logs a warning and never refuses.
     Result `HookOutcome`: `local | pinned | refused`. Unpinned play never happens: every doubt refuses.
   - **Codes:** a refused entry's `EngineFailed.code` is `options-not-applied`; an open that timed out is
     `options-timeout`; a port that returned null gives `EngineFailed` without a code (the controller reads

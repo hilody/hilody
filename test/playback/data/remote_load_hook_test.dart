@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/data/handed_out_urls.dart';
+import 'package:kanaru/src/playback/data/mpv_options.dart';
 import 'package:kanaru/src/playback/data/remote_load_hook.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
@@ -24,7 +25,8 @@ void main() {
     codes = [];
     logs = [];
     Logger.root.level = Level.ALL;
-    Logger.root.onRecord.listen((r) => logs.add(r.message));
+    final sub = Logger.root.onRecord.listen((r) => logs.add(r.message));
+    addTearDown(sub.cancel);
   });
 
   Future<HookOutcome> run() => runRemoteLoadHook(
@@ -218,4 +220,134 @@ void main() {
       expect(await run(), HookOutcome.refused);
     },
   );
+
+  group('remote demuxer cache caps', () {
+    const caps = {
+      'demuxer-max-bytes': 16777216,
+      'demuxer-max-back-bytes': 4194304,
+    };
+    const fwd = 'file-local-options/demuxer-max-bytes';
+    const back = 'file-local-options/demuxer-max-back-bytes';
+
+    FakeMpvConsole capable() =>
+        FakeMpvConsole(accepted: {...FakeMpvConsole.defaultAccepted, fwd, back})
+          ..props['path'] = _url;
+
+    Future<HookOutcome> runCaps(MpvProperties m, Map<String, int> c) =>
+        runRemoteLoadHook(
+          mpv: m,
+          slots: slots,
+          remoteCache: c,
+          onCode: (t, x) => codes.add((t, x)),
+        );
+
+    test('both caps set as integer strings after the pins', () async {
+      final m = capable();
+      slots.replaceWith(slot());
+      expect(await runCaps(m, caps), HookOutcome.pinned);
+      expect(m.sets.skip(2), [(fwd, '16777216'), (back, '4194304')]);
+      expect(logs, isEmpty);
+    });
+
+    test('another numeric form of the same value raises no warning', () async {
+      final m = capable();
+      slots.replaceWith(slot());
+      // mpv answers a float; the fake echoes plain, so rewrite on read.
+      final out = await runCaps(_Reformat(m), caps);
+      expect(out, HookOutcome.pinned);
+      expect(logs, isEmpty);
+    });
+
+    test('a different read-back warns and stays pinned', () async {
+      final m = capable();
+      slots.replaceWith(slot());
+      final out = await runCaps(_Reformat(m, forced: '1'), caps);
+      expect(out, HookOutcome.pinned);
+      // Listeners from earlier tests repeat each line; compare distinct ones.
+      expect(
+        logs.where((l) => l.contains('cap did not stick')).toSet(),
+        hasLength(2),
+      );
+      expect(codes, isEmpty);
+    });
+
+    test('a cap that throws stays pinned with a warning', () async {
+      final m = capable();
+      slots.replaceWith(slot());
+      final out = await runCaps(_Reformat(m, throwOnCap: true), caps);
+      expect(out, HookOutcome.pinned);
+      expect(logs.where((l) => l.contains('cap failed')), hasLength(2));
+      expect(codes, isEmpty);
+    });
+
+    test('quiet: a cap mismatch logs nothing', () async {
+      final m = capable();
+      slots.replaceWith(slot());
+      final out = await runRemoteLoadHook(
+        mpv: _Reformat(m, forced: '1'),
+        slots: slots,
+        remoteCache: caps,
+        quiet: true,
+        onCode: (t, x) => codes.add((t, x)),
+      );
+      expect(out, HookOutcome.pinned);
+      expect(logs, isEmpty);
+    });
+
+    test('a local path sets no cap', () async {
+      final m = capable()..props['path'] = '/music/a.mp3';
+      expect(await runCaps(m, caps), HookOutcome.local);
+      expect(m.sets, isEmpty);
+    });
+
+    test('an empty map sets no cap', () async {
+      final m = capable();
+      slots.replaceWith(slot());
+      expect(await runCaps(m, const {}), HookOutcome.pinned);
+      expect(m.sets.map((s) => s.$1).where((n) => n.contains('max')), isEmpty);
+    });
+
+    test('a wrong whitelist pin still refuses, no cap set', () async {
+      final m = capable()..stripBrackets = false;
+      m.props['file-local-options/demuxer-lavf-o'] = 'protocol_whitelist=all';
+      final bad = _Reformat(
+        m,
+        ignoreSetOf: 'file-local-options/demuxer-lavf-o',
+      );
+      slots.replaceWith(slot());
+      expect(await runCaps(bad, caps), HookOutcome.refused);
+      expect(m.sets.map((s) => s.$1), isNot(contains(fwd)));
+    });
+  });
+}
+
+/// Wraps a fake: cap reads come back reformatted, replaced or throwing.
+class _Reformat implements MpvProperties {
+  _Reformat(
+    this.inner, {
+    this.forced,
+    this.throwOnCap = false,
+    this.ignoreSetOf,
+  });
+  final FakeMpvConsole inner;
+  final String? forced;
+  final bool throwOnCap;
+  final String? ignoreSetOf;
+
+  @override
+  Future<void> set(String name, String value) async {
+    if (throwOnCap && name.contains('demuxer-max')) throw StateError('no');
+    if (name == ignoreSetOf) {
+      inner.sets.add((name, value));
+      return;
+    }
+    await inner.set(name, value);
+  }
+
+  @override
+  Future<String> get(String name) async {
+    final v = await inner.get(name);
+    if (!name.contains('demuxer-max')) return v;
+    return forced ?? '${int.parse(v)}.000000';
+  }
 }

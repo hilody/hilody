@@ -22,6 +22,8 @@ const _pinFormat = 'file-local-options/demuxer-lavf-format';
 const _pinOptions = 'file-local-options/demuxer-lavf-o';
 const _pinStart = 'file-local-options/start';
 
+const _capPrefix = 'file-local-options/';
+
 const _pinWhitelist = 'protocol_whitelist=none';
 const _pinTableOfContents = 'usetoc=1';
 
@@ -44,6 +46,28 @@ bool? _readBackOptions(String got) {
   return rest.isNotEmpty;
 }
 
+/// Sets the per-file demuxer cache caps ([remoteCache]: option name to bytes)
+/// and reads them back. Only a warning on failure: a cap is memory
+/// hygiene, never a reason to refuse a load that is already pinned.
+Future<void> _applyRemoteCache(
+  MpvProperties mpv,
+  Map<String, int> remoteCache,
+  bool quiet,
+) async {
+  for (final MapEntry(key: name, value: bytes) in remoteCache.entries) {
+    final key = '$_capPrefix$name';
+    try {
+      await mpv.set(key, bytes.toString());
+      // mpv may print plain bytes or a float ("16777216.000000").
+      final got = double.tryParse(await mpv.get(key));
+      if (got == bytes.toDouble()) continue;
+      if (!quiet) _log.warning('$name cap did not stick');
+    } on Object catch (e) {
+      if (!quiet) _log.warning('$name cap failed: ${e.runtimeType}');
+    }
+  }
+}
+
 /// What mpv hands out for a local path: absolute path (no scheme) or file URI.
 bool _isLocalPath(String path) {
   if (path.isEmpty) return false;
@@ -57,12 +81,14 @@ bool _isLocalPath(String path) {
 /// `loadfile` and wait in [slots].
 ///
 /// A local path is left alone. A URL handed out gets its per-file pins, read
-/// back. Anything else (no slot, unreadable path, another scheme, a pin that
-/// did not stick) is refused: mpv opens `kanaru-refused://` and moves on.
+/// back, and (when [remoteCache] is given) a capped demuxer cache. Anything
+/// else (no slot, unreadable path, another scheme, a pin that did not stick)
+/// is refused: mpv opens `kanaru-refused://` and moves on.
 Future<HookOutcome> runRemoteLoadHook({
   required MpvProperties mpv,
   required HandedOutSlots slots,
   required void Function(EngineToken token, String code) onCode,
+  Map<String, int> remoteCache = const {},
   bool quiet = false,
 }) async {
   var path = '';
@@ -107,6 +133,7 @@ Future<HookOutcome> runRemoteLoadHook({
       if (format == 'mp3' && !toc && !quiet) {
         _log.warning('mp3 seek TOC option did not stick; seeks read forward');
       }
+      await _applyRemoteCache(mpv, remoteCache, quiet);
       return HookOutcome.pinned;
     }
     onCode(slot.token, codeOptionsNotApplied);

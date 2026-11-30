@@ -252,6 +252,29 @@ void main() {
     },
   );
 
+  test('the engine hands its remoteCache to the load hook', () async {
+    final capped = MediaKitEngine(
+      mpv: mpv,
+      remote: port,
+      remoteCache: const {'demuxer-max-bytes': 524288},
+      coordinator: RemoteOpenCoordinator(
+        port.openOptionsFor,
+        grace: _grace,
+        wait: _wait,
+        clock: clock,
+      ),
+      disposeBound: const Duration(milliseconds: 50),
+    );
+    addTearDown(capped.dispose);
+    await capped.load(_remote(1, _a), play: true);
+    await passGrace();
+    port.answer(_a);
+    await _settle();
+    mpv.props['path'] = _a;
+    expect(await capped.runLoadHookForTest(), HookOutcome.pinned);
+    expect(mpv.props['file-local-options/demuxer-max-bytes'], '524288');
+  });
+
   test('null options: EngineFailed without a code, no loadfile', () async {
     await engine.load(_remote(1, _a), play: true);
     await passGrace();

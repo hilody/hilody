@@ -8,6 +8,7 @@ extension _RemoteLoads on MediaKitEngine {
   Future<HookOutcome> _runHook() => runRemoteLoadHook(
     mpv: _mpv,
     slots: _slots,
+    remoteCache: remoteCache,
     onCode: (token, code) => _codes[token] = code,
     // After dispose the player may be gone: the refusal still goes out, its
     // warnings are noise.

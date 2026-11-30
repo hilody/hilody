@@ -74,6 +74,7 @@ Future<void> liveAudius(WidgetTester tester) async {
   // What the engine's own load hook left in mpv for each load, plus the demuxer
   // cache at the time of the seek (a seek inside the cache sends no request).
   final hookReads = <String>[];
+  final capReads = <String>[];
   NativePlayer? native;
   final spy = SpyHolder();
   final app = await startKanaru(
@@ -89,11 +90,23 @@ Future<void> liveAudius(WidgetTester tester) async {
             ),
           );
           native = player.platform as NativePlayer;
-          final engine = MediaKitEngine(player: player, remote: remote);
+          final engine = MediaKitEngine(
+            player: player,
+            remote: remote,
+            remoteCache: const {
+              'demuxer-max-bytes': 512 * 1024,
+              'demuxer-max-back-bytes': 0,
+            },
+          );
           native!.onLoadHooks.add(() async {
             try {
               hookReads.add(
                 await native!.getProperty('file-local-options/demuxer-lavf-o'),
+              );
+              capReads.add(
+                await native!.getProperty(
+                  'file-local-options/demuxer-max-bytes',
+                ),
               );
             } on Object catch (e) {
               hookReads.add('<${e.runtimeType}>');
@@ -101,17 +114,12 @@ Future<void> liveAudius(WidgetTester tester) async {
           });
           // No sound in the desktop session; the phone plays for real.
           if (Platform.isLinux) unawaited(engine.set('ao', 'null'));
-          // This cap is TEST-ONLY. Production keeps mpv's default demuxer
-          // cache, which can hold a whole remote track (9 MB of Audius fits),
-          // so a seek is often served from memory and sends no request. The
-          // cap makes the seek reach the proxy, which proves the `usetoc=1`
-          // TOC seek.
-          for (final (k, v) in const [
-            ('demuxer-max-bytes', '512KiB'),
-            ('demuxer-max-back-bytes', '0'),
-          ]) {
-            unawaited(engine.set(k, v));
-          }
+          // The per-file cap in `remoteCache` above is TEST-ONLY (512 KiB).
+          // Production caps remote entries on Android at 16 MiB forward /
+          // 4 MiB back, which can still hold a whole track, so a seek is
+          // often served from memory and sends no request. The small cap
+          // makes the seek reach the proxy, which proves the `usetoc=1` TOC
+          // seek. No global cap is set: only the per-file one can do it.
           return engine;
         };
       }),
@@ -214,7 +222,13 @@ Future<void> liveAudius(WidgetTester tester) async {
     '${flags == null ? 'none' : '0x${flags.toRadixString(16)} '
               '(frames ${flags & 1 != 0}, bytes ${flags & 2 != 0}, '
               'TOC ${flags & 4 != 0}, quality ${flags & 8 != 0})'}; '
-    'hook read-back demuxer-lavf-o: $hookReads',
+    'hook read-back demuxer-lavf-o: $hookReads; '
+    'demuxer-max-bytes: $capReads',
+  );
+  expect(
+    capReads.isNotEmpty && capReads.every((v) => double.tryParse(v) == 524288),
+    isTrue,
+    reason: 'the per-file cap must be 512 KiB on every load: $capReads',
   );
   final id3 = spy.spy?.opens.firstOrNull?.id3Bytes;
   note(
