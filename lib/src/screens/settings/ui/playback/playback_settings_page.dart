@@ -9,9 +9,11 @@ import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import '../soon_row.dart';
 import 'listen_rule_sheet.dart';
+import 'playback_audio_section.dart';
 
-/// Playback: the previous button and the listening history are live; the
-/// sound rows are "coming soon" until the engine supports them.
+/// Playback: the previous button, the ReplayGain rows and the listening
+/// history are live; gapless, fades, crossfade and the output device are
+/// "coming soon".
 class PlaybackSettingsPage extends ConsumerStatefulWidget {
   const PlaybackSettingsPage({super.key});
 
@@ -113,36 +115,7 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
             ),
           ],
         ),
-        SetupSection(
-          title: Text(l10n.settingsPlaybackBlockSound),
-          children: [
-            if (desktop)
-              SoonRow(
-                icon: KIcons.outputDevice,
-                title: Text(l10n.settingsPlaybackOutputDevice),
-                desc: l10n.settingsPlaybackAuto,
-              ),
-            SoonRow(
-              icon: KIcons.replayGain,
-              title: Text(l10n.settingsPlaybackReplayGain),
-              desc: l10n.settingsPlaybackOff,
-            ),
-            SoonRow(
-              icon: KIcons.preamp,
-              title: Text(l10n.settingsPlaybackPreamp),
-              desc:
-                  '${l10n.settingsPlaybackPreampValue(0)}\n'
-                  '${l10n.settingsPlaybackNeedsReplayGain}',
-            ),
-            SoonRow(
-              icon: KIcons.clipping,
-              title: Text(l10n.settingsPlaybackClipping),
-              desc:
-                  '${l10n.settingsPlaybackClippingDesc}\n'
-                  '${l10n.settingsPlaybackNeedsReplayGain}',
-            ),
-          ],
-        ),
+        PlaybackAudioSection(desktop: desktop),
         SetupSection(
           title: Text(l10n.settingsPlaybackBlockHistory),
           children: [

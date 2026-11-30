@@ -135,6 +135,15 @@
   "settingsPlaybackPreamp": "Preamp",
   "settingsPlaybackClipping": "Prevent clipping",
   "settingsPlaybackClippingDesc": "Lowers the level when the preamp would distort the sound.",
+  "settingsPlaybackReplayGainCaption": "Evens out the volume between tracks using the ReplayGain tags of the file.",
+  "settingsPlaybackReplayGainTrack": "By track",
+  "settingsPlaybackReplayGainTrackDesc": "Every track equally loud",
+  "settingsPlaybackReplayGainAlbum": "By album",
+  "settingsPlaybackReplayGainAlbumDesc": "Keeps the loud and quiet parts between the tracks of an album",
+  "settingsPlaybackReplayGainAuto": "Automatic",
+  "settingsPlaybackReplayGainAutoDesc": "By album when tracks of one album play in a row, otherwise by track",
+  "settingsPlaybackPreampCaption": "Added on top of the ReplayGain level.",
+  "settingsPlaybackPreampDefault": "Default",
   "settingsPlaybackOff": "Off",
   "settingsPlaybackAuto": "Automatic",
   "settingsPlaybackPreviousButton": "Previous button",
@@ -219,14 +228,6 @@
         "type": "int"
       },
       "seconds": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsPlaybackPreampValue": "{db} dB",
-  "@settingsPlaybackPreampValue": {
-    "placeholders": {
-      "db": {
         "type": "int"
       }
     }
