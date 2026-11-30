@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/kanaru.dart';
 import 'package:kanaru/kanaru_error_app.dart';
@@ -83,9 +84,16 @@ Future<void> _prepareSettings() async {
 /// page adds the platform's default music folder (Linux: `XDG_MUSIC_DIR` that
 /// `tool/integration_test.sh` points at the fixtures; Android: `/Music`, where
 /// the runner pushed them), then the harness presses the page's arrow.
-Future<RunningApp> startKanaru(WidgetTester tester) async {
+///
+/// [overrides] go to `runKanaru(overrides:)`: override inner providers (for
+/// example `onlineRemotePlaybackProvider`), never one the app already
+/// overrides.
+Future<RunningApp> startKanaru(
+  WidgetTester tester, {
+  List<Override> overrides = const [],
+}) async {
   await _prepareSettings();
-  await runKanaru(extensions: bundledExtensions);
+  await runKanaru(extensions: bundledExtensions, overrides: overrides);
   await tester.pump();
   if (find.byType(KanaruErrorApp).evaluate().isNotEmpty) {
     throw TestFailure('The app failed to start (KanaruErrorApp is shown)');

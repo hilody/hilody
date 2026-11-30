@@ -162,6 +162,7 @@ extension _RemoteLoads on MediaKitEngine {
         // adopt this resolve, so it is not put into mpv.
         if (s.idle || s.eofReached || _tracker.currentToken == null) return;
         pending.slotted = true;
+        _open.releaseNext(pending);
         _keepOnlyCurrentSlot();
         _slots.addNext(
           LoadSlot(

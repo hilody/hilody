@@ -210,6 +210,12 @@ class RemoteOpenCoordinator {
     if (identical(current, p)) current = null;
   }
 
+  /// The engine put [p] into mpv: the slot owns its abandon signal now, so
+  /// a later next must not abandon the track that is about to play.
+  void releaseNext(PendingOpen p) {
+    if (identical(next, p)) next = null;
+  }
+
   /// Play / pause while the current open waits. True = taken over.
   bool onPlayPause(bool playing) {
     final c = current;

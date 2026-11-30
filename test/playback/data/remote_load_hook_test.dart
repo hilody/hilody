@@ -88,14 +88,49 @@ void main() {
     expect(await run(), HookOutcome.pinned);
     expect(mpv.sets, [
       ('file-local-options/demuxer-lavf-format', 'mp3'),
-      ('file-local-options/demuxer-lavf-o', 'protocol_whitelist=[none]'),
+      (
+        'file-local-options/demuxer-lavf-o',
+        'protocol_whitelist=[none],usetoc=1',
+      ),
     ]);
+    expect(
+      mpv.props['file-local-options/demuxer-lavf-o'],
+      contains('usetoc=1'),
+    );
     expect(mpv.gets.where((g) => g != 'path'), [
       'file-local-options/demuxer-lavf-format',
       'file-local-options/demuxer-lavf-o',
     ]);
     expect(mpv.commands, isEmpty);
     expect(codes, isEmpty);
+  });
+
+  for (final f in ['mov', 'matroska']) {
+    test('$f keeps the whitelist alone, no usetoc', () async {
+      slots.replaceWith(slot(format: f));
+      mpv.props['path'] = _url;
+      expect(await run(), HookOutcome.pinned);
+      expect(mpv.sets[1], (
+        'file-local-options/demuxer-lavf-o',
+        'protocol_whitelist=[none]',
+      ));
+    });
+  }
+
+  test('mp3 without usetoc read back is pinned with a warning', () async {
+    final fixed = FakeMpvConsole(accepted: {'stream-open-filename'})
+      ..props['path'] = _url
+      ..props['file-local-options/demuxer-lavf-format'] = 'mp3'
+      ..props['file-local-options/demuxer-lavf-o'] = 'protocol_whitelist=none';
+    slots.replaceWith(slot());
+    final out = await runRemoteLoadHook(
+      mpv: fixed,
+      slots: slots,
+      onCode: (t, c) => codes.add((t, c)),
+    );
+    expect(out, HookOutcome.pinned);
+    expect(codes, isEmpty);
+    expect(logs.any((l) => l.contains('TOC')), isTrue);
   });
 
   test('a resume offset is a third pin with three decimals', () async {
@@ -115,7 +150,13 @@ void main() {
     expect(await run(), HookOutcome.pinned);
   });
 
-  for (final wrong in ['protocol_whitelist=file', '']) {
+  for (final wrong in [
+    'protocol_whitelist=file',
+    '',
+    'usetoc=1',
+    'protocol_whitelist=none,file',
+    'protocol_whitelist=none,usetoc=1,protocol_whitelist=file',
+  ]) {
     test('read-back "$wrong" refuses with options-not-applied', () async {
       final fixed = FakeMpvConsole(accepted: {'stream-open-filename'})
         ..props['path'] = _url

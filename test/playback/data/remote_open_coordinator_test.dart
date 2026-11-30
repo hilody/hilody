@@ -149,6 +149,16 @@ void main() {
     },
   );
 
+  test('releaseNext clears only the identical next', () {
+    final stale = open.beginNext(_t(2, 2), 'http://h/b');
+    final n = open.beginNext(_t(3, 3), 'http://h/c');
+    open.releaseNext(stale);
+    expect(open.next, same(n));
+    open.releaseNext(n);
+    expect(open.next, isNull);
+    expect(n.abandonedSignal.isCompleted, isFalse);
+  });
+
   test('a next already in mpv is not adopted', () async {
     final n = open.beginNext(_t(2, 2), 'http://h/b')..slotted = true;
     final c = current('http://h/b', entry: 2);

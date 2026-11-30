@@ -339,7 +339,7 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
             RegExp('[\\[\\]]'),
             '',
           ),
-          'protocol_whitelist=none',
+          'protocol_whitelist=none,usetoc=1',
         );
         expect(r['stream-open-filename'], isNot('kanaru-refused://'));
         // An unset start reads back as the string `none` on mpv 0.41 (the docs

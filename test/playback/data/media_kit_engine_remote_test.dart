@@ -98,6 +98,9 @@ class _Mpv implements MpvConsole {
 class _Port implements RemotePlayback {
   final answers = <Uri, Completer<RemoteOpenOptions?>>{};
   final abandoned = <Uri, bool>{};
+
+  /// Per call, in order, so a repeated URL keeps each call's own signal.
+  final abandonedByCall = <Uri, List<bool>>{};
   final calls = <Uri>[];
 
   void answer(
@@ -112,7 +115,15 @@ class _Port implements RemotePlayback {
   }) {
     calls.add(uri);
     this.abandoned[uri] = false;
-    unawaited(abandoned.then((_) => this.abandoned[uri] = true));
+    final signals = abandonedByCall.putIfAbsent(uri, () => []);
+    final i = signals.length;
+    signals.add(false);
+    unawaited(
+      abandoned.then((_) {
+        this.abandoned[uri] = true;
+        signals[i] = true;
+      }),
+    );
     return (answers[uri] = Completer<RemoteOpenOptions?>()).future;
   }
 
@@ -138,6 +149,7 @@ EngineMedia _remote(int id, String url, {int handoff = 1}) =>
 
 const _a = 'http://127.0.0.1:4000/tok/a.mp3';
 const _b = 'http://127.0.0.1:4000/tok/b.mp3';
+const _c = 'http://127.0.0.1:4000/tok/c.mp3';
 
 /// Lets queued microtasks and zero-delay work run; no real time passes.
 Future<void> _settle() => pumpEventQueue(times: 60);
@@ -304,6 +316,77 @@ void main() {
     // mpv opens it: the slot gives its pins.
     mpv.props['path'] = _b;
     expect(await engine.runLoadHookForTest(), HookOutcome.pinned);
+  });
+
+  group('a slotted next', () {
+    /// A plays, B is handed in and slotted, mpv then advances to B.
+    Future<void> advanceToSlottedB({required bool remoteA}) async {
+      await engine.load(
+        remoteA ? _remote(1, _a) : _local(1, 'a.flac'),
+        next: _remote(2, _b, handoff: 2),
+        play: true,
+      );
+      if (remoteA) {
+        await passGrace();
+        port.answer(_a);
+      }
+      await _settle();
+      port.answer(_b);
+      await _settle();
+      expect(mpv.ids, [10, 11]);
+      mpv.playingPos = 1;
+      await engine.poll();
+      await _settle();
+    }
+
+    final followUps = <String, Future<void> Function()>{
+      'a remote next': () async {
+        await engine.setNext(_remote(3, _c, handoff: 3));
+      },
+      'a local next': () async {
+        await engine.setNext(_local(3, 'c.flac', handoff: 3));
+      },
+      'no next': () => engine.setNext(null),
+      'the same track again (repeat one)': () async {
+        await engine.setNext(_remote(2, _b, handoff: 4));
+      },
+    };
+    for (final remoteA in [true, false]) {
+      for (final f in followUps.entries) {
+        test(
+          'keeps its signal while playing after a '
+          '${remoteA ? 'remote' : 'local'} current, followed by ${f.key}',
+          () async {
+            await advanceToSlottedB(remoteA: remoteA);
+            await f.value();
+            await _settle();
+            final calls = port.abandonedByCall[Uri.parse(_b)]!;
+            expect(calls.first, isFalse);
+            await engine.stop();
+            await _settle();
+            expect(calls.first, isTrue);
+          },
+        );
+      }
+    }
+
+    test(
+      'is abandoned through its slot when replaced before it plays',
+      () async {
+        await engine.load(
+          _local(1, 'a.flac'),
+          next: _remote(2, _b, handoff: 2),
+          play: true,
+        );
+        await _settle();
+        port.answer(_b);
+        await _settle();
+        await engine.setNext(_remote(3, _a, handoff: 3));
+        await _settle();
+        expect(port.abandoned[Uri.parse(_b)], isTrue);
+        expect(port.calls, contains(Uri.parse(_a)));
+      },
+    );
   });
 
   test('a replaced next is never appended and is abandoned', () async {
