@@ -357,8 +357,9 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
     3. the format must be one of `mp3`, `mov`, `matroska`, else refuse with code `options-not-applied`;
     4. set `file-local-options/demuxer-lavf-format`, `file-local-options/demuxer-lavf-o=protocol_whitelist=[none]`
        and, for a resume offset, `file-local-options/start`;
-    5. **read both pins back** (mpv returns its own bracket-free form: `protocol_whitelist=none`); a mismatch or a throw
-       refuses with `options-not-applied`;
+       (mp3 only: `protocol_whitelist=[none],usetoc=1`, so ffmpeg seeks by the Xing/Info TOC instead of reading up to the target; no TOC = normal seek);
+    5. **read both pins back** (mpv returns its own bracket-free form: `protocol_whitelist=none[,usetoc=1]`); a wrong or missing whitelist, an extra item or a throw
+       refuses with `options-not-applied`; a missing `usetoc=1` only logs a warning (slow seeks, not security);
     6. **refuse** by setting the plain property `stream-open-filename=kanaru-refused://` and reading it back: mpv opens
        nothing, the entry fails with **no request** and mpv goes on to the next entry. If the read-back fails the hook
        logs a warning and completes the slot's `abandoned` (the proxy then refuses its GET). The hook never sends a
@@ -369,7 +370,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
     `failureOf`). Codes are keyed by `EngineToken`, consumed once and cleared on reset; one helper attaches them for
     both the poll path and the event path.
   - **Read-back list** of a remote load, at hook time: `file-local-options/demuxer-lavf-format` (`mp3`),
-    `file-local-options/demuxer-lavf-o` (`protocol_whitelist=none`), `file-local-options/start` (`2` for a 2 s resume;
+    `file-local-options/demuxer-lavf-o` (`protocol_whitelist=none,usetoc=1` for mp3), `file-local-options/start` (`2` for a 2 s resume;
     `none` when unset, as read on Linux mpv 0.41), `stream-open-filename` (the URL, or `kanaru-refused://` when refused). A local entry reads
     `''` for the format and `protocol_whitelist=file` for the options.
   - **Log redaction:** `redactProxyToken` (first step of `scrubPaths`) replaces everything after `host:port` of any
