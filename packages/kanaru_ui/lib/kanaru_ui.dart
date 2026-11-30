@@ -52,6 +52,7 @@ export 'src/widgets/k_locate_button.dart';
 export 'src/widgets/k_list_action_button.dart';
 export 'src/widgets/k_prompt_button.dart';
 export 'src/widgets/k_list_row.dart';
+export 'src/widgets/k_marquee_text.dart' show KMarqueeText;
 export 'src/widgets/k_more_button.dart';
 export 'src/widgets/k_nav_row.dart';
 export 'src/widgets/k_page.dart';
