@@ -16,6 +16,7 @@ class AndroidMediaPermissions implements MediaPermissions {
     required this.sdkInt,
     this.readStatus = _pluginStatus,
     this.requestPermission = _pluginRequest,
+    this.openSettingsCall = openAppSettings,
     this.statusWait = const Duration(seconds: 30),
   });
 
@@ -31,6 +32,7 @@ class AndroidMediaPermissions implements MediaPermissions {
   /// Plugin seams, replaced in tests.
   final Future<PermissionStatus> Function(Permission) readStatus;
   final Future<PermissionStatus> Function(Permission) requestPermission;
+  final Future<bool> Function() openSettingsCall;
 
   static Future<PermissionStatus> _pluginStatus(Permission p) => p.status;
   static Future<PermissionStatus> _pluginRequest(Permission p) => p.request();
@@ -73,7 +75,7 @@ class AndroidMediaPermissions implements MediaPermissions {
   ) async {
     try {
       return await body();
-    } on Exception catch (error, stack) {
+    } on Object catch (error, stack) {
       _log.warning('Permission call failed', error, stack);
       return _failed;
     }
@@ -124,8 +126,8 @@ class AndroidMediaPermissions implements MediaPermissions {
   @override
   Future<bool> openSettings() async {
     try {
-      return await openAppSettings();
-    } on Exception catch (error, stack) {
+      return await openSettingsCall();
+    } on Object catch (error, stack) {
       _log.warning('Could not open the app settings', error, stack);
       return false;
     }

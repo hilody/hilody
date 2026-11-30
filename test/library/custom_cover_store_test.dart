@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:kanaru/src/database/database.dart' hide CoverColors;
 import 'package:sqlite3/sqlite3.dart' show SqliteException;
 import 'package:kanaru/src/database/state/database_providers.dart';
@@ -307,6 +308,66 @@ void main() {
       importer: importer,
       gcMinAge: const Duration(hours: 1), // the GC cannot be what cleans up
       importTimeout: const Duration(milliseconds: 50),
+    );
+
+    test(
+      'a late cleanup that fails logs one warning and raises nothing',
+      () async {
+        final quick = stalledStore();
+        importer.hang = Completer<void>();
+        final records = <LogRecord>[];
+        final sub = Logger.root.onRecord.listen(records.add);
+        final level = Logger.root.level;
+        Logger.root.level = Level.ALL;
+        final uncaught = <Object>[];
+        try {
+          final done = Completer<void>();
+          runZonedGuarded(
+            () async {
+              await expectLater(
+                quick.importCover(
+                  CustomCoverKind.album,
+                  _album,
+                  source('s', _img(1)),
+                ),
+                throwsA(isA<FileSystemException>()),
+              );
+              await db.customStatement(
+                'DROP TABLE custom_covers',
+              ); // the reference query fails
+              importer.hang!.complete();
+              await until(
+                () => records.any(
+                  (r) => r.loggerName == 'kanaru.library.custom_cover',
+                ),
+                what: 'cleanup warning',
+              );
+              await Future<void>.delayed(const Duration(milliseconds: 200));
+              done.complete();
+            },
+            (e, _) {
+              uncaught.add(e);
+              if (!done.isCompleted) done.complete();
+            },
+          );
+          await done.future.timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => fail('late cleanup warning scenario timed out'),
+          );
+        } finally {
+          await sub.cancel();
+          Logger.root.level = level;
+        }
+
+        expect(uncaught, isEmpty);
+        final warnings = records
+            .where((r) => r.loggerName == 'kanaru.library.custom_cover')
+            .toList();
+        expect(warnings, hasLength(1));
+        final key = _FakeImporter.keyOf(_img(1));
+        expect(warnings.single.message, contains(key));
+        expect(warnings.single.message, isNot(contains(root.path)));
+      },
     );
 
     test(
