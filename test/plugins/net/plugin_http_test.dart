@@ -214,6 +214,47 @@ void main() {
       await closed.future.timeout(const Duration(seconds: 3));
     });
 
+    test('a hung lookup is a connect timeout', () async {
+      final hung = PluginHttpClient(
+        resolver: (_) => Completer<List<InternetAddress>>().future,
+        dialer: dialer.call,
+        context: trustingTestCert(),
+        connectLimit: const Duration(milliseconds: 200),
+      );
+      expect(
+        await failed(hung.send(request(), deadline: deadline)),
+        PluginHttpFailure.connectTimeout,
+      );
+    });
+
+    test('a hung dial is a connect timeout', () async {
+      final hung = PluginHttpClient(
+        resolver: resolver.call,
+        dialer: HangingDialer().call,
+        context: trustingTestCert(),
+        connectLimit: const Duration(milliseconds: 200),
+      );
+      expect(
+        await failed(hung.send(request(), deadline: deadline)),
+        PluginHttpFailure.connectTimeout,
+      );
+    });
+
+    test('a deadline inside a hung dial is a connect timeout', () async {
+      final hung = PluginHttpClient(
+        resolver: resolver.call,
+        dialer: HangingDialer().call,
+        context: trustingTestCert(),
+        connectLimit: const Duration(seconds: 10),
+      );
+      expect(
+        await failed(
+          hung.send(request(), deadline: const Duration(milliseconds: 200)),
+        ),
+        PluginHttpFailure.connectTimeout,
+      );
+    });
+
     test('a cancel stops the exchange and closes the socket', () async {
       final closed = Completer<void>();
       final arrived = Completer<void>();

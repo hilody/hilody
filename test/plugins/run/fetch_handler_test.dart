@@ -594,6 +594,17 @@ void main() {
     );
   });
 
+  test('a connect timeout is a network failure for the plugin', () async {
+    final h = HttpPluginFetchHandler(
+      http: _FailingClient(PluginHttpFailure.connectTimeout),
+      limiter: PluginLimiter(spacing: Duration.zero),
+    );
+    expect(
+      (await h.handle(req(onServer('/')), job())).outcome,
+      EngineFetchOutcome.network,
+    );
+  });
+
   test('a throwing resolver, client or limiter never throws out', () async {
     final failing = HttpPluginFetchHandler(
       http: PluginHttpClient(
@@ -632,6 +643,19 @@ class _ThrowingClient extends PluginHttpClient {
     required Duration deadline,
     CancelToken? cancel,
   }) => throw StateError('client');
+}
+
+class _FailingClient extends PluginHttpClient {
+  _FailingClient(this.failure);
+
+  final PluginHttpFailure failure;
+
+  @override
+  Future<Result<PluginHttpResponse, PluginHttpFailure>> send(
+    PluginHttpRequest request, {
+    required Duration deadline,
+    CancelToken? cancel,
+  }) async => Err(failure);
 }
 
 class _ThrowingLimiter extends PluginLimiter {

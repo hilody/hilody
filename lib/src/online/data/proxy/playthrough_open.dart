@@ -112,7 +112,6 @@ Future<OpenOutcome> _sniff(
             error,
             installId: view.installId,
             sourceName: view.name,
-            opening: false,
           ),
         );
       case Ok(value: final v):

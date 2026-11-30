@@ -203,6 +203,7 @@ class StreamFetchHandler {
         PluginHttpFailure.tooLarge => EngineFetchOutcome.invalidResponse,
         PluginHttpFailure.cancelled => EngineFetchOutcome.abandoned,
         PluginHttpFailure.network ||
-        PluginHttpFailure.timeout => EngineFetchOutcome.network,
+        PluginHttpFailure.timeout ||
+        PluginHttpFailure.connectTimeout => EngineFetchOutcome.network,
       };
 }

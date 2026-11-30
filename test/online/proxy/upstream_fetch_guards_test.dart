@@ -162,7 +162,7 @@ void main() {
       },
     );
 
-    test('a connect timeout is busy', () async {
+    test('a connect timeout is offline', () async {
       final client = PluginHttpClient(
         resolver: FakeResolver(proxyHosts).call,
         dialer: HangingDialer().call,
@@ -181,7 +181,7 @@ void main() {
         cancel: CancelToken(),
       );
       final failure = (result as Err<UpstreamOpen, RemoteFailure?>).error;
-      expect(failure?.kind, RemoteFailureKind.busy);
+      expect(failure?.kind, RemoteFailureKind.offline);
     });
   });
 }
