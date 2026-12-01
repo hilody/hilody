@@ -3,14 +3,29 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
+import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
 
 import '../../database/support/test_db.dart';
 import '../../plugins/data/store_test_support.dart';
 import 'tracks_test_support.dart';
 
-/// Median milliseconds of three writes of 200 new cards on [db].
-Future<int> medianUpsertMs(AppDatabase db) async {
+/// 200 new cards where the columns differ: half with a cover, some without
+/// an artist, some with an album, some with a duration.
+List<OnlineCard> mixedCards(String prefix) => [
+  for (var i = 0; i < 200; i++)
+    track(
+      '$prefix-$i',
+      artist: i % 5 == 0 ? null : 'Artist $i',
+      album: i % 4 == 0 ? CardRef(name: 'Album ${i % 7}') : null,
+      duration: i % 3 == 0 ? Duration(seconds: 100 + i) : null,
+      artworkUrl: i.isEven ? 'https://cdn.example.com/c/$i.jpg' : null,
+    ),
+];
+
+/// Median milliseconds of three writes of 200 new cards on [db]; [mixed]
+/// uses [mixedCards] instead of cards that all carry the same columns.
+Future<int> medianUpsertMs(AppDatabase db, {bool mixed = false}) async {
   final rows = PluginRows(db);
   final id = testInstallId();
   await installStreaming(rows);
@@ -19,14 +34,16 @@ Future<int> medianUpsertMs(AppDatabase db) async {
   await writer.upsertCards(id, [track('warm-up')]);
   final times = <int>[];
   for (var run = 0; run < 3; run++) {
-    final cards = [
-      for (var i = 0; i < 200; i++)
-        track(
-          'run$run-$i',
-          artist: 'Artist $i',
-          artworkUrl: 'https://cdn.example.com/c/$i.jpg',
-        ),
-    ];
+    final cards = mixed
+        ? mixedCards('run$run')
+        : [
+            for (var i = 0; i < 200; i++)
+              track(
+                'run$run-$i',
+                artist: 'Artist $i',
+                artworkUrl: 'https://cdn.example.com/c/$i.jpg',
+              ),
+          ];
     final watch = Stopwatch()..start();
     await writer.upsertCards(id, cards);
     watch.stop();
@@ -56,6 +73,19 @@ void main() {
     final ms = await medianUpsertMs(db);
     // ignore: avoid_print
     print('upsert 200 (file, background isolate): $ms ms');
+    expect(ms, lessThan(1000));
+  });
+
+  test('200 mixed cards, file database on a background isolate', () async {
+    final dir = Directory.systemTemp.createTempSync('kanaru-upsert-cost');
+    final db = AppDatabase.file(File('${dir.path}/kanaru.db'));
+    addTearDown(() async {
+      await db.close();
+      dir.deleteSync(recursive: true);
+    });
+    final ms = await medianUpsertMs(db, mixed: true);
+    // ignore: avoid_print
+    print('upsert 200 mixed (file, background isolate): $ms ms');
     expect(ms, lessThan(1000));
   });
 }

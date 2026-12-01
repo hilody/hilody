@@ -100,7 +100,7 @@ The full list is in [Foreign key list](#foreign-key-list).
 | `present` | In the library. | Scanner only. |
 | `missing` | File of a scanned source that was not seen in a complete scan of a reachable root. `missing_since` is set. | Scanner, on `present` rows only. |
 | `hidden` | The user took it out of the library: source removed, mount disabled, or folder excluded. One meaning only. | Lifecycle helpers. |
-| `remote` | Row of a reference-only source (`sources.kind = 'plugin'`). Never in the library. | `upsertTrackSnapshot`. |
+| `remote` | Row of a reference-only source (`sources.kind = 'plugin'`). Never in the library. | `upsertTrackSnapshot`, `upsertTrackSnapshots`. |
 
 - A rescan upsert keeps `hidden`.
 - `missing` rows may also be created by a playlist import (`createImportedPlaylist`): an M3U line for a file under a live local music folder with no `tracks` row gets a placeholder (snapshot of its `#EXTINF` title, artist and duration, `missing_since = now`; `hidden` instead when a live exclusion covers it) so the entry keeps its place. The next scan that finds the file upserts the same `(source_id, locator)` row and it returns to `present`; if the file never shows, the row ages out like any `missing` row (GC after `missingGraceMs`, unless a playlist entry still points at it).
@@ -839,7 +839,7 @@ Dart API of the coded groups. `lib/src/database/database.dart` is the barrel; th
 | connection | `configureConnection(CommonDatabase)`, `AppDatabase.file(File)`, `AppDatabase.openedConnection()`, `AppDatabase.sharedConnection` |
 | uids | `sourceUidForRemote(kind, account, root)` (rejects userinfo and query), `trackUid(sourceUid, locator)`, `excludedFolderUid(sourceUid, folderKey)`, `favoriteEntryUid(playlistUid, trackUid)`, `savedItemUid(sourceUid, kind, remoteId)` |
 | ids and order (pure, `lib/src/foundation/`) | `stableHashHex(parts, length)`, `stableUid(prefix, parts)`, `newUlid({nowMs, random})`, `isUlid`, `generateKeyBetween(a, b)`, `generateNKeysBetween(a, b, n)` |
-| writes | `upsertTrackSnapshot(db, tracks, companion)`, `insertOrRevive(db, table, row, now:, reviveColumns:)` |
+| writes | `upsertTrackSnapshot(db, tracks, companion)`, `upsertTrackSnapshots(db, tracks, companions)` (batched twin, import `track_snapshot_batch.dart` directly, not in the barrel: one source, multi-row statements under 999 variables, same rules, ids in input order), `insertOrRevive(db, table, row, now:, reviveColumns:)` |
 | folders | `folderLocatorRange(folderKey)`, `applyFolderExclusion(db, {sourceId, folderKey, displayPath, now})`, `removeFolderExclusion(db, {sourceId, folderKey, now})`, `excludedFolderKeys(db, sourceId)` |
 | scanner writes | `markTracksMissing(db, trackIds, now)`, `replaceTrackArtists(db, trackId, artists)`, `upsertTrackDetails(db, companion)`, `upsertCoverColors(db, {...})`, `coverColorsFor(db, coverKey)` (decoded `({seed, colors, version})?`, null for a missing or malformed row; an upsert with an older `version` is ignored) |
 | custom covers | `setCustomCover(db, kind, itemKey, coverKey)` (returns the replaced key), `clearCustomCover(db, kind, itemKey)` (returns the removed key), `customCoverKey(db, kind, itemKey)`, `watchCustomCoverKey(appDb, kind, itemKey)`, `referencedCustomCoverKeys(db)`, `isCustomCoverKeyReferenced(db, coverKey)`; `CustomCoverKind` |

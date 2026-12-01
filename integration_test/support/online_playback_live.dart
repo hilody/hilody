@@ -146,283 +146,312 @@ Future<void> liveAudius(WidgetTester tester) async {
         '`python3 -m http.server 8765` running in the plugins clone?',
       );
   }
-  final prepared = await services.held.prepareFromRepo(repoId, 'audius').result;
-  final held = switch (prepared) {
-    Ok(:final value) => value,
-    Err(:final error) => throw TestFailure('Audius package not ready: $error'),
-  };
-  final installed = await c
-      .read(pluginActionsProvider)
-      .installer
-      .install(held.token);
-  if (installed is! Installed) {
-    throw TestFailure('Audius install ended as ${installed.runtimeType}');
-  }
-  final installId = held.installId;
-
-  // ---- 2. search ----
-  final key = (installId: installId, query: 'Blinding Lights');
-  final sub = c.listen(onlineSourceSearchProvider(key), (_, _) {});
-  addTearDown(sub.close);
-  await app.pumpUntil(
-    () {
-      final v = c.read(onlineSourceSearchProvider(key));
-      if (v is SearchFailed) {
-        throw TestFailure('live search failed: ${v.failure.kind.name}');
-      }
-      return v is SearchResults;
-    },
-    what: 'Audius results',
-    timeout: const Duration(seconds: 60),
-  );
-  final view = c.read(onlineSourceSearchProvider(key)) as SearchResults;
-  final cards = playQueueCards(view.sections);
-  expect(cards.length, greaterThanOrEqualTo(2));
-
-  // ---- 3. play the first result, seek once, next once ----
-  final controller = c.read(playerControllerProvider);
-  PlaybackPosition? lastPos;
-  final posSub = controller.position.listen((p) => lastPos = p);
-  addTearDown(posSub.cancel);
-  // Track-level failures (a gated Audius result) are allowed and logged;
-  // source-, network- and `remote` skips fail the run.
-  final notices = <PlaybackNotice>[];
-  final noticeSub = controller.notices.listen(notices.add);
-  addTearDown(noticeSub.cancel);
-  Duration pos() => lastPos?.position ?? Duration.zero;
-  Object? now() => c.read(nowPlayingProvider).value?.entryId;
-  // The position of the CURRENT entry only: a position event of the entry
-  // that just ended must not count for the next one.
-  bool sounding(Object? notEntry, Duration atLeast) {
-    final entry = now();
-    return entry != null &&
-        entry != notEntry &&
-        lastPos?.entryId == entry &&
-        pos() >= atLeast;
-  }
-
-  const wait = Duration(seconds: 60);
-  final tapped = Stopwatch()..start();
-  final result = await OnlinePlayAction(
-    writer: c.read(onlineTrackWriterProvider),
-    requests: c.read(playRequestsProvider.notifier),
-    commands: c.read(playbackCommandsProvider),
-  ).playFrom(installId, 'Audius', cards, 0);
-  expect(result, OnlinePlayResult.played);
-  await app.pumpUntil(
-    () => sounding(null, const Duration(milliseconds: 1)),
-    what: 'the first sound',
-    timeout: wait,
-  );
-  final firstByteMs = tapped.elapsedMilliseconds;
-  final firstEntry = now();
-  final flags = spy.spy?.opens.firstOrNull?.vbrFlags;
-  note(
-    'VBR header flags: '
-    '${flags == null ? 'none' : '0x${flags.toRadixString(16)} '
-              '(frames ${flags & 1 != 0}, bytes ${flags & 2 != 0}, '
-              'TOC ${flags & 4 != 0}, quality ${flags & 8 != 0})'}; '
-    'hook read-back demuxer-lavf-o: $hookReads; '
-    'demuxer-max-bytes: $capReads',
-  );
-  expect(
-    capReads.isNotEmpty && capReads.every((v) => double.tryParse(v) == 524288),
-    isTrue,
-    reason: 'the per-file cap must be 512 KiB on every load: $capReads',
-  );
-  final id3 = spy.spy?.opens.firstOrNull?.id3Bytes;
-  note(
-    'first byte (tap -> position > 0): $firstByteMs ms; first ID3 tag: $id3 B',
-  );
-  note(
-    'first MPEG frame VBR header: '
-    '${spy.spy?.opens.firstOrNull?.vbrHeader ?? 'none (no Xing/Info/VBRI)'}',
-  );
-  await app.pumpUntil(
-    () => sounding(null, const Duration(seconds: 20)),
-    what: '20 s of audio',
-    timeout: wait,
-  );
-  // One explicit seek to about 50 % of the first track; the engine
-  // pins `usetoc=1` for mp3, so the seek must open a new proxy GET.
-  final firstLength = lastPos?.duration;
-  final seekTo =
-      firstLength != null && firstLength > const Duration(seconds: 40)
-      ? firstLength ~/ 2
-      : pos() + const Duration(seconds: 30);
-  final getsBeforeSeek = proxyGets.length;
-  final cacheState = <String>[];
-  for (final p in const [
-    'demuxer-cache-duration',
-    'demuxer-cache-time',
-    'cache-buffering-state',
-  ]) {
-    try {
-      cacheState.add('$p=${await native!.getProperty(p)}');
-    } on Object catch (e) {
-      cacheState.add('$p=<${e.runtimeType}>');
+  // The repository is the test-only localhost one: take it out again in the
+  // body, while the app's providers are alive (a teardown runs after the
+  // widget tree is gone and the write queue closed), also when a step throws.
+  // Plugins installed from it stay installed.
+  var testOk = false;
+  try {
+    final prepared = await services.held
+        .prepareFromRepo(repoId, 'audius')
+        .result;
+    final held = switch (prepared) {
+      Ok(:final value) => value,
+      Err(:final error) => throw TestFailure(
+        'Audius package not ready: $error',
+      ),
+    };
+    final installed = await c
+        .read(pluginActionsProvider)
+        .installer
+        .install(held.token);
+    if (installed is! Installed) {
+      throw TestFailure('Audius install ended as ${installed.runtimeType}');
     }
-  }
-  note('before the seek: ${cacheState.join(' ')}');
-  final seekClock = Stopwatch()..start();
-  await controller.seek(seekTo);
-  await app.pumpUntil(
-    () => sounding(null, seekTo + const Duration(seconds: 2)),
-    what: 'audio after the seek',
-    timeout: const Duration(seconds: 40),
-  );
-  final seekGets = proxyGets.skip(getsBeforeSeek).toList();
-  final total = seekGets.isEmpty ? 0 : seekGets.first.total;
-  note(
-    'seek to $seekTo of ${firstLength ?? '?'} -> sound after '
-    '${seekClock.elapsedMilliseconds} ms; proxy GETs after the seek '
-    '(start/length): ${seekGets.map((g) => '${g.start}/${g.length}').join(', ')}'
-    '; new GET at >= 40 % and > 64 KiB: '
-    '${total > 0 && seekGets.any((g) => g.start >= total * 0.4 && g.length > 64 * 1024)}',
-  );
-  expect(
-    seekGets,
-    isNotEmpty,
-    reason: 'the seek must open a new proxy GET (usetoc=1 pinned for mp3)',
-  );
-  lastPos = null;
-  final nextClock = Stopwatch()..start();
-  await controller.next();
-  await app.pumpUntil(
-    () => sounding(firstEntry, const Duration(milliseconds: 1)),
-    what: 'the next track',
-    timeout: wait,
-  );
-  // Not the gap between two tracks: the time from the tap on next to sound.
-  note(
-    'next pressed -> new entry sounding: ${nextClock.elapsedMilliseconds} ms',
-  );
-  await app.pumpUntil(
-    () => sounding(firstEntry, const Duration(seconds: 3)),
-    what: '3 s of the next track',
-    timeout: const Duration(seconds: 40),
-  );
+    final installId = held.installId;
 
-  // The natural hand-over gap: let the second track end and time the third.
-  final secondEntry = now();
-  final length = lastPos?.duration;
-  if (cards.length >= 3 &&
-      length != null &&
-      length > const Duration(seconds: 10)) {
-    const tail = Duration(seconds: 3);
-    final clock = Stopwatch()..start();
-    await controller.seek(length - tail);
+    // ---- 2. search ----
+    final key = (installId: installId, query: 'Blinding Lights');
+    final sub = c.listen(onlineSourceSearchProvider(key), (_, _) {});
+    addTearDown(sub.close);
     await app.pumpUntil(
-      () => sounding(secondEntry, const Duration(milliseconds: 1)),
-      what: 'the third track after the natural end of the second',
+      () {
+        final v = c.read(onlineSourceSearchProvider(key));
+        if (v is SearchFailed) {
+          throw TestFailure('live search failed: ${v.failure.kind.name}');
+        }
+        return v is SearchResults;
+      },
+      what: 'Audius results',
+      timeout: const Duration(seconds: 60),
+    );
+    final view = c.read(onlineSourceSearchProvider(key)) as SearchResults;
+    final cards = playQueueCards(view.sections);
+    expect(cards.length, greaterThanOrEqualTo(2));
+
+    // ---- 3. play the first result, seek once, next once ----
+    final controller = c.read(playerControllerProvider);
+    PlaybackPosition? lastPos;
+    final posSub = controller.position.listen((p) => lastPos = p);
+    addTearDown(posSub.cancel);
+    // Track-level failures (a gated Audius result) are allowed and logged;
+    // source-, network- and `remote` skips fail the run.
+    final notices = <PlaybackNotice>[];
+    final noticeSub = controller.notices.listen(notices.add);
+    addTearDown(noticeSub.cancel);
+    Duration pos() => lastPos?.position ?? Duration.zero;
+    Object? now() => c.read(nowPlayingProvider).value?.entryId;
+    // The position of the CURRENT entry only: a position event of the entry
+    // that just ended must not count for the next one.
+    bool sounding(Object? notEntry, Duration atLeast) {
+      final entry = now();
+      return entry != null &&
+          entry != notEntry &&
+          lastPos?.entryId == entry &&
+          pos() >= atLeast;
+    }
+
+    const wait = Duration(seconds: 60);
+    final tapped = Stopwatch()..start();
+    final result = await OnlinePlayAction(
+      writer: c.read(onlineTrackWriterProvider),
+      requests: c.read(playRequestsProvider.notifier),
+      commands: c.read(playbackCommandsProvider),
+    ).playFrom(installId, 'Audius', cards, 0);
+    expect(result, OnlinePlayResult.played);
+    await app.pumpUntil(
+      () => sounding(null, const Duration(milliseconds: 1)),
+      what: 'the first sound',
       timeout: wait,
     );
-    // Seek latency and position-tick resolution are inside this number.
+    final firstByteMs = tapped.elapsedMilliseconds;
+    final firstEntry = now();
+    final flags = spy.spy?.opens.firstOrNull?.vbrFlags;
     note(
-      'natural hand-over: seek ${tail.inSeconds} s before the end -> third '
-      'track sounding ${clock.elapsedMilliseconds} ms; gap about '
-      '${clock.elapsedMilliseconds - tail.inMilliseconds} ms',
+      'VBR header flags: '
+      '${flags == null ? 'none' : '0x${flags.toRadixString(16)} '
+                '(frames ${flags & 1 != 0}, bytes ${flags & 2 != 0}, '
+                'TOC ${flags & 4 != 0}, quality ${flags & 8 != 0})'}; '
+      'hook read-back demuxer-lavf-o: $hookReads; '
+      'demuxer-max-bytes: $capReads',
     );
-  } else {
-    note('natural hand-over not measured (needs 3 cards and a known length)');
-  }
-  await controller.pause();
-  var trackLevel = 0;
-  var unplayableRemote = 0;
-  final bad = <String>[];
-  for (final n in notices) {
-    switch (n) {
-      case TrackFailed(:final cause, :final code)
-          when cause == RemoteFailureCause.gone:
-        trackLevel++;
-        note('track-level notice: TrackFailed cause=gone code=$code');
-      case TrackSkipped(:final reason, :final count)
-          when reason == UnplayableReason.remote:
-        unplayableRemote += count;
-        bad.add('TrackSkipped(remote) x$count');
-      default:
-        bad.add(n.runtimeType.toString());
+    expect(
+      capReads.isNotEmpty &&
+          capReads.every((v) => double.tryParse(v) == 524288),
+      isTrue,
+      reason: 'the per-file cap must be 512 KiB on every load: $capReads',
+    );
+    final id3 = spy.spy?.opens.firstOrNull?.id3Bytes;
+    note(
+      'first byte (tap -> position > 0): $firstByteMs ms; first ID3 tag: $id3 B',
+    );
+    note(
+      'first MPEG frame VBR header: '
+      '${spy.spy?.opens.firstOrNull?.vbrHeader ?? 'none (no Xing/Info/VBRI)'}',
+    );
+    await app.pumpUntil(
+      () => sounding(null, const Duration(seconds: 20)),
+      what: '20 s of audio',
+      timeout: wait,
+    );
+    // One explicit seek to about 50 % of the first track; the engine
+    // pins `usetoc=1` for mp3, so the seek must open a new proxy GET.
+    final firstLength = lastPos?.duration;
+    final seekTo =
+        firstLength != null && firstLength > const Duration(seconds: 40)
+        ? firstLength ~/ 2
+        : pos() + const Duration(seconds: 30);
+    final getsBeforeSeek = proxyGets.length;
+    final cacheState = <String>[];
+    for (final p in const [
+      'demuxer-cache-duration',
+      'demuxer-cache-time',
+      'cache-buffering-state',
+    ]) {
+      try {
+        cacheState.add('$p=${await native!.getProperty(p)}');
+      } on Object catch (e) {
+        cacheState.add('$p=<${e.runtimeType}>');
+      }
     }
-  }
-  note(
-    'notices: ${notices.length}; track-level TrackFailed $trackLevel; '
-    'Unplayable(remote) skips $unplayableRemote; other: $bad',
-  );
-  expect(
-    bad,
-    isEmpty,
-    reason: 'a source-level, network-level or remote-skip notice was shown',
-  );
+    note('before the seek: ${cacheState.join(' ')}');
+    final seekClock = Stopwatch()..start();
+    await controller.seek(seekTo);
+    await app.pumpUntil(
+      () => sounding(null, seekTo + const Duration(seconds: 2)),
+      what: 'audio after the seek',
+      timeout: const Duration(seconds: 40),
+    );
+    final seekGets = proxyGets.skip(getsBeforeSeek).toList();
+    final total = seekGets.isEmpty ? 0 : seekGets.first.total;
+    note(
+      'seek to $seekTo of ${firstLength ?? '?'} -> sound after '
+      '${seekClock.elapsedMilliseconds} ms; proxy GETs after the seek '
+      '(start/length): ${seekGets.map((g) => '${g.start}/${g.length}').join(', ')}'
+      '; new GET at >= 40 % and > 64 KiB: '
+      '${total > 0 && seekGets.any((g) => g.start >= total * 0.4 && g.length > 64 * 1024)}',
+    );
+    expect(
+      seekGets,
+      isNotEmpty,
+      reason: 'the seek must open a new proxy GET (usetoc=1 pinned for mp3)',
+    );
+    lastPos = null;
+    final nextClock = Stopwatch()..start();
+    await controller.next();
+    await app.pumpUntil(
+      () => sounding(firstEntry, const Duration(milliseconds: 1)),
+      what: 'the next track',
+      timeout: wait,
+    );
+    // Not the gap between two tracks: the time from the tap on next to sound.
+    note(
+      'next pressed -> new entry sounding: ${nextClock.elapsedMilliseconds} ms',
+    );
+    await app.pumpUntil(
+      () => sounding(firstEntry, const Duration(seconds: 3)),
+      what: '3 s of the next track',
+      timeout: const Duration(seconds: 40),
+    );
 
-  // ---- 4. time the 200-row play-window upsert (last step) ----
-  // The write `OnlinePlayAction.playFrom` does for a play window: the same
-  // `OnlineTrackWriter.upsertCards`, from the app's own provider.
-  const songs = [
-    ('Shape of You', 'Ed Sheeran'),
-    ('Blinding Lights', 'The Weeknd'),
-    ('Someone Like You', 'Adele'),
-    ('Bad Guy', 'Billie Eilish'),
-    ('Uptown Funk', 'Mark Ronson'),
-  ];
-  final synthetic = [
-    for (var n = 0; n < 200; n++)
-      OnlineCard(
-        kind: OnlineCardKind.track,
-        id: 'kanaru-it-upsert-$n',
-        title: songs[n % songs.length].$1,
-        artist: songs[n % songs.length].$2,
-        duration: Duration(milliseconds: 180000 + n * 1000),
-      ),
-  ];
-  final writer = c.read(onlineTrackWriterProvider);
-  var coldMs = 0;
-  var warmMs = 0;
-  var bodyOk = false;
-  try {
-    final coldClock = Stopwatch()..start();
-    await writer.upsertCards(installId, synthetic);
-    coldMs = coldClock.elapsedMilliseconds;
-    final warmClock = Stopwatch()..start();
-    await writer.upsertCards(installId, synthetic);
-    warmMs = warmClock.elapsedMilliseconds;
-    note('200-row upsert: cold $coldMs ms, warm $warmMs ms');
-    bodyOk = true;
-  } finally {
-    // No run leaves junk in the device's app data. Rows only: the plugin's
-    // source row is the Audius install's own and stays. The tracks FK is
-    // ON DELETE RESTRICT, so a referenced row makes the delete throw.
-    final db = c.read(appDatabaseProvider);
-    final sourceId = (await (db.select(
-      db.sources,
-    )..where((s) => s.root.equals(installId))).getSingle()).id;
-    Future<int> remaining() async =>
-        (await (db.select(db.tracks)..where(
+    // The natural hand-over gap: let the second track end and time the third.
+    final secondEntry = now();
+    final length = lastPos?.duration;
+    if (cards.length >= 3 &&
+        length != null &&
+        length > const Duration(seconds: 10)) {
+      const tail = Duration(seconds: 3);
+      final clock = Stopwatch()..start();
+      await controller.seek(length - tail);
+      await app.pumpUntil(
+        () => sounding(secondEntry, const Duration(milliseconds: 1)),
+        what: 'the third track after the natural end of the second',
+        timeout: wait,
+      );
+      // Seek latency and position-tick resolution are inside this number.
+      note(
+        'natural hand-over: seek ${tail.inSeconds} s before the end -> third '
+        'track sounding ${clock.elapsedMilliseconds} ms; gap about '
+        '${clock.elapsedMilliseconds - tail.inMilliseconds} ms',
+      );
+    } else {
+      note('natural hand-over not measured (needs 3 cards and a known length)');
+    }
+    await controller.pause();
+    var trackLevel = 0;
+    var unplayableRemote = 0;
+    final bad = <String>[];
+    for (final n in notices) {
+      switch (n) {
+        case TrackFailed(:final cause, :final code)
+            when cause == RemoteFailureCause.gone:
+          trackLevel++;
+          note('track-level notice: TrackFailed cause=gone code=$code');
+        case TrackSkipped(:final reason, :final count)
+            when reason == UnplayableReason.remote:
+          unplayableRemote += count;
+          bad.add('TrackSkipped(remote) x$count');
+        default:
+          bad.add(n.runtimeType.toString());
+      }
+    }
+    note(
+      'notices: ${notices.length}; track-level TrackFailed $trackLevel; '
+      'Unplayable(remote) skips $unplayableRemote; other: $bad',
+    );
+    expect(
+      bad,
+      isEmpty,
+      reason: 'a source-level, network-level or remote-skip notice was shown',
+    );
+
+    // ---- 4. time the 200-row play-window upsert (last step) ----
+    // The write `OnlinePlayAction.playFrom` does for a play window: the same
+    // `OnlineTrackWriter.upsertCards`, from the app's own provider.
+    const songs = [
+      ('Shape of You', 'Ed Sheeran'),
+      ('Blinding Lights', 'The Weeknd'),
+      ('Someone Like You', 'Adele'),
+      ('Bad Guy', 'Billie Eilish'),
+      ('Uptown Funk', 'Mark Ronson'),
+    ];
+    final synthetic = [
+      for (var n = 0; n < 200; n++)
+        OnlineCard(
+          kind: OnlineCardKind.track,
+          id: 'kanaru-it-upsert-$n',
+          title: songs[n % songs.length].$1,
+          artist: songs[n % songs.length].$2,
+          duration: Duration(milliseconds: 180000 + n * 1000),
+        ),
+    ];
+    final writer = c.read(onlineTrackWriterProvider);
+    var coldMs = 0;
+    var warmMs = 0;
+    var bodyOk = false;
+    try {
+      final coldClock = Stopwatch()..start();
+      await writer.upsertCards(installId, synthetic);
+      coldMs = coldClock.elapsedMilliseconds;
+      final warmClock = Stopwatch()..start();
+      await writer.upsertCards(installId, synthetic);
+      warmMs = warmClock.elapsedMilliseconds;
+      note('200-row upsert: cold $coldMs ms, warm $warmMs ms');
+      bodyOk = true;
+    } finally {
+      // No run leaves junk in the device's app data. Rows only: the plugin's
+      // source row is the Audius install's own and stays. The tracks FK is
+      // ON DELETE RESTRICT, so a referenced row makes the delete throw.
+      final db = c.read(appDatabaseProvider);
+      final sourceId = (await (db.select(
+        db.sources,
+      )..where((s) => s.root.equals(installId))).getSingle()).id;
+      Future<int> remaining() async =>
+          (await (db.select(db.tracks)..where(
+                    (t) =>
+                        t.sourceId.equals(sourceId) &
+                        t.locator.like('kanaru-it-upsert-%'),
+                  ))
+                  .get())
+              .length;
+      try {
+        final removed =
+            await (db.delete(db.tracks)..where(
                   (t) =>
                       t.sourceId.equals(sourceId) &
                       t.locator.like('kanaru-it-upsert-%'),
                 ))
-                .get())
-            .length;
-    try {
-      final removed =
-          await (db.delete(db.tracks)..where(
-                (t) =>
-                    t.sourceId.equals(sourceId) &
-                    t.locator.like('kanaru-it-upsert-%'),
-              ))
-              .go();
-      note('synthetic rows removed: $removed');
-    } catch (e) {
-      // Never hide the failure of the body above.
-      note('synthetic rows cleanup failed: $e');
-      if (bodyOk) rethrow;
+                .go();
+        note('synthetic rows removed: $removed');
+      } catch (e) {
+        // Never hide the failure of the body above.
+        note('synthetic rows cleanup failed: $e');
+        if (bodyOk) rethrow;
+      }
+      if (bodyOk) {
+        expect(
+          await remaining(),
+          0,
+          reason: 'synthetic upsert rows were left behind',
+        );
+      }
     }
-    if (bodyOk) {
-      expect(
-        await remaining(),
-        0,
-        reason: 'synthetic upsert rows were left behind',
-      );
+    testOk = true;
+  } finally {
+    try {
+      final removed = await services.repos.remove(repoId);
+      if (removed == RepoRemoveResult.failed) {
+        final msg =
+            'the test repository $_servedRepository could not be removed';
+        if (testOk) throw TestFailure(msg);
+        note(msg);
+      }
+    } on TestFailure {
+      rethrow;
+    } on Object catch (e) {
+      final msg = 'removing the test repository failed: $e';
+      if (testOk) throw TestFailure(msg);
+      note(msg);
     }
   }
 }
