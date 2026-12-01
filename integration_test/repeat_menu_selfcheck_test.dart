@@ -196,7 +196,12 @@ void main() {
     // button inside that page (the player bar has one too).
     final Finder page;
     if (Platform.isAndroid) {
-      await tester.tap(find.byType(MiniPlayer));
+      final mini = find.byType(MiniPlayer).hitTestable();
+      await app.pumpUntil(
+        () => mini.evaluate().isNotEmpty,
+        what: 'the mini player',
+      );
+      await tester.tap(mini.first);
       page = find.byType(MobileNowPlaying);
     } else {
       container.read(nowPlayingPanelProvider.notifier).open();
@@ -301,23 +306,36 @@ void main() {
         await g.addPointer(location: Offset.zero);
         pointerAdded = true;
       }
-      await g.moveTo(tester.getCenter(page));
-      await g.moveTo(tester.getCenter(target));
-      await tester.pump(const Duration(milliseconds: 200));
+      for (var attempt = 0; attempt < 3; attempt++) {
+        // A key press and a mouse move both show the header (the page's key
+        // handler and its hover region); do both, then let the fade-in end.
+        await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+        await g.moveTo(tester.getCenter(page));
+        await g.moveTo(tester.getCenter(target));
+        await tester.pump(const Duration(milliseconds: 250));
+        if (target.hitTestable().evaluate().isNotEmpty) return;
+        debugPrint('REPEAT-CHECK poke attempt $attempt did not reveal it');
+      }
+    }
+
+    /// Taps [target] at its centre, or fails with the diagnostics when it is
+    /// not there or not hit-testable (never `.first` on an empty finder).
+    Future<void> tapGuarded(Finder target, String what) async {
+      final hittable = target.hitTestable();
+      if (hittable.evaluate().isEmpty) {
+        diagnose('before tap $what');
+        throw TestFailure('$what is not hit-testable; see REPEAT-CHECK diag');
+      }
+      await tester.tap(hittable.first);
     }
 
     Future<void> openRepeat(String state) async {
       await ensureOpen(state);
-      await poke(repeat.hitTestable().first);
-      if (repeat.hitTestable().evaluate().isEmpty) {
-        diagnose('before tap $state');
-        throw TestFailure(
-          'The repeat button in Now Playing is not hit-testable before '
-          'opening the menu ($state); see the REPEAT-CHECK diag lines',
-        );
+      await poke(repeat);
+      if (repeat.hitTestable().evaluate().isNotEmpty) {
+        buttonRect = tester.getRect(repeat.hitTestable().first);
       }
-      buttonRect = tester.getRect(repeat.hitTestable().first);
-      await tester.tap(repeat.hitTestable().first);
+      await tapGuarded(repeat, 'the repeat button ($state)');
       await settle();
       expect(
         find.byType(SelectionRow),
@@ -374,7 +392,7 @@ void main() {
       what: 'the sort button of the Songs tab',
     );
     buttonRect = tester.getRect(sort.first);
-    await tester.tap(sort.first);
+    await tapGuarded(sort, 'the sort button');
     await settle();
     expect(
       find.byType(SelectionRow),
