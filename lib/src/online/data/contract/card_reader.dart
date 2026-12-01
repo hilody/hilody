@@ -64,6 +64,8 @@ String? _text(Object? value, int max) {
           : Duration(milliseconds: ms),
       artworkUrl: httpsLink(raw['artworkUrl']),
       webUrl: httpsLink(raw['webUrl']),
+      plays: _plays(raw['plays']),
+      hasLyrics: raw['hasLyrics'] == true,
     ),
     null,
   );
@@ -96,4 +98,18 @@ CardRef? _readAlbum(Map<Object?, Object?> raw) {
   if (name == null) return null;
   final id = first?['id'];
   return CardRef(id: idProblem(id) == null ? id as String : null, name: name);
+}
+
+/// A play count: a whole number from 0 to [maxPlays] (a whole double counts).
+int? _plays(Object? value) {
+  final int number;
+  if (value is int) {
+    number = value;
+  } else if (value is double && value.isFinite && value == value.truncate()) {
+    if (value.abs() > maxPlays) return null;
+    number = value.toInt();
+  } else {
+    return null;
+  }
+  return number >= 0 && number <= maxPlays ? number : null;
 }

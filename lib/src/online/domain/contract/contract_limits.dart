@@ -29,3 +29,16 @@ const maxSuggestionRunes = 200;
 
 /// Longest search query a caller may send.
 const maxQueryRunes = 2000;
+
+const maxTabs = 20;
+const maxTabTitleRunes = 50;
+const maxGenres = 200;
+const maxGenreGroups = 30;
+const maxGenreTitleRunes = 100;
+const maxScriptNameChars = 64;
+
+/// Largest believed play count.
+const maxPlays = 10000000000000;
+
+/// Most note texts one read keeps; the rest are only counted.
+const maxNoteTexts = 20;

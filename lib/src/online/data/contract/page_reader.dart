@@ -1,10 +1,11 @@
 import '../../../plugins/domain/package/text_clean.dart';
 import '../../domain/contract/contract_limits.dart';
-import '../../domain/contract/online_card.dart';
+import '../../domain/contract/declared_scripts.dart';
 import '../../domain/contract/online_output_exception.dart';
 import '../../domain/contract/online_page.dart';
-import 'card_reader.dart';
+import '../../domain/contract/read_notes.dart';
 import 'output_json.dart';
+import 'section_reader.dart';
 
 /// Reads the output of `search`: `{filters?, sections?, items?, next?}`.
 /// `sections` win when non-empty; otherwise `items` become one untitled list
@@ -17,6 +18,48 @@ PageRead readSearchOutput(String json, {String? inputNext}) {
   if (data is! Map) {
     throw const OnlineOutputException('search output must be an object');
   }
+  return readPageMap(
+    data,
+    scripts: null,
+    nestedCalls: false,
+    searchExtras: true,
+    inputNext: inputNext,
+  );
+}
+
+/// Reads the output of a browse script that answers with a page (home, tab,
+/// genre, related, "see all"): lazy sections and `more.script` are read, a
+/// lazy section's own answer ([lazyAnswer]) may hold neither, filters are
+/// ignored. A flat list the plugin marked `rank: true` is ranked.
+PageRead readPageOutput(
+  String json, {
+  required DeclaredScripts scripts,
+  bool lazyAnswer = false,
+  String? inputNext,
+}) {
+  final data = decodeOutput(json);
+  if (data is! Map) {
+    throw const OnlineOutputException('page output must be an object');
+  }
+  return readPageMap(
+    data,
+    scripts: scripts,
+    nestedCalls: !lazyAnswer,
+    searchExtras: false,
+    inputNext: inputNext,
+  );
+}
+
+/// Reads a decoded page object (one decode per call). [scripts] null is
+/// search: its filters are read, calls and `rank` are not.
+PageRead readPageMap(
+  Map<Object?, Object?> data, {
+  required DeclaredScripts? scripts,
+  required bool nestedCalls,
+  required bool searchExtras,
+  String? inputNext,
+}) {
+  final label = scripts == null ? 'search' : 'page';
   final rawSections = data['sections'];
   final rawItems = data['items'];
   if (rawSections != null && rawSections is! List) {
@@ -27,35 +70,43 @@ PageRead readSearchOutput(String json, {String? inputNext}) {
   }
   final hasSections = rawSections is List && rawSections.isNotEmpty;
   if (!hasSections && rawItems is! List) {
-    throw const OnlineOutputException(
-      'search output has neither sections nor items',
-    );
+    throw OnlineOutputException('$label output has neither sections nor items');
   }
   final rawNext = data['next'];
   if (rawNext != null && rawNext is! String) {
     throw const OnlineOutputException('next must be a string or null');
   }
 
-  final notes = <String>[];
+  final notes = ReadNotes();
   final sections = <PageSection>[];
-  final budget = _CardBudget();
+  final budget = CardBudget();
   if (hasSections) {
-    final list = rawSections;
-    for (var i = 0; i < list.length; i++) {
-      if (i >= maxSections) {
-        notes.add(
-          '${list.length - maxSections} sections over the limit of '
-          '$maxSections',
-        );
-        break;
-      }
-      final section = _readSection(list[i], i + 1, budget, notes);
-      if (section != null) sections.add(section);
-    }
+    sections.addAll(
+      readSections(
+        rawSections.cast<Object?>(),
+        scripts: scripts,
+        nestedCalls: nestedCalls,
+        searchExtras: searchExtras,
+        budget: budget,
+        notes: notes,
+      ),
+    );
   } else {
-    final cards = _readCards(rawItems as List, 'items', budget, notes);
+    final cards = readCardList(
+      rawItems as List,
+      'items',
+      budget,
+      notes,
+      bounded: scripts != null,
+    );
     if (cards.isNotEmpty) {
-      sections.add(PageSection(layout: SectionLayout.list, cards: cards));
+      sections.add(
+        PageSection(
+          layout: SectionLayout.list,
+          cards: cards,
+          ranked: scripts != null && _readRank(data['rank'], notes),
+        ),
+      );
     }
   }
   if (budget.over > 0) {
@@ -72,93 +123,26 @@ PageRead readSearchOutput(String json, {String? inputNext}) {
   return PageRead(
     OnlinePage(
       sections: List.unmodifiable(sections),
-      filters: List.unmodifiable(_readFilters(data['filters'], notes)),
+      filters: List.unmodifiable(
+        searchExtras ? _readFilters(data['filters'], notes) : const [],
+      ),
       next: next,
+      flat: scripts != null && !hasSections,
     ),
-    List.unmodifiable(notes),
+    notes.texts,
+    notes.dropped,
   );
 }
 
-/// Cards kept so far over the whole page.
-class _CardBudget {
-  int kept = 0;
-  int over = 0;
+/// Whether a flat list is ranked; a non-bool `rank` is ignored with a note.
+bool _readRank(Object? rank, ReadNotes notes) {
+  if (rank == null) return false;
+  if (rank is bool) return rank;
+  notes.add('rank must be true or false');
+  return false;
 }
 
-PageSection? _readSection(
-  Object? raw,
-  int number,
-  _CardBudget budget,
-  List<String> notes,
-) {
-  if (raw is! Map) {
-    notes.add('section #$number: must be an object');
-    return null;
-  }
-  final items = raw['items'];
-  if (items is! List) {
-    notes.add('section #$number: lazy sections are not read');
-    return null;
-  }
-  final SectionLayout layout =
-      SectionLayout.values.where((l) => l.name == raw['layout']).firstOrNull ??
-      SectionLayout.list;
-  final rawTitle = raw['title'];
-  String? title;
-  if (rawTitle is String) {
-    final cleaned = cleanText(rawTitle);
-    final cut = String.fromCharCodes(cleaned.runes.take(maxSectionTitleRunes));
-    title = cut.trim().isEmpty ? null : cut.trim();
-  }
-  final cards = _readCards(items, 'section #$number', budget, notes);
-  if (cards.isEmpty) return null;
-  return PageSection(
-    title: title,
-    layout: layout,
-    cards: List.unmodifiable(cards),
-    moreFilter: _readMore(raw['more'], number, notes),
-  );
-}
-
-List<OnlineCard> _readCards(
-  List<Object?> raw,
-  String where,
-  _CardBudget budget,
-  List<String> notes,
-) {
-  final cards = <OnlineCard>[];
-  final seen = <String>{};
-  for (var j = 0; j < raw.length; j++) {
-    final (card, problem) = readCard(raw[j]);
-    if (card == null) {
-      notes.add('$where item #${j + 1}: $problem');
-    } else if (!seen.add(card.id)) {
-      notes.add('$where item #${j + 1}: repeated id');
-    } else if (budget.kept >= maxPageCards) {
-      budget.over++;
-    } else {
-      budget.kept++;
-      cards.add(card);
-    }
-  }
-  return cards;
-}
-
-String? _readMore(Object? more, int number, List<String> notes) {
-  if (more is! Map) return null;
-  if (more['script'] != null) {
-    notes.add('section #$number: more.script is not read');
-  }
-  final filter = more['filter'];
-  if (filter is String &&
-      filter.isNotEmpty &&
-      tokenBytes(filter) <= maxTokenBytes) {
-    return filter;
-  }
-  return null;
-}
-
-List<PageFilter> _readFilters(Object? raw, List<String> notes) {
+List<PageFilter> _readFilters(Object? raw, ReadNotes notes) {
   if (raw is! List) return const [];
   final out = <PageFilter>[];
   for (var i = 0; i < raw.length; i++) {

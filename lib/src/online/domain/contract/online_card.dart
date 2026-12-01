@@ -35,6 +35,8 @@ class OnlineCard {
     this.duration,
     this.artworkUrl,
     this.webUrl,
+    this.plays,
+    this.hasLyrics = false,
   });
 
   final OnlineCardKind kind;
@@ -49,6 +51,8 @@ class OnlineCard {
   final Duration? duration;
   final String? artworkUrl;
   final String? webUrl;
+  final int? plays;
+  final bool hasLyrics;
 
   @override
   bool operator ==(Object other) =>
@@ -62,7 +66,9 @@ class OnlineCard {
       other.album == album &&
       other.duration == duration &&
       other.artworkUrl == artworkUrl &&
-      other.webUrl == webUrl;
+      other.webUrl == webUrl &&
+      other.plays == plays &&
+      other.hasLyrics == hasLyrics;
 
   @override
   int get hashCode => Object.hash(
@@ -76,6 +82,8 @@ class OnlineCard {
     duration,
     artworkUrl,
     webUrl,
+    plays,
+    hasLyrics,
   );
 
   /// No titles or URLs: cards end up in logs.

@@ -279,4 +279,13 @@ void main() {
     expect(r.rejectionSummary, startsWith('${r.notes.length} dropped: '));
     expect('; '.allMatches(r.rejectionSummary!).length, lessThanOrEqualTo(4));
   });
+
+  test('a search page with rank: true reads as before', () {
+    final r = read({
+      'items': [c(1)],
+      'rank': true,
+    });
+    expect(r.page.sections.single.ranked, isFalse);
+    expect(r.notes, isEmpty);
+  });
 }
