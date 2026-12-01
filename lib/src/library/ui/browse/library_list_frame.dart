@@ -10,11 +10,12 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/sort_order.dart';
 import '../../domain/browse/list_view_prefs.dart';
 import '../../state/browse/list_prefs_providers.dart';
-import 'filter_debouncer.dart';
 import 'library_labels.dart';
 import 'library_list_scaffold.dart';
+import 'list_filter.dart';
 import 'list_sort_dialog.dart';
 import 'list_sort_popover.dart';
+import 'page_layer_scope.dart';
 
 /// What a list page shows right now: remembered sort and layout, the text
 /// typed in the filter field (empty when it is closed) and whether the field
@@ -34,8 +35,8 @@ typedef LibraryListContent = ({Widget leading, Widget body});
 /// the page [builder]'s list below. Owns the filter state of the page, which
 /// is never persisted: closing the field clears it.
 ///
-/// Back on the mobile shell first closes the filter field (a sort popover is
-/// its own route and closes before that).
+/// Back and Esc first close the filter field (a sort popover is its own route
+/// and closes before that); see `PageLayerScope`.
 class LibraryListFrame extends ConsumerStatefulWidget {
   const LibraryListFrame({
     super.key,
@@ -63,41 +64,38 @@ class LibraryListFrame extends ConsumerStatefulWidget {
 }
 
 class _LibraryListFrameState extends ConsumerState<LibraryListFrame> {
-  final TextEditingController _controller = TextEditingController();
-  bool _filterOpen = false;
-  String _filter = '';
-  final FilterDebouncer _debounce = FilterDebouncer();
+  final ListFilter _filter = ListFilter();
+  final FocusNode _focus = FocusNode(
+    debugLabel: 'LibraryListFrame',
+    skipTraversal: true,
+  );
   final ListSortGuard _sortGuard = ListSortGuard();
+
+  @override
+  void initState() {
+    super.initState();
+    _filter.addListener(_onFilterChanged);
+  }
 
   @override
   void dispose() {
     _sortGuard.close();
-    _debounce.cancel();
-    _controller.dispose();
+    _filter
+      ..removeListener(_onFilterChanged)
+      ..dispose();
+    _focus.dispose();
     super.dispose();
   }
 
-  /// The text field is immediate; the list query follows once typing pauses.
-  void _onFilterChanged(String text) => _debounce(text, (text) {
-    if (mounted) setState(() => _filter = text);
-  });
-
-  void _toggleFilter() {
-    _debounce.cancel();
-    setState(() {
-      if (_filterOpen) _controller.clear();
-      _filterOpen = !_filterOpen;
-      if (!_filterOpen) _filter = '';
-    });
+  void _onFilterChanged() {
+    if (mounted) setState(() {});
   }
 
-  void _closeFilter() {
-    _debounce.cancel();
-    setState(() {
-      _controller.clear();
-      _filter = '';
-      _filterOpen = false;
-    });
+  /// Back and Esc: closes the open field (true), else nothing to close.
+  bool _closeFilter() {
+    if (!_filter.open) return false;
+    _filter.close();
+    return true;
   }
 
   /// The container is taken now: the sort box is on the root navigator and
@@ -138,15 +136,14 @@ class _LibraryListFrameState extends ConsumerState<LibraryListFrame> {
     final input = (
       sort: prefs.sort,
       view: prefs.view,
-      filter: _filter,
-      filterOpen: _filterOpen,
+      filter: _filter.text,
+      filterOpen: _filter.open,
     );
     final content = widget.builder(context, input);
-    return PopScope(
-      canPop: !_filterOpen,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _filterOpen) _closeFilter();
-      },
+    return PageLayerScope(
+      active: _filter.open,
+      closeTop: _closeFilter,
+      focusNode: _focus,
       child: Column(
         children: [
           Padding(
@@ -159,21 +156,21 @@ class _LibraryListFrameState extends ConsumerState<LibraryListFrame> {
               onSortPressed: _openSort,
               onReverse: _reverseSort,
               reverseTooltip: l10n.libraryOrderReverse,
-              filterOpen: _filterOpen,
-              onFilterToggle: _toggleFilter,
+              filterOpen: _filter.open,
+              onFilterToggle: _filter.toggle,
               sortTooltip: l10n.libraryOrderTooltip,
               filterTooltip: l10n.libraryFilter,
             ),
           ),
-          if (_filterOpen)
+          if (_filter.open)
             Padding(
               padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x2),
               child: KFilterField(
-                controller: _controller,
+                controller: _filter.controller,
                 hint: widget.filterHint,
                 closeTooltip: l10n.libraryFilterClose,
-                onChanged: _onFilterChanged,
-                onClose: _closeFilter,
+                onChanged: (text) => _filter.typed(text, () => mounted),
+                onClose: _filter.close,
               ),
             ),
           Expanded(child: KScrollInkSurface(child: content.body)),

@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../domain/playlists/playlist_ids.dart';
 import 'playlist_edit_mode.dart';
-import 'playlist_filter_state.dart';
+import '../../browse/list_filter.dart';
 import 'playlist_reorder.dart';
 import 'playlist_shown_entries.dart';
 
@@ -25,7 +25,7 @@ class PlaylistEditHost {
   }
 
   final PlaylistEditMode edit;
-  final PlaylistFilterState filter;
+  final ListFilter filter;
   final BuildContext Function() context;
   final String Function() uid;
 

@@ -16,7 +16,7 @@ import 'playlist_edit_host.dart';
 import 'playlist_entry_removal.dart';
 import 'playlist_edit_mode.dart';
 import 'playlist_filter_field_sliver.dart';
-import 'playlist_filter_state.dart';
+import '../../browse/list_filter.dart';
 import 'playlist_list_bar.dart';
 import 'playlist_missing_note.dart';
 import 'playlist_page_actions.dart';
@@ -50,7 +50,7 @@ class PlaylistSongsHost extends ConsumerStatefulWidget {
 
   final PlaylistDetail detail;
   final PlaylistEditMode edit;
-  final PlaylistFilterState filter;
+  final ListFilter filter;
 
   /// The page's focus node: where focus lands when the last row is removed.
   final FocusNode pageFocus;
@@ -71,7 +71,7 @@ class PlaylistSongsHost extends ConsumerStatefulWidget {
 }
 
 class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost> {
-  PlaylistFilterState get _filter => widget.filter;
+  ListFilter get _filter => widget.filter;
   final ListSortGuard _sortGuard = ListSortGuard();
   final ShownEntriesMemo _memo = ShownEntriesMemo();
 

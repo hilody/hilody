@@ -1,12 +1,15 @@
 import 'package:flutter/widgets.dart';
 
-import '../../browse/filter_debouncer.dart';
-import 'playlist_edit_mode.dart' show SavedFilter;
+import 'filter_debouncer.dart';
 
-/// The filter of a playlist page: whether its field is open and what it holds
+/// The filter as it was when edit mode began: whether its field was open and
+/// what it held.
+typedef SavedFilter = ({bool open, String text});
+
+/// The filter of a list page: whether its field is open and what it holds
 /// (the debounced text the rows use). Never stored. Owned by the page (its
-/// Back / Esc chain reads it); the songs part listens and rebuilds.
-class PlaylistFilterState extends ChangeNotifier {
+/// Back / Esc scope reads it); the list part listens and rebuilds.
+class ListFilter extends ChangeNotifier {
   final TextEditingController controller = TextEditingController();
   final FilterDebouncer _debounce = FilterDebouncer();
 

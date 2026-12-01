@@ -10,10 +10,11 @@ import '../../domain/playlists/playlist_sort.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../../state/playlists/playlist_providers.dart';
 import '../browse/library_list_scaffold.dart';
+import '../browse/list_filter.dart';
+import '../browse/page_layer_scope.dart';
 import '../browse/list_sort_dialog.dart';
 import '../collections/collection_parts.dart';
 import '../m3u/m3u_entry_points.dart';
-import '../selection/selection_back.dart' show rootModalOpen;
 import '../selection/selection_inset.dart';
 import 'dialogs/create_playlist_dialog.dart';
 import 'list/new_playlist_shortcut.dart';
@@ -22,8 +23,6 @@ import 'list/playlists_list_bar.dart';
 import 'list/playlists_list_slivers.dart';
 import 'list/playlists_sort_actions.dart';
 import 'list/playlists_yours_header.dart';
-import 'page/playlist_back_chain.dart';
-import 'page/playlist_filter_state.dart';
 
 /// Root page of the Playlists tab. Desktop: the page "Playlist". Mobile: the
 /// tab root, with the hub of shortcuts above "Playlist của bạn".
@@ -41,11 +40,11 @@ class PlaylistsPage extends ConsumerStatefulWidget {
 class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
   static const BrowseList _list = BrowseList.playlists;
 
-  final PlaylistFilterState _filterState = PlaylistFilterState();
+  final ListFilter _filterState = ListFilter();
   final ListSortGuard _sortGuard = ListSortGuard();
   final KFabMenuController _fab = KFabMenuController();
 
-  /// Owns Esc while the filter is open (see `PlaylistBackScope`).
+  /// Owns Esc while the filter is open (see `PageLayerScope`).
   final FocusNode _focus = FocusNode(
     debugLabel: 'PlaylistsPage',
     skipTraversal: true,
@@ -119,113 +118,100 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
       empty: all != null && all.isEmpty,
       alive: () => mounted,
     );
-    // Back and Esc, outermost last: a dialog or sheet (root routes), the FAB
-    // menu (its own listener and key handler, nearer than this one), the
-    // filter, then the page. On the mobile shell Back first reaches the
-    // shell's own listener (it would go Home), so the filter answers Back
-    // itself, like the FAB menu; the scope's PopScope covers a page pushed
-    // above other routes, and its Focus owns Esc on desktop.
-    return BackButtonListener(
-      onBackButtonPressed: () async {
-        if (!filterOpen ||
-            rootModalOpen(context) ||
-            !(ModalRoute.isCurrentOf(context) ?? true) ||
-            !TickerMode.valuesOf(context).enabled) {
-          // Covered by a page or hidden behind another tab: not ours.
-          return false;
-        }
+    // Back and Esc, outermost last: a dialog or sheet (root routes), the
+    // selection panel, the FAB menu (its own listener and key handler, nearer
+    // than this one), the filter, then the page. On the mobile shell Back
+    // first reaches the shell's own listener (it would go Home), so the scope
+    // listens for Back itself.
+    return PageLayerScope(
+      active: filterOpen,
+      focusNode: _focus,
+      backListener: true,
+      outerMenu: _fab,
+      closeTop: () {
+        if (!filterOpen) return false;
         _filterState.close();
         return true;
       },
-      child: PlaylistBackScope(
-        active: filterOpen,
-        focusNode: _focus,
-        outerMenu: _fab,
-        closeTop: () {
-          if (!filterOpen) return false;
-          _filterState.close();
-          return true;
-        },
-        child: KFabMenu(
-          controller: _fab,
-          openTooltip: l10n.playlistFabOpen,
-          closeTooltip: l10n.playlistFabClose,
-          items: [
-            KFabMenuItem(
-              icon: KIcons.add,
-              label: l10n.playlistFabNew,
-              onPressed: _newPlaylist,
+      child: KFabMenu(
+        controller: _fab,
+        openTooltip: l10n.playlistFabOpen,
+        closeTooltip: l10n.playlistFabClose,
+        items: [
+          KFabMenuItem(
+            icon: KIcons.add,
+            label: l10n.playlistFabNew,
+            onPressed: _newPlaylist,
+          ),
+          KFabMenuItem(
+            icon: KIcons.fileImport,
+            label: l10n.playlistFabImport,
+            enabled: m3uAvailable,
+            onPressed: _importM3u,
+          ),
+          KFabMenuItem(
+            icon: KIcons.smartPlaylist,
+            label: l10n.playlistFabSmart,
+            enabled: false,
+            trailing: const ProBadge(),
+          ),
+        ],
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: gutter),
+              child: PageHeader(title: l10n.navPlaylists),
             ),
-            KFabMenuItem(
-              icon: KIcons.fileImport,
-              label: l10n.playlistFabImport,
-              enabled: m3uAvailable,
-              onPressed: _importM3u,
-            ),
-            KFabMenuItem(
-              icon: KIcons.smartPlaylist,
-              label: l10n.playlistFabSmart,
-              enabled: false,
-              trailing: const ProBadge(),
-            ),
-          ],
-          child: Column(
-            children: [
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: gutter),
-                child: PageHeader(title: l10n.navPlaylists),
-              ),
-              Expanded(
-                child: KScrollInkSurface(
-                  child: CustomScrollView(
-                    slivers: [
-                      const M3uImportProgressSliver(),
-                      if (mobile) const PlaylistsHub(),
-                      if (mobile && hasAny) const PlaylistsYoursHeader(),
-                      if (hasAny)
-                        KStickyBarSliver(
-                          height: playlistsBarHeight(
-                            scaler,
-                            filterOpen: filterOpen,
-                          ),
-                          child: PlaylistsListBar(
-                            countText: collectionCountText(
-                              shown: shown?.length,
-                              total: all.length,
-                              filtering: _filterState.text.isNotEmpty,
-                              plain: l10n.playlistCount,
-                              unit: l10n.plScreensUnitPlaylists,
-                              l10n: l10n,
-                            ),
-                            view: prefs.view,
-                            sort: prefs.sort,
-                            onSortPressed: _openSort,
-                            onReverse: _reverseSort,
-                            filterOpen: filterOpen,
-                            onFilterToggle: _filterState.toggle,
-                            filterController: _filterState.controller,
-                            onFilterChanged: (text) =>
-                                _filterState.typed(text, () => mounted),
-                            onFilterClose: _filterState.close,
-                          ),
+            Expanded(
+              child: KScrollInkSurface(
+                child: CustomScrollView(
+                  slivers: [
+                    const M3uImportProgressSliver(),
+                    if (mobile) const PlaylistsHub(),
+                    if (mobile && hasAny) const PlaylistsYoursHeader(),
+                    if (hasAny)
+                      KStickyBarSliver(
+                        height: playlistsBarHeight(
+                          scaler,
+                          filterOpen: filterOpen,
                         ),
-                      PlaylistsListSlivers(
-                        async: async,
-                        shown: shown,
-                        view: prefs.view,
-                        onCreate: _newPlaylist,
-                        onImport: m3uAvailable ? _importM3u : null,
+                        child: PlaylistsListBar(
+                          countText: collectionCountText(
+                            shown: shown?.length,
+                            total: all.length,
+                            filtering: _filterState.text.isNotEmpty,
+                            plain: l10n.playlistCount,
+                            unit: l10n.plScreensUnitPlaylists,
+                            l10n: l10n,
+                          ),
+                          view: prefs.view,
+                          sort: prefs.sort,
+                          onSortPressed: _openSort,
+                          onReverse: _reverseSort,
+                          filterOpen: filterOpen,
+                          onFilterToggle: _filterState.toggle,
+                          filterController: _filterState.controller,
+                          onFilterChanged: (text) =>
+                              _filterState.typed(text, () => mounted),
+                          onFilterClose: _filterState.close,
+                        ),
                       ),
-                      const SliverToBoxAdapter(
-                        child: SizedBox(height: KFabMenu.listEndPadding),
-                      ),
-                      const SelectionInsetSliver(),
-                    ],
-                  ),
+                    PlaylistsListSlivers(
+                      async: async,
+                      shown: shown,
+                      view: prefs.view,
+                      onCreate: _newPlaylist,
+                      onImport: m3uAvailable ? _importM3u : null,
+                    ),
+                    const SliverToBoxAdapter(
+                      child: SizedBox(height: KFabMenu.listEndPadding),
+                    ),
+                    const SelectionInsetSliver(),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

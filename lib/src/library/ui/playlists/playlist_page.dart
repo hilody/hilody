@@ -10,10 +10,10 @@ import '../detail/detail_tint.dart';
 import '../library_locations.dart';
 import '../playlist_common/playlist_labels.dart';
 import '../../../../l10n/gen/app_localizations.dart';
-import 'page/playlist_back_chain.dart';
 import 'page/playlist_edit_mode.dart';
 import 'page/playlist_edit_toggle.dart';
-import 'page/playlist_filter_state.dart';
+import '../browse/list_filter.dart';
+import '../browse/page_layer_scope.dart';
 import 'page/playlist_hero.dart';
 import 'page/playlist_page_states.dart';
 import 'page/playlist_songs_slivers.dart';
@@ -38,7 +38,7 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
   final PlaylistEditMode _edit = PlaylistEditMode();
 
   /// The filter of the songs part; here so Back / Esc can close it.
-  final PlaylistFilterState _filter = PlaylistFilterState();
+  final ListFilter _filter = ListFilter();
 
   /// Owns Esc while a layer (edit mode, the filter) is open: focus sits in the
   /// page then, so the desktop shell's own Esc (history back) is not asked and
@@ -96,7 +96,7 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
           ), summary.autoCoverKeys.firstOrNull);
     return ListenableBuilder(
       listenable: Listenable.merge([_edit, _filter]),
-      builder: (context, child) => PlaylistBackScope(
+      builder: (context, child) => PageLayerScope(
         active: _edit.editing || _filter.open,
         closeTop: _closeTop,
         focusNode: _focus,

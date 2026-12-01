@@ -39,7 +39,3 @@ class PlaylistEditMode extends ChangeNotifier {
     notifyListeners();
   }
 }
-
-/// The filter as it was when edit mode began: whether its field was open and
-/// what it held.
-typedef SavedFilter = ({bool open, String text});
