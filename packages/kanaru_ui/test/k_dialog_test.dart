@@ -366,6 +366,18 @@ void main() {
       expect(out, [false, false, true]);
     });
 
+    testWidgets('system Back closes the dialog and gives false', (
+      tester,
+    ) async {
+      final out = <Object?>[];
+      await open(tester, out, message: 'Body');
+      expect(find.text('Go'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Go'), findsNothing);
+      expect(out, [false]);
+    });
+
     testWidgets('destructive uses KDestructiveButton, plain does not', (
       tester,
     ) async {
