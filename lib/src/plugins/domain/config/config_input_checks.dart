@@ -93,36 +93,36 @@ ConfigCheck checkInputText(InputField field, String text) {
         ValueProblem.tooShort => ConfigCheck.bad(
           ConfigIssue(ConfigIssueKind.tooShort, field.minLength),
         ),
-        _ => ConfigCheck.bad(
+        ValueProblem.tooLong => ConfigCheck.bad(
           ConfigIssue(
             ConfigIssueKind.tooLong,
             field.maxLength ?? configMaxText,
           ),
         ),
+        // A text box has no other rule today; a new one reads as invalid
+        // rather than as a wrong length.
+        _ => const ConfigCheck.bad(ConfigIssue(ConfigIssueKind.badItem)),
       };
   }
 }
 
-/// A parsed number held to the store's rule. A bound is named only when the
-/// field has it; a number past the safe range with no bound to name reads as
-/// not a (whole) number.
+/// A parsed number held to the store's rule. The store decides accept or
+/// refuse; the bound the message names is found by comparing, so a bound past
+/// the safe range is still named. With no bound to name, a refused number
+/// reads as not a (whole) number.
 ConfigCheck _numberCheck(InputField field, num number, bool whole) {
+  if (valueProblem(field, number) == null) return ConfigCheck.value(number);
   final min = field.min;
   final max = field.max;
-  return switch (valueProblem(field, number)) {
-    null => ConfigCheck.value(number),
-    ValueProblem.belowMin when min != null && number < min => ConfigCheck.bad(
-      ConfigIssue(ConfigIssueKind.belowMin, min),
-    ),
-    ValueProblem.aboveMax when max != null && number > max => ConfigCheck.bad(
-      ConfigIssue(ConfigIssueKind.aboveMax, max),
-    ),
-    _ => ConfigCheck.bad(
-      ConfigIssue(
-        whole ? ConfigIssueKind.notInteger : ConfigIssueKind.notNumber,
-      ),
-    ),
-  };
+  if (min != null && number < min) {
+    return ConfigCheck.bad(ConfigIssue(ConfigIssueKind.belowMin, min));
+  }
+  if (max != null && number > max) {
+    return ConfigCheck.bad(ConfigIssue(ConfigIssueKind.aboveMax, max));
+  }
+  return ConfigCheck.bad(
+    ConfigIssue(whole ? ConfigIssueKind.notInteger : ConfigIssueKind.notNumber),
+  );
 }
 
 /// A list: [rows] are the non-blank rows in order. [bad] are the positions of

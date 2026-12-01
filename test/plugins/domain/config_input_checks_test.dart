@@ -86,6 +86,27 @@ void main() {
         ConfigIssueKind.belowMin,
       );
     });
+    test('a bound past the safe range is still named', () {
+      final big = BigInt.two.pow(54).toInt();
+      final minField = InputField(
+        key: 'a',
+        title: 'A',
+        format: InputFormat.number,
+        min: big,
+      );
+      final maxField = InputField(
+        key: 'b',
+        title: 'B',
+        format: InputFormat.number,
+        max: -big,
+      );
+      final below = checkInputText(minField, '9007199254740993');
+      expect(_kind(below), ConfigIssueKind.belowMin);
+      expect(below.issue!.n, big);
+      final above = checkInputText(maxField, '-9007199254740993');
+      expect(_kind(above), ConfigIssueKind.aboveMax);
+      expect(above.issue!.n, -big);
+    });
     test('number text has no float noise or point', () {
       expect(configNumberText(0.1 + 0.2), '0.3');
       expect(configNumberText(2.0), '2');

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/plugins/domain/config/config_collection_rules.dart';
 import 'package:kanaru/src/plugins/domain/config/config_field.dart';
 import 'package:kanaru/src/plugins/domain/config/config_number_text.dart';
 import 'package:kanaru/src/plugins/domain/config/config_required.dart';
@@ -154,7 +155,7 @@ void main() {
       expectProblem(f, 'a', ValueProblem.wrongType);
     });
 
-    test('multiple: a max above the options count still caps at the count', () {
+    test('multiple: all options fit under a larger maxItems', () {
       final f = SelectField(
         key: 'k',
         title: 'K',
@@ -162,9 +163,18 @@ void main() {
         options: _opts,
         maxItems: _opts.length + 5,
       );
-      final all = [for (final o in _opts) o.value];
-      expectProblem(f, all, null);
-      expectProblem(f, [...all, all.first], ValueProblem.badItem);
+      expectProblem(f, [for (final o in _opts) o.value], null);
+    });
+
+    // Repeats and non-options are refused before counting, so the cap is
+    // reachable only through the count rule itself.
+    test('the count rule holds a larger max to the cap', () {
+      final n = _opts.length;
+      expect(countProblem(n, min: null, max: n + 5, cap: n), isNull);
+      expect(
+        countProblem(n + 1, min: null, max: n + 5, cap: n),
+        ValueProblem.tooManyItems,
+      );
     });
   });
 
