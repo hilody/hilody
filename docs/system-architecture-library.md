@@ -332,7 +332,8 @@ state `library/state/playlists/`. A repository on the existing `playlists` and
 flow (no longer a seed). The folder splits as `add_to_playlist.dart` (flow and
 guard), `_model` (pure rules, no Flutter), `_options` (`AddToPlaylistPickerContent`:
 what the picker shows), `_confirm` (`AddConfirmStep`), `_message` (toast text),
-`already_in_playlist_dialog.dart` and `pending_playlist_name_dialog.dart`.
+`already_in_playlist_dialog.dart`. The "New playlist…" option opens the shared
+`PlaylistNameDialog` (`playlists/dialogs/`), whose filter lives in `PlaylistNameField`.
 
 1. **Request**: `AddToPlaylistRequest({tracks, sourceLabel, excludePlaylistUid})`
    (`playlists/playlist_models.dart`; compares tracks in order). An empty list

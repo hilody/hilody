@@ -291,6 +291,17 @@ void main() {
       tester,
     ) async {
       final c = await openDialog(tester);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byWidgetPredicate(
+            (w) => w is Text && w.data == c.l10n.playlistCreateTitle,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('chỉ được tạo khi bấm Thêm'), findsNothing);
+      expect(find.textContaining('only created'), findsNothing);
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.controller!.text, 'New playlist');
       expect(
@@ -323,6 +334,26 @@ void main() {
       await tester.enterText(find.byType(TextField), 'ok');
       await tester.pump();
       expect(confirm(tester, c).onPressed, isNotNull);
+    });
+
+    testWidgets('system Back closes the dialog without a pending option', (
+      tester,
+    ) async {
+      final c = await openDialog(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(c.pendingNames, isEmpty);
+    });
+
+    testWidgets('tapping outside closes the dialog without a pending option', (
+      tester,
+    ) async {
+      final c = await openDialog(tester);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(c.pendingNames, isEmpty);
     });
 
     testWidgets('Enter ignores an invalid name', (tester) async {
