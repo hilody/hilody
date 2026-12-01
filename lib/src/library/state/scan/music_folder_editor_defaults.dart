@@ -1,7 +1,6 @@
 import 'package:logging/logging.dart';
 
 import '../../../platform/domain/local_audio_catalog.dart';
-import '../../../platform/domain/media_permissions.dart';
 import '../../data/scan/scan_folders.dart';
 import '../../domain/music_folder.dart';
 import '../../domain/scan/folder_paths.dart';
@@ -23,9 +22,7 @@ extension MusicFolderDefaults on MusicFolderEditor {
     try {
       if (defaultsApplied()) return;
       final state = await permissions.status();
-      if (state.applies && state.audio != MediaPermissionStatus.granted) {
-        return;
-      }
+      if (state.audioBlocked) return;
       await markDefaultsApplied();
       if ((await liveScanFolders(db)).isNotEmpty) return;
       final suggestion = await catalog.suggestedMusicFolder();

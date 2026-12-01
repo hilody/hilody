@@ -23,6 +23,7 @@ export 'src/widgets/form/k_number_spec.dart';
 export 'src/widgets/form/k_text_field_row.dart';
 export 'src/widgets/k_action_card.dart';
 export 'src/widgets/k_alert_dot.dart';
+export 'src/widgets/k_modal_close_once.dart';
 export 'src/widgets/k_check_mark.dart';
 export 'src/widgets/k_chip.dart';
 export 'src/widgets/k_chip_line.dart';

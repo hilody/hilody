@@ -347,8 +347,8 @@ Where they are used: the card in `MobileNowPlaying`, the lyrics screen (`screens
 - **`showLyricsForTrack(context, id, {followsPlaying})`**: a bottom sheet (`showKSheet`, root navigator) on the mobile shell, a dialog
   of `KLayout.dialog` (`showKDialog`) on the desktop shell, chosen with `FormFactor`. With `followsPlaying` it closes once when the
   playing track changes or stops (Now Playing entry points); opened from a song menu it stays on its track. Every close goes through
-  one guarded path: it pops only while the modal is the current route (a later pop waits for that), and a second request (a double tap,
-  a track change during the exit animation) does nothing.
+  one guarded path (`KModalCloseOnce` in `kanaru_ui`, shared with the sleep timer modal): it pops only while the modal is the current route (a later pop waits for that), and a second request (a double tap,
+  a track change during the exit animation) does nothing; a waiting pop re-checks that the modal is still the current route.
 - **Body** (`LyricsForTrackBody`, optional `onFindOnline`): header "Lời cho bài này" and a settings button (`KIcons.settings`, tooltip
   "Cài đặt lời bài") and a close button; a status line (`LyricsStatusLine.of`, `surfaceContainerHighest` r16: searching with a spinner,
   failed, paused, not found, no plugin, automatic search off, "Không có lời trên máy"; none for lyrics that show, off, instrumental);

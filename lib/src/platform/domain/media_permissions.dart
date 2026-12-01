@@ -23,6 +23,10 @@ class MediaPermissionState {
   /// False where the platform has no media permissions.
   bool get applies => audio != MediaPermissionStatus.notApplicable;
 
+  /// The platform asks for media permissions and audio is not granted, so the
+  /// library cannot read music files.
+  bool get audioBlocked => applies && audio != MediaPermissionStatus.granted;
+
   /// Both granted, or not applicable. [MediaPermissionStatus.limited] is not
   /// granted.
   bool get allGranted => _ok(audio) && _ok(images);
@@ -45,7 +49,8 @@ class MediaPermissionState {
   int get hashCode => Object.hash(audio, images);
 
   @override
-  String toString() => 'MediaPermissionState(audio: ${audio.name}, '
+  String toString() =>
+      'MediaPermissionState(audio: ${audio.name}, '
       'images: ${images.name})';
 }
 

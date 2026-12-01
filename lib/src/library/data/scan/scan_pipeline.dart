@@ -1,7 +1,6 @@
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
-import '../../../platform/domain/media_permissions.dart';
 import '../../domain/scan/read_rules.dart';
 import '../../domain/scan/scan_folder.dart';
 import '../../domain/scan_status.dart';
@@ -35,7 +34,7 @@ Future<ScanOutcome> runScanPass(
       const ScanRunning(phase: ScanPhase.listing, done: 0, total: 0),
     );
     final perms = await d.permissions.status();
-    if (perms.applies && perms.audio != MediaPermissionStatus.granted) {
+    if (perms.audioBlocked) {
       return out..failureKind = 'permission';
     }
     final finished = <int>{};
