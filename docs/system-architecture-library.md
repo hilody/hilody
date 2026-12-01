@@ -332,7 +332,8 @@ state `library/state/playlists/`. A repository on the existing `playlists` and
 flow (no longer a seed). The folder splits as `add_to_playlist.dart` (flow and
 guard), `_model` (pure rules, no Flutter), `_options` (`AddToPlaylistPickerContent`:
 what the picker shows), `_confirm` (`AddConfirmStep`), `_message` (toast text),
-`already_in_playlist_dialog.dart` and `pending_playlist_name_dialog.dart`.
+`already_in_playlist_dialog.dart`. The "New playlist…" option opens the shared
+`PlaylistNameDialog` (`playlists/dialogs/`), whose filter lives in `PlaylistNameField`.
 
 1. **Request**: `AddToPlaylistRequest({tracks, sourceLabel, excludePlaylistUid})`
    (`playlists/playlist_models.dart`; compares tracks in order). An empty list
@@ -355,7 +356,7 @@ what the picker shows), `_confirm` (`AddConfirmStep`), `_message` (toast text),
    songs, repeats of a queue once). The Favorites hint is only its accessible
    description. No ⓘ. The footer shows the count of ticks, or the error of the
    last confirm in the error colour until the ticks change.
-4. **Name dialog** (`showPendingPlaylistNameDialog`): a visible body line, a
+4. **Name dialog** (`PlaylistNameDialog`, the create / duplicate dialog): a
    prefilled and selected default name (`nextDefaultName` over existing and
    pending names). Nothing is created here: a pending playlist is created on
    Add only if its key is still ticked.

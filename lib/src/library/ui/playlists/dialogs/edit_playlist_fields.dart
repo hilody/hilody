@@ -1,11 +1,17 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../domain/playlists/playlist_text_rules.dart';
 
+final _noControlChars = FilteringTextInputFormatter.deny(
+  RegExp(r'[\x00-\x1F\x7F]'),
+);
+
 /// The Name field of every playlist form: counter `n / 200` on the cleaned
 /// text, and an error under the field (never replaced by a hint: it is state)
-/// when the name is empty or too long.
+/// when the name is empty or too long. Control characters never reach the
+/// field, typed or pasted.
 class PlaylistNameField extends StatelessWidget {
   const PlaylistNameField({
     super.key,
@@ -36,6 +42,7 @@ class PlaylistNameField extends StatelessWidget {
           autofocus: autofocus,
           enabled: enabled,
           textInputAction: textInputAction,
+          inputFormatters: [_noControlChars],
           onSubmitted: (_) {
             if (problem == null) onSubmitted?.call();
           },

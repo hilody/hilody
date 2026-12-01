@@ -63,21 +63,32 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
   });
 
-  uiTest('control characters are not counted nor saved', (t) async {
+  uiTest('control characters never enter the field', (t) async {
     final h = await PlaylistUiHarness.pump(t);
-    final l10n = h.l10n(t);
-    final result = await _open(t, h);
-    await t.enterText(_field(), 'a\u0007b\u0000c');
+    await _open(t, h);
+    await t.enterText(_field(), 'a\tb\nc\u007Fd');
     await t.pump();
-    expect(find.text(l10n.plScreensCharCount(3, 200)), findsOneWidget);
-
-    await t.tap(_create(l10n.playlistCreateConfirm));
-    await eventually(t, () => h.store.createCalls == 1, what: 'create call');
-    final uid = await t.runAsync(() => result);
-    final stored = await storedPlaylists(t, h);
-    expect(stored.single.name, 'abc');
-    expect(stored.single.uid, uid);
+    expect(t.widget<TextField>(_field()).controller!.text, 'abcd');
   });
+
+  uiTest(
+    'control characters never reach the field, so they are not counted nor saved',
+    (t) async {
+      final h = await PlaylistUiHarness.pump(t);
+      final l10n = h.l10n(t);
+      final result = await _open(t, h);
+      await t.enterText(_field(), 'a\u0007b\u0000c');
+      await t.pump();
+      expect(find.text(l10n.plScreensCharCount(3, 200)), findsOneWidget);
+
+      await t.tap(_create(l10n.playlistCreateConfirm));
+      await eventually(t, () => h.store.createCalls == 1, what: 'create call');
+      final uid = await t.runAsync(() => result);
+      final stored = await storedPlaylists(t, h);
+      expect(stored.single.name, 'abc');
+      expect(stored.single.uid, uid);
+    },
+  );
 
   uiTest('200 graphemes pass, 201 fail (emoji and combining marks)', (t) async {
     final h = await PlaylistUiHarness.pump(t);
