@@ -1,3 +1,4 @@
+import 'dart:convert' show base64Encode;
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -8,17 +9,19 @@ import 'package:flutter/widgets.dart'
     show DefaultTextStyle, Icon, Offset, Rect, Size, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
+import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/playback/ui/repeat_button.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show KRepeatIcon, SelectionRow;
-import 'package:material_ui/material_ui.dart' show Material;
+import 'package:material_ui/material_ui.dart' show Material, Scaffold;
 
 import 'support/fixtures.dart';
 import 'support/harness.dart';
@@ -36,7 +39,7 @@ import 'support/harness.dart';
 /// SHOT_DIR=<dir> .claude/scripts/it-run.sh <artifact dir>
 /// ```
 void main() {
-  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('repeat menu and sort dropdown share the dense size', (
     tester,
@@ -55,24 +58,35 @@ void main() {
     final shotRoot = Platform.environment['SHOT_DIR'];
     Future<void> shot(String name) async {
       try {
-        if (Platform.isAndroid) {
-          // Same path as the other phone self-checks: the binding's reporter.
-          await binding.takeScreenshot(name);
-          return;
-        }
         final view = tester.binding.renderViews.first;
         final layer = view.debugLayer! as OffsetLayer;
         final data = await tester.runAsync(() async {
           final image = await layer.toImage(Offset.zero & view.size);
           return image.toByteData(format: ui.ImageByteFormat.png);
         });
+        final png = data!.buffer.asUint8List();
+        if (Platform.isAndroid) {
+          // The runner collects `KSHOT <name> <i> <base64>` lines.
+          final b64 = base64Encode(png);
+          const chunk = 2000;
+          for (var i = 0; i * chunk < b64.length; i++) {
+            final end = (i + 1) * chunk;
+            // ignore: avoid_print
+            print(
+              'KSHOT $name $i '
+              '${b64.substring(i * chunk, end > b64.length ? b64.length : end)}',
+            );
+          }
+          // ignore: avoid_print
+          print('KSHOT $name END');
+          return;
+        }
         final dir = Directory(
           shotRoot == null || shotRoot.isEmpty
-              ? '/tmp/kanaru-it/shots'
+              ? '/tmp/kanaru-it-shots'
               : shotRoot,
         )..createSync(recursive: true);
-        File('${dir.path}/$name.png')
-            .writeAsBytesSync(data!.buffer.asUint8List());
+        File('${dir.path}/$name.png').writeAsBytesSync(png);
       } on Object catch (e) {
         // A screenshot is for the eye only: never fail the test for it.
         debugPrint('REPEAT-CHECK screenshot $name FAILED: $e');
@@ -167,15 +181,40 @@ void main() {
       of: page,
       matching: find.byType(RepeatButton),
     );
+    bool panelOpen() =>
+        Platform.isAndroid || container.read(nowPlayingPanelProvider).covered;
     await app.pumpUntil(
       () =>
+          panelOpen() &&
           page.evaluate().isNotEmpty &&
           repeat.hitTestable().evaluate().isNotEmpty,
       what: 'Now Playing with its repeat button',
     );
     await settle();
 
+    /// Desktop Now Playing closes on a location change: say so when it did
+    /// and open it again, so a closed page is told apart from a test bug.
+    Future<void> ensureOpen(String state) async {
+      if (Platform.isAndroid ||
+          container.read(nowPlayingPanelProvider).covered) {
+        return;
+      }
+      debugPrint(
+        'REPEAT-CHECK [$state] Now Playing was closed by the app at '
+        '${container.read(routerProvider).routeInformationProvider.value.uri}',
+      );
+      container.read(nowPlayingPanelProvider.notifier).open();
+      await app.pumpUntil(
+        () =>
+            container.read(nowPlayingPanelProvider).covered &&
+            repeat.hitTestable().evaluate().isNotEmpty,
+        what: 'Now Playing to open again',
+      );
+      await settle();
+    }
+
     Future<void> openRepeat(String state) async {
+      await ensureOpen(state);
       await tester.tap(repeat.hitTestable().first);
       await settle();
       expect(
@@ -199,12 +238,14 @@ void main() {
     await player.setRepeatTimes(3);
     await settle();
     await openRepeat('counted3');
+    await player.setRepeatTimes(0);
     await player.setRepeat(RepeatMode.all);
     await settle();
     await openRepeat('all');
     await player.setRepeat(RepeatMode.allShuffled);
     await settle();
     await openRepeat('allShuffled');
+    await player.setRepeatTimes(0);
     await player.setRepeat(RepeatMode.off);
 
     // Sort dropdown of the Songs tab, for the size comparison.
@@ -220,7 +261,12 @@ void main() {
       what: 'Now Playing to close',
     );
     await settle();
-    final sort = find.byTooltip('Sort').hitTestable();
+    final sort = find
+        .byTooltip(
+          AppLocalizations.of(tester.element(find.byType(Scaffold).first))
+              .libraryOrderTooltip,
+        )
+        .hitTestable();
     await app.pumpUntil(
       () => sort.evaluate().isNotEmpty,
       what: 'the sort button of the Songs tab',
