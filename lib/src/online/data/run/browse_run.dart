@@ -80,6 +80,7 @@ class BrowseRunner {
         read,
         isEmpty: isEmpty,
         notes: notes,
+        readerErrorUsesSticky: true,
       ),
     );
   }

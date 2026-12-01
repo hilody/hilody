@@ -389,4 +389,70 @@ void main() {
       );
     });
   });
+
+  group('a browse answer that cannot be read', () {
+    RunOk broken([FetchFailureKind? kind]) => RunOk(
+      'not json',
+      fetchFailure: kind == null ? null : FetchFailureInfo(kind: kind),
+    );
+
+    test('shows the failure inside the run, and reports once', () async {
+      runner.answer(id, 'home', broken(FetchFailureKind.network));
+      final r = await client.home(scripts, cancel: RunCancel());
+      expect(failed(r).kind, OnlineFailureKind.network);
+      expect(runner.rejectedOutputs, hasLength(1));
+    });
+
+    test('a blocked host shows as blocked, reported', () async {
+      runner.answer(id, 'genre', broken(FetchFailureKind.blockedHost));
+      final r = await client.genres(scripts, cancel: RunCancel());
+      expect(failed(r).kind, OnlineFailureKind.blockedHost);
+      expect(runner.rejectedOutputs, hasLength(1));
+    });
+
+    test('without a failure inside the run it is invalid output', () async {
+      runner.answer(id, 'home', broken());
+      final r = await client.home(scripts, cancel: RunCancel());
+      expect(failed(r).kind, OnlineFailureKind.invalidOutput);
+      expect(runner.rejectedOutputs, hasLength(1));
+    });
+
+    test('search and stream keep invalid output', () async {
+      final streams = StreamingRunClient(runner);
+      runner
+        ..answer(id, 'search', broken(FetchFailureKind.network))
+        ..answer(id, 'stream', broken(FetchFailureKind.network));
+      final search = await streams.search(id, 'q');
+      final stream = await streams.stream(id, 'x');
+      expect(failed(search).kind, OnlineFailureKind.invalidOutput);
+      expect(failed(stream).kind, OnlineFailureKind.invalidOutput);
+      expect(runner.rejectedOutputs, hasLength(2));
+    });
+  });
+
+  group('an empty browse answer', () {
+    final empty = jsonEncode({'title': 'Album', 'items': <Object?>[]});
+    RunOk withFailure(String json) => RunOk(
+      json,
+      fetchFailure: const FetchFailureInfo(kind: FetchFailureKind.network),
+    );
+
+    test('empty home with a failure inside is that failure', () async {
+      runner.answer(id, 'home', withFailure(jsonEncode({'items': []})));
+      final r = await client.home(scripts, cancel: RunCancel());
+      expect(failed(r).kind, OnlineFailureKind.network);
+    });
+
+    test('empty detail with a failure inside is that failure', () async {
+      runner.answer(id, 'album', withFailure(empty));
+      final r = await client.album(scripts, 'a1', cancel: RunCancel());
+      expect(failed(r).kind, OnlineFailureKind.network);
+    });
+
+    test('empty detail without one is a valid empty album', () async {
+      runner.answer(id, 'album', RunOk(empty));
+      final r = await client.album(scripts, 'a1', cancel: RunCancel());
+      expect(r, isA<OnlineOk>());
+    });
+  });
 }

@@ -47,8 +47,10 @@ Future<OnlineResult<T>> finishQueued<T>(
 /// Turns the outcome of a run into the online result: the failure of the
 /// contract's table, or the value [read] makes of the output. A rejected
 /// output (and a note about dropped parts) is reported to [runner] unless
-/// [report] is false. An empty answer with a failure inside the run is that
-/// failure, never "no results"; a non-empty one counts.
+/// [report] is false. With [readerErrorUsesSticky] a reader error shows the
+/// run's own failure when it had one, else `invalidOutput`. An empty answer
+/// with a failure inside the run is that failure, never "no results"; a
+/// non-empty one counts.
 Future<OnlineResult<T>> finishOnlineRun<T>(
   PluginRunner runner,
   String installId,
@@ -59,6 +61,7 @@ Future<OnlineResult<T>> finishOnlineRun<T>(
   bool Function(T value)? isEmpty,
   String? Function(T value)? notes,
   bool report = true,
+  bool readerErrorUsesSticky = false,
 }) async {
   switch (decideOnlineRun(outcome, role: role)) {
     case OnlineRunAbandoned():
@@ -71,6 +74,11 @@ Future<OnlineResult<T>> finishOnlineRun<T>(
         value = await read(json);
       } on OnlineOutputException catch (e) {
         if (report) runner.reportRejectedOutput(installId, script, e.reason);
+        // A browse answer that cannot be read after a failure inside the
+        // run shows that failure (the report is made either way).
+        if (readerErrorUsesSticky && sticky != null) {
+          return OnlineFailed<T>(sticky);
+        }
         return const OnlineFailed(
           OnlineFailure(OnlineFailureKind.invalidOutput),
         );
