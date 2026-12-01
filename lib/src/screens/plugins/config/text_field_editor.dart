@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/config/config_field.dart';
-import 'config_checks.dart';
+import '../../../plugins/domain/config/config_input_checks.dart';
 import 'config_env.dart';
 import 'config_texts.dart';
 
@@ -219,11 +219,7 @@ class _TextFieldEditorState extends State<TextFieldEditor>
     final field = widget.field;
     final issue = _touched ? _issue : null;
     final refusal = commit.refusal;
-    final error = issue != null
-        ? configIssueText(l10n, issue)
-        : refusal == null
-        ? null
-        : configRefusalText(l10n, refusal);
+    final error = configFieldError(l10n, issue, refusal);
     final multiline = field.format == InputFormat.multiline;
     final numeric =
         field.format == InputFormat.number ||

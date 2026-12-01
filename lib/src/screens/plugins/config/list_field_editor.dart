@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/config/config_field.dart';
-import 'config_checks.dart';
+import '../../../plugins/domain/config/config_collection_rules.dart'
+    show configItemCap;
+import '../../../plugins/domain/config/config_input_checks.dart';
 import 'config_env.dart';
 import 'config_texts.dart';
 import 'field_heading.dart';
@@ -59,14 +61,8 @@ class _ListFieldEditorState extends State<ListFieldEditor>
     final field = widget.field;
     final check = _check;
     final refusal = commit.refusal;
-    final error = check?.issue != null
-        ? configIssueText(l10n, check!.issue!)
-        : refusal == null
-        ? null
-        : configRefusalText(l10n, refusal);
-    final max = field.maxItems == null || field.maxItems! > configMaxItems
-        ? configMaxItems
-        : field.maxItems!;
+    final error = configFieldError(l10n, check?.issue, refusal);
+    final max = configItemCap(field.maxItems);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

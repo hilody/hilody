@@ -18,6 +18,10 @@ ValueProblem? countProblem(
   return null;
 }
 
+/// The most items a list or table may hold: [max] held to [configMaxItems].
+int configItemCap(int? max) =>
+    max == null || max > configMaxItems ? configMaxItems : max;
+
 /// The text between `://` and the first `/`, `?` or `#`, or null without
 /// `://`. The parsed authority drops an empty user name, so `https://@host`
 /// is caught on the raw text; an `@` later in the URL is not user info.
@@ -84,8 +88,7 @@ ValueProblem? listProblem(ListField field, Object? value) {
 
 ValueProblem? mapProblem(MapField field, Object? value) {
   if (value is! Map) return ValueProblem.wrongType;
-  final max = field.maxItems ?? configMaxItems;
-  if (value.length > (max < configMaxItems ? max : configMaxItems)) {
+  if (value.length > configItemCap(field.maxItems)) {
     return ValueProblem.tooManyItems;
   }
   for (final entry in value.entries) {

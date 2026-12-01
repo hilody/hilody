@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/config/config_field.dart';
 import '../../../plugins/state/config_form_provider.dart';
-import 'config_checks.dart';
+import '../../../plugins/domain/config/config_input_checks.dart';
 import 'config_texts.dart';
 
 /// The picker of a `custom` select: the field's options, the user's own ones

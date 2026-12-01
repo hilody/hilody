@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/plugins/domain/config/config_collection_rules.dart';
 import 'package:kanaru/src/plugins/domain/config/config_field.dart';
-import 'package:kanaru/src/screens/plugins/config/config_checks.dart';
+import 'package:kanaru/src/plugins/domain/config/config_input_checks.dart';
 
 ConfigIssueKind? _kind(ConfigCheck c) => c.issue?.kind;
 
@@ -21,6 +22,22 @@ void main() {
       expect(
         checkInputText(const InputField(key: 'k', title: 'K'), ' a b ').value,
         ' a b ',
+      );
+    });
+  });
+
+  group('text length', () {
+    const text = InputField(key: 'k', title: 'K', minLength: 3, maxLength: 5);
+    test('exactly at the bounds fits, one past does not', () {
+      expect(checkInputText(text, 'abc').ok, isTrue);
+      expect(checkInputText(text, 'abcde').ok, isTrue);
+      expect(
+        checkInputText(text, 'abcdef').issue,
+        const ConfigIssue(ConfigIssueKind.tooLong, 5),
+      );
+      expect(
+        checkInputText(text, 'ab').issue,
+        const ConfigIssue(ConfigIssueKind.tooShort, 3),
       );
     });
   });
@@ -46,6 +63,49 @@ void main() {
     });
     test('a number past the safe range is refused', () {
       expect(checkInputText(whole, '99999999999999999').ok, isFalse);
+    });
+    test('a number past the safe range names a bound only when it has one', () {
+      const bounded = InputField(
+        key: 'b',
+        title: 'B',
+        format: InputFormat.integer,
+        min: -5,
+        max: 9,
+      );
+      expect(
+        _kind(checkInputText(whole, '-99999999999999999')),
+        ConfigIssueKind.notInteger,
+      );
+      expect(
+        _kind(checkInputText(bounded, '99999999999999999')),
+        ConfigIssueKind.aboveMax,
+      );
+      expect(checkInputText(bounded, '99999999999999999').issue!.n, 9);
+      expect(
+        _kind(checkInputText(bounded, '-99999999999999999')),
+        ConfigIssueKind.belowMin,
+      );
+    });
+    test('a bound past the safe range is still named', () {
+      final big = BigInt.two.pow(54).toInt();
+      final minField = InputField(
+        key: 'a',
+        title: 'A',
+        format: InputFormat.number,
+        min: big,
+      );
+      final maxField = InputField(
+        key: 'b',
+        title: 'B',
+        format: InputFormat.number,
+        max: -big,
+      );
+      final below = checkInputText(minField, '9007199254740993');
+      expect(_kind(below), ConfigIssueKind.belowMin);
+      expect(below.issue!.n, big);
+      final above = checkInputText(maxField, '-9007199254740993');
+      expect(_kind(above), ConfigIssueKind.aboveMax);
+      expect(above.issue!.n, -big);
     });
     test('number text has no float noise or point', () {
       expect(configNumberText(0.1 + 0.2), '0.3');
@@ -112,6 +172,21 @@ void main() {
         ).value,
         [1, 2],
       );
+    });
+  });
+
+  group('item cap', () {
+    test('a max above the cap is held to it', () {
+      expect(configItemCap(null), configMaxItems);
+      expect(configItemCap(999), configMaxItems);
+      expect(configItemCap(3), 3);
+      const list = ListField(key: 'l', title: 'L', maxItems: 999);
+      final rows = List.generate(configMaxItems + 1, (i) => 'r$i');
+      expect(
+        checkList(list, rows).issue,
+        const ConfigIssue(ConfigIssueKind.tooManyItems, configMaxItems),
+      );
+      expect(checkList(list, rows.take(configMaxItems).toList()).issue, isNull);
     });
   });
 

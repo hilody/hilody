@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/config/config_field.dart';
 import '../../../plugins/state/config_form_provider.dart' show ConfigWrite;
-import 'config_checks.dart';
+import '../../../plugins/domain/config/config_input_checks.dart';
 
 /// The line under a field for something the user typed that does not fit.
 String configIssueText(AppLocalizations l10n, ConfigIssue issue) {
@@ -51,3 +51,15 @@ Widget pickerCaption(BuildContext context, SelectField field) => Padding(
         ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
   ),
 );
+
+/// The line under an editor: the typed value's [issue], else the store's
+/// [refusal], else none.
+String? configFieldError(
+  AppLocalizations l10n,
+  ConfigIssue? issue,
+  ConfigWrite? refusal,
+) {
+  if (issue != null) return configIssueText(l10n, issue);
+  if (refusal != null) return configRefusalText(l10n, refusal);
+  return null;
+}

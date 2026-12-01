@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/config/config_field.dart';
-import 'config_checks.dart';
+import '../../../plugins/domain/config/config_input_checks.dart';
 import 'config_env.dart';
 import 'config_texts.dart';
 

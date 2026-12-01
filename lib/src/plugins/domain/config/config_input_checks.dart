@@ -1,6 +1,7 @@
-import '../../../plugins/domain/config/config_field.dart';
-import '../../../plugins/domain/config/config_number_text.dart';
-import '../../../plugins/domain/config/config_value_rules.dart';
+import 'config_collection_rules.dart' show configItemCap;
+import 'config_field.dart';
+import 'config_number_text.dart';
+import 'config_value_rules.dart';
 
 /// What is wrong with what the user typed, before anything is sent. The
 /// words come from `config_texts.dart`.
@@ -75,15 +76,7 @@ ConfigCheck checkInputText(InputField field, String text) {
           ),
         );
       }
-      final min = field.min;
-      final max = field.max;
-      if (min != null && number < min) {
-        return ConfigCheck.bad(ConfigIssue(ConfigIssueKind.belowMin, min));
-      }
-      if (max != null && number > max) {
-        return ConfigCheck.bad(ConfigIssue(ConfigIssueKind.aboveMax, max));
-      }
-      return _fits(field, number, whole ? ConfigIssueKind.notInteger : null);
+      return _numberCheck(field, number, whole);
     case InputFormat.url:
       final problem = urlProblem(trimmed);
       if (problem == null) return ConfigCheck.value(trimmed);
@@ -94,24 +87,43 @@ ConfigCheck checkInputText(InputField field, String text) {
       );
     case InputFormat.text:
     case InputFormat.multiline:
-      final length = text.runes.length;
-      final min = field.minLength;
-      final max = field.maxLength ?? configMaxText;
-      if (min != null && length < min) {
-        return ConfigCheck.bad(ConfigIssue(ConfigIssueKind.tooShort, min));
-      }
-      if (length > max) {
-        return ConfigCheck.bad(ConfigIssue(ConfigIssueKind.tooLong, max));
-      }
-      return ConfigCheck.value(text);
+      final problem = valueProblem(field, text);
+      return switch (problem) {
+        null => ConfigCheck.value(text),
+        ValueProblem.tooShort => ConfigCheck.bad(
+          ConfigIssue(ConfigIssueKind.tooShort, field.minLength),
+        ),
+        ValueProblem.tooLong => ConfigCheck.bad(
+          ConfigIssue(
+            ConfigIssueKind.tooLong,
+            field.maxLength ?? configMaxText,
+          ),
+        ),
+        // A text box has no other rule today; a new one reads as invalid
+        // rather than as a wrong length.
+        _ => const ConfigCheck.bad(ConfigIssue(ConfigIssueKind.badItem)),
+      };
   }
 }
 
-/// The store's own rule as the last word (a number past the safe range).
-ConfigCheck _fits(InputField field, num number, ConfigIssueKind? otherwise) =>
-    valueFits(field, number)
-    ? ConfigCheck.value(number)
-    : ConfigCheck.bad(ConfigIssue(otherwise ?? ConfigIssueKind.notNumber));
+/// A parsed number held to the store's rule. The store decides accept or
+/// refuse; the bound the message names is found by comparing, so a bound past
+/// the safe range is still named. With no bound to name, a refused number
+/// reads as not a (whole) number.
+ConfigCheck _numberCheck(InputField field, num number, bool whole) {
+  if (valueProblem(field, number) == null) return ConfigCheck.value(number);
+  final min = field.min;
+  final max = field.max;
+  if (min != null && number < min) {
+    return ConfigCheck.bad(ConfigIssue(ConfigIssueKind.belowMin, min));
+  }
+  if (max != null && number > max) {
+    return ConfigCheck.bad(ConfigIssue(ConfigIssueKind.aboveMax, max));
+  }
+  return ConfigCheck.bad(
+    ConfigIssue(whole ? ConfigIssueKind.notInteger : ConfigIssueKind.notNumber),
+  );
+}
 
 /// A list: [rows] are the non-blank rows in order. [bad] are the positions of
 /// the rows that do not fit the list's format.
@@ -158,7 +170,7 @@ ListField _probe(ListField field) =>
 
 ConfigIssue? _countIssue(int count, int? min, int? max, bool required) {
   if (count < (min ?? 0)) return ConfigIssue(ConfigIssueKind.tooFewItems, min);
-  final limit = max == null || max > configMaxItems ? configMaxItems : max;
+  final limit = configItemCap(max);
   if (count > limit) return ConfigIssue(ConfigIssueKind.tooManyItems, limit);
   if (count == 0 && required) {
     return const ConfigIssue(ConfigIssueKind.required);
@@ -194,9 +206,7 @@ MapCheck checkMap(MapField field, List<(String, String)> rows) {
       value[name] = text;
     }
   }
-  final max = field.maxItems == null || field.maxItems! > configMaxItems
-      ? configMaxItems
-      : field.maxItems!;
+  final max = configItemCap(field.maxItems);
   ConfigIssue? issue;
   if (rows.length > max) {
     issue = ConfigIssue(ConfigIssueKind.tooManyItems, max);
