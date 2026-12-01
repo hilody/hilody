@@ -1,0 +1,307 @@
+{
+  "info": {
+    "title": "Hot & New on Audius🔥",
+    "subtitle": "Audius · 18 bài hát",
+    "artworkUrl": "https://audius-discovery-2.altego.net/content/01KH6XGYQ8T86WPVSMN21NECWB/480x480.jpg",
+    "description": "All the latest hot & new tracks on Audius! Buckle in for a trip through various genres featuring artists you love and new artists you are about to discover. 🔥",
+    "webUrl": "https://audius.co/Audius/playlist/hot-new-on-audius🔥",
+    "artists": [
+      {
+        "id": "eJ57D",
+        "title": "Audius"
+      }
+    ]
+  },
+  "tracks": [
+    {
+      "kind": "track",
+      "id": "q7q7Ggo",
+      "title": "KITTEE KAT",
+      "subtitle": "MARCOS",
+      "artist": "MARCOS",
+      "artists": [
+        {
+          "id": "ezZ8z",
+          "title": "MARCOS"
+        }
+      ],
+      "durationMs": 127000,
+      "artworkUrl": "https://audius-figment-1-validator-18.figment.io/content/baeaaaiqsebxqoyxp3weoibdcdhfyb42svbsaajqffoucergdh5hnp2erk4eiw/480x480.jpg",
+      "webUrl": "https://audius.co/JulianMarcoss/kittee-kat"
+    },
+    {
+      "kind": "track",
+      "id": "wY4Xjqb",
+      "title": "Life Goes on - Oliver Tree (Gary Remake)",
+      "subtitle": "Gary",
+      "artist": "Gary",
+      "artists": [
+        {
+          "id": "yyX1AK4",
+          "title": "Gary"
+        }
+      ],
+      "durationMs": 210000,
+      "artworkUrl": "https://val005.open-audio-validator.com/content/baeaaaiqsecluj56qotxx7rgxp3wm7yxwt4h365ymb7pus4vmmjkgvw6rq54aw/480x480.jpg",
+      "webUrl": "https://audius.co/garywav/life-goes-on-oliver-tree-gary-remake"
+    },
+    {
+      "kind": "track",
+      "id": "QZWlxEW",
+      "title": "KE$HA - Die Young (Gaby Bau Rmix)",
+      "subtitle": "GabyBau",
+      "artist": "GabyBau",
+      "artists": [
+        {
+          "id": "6NQVb",
+          "title": "GabyBau"
+        }
+      ],
+      "durationMs": 192000,
+      "artworkUrl": "https://audius-creator-4.theblueprint.xyz/content/baeaaaiqsedcxxbw4wjpwj35qzay7fg5jtyzbbokltozlsi2hsijorw57sh27k/480x480.jpg",
+      "webUrl": "https://audius.co/gabybaumusic/keha-die-young-gaby-bau-rmix"
+    },
+    {
+      "kind": "track",
+      "id": "M2l69g9",
+      "title": "AC Slater - Jack Got Jacked - Jack Beats Remix (Raar Edit)",
+      "subtitle": "Raar",
+      "artist": "Raar",
+      "artists": [
+        {
+          "id": "9RzXA",
+          "title": "Raar"
+        }
+      ],
+      "durationMs": 173000,
+      "artworkUrl": "https://audius.rickyrombo.com/content/baeaaaiqseanulmmvbt4nzwsbpyxcgpnlu33dh3rjsa44twncnaafq5kpjmbkw/480x480.jpg",
+      "webUrl": "https://audius.co/pimpmyraar/ac-slater-jack-got-jacked-jack-beats-remix-raar-edit"
+    },
+    {
+      "kind": "track",
+      "id": "lZoG3MO",
+      "title": "Gravity Mystery",
+      "subtitle": "Dejalum",
+      "artist": "Dejalum",
+      "artists": [
+        {
+          "id": "6Np30w3",
+          "title": "Dejalum"
+        }
+      ],
+      "durationMs": 221000,
+      "artworkUrl": "https://audius-creator-15.theblueprint.xyz/content/baeaaaiqsebn63f5a6l7w5mqzgng6dbt4jns6ovxyf3cbrjvy3iv6mm27qlczs/480x480.jpg",
+      "webUrl": "https://audius.co/dejalum/gravity-mystery"
+    },
+    {
+      "kind": "track",
+      "id": "KzZgxXy",
+      "title": "takemehome",
+      "subtitle": "Whym",
+      "artist": "Whym",
+      "artists": [
+        {
+          "id": "648kq9K",
+          "title": "Whym"
+        }
+      ],
+      "durationMs": 269000,
+      "artworkUrl": "https://audius-creator-10.theblueprint.xyz/content/baeaaaiqsecltkqr3blddbwthl3zzdtbidciuypnju65hsh2uqzzd2u3lf7lie/480x480.jpg",
+      "webUrl": "https://audius.co/whymgotbeats/takemehome"
+    },
+    {
+      "kind": "track",
+      "id": "dE5Oq34",
+      "title": "she held me hostage until i made a banger (LiquidFlux Remix)",
+      "subtitle": "LiquidFlux",
+      "artist": "LiquidFlux",
+      "artists": [
+        {
+          "id": "5QrmPNM",
+          "title": "LiquidFlux"
+        }
+      ],
+      "durationMs": 173000,
+      "artworkUrl": "https://v.monophonic.digital/content/baeaaaiqseagqe36dcrw3ngurhovrhcygueitlwmodgjm63flqyboghyltkyh2/480x480.jpg",
+      "webUrl": "https://audius.co/liquidpapiflux/she-held-me-hostage-until-i-made-a-banger-liquidflux-remix"
+    },
+    {
+      "kind": "track",
+      "id": "PGYvlm",
+      "title": "MAC'S FUNK",
+      "subtitle": "Mac Hill",
+      "artist": "Mac Hill",
+      "artists": [
+        {
+          "id": "5K7xOZ6",
+          "title": "Mac Hill"
+        }
+      ],
+      "durationMs": 321000,
+      "artworkUrl": "https://creatornode.audius.co/content/baeaaaiqsecvo7fzgmuuwqox3codaxbo3u5jwcpswl4b3rbndt4dgnws3ifxty/480x480.jpg",
+      "webUrl": "https://audius.co/MacHill/macs-funk"
+    },
+    {
+      "kind": "track",
+      "id": "R97AxzG",
+      "title": "Oils of a Candle",
+      "subtitle": "CITYTRONIX",
+      "artist": "CITYTRONIX",
+      "artists": [
+        {
+          "id": "eY92m",
+          "title": "CITYTRONIX"
+        }
+      ],
+      "durationMs": 285000,
+      "artworkUrl": "https://v.audius.rickyrombo.com/content/baeaaaiqsecop42tp5ews4lhbymymxhzmft2lwuuwqajfynuvctqnozwf7eonq/480x480.jpg",
+      "webUrl": "https://audius.co/CITYTRONIX/oils-of-a-candle"
+    },
+    {
+      "kind": "track",
+      "id": "83YlBrO",
+      "title": "Lorenzo Spano, Michael Antley - Be Free (radio edit)",
+      "subtitle": "Lorenzo Spano",
+      "artist": "Lorenzo Spano",
+      "artists": [
+        {
+          "id": "Pgoj18R",
+          "title": "Lorenzo Spano"
+        }
+      ],
+      "durationMs": 211000,
+      "artworkUrl": "https://audius-02.staked.cloud/content/baeaaaiqsebozly6bpzmd5zslzf4nk7vataz6z3depazd54l7ubl3dmbgmoan2/480x480.jpg",
+      "webUrl": "https://audius.co/LorenzoSpanodj/lorenzo-spano-michael-antley-be-free-radio-edit"
+    },
+    {
+      "kind": "track",
+      "id": "1VNlJbr",
+      "title": "Gorbunoff & Amber Na - Run",
+      "subtitle": "Alexander Gorbunoff",
+      "artist": "Alexander Gorbunoff",
+      "artists": [
+        {
+          "id": "v2BWq46",
+          "title": "Alexander Gorbunoff"
+        }
+      ],
+      "durationMs": 131000,
+      "artworkUrl": "https://val017.open-audio-validator.com/content/baeaaaiqsedcgwavq5my2y5yh4ish6bp7mw7siyqpciflj5mwrzao73shusl76/480x480.jpg",
+      "webUrl": "https://audius.co/Gorbunoffofficial/gorbunoff-amber-na-run"
+    },
+    {
+      "kind": "track",
+      "id": "Z2aRx6",
+      "title": "DIV3RGENTX - Intro To My First Album",
+      "subtitle": "The Divergent Goddess",
+      "artist": "The Divergent Goddess",
+      "artists": [
+        {
+          "id": "EqjXOWw",
+          "title": "The Divergent Goddess"
+        }
+      ],
+      "durationMs": 236000,
+      "artworkUrl": "https://val019.open-audio-validator.com/content/baeaaaiqsecgx2f22nldn3smmfc4cgeonuvibr3xqfukjcnhj77rvwg5ezfdxg/480x480.jpg",
+      "webUrl": "https://audius.co/W3N/div3rgentx-intro-to-my-first-album"
+    },
+    {
+      "kind": "track",
+      "id": "dlr8764",
+      "title": "Knock",
+      "subtitle": "Jaxx",
+      "artist": "Jaxx",
+      "artists": [
+        {
+          "id": "DBRpm",
+          "title": "Jaxx"
+        }
+      ],
+      "durationMs": 206000,
+      "artworkUrl": "https://val016.open-audio-validator.com/content/baeaaaiqsedtefczaqs7lumvgb35edjvqjkykhd7iqjxwh7wjr7zfucoipiwa6/480x480.jpg",
+      "webUrl": "https://audius.co/JAXXSOUNDS/knock-1"
+    },
+    {
+      "kind": "track",
+      "id": "YN2W9k",
+      "title": "Karmuh- Enough (Flip)",
+      "subtitle": "KARMUH",
+      "artist": "KARMUH",
+      "artists": [
+        {
+          "id": "VgqN1z6",
+          "title": "KARMUH"
+        }
+      ],
+      "durationMs": 169000,
+      "artworkUrl": "https://audius-creator-7.theblueprint.xyz/content/baeaaaiqseaub325d5u4kmhipd72fbgnlqm5gu6z7sjojcmcxd6r7khchclyru/480x480.jpg",
+      "webUrl": "https://audius.co/karmuhwubz/karmuh-enough-flip"
+    },
+    {
+      "kind": "track",
+      "id": "x2jVG2Y",
+      "title": "Outer Space",
+      "subtitle": "Ajax Alexander",
+      "artist": "Ajax Alexander",
+      "artists": [
+        {
+          "id": "Pk09GkN",
+          "title": "Ajax Alexander"
+        }
+      ],
+      "durationMs": 216000,
+      "artworkUrl": "https://v.monophonic.digital/content/baeaaaiqsedg3yrfj7xe4nvtrqil2dhtcowctqb23vliamkkqoehie36rujamu/480x480.jpg",
+      "webUrl": "https://audius.co/AjaxAlexander/outer-space"
+    },
+    {
+      "kind": "track",
+      "id": "3Rzoyb8",
+      "title": "Sweater Weather (ZEVY Remix)",
+      "subtitle": "ZEVY",
+      "artist": "ZEVY",
+      "artists": [
+        {
+          "id": "LjxYo",
+          "title": "ZEVY"
+        }
+      ],
+      "durationMs": 171000,
+      "artworkUrl": "https://val010.open-audio-validator.com/content/baeaaaiqsece4udlixgwi45p2yeptl6uq4msizhm5dwf23foa67xwr2fiu4vek/480x480.jpg",
+      "webUrl": "https://audius.co/ZEVY/sweater-weather-zevy-remix"
+    },
+    {
+      "kind": "track",
+      "id": "GY8OvMv",
+      "title": "J. Park @ The Ave Live | 10.24.2026",
+      "subtitle": "J. Park",
+      "artist": "J. Park",
+      "artists": [
+        {
+          "id": "G2BNEXl",
+          "title": "J. Park"
+        }
+      ],
+      "durationMs": 5292000,
+      "artworkUrl": "https://audius.zeogrid.com/content/baeaaaiqsebzvjrbehmdjtbz4g4hhja72ntgmgotz2llaocnexhp4cp3xl65c6/480x480.jpg",
+      "webUrl": "https://audius.co/jparkofficial/j-park-the-ave-live-|-10242026"
+    },
+    {
+      "kind": "track",
+      "id": "ExKMj1w",
+      "title": "Plugged In Pt. 4",
+      "subtitle": "KEYBOARD KID",
+      "artist": "KEYBOARD KID",
+      "artists": [
+        {
+          "id": "E0KQN",
+          "title": "KEYBOARD KID"
+        }
+      ],
+      "durationMs": 126000,
+      "artworkUrl": "https://audius-creator-15.theblueprint.xyz/content/baeaaaiqsec5bkcwciq4pts25zzqmd73462r6fwmqiw73fu4fic7ullawibwfe/480x480.jpg",
+      "webUrl": "https://audius.co/KeyboardKid206/plugged-in-pt-4"
+    }
+  ],
+  "next": null,
+  "sections": []
+}

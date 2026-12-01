@@ -1,0 +1,209 @@
+{
+  "info": {
+    "title": "The Weeknd",
+    "subtitle": "9138486 followers",
+    "artworkUrl": "https://i1.sndcdn.com/avatars-hlvKdkpTrNN7RIgm-Pkvv0g-t500x500.jpg",
+    "description": "",
+    "webUrl": "https://soundcloud.com/theweeknd"
+  },
+  "sections": [
+    {
+      "title": "Tracks nổi bật",
+      "layout": "list",
+      "items": [
+        {
+          "kind": "track",
+          "id": "2171209827",
+          "title": "São Paulo (Single Version)",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-qeWMWEmqQfFs-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/sao-paulo-single-version-1"
+        },
+        {
+          "kind": "track",
+          "id": "2092936596",
+          "title": "Timeless (Remix) [feat. Playboi Carti]",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-lL4TyeIbfwQb-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/timeless-remix-feat-playboi"
+        },
+        {
+          "kind": "track",
+          "id": "2022487317",
+          "title": "Given Up On Me",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-M5xd7g5rln4u-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/given-up-on-me"
+        },
+        {
+          "kind": "track",
+          "id": "2022486981",
+          "title": "Big Sleep",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-jP78VDREYksl-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/big-sleep"
+        },
+        {
+          "kind": "track",
+          "id": "2022486877",
+          "title": "Niagara Falls",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-NrjtrP9vnTUy-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/niagara-falls"
+        },
+        {
+          "kind": "track",
+          "id": "2022486809",
+          "title": "Baptized In Fear",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-orEeucKmcQrR-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/baptized-in-fear"
+        },
+        {
+          "kind": "track",
+          "id": "2022486769",
+          "title": "Enjoy The Show",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-pqpWQlLN98Ew-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/enjoy-the-show"
+        },
+        {
+          "kind": "track",
+          "id": "2022486661",
+          "title": "I Can't Wait To Get There",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-Oq6z45KkfV37-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/i-cant-wait-to-get-there"
+        },
+        {
+          "kind": "track",
+          "id": "2022486537",
+          "title": "Hurry Up Tomorrow",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-weJUtBoOH4pz-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/hurry-up-tomorrow"
+        },
+        {
+          "kind": "track",
+          "id": "2022486469",
+          "title": "Give Me Mercy",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-q15K4rlmrXa4-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/give-me-mercy"
+        },
+        {
+          "kind": "track",
+          "id": "2022486145",
+          "title": "The Abyss",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-UBxIxghomg2j-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/the-abyss"
+        },
+        {
+          "kind": "track",
+          "id": "2022486061",
+          "title": "Take Me Back To LA",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-dH6UwRxfhCUj-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/take-me-back-to-la"
+        }
+      ]
+    }
+  ]
+}

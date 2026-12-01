@@ -1,0 +1,35 @@
+{
+  "info": {
+    "title": "见证历史！B榜第一神曲《Blinding Lights》破40亿播放量",
+    "subtitle": "MusicK1字幕痴汉 · 1 phần / bài hát",
+    "artworkUrl": "http://i2.hdslb.com/bfs/archive/8255a28a8b67beaf98d7526d4391866b637c7324.jpg",
+    "description": "自己做的翻译，希望你能喜欢",
+    "webUrl": "https://www.bilibili.com/video/BV1ye411H7Gn",
+    "artists": [
+      {
+        "id": "480844482",
+        "title": "MusicK1字幕痴汉"
+      }
+    ]
+  },
+  "tracks": [
+    {
+      "kind": "track",
+      "id": "BV1ye411H7Gn",
+      "title": "见证历史！B榜第一神曲《Blinding Lights》破40亿播放量",
+      "subtitle": "MusicK1字幕痴汉",
+      "artist": "MusicK1字幕痴汉",
+      "artists": [
+        {
+          "id": "480844482",
+          "title": "MusicK1字幕痴汉"
+        }
+      ],
+      "durationMs": 263000,
+      "artworkUrl": "http://i2.hdslb.com/bfs/archive/8255a28a8b67beaf98d7526d4391866b637c7324.jpg",
+      "webUrl": "https://www.bilibili.com/video/BV1ye411H7Gn"
+    }
+  ],
+  "next": null,
+  "sections": []
+}
