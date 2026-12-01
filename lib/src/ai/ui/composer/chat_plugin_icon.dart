@@ -52,29 +52,6 @@ class ChatPluginIcon extends ConsumerWidget {
       );
     }
     final bytes = id == null ? null : ref.watch(pluginIconProvider(id)).value;
-    final glyph = ColoredBox(
-      color: scheme.secondaryContainer,
-      child: Icon(
-        KIcons.ai,
-        size: size * 0.7,
-        color: scheme.onSecondaryContainer,
-      ),
-    );
-    return ExcludeSemantics(
-      child: SizedBox.square(
-        dimension: size,
-        child: ClipRRect(
-          borderRadius: KRadius.xs,
-          child: bytes == null
-              ? glyph
-              : Image.memory(
-                  bytes,
-                  fit: BoxFit.cover,
-                  gaplessPlayback: true,
-                  errorBuilder: (_, _, _) => glyph,
-                ),
-        ),
-      ),
-    );
+    return KImageTile(bytes: bytes, glyph: KIcons.ai, size: size);
   }
 }

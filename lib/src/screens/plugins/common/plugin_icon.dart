@@ -29,32 +29,13 @@ class PluginIcon extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final bytes = ref.watch(pluginIconProvider(installId)).value;
-    final glyph = ColoredBox(
-      color: scheme.secondaryContainer,
-      child: Icon(
-        glyphOf(kind),
-        size: KIconSize.md,
-        color: scheme.onSecondaryContainer,
-      ),
+    final face = KImageTile(
+      bytes: bytes,
+      glyph: glyphOf(kind),
+      size: dimension,
     );
-    final face = SizedBox.square(
-      dimension: dimension,
-      child: ClipRRect(
-        borderRadius: KRadius.sm,
-        child: bytes == null
-            ? glyph
-            : Image.memory(
-                bytes,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                // A damaged picture falls back to the glyph.
-                errorBuilder: (_, _, _) => glyph,
-              ),
-      ),
-    );
-    if (!alerted) return ExcludeSemantics(child: face);
+    if (!alerted) return face;
     return Semantics(
       label: AppLocalizations.of(context).pluginsAlertLabel,
       image: true,

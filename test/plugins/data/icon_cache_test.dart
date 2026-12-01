@@ -18,6 +18,7 @@ import '../../database/support/test_db.dart';
 import '../fixtures/catalog_support.dart';
 import '../fixtures/zip_builders.dart';
 import 'services_test_support.dart';
+import 'store_test_support.dart';
 
 void main() {
   late AppDatabase db;
@@ -234,5 +235,42 @@ void main() {
     ]);
     expect(got[0], isNull);
     expect(got[1], isNotNull);
+  });
+
+  group('installedIcon', () {
+    Future<Uint8List?> installedWith(Uint8List icon) async {
+      final id = testInstallId();
+      final folder = await PluginFiles(dir)
+          .write(id, packageOf(null, {'icon.png': icon}));
+      final row = PluginRow(
+        installId: id,
+        kind: 'lyrics',
+        name: 'Demo',
+        version: 1,
+        apiVersion: 1,
+        manifestJson: packageOf().manifestText,
+        packageDir: folder,
+        packageSha256: 'a' * 64,
+        origin: 'file',
+        originLabel: 'demo.zip',
+        consentedHostsJson: '[]',
+        installedAt: 1,
+        updatedAt: 1,
+      );
+      return cache().installedIcon(row);
+    }
+
+    test('gives a PNG that passes the icon check', () async {
+      expect(await installedWith(pngHeader(64, 64)), isNotNull);
+    });
+
+    test('drops a file that is not a PNG', () async {
+      final notPng = Uint8List.fromList(List.filled(64, 7));
+      expect(await installedWith(notPng), isNull);
+    });
+
+    test('drops a PNG over 256 px', () async {
+      expect(await installedWith(pngHeader(512, 512)), isNull);
+    });
   });
 }
