@@ -103,6 +103,27 @@ void main() {
       },
     );
 
+    test('a repeated card id writes one row holding both cards', () async {
+      await installStreaming(rows);
+      final ids = await writer.upsertCards(id, [
+        track(
+          'dup',
+          artist: null,
+          duration: const Duration(seconds: 200),
+          title: 'First',
+        ),
+        track('other'),
+        track('dup', artist: 'Ed Sheeran', title: 'Second'),
+      ]);
+      expect(ids[0], ids[2]);
+      expect(ids[1], isNot(ids[0]));
+      expect((await counts(db)).tracks, 2);
+      final r = await trackRow(ids[0].value);
+      expect(r['title'], 'Second');
+      expect(r['artist'], 'Ed Sheeran');
+      expect(r['duration_ms'], 200000);
+    });
+
     test('an album card writes the album and its keys together', () async {
       await installStreaming(rows);
       final ids = await writer.upsertCards(id, [

@@ -92,30 +92,12 @@ final _writable = {
   'updated_at',
 };
 
-/// Inserts or refreshes the snapshot of one track in a single statement and
-/// returns `tracks.id`. [tracks] is the table instance of [db] (any database
-/// on the shared connection, also inside its transaction).
-///
-/// [row] may also carry [trackScanColumns]. `title` and `title_search`
-/// (`searchForm(title)`), `genre` and `genre_key` (`groupKey(genre)`) go
-/// together in the same row, and so do `album`, `album_title_key` and
-/// `album_artist_key` (`albumKeyFor`; both keys null for an empty album),
-/// else [ArgumentError].
-///
-/// [row] needs `sourceId`, `locator`, `uid`, `title`, `relPath`, `addedAt`
-/// and `updatedAt`. Any other column (`id`, user columns, `status`,
-/// `missing_since`) throws [ArgumentError]; the status comes from the
-/// source kind (`plugin` gives `remote`; otherwise a new row is `present`
-/// (`hidden` inside a live folder exclusion of its source) and a conflict keeps `hidden` and turns everything else `present`).
-/// `missing_since` clears unless the row stays `hidden`. On conflict on
-/// `(source_id, locator)` only the snapshot fields present in [row] are
-/// rewritten (absent keeps the stored value, an explicit null writes null),
-/// plus `updated_at`. Identity, user columns and `added_at` are untouched.
-Future<int> upsertTrackSnapshot(
-  DatabaseConnectionUser db,
-  $TracksTable tracks,
-  TracksCompanion row,
-) async {
+/// The columns [row] carries, checked for a snapshot upsert (shared by
+/// [upsertTrackSnapshot] and `upsertTrackSnapshots`): only writable columns,
+/// `sourceId` and `locator` present, and the derived forms written together
+/// with their source (`title` + `title_search`, `genre` + `genre_key`, the
+/// album trio). Throws [ArgumentError] otherwise.
+Map<String, Expression<Object>> snapshotColumnsOf(TracksCompanion row) {
   final cols = row.toColumns(false);
   final bad = cols.keys.where((n) => !_writable.contains(n)).toList();
   if (bad.isNotEmpty) {
@@ -151,6 +133,34 @@ Future<int> upsertTrackSnapshot(
       'together in a row',
     );
   }
+  return cols;
+}
+
+/// Inserts or refreshes the snapshot of one track in a single statement and
+/// returns `tracks.id`. [tracks] is the table instance of [db] (any database
+/// on the shared connection, also inside its transaction).
+///
+/// [row] may also carry [trackScanColumns]. `title` and `title_search`
+/// (`searchForm(title)`), `genre` and `genre_key` (`groupKey(genre)`) go
+/// together in the same row, and so do `album`, `album_title_key` and
+/// `album_artist_key` (`albumKeyFor`; both keys null for an empty album),
+/// else [ArgumentError].
+///
+/// [row] needs `sourceId`, `locator`, `uid`, `title`, `relPath`, `addedAt`
+/// and `updatedAt`. Any other column (`id`, user columns, `status`,
+/// `missing_since`) throws [ArgumentError]; the status comes from the
+/// source kind (`plugin` gives `remote`; otherwise a new row is `present`
+/// (`hidden` inside a live folder exclusion of its source) and a conflict keeps `hidden` and turns everything else `present`).
+/// `missing_since` clears unless the row stays `hidden`. On conflict on
+/// `(source_id, locator)` only the snapshot fields present in [row] are
+/// rewritten (absent keeps the stored value, an explicit null writes null),
+/// plus `updated_at`. Identity, user columns and `added_at` are untouched.
+Future<int> upsertTrackSnapshot(
+  DatabaseConnectionUser db,
+  $TracksTable tracks,
+  TracksCompanion row,
+) async {
+  final cols = snapshotColumnsOf(row);
   final names = cols.keys.toList();
   final sourceId = cols['source_id']!;
 

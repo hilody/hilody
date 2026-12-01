@@ -1,5 +1,5 @@
 import '../../../database/app_database.dart';
-import '../../../database/track_snapshot.dart';
+import '../../../database/track_snapshot_batch.dart';
 import '../../../library/data/playlists/playlist_repository.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../plugins/data/store/plugin_config_store.dart';
@@ -130,25 +130,25 @@ class OnlineTrackWriter {
         throw const OnlineWriteRefused('plugin changed');
       }
       final source = await ensurePluginSource(_db, live, now: stamp);
-      final ids = <TrackId>[];
-      for (final card in cards) {
-        final id = await upsertTrackSnapshot(
-          _db,
-          _db.tracks,
-          cardTrackRow(
-            card,
-            sourceId: source.sourceId,
-            sourceUid: source.sourceUid,
-            coverUrl: persistableCoverUrl(
-              card.artworkUrl,
-              manifestHosts: hosts,
-              configValues: configValues,
+      // One multi-row write for the whole window; a repeated card id is
+      // merged by the helper like the old per-card loop did.
+      final ids = [
+        for (final id in await upsertTrackSnapshots(_db, _db.tracks, [
+          for (final card in cards)
+            cardTrackRow(
+              card,
+              sourceId: source.sourceId,
+              sourceUid: source.sourceUid,
+              coverUrl: persistableCoverUrl(
+                card.artworkUrl,
+                manifestHosts: hosts,
+                configValues: configValues,
+              ),
+              now: stamp,
             ),
-            now: stamp,
-          ),
-        );
-        ids.add(TrackId(id));
-      }
+        ]))
+          TrackId(id),
+      ];
       return finish(_db, ids, stamp);
     });
   }
