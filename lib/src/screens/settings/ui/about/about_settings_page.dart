@@ -9,7 +9,7 @@ import '../../state/app_edition.dart';
 import '../settings_scaffold.dart';
 
 /// The licence id shown on the page; the same as the repository's.
-const String kanaruLicenseId = 'GPL-3.0-or-later';
+const String kanaruLicenseId = 'Kanaru EULA';
 
 /// About: name and edition, licence, and the native libraries in use.
 class AboutSettingsPage extends ConsumerWidget {
