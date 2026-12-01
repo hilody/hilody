@@ -9,6 +9,7 @@ import 'package:kanaru/src/playback/data/media_kit_engine.dart';
 import 'package:kanaru/src/playback/data/mpv_append.dart';
 import 'package:kanaru/src/playback/data/mpv_log_filter.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:kanaru/src/playback/domain/replay_gain.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -103,6 +104,20 @@ void main() {
     expect(int.parse(await engine.get('playlist-count')), 1);
     expect(await engine.get('sub-auto'), 'no');
     expect(await engine.get('keep-open'), 'yes');
+  }, skip: _enabled ? false : 'set KANARU_MPV_SMOKE=1 to load libmpv');
+
+  test('ReplayGain options are set in mpv and read back', () async {
+    final engine = await newEngine();
+    addTearDown(engine.dispose);
+    await engine.setReplayGain(
+      const ReplayGainOptions(mode: 'album', preampDb: -3, clip: 'yes'),
+    );
+    expect(await engine.get('replaygain'), 'album');
+    expect(double.parse(await engine.get('replaygain-preamp')), -3.0);
+    expect(await engine.get('replaygain-clip'), 'yes');
+    await engine.setReplayGain(ReplayGainOptions.engineDefault);
+    expect(await engine.get('replaygain'), 'no');
+    expect(await engine.get('replaygain-clip'), 'no');
   }, skip: _enabled ? false : 'set KANARU_MPV_SMOKE=1 to load libmpv');
 
   test('a reload while playing does not fail', () async {

@@ -5,20 +5,22 @@ import 'package:logging/logging.dart';
 import '../../media/domain/library_keys.dart';
 import '../../media/domain/track_id.dart';
 import '../../media/domain/track_info.dart';
-import '../domain/sleep_policies.dart';
+import '../domain/sleep_policies.dart'
+    show AlbumKnown, AlbumLookupResult, AlbumUnknown;
 
-final _log = Logger('SleepTimerAlbum');
+final _log = Logger('AlbumKeyCache');
 
-/// Most answers kept; past it the map starts over and asks again.
+/// Most answers kept; past it the oldest are forgotten one by one.
 const _mostKeys = 32;
 
-/// Album keys for the end-of-album policy. Rows the queue list already loaded
+/// Album keys by track id, for the end-of-album sleep policy and ReplayGain.
+/// Each user holds its own instance. Rows the queue list already loaded
 /// answer first ([loaded]); the rest are fetched with [load] and kept in a
 /// small map of the last answers. An answer calls [onAnswer], which makes the
 /// player decide again. A failure leaves the key unknown, which stops
 /// (the safe side), and the ids are not asked again until [reset].
-class SleepAlbumKeys {
-  SleepAlbumKeys({
+class AlbumKeyCache {
+  AlbumKeyCache({
     required this.loaded,
     required this.load,
     required this.onAnswer,
@@ -64,18 +66,18 @@ class SleepAlbumKeys {
     try {
       final infos = await load(ids);
       if (generation != _generation) return;
-      if (_answers.length + ids.length > _mostKeys) {
-        _answers.clear();
-        _asked
-          ..clear()
-          ..addAll(ids);
-      }
       // A track the database no longer has counts as an album of its own.
       for (final id in ids) {
         _answers[id] = null;
       }
       for (final info in infos) {
         _answers[info.id] = info.albumKey;
+      }
+      // Past the limit only the oldest answers go, never the ones just made.
+      while (_answers.length > _mostKeys) {
+        final oldest = _answers.keys.first;
+        _answers.remove(oldest);
+        _asked.remove(oldest);
       }
       onAnswer();
     } on Object catch (e, st) {

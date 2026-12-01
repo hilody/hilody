@@ -10,6 +10,8 @@ import '../domain/playback_focus.dart';
 import 'audio_engine_provider.dart';
 import 'listen_recorder_provider.dart';
 import 'player_controller.dart';
+import 'queue_row_infos.dart';
+import 'replay_gain_sync.dart';
 import 'player_ready.dart';
 import 'saved_queue_recorder_provider.dart';
 import 'sleep_ticker_provider.dart';
@@ -24,11 +26,23 @@ import 'playback_data_providers.dart';
 /// provider value, and the media bridge is attached again if it is rebuilt.
 final playerControllerProvider = Provider<PlayerController>((ref) {
   final store = ref.read(settingsStoreProvider);
+  // ReplayGain follows the queue and the settings, and is handed every engine
+  // the controller makes (the controller creates it lazily).
+  final replayGain = ReplayGainSync(
+    settings: store,
+    loaded: () => ref.mounted ? ref.read(queueRowInfosProvider) : const {},
+    load: (ids) => ref.read(queueRowInfoLoaderProvider)(ids),
+  );
+  final makeEngine = ref.read(audioEngineFactoryProvider);
   final controller = PlayerController(
     repo: ref.read(queueRepositoryProvider),
     resolver: ref.read(playableResolverProvider),
     settings: store,
-    engineFactory: ref.read(audioEngineFactoryProvider),
+    engineFactory: () {
+      final engine = makeEngine();
+      replayGain.attach(engine);
+      return engine;
+    },
     focus: _LiveFocus(ref),
     periodic: ref.read(sleepTickerProvider),
     titles: ref.read(trackTitleLookupProvider),
@@ -42,6 +56,11 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
   final replacedSub = controller.queueReplaced.listen(recorder.onReplaced);
   ref.onDispose(() => unawaited(replacedSub.cancel()));
   ref.onDispose(controller.dispose);
+  replayGain.watch(controller.queueView);
+  ref.onDispose(replayGain.dispose);
+  ref.listen<AsyncValue<int>>(queueTracksChangedProvider, (_, next) {
+    if (next is AsyncData<int>) replayGain.tracksChanged();
+  });
   ref.listen(
     mediaSessionBridgeProvider,
     (_, bridge) => bridge.attach(controller),

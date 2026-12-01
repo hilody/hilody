@@ -6,12 +6,14 @@ import 'package:media_kit/media_kit.dart';
 
 import '../domain/audio_engine.dart';
 import '../domain/remote_playback.dart';
+import '../domain/replay_gain.dart';
 import 'handed_out_urls.dart';
 import 'load_failure_guard.dart';
 import 'mpv_append.dart';
 import 'mpv_log_filter.dart';
 import 'mpv_options.dart';
 import 'mpv_playlist_tracker.dart';
+import 'mpv_replay_gain.dart';
 import 'mpv_resume.dart';
 import 'remote_load_hook.dart';
 import 'remote_open_coordinator.dart';
@@ -546,6 +548,16 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     _eof = false;
     if (!_events.isClosed) _events.add(EngineSeeked(position));
   });
+
+  late final _replayGain = MpvReplayGain(
+    console: this,
+    ready: () => _started ?? _run(_start),
+    isDisposed: () => _disposed,
+  );
+
+  @override
+  Future<void> setReplayGain(ReplayGainOptions options) =>
+      _replayGain.apply(options);
 
   @override
   Future<void> setVolume(double volume0to100) => _run(() async {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:kanaru/src/playback/data/load_failure_guard.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:kanaru/src/playback/domain/replay_gain.dart';
 
 /// A scripted [AudioEngine]: records every command, and a test pushes events
 /// with [emit]. [loadGate] lets a test hold a `load` open.
@@ -104,6 +105,24 @@ class FakeAudioEngine implements AudioEngine {
     commands.add('setNext');
     nexts.add(next);
     if (next?.remote ?? false) remoteNexts++;
+  }
+
+  /// Every `setReplayGain` call, in order. Kept apart from [commands]: it is
+  /// not part of the command chain.
+  final List<ReplayGainOptions> replayGains = [];
+
+  /// Holds `setReplayGain` open; a test completes it to let the call finish.
+  Future<void>? replayGainGate;
+
+  /// When set, `setReplayGain` throws it after recording the call.
+  Object? replayGainError;
+
+  @override
+  Future<void> setReplayGain(ReplayGainOptions options) async {
+    replayGains.add(options);
+    await replayGainGate;
+    final error = replayGainError;
+    if (error != null) throw error;
   }
 
   @override
