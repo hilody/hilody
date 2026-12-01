@@ -750,13 +750,24 @@ void main() {
     useWindow(tester, const Size(400, 800));
     final handle = tester.ensureSemantics();
     var pressed = 0;
+    // Distinct container roles, so a mixed-up tone cannot hide.
+    const scheme = ColorScheme.light(
+      primaryContainer: Color(0xFF111111),
+      onPrimaryContainer: Color(0xFF222222),
+      secondaryContainer: Color(0xFF333333),
+      onSecondaryContainer: Color(0xFF444444),
+    );
     await tester.pumpWidget(
-      host(
-        _notice(
-          message: 'Found 12 songs.',
-          tone: KInlineNoticeTone.secondaryFilled,
-          action: 'Retry',
-          onAction: () => pressed++,
+      MaterialApp(
+        theme: buildKanaruTheme(brightness: Brightness.light)
+            .copyWith(colorScheme: scheme),
+        home: Scaffold(
+          body: _notice(
+            message: 'Found 12 songs.',
+            tone: KInlineNoticeTone.secondaryFilled,
+            action: 'Retry',
+            onAction: () => pressed++,
+          ),
         ),
       ),
     );
@@ -766,6 +777,21 @@ void main() {
     );
     await tester.tap(find.text('Retry'));
     expect(pressed, 1);
+    // The tone reads from the secondary container roles.
+    final strip = tester.widget<DecoratedBox>(
+      find
+          .ancestor(
+            of: find.text('Found 12 songs.'),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    expect(
+      (strip.decoration as BoxDecoration).color,
+      scheme.secondaryContainer,
+    );
+    final text = tester.widget<Text>(find.text('Found 12 songs.'));
+    expect(text.style?.color, scheme.onSecondaryContainer);
     handle.dispose();
   });
 }

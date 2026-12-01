@@ -240,9 +240,11 @@ void main() {
         );
         // The list already says the plugin is gone while the files go.
         h.container.read(pageHolder.notifier).set(const AsyncData(null));
-        await tester.pump();
+        await tester.pumpAndSettle();
         expect(find.textContaining('no longer installed'), findsNothing);
+        // Removed from the top of the page: the header never fades to the name.
         expect(_inHeader('Plugin details'), findsOneWidget);
+        expect(_inHeader('Demo'), findsNothing);
         ops.gate.complete();
         await tester.pumpAndSettle();
         expect(find.textContaining('no longer installed'), findsNothing);

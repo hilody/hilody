@@ -297,7 +297,7 @@ void main() {
                     const SizedBox(height: 100),
                     const KDetailCardName(_name),
                     for (var i = 0; i < 40; i++)
-                      SizedBox(height: 48, child: Text('row \$i')),
+                      SizedBox(height: 48, child: Text('row $i')),
                   ],
                 ),
               ),
