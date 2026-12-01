@@ -56,7 +56,7 @@ void main() {
         FetchFailureKind.invalidResponse: OnlineFailureKind.invalidOutput,
         FetchFailureKind.blockedHost: OnlineFailureKind.blockedHost,
         FetchFailureKind.notConsented: OnlineFailureKind.server,
-        FetchFailureKind.abandoned: OnlineFailureKind.server,
+        FetchFailureKind.abandoned: OnlineFailureKind.timeout,
         FetchFailureKind.invalidRequest: OnlineFailureKind.server,
       };
       expect(expected.keys.toSet(), FetchFailureKind.values.toSet());
@@ -164,30 +164,11 @@ void main() {
         ),
         OnlineFailureKind.blockedHost,
       );
-      final limited = failure(
-        err(
-          RunErrorKind.server,
-          retry: const Duration(seconds: 5),
-          f: fetch(FetchFailureKind.rateLimited, const Duration(seconds: 9)),
-        ),
-      );
-      expect(limited.kind, OnlineFailureKind.rateLimited);
-      expect(limited.retryAfter, const Duration(seconds: 9));
-      expect(
-        failure(
-          err(
-            RunErrorKind.server,
-            retry: const Duration(seconds: 5),
-            f: fetch(FetchFailureKind.rateLimited),
-          ),
-        ).retryAfter,
-        const Duration(seconds: 5),
-      );
       for (final k in [
         FetchFailureKind.notConsented,
-        FetchFailureKind.abandoned,
         FetchFailureKind.invalidRequest,
         FetchFailureKind.invalidResponse,
+        FetchFailureKind.rateLimited,
       ]) {
         expect(
           kindOf(err(RunErrorKind.server, f: fetch(k))),
@@ -211,29 +192,6 @@ void main() {
           ),
         ),
         OnlineFailureKind.blockedHost,
-      );
-    });
-
-    test('a 429 seen in the run is a rate limit whatever the script says', () {
-      for (final k in RunErrorKind.values) {
-        final f = failure(
-          err(
-            k,
-            retry: const Duration(seconds: 3),
-            f: fetch(FetchFailureKind.rateLimited, const Duration(seconds: 8)),
-          ),
-        );
-        expect(f.kind, OnlineFailureKind.rateLimited, reason: '$k');
-        expect(f.retryAfter, const Duration(seconds: 8), reason: '$k');
-      }
-      expect(
-        failure(
-          err(
-            RunErrorKind.invalidResponse,
-            f: fetch(FetchFailureKind.rateLimited),
-          ),
-        ).retryAfter,
-        isNull,
       );
     });
   });

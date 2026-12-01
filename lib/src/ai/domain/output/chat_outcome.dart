@@ -74,6 +74,7 @@ class ChatOutcomeView {
     this.keepStreamedText = true,
     this.output,
     this.limit,
+    this.rejectedReason,
   });
 
   /// A reply that passed the parser.
@@ -86,7 +87,8 @@ class ChatOutcomeView {
       retryAt = null,
       titles = const [],
       keepStreamedText = false,
-      limit = null;
+      limit = null,
+      rejectedReason = null;
 
   /// The app closed during the turn (the chat found the message still
   /// streaming after a restart). Retry acts on the latest turn only.
@@ -100,7 +102,8 @@ class ChatOutcomeView {
       titles = const [],
       keepStreamedText = true,
       output = null,
-      limit = null;
+      limit = null,
+      rejectedReason = null;
 
   final ChatMessageEnd end;
   final ChatCardKind? card;
@@ -127,6 +130,26 @@ class ChatOutcomeView {
 
   /// Set with [ChatCardKind.limitReached].
   final ChatLimitExceeded? limit;
+
+  /// Why the parser refused the plugin's output (a fixed developer string,
+  /// never plugin text); set only when the output was read and refused, so
+  /// the run log can say so.
+  final String? rejectedReason;
+
+  /// This view with [rejectedReason] set.
+  ChatOutcomeView withRejectedReason(String reason) => ChatOutcomeView(
+    end: end,
+    card: card,
+    action: action,
+    errorCode: errorCode,
+    host: host,
+    retryAt: retryAt,
+    titles: titles,
+    keepStreamedText: keepStreamedText,
+    output: output,
+    limit: limit,
+    rejectedReason: reason,
+  );
 
   bool get isError => end == ChatMessageEnd.error;
 }

@@ -53,12 +53,11 @@ Readers (`data/contract/`): `readSearchOutput`, `readStreamOutput`, `readAutocom
 
 ## Failures
 
-`OnlineFailure` has a `kind` and a class: **track** (this item only: `gone`, `unsupported`, `invalidOutput`, `blockedHost`, `pluginMissing`), **network** (`network`) or **source** (everything else: `rateLimited`, `paused`, `needsConfig`, `busy`, `timeout`, `pluginChanged`, `server`, `authFailed`, `authRequired`, `noScript`, `internal`). `decideOnlineRun` switches over every `RunOutcome` and error kind with no `default`, so a new case breaks the build.
+`OnlineFailure` has a `kind` and a class: **track** (this item only: `gone`, `unsupported`, `invalidOutput`, `blockedHost`, `pluginMissing`), **network** (`network`) or **source** (everything else: `rateLimited`, `paused`, `needsConfig`, `busy`, `timeout`, `pluginChanged`, `server`, `authFailed`, `authRequired`, `noScript`, `internal`). `decideOnlineRun` switches over every `RunOutcome` with no `default`, so a new case breaks the build; the failure of a failed run comes from the shared rules (`classifyFault`, plugins run contract), and only the mapping to `OnlineFailure` and the script role live here. A script's own `rateLimited` / `quota` is never overridden by a fetch.
 
 | Outcome | Failure |
 |---|---|
-| `RunOk` | data; sticky: rate limit seen = `rateLimited`, else by the first failed fetch (network, rateLimited, invalidResponse = `invalidOutput`, blockedHost; consent / abandoned / invalid request = `server`). Counts when the answer is empty, and for a browse call also when the output cannot be read. |
-| script error with a 429 seen inside the run (any kind) | `rateLimited` (the fetch's retry-after, else the script's) |
+| `RunOk` | data; sticky: rate limit seen = `rateLimited`, else by the first failed fetch (network, rateLimited, invalidResponse = `invalidOutput`, blockedHost; consent / invalid request = `server`; an abandoned fetch is a `timeout` run, not a sticky). Counts when the answer is empty, and for a browse call also when the output cannot be read. |
 | script error `rateLimited` / `quota` | `rateLimited` (retry-after) |
 | script error `network` | by the failed fetch: `network` (DNS, connect, socket), `blockedHost`; else `server` (a plugin-reported 5xx is the source's) |
 | script error `unavailable` / `unsupported` | `gone` / `unsupported` |

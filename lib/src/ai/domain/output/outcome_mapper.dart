@@ -1,3 +1,4 @@
+import '../../../plugins/domain/run/run_fault.dart';
 import '../../../plugins/domain/run/run_outcome.dart';
 import 'ai_error_code.dart';
 import 'chat_outcome.dart';
@@ -160,12 +161,12 @@ ChatOutcomeView _fromOk(RunOk ok, ChatOutcomeContext ctx) {
         card: ChatCardKind.limitReached,
         limit: limit,
       );
-    case ChatOutputRejected():
-      final seen = ok.rateLimitSeen;
-      if (seen != null) return _rateLimited(ctx, seen);
-      final fetch = ok.fetchFailure;
-      if (fetch != null) return _fromFetch(fetch, ctx);
-      return _badRequest();
+    case ChatOutputRejected(:final reason):
+      final fault = classifyFault(ok);
+      final view = fault == null ? _badRequest() : _fromFault(fault, ctx);
+      // Without a parse context the output was never read: not the plugin's
+      // fault, so nothing is reported.
+      return out == null ? view : view.withRejectedReason(reason);
   }
 }
 
@@ -188,33 +189,59 @@ ChatOutcomeView _rateLimited(ChatOutcomeContext ctx, Duration? wait) {
   );
 }
 
-ChatOutcomeView _fromFetch(FetchFailureInfo fetch, ChatOutcomeContext ctx) =>
-    switch (fetch.kind) {
-      FetchFailureKind.network || FetchFailureKind.abandoned => ChatOutcomeView(
+/// The card of a fault that has a fetch (or a rate limit) behind it. Faults
+/// without one are the run's own: a timeout, or a plugin that broke a limit.
+ChatOutcomeView _fromFault(RunFault fault, ChatOutcomeContext ctx) =>
+    switch (fault.kind) {
+      RunFaultKind.rateLimited => _rateLimited(ctx, fault.retryAfter),
+      RunFaultKind.network => ChatOutcomeView(
         end: ChatMessageEnd.error,
         card: ChatCardKind.network,
         action: ChatCardAction.retry,
         errorCode: AiErrorCode.server,
         host: ctx.host,
       ),
-      FetchFailureKind.blockedHost ||
-      FetchFailureKind.notConsented => ChatOutcomeView(
+      RunFaultKind.timeout => const ChatOutcomeView(
+        end: ChatMessageEnd.stopped,
+        card: ChatCardKind.timeout,
+        action: ChatCardAction.retry,
+        errorCode: AiErrorCode.server,
+      ),
+      RunFaultKind.blockedHost || RunFaultKind.notConsented => ChatOutcomeView(
         end: ChatMessageEnd.error,
         card: ChatCardKind.hostNotAllowed,
         errorCode: AiErrorCode.server,
         host: ctx.host,
       ),
-      FetchFailureKind.rateLimited => _rateLimited(ctx, fetch.retryAfter),
-      FetchFailureKind.invalidRequest =>
-        fetch.message.contains(_bodyRefusedMarker)
+      RunFaultKind.invalidRequest =>
+        (fault.fetch?.message.contains(_bodyRefusedMarker) ?? false)
             ? const ChatOutcomeView(
                 end: ChatMessageEnd.error,
                 card: ChatCardKind.tooLarge,
                 errorCode: AiErrorCode.tooLarge,
               )
             : _badRequest(),
-      FetchFailureKind.invalidResponse => _badRequest(),
+      // A bad answer of the service is a bad request; a plugin that broke a
+      // limit (memory, stack, output size) is a plugin error.
+      RunFaultKind.invalidOutput =>
+        fault.fetch != null ? _badRequest() : _pluginError(),
+      // A run or a fetch never ends in these; a script's own error codes are
+      // read from its message instead.
+      RunFaultKind.quota ||
+      RunFaultKind.server ||
+      RunFaultKind.auth ||
+      RunFaultKind.gone ||
+      RunFaultKind.unsupported => _pluginError(),
+      // The runtime or the app failed (`RunFailed(internal)`).
+      RunFaultKind.internal => _pluginError(),
     };
+
+ChatOutcomeView _pluginError() => const ChatOutcomeView(
+  end: ChatMessageEnd.error,
+  card: ChatCardKind.pluginError,
+  action: ChatCardAction.retry,
+  errorCode: AiErrorCode.server,
+);
 
 ChatOutcomeView _fromScriptError(RunScriptError e, ChatOutcomeContext ctx) {
   final code = AiErrorCode.parse(e.message);
@@ -222,7 +249,7 @@ ChatOutcomeView _fromScriptError(RunScriptError e, ChatOutcomeContext ctx) {
   // failure; every other code says more than the fetch does.
   final fetch = e.fetchFailure;
   if (code == AiErrorCode.server && fetch != null) {
-    return _fromFetch(fetch, ctx);
+    return _fromFault(fetchFault(fetch), ctx);
   }
   const retry = ChatCardAction.retry;
   ChatOutcomeView card(ChatCardKind kind, [ChatCardAction action = retry]) =>
@@ -263,32 +290,18 @@ ChatOutcomeView _fromScriptError(RunScriptError e, ChatOutcomeContext ctx) {
 }
 
 ChatOutcomeView _fromFailed(RunFailed f, ChatOutcomeContext ctx) {
-  final fetch = f.fetchFailure;
-  final timeout = f.reason == RunFailReason.timeout;
-  if (fetch != null) {
-    final v = _fromFetch(fetch, ctx);
-    return timeout
-        ? ChatOutcomeView(
-            end: ChatMessageEnd.stopped,
-            card: v.card,
-            action: v.action,
-            errorCode: v.errorCode,
-            host: v.host,
-            retryAt: v.retryAt,
-          )
-        : v;
+  // A fetch behind the failure shows its own card, whatever the reason; a
+  // timeout ends the message as stopped either way.
+  final v = _fromFault(classifyFault(f, fetchWinsOnFailed: true)!, ctx);
+  if (f.reason != RunFailReason.timeout || v.end == ChatMessageEnd.stopped) {
+    return v;
   }
-  return timeout
-      ? const ChatOutcomeView(
-          end: ChatMessageEnd.stopped,
-          card: ChatCardKind.timeout,
-          action: ChatCardAction.retry,
-          errorCode: AiErrorCode.server,
-        )
-      : const ChatOutcomeView(
-          end: ChatMessageEnd.error,
-          card: ChatCardKind.pluginError,
-          action: ChatCardAction.retry,
-          errorCode: AiErrorCode.server,
-        );
+  return ChatOutcomeView(
+    end: ChatMessageEnd.stopped,
+    card: v.card,
+    action: v.action,
+    errorCode: v.errorCode,
+    host: v.host,
+    retryAt: v.retryAt,
+  );
 }

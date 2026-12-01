@@ -98,6 +98,34 @@ void main() {
       expect(v.host, 'api.example.com');
     });
 
+    test('a refused output carries the parser reason for the run log', () {
+      final v = map(const RunOk('{"finish":"stop"}'));
+      expect(v.rejectedReason, isNotNull);
+      expect(v.rejectedReason, isNotEmpty);
+      // Behind a rate limit or a fetch failure it is still reported.
+      final limited = map(
+        const RunOk('nope', rateLimitSeen: Duration(seconds: 30)),
+      );
+      expect(limited.rejectedReason, isNotNull);
+      expect(
+        map(const RunOk('nope', fetchFailure: netFailure)).rejectedReason,
+        isNotNull,
+      );
+    });
+
+    test('a reply that passed the parser reports nothing', () {
+      expect(map(RunOk(goodJson)).rejectedReason, isNull);
+    });
+
+    test('output that was never parsed (no context) is not reported', () {
+      final v = mapChatOutcome(
+        const RunOk('{"finish":"stop"}'),
+        ChatOutcomeContext(now: now),
+      );
+      expectCard(v, ChatCardKind.badRequest, ChatCardAction.retry);
+      expect(v.rejectedReason, isNull);
+    });
+
     test('item limit output shows its own card, no retry', () {
       final v = map(
         RunOk(
@@ -243,12 +271,16 @@ void main() {
     ChatOutcomeView fetch(FetchFailureInfo f) =>
         map(RunFailed(RunFailReason.internal, fetchFailure: f));
 
-    test('network and abandoned name the host', () {
-      for (final k in [FetchFailureKind.network, FetchFailureKind.abandoned]) {
-        final v = fetch(FetchFailureInfo(kind: k));
-        expectCard(v, ChatCardKind.network, ChatCardAction.retry);
-        expect(v.host, 'api.example.com');
-      }
+    test('network names the host', () {
+      final v = fetch(const FetchFailureInfo(kind: FetchFailureKind.network));
+      expectCard(v, ChatCardKind.network, ChatCardAction.retry);
+      expect(v.host, 'api.example.com');
+    });
+
+    test('a fetch the host abandoned is the timeout card', () {
+      final v = fetch(const FetchFailureInfo(kind: FetchFailureKind.abandoned));
+      expect(v.card, ChatCardKind.timeout);
+      expect(v.host, isNull);
     });
 
     test('blockedHost and notConsented have no button', () {

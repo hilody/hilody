@@ -2,6 +2,7 @@ import '../../../plugins/data/run/plugin_pauses.dart';
 import '../../../plugins/data/run/plugin_runner.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
+import '../../../plugins/domain/run/run_fault.dart';
 import '../../../plugins/domain/run/run_outcome.dart';
 import '../../../plugins/domain/run/run_request.dart';
 import '../../domain/translation/translate_input.dart';
@@ -89,15 +90,9 @@ class TranslateRunner {
     );
     return switch (outcome) {
       final RunOk ok => _fromOk(ok, installId, lines, to),
-      final RunScriptError e => ChunkFailed(_fromScriptError(e, installId)),
-      final RunFailed f => ChunkFailed(switch (f.reason) {
-        RunFailReason.timeout => const TranslationFailure.network(),
-        RunFailReason.memory ||
-        RunFailReason.stack ||
-        RunFailReason.outputTooLarge =>
-          const TranslationFailure.invalidResponse(),
-        RunFailReason.internal => const TranslationFailure.server(),
-      }),
+      RunScriptError() || RunFailed() => ChunkFailed(
+        _fromFault(classifyFault(outcome)!, installId),
+      ),
       final RunCancelled c => switch (c.reason) {
         RunCancelReason.caller => const ChunkCancelled(),
         RunCancelReason.pluginChanged => const ChunkRequeue(
@@ -127,7 +122,8 @@ class TranslateRunner {
     // A failure inside the run (a caught fetch error, a 429) never discards a
     // good answer, but an answer that is empty, rejected or a pure echo of
     // the source with such a failure behind it is that failure.
-    final sticky = _stickyFailure(ok, installId);
+    final fault = classifyFault(ok);
+    final sticky = fault == null ? null : _fromFault(fault, installId);
     switch (readTranslateOutput(ok.outputJson, lines, to: to)) {
       case TranslateRejected(:final reason):
         _runner.reportRejectedOutput(installId, 'translate', reason);
@@ -140,45 +136,25 @@ class TranslateRunner {
     }
   }
 
-  /// The failure a `RunOk` carries, or null. `rateLimitSeen` wins; then the
-  /// first failing fetch by its kind:
-  ///
-  /// | fetch failure | translation failure |
-  /// |---|---|
-  /// | rateLimited | rateLimited |
-  /// | network, abandoned | network |
-  /// | blockedHost, notConsented, invalidRequest | server (host or plugin setup, a retry does not fix it) |
-  /// | invalidResponse | invalidResponse |
-  TranslationFailure? _stickyFailure(RunOk ok, String installId) {
-    final seen = ok.rateLimitSeen;
-    if (seen != null) return _rateLimited(installId, seen);
-    final fetch = ok.fetchFailure;
-    if (fetch == null) return null;
-    return switch (fetch.kind) {
-      FetchFailureKind.rateLimited => _rateLimited(installId, fetch.retryAfter),
-      FetchFailureKind.network ||
-      FetchFailureKind.abandoned => const TranslationFailure.network(),
-      FetchFailureKind.blockedHost ||
-      FetchFailureKind.notConsented ||
-      FetchFailureKind.invalidRequest => const TranslationFailure.server(),
-      FetchFailureKind.invalidResponse =>
-        const TranslationFailure.invalidResponse(),
-    };
-  }
-
-  TranslationFailure _fromScriptError(RunScriptError e, String installId) =>
-      switch (e.kind) {
-        RunErrorKind.rateLimited => _rateLimited(installId, e.retryAfter),
-        RunErrorKind.invalidResponse =>
+  /// The translation failure of the shared fault. Hosts the plugin could not
+  /// reach or was not allowed to, and gone or unservable content, have no
+  /// state of their own: shown as a server failure.
+  TranslationFailure _fromFault(RunFault fault, String installId) =>
+      switch (fault.kind) {
+        RunFaultKind.rateLimited => _rateLimited(installId, fault.retryAfter),
+        RunFaultKind.quota => const TranslationFailure.quota(),
+        RunFaultKind.network ||
+        RunFaultKind.timeout => const TranslationFailure.network(),
+        RunFaultKind.server ||
+        RunFaultKind.blockedHost ||
+        RunFaultKind.notConsented ||
+        RunFaultKind.invalidRequest ||
+        RunFaultKind.gone ||
+        RunFaultKind.unsupported ||
+        RunFaultKind.internal => const TranslationFailure.server(),
+        RunFaultKind.auth => const TranslationFailure.badKey(),
+        RunFaultKind.invalidOutput =>
           const TranslationFailure.invalidResponse(),
-        RunErrorKind.network => const TranslationFailure.network(),
-        // Gone or unservable content has no state of its own: shown as a
-        // server failure.
-        RunErrorKind.server ||
-        RunErrorKind.unavailable ||
-        RunErrorKind.unsupported => const TranslationFailure.server(),
-        RunErrorKind.auth => const TranslationFailure.badKey(),
-        RunErrorKind.quota => const TranslationFailure.quota(),
       };
 
   /// The end of the plugin's pause (the runner starts it before it answers);

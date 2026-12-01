@@ -105,7 +105,9 @@ void main() {
         RunErrorKind.server: SourceFailKind.server,
         RunErrorKind.unavailable: SourceFailKind.server,
         RunErrorKind.unsupported: SourceFailKind.server,
-        RunErrorKind.network: SourceFailKind.network,
+        // A script that says "network" with no failed socket behind it is
+        // the service's problem.
+        RunErrorKind.network: SourceFailKind.server,
         RunErrorKind.invalidResponse: SourceFailKind.invalid,
       };
       for (final e in cases.entries) {

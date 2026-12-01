@@ -97,7 +97,9 @@ consumer table (PLUG-02 C3, Translation column):
 | `RunOk` valid | chunk, cached |
 | `RunOk` rejected by the output rules | `reportRejectedOutput(id, 'translate', reason)` + `invalidResponse` (the sticky failure below when there is one) |
 | `RunOk` echo (every text equals its source) + `fetchFailure` / `rateLimitSeen` | failure of that kind, not cached |
-| `RunScriptError` auth / quota / rateLimited / invalidResponse / network / server, unavailable, unsupported | `badKey` / `quota` / `rateLimited(until)` / `invalidResponse` / `network` / `server` |
+| `RunScriptError` auth / quota / rateLimited | `badKey` / `quota` / `rateLimited(until)` |
+| `RunScriptError` network / server / invalidResponse | by the fetch failure inside the run: a socket failure is `network`, a blocked host `server`; without one `network` and `server` are `server` and `invalidResponse` is `invalidResponse` |
+| `RunScriptError` unavailable, unsupported | `server` |
 | `RunFailed` timeout / memory, stack, outputTooLarge / internal | `network` / `invalidResponse` / `server` |
 | `RunCancelled(caller)` | nothing |
 | `RunCancelled(pluginChanged)` | sent again |
@@ -106,8 +108,9 @@ consumer table (PLUG-02 C3, Translation column):
 | `RunNeedsConfig(fields)` | `needsConfig(fields)` |
 | `RunUnavailable` notInstalled / others | `pluginGone` / `server` |
 
-Sticky fetch failure (`RunOk` echo): `rateLimitSeen` or fetch kind
-`rateLimited` → `rateLimited`; `network`, `abandoned` → `network`;
+Sticky fetch failure (`RunOk` echo), from the shared run rules (`classifyFault`):
+`rateLimitSeen` or fetch kind `rateLimited` → `rateLimited`; `network`,
+`abandoned` (a host timeout) → `network`;
 `blockedHost`, `notConsented`, `invalidRequest` → `server` (host or plugin
 setup, a retry does not fix it); `invalidResponse` → `invalidResponse`.
 `rateLimited(until)` is the plugin's pause end (`PluginPauses.until`), else now

@@ -1,3 +1,4 @@
+import '../../../plugins/domain/run/run_fault.dart';
 import '../../../plugins/domain/run/run_outcome.dart';
 import 'online_failure.dart';
 
@@ -39,30 +40,39 @@ OnlineRunFailed _fail(
   ),
 );
 
-OnlineFailure? _stickyOf(FetchFailureInfo? fetch, Duration? rateLimit) {
-  if (rateLimit != null) {
-    return OnlineFailure(OnlineFailureKind.rateLimited, retryAfter: rateLimit);
-  }
-  if (fetch == null) return null;
-  return switch (fetch.kind) {
-    FetchFailureKind.network => const OnlineFailure(OnlineFailureKind.network),
-    FetchFailureKind.rateLimited => OnlineFailure(
-      OnlineFailureKind.rateLimited,
-      retryAfter: fetch.retryAfter,
-    ),
-    FetchFailureKind.invalidResponse => const OnlineFailure(
-      OnlineFailureKind.invalidOutput,
-    ),
-    FetchFailureKind.blockedHost => const OnlineFailure(
-      OnlineFailureKind.blockedHost,
-    ),
-    FetchFailureKind.notConsented ||
-    FetchFailureKind.abandoned ||
-    FetchFailureKind.invalidRequest => const OnlineFailure(
-      OnlineFailureKind.server,
-    ),
-  };
-}
+/// The online column of the shared fault: the failure and its parameters.
+/// [role] tells a stream's `auth` from a page's.
+OnlineFailure _fromFault(RunFault fault, OnlineScriptRole role) =>
+    switch (fault.kind) {
+      RunFaultKind.rateLimited || RunFaultKind.quota => OnlineFailure(
+        OnlineFailureKind.rateLimited,
+        retryAfter: fault.retryAfter,
+      ),
+      RunFaultKind.network => const OnlineFailure(OnlineFailureKind.network),
+      RunFaultKind.timeout => const OnlineFailure(OnlineFailureKind.timeout),
+      RunFaultKind.blockedHost => const OnlineFailure(
+        OnlineFailureKind.blockedHost,
+      ),
+      RunFaultKind.server ||
+      RunFaultKind.notConsented ||
+      RunFaultKind.invalidRequest => const OnlineFailure(
+        OnlineFailureKind.server,
+      ),
+      // Wrong credentials on any script are the source's problem. A stream's
+      // own kind lets the player tell it from a page's.
+      RunFaultKind.auth => OnlineFailure(switch (role) {
+        OnlineScriptRole.stream => OnlineFailureKind.authRequired,
+        OnlineScriptRole.page => OnlineFailureKind.authFailed,
+      }),
+      RunFaultKind.gone => const OnlineFailure(OnlineFailureKind.gone),
+      RunFaultKind.unsupported => const OnlineFailure(
+        OnlineFailureKind.unsupported,
+      ),
+      RunFaultKind.invalidOutput => const OnlineFailure(
+        OnlineFailureKind.invalidOutput,
+      ),
+      RunFaultKind.internal => const OnlineFailure(OnlineFailureKind.internal),
+    };
 
 /// The online column of the run contract, one row per outcome. No `default`:
 /// a new outcome, error kind or reason breaks the build.
@@ -70,20 +80,14 @@ OnlineRunDecision decideOnlineRun(
   RunOutcome outcome, {
   required OnlineScriptRole role,
 }) => switch (outcome) {
-  RunOk(:final outputJson, :final fetchFailure, :final rateLimitSeen) =>
-    OnlineRunData(outputJson, _stickyOf(fetchFailure, rateLimitSeen)),
-  RunScriptError(:final kind, :final retryAfter, :final fetchFailure) =>
-    _scriptError(kind, retryAfter, fetchFailure, role),
-  RunFailed(:final reason, :final fetchFailure) => switch (reason) {
-    RunFailReason.timeout =>
-      fetchFailure?.kind == FetchFailureKind.network
-          ? _fail(OnlineFailureKind.network)
-          : _fail(OnlineFailureKind.timeout),
-    RunFailReason.memory ||
-    RunFailReason.stack ||
-    RunFailReason.outputTooLarge => _fail(OnlineFailureKind.invalidOutput),
-    RunFailReason.internal => _fail(OnlineFailureKind.internal),
-  },
+  RunOk(:final outputJson) => OnlineRunData(outputJson, switch (classifyFault(
+    outcome,
+  )) {
+    null => null,
+    final fault => _fromFault(fault, role),
+  }),
+  RunScriptError() ||
+  RunFailed() => OnlineRunFailed(_fromFault(classifyFault(outcome)!, role)),
   RunCancelled(:final reason) => switch (reason) {
     RunCancelReason.caller => const OnlineRunAbandoned(),
     RunCancelReason.pluginChanged => _fail(OnlineFailureKind.pluginChanged),
@@ -100,66 +104,3 @@ OnlineRunDecision decideOnlineRun(
     RunUnavailableReason.noScript => _fail(OnlineFailureKind.noScript),
   },
 };
-
-/// A script that ended with its own error. A 429 seen inside the run wins over
-/// whatever kind the script chose (an HTML 429 body is often reported as an
-/// invalid response): it is a rate limit of the whole source.
-OnlineRunFailed _scriptError(
-  RunErrorKind kind,
-  Duration? retryAfter,
-  FetchFailureInfo? fetchFailure,
-  OnlineScriptRole role,
-) {
-  if (fetchFailure?.kind == FetchFailureKind.rateLimited) {
-    return _fail(
-      OnlineFailureKind.rateLimited,
-      retryAfter: fetchFailure?.retryAfter ?? retryAfter,
-    );
-  }
-  return switch (kind) {
-    RunErrorKind.rateLimited || RunErrorKind.quota => _fail(
-      OnlineFailureKind.rateLimited,
-      retryAfter: retryAfter,
-    ),
-    // Only a failed socket (DNS, connect) is the device's connection; a
-    // plugin that says NETWORK after a 5xx reply is the source's problem.
-    RunErrorKind.network => switch (fetchFailure?.kind) {
-      FetchFailureKind.network => _fail(OnlineFailureKind.network),
-      FetchFailureKind.blockedHost => _fail(OnlineFailureKind.blockedHost),
-      FetchFailureKind.rateLimited ||
-      FetchFailureKind.notConsented ||
-      FetchFailureKind.abandoned ||
-      FetchFailureKind.invalidRequest ||
-      FetchFailureKind.invalidResponse ||
-      null => _fail(OnlineFailureKind.server),
-    },
-    RunErrorKind.unavailable => _fail(OnlineFailureKind.gone),
-    RunErrorKind.unsupported => _fail(OnlineFailureKind.unsupported),
-    // Wrong credentials on any script are the source's problem. A stream's
-    // own kind lets the player tell it from a page's.
-    RunErrorKind.auth => switch (role) {
-      OnlineScriptRole.stream => _fail(OnlineFailureKind.authRequired),
-      OnlineScriptRole.page => _fail(OnlineFailureKind.authFailed),
-    },
-    RunErrorKind.server => switch (fetchFailure?.kind) {
-      FetchFailureKind.network => _fail(OnlineFailureKind.network),
-      FetchFailureKind.blockedHost => _fail(OnlineFailureKind.blockedHost),
-      FetchFailureKind.rateLimited ||
-      FetchFailureKind.notConsented ||
-      FetchFailureKind.abandoned ||
-      FetchFailureKind.invalidRequest ||
-      FetchFailureKind.invalidResponse ||
-      null => _fail(OnlineFailureKind.server),
-    },
-    RunErrorKind.invalidResponse => switch (fetchFailure?.kind) {
-      FetchFailureKind.network => _fail(OnlineFailureKind.network),
-      FetchFailureKind.blockedHost => _fail(OnlineFailureKind.blockedHost),
-      FetchFailureKind.rateLimited ||
-      FetchFailureKind.notConsented ||
-      FetchFailureKind.abandoned ||
-      FetchFailureKind.invalidRequest ||
-      FetchFailureKind.invalidResponse ||
-      null => _fail(OnlineFailureKind.invalidOutput),
-    },
-  };
-}

@@ -80,6 +80,22 @@ void main() {
     expect(rig.driver.turnState, TurnState.idle);
   });
 
+  test('a refused output is reported once', () async {
+    rig = await Rig.create(
+      script: [
+        (ctl) async => const RunOk('{"finish":"stop"}', pluginVersion: '3'),
+      ],
+    );
+    await rig.send('hi');
+    expect(rig.runner.rejected, hasLength(1));
+  });
+
+  test('a good reply is not reported', () async {
+    rig = await Rig.create(script: [replies('fine')]);
+    await rig.send('hi');
+    expect(rig.runner.rejected, isEmpty);
+  });
+
   test('send during a round is refused', () async {
     rig = await Rig.create(
       script: [

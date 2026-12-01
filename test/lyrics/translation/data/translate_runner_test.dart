@@ -106,7 +106,7 @@ void main() {
       ),
       'RunScriptError network': (
         const RunScriptError(RunErrorKind.network, 'x'),
-        () => const ChunkFailed(TranslationFailure.network()),
+        () => const ChunkFailed(TranslationFailure.server()),
       ),
       'RunFailed timeout': (
         const RunFailed(RunFailReason.timeout),
