@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/state/online/lyrics_sources_provider.dart';
+import '../../../../lyrics/ui/lyrics_settings_link.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'lyrics_display_section.dart';
@@ -11,12 +12,6 @@ import 'lyrics_find_section.dart';
 import 'lyrics_soon_sections.dart';
 import 'lyrics_sources_section.dart';
 import 'lyrics_translation_section.dart';
-
-/// Section id of the online sources in `/settings/lyrics?section=…`.
-const String lyricsSettingsSourcesSection = 'sources';
-
-/// Section id of the translation block in `/settings/lyrics?section=…`.
-const String lyricsSettingsTranslationSection = 'translation';
 
 /// Settings › Lyrics: live pickers and switches, the online sources, the
 /// translation defaults, and a "coming soon" row for everything that waits

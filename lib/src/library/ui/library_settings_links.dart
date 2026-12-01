@@ -5,10 +5,13 @@ import 'package:material_ui/material_ui.dart';
 /// screens that own the route, so the location is repeated here.
 const String librarySettingsLocation = '/settings/library';
 
+/// Section id of "Thư mục nhạc" in `?section=`; the page registers it.
+const String librarySettingsFoldersSection = 'folders';
+
 /// Settings › Library scrolled to "Thư mục nhạc", pulsed once (the page reads
 /// `?section=`).
 const String librarySettingsFoldersLocation =
-    '$librarySettingsLocation?section=folders';
+    '$librarySettingsLocation?section=$librarySettingsFoldersSection';
 
 /// Opens Settings › Library; with [folders] the page scrolls to "Thư mục
 /// nhạc" and pulses it.

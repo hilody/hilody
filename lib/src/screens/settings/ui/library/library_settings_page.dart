@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../library/ui/library_settings_links.dart';
 import '../../../../platform/state/media_permissions_provider.dart';
 import '../../../first_run/ui/exclusions_section.dart';
 import '../../../first_run/ui/library_tabs_section.dart';
@@ -14,9 +15,6 @@ import '../settings_scaffold.dart';
 import 'library_overview_card.dart';
 import 'organise_block.dart';
 import 'scan_rules_block.dart';
-
-/// Section id of "Thư mục nhạc" in `/settings/library?section=…`.
-const String librarySettingsFoldersSection = 'folders';
 
 /// Settings › Library: the overview, the permissions (Android), the first-run
 /// blocks for folders, exclusions and tabs, then the scan rules, the

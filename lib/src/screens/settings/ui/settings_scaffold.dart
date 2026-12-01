@@ -113,6 +113,10 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
   /// The settle time, then the cap on the wait; one at a time.
   Timer? _timer;
 
+  /// A reveal is scrolling: the cap timer or a late "ready" must not start a
+  /// second one (a second scroll, pulse and focus request).
+  bool _revealing = false;
+
   /// The router location of this page, or null when the page is not a
   /// go_router page (tests, catalogue): then there is no query to read.
   Uri? get _sectionUri => ModalRoute.of(context)?.settings is Page
@@ -157,6 +161,7 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
   void _drop() {
     _timer?.cancel();
     _pending = null;
+    _revealing = false;
     _generation++;
   }
 
@@ -186,19 +191,23 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
 
   void _tryReveal() {
     final id = _pending;
-    if (id == null || !_settled || !mounted) return;
+    if (id == null || !_settled || _revealing || !mounted) return;
     if (!widget.revealReady && !_capped) return;
-    // The user moved on (another tab, Back): no reveal on a hidden page.
+    // The user moved on (another tab, Back): no reveal on a hidden page. The
+    // link was not shown, so the same link may reveal later.
     final here = _handled;
     if (here == null || routerTopLocation(context)?.toString() != here) {
+      _handled = null;
       _drop();
       return;
     }
     final generation = _generation;
+    _revealing = true;
     unawaited(
       _reveals.reveal(id).then((found) {
-        // An id not built yet waits for the cap; after it, it is a no-op.
         if (!mounted || generation != _generation) return;
+        _revealing = false;
+        // An id not built yet waits for the cap; after it, it is a no-op.
         if (found || _capped) _drop();
       }),
     );

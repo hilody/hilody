@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../playback/state/now_playing_panel.dart';
 import '../../../../plugins/domain/plugin_page_location.dart';
-
 import '../../lyrics_settings_link.dart';
 import 'translate_frame.dart';
 
