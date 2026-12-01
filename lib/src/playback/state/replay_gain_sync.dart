@@ -274,7 +274,10 @@ class ReplayGainSync {
         (_) {
           if (startedMs == null) return;
           final took = _clock.elapsedMilliseconds - startedMs;
-          _log.fine('replaygain: turn $turn sent ${options.mode} in $took ms');
+          _log.fine(
+            'replaygain-sync: turn $turn sent ${options.mode} in $took ms '
+            '(sync-to-set time, not the gapless window)',
+          );
         },
         onError: (Object e, StackTrace st) =>
             _log.warning('ReplayGain not sent: $e', e, st),

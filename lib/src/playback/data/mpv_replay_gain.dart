@@ -57,7 +57,8 @@ class MpvReplayGain {
       }
       _sent = options;
       _log.fine(
-        'replaygain: set $options done at ${DateTime.now().toIso8601String()}',
+        'replaygain-window: set ${options.mode} done at '
+        '${DateTime.now().microsecondsSinceEpoch}',
       );
     } on Object catch (e, st) {
       _log.warning('ReplayGain not applied: $e', e, st);

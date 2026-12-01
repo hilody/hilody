@@ -1429,5 +1429,9 @@ track. Domain: `playback/domain/replay_gain.dart` (`ReplayGainMode`, `ReplayGain
   user holds its own instance). ReplayGain resets its cache on `queueTracksChangedProvider`, so edited tags leave no stale keys.
 - **Gapless window:** mpv starts the next file with the current global mode; the sync sends the new mode when `queueView` shows
   the new entry. Measured: see self-check.
-- **Measurement:** `Logger('ReplayGainSync')` logs at fine level `replaygain: turn <n> sent <mode> in <ms> ms` (sync sees the new
-  entry to engine set done); `Logger('MpvReplayGain')` logs the set completion with a timestamp.
+- **Measurement:** the gapless window is read from two fine-level lines that share one clock (`DateTime.now().microsecondsSinceEpoch`):
+  `Logger('MediaKitEngine')` logs `replaygain-window: advance at <µs>` when the engine reports the advance, and
+  `Logger('MpvReplayGain')` logs `replaygain-window: set <mode> done at <µs>` when the options are set. Window = done − advance,
+  taken from the log on Linux and from logcat on the phone. `Logger('ReplayGainSync')` logs
+  `replaygain-sync: turn <n> sent <mode> in <ms> ms (sync-to-set time, not the gapless window)`, which starts only when the
+  sync sees the new entry.

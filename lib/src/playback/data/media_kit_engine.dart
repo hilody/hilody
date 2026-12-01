@@ -280,6 +280,12 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   EngineEvent _mapEvent(EngineEvent e) {
     switch (e) {
       case EngineAdvanced(:final token):
+        // Start of the gapless window; the matching end is logged by
+        // MpvReplayGain once the ReplayGain options of the new file are set.
+        _log.fine(
+          'replaygain-window: advance at '
+          '${DateTime.now().microsecondsSinceEpoch}',
+        );
         _slots.promoteTo(token);
         return e;
       case EngineFailed(:final token, :final message):
