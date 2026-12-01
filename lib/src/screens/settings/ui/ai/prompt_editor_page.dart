@@ -13,7 +13,6 @@ import '../../state/ai_prompt_editor.dart';
 import '../../state/ai_prompt_editor_guard.dart';
 import '../settings_scaffold.dart';
 import '../../../../ai/ui/ai_builtin_texts.dart';
-import 'prompt_editor_dialogs.dart';
 import 'prompt_editor_fields.dart';
 import 'prompt_editor_footer.dart';
 import 'prompt_editor_sections.dart';
@@ -116,9 +115,14 @@ class _AiPromptEditorPageState extends ConsumerState<AiPromptEditorPage> {
   Future<bool> _askDiscard() async {
     if (_asking) return false;
     _asking = true;
-    final discard = await showPromptDiscardDialog(
+    final l10n = AppLocalizations.of(context);
+    final discard = await confirmAction(
       context,
-      AppLocalizations.of(context),
+      title: l10n.aiSetEdDiscardTitle,
+      message: l10n.aiSetEdDiscardBody,
+      confirmLabel: l10n.aiSetEdDiscardConfirm,
+      cancelLabel: l10n.aiSetEdDiscardKeep,
+      destructive: true,
     );
     _asking = false;
     return discard;

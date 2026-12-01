@@ -14,7 +14,6 @@ import '../../../plugins/state/plugin_run_provider.dart'
     show pluginPauseProvider;
 import '../../settings/ui/soon_row.dart';
 import '../plugin_paths.dart';
-import 'confirm_delete_dialog.dart';
 
 /// "Dữ liệu": what the plugin keeps and the way to its log. The own-storage
 /// row is for every plugin, the saved-lyrics row for lyrics plugins; each
@@ -125,11 +124,12 @@ class DataBlock extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final confirmLabel = l10n.pluginsDataClear;
     final failed = l10n.pluginsDataClearFailed;
-    final ok = await confirmDelete(
+    final ok = await confirmAction(
       context,
       title: title,
-      body: body,
+      message: body,
       confirmLabel: confirmLabel,
+      destructive: true,
     );
     if (!ok) return;
     var succeeded = true;

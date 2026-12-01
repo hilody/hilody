@@ -8,7 +8,6 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../ai/domain/loop/loop_state.dart';
 import '../../../../ai/state/ai_chat_stats_provider.dart';
 import '../../../../ai/state/chat_session.dart';
-import 'ai_clear_history_dialog.dart';
 
 final _log = Logger('settings.ai_history');
 
@@ -78,16 +77,15 @@ class _AiHistorySectionState extends ConsumerState<AiHistorySection> {
       if (running) l10n.aiSetHistDialogStop,
       l10n.aiSetHistDialogLogs,
     ];
-    final ok = await showKDialog<bool>(
+    final ok = await confirmAction(
       context,
-      builder: (dialog) => AiClearHistoryDialog(
-        title: l10n.aiSetHistDialogTitle,
-        body: sentences.join(' '),
-        undo: l10n.aiSetHistDialogUndo,
-        confirm: l10n.aiSetHistDialogConfirm,
-      ),
+      title: l10n.aiSetHistDialogTitle,
+      message: sentences.join(' '),
+      details: Text(l10n.aiSetHistDialogUndo),
+      confirmLabel: l10n.aiSetHistDialogConfirm,
+      destructive: true,
     );
-    if (ok != true) return;
+    if (!ok) return;
     if (mounted) setState(() => _deleting = true);
     try {
       await session.deleteAll();
