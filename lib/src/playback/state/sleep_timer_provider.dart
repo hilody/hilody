@@ -9,13 +9,13 @@ import '../domain/play_intent.dart';
 import '../domain/sleep_policies.dart';
 import '../domain/sleep_stop_policy.dart';
 import '../domain/sleep_timer_state.dart';
+import 'album_key_cache.dart';
 import 'playback_data_providers.dart' show mediaSessionBridgeProvider;
 import 'playback_providers.dart' show playerControllerProvider;
 import 'player_controller.dart';
 import 'player_ready.dart';
 import 'queue_row_infos.dart';
 import 'sleep_ticker_provider.dart';
-import 'sleep_timer_album.dart';
 
 export '../domain/sleep_timer_state.dart';
 
@@ -52,7 +52,7 @@ class SleepTimer extends Notifier<SleepTimerState> {
   AppLifecycleListener? _lifecycle;
   Timer? _ticker;
   SleepStopPolicy? _policy;
-  SleepAlbumKeys? _albums;
+  AlbumKeyCache? _albums;
   ProviderSubscription<AsyncValue<void>>? _tracksSub;
   StreamSubscription<ReplacedQueue>? _clearedSub;
 
@@ -179,7 +179,7 @@ class SleepTimer extends Notifier<SleepTimerState> {
   void startEndOfAlbum() {
     if (!_ready()) return;
     _dropRuntime();
-    final keys = SleepAlbumKeys(
+    final keys = AlbumKeyCache(
       loaded: () => ref.mounted ? ref.read(queueRowInfosProvider) : const {},
       load: (ids) => ref.read(queueRowInfoLoaderProvider)(ids),
       onAnswer: () => _policyChanged(SleepTimerMode.endOfAlbum),

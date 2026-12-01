@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../domain/audio_engine.dart';
+import '../domain/replay_gain.dart';
 
 /// An [AudioEngine] that makes no sound and loads no native library: it is
 /// the default under `flutter test`. It echoes commands as events, reports a
@@ -72,6 +73,14 @@ class SilentAudioEngine implements AudioEngine {
   @override
   Future<void> setNext(EngineMedia? next) async {
     if (!_disposed) _next = next;
+  }
+
+  /// The options last given; nothing plays, so nothing is applied.
+  ReplayGainOptions replayGain = ReplayGainOptions.engineDefault;
+
+  @override
+  Future<void> setReplayGain(ReplayGainOptions options) async {
+    if (!_disposed) replayGain = options;
   }
 
   @override

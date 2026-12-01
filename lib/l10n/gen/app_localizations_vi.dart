@@ -3026,6 +3026,36 @@ class AppLocalizationsVi extends AppLocalizations {
       'Giảm mức khi tăng thêm làm vỡ tiếng.';
 
   @override
+  String get settingsPlaybackReplayGainCaption =>
+      'Cân âm lượng giữa các bài theo tag ReplayGain của tệp.';
+
+  @override
+  String get settingsPlaybackReplayGainTrack => 'Theo bài';
+
+  @override
+  String get settingsPlaybackReplayGainTrackDesc => 'Mỗi bài to như nhau';
+
+  @override
+  String get settingsPlaybackReplayGainAlbum => 'Theo album';
+
+  @override
+  String get settingsPlaybackReplayGainAlbumDesc =>
+      'Giữ độ to nhỏ giữa các bài trong album';
+
+  @override
+  String get settingsPlaybackReplayGainAuto => 'Tự động';
+
+  @override
+  String get settingsPlaybackReplayGainAutoDesc =>
+      'Theo album khi các bài cùng album phát liền nhau, còn lại theo bài';
+
+  @override
+  String get settingsPlaybackPreampCaption => 'Cộng thêm vào mức ReplayGain.';
+
+  @override
+  String get settingsPlaybackPreampDefault => 'Mặc định';
+
+  @override
   String get settingsPlaybackOff => 'Tắt';
 
   @override
@@ -3121,11 +3151,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String settingsDurationMinutesSeconds(int minutes, int seconds) {
     return '$minutes phút $seconds giây';
-  }
-
-  @override
-  String settingsPlaybackPreampValue(int db) {
-    return '$db dB';
   }
 
   @override

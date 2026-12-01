@@ -4984,6 +4984,60 @@ abstract class AppLocalizations {
   /// **'Lowers the level when the preamp would distort the sound.'**
   String get settingsPlaybackClippingDesc;
 
+  /// No description provided for @settingsPlaybackReplayGainCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Evens out the volume between tracks using the ReplayGain tags of the file.'**
+  String get settingsPlaybackReplayGainCaption;
+
+  /// No description provided for @settingsPlaybackReplayGainTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'By track'**
+  String get settingsPlaybackReplayGainTrack;
+
+  /// No description provided for @settingsPlaybackReplayGainTrackDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Every track equally loud'**
+  String get settingsPlaybackReplayGainTrackDesc;
+
+  /// No description provided for @settingsPlaybackReplayGainAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'By album'**
+  String get settingsPlaybackReplayGainAlbum;
+
+  /// No description provided for @settingsPlaybackReplayGainAlbumDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the loud and quiet parts between the tracks of an album'**
+  String get settingsPlaybackReplayGainAlbumDesc;
+
+  /// No description provided for @settingsPlaybackReplayGainAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get settingsPlaybackReplayGainAuto;
+
+  /// No description provided for @settingsPlaybackReplayGainAutoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'By album when tracks of one album play in a row, otherwise by track'**
+  String get settingsPlaybackReplayGainAutoDesc;
+
+  /// No description provided for @settingsPlaybackPreampCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Added on top of the ReplayGain level.'**
+  String get settingsPlaybackPreampCaption;
+
+  /// No description provided for @settingsPlaybackPreampDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get settingsPlaybackPreampDefault;
+
   /// No description provided for @settingsPlaybackOff.
   ///
   /// In en, this message translates to:
@@ -5139,12 +5193,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{minutes} min {seconds} s'**
   String settingsDurationMinutesSeconds(int minutes, int seconds);
-
-  /// No description provided for @settingsPlaybackPreampValue.
-  ///
-  /// In en, this message translates to:
-  /// **'{db} dB'**
-  String settingsPlaybackPreampValue(int db);
 
   /// No description provided for @settingsAppearancePureBlackDesc.
   ///

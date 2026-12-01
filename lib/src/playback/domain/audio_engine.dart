@@ -1,3 +1,5 @@
+import 'replay_gain.dart';
+
 /// Names one load of one queue entry. [generation] increases on every
 /// `load`; [handoff] increases on every `load` and every `setNext`, so two
 /// loops of the same entry (repeat one) carry different tokens.
@@ -104,6 +106,13 @@ abstract interface class AudioEngine {
 
   /// Replaces the entry after the current one (null = none).
   Future<void> setNext(EngineMedia? next);
+
+  /// Applies the ReplayGain options to what plays now and to what follows.
+  /// Runs apart from the command chain, so it never waits behind a slow load;
+  /// it waits for the player to be up. A failure that throws is logged, never
+  /// thrown, and the same options are sent again by the next call (mpv's own
+  /// error codes are not reported by media_kit).
+  Future<void> setReplayGain(ReplayGainOptions options);
 
   Future<void> play();
   Future<void> pause();

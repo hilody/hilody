@@ -3329,6 +3329,37 @@ class AppLocalizationsEn extends AppLocalizations {
       'Lowers the level when the preamp would distort the sound.';
 
   @override
+  String get settingsPlaybackReplayGainCaption =>
+      'Evens out the volume between tracks using the ReplayGain tags of the file.';
+
+  @override
+  String get settingsPlaybackReplayGainTrack => 'By track';
+
+  @override
+  String get settingsPlaybackReplayGainTrackDesc => 'Every track equally loud';
+
+  @override
+  String get settingsPlaybackReplayGainAlbum => 'By album';
+
+  @override
+  String get settingsPlaybackReplayGainAlbumDesc =>
+      'Keeps the loud and quiet parts between the tracks of an album';
+
+  @override
+  String get settingsPlaybackReplayGainAuto => 'Automatic';
+
+  @override
+  String get settingsPlaybackReplayGainAutoDesc =>
+      'By album when tracks of one album play in a row, otherwise by track';
+
+  @override
+  String get settingsPlaybackPreampCaption =>
+      'Added on top of the ReplayGain level.';
+
+  @override
+  String get settingsPlaybackPreampDefault => 'Default';
+
+  @override
   String get settingsPlaybackOff => 'Off';
 
   @override
@@ -3437,11 +3468,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String settingsDurationMinutesSeconds(int minutes, int seconds) {
     return '$minutes min $seconds s';
-  }
-
-  @override
-  String settingsPlaybackPreampValue(int db) {
-    return '$db dB';
   }
 
   @override

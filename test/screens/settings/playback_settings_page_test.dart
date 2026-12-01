@@ -32,7 +32,7 @@ void main() {
   Future<SettingsHarness> open(WidgetTester tester, {Size size = tall}) =>
       pumpSettings(tester, location: SettingsPaths.playback, size: size);
 
-  testWidgets('shows the three blocks; sound and some play rows are soon', (
+  testWidgets('shows the three blocks; some play rows are soon', (
     tester,
   ) async {
     await open(tester);
@@ -53,8 +53,8 @@ void main() {
     }
     // Output device is desktop only.
     expect(find.text('Output device'), findsNothing);
-    // Gapless, fade in, fade out, crossfade, ReplayGain, preamp, clipping.
-    expect(find.text('Coming soon'), findsNWidgets(7));
+    // Gapless, fade in, fade out, crossfade.
+    expect(find.text('Coming soon'), findsNWidgets(4));
   });
 
   testWidgets('dependent sound rows say what they need', (tester) async {
@@ -74,7 +74,82 @@ void main() {
   ) async {
     await open(tester, size: const Size(1400, 1800));
     expect(find.text('Output device'), findsOneWidget);
-    expect(find.text('Coming soon'), findsNWidgets(8));
+    expect(find.text('Coming soon'), findsNWidgets(5));
+  });
+
+  group('ReplayGain', () {
+    SetupValueRow valueRow(WidgetTester tester, String title) =>
+        tester.widget<SetupValueRow>(
+          find.ancestor(
+            of: find.text(title),
+            matching: find.byType(SetupValueRow),
+          ),
+        );
+
+    KSwitchRow clippingRow(WidgetTester tester) => tester.widget<KSwitchRow>(
+      find.ancestor(
+        of: find.text('Prevent clipping'),
+        matching: find.byType(KSwitchRow),
+      ),
+    );
+
+    testWidgets('off by default: dependent rows are locked with the reason', (
+      tester,
+    ) async {
+      await open(tester);
+      expect(valueRow(tester, 'Preamp').enabled, isFalse);
+      expect(clippingRow(tester).onChanged, isNull);
+      expect(find.textContaining('0 dB'), findsOneWidget);
+    });
+
+    testWidgets('the mode picker writes the key and unlocks the rows', (
+      tester,
+    ) async {
+      final h = await open(tester);
+      await tester.tap(find.text('ReplayGain'));
+      await tester.pumpAndSettle();
+      expect(find.text('Every track equally loud'), findsOneWidget);
+      await tester.tap(find.text('By album'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.replay_gain_mode'), 'album');
+      expect(valueRow(tester, 'Preamp').enabled, isTrue);
+      expect(clippingRow(tester).onChanged, isNotNull);
+      expect(find.text('Turn on ReplayGain to use this'), findsNothing);
+    });
+
+    testWidgets('the preamp picker writes the number', (tester) async {
+      final h = await open(tester);
+      await h.store.write('playback.replay_gain_mode', 'track');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Preamp'));
+      await tester.pumpAndSettle();
+      expect(find.text('Default'), findsOneWidget);
+      await tester.tap(find.text('−6 dB'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.replay_gain_preamp_db'), -6);
+      expect(find.text('−6 dB'), findsOneWidget);
+    });
+
+    testWidgets('a stored off-grid preamp shows the nearest preset', (
+      tester,
+    ) async {
+      final h = await open(tester);
+      await h.store.write('playback.replay_gain_mode', 'track');
+      await h.store.write('playback.replay_gain_preamp_db', 2.2);
+      await tester.pumpAndSettle();
+      expect(find.text('+3 dB'), findsOneWidget);
+    });
+
+    testWidgets('the clipping switch writes the key', (tester) async {
+      final h = await open(tester);
+      await h.store.write('playback.replay_gain_mode', 'track');
+      await tester.pumpAndSettle();
+      expect(clippingRow(tester).value, isTrue);
+      await tester.tap(find.text('Prevent clipping'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.replay_gain_prevent_clipping'), false);
+      expect(clippingRow(tester).value, isFalse);
+    });
   });
 
   group('Previous button', () {

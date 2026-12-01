@@ -135,6 +135,15 @@
   "settingsPlaybackPreamp": "Tăng thêm",
   "settingsPlaybackClipping": "Chống méo tiếng",
   "settingsPlaybackClippingDesc": "Giảm mức khi tăng thêm làm vỡ tiếng.",
+  "settingsPlaybackReplayGainCaption": "Cân âm lượng giữa các bài theo tag ReplayGain của tệp.",
+  "settingsPlaybackReplayGainTrack": "Theo bài",
+  "settingsPlaybackReplayGainTrackDesc": "Mỗi bài to như nhau",
+  "settingsPlaybackReplayGainAlbum": "Theo album",
+  "settingsPlaybackReplayGainAlbumDesc": "Giữ độ to nhỏ giữa các bài trong album",
+  "settingsPlaybackReplayGainAuto": "Tự động",
+  "settingsPlaybackReplayGainAutoDesc": "Theo album khi các bài cùng album phát liền nhau, còn lại theo bài",
+  "settingsPlaybackPreampCaption": "Cộng thêm vào mức ReplayGain.",
+  "settingsPlaybackPreampDefault": "Mặc định",
   "settingsPlaybackOff": "Tắt",
   "settingsPlaybackAuto": "Tự động",
   "settingsPlaybackPreviousButton": "Nút Bài trước",
@@ -219,14 +228,6 @@
         "type": "int"
       },
       "seconds": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsPlaybackPreampValue": "{db} dB",
-  "@settingsPlaybackPreampValue": {
-    "placeholders": {
-      "db": {
         "type": "int"
       }
     }

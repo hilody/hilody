@@ -1,0 +1,157 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../playback/domain/replay_gain.dart';
+import '../../../../playback/state/playback_settings_providers.dart';
+import '../soon_row.dart';
+
+/// The sound block: output device (desktop, soon) and the ReplayGain rows.
+/// Preamp and clipping are dimmed while ReplayGain is off. Every change is
+/// written at once.
+class PlaybackAudioSection extends ConsumerStatefulWidget {
+  const PlaybackAudioSection({super.key, required this.desktop});
+
+  final bool desktop;
+
+  @override
+  ConsumerState<PlaybackAudioSection> createState() =>
+      _PlaybackAudioSectionState();
+}
+
+class _PlaybackAudioSectionState extends ConsumerState<PlaybackAudioSection> {
+  final _modeKey = GlobalKey();
+  final _preampKey = GlobalKey();
+
+  String _modeLabel(AppLocalizations l10n, ReplayGainMode mode) =>
+      switch (mode) {
+        ReplayGainMode.off => l10n.settingsPlaybackOff,
+        ReplayGainMode.track => l10n.settingsPlaybackReplayGainTrack,
+        ReplayGainMode.album => l10n.settingsPlaybackReplayGainAlbum,
+        ReplayGainMode.auto => l10n.settingsPlaybackReplayGainAuto,
+      };
+
+  String? _modeDesc(AppLocalizations l10n, ReplayGainMode mode) =>
+      switch (mode) {
+        ReplayGainMode.off => null,
+        ReplayGainMode.track => l10n.settingsPlaybackReplayGainTrackDesc,
+        ReplayGainMode.album => l10n.settingsPlaybackReplayGainAlbumDesc,
+        ReplayGainMode.auto => l10n.settingsPlaybackReplayGainAutoDesc,
+      };
+
+  Future<void> _pickMode(AppLocalizations l10n, ReplayGainMode current) async {
+    final notifier = ref.read(replayGainModeProvider.notifier);
+    final chosen = await showSelectionPicker<ReplayGainMode>(
+      context,
+      anchor: _modeKey,
+      anchorAlign: KAnchorAlign.end,
+      title: Text(l10n.settingsPlaybackReplayGain),
+      header: _PickerCaption(l10n.settingsPlaybackReplayGainCaption),
+      selected: current,
+      options: [
+        for (final mode in ReplayGainMode.values)
+          SelectionOption(
+            value: mode,
+            title: Text(_modeLabel(l10n, mode)),
+            subtitle: _modeDesc(l10n, mode) == null
+                ? null
+                : Text(_modeDesc(l10n, mode)!),
+          ),
+      ],
+    );
+    if (chosen != null) await notifier.set(chosen);
+  }
+
+  Future<void> _pickPreamp(AppLocalizations l10n, double current) async {
+    final notifier = ref.read(replayGainPreampProvider.notifier);
+    final chosen = await showSelectionPicker<double>(
+      context,
+      anchor: _preampKey,
+      anchorAlign: KAnchorAlign.end,
+      title: Text(l10n.settingsPlaybackPreamp),
+      header: _PickerCaption(l10n.settingsPlaybackPreampCaption),
+      selected: current,
+      options: [
+        for (final db in replayGainPreampPresets)
+          SelectionOption(
+            value: db,
+            title: Text(formatDb(db)),
+            subtitle: db == 0 ? Text(l10n.settingsPlaybackPreampDefault) : null,
+          ),
+      ],
+    );
+    if (chosen != null) await notifier.set(chosen);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final mode = ref.watch(replayGainModeProvider);
+    // The setting decoder already snaps a stored value to a preset.
+    final preamp = snapReplayGainPreamp(ref.watch(replayGainPreampProvider));
+    final clipping = ref.watch(replayGainPreventClippingProvider);
+    final active = mode != ReplayGainMode.off;
+    return SetupSection(
+      title: Text(l10n.settingsPlaybackBlockSound),
+      children: [
+        if (widget.desktop)
+          SoonRow(
+            icon: KIcons.outputDevice,
+            title: Text(l10n.settingsPlaybackOutputDevice),
+            desc: l10n.settingsPlaybackAuto,
+          ),
+        SetupValueRow(
+          anchorKey: _modeKey,
+          icon: KIcons.replayGain,
+          title: Text(l10n.settingsPlaybackReplayGain),
+          value: Text(_modeLabel(l10n, mode)),
+          onTap: () => _pickMode(l10n, mode),
+        ),
+        SetupValueRow(
+          anchorKey: _preampKey,
+          icon: KIcons.preamp,
+          title: Text(l10n.settingsPlaybackPreamp),
+          value: Text(formatDb(preamp)),
+          enabled: active,
+          disabledReason: Text(
+            '${formatDb(preamp)}\n${l10n.settingsPlaybackNeedsReplayGain}',
+          ),
+          onTap: () => _pickPreamp(l10n, preamp),
+        ),
+        KSwitchRow(
+          leading: const Icon(KIcons.clipping),
+          title: Text(l10n.settingsPlaybackClipping),
+          subtitle: Text(
+            active
+                ? l10n.settingsPlaybackClippingDesc
+                : '${l10n.settingsPlaybackClippingDesc}\n'
+                      '${l10n.settingsPlaybackNeedsReplayGain}',
+          ),
+          switchLabel: l10n.settingsPlaybackClipping,
+          value: clipping,
+          onChanged: active
+              ? (v) =>
+                    ref.read(replayGainPreventClippingProvider.notifier).set(v)
+              : null,
+        ),
+      ],
+    );
+  }
+}
+
+/// The visible caption under a picker title (no ⓘ in pickers).
+class _PickerCaption extends StatelessWidget {
+  const _PickerCaption(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(KSpace.x4, 0, KSpace.x4, KSpace.x2),
+    child: DefaultTextStyle.merge(
+      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      child: Text(text),
+    ),
+  );
+}

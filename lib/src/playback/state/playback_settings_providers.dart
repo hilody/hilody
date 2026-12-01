@@ -15,3 +15,11 @@ final volumeBeforeMuteSettingProvider = settingNotifierProvider(
 final previousButtonProvider = settingNotifierProvider(previousButtonSetting);
 final listenRuleProvider = settingNotifierProvider(listenRuleSetting);
 final historyEnabledProvider = settingNotifierProvider(historyEnabledSetting);
+
+final replayGainModeProvider = settingNotifierProvider(replayGainModeSetting);
+final replayGainPreampProvider = settingNotifierProvider(
+  replayGainPreampSetting,
+);
+final replayGainPreventClippingProvider = settingNotifierProvider(
+  replayGainPreventClippingSetting,
+);

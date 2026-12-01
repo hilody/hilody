@@ -584,9 +584,9 @@ SleepTimerState>`). Session only: nothing is saved, a restart or kill loses it. 
   and calls `sleepPolicyChanged()`); `EndOfAlbumPolicy` compares the album key of the current and the
   next entry in play order (`neighboursOf`: repeat one is ignored, a reshuffled pass end or no neighbour
   stops). A key not known yet stops, and a track without an album key is an album of its own (stops).
-- **Album keys** (`sleep_timer_album.dart`, `SleepAlbumKeys`): read from `queueRowInfosProvider` first;
+- **Album keys** (`album_key_cache.dart`, `AlbumKeyCache`, one instance per user): read from `queueRowInfosProvider` first;
   misses go to `queueRowInfoLoaderProvider` for the current, next and following entry (one query),
-  into a map of the last 32 answers guarded by a generation number. An answer calls
+  into a map of the last 32 answers (the oldest go first) guarded by a generation number. An answer calls
   `sleepPolicyChanged()`, so the player decides again; a failure is logged and the keys stay unknown
   (stop, not asked again until a `queueTracksChangedProvider` event clears the map). The request runs
   in the zone the keys were made in, because the policy is asked inside the player's chain.
@@ -1396,3 +1396,42 @@ transparent stops; at most `maxGradientStops` (4). The palette is not softened.
 - Desktop player bar: `PlayerBar` wraps its content in `CoverTintBackground` (inside a `RepaintBoundary`, base `surfaceContainerLow`)
   with `strength: playerBarTintStrength` = 0.5 (constant in `shell/ui/player_bar.dart`), fed by the same provider as Now Playing, so a
   later drag-to-expand can animate the strength. No colours: the flat surface. The mobile mini player is not tinted.
+
+## ReplayGain
+
+mpv reads the ReplayGain tags itself; the app only sets three global properties and, for Tự động, picks track or album per
+track. Domain: `playback/domain/replay_gain.dart` (`ReplayGainMode`, `ReplayGainOptions`, `replayGainOptionsFor`, `isAlbumRun`).
+
+- **Settings** (`playback_settings.dart`): `playback.replay_gain_mode` (off, track, album, auto; default off),
+  `playback.replay_gain_preamp_db` (presets -6..+6 dB, default 0), `playback.replay_gain_prevent_clipping` (default on).
+- **Properties and order:** `replaygain-preamp`, then `replaygain-clip`, then `replaygain` (`ReplayGainOptions.mpvPairs`), so the
+  mode never meets the old preamp. Mode off is `ReplayGainOptions.engineDefault` (`no`, 0, `no`), what a fresh mpv has: default
+  settings make no mpv call.
+- **Engine** (`AudioEngine.setReplayGain`, `data/mpv_replay_gain.dart`): own small serial queue, **not** behind the engine's `_run`
+  command chain, so a `setNext` after an advance never delays it. It waits for that engine's `_start()` (properties set before
+  mpv starts are lost). It sends only when the triple differs from the last one set successfully. A set that throws is logged and never
+  thrown; "last sent" stays, so the next change retries. media_kit ignores mpv error codes, so retry covers thrown errors only;
+  the smoke test reads the values back from real libmpv.
+- **`ReplayGainSync`** (`state/replay_gain_sync.dart`), built in `playerControllerProvider`. The controller makes its engine lazily,
+  so the provider wraps the engine factory and calls `sync.attach(engine)` for every new engine: it gets the wanted triple at once.
+  Inputs: `controller.queueView` and `SettingsStore.changes` for the three keys (plus an initial read). Disposed with the controller.
+- **Turn:** the id of the current queue entry, with the sync's own serial. A new id (track starts, jump, advance, current removed)
+  is a new turn. Queue edits, clear-others, shuffle and repeat changes that keep the entry keep the decision; repeat one is the
+  same turn.
+- **Tự động:** album gain when the current track's album key equals the key of the previous or next neighbour
+  (`neighboursOf(items, current, repeat)`, `isAlbumRun`), else track gain. A neighbour that is the same entry or the same
+  `TrackId` is dropped (a one-track queue on repeat all, a file queued twice in a row); `UnknownNeighbour` and `NoNeighbour` count
+  as none. A key not known yet at turn start: track gain is sent now and the turn stays open; an answer decides again only while
+  the turn is open, and once decided nothing in the turn changes it. A late answer can flip a track from track to album gain
+  mid-song; prefetching the keys of previous, current, next and the one after next mostly avoids it. Mode changed to Tự động decides
+  at once; a preamp or clipping change resends with the turn's kept decision.
+- **Album keys:** `state/album_key_cache.dart` (`AlbumKeyCache`, shared design with the sleep timer's end-of-album policy; each
+  user holds its own instance). ReplayGain resets its cache on `queueTracksChangedProvider`, so edited tags leave no stale keys.
+- **Gapless window:** mpv starts the next file with the current global mode; the sync sends the new mode when `queueView` shows
+  the new entry. Measured: see self-check.
+- **Measurement:** the gapless window is read from two fine-level lines that share one clock (`DateTime.now().microsecondsSinceEpoch`):
+  `Logger('MediaKitEngine')` logs `replaygain-window: advance at <µs>` when the engine reports the advance, and
+  `Logger('MpvReplayGain')` logs `replaygain-window: set <mode> done at <µs>` when the options are set. Window = done − advance,
+  taken from the log on Linux and from logcat on the phone. `Logger('ReplayGainSync')` logs
+  `replaygain-sync: turn <n> sent <mode> in <ms> ms (sync-to-set time, not the gapless window)`, which starts only when the
+  sync sees the new entry.
