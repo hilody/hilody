@@ -42,3 +42,10 @@ const maxPlays = 10000000000000;
 
 /// Most note texts one read keeps; the rest are only counted.
 const maxNoteTexts = 20;
+
+/// Most tracks one detail page keeps.
+const maxDetailTracks = 500;
+const maxDescriptionRunes = 5000;
+const minYear = 1000;
+const maxYear = 9999;
+const maxTrackCount = 1000000;
