@@ -2,9 +2,9 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../common/plugin_icon.dart';
 import '../common/plugin_labels.dart';
 import 'package_controller.dart';
-import 'package_icon.dart';
 
 /// Icon, title and subtitle of the install / update screen, and its close
 /// button. The title follows what is known: the name given by the opener until
@@ -57,7 +57,11 @@ class PackageHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: KSpace.x3,
         children: [
-          PackageIcon(kind: manifest?.kind, bytes: held?.package.icon),
+          KImageTile(
+            bytes: held?.package.icon,
+            glyph: PluginIcon.glyphOf(manifest?.kind),
+            size: 56,
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

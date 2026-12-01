@@ -84,10 +84,17 @@ class PluginIconCache {
     });
   }
 
-  /// The icon of an installed plugin, from its folder.
+  /// The icon of an installed plugin, from its folder. Null when the file
+  /// no longer passes the package icon check (the folder can change on disk
+  /// after the install), so every icon handed out was checked.
   Future<Uint8List?> installedIcon(PluginRow row) async {
     try {
-      return await _files.readIcon(row);
+      final bytes = await _files.readIcon(row);
+      if (bytes == null) return null;
+      final problem = iconProblem(bytes);
+      if (problem == null) return bytes;
+      _log.warning('Installed icon dropped: $problem');
+      return null;
     } on Object catch (error) {
       _log.warning('Reading an icon failed: ${error.runtimeType}');
       return null;
