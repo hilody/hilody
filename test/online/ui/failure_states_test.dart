@@ -184,7 +184,7 @@ void main() {
       expect(find.text('Thử lại'), findsNothing);
       await tester.tap(pluginSettings);
       await tester.pumpAndSettle();
-      expect(h.location, '/settings/plugins/p/id-demo');
+      expect(h.locationWithQuery, '/settings/plugins/p/id-demo?section=config');
     });
 
     for (final kind in [

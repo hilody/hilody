@@ -8,6 +8,7 @@ import '../../../../ai/domain/output/chat_readiness.dart';
 import '../../../../ai/state/ai_settings_providers.dart';
 import '../../../../ai/state/chat_providers.dart';
 import '../../../../ai/ui/ai_settings_link.dart';
+import '../../../../plugins/domain/plugin_page_location.dart';
 import '../../../../plugins/state/plugin_store_providers.dart';
 import '../../../../plugins/state/store_ops.dart';
 
@@ -101,7 +102,7 @@ class _ServiceRow extends ConsumerWidget {
         style: problem ? TextStyle(color: scheme.error) : null,
       ),
       trailing: Icon(KIcons.chevronRight, color: scheme.onSurfaceVariant),
-      onTap: () => context.push(aiPluginPageLocation(service.installId)),
+      onTap: () => context.push(pluginPageLocation(service.installId)),
     );
   }
 

@@ -236,7 +236,10 @@ void main() {
     await tester.tap(byIconButton('Cài đặt YouTube'));
     await tester.pumpAndSettle();
     expect(find.byType(SourcesSheetHeader), findsNothing);
-    expect(h.location, '/settings/plugins/p/${_youtube.id}');
+    expect(
+      h.locationWithQuery,
+      '/settings/plugins/p/${_youtube.id}?section=config',
+    );
   });
 
   testWidgets('the store button closes the sheet and opens the store', (

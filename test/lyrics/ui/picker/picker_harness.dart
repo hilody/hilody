@@ -251,6 +251,10 @@ class OpenedPicker {
   String get location =>
       router.routerDelegate.currentConfiguration.last.matchedLocation;
 
+  /// The full location, query included.
+  String get locationWithQuery =>
+      router.routerDelegate.currentConfiguration.uri.toString();
+
   /// Makes track [entry] the playing one (null: stops).
   void play(int? entry) => container.read(_playing.notifier).play(entry);
 }

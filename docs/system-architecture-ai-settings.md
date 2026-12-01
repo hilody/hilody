@@ -12,8 +12,9 @@ describes what has landed.
   opens `AiSettingsPage`. The root row "Trò chuyện AI" is a normal row now (it
   was a "Coming soon" row); its desc is `settingsRootAiDesc`.
 - `ai/ui/ai_settings_link.dart` declares `aiSettingsLocation`,
-  `aiPluginStoreLocation` (`/settings/plugins?kind=aiChat`) and
-  `aiPluginPageLocation(installId)`. The route reads the first; the chat UI
+  `aiPluginStoreLocation` (`/settings/plugins?kind=aiChat`). The plugin page
+  path comes from `pluginPageLocation(installId, {section})`
+  (`plugins/domain/plugin_page_location.dart`). The route reads the first; the chat UI
   imports them instead of `SettingsPaths` (`ai/ui` never imports `screens`).
   Same pattern as `lyrics/ui/lyrics_settings_link.dart`.
 

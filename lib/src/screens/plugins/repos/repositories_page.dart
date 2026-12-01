@@ -49,7 +49,7 @@ class RepositoriesPage extends ConsumerWidget {
                 message: l10n.pluginsLoadFailed,
               )
             else
-              SettingsBlock(
+              SetupCard(
                 children: [
                   if (rows.isEmpty && repos.hasValue)
                     Padding(

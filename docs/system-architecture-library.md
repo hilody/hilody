@@ -1690,16 +1690,18 @@ is `showMultiSelectionSheet` in live mode (`onChanged`, no footer) with
 `minSelected: 1`: the last chosen format is locked and "Select all" is off
 once everything is chosen.
 
-Deep link: `openLibrarySettings(context, ref, focus: …)`
-(`library/ui/library_settings_links.dart`) sets a one-shot request in
-`librarySettingsFocusProvider` (`library/state/library_settings_focus.dart`,
-`(anchor, seq)`) and goes to `/settings/library`; the URL never carries it.
-The page listens (also when it is mounted behind another tab), waits for the
-first frame and `KMotion.focusSettle`, scrolls the block to alignment 0.1,
-pulses its border once (`SettingsFocusPulse`, `KMotion.focusPulse`; reduced
-motion: scroll only) and clears the request. The only anchor is `folders`,
-used by the empty library's "Choose music folders" and the Home scan card's
-"Change folders".
+Deep link: `openLibrarySettings(context, folders: true)`
+(`library/ui/library_settings_links.dart`) goes to
+`librarySettingsFoldersLocation` (`/settings/library?section=folders`). The page
+is a `SettingsScaffold(revealable: true, buildAll: true)` and the music folders
+block is a `KRevealTarget(id: 'folders')`; the scaffold reads `?section=`,
+waits for the first frame and `KMotion.focusSettle`, scrolls the block to
+alignment 0.1 and pulses it once (reduced motion: jump, no pulse). The query is
+never stripped: the page remembers the last location it handled, so the same
+location never reveals twice and a location of the page without `section`
+resets it. A reveal only runs while the page is the top of the router
+(`library/ui/router_top_location.dart`). Used by the empty library's "Choose
+music folders" and the Home scan card's "Change folders".
 
 ## Coming soon
 

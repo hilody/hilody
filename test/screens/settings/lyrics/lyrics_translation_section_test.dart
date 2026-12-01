@@ -311,12 +311,12 @@ void main() {
     );
   });
 
-  testWidgets('?focus=translation scrolls the Translation block into view', (
+  testWidgets('?section=translation scrolls the Translation block into view', (
     tester,
   ) async {
     await pumpSettings(
       tester,
-      location: '/settings/lyrics?focus=translation',
+      location: '/settings/lyrics?section=translation',
       size: const Size(400, 600),
       overrides: [
         ..._services(const [_google]),
@@ -364,7 +364,7 @@ void main() {
       List<Override> extra = const [],
     }) => pumpSettings(
       tester,
-      location: '/settings/lyrics?focus=translation',
+      location: '/settings/lyrics?section=translation',
       size: size,
       overrides: [
         ..._services(const [_google]),

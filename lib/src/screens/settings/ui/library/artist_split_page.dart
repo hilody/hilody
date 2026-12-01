@@ -183,7 +183,7 @@ class ArtistSplitPage extends ConsumerWidget {
             ),
           ],
         ),
-        SettingsBlock(
+        SetupCard(
           children: [
             KListRow(
               leading: const Icon(KIcons.reset),
