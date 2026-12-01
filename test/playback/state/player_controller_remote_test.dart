@@ -519,6 +519,30 @@ void main() {
       expect(h.notices.whereType<TrackFailed>(), isEmpty);
       expect(h.engine.loads.last.path, '/music/t0.mp3');
     });
+    test('handed next fails as removed while the current plays: it is current '
+        'and skipped with one notice', () async {
+      final port = _Port();
+      final h = await _make(port, remote: 2, locals: 1);
+      await h.play();
+      await _settle(h);
+      final first = h.engine.loads.single.token;
+      final handed = h.engine.nexts.last!.token;
+      h.engine.emit(EngineLoaded(first, const Duration(seconds: 200)));
+      await _settle(h);
+
+      port.removed.add('inst-1');
+      port.failures[h.remoteUri(1)] = _failure(RemoteFailureKind.sourceRemoved);
+      h.engine.emit(EngineFailed(handed, 'open failed'));
+      await _settle(h);
+
+      final skipped = h.notices.single as TrackSkipped;
+      expect(skipped.title, 'Blinding Lights');
+      expect(skipped.reason, UnplayableReason.sourceRemoved);
+      expect(h.notices.whereType<TrackFailed>(), isEmpty);
+      expect(h.engine.loads.last.path, '/music/t0.mp3');
+      expect(h.engine.loads.last.remote, isFalse);
+      expect(h.c.queueState.current, 2);
+    });
   });
 
   group('short remote queues', () {
