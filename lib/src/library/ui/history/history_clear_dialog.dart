@@ -159,11 +159,7 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog> {
             onPressed: _busy ? null : () => Navigator.of(context).pop(),
             child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
           ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.error,
-              foregroundColor: scheme.onError,
-            ),
+          KDestructiveButton(
             onPressed: canClear ? () => unawaited(_clear()) : null,
             child: _busy
                 ? Semantics(

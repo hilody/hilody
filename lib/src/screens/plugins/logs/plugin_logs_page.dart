@@ -9,7 +9,6 @@ import '../../../platform/state/file_manager_provider.dart';
 import '../../../plugins/state/plugin_logs_provider.dart';
 import '../../../plugins/state/plugin_page_provider.dart';
 import '../../settings/ui/settings_scaffold.dart';
-import '../page/confirm_delete_dialog.dart';
 import '../page/plugin_page_notice.dart';
 import '../plugin_paths.dart';
 import 'log_rows.dart';
@@ -105,11 +104,12 @@ class _PluginLogsPageState extends ConsumerState<PluginLogsPage> {
     // Everything from `ref` before the dialog: the page may be gone after it.
     final ops = ref.read(pluginLogOpsProvider);
     final name = ref.read(pluginPageProvider(widget.installId)).value?.row.name;
-    final ok = await confirmDelete(
+    final ok = await confirmAction(
       context,
       title: l10n.pluginsLogsClearTitle,
-      body: l10n.pluginsLogsClearBody(name ?? ''),
+      message: l10n.pluginsLogsClearBody(name ?? ''),
       confirmLabel: l10n.pluginsDataClear,
+      destructive: true,
     );
     if (!ok) return;
     var succeeded = true;

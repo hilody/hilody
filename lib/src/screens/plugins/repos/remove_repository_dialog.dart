@@ -14,34 +14,19 @@ Future<void> confirmRemoveRepository(
   RepoView repo,
 ) async {
   final l10n = AppLocalizations.of(context);
-  final scheme = Theme.of(context).colorScheme;
   final ops = ProviderScope.containerOf(
     context,
     listen: false,
   ).read(storeOpsProvider);
   final messenger = ScaffoldMessenger.of(context);
-  final confirmed = await showKDialog<bool>(
+  final confirmed = await confirmAction(
     context,
-    builder: (context) => AlertDialog(
-      title: Text(l10n.pluginsRemoveRepoTitle(repo.name)),
-      content: Text(l10n.pluginsRemoveRepoBody),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(l10n.pluginsCancel),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: scheme.error,
-            foregroundColor: scheme.onError,
-          ),
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(l10n.pluginsRemoveRepoConfirm),
-        ),
-      ],
-    ),
+    title: l10n.pluginsRemoveRepoTitle(repo.name),
+    message: l10n.pluginsRemoveRepoBody,
+    confirmLabel: l10n.pluginsRemoveRepoConfirm,
+    destructive: true,
   );
-  if (confirmed != true) return;
+  if (!confirmed) return;
   final result = await ops.remove(repo.id);
   if (result == RepoRemoveResult.failed) {
     showAppSnackBarOn(messenger, l10n.pluginsRemoveRepoFailed(repo.name));

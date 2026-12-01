@@ -22,7 +22,9 @@ enum KModalEmphasis {
   /// Text only ("Huỷ").
   text,
 
-  /// `error` text on an `error` 40 % outline ("Tắt hẹn giờ").
+  /// `error` text on an `error` 40 % outline ("Tắt hẹn giờ"). For a footer /
+  /// control button next to other [KModalButton]s; the confirm of a dialog
+  /// that asks before a destructive step is a `KDestructiveButton`.
   destructive,
 }
 

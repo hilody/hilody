@@ -5,6 +5,8 @@ import '../icons/k_icons.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_motion.dart';
+import '../tokens/k_space.dart';
+import 'k_destructive_button.dart';
 import 'k_icon_button.dart';
 import 'k_row_edges.dart';
 
@@ -33,36 +35,50 @@ Future<T?> showKDialog<T>(
 
 /// Asks for confirmation. True only when the user confirms; Cancel, Back and
 /// a tap on the scrim all give false.
+///
+/// [message] is the plain body; [details] is rich content under it (a gap of
+/// [KSpace.x3] between them). [cancelLabel] defaults to the platform's
+/// Cancel. [destructive] makes the confirm a [KDestructiveButton]. The body
+/// scrolls instead of overflowing at a large text scale.
 Future<bool> confirmAction(
   BuildContext context, {
   required String title,
   String? message,
+  Widget? details,
   required String confirmLabel,
+  String? cancelLabel,
   bool destructive = false,
 }) async {
-  final scheme = Theme.of(context).colorScheme;
   final result = await showKDialog<bool>(
     context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: message == null ? null : Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
-        ),
-        FilledButton(
-          style: destructive
-              ? FilledButton.styleFrom(
-                  backgroundColor: scheme.error,
-                  foregroundColor: scheme.onError,
-                )
-              : null,
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(confirmLabel),
-        ),
-      ],
-    ),
+    builder: (context) {
+      void confirm() => Navigator.of(context).pop(true);
+      return AlertDialog(
+        scrollable: true,
+        title: Text(title),
+        content: message == null && details == null
+            ? null
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: KSpace.x3,
+                children: [if (message != null) Text(message), ?details],
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(
+              cancelLabel ??
+                  MaterialLocalizations.of(context).cancelButtonLabel,
+            ),
+          ),
+          if (destructive)
+            KDestructiveButton(onPressed: confirm, child: Text(confirmLabel))
+          else
+            FilledButton(onPressed: confirm, child: Text(confirmLabel)),
+        ],
+      );
+    },
   );
   return result ?? false;
 }

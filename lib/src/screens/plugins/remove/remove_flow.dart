@@ -36,15 +36,18 @@ Future<bool> removePluginFlow(
         )
       : SavedLyricsStats.none;
   if (!context.mounted) return false;
-  final confirmed = await showKDialog<bool>(
+  final confirmed = await confirmAction(
     context,
-    builder: (_) => RemovePluginDialog(
+    title: l10n.pluginsRemoveTitle(preview.name),
+    details: RemovePluginDetails(
       preview: preview,
       storageKb: (storageBytes / 1024).ceil(),
       savedLyrics: saved.count,
     ),
+    confirmLabel: l10n.pluginsRemoveConfirm,
+    destructive: true,
   );
-  if (confirmed != true) return false;
+  if (!confirmed) return false;
   onBeforeRemove?.call();
   final result = await ops.remove(installId);
   final gone =

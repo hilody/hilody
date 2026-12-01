@@ -304,4 +304,77 @@ void main() {
     await tester.pumpAndSettle();
     expect(seen, KRowEdges.inset);
   });
+
+  group('confirmAction', () {
+    Future<void> open(
+      WidgetTester tester,
+      List<Object?> out, {
+      String? message,
+      Widget? details,
+      String? cancelLabel,
+      bool destructive = false,
+    }) async {
+      await tester.pumpWidget(
+        host(
+          _opener(
+            (c) => confirmAction(
+              c,
+              title: 'Title',
+              message: message,
+              details: details,
+              confirmLabel: 'Go',
+              cancelLabel: cancelLabel,
+              destructive: destructive,
+            ),
+            out,
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('details sit under the message', (tester) async {
+      await open(tester, [], message: 'Body', details: const Text('Extra'));
+      expect(
+        tester.getTopLeft(find.text('Extra')).dy,
+        greaterThan(tester.getBottomLeft(find.text('Body')).dy),
+      );
+    });
+
+    testWidgets('custom cancel label replaces the default', (tester) async {
+      await open(tester, [], message: 'Body', cancelLabel: 'Keep editing');
+      expect(find.text('Keep editing'), findsOneWidget);
+      expect(find.text('Cancel'), findsNothing);
+    });
+
+    testWidgets('scrim and Cancel give false, confirm gives true', (
+      tester,
+    ) async {
+      final out = <Object?>[];
+      await open(tester, out, message: 'Body');
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Go'));
+      await tester.pumpAndSettle();
+      expect(out, [false, false, true]);
+    });
+
+    testWidgets('destructive uses KDestructiveButton, plain does not', (
+      tester,
+    ) async {
+      await open(tester, [], destructive: true);
+      expect(find.byType(KDestructiveButton), findsOneWidget);
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+      await open(tester, []);
+      expect(find.byType(KDestructiveButton), findsNothing);
+    });
+  });
 }

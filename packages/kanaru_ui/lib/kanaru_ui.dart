@@ -34,6 +34,7 @@ export 'src/widgets/k_capped_list.dart';
 export 'src/widgets/k_cover_mosaic.dart';
 export 'src/widgets/k_detail_page.dart';
 export 'src/widgets/k_detail_title.dart' show KDetailTitleHost;
+export 'src/widgets/k_destructive_button.dart';
 export 'src/widgets/k_dialog.dart';
 export 'src/widgets/k_drag_handle.dart';
 export 'src/widgets/k_empty.dart';
