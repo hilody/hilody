@@ -20,7 +20,7 @@ import 'support/harness.dart';
 
 /// Settings › Lời bài on the real app (Linux, desktop width): the "Tự tìm lời"
 /// switch and the "Nguồn lời trực tuyến" block with no source, with sources
-/// (repo on, file off, one with a problem), the `?focus=sources` deep link and
+/// (repo on, file off, one with a problem), the `?section=sources` deep link and
 /// the dark theme. The source list is a fixture (the installed-plugin store is
 /// covered by unit tests); the page, switches and routing are the real ones.
 /// Screenshots (PNG of the root layer) go to [_shots]. Asserts state, not pixels.
@@ -155,7 +155,7 @@ void main() {
     await _shot(tester, 'b-sources');
 
     // (c) deep link scrolls to the block
-    await go('/settings/lyrics?focus=sources');
+    await go('/settings/lyrics?section=sources');
     await app.pumpUntil(
       () =>
           find.byType(LyricsSourcesSection).hitTestable().evaluate().isNotEmpty,

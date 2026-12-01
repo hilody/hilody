@@ -60,4 +60,27 @@ void main() {
       );
     });
   }
+
+  testWidgets('buildAll keeps far children built, default builds lazily', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(400, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    Future<void> pump({required bool buildAll}) => tester.pumpWidget(
+      MaterialApp(
+        home: KPage(
+          buildAll: buildAll,
+          children: [
+            for (var i = 0; i < 30; i++)
+              SizedBox(height: 100, child: Text('row $i')),
+          ],
+        ),
+      ),
+    );
+    await pump(buildAll: false);
+    expect(find.text('row 29', skipOffstage: false), findsNothing);
+    await pump(buildAll: true);
+    expect(find.text('row 29', skipOffstage: false), findsOneWidget);
+    expect(find.byType(ListView), findsOneWidget);
+  });
 }

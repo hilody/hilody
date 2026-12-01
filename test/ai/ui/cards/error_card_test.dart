@@ -363,7 +363,9 @@ void main() {
       final setup = await pumpCard(tester, row, messages: [userRow(1), row]);
       await tester.tap(find.text('Mở cài đặt plugin'));
       await settle(tester);
-      expect(setup.host.calls, ['openSettings /settings/plugins/p/plugin-1']);
+      expect(setup.host.calls, [
+        'openSettings /settings/plugins/p/plugin-1?section=config',
+      ]);
     });
 
     testWidgets('Mở plugin opens the plugin page', (tester) async {

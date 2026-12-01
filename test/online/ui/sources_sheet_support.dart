@@ -94,6 +94,14 @@ class SheetEnv {
   String get location =>
       router.routerDelegate.currentConfiguration.last.matchedLocation;
 
+  /// Where the top page is, query included (pushed pages count).
+  String get locationWithQuery {
+    final config = router.routerDelegate.currentConfiguration;
+    final top = config.last;
+    return (top is ImperativeRouteMatch ? top.matches.uri : config.uri)
+        .toString();
+  }
+
   /// The current source as the plugins setting holds it.
   String? get current => container.read(streamingSlotPreferenceProvider);
 

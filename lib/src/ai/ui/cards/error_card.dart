@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/domain/plugin_page_location.dart';
 import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart';
 import '../../domain/loop/driver_results.dart';
@@ -83,7 +84,9 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
       ),
       ChatCardAction.openPluginSettings => KActionCardAction(
         label: l10n.aiChatActionOpenPluginSettings,
-        onPressed: () => host.openSettings(_pluginPage(installId)),
+        onPressed: () => host.openSettings(
+          _pluginPage(installId, section: pluginPageConfigSection),
+        ),
       ),
       ChatCardAction.openPlugin => KActionCardAction(
         label: l10n.aiChatActionOpenPlugin,
@@ -107,8 +110,9 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
     };
   }
 
-  String _pluginPage(String? installId) =>
-      installId == null ? aiSettingsLocation : aiPluginPageLocation(installId);
+  String _pluginPage(String? installId, {String? section}) => installId == null
+      ? aiSettingsLocation
+      : pluginPageLocation(installId, section: section);
 
   @override
   Widget build(BuildContext context) {

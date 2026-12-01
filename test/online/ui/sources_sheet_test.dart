@@ -134,7 +134,10 @@ void main() {
       await env.open(tester);
       await tester.tap(byIconButton('Cài đặt Audius'));
       await tester.pumpAndSettle();
-      expect(env.location, '/settings/plugins/p/id-audius');
+      expect(
+        env.locationWithQuery,
+        '/settings/plugins/p/id-audius?section=config',
+      );
       expect(env.results, [SourcesSheetResult.navigated]);
     });
 

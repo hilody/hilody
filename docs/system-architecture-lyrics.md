@@ -477,7 +477,7 @@ commands are taken while the picker is alive; a refused or failed write is logge
   with tabular figures, rounded up, and a tooltip that it may be another version. No difference when either length is unknown. The sign
   comes from the candidate's duration against `LyricsFacts.duration` (the match's own `delta` is absolute).
 - **Failure lines** per source: network, server, rate limited, unreadable answer, needs setup (opens the plugin page through
-  `lyricsPluginPageLocation` and closes the picker), paused until a time. Sources that are off are asked only by [Tìm] (end card, empty
+  `pluginPageLocation(id, section: pluginPageConfigSection)` and closes the picker), paused until a time. Sources that are off are asked only by [Tìm] (end card, empty
   state, or "Nguồn tìm kiếm"); `OnlineSearchNotifier.searchDisabled` keeps settings as they are.
 
 ## Song info: saved lyrics (04f) (`lyrics/ui/song_info/`)
@@ -496,16 +496,17 @@ Route `/settings/lyrics`: `lyricsSettingsLocation` (`lyrics/ui/lyrics_settings_l
 `SettingsPaths.lyrics` points at it and `buildSettingsRoute` has one `GoRoute(path: 'lyrics')`. The root row "Lời bài" opens it.
 The ⚙ of "Lời cho bài này" takes the router and the Now Playing panel notifier first, closes the modal through its guarded close
 (nothing happens when it is already closing), closes the desktop Now Playing panel, then `go`es to `lyricsSettingsLocation` (the page top).
-The lyrics row of a plugin page (`plugin_head_card.dart`) opens `lyricsSourcesSettingsLocation` (`?focus=sources`). It works from
+The lyrics row of a plugin page (`plugin_head_card.dart`) opens `lyricsSourcesSettingsLocation` (`?section=sources`). It works from
 Now Playing (mobile route and desktop panel) and from a song menu.
 
-**Deep link.** `LyricsSettingsPage` reads `?focus=sources` or `?focus=translation` (no route change: the query reaches the page
-through `GoRouterState`). `translation` is `lyricsTranslationSettingsLocation`, the ⚙ of the Dịch lời modal; the ⚙ of "Lời cho bài
-này" stays at the page top. The page waits a first frame plus `KMotion.focusSettle` and for the sources rows to load (they sit above
-the translation block and move it), scrolls down until the lazily built section exists, `Scrollable.ensureVisible`s it and pulses it
-once (`SetupSectionPulse`; with animations off it only scrolls). On desktop the keyboard focus then moves to the block's first row. A
-newer reveal cancels an older one still running. A rebuild of the same
-location never scrolls again.
+**Deep link.** `LyricsSettingsPage` is a `SettingsScaffold(revealable: true, buildAll: true)` and reads `?section=sources` or
+`?section=translation` (no route change: the query reaches the scaffold through `GoRouterState`). `translation` is
+`lyricsTranslationSettingsLocation`, the ⚙ of the Dịch lời modal; the ⚙ of "Lời cho bài này" stays at the page top. The sections are
+`KRevealTarget`s. The scaffold waits a first frame plus `KMotion.focusSettle` and for `lyricsSourcesLoadedProvider` (the sources rows
+sit above the translation block and move it; at most `kRevealWait`, 2 s, when that never loads), then scrolls the section into view
+and pulses it once (with animations off it only scrolls). On desktop the keyboard focus then moves to the block's first row. The
+same location never reveals twice on one page instance; a location without `section` resets it. A reveal only runs while the page
+is the top of the router.
 
 `LyricsChoiceRow<T>` is one value row plus its picker (anchored on desktop, a caption as the picker header, "Mặc định" as the
 subtitle of the default option); a choice is written at once through the setting's notifier.

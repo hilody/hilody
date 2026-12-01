@@ -300,7 +300,10 @@ void main() {
         expect(find.text('LRCLIB · Needs setup'), findsOneWidget);
         await tester.tap(find.text('Open plugin page'));
         await tester.pumpAndSettle();
-        expect(picker.location, '/settings/plugins/p/lrclib');
+        expect(
+          picker.locationWithQuery,
+          '/settings/plugins/p/lrclib?section=config',
+        );
         expect(find.text('Choose lyrics'), findsNothing);
       });
 

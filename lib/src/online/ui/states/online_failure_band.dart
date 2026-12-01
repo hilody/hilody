@@ -4,6 +4,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/domain/plugin_page_location.dart';
 import '../../domain/failure/online_failure.dart';
 import 'failure_style.dart';
 import 'online_clock.dart';
@@ -134,8 +135,9 @@ class OnlineFailureBand extends ConsumerWidget {
           ? KInlineNoticeIconAction(
               icon: KIcons.openInNew,
               label: l10n.onlineOpenPluginSettings,
-              onPressed: () =>
-                  context.push(onlinePluginPageLocation(installId)),
+              onPressed: () => context.push(
+                pluginPageLocation(installId, section: pluginPageConfigSection),
+              ),
             )
           : null,
       retryAt: timed && actionLabel != null ? retryAt : null,

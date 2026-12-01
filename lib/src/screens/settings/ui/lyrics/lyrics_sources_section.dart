@@ -10,6 +10,7 @@ import '../../../../lyrics/domain/online/lyrics_source.dart';
 import '../../../../lyrics/state/online/lyrics_sources_provider.dart';
 import '../../../../lyrics/ui/lyrics_settings_link.dart';
 import '../../../../lyrics/ui/online/plugin_avatar.dart';
+import '../../../../plugins/domain/plugin_page_location.dart';
 
 final _log = Logger('settings.lyrics_sources');
 
@@ -127,7 +128,7 @@ class LyricsSourcesSection extends ConsumerWidget {
       problem: problem,
       onProblemTap: problem == null
           ? null
-          : () => context.push(lyricsPluginPageLocation(s.id)),
+          : () => context.push(pluginPageLocation(s.id)),
     );
   }
 }

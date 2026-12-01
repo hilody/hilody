@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../playback/state/now_playing_panel.dart';
+import '../../../../plugins/domain/plugin_page_location.dart';
+
 import '../../lyrics_settings_link.dart';
 import 'translate_frame.dart';
 
@@ -30,9 +32,9 @@ void openFromTranslateModal(
 /// The ⚙ of the modal: Cài đặt › Lời bài, at the Dịch lời block.
 String get translateSettingsLocation => lyricsTranslationSettingsLocation;
 
-/// [installId]'s plugin page ("Cấu hình").
+/// [installId]'s plugin page ("Cấu hình"), at its settings.
 String translatePluginPageLocation(String installId) =>
-    lyricsPluginPageLocation(installId);
+    pluginPageLocation(installId, section: pluginPageConfigSection);
 
 /// "Mở kho tiện ích" / "Tải thêm tiện ích dịch".
 void openTranslateStore(

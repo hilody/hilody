@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
+import '../../../plugins/domain/plugin_page_location.dart';
 import '../../../plugins/state/alerts_provider.dart';
 import '../../../plugins/state/install_ops.dart';
 import '../../../plugins/state/plugin_page_provider.dart';
@@ -44,7 +45,6 @@ class _PluginPageState extends ConsumerState<PluginPage>
     with WidgetsBindingObserver {
   final _nameKey = GlobalKey();
   final _headerKey = GlobalKey();
-  final _slotKey = GlobalKey<ConfigSlotState>();
   final _collapsed = ValueNotifier<bool>(false);
 
   /// The user confirmed the removal: the page is blank until it leaves, so the
@@ -145,6 +145,13 @@ class _PluginPageState extends ConsumerState<PluginPage>
     return SettingsScaffold(
       title: l10n.pluginsPageTitle,
       parentPath: PluginPaths.store,
+      // Every child stays built for two reasons: a link can scroll to the
+      // settings form (`?section=config`), and the header title follows the
+      // name in the head card, which a lazy list would drop while scrolled.
+      buildAll: true,
+      revealable: true,
+      // While the plugin is read the page has no children to scroll to.
+      revealReady: page.hasValue,
       headerBuilder: (context, onBack) => KeyedSubtree(
         key: _headerKey,
         child: PluginPageHeader(
@@ -205,18 +212,22 @@ class _PluginPageState extends ConsumerState<PluginPage>
           if (data.update != null) UpdateBand(data: data),
           // One red band: a problem of the plugin first, the 429 pause last.
           if (PluginErrorBand.applies(data))
-            PluginErrorBand(
-              data: data,
-              onOpenConfig: () => unawaited(_openConfig()),
+            // Under the scaffold's scope: [Mở cấu hình] reveals the form
+            // without leaving the page.
+            Builder(
+              builder: (bandContext) => PluginErrorBand(
+                data: data,
+                onOpenConfig: () => unawaited(
+                  KRevealScope.of(bandContext).reveal(pluginPageConfigSection),
+                ),
+              ),
             )
           else if (pausedUntil != null)
             PluginPausedBand(installId: widget.installId, until: pausedUntil),
         ],
       ),
-      // Chi tiết and the settings share one child so the lazy list builds the
-      // slot with Chi tiết (the error band's [Mở cấu hình] needs its state);
-      // the spacing is the scaffold's block gap, so every section is apart
-      // by the same amount.
+      // Chi tiết and the settings share one child; the spacing is the
+      // scaffold's block gap, so every section is apart by the same amount.
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: SettingsScaffold.blockGap,
@@ -224,7 +235,6 @@ class _PluginPageState extends ConsumerState<PluginPage>
           DetailsBlock(data: data),
           if (hasConfig)
             ConfigSlot(
-              key: _slotKey,
               child: ConfigForm(
                 installId: widget.installId,
                 locked: _formLocked(data),
@@ -253,15 +263,6 @@ class _PluginPageState extends ConsumerState<PluginPage>
   void _retry() {
     ref.invalidate(installedPluginsProvider);
     ref.invalidate(pluginPageProvider(widget.installId));
-  }
-
-  /// Scrolls to the settings. The scroll is programmatic, so the name is
-  /// measured again once it has finished.
-  Future<void> _openConfig() async {
-    await _slotKey.currentState?.reveal(
-      animate: !MediaQuery.disableAnimationsOf(context),
-    );
-    if (mounted) _queueMeasure();
   }
 
   Future<void> _remove() async {
