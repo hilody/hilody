@@ -362,7 +362,14 @@ Pure Dart (no Flutter); they read the chat contract of `docs/plugin-host-api.md`
   Success wins over a sticky fetch failure or `rateLimitSeen`; a rejected
   `RunOk` shows the rate-limit or fetch card when one is behind it. A script
   `server` error with a failing fetch shows the fetch card; any other code
-  shows its own. Rate-limit `retryAt` is the later of `now + retryAfter`
+  shows its own. A failed run (`RunFailed`) with a fetch behind it shows that
+  fetch's card whatever the reason (`classifyFault(fetchWinsOnFailed: true)`),
+  except that a run the host stopped at its deadline while a fetch was in
+  flight (an abandoned fetch) shows the timeout card, not the network card; a
+  timeout ends the message stopped. A refused output is reported once to the
+  run log (`ChatOutcomeView.rejectedReason`, `ModelRoundRunner.reportRejected`,
+  script `chat`, a fixed parser reason); an output that was never parsed (no
+  parse context) is not. Rate-limit `retryAt` is the later of `now + retryAfter`
   (default 60 s) and the plugin pause. `RunBusy` is "stuck" from the third in a
   row with no stream active. `ChatOutcomeView.interrupted()` is the card for a
   turn cut off by closing the app.

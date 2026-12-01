@@ -133,4 +133,11 @@ class ChatTurnRunner implements ModelRoundRunner {
     _generation++;
     _cancel?.cancel();
   }
+
+  @override
+  void reportRejected(ModelRoundRequest request, String reason) {
+    final installId = request.conversation.installId;
+    if (installId == null) return;
+    _runner.reportRejectedOutput(installId, 'chat', reason);
+  }
 }

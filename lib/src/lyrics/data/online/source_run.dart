@@ -1,3 +1,4 @@
+import '../../../plugins/domain/run/run_fault.dart';
 import '../../../plugins/domain/run/run_outcome.dart';
 
 /// Why one source's run did not give lyrics data, in the lyrics module's
@@ -89,56 +90,39 @@ final class DecisionAbandoned extends RunDecision {
 SourceFailed<Never> _failed(SourceFailKind kind, [Duration? retryAfter]) =>
     SourceFailed<Never>(kind, retryAfter: retryAfter);
 
-SourceFailed<Never>? _stickyOf(FetchFailureInfo? fetch, Duration? rateLimit) {
-  if (rateLimit != null) return _failed(SourceFailKind.rateLimited, rateLimit);
-  if (fetch == null) return null;
-  return switch (fetch.kind) {
-    FetchFailureKind.network => _failed(SourceFailKind.network),
-    FetchFailureKind.rateLimited => _failed(
-      SourceFailKind.rateLimited,
-      fetch.retryAfter,
-    ),
-    FetchFailureKind.invalidResponse => _failed(SourceFailKind.invalid),
-    FetchFailureKind.blockedHost ||
-    FetchFailureKind.notConsented ||
-    FetchFailureKind.abandoned ||
-    FetchFailureKind.invalidRequest => _failed(SourceFailKind.server),
-  };
-}
+/// The lyrics column of the shared fault. This module has no states for a
+/// blocked host, a bad key, a gone item or unsupported content: they are
+/// shown like a server failure.
+SourceFailed<Never> _fromFault(RunFault fault) => switch (fault.kind) {
+  RunFaultKind.rateLimited ||
+  RunFaultKind.quota => _failed(SourceFailKind.rateLimited, fault.retryAfter),
+  // A timeout is the same retryable state as a failed socket.
+  RunFaultKind.network ||
+  RunFaultKind.timeout => _failed(SourceFailKind.network),
+  RunFaultKind.server ||
+  RunFaultKind.blockedHost ||
+  RunFaultKind.notConsented ||
+  RunFaultKind.invalidRequest ||
+  RunFaultKind.auth ||
+  RunFaultKind.gone ||
+  RunFaultKind.unsupported ||
+  RunFaultKind.internal => _failed(SourceFailKind.server),
+  RunFaultKind.invalidOutput => _failed(SourceFailKind.invalid),
+};
 
 /// The lyrics column of the run contract, one row per outcome. No `default`:
 /// a new outcome breaks the build.
 RunDecision decideRun(RunOutcome outcome) => switch (outcome) {
-  RunOk(:final outputJson, :final fetchFailure, :final rateLimitSeen) =>
-    DecisionData(outputJson, _stickyOf(fetchFailure, rateLimitSeen)),
-  RunScriptError(:final kind, :final retryAfter) => DecisionFailed(
-    switch (kind) {
-      RunErrorKind.rateLimited => _failed(
-        SourceFailKind.rateLimited,
-        retryAfter,
-      ),
-      // A quota is a rate limit that lasts.
-      RunErrorKind.quota => _failed(SourceFailKind.rateLimited, retryAfter),
-      // The plugin saw the network fail itself: same retryable state as a
-      // timeout.
-      RunErrorKind.network => _failed(SourceFailKind.network),
-      // A bad key is the user's to fix; a removed or geo-blocked item and
-      // content the plugin cannot serve have no state of their own yet: all
-      // shown like a server failure.
-      RunErrorKind.auth ||
-      RunErrorKind.unavailable ||
-      RunErrorKind.unsupported ||
-      RunErrorKind.server => _failed(SourceFailKind.server),
-      RunErrorKind.invalidResponse => _failed(SourceFailKind.invalid),
-    },
-  ),
-  RunFailed(:final reason) => DecisionFailed(switch (reason) {
-    RunFailReason.timeout => _failed(SourceFailKind.network),
-    RunFailReason.memory ||
-    RunFailReason.stack ||
-    RunFailReason.outputTooLarge => _failed(SourceFailKind.invalid),
-    RunFailReason.internal => _failed(SourceFailKind.server),
+  // A failure inside the run (a caught fetch error, a 429) is kept for the
+  // caller to use only when the answer is empty.
+  RunOk(:final outputJson) => DecisionData(outputJson, switch (classifyFault(
+    outcome,
+  )) {
+    null => null,
+    final fault => _fromFault(fault),
   }),
+  RunScriptError() ||
+  RunFailed() => DecisionFailed(_fromFault(classifyFault(outcome)!)),
   RunCancelled(:final reason) => switch (reason) {
     RunCancelReason.caller => const DecisionAbandoned(),
     RunCancelReason.pluginChanged => const DecisionSkipped(

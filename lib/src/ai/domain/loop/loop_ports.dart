@@ -92,6 +92,10 @@ abstract interface class ModelRoundRunner {
 
   /// Cancels the run in flight (the user stopped); a no-op when none runs.
   void cancel();
+
+  /// Records that the parser refused the output of the round [request] ran
+  /// ([reason] is a fixed developer string, never plugin text).
+  void reportRejected(ModelRoundRequest request, String reason);
 }
 
 /// What is stored of a failed message: the contract code and kind only.

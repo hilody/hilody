@@ -436,7 +436,7 @@ Code: `lib/src/plugins/data/install/{package_writer,installer,updater,update_all
 
 ## Runs
 
-Code: `lib/src/plugins/domain/run/{run_outcome,run_request,plugin_engine,run_failure_mapping}.dart` (plain Dart), `lib/src/plugins/data/run/{plugin_runner,run_setup,run_gate,run_admission,run_cancel,plugin_pauses,fetch_handler,plugin_limiter,rust_plugin_engine}.dart`, `lib/src/plugins/domain/net/plugin_fetch_rules.dart`, `lib/src/plugins/data/net/plugin_http.dart`, providers in `state/plugin_run_provider.dart` (`pluginEngineProvider`, `pluginFetchHandlerProvider`, `pluginLimiterProvider`, `pluginRunnerProvider`, `pluginPausesProvider`, `pluginPauseProvider(installId)`). Nothing in the UI calls it yet; lyrics (online lookup) and translation reach a plugin only through `PluginRunner.run`. This section is the run contract both callers use: a change to a name, variant or rule is made here first.
+Code: `lib/src/plugins/domain/run/{run_outcome,run_fault,run_request,plugin_engine,run_failure_mapping}.dart` (plain Dart), `lib/src/plugins/data/run/{plugin_runner,run_setup,run_gate,run_admission,run_cancel,plugin_pauses,fetch_handler,plugin_limiter,rust_plugin_engine}.dart`, `lib/src/plugins/domain/net/plugin_fetch_rules.dart`, `lib/src/plugins/data/net/plugin_http.dart`, providers in `state/plugin_run_provider.dart` (`pluginEngineProvider`, `pluginFetchHandlerProvider`, `pluginLimiterProvider`, `pluginRunnerProvider`, `pluginPausesProvider`, `pluginPauseProvider(installId)`). Nothing in the UI calls it yet; lyrics (online lookup) and translation reach a plugin only through `PluginRunner.run`. This section is the run contract both callers use: a change to a name, variant or rule is made here first.
 
 **Request.** `PluginRunRequest { installId, script (a manifest script key), input (any JSON value: map, list, string, number, bool, null), timeout, configAppend (default empty), logInput (default true for search / lyrics, false for other scripts) }`. `run(request, {RunCancel? cancel})` never throws; `cancel()` is idempotent. `reportRejectedOutput(installId, script, reason)` is for a caller whose reader or validator refused a `RunOk` output: one app-log line and one run-log event (`invalidResponse`) with the plugin, the script and the caller's fixed reason text, never the output.
 
@@ -452,6 +452,28 @@ Code: `lib/src/plugins/domain/run/{run_outcome,run_request,plugin_engine,run_fai
 | `RunPaused(until)` | the plugin is paused (below) |
 | `RunNeedsConfig(fieldTitles)` | a required setting has no value (checked with the stored-or-default config, before the engine) |
 | `RunUnavailable(reason)` | `notInstalled` (no row, tombstoned), `packageUnreadable` (manifest or package cannot be read), `noScript` (the manifest has no such script key) |
+
+**What a failed run means (`run_fault.dart`, one rule set).** `classifyFault(outcome, {fetchWinsOnFailed})` turns a failed outcome into a `RunFault` (`kind`, `retryAfter?`, `fetch?`) of 13 kinds: `rateLimited`, `quota`, `network`, `timeout`, `server`, `blockedHost`, `notConsented`, `invalidRequest`, `auth`, `gone`, `unsupported`, `invalidOutput`, `internal`. It is `null` for a clean `RunOk`, `RunCancelled`, `RunBusy`, `RunPaused`, `RunNeedsConfig` and `RunUnavailable`: those stay in each feature's own exhaustive switch. `fetchFault(fetch)` is the first rule alone. Pure Dart; lyrics, translation, online and AI all use it; each maps the kinds to its own error type.
+
+1. A failed fetch: `network` is `network`; `abandoned` is `timeout` (the host stopped the fetch; only its deadline reaches a result, so it is never a network failure); `rateLimited` keeps its wait; `blockedHost`, `notConsented`, `invalidRequest` keep their names; `invalidResponse` is `invalidOutput`. Only `network` counts as a socket failure below.
+2. `RunOk`: a rate limit seen wins, else rule 1 on its fetch failure, else no fault. The feature decides whether that fault counts (only when the answer is empty or rejected).
+3. `RunScriptError`: the script's own kind decides. `rateLimited` and `quota` keep their wait, `auth`, `unavailable` (`gone`) and `unsupported` map one to one, and no fetch overrides them. `network`, `server` and `invalidResponse` with a socket failure inside are `network`, with a blocked host `blockedHost`; otherwise `network` and `server` are `server` and `invalidResponse` is `invalidOutput`.
+4. `RunFailed`: `timeout` is `network` when a socket failure was in flight, else `timeout`; `memory`, `stack`, `outputTooLarge` are `invalidOutput`; `internal` is `internal`. With `fetchWinsOnFailed` (AI) a fetch behind the failure decides whatever the reason (rule 1).
+5. Every `RunFailed` carries the first failing fetch, so a failed run with any fetch kind is reachable; `abandoned` only with `timeout`. No Dart fetch handler answers `rateLimited` today: a 429 / 503 reaches the script as a normal answer and only sets `rateLimitSeen` on a `RunOk`.
+
+| Fault | Lyrics | Translation | Online | AI card |
+|---|---|---|---|---|
+| `rateLimited` | rate limited (wait) | rate limited (pause end, else wait) | `rateLimited` | rate-limit card (`retryAt`) |
+| `quota` | rate limited | `quota` | `rateLimited` | by the script's error code |
+| `network` | network | network | `network` | network card (host) |
+| `timeout` | network | network | `timeout` | timeout card (message ends stopped) |
+| `server`, `gone`, `unsupported`, `internal`, `invalidRequest`, `notConsented`, `blockedHost` | server | server | `server`, `gone`, `unsupported`, `internal`, `server`, `server`, `blockedHost` | by the script's error code; from a fetch: host-not-allowed (`blockedHost`, `notConsented`), too-large or bad-request (`invalidRequest`) |
+| `auth` | server | bad key | `authRequired` (stream) / `authFailed` (page) | by the script's error code |
+| `invalidOutput` | invalid | invalid response | `invalidOutput` | bad-request (from a fetch) / plugin error (memory, stack, output size) |
+
+`RunFault` holds no free text and has no `toString` with outcome data: a script's message may echo the conversation or the settings, so a feature that needs it (AI reads the error code from it) reads it from the outcome it switches on, and nothing logs a fault by interpolation.
+
+**Rejected output is always reported.** A feature whose reader refuses a `RunOk` output calls `reportRejectedOutput` (lyrics, translation, online and AI), with a fixed reason, never the output.
 
 `PluginRunRequest.kinds` (default empty = no check) names the kinds a caller may run (lyrics `{lyrics}`, translation the translate family): a live row of another kind is `RunUnavailable(notInstalled)`, because a removed id can be installed again as another kind with the same name and author.
 

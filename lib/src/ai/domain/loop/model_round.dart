@@ -121,10 +121,11 @@ class ModelRound {
 
     final generation = ++_generation;
     final live = _live = _LiveText(ctx, messageId);
+    final request = ModelRoundRequest(conversation: conversation, input: input);
     RunOutcome outcome;
     try {
       outcome = await ctx.runner.run(
-        ModelRoundRequest(conversation: conversation, input: input),
+        request,
         onDelta: (delta) {
           // Events after the outcome (or a newer round) are dropped.
           if (generation != _generation) return;
@@ -154,6 +155,8 @@ class ModelRound {
         host: plugin.host,
       ),
     );
+    final rejected = view.rejectedReason;
+    if (rejected != null) ctx.runner.reportRejected(request, rejected);
     final output = view.output;
     if (view.end == ChatMessageEnd.complete && output != null) {
       await live.drain();

@@ -5,6 +5,7 @@ import 'package:kanaru/src/ai/data/chat_turn_runner.dart';
 import 'package:kanaru/src/ai/domain/conversation/ai_conversation.dart';
 import 'package:kanaru/src/ai/domain/loop/loop_ports.dart';
 import 'package:kanaru/src/ai/domain/permission.dart';
+import 'package:kanaru/src/plugins/data/logs/plugin_log_reader.dart';
 import 'package:kanaru/src/plugins/domain/install/install_id.dart';
 import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
@@ -120,6 +121,27 @@ void main() {
     expect(stored, contains('kept'));
     expect(stored, isNot(contains('dropped')));
     harness.dispose();
+  });
+
+  group('reportRejected', () {
+    test('writes one run-log event of the chat script, reason only', () async {
+      runner().reportRejected(_request(chatId), 'finish is missing');
+      await r.runner.lastRejectionLogged;
+      await h.logs.whenIdle();
+
+      final e = (await PluginLogReader(h.logs).readLog(chatId)).single;
+      expect(e.kind, 'invalidResponse');
+      expect(e.script, 'chat');
+      expect(e.message, 'finish is missing');
+    });
+
+    test('a chat without a plugin writes nothing', () async {
+      runner().reportRejected(_request(null), 'finish is missing');
+      await r.runner.lastRejectionLogged;
+      await h.logs.whenIdle();
+
+      expect(await PluginLogReader(h.logs).readLog(chatId), isEmpty);
+    });
   });
 
   test('only an ai-chat plugin runs', () async {

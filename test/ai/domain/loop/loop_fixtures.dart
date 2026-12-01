@@ -61,6 +61,9 @@ class FakeRunner implements ModelRoundRunner {
 
   final List<Step> script;
   final List<ModelRoundRequest> requests = [];
+
+  /// The reason of every output the loop reported as refused.
+  final List<String> rejected = [];
   Completer<void> _cancelled = Completer<void>();
 
   int get runs => requests.length;
@@ -80,6 +83,10 @@ class FakeRunner implements ModelRoundRunner {
   void cancel() {
     if (!_cancelled.isCompleted) _cancelled.complete();
   }
+
+  @override
+  void reportRejected(ModelRoundRequest request, String reason) =>
+      rejected.add(reason);
 }
 
 /// A tool whose run is scripted.
