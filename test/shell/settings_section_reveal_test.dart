@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/library/ui/library_settings_links.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
 import 'package:kanaru/src/screens/settings/ui/settings_scaffold.dart';
 import 'package:kanaru/src/shell/state/nav_history.dart';
 import 'package:kanaru/src/shell/ui/desktop_top_bar.dart';
@@ -130,6 +131,17 @@ void main() {
     expect(_Page.capture(tester).scrolled, 0);
     expect(_Page.capture(tester).pulsing, isFalse);
 
+    // A dependency change on the page (the app language) does not replay the
+    // dropped reveal either.
+    final lang = c.read(appLanguageProvider);
+    await c
+        .read(appLanguageProvider.notifier)
+        .set(lang == AppLanguage.vi ? AppLanguage.en : AppLanguage.vi);
+    await _arrive(tester);
+    await tester.pumpAndSettle();
+    expect(_Page.capture(tester).scrolled, 0);
+    expect(_Page.capture(tester).pulsing, isFalse);
+
     // Coming back by a link that differs from the dropped one reveals.
     await _go(tester, c, '/');
     await tester.pumpAndSettle();
@@ -137,7 +149,7 @@ void main() {
     await tester.pumpAndSettle();
     await _go(tester, c, folders);
     await _arrive(tester);
-    expect(page.scrolled, greaterThan(0));
+    expect(_Page.capture(tester).scrolled, greaterThan(0));
     // The sections were rebuilt meanwhile: read the pulses again.
     expect(_Page.capture(tester).pulsing, isTrue);
     await tester.pumpAndSettle();
