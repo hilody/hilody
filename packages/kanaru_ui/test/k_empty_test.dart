@@ -108,4 +108,24 @@ void main() {
     expect(find.bySemanticsLabel('Tap favorite on a song.'), findsOneWidget);
     handle.dispose();
   });
+
+  testWidgets('announce makes the message a live region', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      host(KEmpty(icon: KIcons.heart, message: 'Cannot load.', announce: true)),
+    );
+    expect(
+      tester.getSemantics(find.text('Cannot load.')),
+      isSemantics(label: 'Cannot load.', isLiveRegion: true),
+    );
+    await tester.pumpWidget(
+      host(KEmpty(icon: KIcons.heart, message: 'Cannot load.')),
+    );
+    expect(
+      tester.getSemantics(find.text('Cannot load.')),
+      isSemantics(label: 'Cannot load.', isLiveRegion: false),
+    );
+    handle.dispose();
+  });
 }

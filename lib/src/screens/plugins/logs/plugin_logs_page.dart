@@ -9,7 +9,6 @@ import '../../../platform/state/file_manager_provider.dart';
 import '../../../plugins/state/plugin_logs_provider.dart';
 import '../../../plugins/state/plugin_page_provider.dart';
 import '../../settings/ui/settings_scaffold.dart';
-import '../page/plugin_page_notice.dart';
 import '../plugin_paths.dart';
 import 'log_rows.dart';
 
@@ -77,11 +76,14 @@ class _PluginLogsPageState extends ConsumerState<PluginLogsPage> {
           onChanged: (v) => setState(() => _errorsOnly = v),
         ),
         if (entries.hasError)
-          PluginPageNotice(
+          KEmpty(
+            announce: true,
             icon: KIcons.warning,
             message: l10n.pluginsLogsLoadFailed,
-            actionLabel: l10n.pluginsRetry,
-            onAction: () => ref.invalidate(pluginLogEntriesProvider(_query)),
+            action: FilledButton.tonal(
+              onPressed: () => ref.invalidate(pluginLogEntriesProvider(_query)),
+              child: Text(l10n.pluginsRetry),
+            ),
           )
         else if (entries.hasValue)
           _Entries(entries: entries.requireValue),
@@ -193,7 +195,7 @@ class _Entries extends StatelessWidget {
             ),
           )
         else
-          SettingsBlock(
+          SetupCard(
             children: [
               for (final e in entries) LogEntryRow(event: e, now: now),
             ],

@@ -237,58 +237,6 @@ class FolderSheetFailed extends StatelessWidget {
   }
 }
 
-/// A strip above the list: the result of a rescan, or its failure.
-class FolderSheetBanner extends StatelessWidget {
-  const FolderSheetBanner({
-    super.key,
-    required this.icon,
-    required this.child,
-    this.action,
-    this.isError = false,
-  });
-
-  final IconData icon;
-  final Widget child;
-  final Widget? action;
-  final bool isError;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final onColor = isError
-        ? scheme.onErrorContainer
-        : scheme.onSecondaryContainer;
-    return Semantics(
-      liveRegion: true,
-      container: true,
-      child: Material(
-        color: isError ? scheme.errorContainer : scheme.secondaryContainer,
-        shape: KShape.of(KRadius.md),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: KSpace.x4,
-            vertical: KSpace.x3,
-          ),
-          child: Row(
-            children: [
-              Icon(icon, size: KIconSize.sm, color: onColor),
-              const KGap(KSpace.x3),
-              Expanded(
-                child: DefaultTextStyle.merge(
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: onColor),
-                  child: child,
-                ),
-              ),
-              ?action,
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// The banner after a rescan that found [found] songs.
 class FolderSheetRescanDone extends StatelessWidget {
   const FolderSheetRescanDone({super.key, required this.found});
@@ -296,9 +244,10 @@ class FolderSheetRescanDone extends StatelessWidget {
   final int found;
 
   @override
-  Widget build(BuildContext context) => FolderSheetBanner(
+  Widget build(BuildContext context) => KInlineNotice(
     icon: KIcons.check,
-    child: Text(AppLocalizations.of(context).scanSetupRescanDone(found)),
+    tone: KInlineNoticeTone.secondaryFilled,
+    message: AppLocalizations.of(context).scanSetupRescanDone(found),
   );
 }
 
@@ -311,11 +260,12 @@ class FolderSheetRescanFailed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return FolderSheetBanner(
+    return KInlineNotice(
       icon: KIcons.permissionMissing,
-      isError: true,
-      action: TextButton(onPressed: onRetry, child: Text(l10n.scanSetupRetry)),
-      child: Text(l10n.scanSetupRescanFailed),
+      tone: KInlineNoticeTone.errorFilled,
+      message: l10n.scanSetupRescanFailed,
+      actionLabel: l10n.scanSetupRetry,
+      onAction: onRetry,
     );
   }
 }

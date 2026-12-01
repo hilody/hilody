@@ -24,7 +24,6 @@ import 'details_block.dart';
 import 'error_band.dart';
 import 'plugin_head_card.dart';
 import 'plugin_page_header.dart';
-import 'plugin_page_notice.dart';
 import 'soon_blocks.dart';
 import 'update_band.dart';
 
@@ -41,85 +40,14 @@ class PluginPage extends ConsumerStatefulWidget {
   ConsumerState<PluginPage> createState() => _PluginPageState();
 }
 
-class _PluginPageState extends ConsumerState<PluginPage>
-    with WidgetsBindingObserver {
-  final _nameKey = GlobalKey();
-  final _headerKey = GlobalKey();
-  final _collapsed = ValueNotifier<bool>(false);
-
+class _PluginPageState extends ConsumerState<PluginPage> {
   /// The user confirmed the removal: the page is blank until it leaves, so the
   /// plugin vanishing from the list never shows "không còn được cài".
   bool _removing = false;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeMetrics() => _queueMeasure();
-
-  @override
-  void didChangeTextScaleFactor() => _queueMeasure();
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _collapsed.dispose();
-    super.dispose();
-  }
-
-  bool _measureQueued = false;
-
-  /// Scroll offset of the latest notification.
-  double _pixels = 0;
-
   /// The plugin's name while the page is blank for a removal, so the header
   /// keeps it instead of falling back to "Chi tiết plugin".
   String? _lastName;
-
-  /// A scroll moved the list. Layout of the new offset is not done yet, so
-  /// the position of the name is read after the frame.
-  bool _onScroll(ScrollNotification notification) {
-    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
-      return false;
-    }
-    _pixels = notification.metrics.pixels;
-    _queueMeasure();
-    return false;
-  }
-
-  /// Reads the position of the name once the frame is laid out.
-  void _queueMeasure() {
-    if (_measureQueued) return;
-    _measureQueued = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _measureQueued = false;
-      if (mounted) _measure(_pixels);
-    });
-  }
-
-  /// The header shows the plugin's name while the name in the head card is
-  /// under the header.
-  void _measure(double pixels) {
-    final name = _nameKey.currentContext?.findRenderObject();
-    final header = _headerKey.currentContext?.findRenderObject();
-    if (header is! RenderBox || !header.attached) return;
-    if (name is! RenderBox || !name.attached) {
-      // The list dropped the head card: it is far above.
-      _collapsed.value = pixels > 0;
-      return;
-    }
-    final nameBottom = name.localToGlobal(Offset(0, name.size.height)).dy;
-    final headerBottom = header.localToGlobal(Offset(0, header.size.height)).dy;
-    if (nameBottom.isNaN) {
-      // Kept by the list but off the screen and not laid out: far above.
-      _collapsed.value = pixels > 0;
-      return;
-    }
-    _collapsed.value = nameBottom <= headerBottom + 0.5;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -127,13 +55,7 @@ class _PluginPageState extends ConsumerState<PluginPage>
     final page = ref.watch(pluginPageProvider(widget.installId));
     final data = _removing ? null : page.value;
     if (data != null) _lastName = data.row.name;
-    // New page data moves the name without a scroll: measure after the frame
-    // (a window or text scale change does the same, see the observer).
-    _queueMeasure();
-    return NotificationListener<ScrollNotification>(
-      onNotification: _onScroll,
-      child: _scaffold(context, l10n, page, data),
-    );
+    return KDetailTitleHost(child: _scaffold(context, l10n, page, data));
   }
 
   Widget _scaffold(
@@ -152,22 +74,19 @@ class _PluginPageState extends ConsumerState<PluginPage>
       revealable: true,
       // While the plugin is read the page has no children to scroll to.
       revealReady: page.hasValue,
-      headerBuilder: (context, onBack) => KeyedSubtree(
-        key: _headerKey,
-        child: PluginPageHeader(
-          collapsed: _collapsed,
-          name: data?.row.name ?? (_removing ? _lastName : null),
-          onBack: onBack,
-          actions: [
-            if (data != null)
-              KIconButton(
-                icon: KIcons.delete,
-                emphasis: KIconEmphasis.critical,
-                tooltip: l10n.pluginsRemoveTooltip(data.row.name),
-                onPressed: () => unawaited(_remove()),
-              ),
-          ],
-        ),
+      headerBuilder: (context, onBack) => PluginPageHeader(
+        name: data?.row.name,
+        pinnedName: _removing ? _lastName : null,
+        onBack: onBack,
+        actions: [
+          if (data != null)
+            KIconButton(
+              icon: KIcons.delete,
+              emphasis: KIconEmphasis.critical,
+              tooltip: l10n.pluginsRemoveTooltip(data.row.name),
+              onPressed: () => unawaited(_remove()),
+            ),
+        ],
       ),
       children: _children(context, l10n, page, data),
     );
@@ -182,22 +101,28 @@ class _PluginPageState extends ConsumerState<PluginPage>
     if (_removing) return const [];
     if (page.hasError) {
       return [
-        PluginPageNotice(
+        KEmpty(
+          announce: true,
           icon: KIcons.warning,
           message: l10n.pluginsPageLoadFailed,
-          actionLabel: l10n.pluginsRetry,
-          onAction: _retry,
+          action: FilledButton.tonal(
+            onPressed: _retry,
+            child: Text(l10n.pluginsRetry),
+          ),
         ),
       ];
     }
     if (page.isLoading) return const [];
     if (data == null) {
       return [
-        PluginPageNotice(
+        KEmpty(
+          announce: true,
           icon: KIcons.extension,
           message: l10n.pluginsPageGone,
-          actionLabel: l10n.pluginsPageToStore,
-          onAction: () => context.go(PluginPaths.store),
+          action: FilledButton.tonal(
+            onPressed: () => context.go(PluginPaths.store),
+            child: Text(l10n.pluginsPageToStore),
+          ),
         ),
       ];
     }
@@ -208,7 +133,7 @@ class _PluginPageState extends ConsumerState<PluginPage>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.x3,
         children: [
-          PluginHeadCard(data: data, nameKey: _nameKey),
+          PluginHeadCard(data: data),
           if (data.update != null) UpdateBand(data: data),
           // One red band: a problem of the plugin first, the 429 pause last.
           if (PluginErrorBand.applies(data))

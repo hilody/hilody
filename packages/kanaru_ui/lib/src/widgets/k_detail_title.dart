@@ -116,12 +116,14 @@ class KDetailTitle extends StatefulWidget {
     this.text, {
     super.key,
     required this.style,
-    required this.maxLines,
+    this.maxLines,
   });
 
   final String text;
   final TextStyle style;
-  final int maxLines;
+
+  /// Null shows the whole name: no line cap, no ellipsis.
+  final int? maxLines;
 
   @override
   State<KDetailTitle> createState() => _KDetailTitleState();
@@ -204,9 +206,29 @@ class _KDetailTitleState extends State<KDetailTitle> {
       child: Text(
         widget.text,
         maxLines: widget.maxLines,
-        overflow: TextOverflow.ellipsis,
+        overflow: widget.maxLines == null ? null : TextOverflow.ellipsis,
         style: widget.style,
       ),
+    );
+  }
+}
+
+/// The name in the head card of a detail page that has no hero: the title
+/// large style, bold, shown in full (long names wrap, never cut). It reports
+/// to the enclosing [KDetailTitleHost] like every detail title.
+class KDetailCardName extends StatelessWidget {
+  const KDetailCardName(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return KDetailTitle(
+      text,
+      style:
+          Theme.of(context).textTheme.titleLarge
+              ?.copyWith(fontWeight: FontWeight.w700) ??
+          const TextStyle(fontWeight: FontWeight.w700),
     );
   }
 }

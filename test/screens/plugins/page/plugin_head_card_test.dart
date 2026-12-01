@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/widgets.dart' show Size, Text;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
@@ -86,5 +87,34 @@ void main() {
       expect(find.text('Set as default'), findsOneWidget);
       expect(find.text('AI'), findsOneWidget);
     });
+  });
+
+  testWidgets('an 80-rune name is laid out in full at 200 % text', (
+    tester,
+  ) async {
+    final name = List.generate(
+      10,
+      (i) => 'Plugin$i',
+    ).join(' ').padRight(80, 'x');
+    expect(name.runes.length, 80);
+    await pumpPlugins(
+      tester,
+      StoreFixture(),
+      location: pagePath,
+      size: const Size(400, 2400),
+      textScale: 2,
+      overrides: pageOverrides(
+        AsyncData(
+          pageData(
+            row: pageRow(name: name, kind: 'streaming'),
+          ),
+        ),
+      ),
+    );
+    final finder = find.text(name);
+    expect(finder, findsOneWidget);
+    final render = tester.renderObject<RenderParagraph>(finder);
+    expect(render.didExceedMaxLines, isFalse);
+    expect(tester.widget<Text>(finder).overflow, isNull);
   });
 }

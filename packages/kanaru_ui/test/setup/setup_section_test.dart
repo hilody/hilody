@@ -155,4 +155,16 @@ void main() {
     expect(button.top, greaterThanOrEqualTo(bigTitle.bottom - 1));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('SetupCard holds its children in order', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(const SetupCard(children: [Text('first'), Text('second')])),
+    );
+    expect(find.byType(SetupCard), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('first')).dy,
+      lessThan(tester.getTopLeft(find.text('second')).dy),
+    );
+  });
 }
