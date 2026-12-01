@@ -7,6 +7,7 @@ import '../../domain/playlists/playlist_models.dart';
 import '../../state/history/local_day_provider.dart';
 import '../../state/saved_queues/saved_queue_providers.dart';
 import '../m3u/m3u_entry_points.dart';
+import '../menus/menu_items.dart';
 import '../menus/menu_loaders.dart' show ItemGoneException;
 import '../menus/menu_model.dart';
 import '../menus/open_menu.dart';
@@ -109,12 +110,11 @@ MenuSpec buildSavedQueueMenu(
             (ctx) => saveSavedQueueAsPlaylist(ctx, uid, name),
           ),
         ),
-        MenuItemSpec(
-          MenuItemId.playlistFavoriteAll,
-          icon: KIcons.heart,
-          title: l10n.libraryMenuFavoriteAll,
+        favoriteAllRow(
+          l10n,
+          id: MenuItemId.playlistFavoriteAll,
           enabled: canPlay,
-          action: MenuAction.run((ctx) => favoriteSavedQueue(ctx, uid)),
+          add: (c, root) => favoriteSavedQueue(c, root, uid),
         ),
         MenuItemSpec(
           MenuItemId.playlistExportM3u,

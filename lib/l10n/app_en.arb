@@ -3323,7 +3323,6 @@
     }
   },
   "historyMostPlayedOpenDay": "Open in Most played",
-  "historyMostPlayedFavoriteFailed": "Couldn't add to Favorites",
   "savedQueueExplain": "When you play something else, the queue it replaces is kept here (up to 20, the oldest is dropped).",
   "savedQueueEmpty": "No saved queues yet. When you play something else, the queue it replaces is kept here.",
   "savedQueueName": "{day} · {time}",

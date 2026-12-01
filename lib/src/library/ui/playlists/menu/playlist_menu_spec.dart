@@ -8,6 +8,7 @@ import '../../library_locations.dart';
 import '../../menus/menu_items.dart';
 import '../../menus/menu_model.dart';
 import '../../menus/menu_origin.dart';
+import '../../../state/playlists/playlist_providers.dart';
 import '../../playlist_common/playlist_labels.dart';
 import '../dialogs/duplicate_playlist_dialog.dart';
 import '../dialogs/edit_playlist_dialog.dart';
@@ -101,12 +102,12 @@ MenuSpec buildPlaylistMenu(
             own: onOwnPage,
           ),
           playlistCopyToRow(detail, l10n),
-          MenuItemSpec(
-            MenuItemId.playlistFavoriteAll,
-            icon: KIcons.heart,
-            title: l10n.libraryMenuFavoriteAll,
+          favoriteAllRow(
+            l10n,
+            id: MenuItemId.playlistFavoriteAll,
             enabled: playable.isNotEmpty,
-            action: MenuAction.run((ctx) => favoriteAllOf(ctx, summary.uid)),
+            add: (c, _) =>
+                c.read(playlistStoreProvider).addAllToFavorites(summary.uid),
           ),
           MenuItemSpec(
             MenuItemId.playlistEdit,

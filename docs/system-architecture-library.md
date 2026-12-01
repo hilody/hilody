@@ -130,6 +130,14 @@ the entry; a tombstoned Favorites playlist is revived by the next favorite.
 | `isFavoriteProvider(id)` | `Provider.family<bool, TrackId>`, `isAutoDispose` | Selects from the set |
 | `favoritesControllerProvider` | `Provider<FavoritesController>` | |
 
+Every "Add all to favorites" row (album, artist, genre, language, Most played,
+saved queue, playlist) is `favoriteAllRow` in `ui/menus/menu_items.dart`; it runs
+`addAllToFavoritesAndSay` (`ui/menus/favorite_all.dart`), which writes through
+`PlaylistStore.addToPlaylists` (a playlist: `addAllToFavorites`) and toasts the
+counts from that transaction. Duplicate-hidden songs are written but left out of
+the added / skipped counts, as Favorites does not show them; the add-to-playlist picker's ♥ count follows
+the same rule.
+
 ## Playlists
 
 Domain `library/domain/playlists/` (no Flutter), data `library/data/playlists/`,

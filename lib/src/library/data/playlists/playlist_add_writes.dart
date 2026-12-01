@@ -64,7 +64,21 @@ Future<AddToPlaylistsResult> addToPlaylistsWrite(
   for (final uid in {...playlistUids}) {
     if (uid == PlaylistUids.favorites) {
       final r = await appendFavoriteEntries(db, distinct, now);
-      record(uid, false, r.added, r.skipped, 0);
+      // Favorites hides duplicate-hidden songs: written, but not counted.
+      final hidden = await _dupHidden(db, distinct);
+      record(
+        uid,
+        false,
+        [
+          for (final id in r.added)
+            if (!hidden.contains(id)) id,
+        ],
+        [
+          for (final id in r.skipped)
+            if (!hidden.contains(id)) id,
+        ],
+        0,
+      );
       continue;
     }
     final playlistId = await livePlaylistId(db, uid);
@@ -131,4 +145,15 @@ Future<Set<int>> _liveTracks(
       )
       .get();
   return {for (final r in rows) r.read<int>('track_id')};
+}
+
+Future<Set<int>> _dupHidden(AppDatabase db, List<int> ids) async {
+  if (ids.isEmpty) return const {};
+  final rows = await db
+      .customSelect(
+        'SELECT id FROM tracks WHERE dup_hidden = 1 AND id IN $jsonEach',
+        variables: [jsonList(ids)],
+      )
+      .get();
+  return {for (final r in rows) r.read<int>('id')};
 }

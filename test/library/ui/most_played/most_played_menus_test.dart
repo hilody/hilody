@@ -1,18 +1,16 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/src/library/domain/history/history_models.dart';
 import 'package:kanaru/src/library/domain/history/history_ranges.dart';
-import 'package:kanaru/src/library/state/favorites_providers.dart';
+import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
+import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
 import 'package:kanaru/src/library/ui/history/history_locations.dart';
 import 'package:kanaru/src/library/ui/menus/menu_model.dart';
 import 'package:kanaru/src/library/ui/most_played/most_played_hero.dart';
 import 'package:kanaru/src/library/ui/most_played/most_played_menus.dart';
 import 'package:kanaru/src/library/ui/songs/song_tile.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
@@ -20,6 +18,7 @@ import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../history/state/fake_history_store.dart';
 import '../menus/menu_fixtures.dart' show rowIds, rowOf;
+import '../menus/favorite_store_fake.dart';
 import '../menus/menu_pump.dart';
 import 'most_played_harness.dart';
 
@@ -37,20 +36,6 @@ MenuSpec _menu({
   today: _today,
   stale: stale,
 );
-
-class _Favorites implements FavoritesController {
-  final calls = <(List<TrackId>, bool)>[];
-  Object? error;
-
-  @override
-  Future<void> setFavorite(List<TrackId> tracks, bool favorite) async {
-    if (error != null) throw error!;
-    calls.add((tracks, favorite));
-  }
-
-  @override
-  Future<void> toggle(TrackId track) => throw UnimplementedError();
-}
 
 /// The ⋮ button of the row titled [title].
 Finder _rowMenuButton(WidgetTester tester, String title) => find.descendant(
@@ -224,24 +209,19 @@ void main() {
       expect(find.textContaining('Nghe nhiều nhất · 30 ngày'), findsOneWidget);
     });
 
-    testWidgets('Thêm tất cả vào Yêu thích sets them and says how many were '
-        'added and skipped', (tester) async {
-      final favorites = _Favorites();
+    testWidgets('Thêm tất cả vào Yêu thích adds them in one write and says '
+        'how many were added and skipped', (tester) async {
+      final store = FavoriteStoreFake(added: 2, skipped: 1);
       await pumpMostPlayed(
         tester,
         top: topList([topEntry(1), topEntry(2), topEntry(3)]),
-        overrides: [
-          favoritesControllerProvider.overrideWithValue(favorites),
-          favoriteTrackIdsProvider.overrideWith(
-            (ref) => Stream.value({TrackId(2)}),
-          ),
-        ],
+        overrides: [playlistStoreProvider.overrideWithValue(store)],
       );
       await _openPageMenu(tester);
       await tester.tap(find.text('Thêm tất cả vào Yêu thích'));
       await pumpMenu(tester);
-      expect(favorites.calls.single.$1.map((t) => t.value), [1, 2, 3]);
-      expect(favorites.calls.single.$2, isTrue);
+      expect(store.tracks.single.map((t) => t.value), [1, 2, 3]);
+      expect(store.targets.single, [PlaylistUids.favorites]);
       expect(
         find.text('Đã thêm 2 bài vào Yêu thích, bỏ qua 1'),
         findsOneWidget,
@@ -249,19 +229,19 @@ void main() {
     });
 
     testWidgets('a failed favourite write says so', (tester) async {
-      final favorites = _Favorites()..error = StateError('db');
+      final store = FavoriteStoreFake()..error = StateError('db');
       await pumpMostPlayed(
         tester,
         top: topList([topEntry(1)]),
-        overrides: [
-          favoritesControllerProvider.overrideWithValue(favorites),
-          favoriteTrackIdsProvider.overrideWith((ref) => Stream.value({})),
-        ],
+        overrides: [playlistStoreProvider.overrideWithValue(store)],
       );
       await _openPageMenu(tester);
       await tester.tap(find.text('Thêm tất cả vào Yêu thích'));
       await pumpMenu(tester);
-      expect(find.text('Không thêm được vào Yêu thích'), findsOneWidget);
+      expect(
+        find.text(mostPlayedL10n(tester).libraryFavoriteFailed),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a row adds the song\'s history to the song menu and has no '

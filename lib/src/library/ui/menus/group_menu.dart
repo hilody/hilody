@@ -7,6 +7,7 @@ import '../../domain/browse/menu_targets.dart';
 import '../browse/group_play.dart';
 import '../browse/library_labels.dart';
 import '../library_locations.dart';
+import 'favorite_all.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
@@ -126,7 +127,11 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
       [
         ...playRows(l10n, data.ids, context, own: own),
         addToPlaylistRow(l10n, data.ids, l10n.playlistPickerFrom(data.name)),
-        favoriteAllRow(l10n, data.ids),
+        favoriteAllRow(
+          l10n,
+          enabled: data.ids.isNotEmpty,
+          add: (c, _) => addTracksToFavorites(c, data.ids),
+        ),
         if (genre)
           soonRow(
             MenuItemId.split,

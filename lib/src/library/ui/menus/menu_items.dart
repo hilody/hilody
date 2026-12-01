@@ -6,6 +6,7 @@ import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/playlists/playlist_models.dart';
+import 'favorite_all.dart';
 import 'menu_model.dart';
 
 /// A row that is not built yet: dimmed, labelled "coming soon", inert.
@@ -134,15 +135,21 @@ List<MenuItemSpec> playRows(
   ],
 ];
 
-/// "Add all to favourites" of an album, artist, genre or language.
-MenuItemSpec favoriteAllRow(AppLocalizations l10n, List<TrackId> ids) =>
-    MenuItemSpec(
-      MenuItemId.favorite,
-      icon: KIcons.heart,
-      title: l10n.libraryMenuFavoriteAll,
-      action: MenuAction.favorite(ids, on: true),
-      enabled: ids.isNotEmpty,
-    );
+/// The "Add all to favorites" row. [add] gets the container and returns the
+/// result (null: it already said why). The playlist and saved queue menus pass
+/// [MenuItemId.playlistFavoriteAll].
+MenuItemSpec favoriteAllRow(
+  AppLocalizations l10n, {
+  required bool enabled,
+  required FavoriteAdd add,
+  MenuItemId id = MenuItemId.favorite,
+}) => MenuItemSpec(
+  id,
+  icon: KIcons.heart,
+  title: l10n.libraryMenuFavoriteAll,
+  enabled: enabled,
+  action: MenuAction.run((ctx) => addAllToFavoritesAndSay(ctx, add)),
+);
 
 /// The two "Advanced" rows that are not built yet: remove from the library,
 /// delete the files ([count] of them; the Trash on desktop).

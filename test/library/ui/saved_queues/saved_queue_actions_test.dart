@@ -3,14 +3,15 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
-import 'package:kanaru/src/library/state/favorites_providers.dart';
+import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
+import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
 import 'package:kanaru/src/library/ui/saved_queues/saved_queue_menu.dart';
 import 'package:kanaru/src/library/ui/saved_queues/saved_queue_tile.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
 
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
+import '../menus/favorite_store_fake.dart';
 import '../menus/menu_pump.dart';
 import 'support/fake_saved_queue_store.dart';
 import 'support/saved_queue_harness.dart';
@@ -32,20 +33,6 @@ PlaylistDetail _q({
   ref: 'pl1',
   label: 'Chạy bộ',
 );
-
-class _Favorites implements FavoritesController {
-  final List<List<TrackId>> set = [];
-  bool fail = false;
-
-  @override
-  Future<void> setFavorite(List<TrackId> tracks, bool favorite) async {
-    if (fail) throw StateError('no');
-    set.add(tracks);
-  }
-
-  @override
-  Future<void> toggle(TrackId track) async {}
-}
 
 /// The list page with the menu of its only queue open.
 Future<SavedQueueHarness> _openMenu(
@@ -197,34 +184,45 @@ void main() {
   });
 
   group('favorites', () {
-    testWidgets('adds each present song once and says how many were new', (
+    testWidgets('adds the present songs in one write and says how many', (
       t,
     ) async {
-      final favorites = _Favorites();
+      final favorites = FavoriteStoreFake(added: 1, skipped: 1);
       await _openMenu(
         t,
         queue: _q(ids: [1, 2, 2, 3], missing: {3}),
-        overrides: [
-          favoritesControllerProvider.overrideWithValue(favorites),
-          favoriteTrackIdsProvider.overrideWith(
-            (ref) => Stream.value({TrackId(1)}),
-          ),
-        ],
+        overrides: [playlistStoreProvider.overrideWithValue(favorites)],
       );
       await t.tap(find.text(l10nOf(t).libraryMenuFavoriteAll));
       await pumpMenu(t);
-      expect(favorites.set.single.map((i) => i.value), [1, 2]);
+      expect(favorites.tracks.single.map((i) => i.value), [1, 2, 2]);
+      expect(favorites.targets.single, [PlaylistUids.favorites]);
       expect(find.text(l10nOf(t).playlistFavoritedAll(1, 1)), findsOneWidget);
     });
 
-    testWidgets('a failure is a toast', (t) async {
-      final favorites = _Favorites()..fail = true;
+    testWidgets('the queue is gone by then: its own toast, nothing written', (
+      t,
+    ) async {
+      final favorites = FavoriteStoreFake();
+      final store = FakeSavedQueueStore([_q()]);
       await _openMenu(
         t,
-        overrides: [
-          favoritesControllerProvider.overrideWithValue(favorites),
-          favoriteTrackIdsProvider.overrideWith((ref) => Stream.value({})),
-        ],
+        store: store,
+        overrides: [playlistStoreProvider.overrideWithValue(favorites)],
+      );
+      store.set(const []);
+      await settle(t);
+      await t.tap(find.text(l10nOf(t).libraryMenuFavoriteAll));
+      await pumpMenu(t);
+      expect(find.text(l10nOf(t).savedQueueNotFoundTitle), findsOneWidget);
+      expect(favorites.tracks, isEmpty);
+    });
+
+    testWidgets('a failure is a toast', (t) async {
+      final favorites = FavoriteStoreFake()..error = StateError('no');
+      await _openMenu(
+        t,
+        overrides: [playlistStoreProvider.overrideWithValue(favorites)],
       );
       await t.tap(find.text(l10nOf(t).libraryMenuFavoriteAll));
       await pumpMenu(t);

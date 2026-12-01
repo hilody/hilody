@@ -4673,9 +4673,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyMostPlayedOpenDay => 'Open in Most played';
 
   @override
-  String get historyMostPlayedFavoriteFailed => 'Couldn\'t add to Favorites';
-
-  @override
   String get savedQueueExplain =>
       'When you play something else, the queue it replaces is kept here (up to 20, the oldest is dropped).';
 
