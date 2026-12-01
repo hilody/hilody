@@ -743,4 +743,29 @@ void main() {
       );
     });
   });
+
+  testWidgets('secondaryFilled is a live region with its action', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final handle = tester.ensureSemantics();
+    var pressed = 0;
+    await tester.pumpWidget(
+      host(
+        _notice(
+          message: 'Found 12 songs.',
+          tone: KInlineNoticeTone.secondaryFilled,
+          action: 'Retry',
+          onAction: () => pressed++,
+        ),
+      ),
+    );
+    expect(
+      tester.getSemantics(find.text('Found 12 songs.')),
+      matchesSemantics(label: 'Found 12 songs.', isLiveRegion: true),
+    );
+    await tester.tap(find.text('Retry'));
+    expect(pressed, 1);
+    handle.dispose();
+  });
 }

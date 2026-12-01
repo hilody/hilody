@@ -14,6 +14,7 @@ class KEmpty extends StatelessWidget {
     this.title,
     this.action,
     this.actions = const [],
+    this.announce = false,
   }) : assert(actions.length <= 2, 'at most two actions');
 
   final IconData icon;
@@ -39,6 +40,10 @@ class KEmpty extends StatelessWidget {
   /// Up to two buttons after [message] (primary first), side by side and
   /// wrapping when the width is short.
   final List<Widget> actions;
+
+  /// The message is a live region: a screen reader reads it when it appears
+  /// (a state the page reaches by itself, like a failed load).
+  final bool announce;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +77,7 @@ class KEmpty extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-          _message(context, scheme),
+          Semantics(liveRegion: announce, child: _message(context, scheme)),
           ?action,
           if (actions.isNotEmpty)
             Wrap(

@@ -36,7 +36,7 @@ class SettingsRootPage extends ConsumerWidget {
     return SettingsScaffold(
       title: l10n.navSettings,
       children: [
-        SettingsBlock(
+        SetupCard(
           children: [
             SetupValueRow(
               icon: KIcons.appearance,
@@ -77,7 +77,7 @@ class SettingsRootPage extends ConsumerWidget {
             ),
           ],
         ),
-        SettingsBlock(
+        SetupCard(
           children: [
             SetupValueRow(
               icon: KIcons.extension,
@@ -102,7 +102,7 @@ class SettingsRootPage extends ConsumerWidget {
             ),
           ],
         ),
-        SettingsBlock(
+        SetupCard(
           children: [
             SoonRow(
               icon: KIcons.dataStorage,
@@ -116,7 +116,7 @@ class SettingsRootPage extends ConsumerWidget {
             ),
           ],
         ),
-        SettingsBlock(
+        SetupCard(
           children: [
             _proRow(l10n, edition),
             SetupValueRow(

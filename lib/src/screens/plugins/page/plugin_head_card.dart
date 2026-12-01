@@ -13,7 +13,6 @@ import '../../../lyrics/ui/lyrics_settings_link.dart';
 import '../../../playback/state/seek_plugin_use_provider.dart';
 import '../../../plugins/state/plugin_page_provider.dart';
 import '../../settings/settings_routes.dart';
-import '../../settings/ui/settings_scaffold.dart';
 import '../common/plugin_icon.dart';
 
 /// The head card: icon, name, "author (tự khai báo) · bản N", and under a
@@ -23,12 +22,9 @@ import '../common/plugin_icon.dart';
 /// and sets it; the AI chat row says where the service is chosen and opens
 /// Settings › AI chat.
 class PluginHeadCard extends ConsumerWidget {
-  const PluginHeadCard({super.key, required this.data, required this.nameKey});
+  const PluginHeadCard({super.key, required this.data});
 
   final PluginPageData data;
-
-  /// On the name: the page watches it to tell when it has scrolled out.
-  final GlobalKey nameKey;
 
   static const double _icon = KIconSize.hero;
 
@@ -54,7 +50,7 @@ class PluginHeadCard extends ConsumerWidget {
       PluginKind.seekbar => _SeekbarUseRow(installId: row.installId),
       PluginKind.streaming || null => null,
     };
-    return SettingsBlock(
+    return SetupCard(
       children: [
         Padding(
           padding: const EdgeInsets.all(KSpace.x4),
@@ -74,18 +70,7 @@ class PluginHeadCard extends ConsumerWidget {
                     Row(
                       spacing: KSpace.x2,
                       children: [
-                        Flexible(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              row.name,
-                              key: nameKey,
-                              style: text.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
+                        Flexible(child: KDetailCardName(row.name)),
                         if (kind == PluginKind.aiTranslate)
                           KChip.tag(label: Text(l10n.pluginsPageBadgeAi)),
                       ],

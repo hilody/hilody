@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/router_top_location.dart';
 import '../../../platform/state/settings_save_status_provider.dart';
-import '../../first_run/ui/folder_sheet_states.dart';
 
 /// Frame of every Settings page: [KPage] column, header, the save-failure
 /// banner, then [children] separated by block spacing. A page with a
@@ -244,10 +243,10 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
           actions: widget.actions,
         ),
         if (failing) ...[
-          FolderSheetBanner(
+          KInlineNotice(
             icon: KIcons.permissionMissing,
-            isError: true,
-            child: Text(l10n.settingsSaveFailed),
+            tone: KInlineNoticeTone.errorFilled,
+            message: l10n.settingsSaveFailed,
           ),
           const KGap(SettingsScaffold.blockGap),
         ],
@@ -310,10 +309,10 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
                 buildAll: widget.buildAll,
                 children: [
                   if (failing) ...[
-                    FolderSheetBanner(
+                    KInlineNotice(
                       icon: KIcons.permissionMissing,
-                      isError: true,
-                      child: Text(l10n.settingsSaveFailed),
+                      tone: KInlineNoticeTone.errorFilled,
+                      message: l10n.settingsSaveFailed,
                     ),
                     const KGap(SettingsScaffold.blockGap),
                   ],
@@ -327,26 +326,6 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// One card of rows without a title, as the root page groups them.
-class SettingsBlock extends StatelessWidget {
-  const SettingsBlock({super.key, required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerLow,
-      shape: KShape.of(KRadius.lg),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
       ),
     );
   }

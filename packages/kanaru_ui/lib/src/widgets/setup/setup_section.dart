@@ -77,18 +77,7 @@ class SetupSection extends StatelessWidget {
         ],
         const KGap(KSpace.x2),
         if (card)
-          _pulsing(
-            context,
-            Material(
-              color: scheme.surfaceContainerLow,
-              shape: KShape.of(KRadius.lg),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: children,
-              ),
-            ),
-          )
+          _pulsing(context, SetupCard(children: children))
         else
           ...children,
       ],
@@ -154,6 +143,27 @@ class SetupSection extends StatelessWidget {
         titleRow,
         Align(alignment: AlignmentDirectional.centerEnd, child: action),
       ],
+    );
+  }
+}
+
+/// The tonal rounded card of a setup page holding [children] (rows): the card
+/// of a [SetupSection], also used alone for a group of rows without a title.
+class SetupCard extends StatelessWidget {
+  const SetupCard({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      shape: KShape.of(KRadius.lg),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
     );
   }
 }

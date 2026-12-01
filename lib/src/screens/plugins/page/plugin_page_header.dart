@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,20 +5,24 @@ import '../../../../l10n/gen/app_localizations.dart';
 import 'swap_title.dart';
 
 /// `[←] · title · actions` of the plugin page. The title is "Chi tiết plugin"
-/// and changes to [name] while [collapsed] is true (the head card has
-/// scrolled out). A page in a state (loading, error, gone) passes a null
-/// [name] and keeps the first title.
+/// and changes to [name] while the head card's name has scrolled out (read
+/// from the enclosing [KDetailTitleHost]) or while [pinnedName] is set. A
+/// page in a state (loading, error, gone) passes a null [name] and keeps the
+/// first title.
 class PluginPageHeader extends StatelessWidget {
   const PluginPageHeader({
     super.key,
-    required this.collapsed,
     required this.name,
+    this.pinnedName,
     required this.onBack,
     this.actions = const [],
   });
 
-  final ValueListenable<bool> collapsed;
   final String? name;
+
+  /// Shown as the title, collapsed, whatever the host says: the page is blank
+  /// for a removal, so the head card is gone and the host cannot tell.
+  final String? pinnedName;
   final VoidCallback? onBack;
   final List<Widget> actions;
 
@@ -39,13 +42,11 @@ class PluginPageHeader extends StatelessWidget {
               onPressed: onBack,
             ),
           Expanded(
-            child: ValueListenableBuilder<bool>(
-              valueListenable: collapsed,
-              builder: (_, value, _) => SwapTitle(
-                first: l10n.pluginsPageTitle,
-                second: name,
-                showSecond: value,
-              ),
+            child: SwapTitle(
+              first: l10n.pluginsPageTitle,
+              second: pinnedName ?? name,
+              showSecond:
+                  pinnedName != null || KDetailTitleHost.collapsedOf(context),
             ),
           ),
           ...actions,

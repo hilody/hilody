@@ -144,6 +144,28 @@ void main() {
         },
       );
 
+      testWidgets('scrolled to the very end the header still shows the name', (
+        tester,
+      ) async {
+        await pumpPlugins(
+          tester,
+          StoreFixture(),
+          location: pagePath,
+          size: size,
+          overrides: pageOverrides(AsyncData(pageData())),
+        );
+        // Far past the head card: a lazy list would have dropped it, and the
+        // header would lose the name.
+        await tester.drag(find.byType(ListView), const Offset(0, -20000));
+        await tester.pumpAndSettle();
+        expect(_inHeader('Demo'), findsOneWidget);
+        expect(_inHeader('Plugin details'), findsNothing);
+        await tester.drag(find.byType(ListView), const Offset(0, 20000));
+        await tester.pumpAndSettle();
+        expect(_inHeader('Plugin details'), findsOneWidget);
+        expect(_inHeader('Demo'), findsNothing);
+      });
+
       testWidgets('Open settings scrolls the card away and the title follows', (
         tester,
       ) async {

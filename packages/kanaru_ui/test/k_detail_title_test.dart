@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -258,5 +259,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(_inHeader, findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the card name shows a long name in full, no ellipsis', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(360, 800));
+    final name = List.filled(8, 'Extraordinarily').join(' ');
+    await tester.pumpWidget(
+      host(KDetailTitleHost(child: KDetailCardName(name)), textScale: 2),
+    );
+    final text = tester.widget<Text>(find.text(name));
+    expect(text.maxLines, isNull);
+    expect(text.overflow, isNull);
+    final render = tester.renderObject<RenderParagraph>(find.text(name));
+    expect(render.didExceedMaxLines, isFalse);
+    expect(render.size.height, greaterThan(60));
+  });
+
+  testWidgets('the card name collapses the host like every detail title', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        KDetailTitleHost(
+          child: Column(
+            children: [
+              Builder(
+                builder: (context) => Text(
+                  KDetailTitleHost.collapsedOf(context) ? 'collapsed' : 'open',
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  children: [
+                    const SizedBox(height: 100),
+                    const KDetailCardName(_name),
+                    for (var i = 0; i < 40; i++)
+                      SizedBox(height: 48, child: Text('row \$i')),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('open'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(find.text('collapsed'), findsOneWidget);
   });
 }
