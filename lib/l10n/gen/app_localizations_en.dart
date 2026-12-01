@@ -3054,9 +3054,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearancePureBlack => 'Pure black';
 
   @override
-  String get settingsAppearancePureBlackNeedsDark => 'Dark theme only';
-
-  @override
   String get settingsAppearanceMotion => 'Animations';
 
   @override
@@ -3390,7 +3387,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Used by History, Most played and Continue listening.';
 
   @override
-  String get settingsPlaybackHistoryOff => 'Off · what was recorded stays';
+  String get settingsPlaybackHistoryOff =>
+      'Listening history you already have is kept';
 
   @override
   String get settingsPlaybackListenRule => 'Count a listen after';
@@ -3398,10 +3396,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsPlaybackListenCaption =>
       'A track counts as a listen when it reaches whichever comes first. Default: 4 minutes or 50 %.';
-
-  @override
-  String get settingsPlaybackListenNeedsHistory =>
-      'Turn on Record listening history to use this';
 
   @override
   String get settingsPlaybackListenNoTime => 'Not used';
@@ -3488,10 +3482,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppearanceTextSizeDefault => 'Default';
-
-  @override
-  String get settingsPlaybackNeedsReplayGain =>
-      'Turn on ReplayGain to use this';
 
   @override
   String settingsSectionHintTooltip(String section) {

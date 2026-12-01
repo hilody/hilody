@@ -92,6 +92,7 @@ export 'src/widgets/picker_footer.dart';
 export 'src/widgets/pro_badge.dart';
 export 'src/widgets/selection_picker.dart';
 export 'src/widgets/selection_row.dart';
+export 'src/widgets/setup/k_dependent_rows.dart';
 export 'src/widgets/setup/k_reveal.dart';
 export 'src/widgets/setup/k_switch.dart';
 export 'src/widgets/setup/setup_widgets.dart';

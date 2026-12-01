@@ -4468,12 +4468,6 @@ abstract class AppLocalizations {
   /// **'Pure black'**
   String get settingsAppearancePureBlack;
 
-  /// No description provided for @settingsAppearancePureBlackNeedsDark.
-  ///
-  /// In en, this message translates to:
-  /// **'Dark theme only'**
-  String get settingsAppearancePureBlackNeedsDark;
-
   /// No description provided for @settingsAppearanceMotion.
   ///
   /// In en, this message translates to:
@@ -5095,7 +5089,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsPlaybackHistoryOff.
   ///
   /// In en, this message translates to:
-  /// **'Off · what was recorded stays'**
+  /// **'Listening history you already have is kept'**
   String get settingsPlaybackHistoryOff;
 
   /// No description provided for @settingsPlaybackListenRule.
@@ -5109,12 +5103,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A track counts as a listen when it reaches whichever comes first. Default: 4 minutes or 50 %.'**
   String get settingsPlaybackListenCaption;
-
-  /// No description provided for @settingsPlaybackListenNeedsHistory.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on Record listening history to use this'**
-  String get settingsPlaybackListenNeedsHistory;
 
   /// No description provided for @settingsPlaybackListenNoTime.
   ///
@@ -5223,12 +5211,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Default'**
   String get settingsAppearanceTextSizeDefault;
-
-  /// No description provided for @settingsPlaybackNeedsReplayGain.
-  ///
-  /// In en, this message translates to:
-  /// **'Turn on ReplayGain to use this'**
-  String get settingsPlaybackNeedsReplayGain;
 
   /// No description provided for @settingsSectionHintTooltip.
   ///

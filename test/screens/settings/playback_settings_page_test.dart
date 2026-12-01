@@ -44,8 +44,6 @@ void main() {
       'Previous button',
       'Crossfade',
       'ReplayGain',
-      'Preamp',
-      'Prevent clipping',
       'Record listening history',
       'Count a listen after',
     ]) {
@@ -57,16 +55,18 @@ void main() {
     expect(find.text('Coming soon'), findsNWidgets(4));
   });
 
-  testWidgets('dependent sound rows say what they need', (tester) async {
+  testWidgets('dependent sound rows are hidden while ReplayGain is off', (
+    tester,
+  ) async {
     await pumpSettings(
       tester,
       location: SettingsPaths.playback,
       size: const Size(400, 1600),
     );
-    expect(
-      find.textContaining('Turn on ReplayGain to use this'),
-      findsNWidgets(2),
-    );
+    expect(find.text('ReplayGain'), findsOneWidget);
+    expect(find.text('Preamp'), findsNothing);
+    expect(find.text('Prevent clipping'), findsNothing);
+    expect(find.textContaining('Turn on ReplayGain'), findsNothing);
   });
 
   testWidgets('desktop adds the output device row, coming soon', (
@@ -93,13 +93,10 @@ void main() {
       ),
     );
 
-    testWidgets('off by default: dependent rows are locked with the reason', (
-      tester,
-    ) async {
+    testWidgets('off by default: dependent rows are hidden', (tester) async {
       await open(tester);
-      expect(valueRow(tester, 'Preamp').enabled, isFalse);
-      expect(clippingRow(tester).onChanged, isNull);
-      expect(find.textContaining('0 dB'), findsOneWidget);
+      expect(find.text('Preamp'), findsNothing);
+      expect(find.text('Prevent clipping'), findsNothing);
     });
 
     testWidgets('the mode picker writes the key and unlocks the rows', (
@@ -114,7 +111,12 @@ void main() {
       expect(h.store.read('playback.replay_gain_mode'), 'album');
       expect(valueRow(tester, 'Preamp').enabled, isTrue);
       expect(clippingRow(tester).onChanged, isNotNull);
-      expect(find.text('Turn on ReplayGain to use this'), findsNothing);
+
+      // Off again: the rows leave, the chosen preamp is kept.
+      await h.store.write('playback.replay_gain_mode', 'off');
+      await tester.pumpAndSettle();
+      expect(find.text('Preamp'), findsNothing);
+      expect(find.text('Prevent clipping'), findsNothing);
     });
 
     testWidgets('the preamp picker writes the number', (tester) async {
@@ -234,24 +236,22 @@ void main() {
       expect(stored['afterMs'], 0);
     });
 
-    testWidgets('dimmed with a reason while history is off; no sheet', (
+    testWidgets('hidden while history is off, back when it is on', (
       tester,
     ) async {
       final h = await open(tester);
-      expect(_row(tester).enabled, isTrue);
+      expect(_listenRow(), findsOneWidget);
       await tester.tap(find.text('Record listening history'));
       await tester.pumpAndSettle();
       expect(h.store.read('playback.history_enabled'), false);
-      expect(_row(tester).enabled, isFalse);
+      expect(find.text('Count a listen after'), findsNothing);
+      expect(find.textContaining('Turn on Record'), findsNothing);
       expect(
-        find.text('Turn on Record listening history to use this'),
+        find.textContaining('Listening history you already have is kept'),
         findsOneWidget,
       );
-      expect(find.textContaining('what was recorded stays'), findsOneWidget);
-      await tester.tap(find.text('Count a listen after'));
-      await tester.pumpAndSettle();
       expect(find.byType(Slider), findsNothing);
-      // On again: the row is live and the reason is gone.
+      // On again: the row is back.
       await tester.tap(find.text('Record listening history'));
       await tester.pumpAndSettle();
       expect(h.store.read('playback.history_enabled'), true);
