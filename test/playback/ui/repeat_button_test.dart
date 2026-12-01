@@ -354,6 +354,13 @@ void main() {
         );
         await _open(host, tester);
         final menu = surface(tester);
+        final button = tester.getRect(find.byType(RepeatButton));
+        final vertical = menu.top == button.bottom || menu.bottom == button.top;
+        expect(
+          vertical,
+          isTrue,
+          reason: 'flush with the button: $menu $button',
+        );
         expect(menu.left, greaterThanOrEqualTo(KSpace.x4));
         expect(size.width - menu.right, greaterThanOrEqualTo(KSpace.x4));
       });
@@ -378,9 +385,25 @@ void main() {
     }
   }
 
-  testWidgets('the chosen row is selected for semantics, none has a mark', (
+  testWidgets('right to left: the menu lines up on the button right edge', (
     tester,
   ) async {
+    final host = await pumpWithPlayer(
+      tester,
+      const Directionality(
+        textDirection: TextDirection.rtl,
+        child: Center(child: RepeatButton()),
+      ),
+      size: const Size(1280, 700),
+    );
+    await _open(host, tester);
+    final menu = surface(tester);
+    expect(menu.right, tester.getRect(find.byType(RepeatButton)).right);
+    expect(menu.left, greaterThanOrEqualTo(KSpace.x4));
+    expect(1280 - menu.right, greaterThanOrEqualTo(KSpace.x4));
+  });
+
+  testWidgets('only the chosen row is selected for semantics', (tester) async {
     final host = await _pump(tester);
     await host.run(tester, () => host.h.c.setRepeat(RepeatMode.one));
     await _open(host, tester);

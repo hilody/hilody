@@ -13,10 +13,14 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/repeat_button.dart';
+import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show KRepeatIcon, SelectionRow;
 import 'package:material_ui/material_ui.dart' show Material;
 
+import 'support/fixtures.dart';
 import 'support/harness.dart';
 
 /// Self-check of the repeat menu next to the sort dropdown: same dense size,
@@ -32,7 +36,7 @@ import 'support/harness.dart';
 /// SHOT_DIR=<dir> .claude/scripts/it-run.sh <artifact dir>
 /// ```
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('repeat menu and sort dropdown share the dense size', (
     tester,
@@ -51,6 +55,11 @@ void main() {
     final shotRoot = Platform.environment['SHOT_DIR'];
     Future<void> shot(String name) async {
       try {
+        if (Platform.isAndroid) {
+          // Same path as the other phone self-checks: the binding's reporter.
+          await binding.takeScreenshot(name);
+          return;
+        }
         final view = tester.binding.renderViews.first;
         final layer = view.debugLayer! as OffsetLayer;
         final data = await tester.runAsync(() async {
@@ -66,7 +75,7 @@ void main() {
             .writeAsBytesSync(data!.buffer.asUint8List());
       } on Object catch (e) {
         // A screenshot is for the eye only: never fail the test for it.
-        debugPrint('screenshot $name failed: $e');
+        debugPrint('REPEAT-CHECK screenshot $name FAILED: $e');
       }
     }
 
@@ -132,27 +141,42 @@ void main() {
       }
     }
 
+    // A fixture track only: the phone's own library is never played.
     final ids = await app.trackIdsByTitle();
+    final id = TrackId(ids[fixtureTracks.first.title]!);
     await player.playTracks([
-      TrackId(ids.values.first),
+      id,
     ], context: const PlayContext(PlayContextKind.songs));
     await app.pumpUntil(
-      () => container.read(nowPlayingProvider).value != null,
-      what: 'a track to be playing',
+      () => container.read(nowPlayingProvider).value?.trackId == id,
+      what: 'the fixture track to be playing',
     );
     await player.pause();
 
-    container.read(nowPlayingPanelProvider.notifier).open();
+    // Open Now Playing the way each shell does, then use only the repeat
+    // button inside that page (the player bar has one too).
+    final Finder page;
+    if (Platform.isAndroid) {
+      await tester.tap(find.byType(MiniPlayer));
+      page = find.byType(MobileNowPlaying);
+    } else {
+      container.read(nowPlayingPanelProvider.notifier).open();
+      page = find.byType(DesktopNowPlaying);
+    }
+    final repeat = find.descendant(
+      of: page,
+      matching: find.byType(RepeatButton),
+    );
     await app.pumpUntil(
       () =>
-          container.read(nowPlayingPanelProvider).covered &&
-          find.byType(RepeatButton).hitTestable().evaluate().isNotEmpty,
-      what: 'Now Playing with the repeat button',
+          page.evaluate().isNotEmpty &&
+          repeat.hitTestable().evaluate().isNotEmpty,
+      what: 'Now Playing with its repeat button',
     );
     await settle();
 
     Future<void> openRepeat(String state) async {
-      await tester.tap(find.byType(RepeatButton).hitTestable().first);
+      await tester.tap(repeat.hitTestable().first);
       await settle();
       expect(
         find.byType(SelectionRow),
@@ -184,10 +208,16 @@ void main() {
     await player.setRepeat(RepeatMode.off);
 
     // Sort dropdown of the Songs tab, for the size comparison.
-    container.read(nowPlayingPanelProvider.notifier).close();
+    if (Platform.isAndroid) {
+      // The phone's Now Playing is a pushed page: close it like Back does.
+      await tester.binding.handlePopRoute();
+    } else {
+      container.read(nowPlayingPanelProvider.notifier).close();
+    }
     await app.pumpUntil(
-      () => !container.read(nowPlayingPanelProvider).covered,
-      what: 'Now Playing to stop covering the shell',
+      () =>
+          page.evaluate().isEmpty || !page.hitTestable().evaluate().isNotEmpty,
+      what: 'Now Playing to close',
     );
     await settle();
     final sort = find.byTooltip('Sort').hitTestable();
