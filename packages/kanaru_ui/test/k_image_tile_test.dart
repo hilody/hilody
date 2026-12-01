@@ -7,14 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import 'support/host.dart';
 
 /// Signature + IHDR only: enough to be handed to the tile, never decoded here.
-Uint8List _pngHeader(int side) {
+Uint8List _pngHeader(int width, [int? height]) {
   final bytes = Uint8List(33);
   bytes.setAll(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   final data = ByteData.sublistView(bytes);
   data.setUint32(8, 13);
   bytes.setAll(12, [0x49, 0x48, 0x44, 0x52]);
-  data.setUint32(16, side);
-  data.setUint32(20, side);
+  data.setUint32(16, width);
+  data.setUint32(20, height ?? width);
   return bytes;
 }
 
@@ -69,16 +69,46 @@ void main() {
     expect(exclude.excluding, isTrue);
   });
 
-  testWidgets('a 256 px picture is decoded at the tile pixel size', (
-    tester,
+  Future<ResizeImage?> resized(
+    WidgetTester tester,
+    int width,
+    int height,
   ) async {
     tester.view.devicePixelRatio = 2.5;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(_tile(40, bytes: _pngHeader(256)));
+    await tester.pumpWidget(_tile(40, bytes: _pngHeader(width, height)));
     final image = tester.widget<Image>(find.byType(Image)).image;
-    expect(image, isA<ResizeImage>());
-    final resize = image as ResizeImage;
-    expect(resize.width, 100);
-    expect(resize.height, 100);
+    return image is ResizeImage ? image : null;
+  }
+
+  testWidgets('a wide picture caps its height, width follows the ratio', (
+    tester,
+  ) async {
+    final resize = await resized(tester, 256, 128);
+    expect(resize, isNotNull);
+    expect(resize!.height, 100);
+    expect(resize.width, isNull);
+  });
+
+  testWidgets('a tall picture caps its width, height follows the ratio', (
+    tester,
+  ) async {
+    final resize = await resized(tester, 128, 256);
+    expect(resize, isNotNull);
+    expect(resize!.width, 100);
+    expect(resize.height, isNull);
+  });
+
+  testWidgets('a square picture is capped at the tile pixel size', (
+    tester,
+  ) async {
+    final resize = await resized(tester, 256, 256);
+    expect(resize, isNotNull);
+    expect(resize!.width, 100);
+    expect(resize.height, isNull);
+  });
+
+  testWidgets('a picture smaller than the tile is not resized', (tester) async {
+    expect(await resized(tester, 64, 80), isNull);
   });
 }

@@ -54,6 +54,20 @@ class KImageTile extends StatelessWidget {
     return _glyphSteps.firstWhere((s) => s <= room, orElse: () => KIconSize.xs);
   }
 
+  /// Decode cap that keeps the aspect ratio: only the shorter side is set to
+  /// [px], so `BoxFit.cover` crops the centre as it would a full-size decode.
+  /// Never upscales. When the PNG header cannot be read, falls back to
+  /// capping the width alone (the engine keeps the ratio).
+  static (int?, int?) _decodeCap(Uint8List png, int px) {
+    if (png.length < 24) return (px, null);
+    final header = ByteData.sublistView(png);
+    final width = header.getUint32(16);
+    final height = header.getUint32(20);
+    if (width == 0 || height == 0) return (px, null);
+    if ((width < height ? width : height) <= px) return (null, null);
+    return width <= height ? (px, null) : (null, px);
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -71,8 +85,13 @@ class KImageTile extends StatelessWidget {
       face = glyphBox;
     } else {
       final px = (size * MediaQuery.devicePixelRatioOf(context)).ceil();
+      final (cacheWidth, cacheHeight) = _decodeCap(picture, px);
       face = Image(
-        image: ResizeImage.resizeIfNeeded(px, px, MemoryImage(picture)),
+        image: ResizeImage.resizeIfNeeded(
+          cacheWidth,
+          cacheHeight,
+          MemoryImage(picture),
+        ),
         fit: BoxFit.cover,
         gaplessPlayback: true,
         // A damaged picture falls back to the glyph.

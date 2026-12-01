@@ -46,9 +46,9 @@ export 'src/widgets/k_focus_ring.dart';
 export 'src/widgets/k_gap.dart';
 export 'src/widgets/k_help_icon.dart';
 export 'src/widgets/k_icon_button.dart';
-export 'src/widgets/k_image_tile.dart';
 export 'src/widgets/k_icon_button_colors.dart'
     show KIconButtonColors, KIconEmphasis;
+export 'src/widgets/k_image_tile.dart';
 export 'src/widgets/k_inline_notice.dart';
 export 'src/widgets/k_locate_button.dart';
 export 'src/widgets/k_list_action_button.dart';

@@ -238,10 +238,19 @@ void main() {
   });
 
   group('installedIcon', () {
-    Future<Uint8List?> installedWith(Uint8List icon) async {
+    /// Installs a package with a valid icon, then replaces the icon file on
+    /// disk with [onDisk] (when given) before asking for it.
+    Future<Uint8List?> installedWith(
+      Uint8List icon, {
+      Uint8List? onDisk,
+    }) async {
       final id = testInstallId();
       final folder = await PluginFiles(dir)
           .write(id, packageOf(null, {'icon.png': icon}));
+      if (onDisk != null) {
+        File('${dir.path}/plugins/$id/$folder/icon.png')
+            .writeAsBytesSync(onDisk);
+      }
       final row = PluginRow(
         installId: id,
         kind: 'lyrics',
@@ -264,13 +273,16 @@ void main() {
       expect(await installedWith(pngHeader(64, 64)), isNotNull);
     });
 
-    test('drops a file that is not a PNG', () async {
+    test('drops an installed file that is not a PNG', () async {
       final notPng = Uint8List.fromList(List.filled(64, 7));
-      expect(await installedWith(notPng), isNull);
+      expect(await installedWith(pngHeader(64, 64), onDisk: notPng), isNull);
     });
 
-    test('drops a PNG over 256 px', () async {
-      expect(await installedWith(pngHeader(512, 512)), isNull);
+    test('drops an installed PNG over 256 px', () async {
+      expect(
+        await installedWith(pngHeader(64, 64), onDisk: pngHeader(512, 512)),
+        isNull,
+      );
     });
   });
 }
