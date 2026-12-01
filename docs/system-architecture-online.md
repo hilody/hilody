@@ -137,6 +137,15 @@ Rows are written only when the user refers to them: `OnlineTrackWriter.upsertCar
 - **Logging.** `Logger('online.proxy')`: install id, status, byte counts, code and error type only. Never a token, host, URL, header value or plugin text.
 - **Left for later.** Expiry margin, one fresh resolve on 403, the dead mark, fine failure codes and the plugin log, the cut record (`onCut` is a no-op hook), `prepare` prefetch and a parked first chunk, serving upstreams that ignore `Range`, HLS.
 
+### Flattened HLS body (`data/proxy/hls/`, pure bytes, no caller yet)
+
+An audio-only fMP4 HLS stream is served as one progressive body: `ftyp moov sidx slot_0 ... slot_n-1`. Each slot holds one stripped segment (`moof mdat`, no `styp` / `sidx`) padded with a `free` box, so every offset is known from the playlist alone.
+
+- **Init** (`checkInit`): `ftyp` first, one `moov`, other top-level boxes only `free` / `skip` / `udta` / `meta` (dropped); one `trak`, `mvex`, `soun`, one `mp4a` entry, `esds` OTI `0x40`, AOT in 1 to 5 and 29, channel configuration 1 to 7, rates 8 000 to 96 000, self-contained `dref`. Facts: `sampleRate = max(mp4a, mdhd, ASC, SBR)`, `channels = max(mp4a, ASC)`.
+- **Segment** (`checkSegment`): top level only `styp sidx prft moof mdat`, sizes exact, each `moof` followed by `mdat`, at most 64 `moof`, no `tfhd` base-data-offset, data offset in every `trun` when a `moof` has several `traf`, playlist markers refused outside `mdat`, first `tfdt` within `max(1 s, 1 %, EXTINF / 2)` of the sum of EXTINF before it (the drift is returned for the caller to log).
+- **Layout** (`FlatLayout`): `slot_i = (ceil(d_i x sr / 1024) + 2) x (768 x ch + 16) + 4096` (10.0078 s stereo 44.1 kHz = 676 112 B); global `sidx` v0 (reference_ID = track id, timescale = mdhd, one reference per slot, duration = round(EXTINF x timescale), SAP `0x90000000`); Int64 slot starts, `slotAt(offset)` by binary search, `freeHeader(i, segLen)` (slot - segLen at least 8). At most 65 535 segments, slots under 2^31. Nothing is proportional to the virtual size except the prefix sums.
+- A failed check throws `FlatRefusal(kind)` (`invalid`, `unsupportedCodec`, `tooLarge`, `playlistMarker`, `timeline`): log only, no bytes.
+
 ## Search UI
 
 Search-only slice (plan U0a, 2026-11-28). The Trực tuyến tab is live (see Root page): the search pages open from the root's 🔍 button and recent searches.

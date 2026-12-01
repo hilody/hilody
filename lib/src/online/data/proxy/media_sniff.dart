@@ -53,7 +53,7 @@ SniffResult sniffMedia(
   final complete = head.length >= total;
   var want = total < limits.markerScan ? total : limits.markerScan;
   if (head.length < want) return SniffNeedMore(want);
-  if (_hasPlaylistMarker(head)) return _refused;
+  if (hasPlaylistMarker(head)) return _refused;
 
   var offset = 0;
   if (_startsWith(head, 0x49, 0x44, 0x33)) {
@@ -126,7 +126,9 @@ bool _isFtyp(Uint8List b, int total) {
   return size >= 8 && size <= total;
 }
 
-bool _hasPlaylistMarker(Uint8List head) =>
+/// Whether [head] holds a playlist marker (`#EXTM3U`, `#EXT-X-`, `ffconcat`,
+/// `[playlist]`). Also used by the HLS segment check.
+bool hasPlaylistMarker(Uint8List head) =>
     _contains(head, _extm3u) ||
     _contains(head, _extX) ||
     _contains(head, _ffconcat) ||
