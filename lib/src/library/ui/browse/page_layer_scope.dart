@@ -5,14 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../state/browse/selection_providers.dart';
-import '../../selection/selection_back.dart' show rootModalOpen;
-import '../../selection/selection_shortcuts.dart' show textFieldHasFocus;
+import '../../state/browse/selection_providers.dart';
+import '../selection/selection_back.dart' show rootModalOpen;
+import '../selection/selection_shortcuts.dart' show textFieldHasFocus;
 
-/// Back and Esc of a playlist page or of the playlists list page: while a
-/// layer of the page is open ([active]: edit mode, the filter), one Back or
-/// one Esc closes the outermost one ([closeTop], true when it closed one) and
-/// the page stays.
+/// Back and Esc of a list, detail or playlist page: while a layer of the page
+/// is open ([active]: edit mode, the filter), one Back or one Esc closes the
+/// outermost one ([closeTop], true when it closed one) and the page stays.
 ///
 /// - Back: a `PopScope` whose `canPop` is false while a layer is open. Dialogs,
 ///   sheets and menus sit on the root navigator and take Back themselves; the
@@ -28,14 +27,15 @@ import '../../selection/selection_shortcuts.dart' show textFieldHasFocus;
 /// (the focus tree is asked even when they answered). An Esc that just closed
 /// one of them is theirs: this node swallows it instead of closing a layer
 /// too (or letting the shell go back).
-class PlaylistBackScope extends ConsumerStatefulWidget {
-  const PlaylistBackScope({
+class PageLayerScope extends ConsumerStatefulWidget {
+  const PageLayerScope({
     super.key,
     required this.active,
     required this.closeTop,
     required this.focusNode,
     required this.child,
     this.outerMenu,
+    this.backListener = false,
   });
 
   /// Whether a layer is open.
@@ -53,11 +53,19 @@ class PlaylistBackScope extends ConsumerStatefulWidget {
   /// Whether a menu that closes itself on Esc (the FAB menu) is open.
   final ValueListenable<bool>? outerMenu;
 
+  /// Also answers Back through a `BackButtonListener`, for a page the mobile
+  /// shell would otherwise send Home before the `PopScope` is asked (the
+  /// playlists tab root). Off by default: Flutter asks listeners newest first,
+  /// so a page listener registered after the selection panel's would answer
+  /// before it; this one yields while the panel is expanded, a root modal is
+  /// open, or the page is covered or hidden behind another tab.
+  final bool backListener;
+
   @override
-  ConsumerState<PlaylistBackScope> createState() => _PlaylistBackScopeState();
+  ConsumerState<PageLayerScope> createState() => _PageLayerScopeState();
 }
 
-class _PlaylistBackScopeState extends ConsumerState<PlaylistBackScope> {
+class _PageLayerScopeState extends ConsumerState<PageLayerScope> {
   FocusNode get _node => widget.focusNode;
 
   /// An outer layer closed during the key dispatch under way.
@@ -72,7 +80,7 @@ class _PlaylistBackScopeState extends ConsumerState<PlaylistBackScope> {
   }
 
   @override
-  void didUpdateWidget(PlaylistBackScope oldWidget) {
+  void didUpdateWidget(PageLayerScope oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.active && !oldWidget.active) _retakeLater();
     if (widget.focusNode != oldWidget.focusNode) {
@@ -153,17 +161,31 @@ class _PlaylistBackScopeState extends ConsumerState<PlaylistBackScope> {
     return widget.closeTop() ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
+  Future<bool> _onBack() async {
+    if (!widget.active ||
+        ref.read(librarySelectionProvider).expanded ||
+        rootModalOpen(context) ||
+        !(ModalRoute.isCurrentOf(context) ?? true) ||
+        !TickerMode.valuesOf(context).enabled) {
+      return false;
+    }
+    return widget.closeTop();
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(librarySelectionProvider.select((s) => s.expanded), (was, now) {
       if (was == true && !now) _noteOuterClosed();
     });
-    return PopScope(
+    final scope = PopScope(
       canPop: !widget.active,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) widget.closeTop();
       },
       child: Focus(focusNode: _node, onKeyEvent: _onKey, child: widget.child),
     );
+    return widget.backListener
+        ? BackButtonListener(onBackButtonPressed: _onBack, child: scope)
+        : scope;
   }
 }

@@ -9,11 +9,12 @@ import '../../../media/domain/play_context.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../state/browse/list_prefs_providers.dart';
-import '../browse/filter_debouncer.dart';
 import '../browse/library_labels.dart';
 import '../browse/library_list_scaffold.dart';
+import '../browse/list_filter.dart';
 import '../browse/list_sort_dialog.dart';
 import '../browse/list_sort_popover.dart';
+import '../browse/page_layer_scope.dart';
 import 'detail_songs_count.dart';
 import '../selection/selection_inset.dart';
 import '../songs/song_list.dart';
@@ -21,7 +22,7 @@ import '../songs/song_list.dart';
 /// The songs part of a detail page: a sticky list bar (`N songs · length`,
 /// sort chip, filter toggle), the filter field and the rows, as slivers for
 /// the page's own scroll view. Owns the filter of the page, which is never
-/// stored; on the mobile shell Back closes the field first.
+/// stored; Back and Esc close the field first (`PageLayerScope`).
 ///
 /// The sort is remembered per [list] (`albumTracks` or `detailSongs`).
 /// [durationMs] is the length of the whole scope, shown while no filter is
@@ -61,35 +62,38 @@ class DetailSongsHost extends ConsumerStatefulWidget {
 }
 
 class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
-  final TextEditingController _controller = TextEditingController();
-  bool _filterOpen = false;
-  String _filter = '';
-  final FilterDebouncer _debounce = FilterDebouncer();
+  final ListFilter _filter = ListFilter();
+  final FocusNode _focus = FocusNode(
+    debugLabel: 'DetailSongsHost',
+    skipTraversal: true,
+  );
   final ListSortGuard _sortGuard = ListSortGuard();
+
+  @override
+  void initState() {
+    super.initState();
+    _filter.addListener(_onFilterChanged);
+  }
 
   @override
   void dispose() {
     _sortGuard.close();
-    _debounce.cancel();
-    _controller.dispose();
+    _filter
+      ..removeListener(_onFilterChanged)
+      ..dispose();
+    _focus.dispose();
     super.dispose();
   }
 
-  void _toggleFilter() {
-    if (_filterOpen) {
-      _closeFilter();
-    } else {
-      setState(() => _filterOpen = true);
-    }
+  void _onFilterChanged() {
+    if (mounted) setState(() {});
   }
 
-  void _closeFilter() {
-    _debounce.cancel();
-    setState(() {
-      _controller.clear();
-      _filter = '';
-      _filterOpen = false;
-    });
+  /// Back and Esc: closes the open field (true), else nothing to close.
+  bool _closeFilter() {
+    if (!_filter.open) return false;
+    _filter.close();
+    return true;
   }
 
   /// The container is taken now: the sort box is on the root navigator and
@@ -116,6 +120,8 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
     final gutter = libraryBarGutter(context);
     final page = (list: widget.list, item: widget.item);
     final sort = ref.watch(detailSortProvider(page));
+    // The songs went away: the filter has nothing to narrow and goes too.
+    _filter.closeWhenEmpty(empty: !widget.hasSongs, alive: () => mounted);
     final barHeight = MediaQuery.textScalerOf(context)
         .scale(KListSortFilterBar.height);
     final slivers = <Widget>[
@@ -128,7 +134,7 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
               leading: DetailSongsCount(
                 scope: widget.scope,
                 sort: sort,
-                filter: _filter,
+                filter: _filter.text,
                 durationMs: widget.durationMs,
               ),
               sortLabel: sortOrderLabel(l10n, sort),
@@ -142,43 +148,40 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
                     .set(page, ref.read(detailSortProvider(page)).reversed()),
               ),
               reverseTooltip: l10n.libraryOrderReverse,
-              filterOpen: _filterOpen,
-              onFilterToggle: _toggleFilter,
+              filterOpen: _filter.open,
+              onFilterToggle: _filter.toggle,
               sortTooltip: l10n.libraryOrderTooltip,
               filterTooltip: l10n.libraryFilter,
             ),
           ),
         ),
-        if (_filterOpen)
+        if (_filter.open)
           SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x2),
               child: KFilterField(
-                controller: _controller,
+                controller: _filter.controller,
                 hint: l10n.libraryFilterSongsHint,
                 closeTooltip: l10n.libraryFilterClose,
-                onChanged: (text) => _debounce(text, (text) {
-                  if (mounted) setState(() => _filter = text);
-                }),
-                onClose: _closeFilter,
+                onChanged: (text) => _filter.typed(text, () => mounted),
+                onClose: _filter.close,
               ),
             ),
           ),
         SongSlivers(
           scope: widget.scope,
           sort: sort,
-          filter: _filter,
+          filter: _filter.text,
           playContext: widget.playContext,
           showNumber: widget.showNumber,
         ),
       ],
       const SelectionInsetSliver(),
     ];
-    return PopScope(
-      canPop: !_filterOpen,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _filterOpen) _closeFilter();
-      },
+    return PageLayerScope(
+      active: _filter.open && widget.hasSongs,
+      closeTop: _closeFilter,
+      focusNode: _focus,
       child: widget.builder(context, slivers),
     );
   }

@@ -2,7 +2,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
-import 'playlist_filter_state.dart';
+import '../../browse/list_filter.dart';
 
 /// The open filter field of a playlist page, under the list bar. [alive] says
 /// whether the page still stands when the debounced text arrives.
@@ -14,7 +14,7 @@ class PlaylistFilterFieldSliver extends StatelessWidget {
     required this.alive,
   });
 
-  final PlaylistFilterState filter;
+  final ListFilter filter;
   final double gutter;
   final bool Function() alive;
 

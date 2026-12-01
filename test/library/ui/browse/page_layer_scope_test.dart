@@ -7,7 +7,7 @@ import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
 import 'package:kanaru/src/library/state/browse/selection_providers.dart';
 import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
 import 'package:kanaru/src/library/ui/library_locations.dart';
-import 'package:kanaru/src/library/ui/playlists/page/playlist_back_chain.dart';
+import 'package:kanaru/src/library/ui/browse/page_layer_scope.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -307,14 +307,14 @@ void main() {
     });
   });
 
-  group('PlaylistBackScope', () {
+  group('PageLayerScope', () {
     int closed = 0;
 
     Widget app({required Widget child, bool active = true, FocusNode? node}) =>
         ProviderScope(
           child: MaterialApp(
             home: Scaffold(
-              body: PlaylistBackScope(
+              body: PageLayerScope(
                 active: active,
                 focusNode: node ?? FocusNode(skipTraversal: true),
                 closeTop: () {
@@ -381,6 +381,280 @@ void main() {
       expect(await t.binding.handlePopRoute(), isTrue);
       await t.pump();
       expect(closed, 1);
+    });
+
+    testWidgets('a page covered by a pushed route ignores Esc and Back', (
+      t,
+    ) async {
+      final node = FocusNode(skipTraversal: true);
+      addTearDown(node.dispose);
+      await t.pumpWidget(app(child: const SizedBox(), node: node));
+      await t.pump();
+      Navigator.of(t.element(find.byType(SizedBox).first)).push(
+        MaterialPageRoute<void>(builder: (_) => const Text('pushed page')),
+      );
+      await t.pumpAndSettle();
+      node.requestFocus();
+      await t.pump();
+
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      expect(closed, 0);
+      // Back pops the pushed route; the covered page keeps its layer.
+      expect(await t.binding.handlePopRoute(), isTrue);
+      await t.pumpAndSettle();
+      expect(find.text('pushed page'), findsNothing);
+      expect(closed, 0);
+    });
+
+    group('with backListener', () {
+      // `BackButtonListener` needs a Router above it.
+      Widget listening({bool active = true}) => ProviderScope(
+        child: MaterialApp.router(
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => Scaffold(
+                  body: PageLayerScope(
+                    active: active,
+                    backListener: true,
+                    focusNode: FocusNode(skipTraversal: true),
+                    closeTop: () {
+                      closed++;
+                      return true;
+                    },
+                    child: const SizedBox(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      testWidgets('Back closes the layer', (t) async {
+        await t.pumpWidget(listening());
+        await t.pump();
+        expect(await t.binding.handlePopRoute(), isTrue);
+        await t.pump();
+        expect(closed, 1);
+      });
+
+      testWidgets('Back with no layer open is not taken', (t) async {
+        await t.pumpWidget(listening(active: false));
+        await t.pump();
+        expect(await t.binding.handlePopRoute(), isFalse);
+        expect(closed, 0);
+      });
+
+      testWidgets('stands aside for a dialog: Back closes only the dialog', (
+        t,
+      ) async {
+        await t.pumpWidget(listening());
+        await t.pump();
+        showDialog<void>(
+          context: t.element(find.byType(SizedBox).first),
+          builder: (_) => const AlertDialog(content: Text('modal')),
+        );
+        await t.pumpAndSettle();
+
+        expect(await t.binding.handlePopRoute(), isTrue);
+        await t.pumpAndSettle();
+        expect(find.text('modal'), findsNothing);
+        expect(closed, 0);
+      });
+
+      testWidgets('stands aside for a covering page', (t) async {
+        await t.pumpWidget(listening());
+        await t.pump();
+        Navigator.of(t.element(find.byType(SizedBox).first)).push(
+          MaterialPageRoute<void>(builder: (_) => const Text('pushed page')),
+        );
+        await t.pumpAndSettle();
+
+        expect(await t.binding.handlePopRoute(), isTrue);
+        await t.pumpAndSettle();
+        expect(find.text('pushed page'), findsNothing);
+        expect(closed, 0);
+      });
+
+      group('guards', () {
+        // An older listener (the stand-in for the selection panel or the
+        // shell) sits above the scope: it answers Back whenever the scope
+        // declines, so a guard that is gone shows as a layer closed.
+        late ProviderContainer container;
+        late FocusNode node;
+        late int outer;
+        final navKey = GlobalKey<NavigatorState>();
+
+        setUp(() {
+          container = ProviderContainer();
+          node = FocusNode(skipTraversal: true);
+          outer = 0;
+        });
+        tearDown(() {
+          container.dispose();
+          node.dispose();
+        });
+
+        Widget page({
+          required Widget Function(Widget scope) wrap,
+          bool active = true,
+        }) => UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            routerConfig: GoRouter(
+              routes: [
+                GoRoute(
+                  path: '/',
+                  builder: (_, _) => BackButtonListener(
+                    onBackButtonPressed: () async {
+                      outer++;
+                      return true;
+                    },
+                    child: Scaffold(
+                      body: wrap(
+                        PageLayerScope(
+                          active: active,
+                          backListener: true,
+                          focusNode: node,
+                          closeTop: () {
+                            closed++;
+                            return true;
+                          },
+                          child: const SizedBox(),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        Future<void> expandPanel(WidgetTester t, bool expanded) async {
+          final selection = container.read(librarySelectionProvider.notifier);
+          selection.addRange([TrackId(1)]);
+          selection.setExpanded(expanded);
+          await t.pump();
+        }
+
+        testWidgets('the expanded selection panel keeps Back', (t) async {
+          await t.pumpWidget(page(wrap: (scope) => scope));
+          await t.pump();
+          await expandPanel(t, true);
+          expect(await t.binding.handlePopRoute(), isTrue);
+          await t.pump();
+          expect(closed, 0);
+          expect(outer, 1);
+        });
+
+        testWidgets('control: with the panel collapsed Back closes the layer', (
+          t,
+        ) async {
+          await t.pumpWidget(page(wrap: (scope) => scope));
+          await t.pump();
+          await expandPanel(t, false);
+          expect(await t.binding.handlePopRoute(), isTrue);
+          await t.pump();
+          expect(closed, 1);
+          expect(outer, 0);
+        });
+
+        testWidgets('a hidden page ignores Back and takes no focus', (t) async {
+          await t.pumpWidget(
+            page(wrap: (scope) => TickerMode(enabled: false, child: scope)),
+          );
+          await t.pump();
+          await t.pump();
+          expect(node.hasFocus, isFalse);
+          expect(await t.binding.handlePopRoute(), isTrue);
+          await t.pump();
+          expect(closed, 0);
+          expect(outer, 1);
+        });
+
+        testWidgets('control: the same page visible takes focus and Back', (
+          t,
+        ) async {
+          await t.pumpWidget(
+            page(wrap: (scope) => TickerMode(enabled: true, child: scope)),
+          );
+          await t.pump();
+          await t.pump();
+          expect(node.hasFocus, isTrue);
+          expect(await t.binding.handlePopRoute(), isTrue);
+          await t.pump();
+          expect(closed, 1);
+        });
+
+        // A page inside a nested navigator, covered by a route pushed on that
+        // navigator: no root modal is open and its tickers still run, only
+        // the page's own route is no longer the current one.
+        Widget nested(ValueNotifier<bool> active) => page(
+          wrap: (scope) => Navigator(
+            key: navKey,
+            onGenerateRoute: (_) => MaterialPageRoute<void>(
+              builder: (_) => ValueListenableBuilder<bool>(
+                valueListenable: active,
+                builder: (_, on, _) => PageLayerScope(
+                  active: on,
+                  backListener: true,
+                  focusNode: node,
+                  closeTop: () {
+                    closed++;
+                    return true;
+                  },
+                  child: const SizedBox(),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        testWidgets('a page covered inside its own navigator ignores Back and '
+            'takes no focus', (t) async {
+          final active = ValueNotifier<bool>(false);
+          addTearDown(active.dispose);
+          await t.pumpWidget(nested(active));
+          await t.pump();
+          // Not opaque: the page below keeps its tickers running, so only the
+          // route-current check can tell it is covered.
+          navKey.currentState!.push(
+            PageRouteBuilder<void>(
+              opaque: false,
+              pageBuilder: (_, _, _) => const Text('over'),
+            ),
+          );
+          await t.pumpAndSettle();
+          active.value = true;
+          await t.pump();
+          await t.pump();
+          expect(node.hasFocus, isFalse);
+          expect(await t.binding.handlePopRoute(), isTrue);
+          await t.pumpAndSettle();
+          // The scope declined: the older listener answered, no layer closed.
+          expect(outer, 1);
+          expect(closed, 0);
+        });
+
+        testWidgets('control: the same page not covered takes focus', (
+          t,
+        ) async {
+          final active = ValueNotifier<bool>(false);
+          addTearDown(active.dispose);
+          await t.pumpWidget(nested(active));
+          await t.pump();
+          active.value = true;
+          await t.pump();
+          await t.pump();
+          expect(node.hasFocus, isTrue);
+          expect(await t.binding.handlePopRoute(), isTrue);
+          await t.pump();
+          expect(closed, 1);
+        });
+      });
     });
   });
 }

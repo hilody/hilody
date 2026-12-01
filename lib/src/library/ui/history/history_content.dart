@@ -8,6 +8,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/history/history_models.dart';
 import '../../state/history/history_providers.dart';
 import '../../state/history/history_year_selection.dart';
+import '../browse/page_layer_scope.dart';
 import '../detail/detail_tint.dart';
 import '../selection/selection_inset.dart';
 import 'history_bar.dart';
@@ -47,6 +48,9 @@ class HistoryContentState extends ConsumerState<HistoryContent> {
 
   bool _filterOpen = false;
 
+  /// Owns Esc while the filter is open (see `PageLayerScope`).
+  final _focus = FocusNode(debugLabel: 'HistoryContent', skipTraversal: true);
+
   /// What the list is filtered by (trimmed); empty = the timeline shows.
   String _applied = '';
 
@@ -64,6 +68,7 @@ class HistoryContentState extends ConsumerState<HistoryContent> {
   void dispose() {
     _typing?.cancel();
     _query.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -116,6 +121,14 @@ class HistoryContentState extends ConsumerState<HistoryContent> {
     setState(() => _filterOpen = !_filterOpen);
   }
 
+  /// Back and Esc: the same path as the toggle (clears the query, the
+  /// timeline returns to where the reader was), true when a filter was open.
+  bool _closeFilter() {
+    if (!_filterOpen) return false;
+    _toggleFilter();
+    return true;
+  }
+
   void _yearChanged() {
     _typing?.cancel();
     _query.clear();
@@ -149,48 +162,53 @@ class HistoryContentState extends ConsumerState<HistoryContent> {
     final older = years.where((y) => y < shown).firstOrNull;
     final list = plays.value;
     final coverKeys = historyCoverKeys(newest.value ?? const []);
-    return HistoryPageFrame.layout(
-      title: l10n.historyTitle,
-      banner: const HistoryRecordingNotice(),
-      tint: watchCoverTint(ref, coverKeys.firstOrNull),
-      header: HistoryHero(overview: widget.overview, coverKeys: coverKeys),
-      slivers: [
-        SliverToBoxAdapter(
-          child: HistoryBar(
-            key: _barKey,
-            years: years,
-            year: shown,
-            plays: list?.length,
-            onYear: (y) =>
-                ref.read(historySelectedYearProvider.notifier).select(y),
-            // The jump goes to a day bar: the filter's flat list has none.
-            onJump: list == null || _applied.isNotEmpty
-                ? null
-                : () => unawaited(_jump(shown, list)),
-            onFilter: _toggleFilter,
-            filterOpen: _filterOpen,
-            filterField: KFilterField(
-              controller: _query,
-              hint: l10n.historyFilterHint('$shown'),
-              onChanged: _onQuery,
-              onClose: () => setState(() => _filterOpen = false),
+    return PageLayerScope(
+      active: _filterOpen,
+      closeTop: _closeFilter,
+      focusNode: _focus,
+      child: HistoryPageFrame.layout(
+        title: l10n.historyTitle,
+        banner: const HistoryRecordingNotice(),
+        tint: watchCoverTint(ref, coverKeys.firstOrNull),
+        header: HistoryHero(overview: widget.overview, coverKeys: coverKeys),
+        slivers: [
+          SliverToBoxAdapter(
+            child: HistoryBar(
+              key: _barKey,
+              years: years,
+              year: shown,
+              plays: list?.length,
+              onYear: (y) =>
+                  ref.read(historySelectedYearProvider.notifier).select(y),
+              // The jump goes to a day bar: the filter's flat list has none.
+              onJump: list == null || _applied.isNotEmpty
+                  ? null
+                  : () => unawaited(_jump(shown, list)),
+              onFilter: _toggleFilter,
+              filterOpen: _filterOpen,
+              filterField: KFilterField(
+                controller: _query,
+                hint: l10n.historyFilterHint('$shown'),
+                onChanged: _onQuery,
+                onClose: () => setState(() => _filterOpen = false),
+              ),
             ),
           ),
-        ),
-        if (_applied.isNotEmpty)
-          HistoryFilterList(year: shown, query: _applied)
-        else
-          historyYearTimeline(
-            context,
-            ref,
-            plays,
-            shown,
-            older,
-            controller: _timeline,
-            restore: _restore,
-          ),
-        const SelectionInsetSliver(),
-      ],
+          if (_applied.isNotEmpty)
+            HistoryFilterList(year: shown, query: _applied)
+          else
+            historyYearTimeline(
+              context,
+              ref,
+              plays,
+              shown,
+              older,
+              controller: _timeline,
+              restore: _restore,
+            ),
+          const SelectionInsetSliver(),
+        ],
+      ),
     );
   }
 }

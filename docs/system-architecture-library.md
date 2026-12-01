@@ -452,8 +452,8 @@ list page, the playlist page and their behaviour:
   `m3uAvailable` (a document picker exists: Linux, Android).
 - **List page** (`playlists_page.dart`, `list/`): `PlaylistsPage` shows the
   playlists as a grid or a list (`list_view_prefs`), sorted by `SortOrder` on
-  `BrowseList.playlists`, with a filter field (`PlaylistFilterState`, the same
-  one the playlist page uses; own Back / Esc layer). The FAB menu holds "New
+  `BrowseList.playlists`, with a filter field (`ListFilter`, the same one
+  every list page uses; see "Page layers"). The FAB menu holds "New
   playlist" and the M3U import entry (live; the empty state has the same
   button); `NewPlaylistShortcut` (Ctrl+N / Cmd+N)
   is a global key handler that runs only while the page is on screen: no dialog
@@ -502,20 +502,9 @@ list page, the playlist page and their behaviour:
   mode. It goes through the page controller, shows the Undo toast via the holder
   above, and moves focus to the next row (or the page node when the last goes).
   Removing from Favorites is un-favoriting.
-- **Back and Esc** (`page/playlist_back_chain.dart`, `PlaylistBackScope`): both
-  pages close one layer per press (edit mode, then the filter), then leave. Back
-  is a `PopScope(canPop: !active)` on the page's route; a dialog, sheet, menu
-  and the app-wide selection panel answer before it. Every `BackButtonListener`
-  (shell, sidebar, selection panel, list page) is asked first, most recently
-  rebuilt first, and a page `PopScope` sees Back only when all of them decline.
-  So a page owns Back through its own listener (the list page's filter) or
-  `PlaylistBackScope`, and a listener answers only while its page is the current
-  visible route (`ModalRoute.isCurrentOf`, `TickerMode`), else it would close
-  the hidden filter of a page a playlist page covers. Esc is a page-owned
-  `Focus` that holds focus while a layer or the FAB menu is open, because the
-  desktop shell maps Esc to history back unless the focus tree below handles it;
-  it yields to a text field and a root modal, and swallows an Esc that just
-  closed the selection panel or the FAB menu.
+- **Back and Esc**: one layer per press (edit mode, then the filter), then
+  leave; the order and the owner are in "Page layers: filter, edit mode; Back
+  and Esc order".
 - The duplicate dialog's cover switch and the `cover` seed come from the
   custom-cover state; delete leaves the page first.
 - **No ⓘ**: the screens are outside Settings. The `playlist*` hint strings are
@@ -1319,6 +1308,67 @@ History and Most played take the number in `HistoryActions`. A superseded
 `playAllHistory` returns `true` (nothing to tell the user); `false` still means
 "could not play".
 
+### Page layers: filter, edit mode; Back and Esc order
+
+A page layer is something a page opens over itself that one Back or one Esc
+closes before the page is left: the filter field and the playlist page's edit
+mode. Two classes own it, both in `ui/browse/`.
+
+- `ListFilter` (`list_filter.dart`) is the filter's state: open flag, field
+  controller, the debounced `text` the rows use (250 ms, `FilterDebouncer`;
+  emptying or closing applies at once), `toggle`, `close`, `closeWhenEmpty`
+  (the list under it emptied: the filter goes after the frame), `save` /
+  `restore` (edit mode puts the filter back). Never stored. `LibraryListFrame`
+  (Songs, Albums, Artists, Genres, Languages, Folders), `DetailSongsHost`
+  (album, artist, genre, language pages), the playlist page and the Playlists
+  list each own one (created with the state object, disposed in `dispose`, the
+  listener added in `initState`), with their own `FocusNode`. History keeps
+  its own query logic (180 ms, the scroll anchor it restores) and only plugs
+  into the scope.
+- `PageLayerScope` (`page_layer_scope.dart`) is the Back and Esc owner of a
+  page. Inputs: `active` (a layer is open), `closeTop` (closes the outermost
+  layer, true when it closed one), the page's `focusNode`, an optional
+  `outerMenu` (the FAB menu) and an opt-in `backListener`.
+
+Order, outermost first: a root modal (dialog, sheet, anchored menu), the
+expanded selection panel, the FAB menu, the page layers (edit mode, then the
+filter), then the page or the shell.
+
+1. A layer is open: one Back or Esc closes the outermost one and the page
+   stays. None is open: the key goes on to what handled it before (page pop,
+   the desktop shell's history back, Home on mobile).
+2. A root modal takes Back and Esc first; the scope ignores keys while one is
+   open. The expanded selection panel takes Back before any page layer, as long
+   as its listener is newer than the shell's (a known gap in the shell's Back
+   listener: a shell rebuild can reorder them).
+3. The panel and the FAB menu close themselves on Esc through global handlers
+   in the same dispatch. An Esc that just closed one of them is swallowed (no
+   layer closed, no history back): the scope remembers the close for the rest of
+   the synchronous dispatch only.
+4. A text field with focus owns Esc; `KFilterField` then closes itself.
+5. While a layer is open the scope keeps focus inside the page (it takes focus
+   after the frame when focus fell to nothing), so the desktop shell, which
+   maps Esc to history back unless the focus tree handles it, sees the key as
+   handled below. The scope's node skips traversal: Tab order does not change.
+6. A page covered by a pushed page or hidden behind another tab never answers.
+   Back: route-current and `TickerMode` checks. Esc: the page never takes focus
+   while covered or hidden (the same checks in the focus retake), and the key
+   handler only sees keys while focus is inside the page.
+7. A layer that is not on screen is not a layer: `DetailSongsHost` passes
+   `active: filter.open && hasSongs` and closes the filter when the songs part
+   goes away.
+8. `FolderBackGuard` keeps receiving `filterOpen`: climbing a Folders level
+   happens only when no layer is open.
+
+Back on the mobile shell reaches the page through the branch navigator's
+`PopScope` (the scope has one), because the shell pops the branch before it
+acts. Flutter asks `BackButtonListener`s newest first (a listener moves back
+to the front when its callback changes), so a page listener would answer
+before the selection panel's; only the Playlists list, whose own listener
+existed before the shell's pop, passes `backListener: true`, and that listener
+yields while the panel is expanded, a root modal is open, or the page is
+covered or hidden.
+
 ## Songs list
 
 `lib/src/library/ui/songs/{song_tile,song_list,songs_page}.dart`.
@@ -1478,8 +1528,8 @@ routes in `ui/browse/library_routes.dart`.
   and item id; not persisted). The host stays in the tree when an artist has no
   songs yet (`hasSongs: false` only drops the songs part), so a first song
   arriving keeps the filter and scroll. The sort popover is
-  `openListSort` (`ui/browse/list_sort_popover.dart`). On the mobile shell Back
-  closes the filter first.
+  `openListSort` (`ui/browse/list_sort_popover.dart`). Back and Esc close the
+  filter first (see "Page layers").
 - Album: `KDetailLayout` (wide from 840 px of page width) with `KDetailHero`:
   cover, the name, line two (`KDetailLine`: the album artist as a link to the
   artist page, ` · year`; the year alone when there is no artist; plain text
