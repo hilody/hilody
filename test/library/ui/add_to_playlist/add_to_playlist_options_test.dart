@@ -300,8 +300,36 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.textContaining('chỉ được tạo khi bấm Thêm'), findsNothing);
-      expect(find.textContaining('only created'), findsNothing);
+      // No description line: outside the field and the buttons, the title is
+      // the only text, and there is no switch / checkbox row.
+      final dialog = find.byType(AlertDialog);
+      final loose = find.descendant(of: dialog, matching: find.byType(Text));
+      final inField = find.descendant(
+        of: find.descendant(of: dialog, matching: find.byType(TextField)),
+        matching: find.byType(Text),
+      );
+      final inButtons = find.descendant(
+        of: find.descendant(
+          of: dialog,
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        ),
+        matching: find.byType(Text),
+      );
+      final outside = tester
+          .widgetList<Text>(loose)
+          .toSet()
+          .difference(tester.widgetList<Text>(inField).toSet())
+          .difference(tester.widgetList<Text>(inButtons).toSet());
+      expect(outside.map((t) => t.data), [c.l10n.playlistCreateTitle]);
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.byWidgetPredicate(
+            (w) => w is Switch || w is Checkbox || w is KSwitchRow,
+          ),
+        ),
+        findsNothing,
+      );
       final field = tester.widget<TextField>(find.byType(TextField));
       expect(field.controller!.text, 'New playlist');
       expect(
@@ -343,6 +371,7 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsNothing);
+      expect(find.text('Add to playlist'), findsOneWidget);
       expect(c.pendingNames, isEmpty);
     });
 
@@ -353,6 +382,7 @@ void main() {
       await tester.tapAt(const Offset(2, 2));
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsNothing);
+      expect(find.text('Add to playlist'), findsOneWidget);
       expect(c.pendingNames, isEmpty);
     });
 
