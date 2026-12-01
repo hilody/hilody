@@ -153,6 +153,19 @@ void main() {
       expectProblem(f, [1], ValueProblem.badItem);
       expectProblem(f, 'a', ValueProblem.wrongType);
     });
+
+    test('multiple: a max above the options count still caps at the count', () {
+      final f = SelectField(
+        key: 'k',
+        title: 'K',
+        format: SelectFormat.multiple,
+        options: _opts,
+        maxItems: _opts.length + 5,
+      );
+      final all = [for (final o in _opts) o.value];
+      expectProblem(f, all, null);
+      expectProblem(f, [...all, all.first], ValueProblem.badItem);
+    });
   });
 
   test('toggle', () {

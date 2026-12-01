@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/config/config_field.dart';
-import 'config_checks.dart';
+import '../../../plugins/domain/config/config_input_checks.dart';
 import 'config_env.dart';
 import 'config_texts.dart';
 import 'field_heading.dart';
@@ -92,11 +92,7 @@ class _MultiSelectEditorState extends State<MultiSelectEditor>
     // A refused pick goes back to what is stored.
     if (refusal != null && !commit.busy) _chosen = {...widget.chosen};
     final issue = _touched ? checkChoices(field, _chosen.length) : null;
-    final error = issue != null
-        ? configIssueText(l10n, issue)
-        : refusal == null
-        ? null
-        : configRefusalText(l10n, refusal);
+    final error = configFieldError(l10n, issue, refusal);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
