@@ -193,11 +193,14 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
     final id = _pending;
     if (id == null || !_settled || _revealing || !mounted) return;
     if (!widget.revealReady && !_capped) return;
-    // The user moved on (another tab, Back): no reveal on a hidden page. The
-    // link was not shown, so the same link may reveal later.
+    // The user moved on (another tab, Back): no reveal on a hidden page.
     final here = _handled;
     if (here == null || routerTopLocation(context)?.toString() != here) {
-      _handled = null;
+      // Another route covers this page: when it pops, the route change
+      // restarts the reveal, so the same link may reveal then. A tab switch
+      // keeps the route current: keep `_handled`, or a later theme or size
+      // change would start the dropped reveal with nobody asking.
+      if (ModalRoute.of(context)?.isCurrent == false) _handled = null;
       _drop();
       return;
     }

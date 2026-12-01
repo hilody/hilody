@@ -121,7 +121,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(page.scrolled, 0);
 
+    // Coming back by the same link shows nothing: the page is on top again,
+    // but the user never asked for this arrival.
+    await _go(tester, c, folders);
+    await _arrive(tester);
+    await tester.pumpAndSettle();
+    expect(_top(c), librarySettingsLocation);
+    expect(_Page.capture(tester).scrolled, 0);
+    expect(_Page.capture(tester).pulsing, isFalse);
+
     // Coming back by a link that differs from the dropped one reveals.
+    await _go(tester, c, '/');
+    await tester.pumpAndSettle();
     await _go(tester, c, librarySettingsLocation);
     await tester.pumpAndSettle();
     await _go(tester, c, folders);
@@ -136,6 +147,29 @@ void main() {
     Future<NavHistory> history(WidgetTester tester) async {
       return tester.widget<DesktopTopBar>(find.byType(DesktopTopBar)).history;
     }
+
+    testWidgets('Back to a link dropped by a tab switch shows nothing', (
+      tester,
+    ) async {
+      final c = await _pump(tester, width: 1400, height: 400);
+      final h = await history(tester);
+      await _go(tester, c, folders);
+      await tester.pump(const Duration(milliseconds: 100));
+      final page = _Page.capture(tester);
+      await _go(tester, c, '/');
+      await tester.pump(KMotion.focusSettle + KMotion.slow);
+      await tester.pump(KMotion.slow);
+      await tester.pumpAndSettle();
+      expect(page.scrolled, 0);
+
+      h.back();
+      await tester.pumpAndSettle();
+      await _arrive(tester);
+      await tester.pumpAndSettle();
+      expect(_top(c), librarySettingsLocation);
+      expect(_Page.capture(tester).scrolled, 0);
+      expect(_Page.capture(tester).pulsing, isFalse);
+    });
 
     testWidgets('the reveal adds no entry; Back and Forward do not replay it', (
       tester,
