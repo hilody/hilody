@@ -1,9 +1,8 @@
-import 'dart:convert' show base64Encode;
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/gestures.dart' show HitTestResult;
+import 'package:flutter/gestures.dart' show HitTestResult, PointerDeviceKind;
 import 'package:flutter/rendering.dart' show OffsetLayer, RenderBox;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart'
@@ -22,8 +21,10 @@ import 'package:kanaru/src/playback/ui/repeat_button.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru_ui/kanaru_ui.dart'
-    show KRepeatIcon, KToggleIconButton, SelectionRow;
+    show KCheckMark, KIcons, KRepeatIcon, KToggleIconButton, SelectionRow;
 import 'package:material_ui/material_ui.dart' show Material, Scaffold;
+import 'package:path_provider/path_provider.dart'
+    show getExternalStorageDirectory;
 
 import 'support/fixtures.dart';
 import 'support/harness.dart';
@@ -68,19 +69,16 @@ void main() {
         });
         final png = data!.buffer.asUint8List();
         if (Platform.isAndroid) {
-          // The runner collects `KSHOT <name> <i> <base64>` lines.
-          final b64 = base64Encode(png);
-          const chunk = 2000;
-          for (var i = 0; i * chunk < b64.length; i++) {
-            final end = (i + 1) * chunk;
-            // ignore: avoid_print
-            print(
-              'KSHOT $name $i '
-              '${b64.substring(i * chunk, end > b64.length ? b64.length : end)}',
-            );
+          // The app's external files dir: the tester pulls the PNGs with adb.
+          final base = await tester.runAsync(getExternalStorageDirectory);
+          if (base == null) {
+            debugPrint('REPEAT-CHECK screenshot $name FAILED: no files dir');
+            return;
           }
-          // ignore: avoid_print
-          print('KSHOT $name END');
+          final dir = Directory('${base.path}/repeat-shots')
+            ..createSync(recursive: true);
+          final file = File('${dir.path}/$name.png')..writeAsBytesSync(png);
+          debugPrint('REPEAT-CHECK shot $name ${file.path}');
           return;
         }
         final dir = Directory(
@@ -103,6 +101,7 @@ void main() {
 
     /// Logs the menu rect, each row's height, text size, glyph size and the
     /// distance of the menu to every window edge.
+    Rect? buttonRect;
     void measure(String label) {
       final rows = find.byType(SelectionRow);
       final window = tester.view.physicalSize / tester.view.devicePixelRatio;
@@ -131,6 +130,30 @@ void main() {
         );
       }
       debugPrint('REPEAT-CHECK [$label] window $window');
+      if (buttonRect != null) {
+        debugPrint('REPEAT-CHECK [$label] trigger button $buttonRect');
+      }
+      for (var i = 0; i < rows.evaluate().length; i++) {
+        final row = rows.at(i);
+        final text = find.descendant(of: row, matching: find.byType(Text));
+        final weight = text.evaluate().isEmpty
+            ? null
+            : DefaultTextStyle.of(tester.element(text.first)).style.fontWeight;
+        final marks = find
+            .descendant(
+              of: row,
+              matching: find.byWidgetPredicate(
+                (w) => w is KCheckMark || (w is Icon && w.icon == KIcons.check),
+              ),
+            )
+            .evaluate()
+            .length;
+        debugPrint(
+          'REPEAT-CHECK [$label] row $i selected '
+          '${tester.widget<SelectionRow>(row).selected}, weight $weight, '
+          'check marks $marks',
+        );
+      }
       // The visible surface: the nearest raised Material around the rows.
       final surfaces = find
           .ancestor(of: rows.first, matching: find.byType(Material))
@@ -265,8 +288,27 @@ void main() {
       await settle();
     }
 
+    // Desktop Now Playing hides its header after 3 s without pointer moves:
+    // move a mouse over it like a user, just before each tap.
+    TestGesture? mouse;
+    var pointerAdded = false;
+    Future<void> poke(Finder target) async {
+      if (Platform.isAndroid) return;
+      final g = mouse ??= await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+      );
+      if (!pointerAdded) {
+        await g.addPointer(location: Offset.zero);
+        pointerAdded = true;
+      }
+      await g.moveTo(tester.getCenter(page));
+      await g.moveTo(tester.getCenter(target));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+
     Future<void> openRepeat(String state) async {
       await ensureOpen(state);
+      await poke(repeat.hitTestable().first);
       if (repeat.hitTestable().evaluate().isEmpty) {
         diagnose('before tap $state');
         throw TestFailure(
@@ -274,6 +316,7 @@ void main() {
           'opening the menu ($state); see the REPEAT-CHECK diag lines',
         );
       }
+      buttonRect = tester.getRect(repeat.hitTestable().first);
       await tester.tap(repeat.hitTestable().first);
       await settle();
       expect(
@@ -330,6 +373,7 @@ void main() {
       () => sort.evaluate().isNotEmpty,
       what: 'the sort button of the Songs tab',
     );
+    buttonRect = tester.getRect(sort.first);
     await tester.tap(sort.first);
     await settle();
     expect(
@@ -341,5 +385,6 @@ void main() {
     await shot('sort-$platform');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle();
+    await mouse?.removePointer();
   }, timeout: const Timeout(Duration(minutes: 4)));
 }
