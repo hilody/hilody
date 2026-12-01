@@ -86,6 +86,18 @@ extension _Remote on PlayerController {
     _remoteUri.removeWhere((t, _) => t != _loaded && t != _handedNext);
   }
 
+  /// mpv could not open the handed-over next [token]: forget the hand-off and
+  /// make its entry current (the reconcile then skips or re-resolves it).
+  void _makeHandedNextCurrent(EngineToken token) {
+    final index = _queue.indexOfEntry(token.entryId);
+    _handedNext = null;
+    _handedSkip = null;
+    _loaded = null;
+    // Both tokens are null now: this drops every stream URI, as _halt does.
+    _pruneRemote();
+    if (index >= 0) _jump(index, user: false);
+  }
+
   /// A remote current is opened only when the user wants playback and its
   /// install is not paused. True = the reconcile stops here (nothing opens).
   Future<bool> _holdRemote(Playable? playable, int entryId) async {
@@ -150,13 +162,7 @@ extension _Remote on PlayerController {
       _reresolveEntry = token.entryId;
       // Drops the rest of this load's events (a handed next failing too).
       _generation++;
-      if (token == _handedNext) {
-        final index = _queue.indexOfEntry(token.entryId);
-        _handedNext = null;
-        _handedSkip = null;
-        _loaded = null;
-        if (index >= 0) _jump(index, user: false);
-      }
+      if (token == _handedNext) _makeHandedNextCurrent(token);
       _forceReload = true;
       return;
     }

@@ -436,10 +436,12 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   opened, so an old file's tick cannot become the next start.
 - **Tokens:** `_generation` and `_handoff` are the controller's counters; `_loaded` is the token the
   engine plays, `_handedNext` the last next given to the engine. Events of another generation are
-  dropped. `Advanced(t)` means the current entry C finished. It is accepted when `t` is the handed
-  next, or the entry that now follows C. Otherwise the entry after C in the queue as it is now loads at
-  position 0 (a next that was replaced or removed meanwhile). C is never played again. A pending
-  reload (a jump, a removal of C) wins over the event.
+  dropped. When mpv cannot open the handed next, `_makeHandedNextCurrent` forgets the hand-off, makes that
+  entry current and drops the remote stream URIs of the forgotten tokens, as `_halt` does. `Advanced(t)`
+  means the current entry C finished. It is accepted when `t` is the handed next, or the entry that now
+  follows C. Otherwise the entry after C in the queue as it is now loads at position 0 (a next that was
+  replaced or removed meanwhile). C is never played again. A pending reload (a jump, a removal of C) wins
+  over the event.
 - **Failures:** `Failed` posts `TrackFailed`. A failed current entry moves on to the next one. A failed
   next means mpv is empty: the failed entry becomes current, is skipped, and the one after it loads, so
   playback continues. After one failure per queue entry in a row the intent becomes stopped. A user

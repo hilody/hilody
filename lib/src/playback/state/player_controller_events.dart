@@ -148,11 +148,7 @@ extension _Events on PlayerController {
       // mpv left the current and could not open the next: it is empty. Make
       // the failed entry current; the reconcile skips it and loads the one
       // after it.
-      final index = _queue.indexOfEntry(token.entryId);
-      _handedNext = null;
-      _handedSkip = null;
-      _loaded = null;
-      if (index >= 0) _jump(index, user: false);
+      _makeHandedNextCurrent(token);
       return;
     }
     if (token == _loaded) {
