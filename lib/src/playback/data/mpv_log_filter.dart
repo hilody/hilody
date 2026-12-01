@@ -48,6 +48,11 @@ class MpvLogFilter {
     required String text,
     required int nowMs,
   }) {
+    // Android's ffmpeg logs this per file and it needs no action.
+    if (prefix == 'lavf' &&
+        text.trim().startsWith('Edit lists are not correctly supported')) {
+      return const [];
+    }
     final relevant =
         level == 'error' ||
         level == 'fatal' ||

@@ -35,6 +35,29 @@ void main() {
     expect(next, ['mpv: 8 messages suppressed', 'mpv error [main] later']);
   });
 
+  test('the ffmpeg edit-list line is dropped and costs no budget', () {
+    final f = MpvLogFilter(budget: 2);
+    const line = 'Edit lists are not correctly supported (FFmpeg issue).';
+    for (final text in [line, '$line\n', '$line   ']) {
+      expect(feed(f, 'error', 'lavf', text, 10), isEmpty);
+    }
+    for (var i = 0; i < 10; i++) {
+      expect(feed(f, 'error', 'lavf', line, 10), isEmpty);
+    }
+    // The budget (2) is still whole and nothing counted as suppressed.
+    expect(feed(f, 'error', 'lavf', 'other lavf error', 10), hasLength(1));
+    expect(feed(f, 'warn', 'cplayer', 'still passes', 10), hasLength(1));
+    expect(feed(f, 'error', 'main', 'next', 1010), ['mpv error [main] next']);
+  });
+
+  test('the same words from another prefix still pass', () {
+    final f = MpvLogFilter();
+    expect(
+      feed(f, 'warn', 'cplayer', 'Edit lists are not correctly supported', 0),
+      hasLength(1),
+    );
+  });
+
   test('paths and file URIs are reduced to the file name', () {
     expect(
       scrubPaths("Cannot open file '/storage/emulated/0/Music/A Song.flac'"),
