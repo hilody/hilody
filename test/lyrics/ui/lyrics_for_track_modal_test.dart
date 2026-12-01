@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -93,6 +95,7 @@ Future<_Setup> _open(
   Size size = _mobile,
   bool followsPlaying = false,
   double textScale = 1,
+  bool below = false,
 }) async {
   final commands = _Commands();
   final container = ProviderContainer(
@@ -106,23 +109,22 @@ Future<_Setup> _open(
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
+  Widget openerPage(BuildContext context) => Scaffold(
+    body: Center(
+      child: TextButton(
+        onPressed: () => showLyricsForTrack(
+          context,
+          const TrackId(1),
+          followsPlaying: followsPlaying,
+        ),
+        child: const Text('open'),
+      ),
+    ),
+  );
   final router = GoRouter(
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, _) => Scaffold(
-          body: Center(
-            child: TextButton(
-              onPressed: () => showLyricsForTrack(
-                context,
-                const TrackId(1),
-                followsPlaying: followsPlaying,
-              ),
-              child: const Text('open'),
-            ),
-          ),
-        ),
-      ),
+      GoRoute(path: '/', builder: (context, _) => openerPage(context)),
+      GoRoute(path: '/below', builder: (context, _) => openerPage(context)),
       GoRoute(
         path: lyricsSettingsLocation,
         builder: (_, _) => const Scaffold(body: Text('settings page')),
@@ -146,6 +148,10 @@ Future<_Setup> _open(
       ),
     ),
   );
+  if (below) {
+    unawaited(router.push('/below'));
+    await tester.pumpAndSettle();
+  }
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
   return _Setup(container, commands, router);
@@ -305,6 +311,33 @@ void main() {
       });
     });
   }
+
+  testWidgets('a close asked while covered and Back as the cover leaves pop '
+      'the modal only', (tester) async {
+    final setup = await _open(
+      tester,
+      const LyricsNone(),
+      followsPlaying: true,
+      below: true,
+    );
+    final navigator = Navigator.of(tester.element(find.byType(Scaffold).last));
+    // The cover: a route pushed over the modal.
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const Text('cover')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    setup.play(2); // asks the modal to close: waits, it is covered
+    await tester.pump();
+    // The cover leaves; in the frame that follows, Back pops the modal before
+    // the modal's own deferred close runs.
+    navigator.pop();
+    WidgetsBinding.instance.addPostFrameCallback((_) => navigator.pop());
+    await tester.pumpAndSettle();
+    expect(find.text('open'), findsOneWidget, reason: 'page below stays');
+    expect(setup.location, '/below');
+  });
 
   testWidgets('mobile Back closes the modal', (tester) async {
     await _open(tester, const LyricsNone());

@@ -79,14 +79,8 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
   ConsumerState<LyricsPickerHost> createState() => _LyricsPickerHostState();
 }
 
-class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost> {
-  /// One pop only, whatever asks to close first.
-  bool _closing = false;
-
-  /// A close was asked while the preview page covered the picker: it pops
-  /// once the picker is the current route again.
-  bool _closeWhenCurrent = false;
-
+class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
+    with KModalCloseOnce<LyricsPickerHost> {
   @override
   void initState() {
     super.initState();
@@ -95,41 +89,14 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost> {
         _,
         playing,
       ) {
-        if (playing != widget.trackId) _requestClose();
+        if (playing != widget.trackId) requestModalClose();
       });
     }
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_closeWhenCurrent && (ModalRoute.of(context)?.isCurrent ?? false)) {
-      _closeWhenCurrent = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _pop());
-    }
-  }
-
-  void _pop() {
-    if (mounted) Navigator.of(context).pop();
-  }
-
-  /// False when the picker is already closing or left its route (Esc, Back or
-  /// the scrim got there first), so callers do not act twice.
-  bool _requestClose() {
-    final route = ModalRoute.of(context);
-    if (_closing || route == null || !route.isActive) return false;
-    _closing = true;
-    if (route.isCurrent) {
-      _pop();
-    } else {
-      _closeWhenCurrent = true;
-    }
-    return true;
-  }
-
   void _back() {
     final onBack = widget.onBack;
-    if (!_requestClose()) return;
+    if (!requestModalClose()) return;
     if (onBack == null) return;
     // After the pop has started: the next modal opens over the same
     // navigator, so its context outlives this one.
@@ -141,20 +108,20 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost> {
     final use =
         widget.use ??
         keepForTrack(ref, widget.trackId, notices: LyricsNotices.of(context));
-    if (_requestClose()) runPickerUse(use, picked);
+    if (requestModalClose()) runPickerUse(use, picked);
   }
 
   @override
   Widget build(BuildContext context) {
     final actions = PickerActions(
-      close: _requestClose,
+      close: requestModalClose,
       back: _back,
       pick: _pick,
     );
     // Back and Esc do what ← does (the way back to "Lời cho bài này"); ✕ and
     // "Dùng lời này" close it for good. Without a way back they just close.
     return PopScope(
-      canPop: widget.onBack == null || _closing,
+      canPop: widget.onBack == null || closing,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },

@@ -19,6 +19,7 @@ import 'folder_actions.dart';
 import 'folder_sheet_states.dart' show refreshSeenFrom;
 import 'no_music_card_note.dart';
 import 'section_states.dart';
+import 'setup_busy.dart';
 import 'setup_mode.dart';
 
 final _log = Logger('screens.first_run');
@@ -39,9 +40,8 @@ class MusicFoldersSection extends ConsumerStatefulWidget {
       _MusicFoldersSectionState();
 }
 
-class _MusicFoldersSectionState extends ConsumerState<MusicFoldersSection> {
-  bool _busy = false;
-
+class _MusicFoldersSectionState extends ConsumerState<MusicFoldersSection>
+    with SetupBusy<MusicFoldersSection> {
   /// Refresh results at or below this run id predate the section.
   late final int _refreshSeenFrom;
 
@@ -51,28 +51,19 @@ class _MusicFoldersSectionState extends ConsumerState<MusicFoldersSection> {
     _refreshSeenFrom = refreshSeenFrom(ref.read(mediaIndexRefreshProvider));
   }
 
-  Future<void> _add() async {
-    setState(() => _busy = true);
-    try {
-      await addMusicFolders(context, ref, mode: widget.mode);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
+  Future<void> _add() =>
+      whileBusy(() => addMusicFolders(context, ref, mode: widget.mode));
 
   Future<void> _remove(MusicFolder folder, int? songs) async {
     final l10n = AppLocalizations.of(context);
-    setState(() => _busy = true);
-    try {
+    await whileBusy(() async {
       if (widget.mode == SetupMode.settings) {
         await removeMusicFolderChecked(context, ref, folder, songs: songs);
         return;
       }
       final ok = await ref.read(musicFolderEditorProvider).removeFolder(folder);
       if (!ok && mounted) showAppSnackBar(context, l10n.scanSetupWriteFailed);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    });
   }
 
   @override
@@ -81,10 +72,7 @@ class _MusicFoldersSectionState extends ConsumerState<MusicFoldersSection> {
     final permission = ref.watch(mediaPermissionStateProvider).value;
     final catalog = ref.watch(localAudioCatalogProvider);
     final android = catalog.folderChoice == FolderChoice.mediaStoreSheet;
-    final blocked =
-        permission != null &&
-        permission.applies &&
-        permission.audio != MediaPermissionStatus.granted;
+    final blocked = permission != null && permission.audioBlocked;
     final shown = TickerMode.valuesOf(context).enabled;
     final total = shown ? ref.watch(estimatedTrackCountProvider).value : null;
     final estimate = total != null && total > 0 ? total : null;
@@ -147,7 +135,7 @@ class _MusicFoldersSectionState extends ConsumerState<MusicFoldersSection> {
         label: Text(
           android ? l10n.scanSetupAddFolder : l10n.scanSetupAddFolderDialog,
         ),
-        onTap: _busy || scanning ? null : _add,
+        onTap: busy || scanning ? null : _add,
       ),
     ];
   }
@@ -185,7 +173,7 @@ class _MusicFoldersSectionState extends ConsumerState<MusicFoldersSection> {
           ? Text(l10n.scanSetupFolderSuggested)
           : null,
       removeTooltip: l10n.scanSetupFolderRemove(folder.name),
-      onRemove: _busy ? null : () => _remove(folder, count),
+      onRemove: busy ? null : () => _remove(folder, count),
     );
   }
 }

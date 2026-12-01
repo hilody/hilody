@@ -10,11 +10,11 @@ import '../../../library/state/scan/folder_candidates_provider.dart';
 import '../../../library/state/scan/music_folder_editor_provider.dart';
 import '../../../library/ui/scan/folder_display_path.dart';
 import '../../../platform/domain/local_audio_catalog.dart';
-import '../../../platform/domain/media_permissions.dart';
 import '../../../platform/state/local_audio_catalog_provider.dart';
 import '../../../platform/state/media_permissions_provider.dart';
 import 'folder_actions.dart';
 import 'section_states.dart';
+import 'setup_busy.dart';
 import 'setup_mode.dart';
 
 /// Sub-folders of the music folders that scans skip. In [SetupMode.settings]
@@ -28,23 +28,15 @@ class ExclusionsSection extends ConsumerStatefulWidget {
   ConsumerState<ExclusionsSection> createState() => _ExclusionsSectionState();
 }
 
-class _ExclusionsSectionState extends ConsumerState<ExclusionsSection> {
-  bool _busy = false;
-
-  Future<void> _add() async {
-    setState(() => _busy = true);
-    try {
-      await addExclusions(context, ref, mode: widget.mode);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
+class _ExclusionsSectionState extends ConsumerState<ExclusionsSection>
+    with SetupBusy<ExclusionsSection> {
+  Future<void> _add() =>
+      whileBusy(() => addExclusions(context, ref, mode: widget.mode));
 
   Future<void> _remove(MusicFolder folder, String key, String name) async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    setState(() => _busy = true);
-    try {
+    await whileBusy(() async {
       final ok = await ref
           .read(musicFolderEditorProvider)
           .includeFolder(folder, key);
@@ -57,19 +49,14 @@ class _ExclusionsSectionState extends ConsumerState<ExclusionsSection> {
           l10n.settingsLibraryExclusionRemoved(name),
         );
       }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final permission = ref.watch(mediaPermissionStateProvider).value;
-    final blocked =
-        permission != null &&
-        permission.applies &&
-        permission.audio != MediaPermissionStatus.granted;
+    final blocked = permission != null && permission.audioBlocked;
     final android =
         ref.watch(localAudioCatalogProvider).folderChoice ==
         FolderChoice.mediaStoreSheet;
@@ -113,7 +100,7 @@ class _ExclusionsSectionState extends ConsumerState<ExclusionsSection> {
                       : l10n.scanSetupAddExclusionDialog,
                 ),
                 // Only sub-folders of a chosen folder can be excluded.
-                onTap: _busy || folders.isEmpty ? null : _add,
+                onTap: busy || folders.isEmpty ? null : _add,
               ),
             ],
     );
@@ -141,7 +128,7 @@ class _ExclusionsSectionState extends ConsumerState<ExclusionsSection> {
       ),
       count: count == null ? null : Text(l10n.scanSetupFolderSongs(count)),
       removeTooltip: l10n.scanSetupFolderRemove(name),
-      onRemove: _busy || owner == null ? null : () => _remove(owner, key, name),
+      onRemove: busy || owner == null ? null : () => _remove(owner, key, name),
     );
   }
 }

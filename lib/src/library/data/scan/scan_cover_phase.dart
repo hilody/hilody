@@ -96,7 +96,7 @@ Future<ScanOutcome> runCoverMisses(
   }
   try {
     final perms = await d.permissions.status();
-    if (perms.applies && perms.audio != MediaPermissionStatus.granted) {
+    if (perms.audioBlocked) {
       return out..failureKind = 'permission';
     }
     final result = await reExtractCovers(

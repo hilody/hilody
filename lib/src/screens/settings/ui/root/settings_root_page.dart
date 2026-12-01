@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../extension/state/extension_providers.dart';
-import '../../../../platform/domain/media_permissions.dart';
 import '../../../../platform/state/media_permissions_provider.dart';
 import '../../../../plugins/state/alerts_provider.dart';
 import '../../../../plugins/state/updates_provider.dart';
@@ -26,10 +25,7 @@ class SettingsRootPage extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final edition = ref.watch(appEditionProvider);
     final permission = ref.watch(mediaPermissionStateProvider).value;
-    final musicMissing =
-        permission != null &&
-        permission.applies &&
-        permission.audio != MediaPermissionStatus.granted;
+    final musicMissing = permission != null && permission.audioBlocked;
     final sections = ref.watch(extensionRegistryProvider).settingsSections;
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     watchPluginRestore(ref);

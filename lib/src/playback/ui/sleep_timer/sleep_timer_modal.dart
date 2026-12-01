@@ -33,25 +33,18 @@ class _SleepTimerModal extends ConsumerStatefulWidget {
   ConsumerState<_SleepTimerModal> createState() => _SleepTimerModalState();
 }
 
-class _SleepTimerModalState extends ConsumerState<_SleepTimerModal> {
+class _SleepTimerModalState extends ConsumerState<_SleepTimerModal>
+    with KModalCloseOnce<_SleepTimerModal> {
   final _focus = SleepTimerFocus();
   late _Screen _screen;
   SleepTimerDraft _draft = const SleepTimerDraft();
   late SleepTimerAnnouncer _announcer;
-
-  /// One pop only, whatever closes the modal first (a button, the timer
-  /// ending, the track going away).
-  bool _closed = false;
 
   /// The timer as the running screen last showed it, kept once the modal is
   /// closing: the route animates out for a moment, and the content must not
   /// change (a turned-off timer would shrink the sheet) while it does.
   SleepTimerState? _frozen;
   SleepTimerState? _lastActive;
-
-  /// The modal should close but another route covers it: it closes when it is
-  /// the current route again, so nothing stale shows.
-  bool _closeWhenCurrent = false;
 
   @override
   void initState() {
@@ -67,13 +60,13 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal> {
     });
     // The timer turning off by itself while its screen shows.
     ref.listenManual(sleepTimerProvider.select((s) => s.active), (_, active) {
-      if (active || _screen != _Screen.running || _closed) return;
+      if (active || _screen != _Screen.running || closing) return;
       _announcer.say(SleepTimerTexts.of(context).announceExpired);
-      _requestClose();
+      requestModalClose();
     });
     // No track, no timer entry: the modal has nothing to set.
     ref.listenManual(hasCurrentTrackProvider, (_, has) {
-      if (!has) _requestClose();
+      if (!has) requestModalClose();
     });
     _focusScreen();
   }
@@ -82,10 +75,6 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _announcer = SleepTimerAnnouncer.of(context);
-    if (_closeWhenCurrent && (ModalRoute.of(context)?.isCurrent ?? true)) {
-      _closeWhenCurrent = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _close());
-    }
   }
 
   @override
@@ -94,21 +83,11 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal> {
     super.dispose();
   }
 
-  void _close() {
-    if (_closed || !mounted) return;
-    _closed = true;
+  /// The view stays as the user saw it while the route animates out.
+  @override
+  void onModalClosing() {
     final now = ref.read(sleepTimerProvider);
     setState(() => _frozen = now.active ? now : _lastActive);
-    Navigator.of(context).pop();
-  }
-
-  void _requestClose() {
-    if (_closed) return;
-    if (ModalRoute.of(context)?.isCurrent ?? true) {
-      _close();
-    } else {
-      _closeWhenCurrent = true;
-    }
   }
 
   /// Initial focus of the screen just shown, for the keyboard shell. On touch
@@ -165,13 +144,13 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal> {
         SleepTimerTexts.of(context).announceStart(started, DateTime.now()),
       );
     }
-    _close();
+    requestModalClose();
   }
 
   void _turnOff() {
     // Closed first: the timer turning off must not read as it ending by
     // itself (no second close, no "ended" announcement).
-    _close();
+    requestModalClose();
     ref.read(sleepTimerProvider.notifier).cancel();
     _announcer.say(SleepTimerTexts.of(context).announceCancelled);
   }
@@ -206,7 +185,7 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal> {
           onStart: _startAndClose,
           onCustom: _openCustom,
           onRunning: () => _show(_Screen.running),
-          closing: _closed,
+          closing: closing,
         ),
         _Screen.custom => SleepTimerCustomView(
           draft: _draft,
@@ -215,7 +194,7 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal> {
           onBack: () => _show(_Screen.tiles),
           onRunning: () => _show(_Screen.running),
           onStart: () => _startAndClose(_draft.startOn),
-          onCancel: _close,
+          onCancel: requestModalClose,
         ),
         _Screen.running => SleepTimerRunningView(
           focus: _focus,

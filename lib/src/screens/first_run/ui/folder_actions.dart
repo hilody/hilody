@@ -85,37 +85,20 @@ Future<void> addMusicFolders(
   BuildContext context,
   WidgetRef ref, {
   SetupMode mode = SetupMode.firstRun,
-}) async {
+}) {
   final l10n = AppLocalizations.of(context);
-  final messenger = ScaffoldMessenger.of(context);
   final editor = ref.read(musicFolderEditorProvider);
-  final scan = ref.read(libraryScanCommandsProvider);
-  final catalog = ref.read(localAudioCatalogProvider);
-  final fromCatalog = catalog.folderChoice == FolderChoice.mediaStoreSheet;
-  final List<String> paths;
-  try {
-    if (fromCatalog) {
-      paths = await _pickFromSheet(context, FolderSheetKind.add);
-    } else {
-      final path = await catalog.pickFolder();
-      paths = [?path];
-    }
-  } on Object catch (e, st) {
-    _log.warning('choosing a music folder failed', e, st);
-    if (context.mounted) showAppSnackBar(context, l10n.scanSetupLoadFailed);
-    return;
-  }
-  var added = false;
-  for (final path in paths) {
-    final result = await editor.addFolder(path, fromCatalog: fromCatalog);
-    added |= result is FolderAdded;
-    final message = addRefusal(l10n, path, result);
-    if (message != null && context.mounted) showAppSnackBar(context, message);
-  }
-  if (added && mode == SetupMode.settings) {
-    rescanInBackground(scan);
-    showAppSnackBarOn(messenger, l10n.settingsLibraryRescanning);
-  }
+  return _pickAndApply(
+    context,
+    ref,
+    mode: mode,
+    kind: FolderSheetKind.add,
+    logLabel: 'choosing a music folder failed',
+    apply: (path, {required fromCatalog}) async {
+      final result = await editor.addFolder(path, fromCatalog: fromCatalog);
+      return (result is FolderAdded, addRefusal(l10n, path, result));
+    },
+  );
 }
 
 /// Excludes sub-folders of the chosen music folders, picked the same way. In
@@ -125,42 +108,75 @@ Future<void> addExclusions(
   BuildContext context,
   WidgetRef ref, {
   SetupMode mode = SetupMode.firstRun,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final editor = ref.read(musicFolderEditorProvider);
+  final folders = ref.read(musicFoldersProvider).value ?? const <MusicFolder>[];
+  if (folders.isEmpty) return Future.value();
+  return _pickAndApply(
+    context,
+    ref,
+    mode: mode,
+    kind: FolderSheetKind.exclude,
+    initialDirectory: folders.first.root,
+    logLabel: 'choosing an excluded folder failed',
+    apply: (path, {required fromCatalog}) async {
+      final result = await editor.excludeInAnyFolder(
+        folders,
+        path,
+        fromCatalog: fromCatalog,
+      );
+      return (
+        result == ExcludeFolderResult.excluded,
+        excludeRefusal(l10n, path, result),
+      );
+    },
+  );
+}
+
+/// Picks folders (a sheet of the MediaStore folders or the system dialog),
+/// hands each to [apply] and shows its refusal. [apply] returns whether the
+/// change was made and the refusal message, if any. `fromCatalog` is decided
+/// here once: a path from the MediaStore sheet is already a folder and
+/// canonical, a path from the dialog is not and the editor must check it.
+Future<void> _pickAndApply(
+  BuildContext context,
+  WidgetRef ref, {
+  required SetupMode mode,
+  required FolderSheetKind kind,
+  required String logLabel,
+  required Future<(bool, String?)> Function(
+    String path, {
+    required bool fromCatalog,
+  })
+  apply,
+  String? initialDirectory,
 }) async {
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
-  final editor = ref.read(musicFolderEditorProvider);
   final scan = ref.read(libraryScanCommandsProvider);
   final catalog = ref.read(localAudioCatalogProvider);
-  final folders = ref.read(musicFoldersProvider).value ?? const <MusicFolder>[];
-  if (folders.isEmpty) return;
   final fromCatalog = catalog.folderChoice == FolderChoice.mediaStoreSheet;
   final List<String> paths;
   try {
     if (fromCatalog) {
-      paths = await _pickFromSheet(context, FolderSheetKind.exclude);
+      paths = await _pickFromSheet(context, kind);
     } else {
-      final path = await catalog.pickFolder(
-        initialDirectory: folders.first.root,
-      );
+      final path = await catalog.pickFolder(initialDirectory: initialDirectory);
       paths = [?path];
     }
   } on Object catch (e, st) {
-    _log.warning('choosing an excluded folder failed', e, st);
+    _log.warning(logLabel, e, st);
     if (context.mounted) showAppSnackBar(context, l10n.scanSetupLoadFailed);
     return;
   }
-  var excluded = false;
+  var changed = false;
   for (final path in paths) {
-    final result = await editor.excludeInAnyFolder(
-      folders,
-      path,
-      fromCatalog: fromCatalog,
-    );
-    excluded |= result == ExcludeFolderResult.excluded;
-    final message = excludeRefusal(l10n, path, result);
+    final (done, message) = await apply(path, fromCatalog: fromCatalog);
+    changed |= done;
     if (message != null && context.mounted) showAppSnackBar(context, message);
   }
-  if (excluded && mode == SetupMode.settings) {
+  if (changed && mode == SetupMode.settings) {
     rescanInBackground(scan);
     showAppSnackBarOn(messenger, l10n.settingsLibraryRescanning);
   }

@@ -51,15 +51,8 @@ class _LyricsForTrackModal extends ConsumerStatefulWidget {
       _LyricsForTrackModalState();
 }
 
-class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal> {
-  /// One pop only, whatever asks to close first (a choice, the close button,
-  /// the track changing during the exit animation).
-  bool _closing = false;
-
-  /// A close was asked while another route covered the modal: it pops once
-  /// the modal is the current route again.
-  bool _closeWhenCurrent = false;
-
+class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
+    with KModalCloseOnce<_LyricsForTrackModal> {
   @override
   void initState() {
     super.initState();
@@ -68,37 +61,9 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal> {
         _,
         playing,
       ) {
-        if (playing != widget.trackId) _requestClose();
+        if (playing != widget.trackId) requestModalClose();
       });
     }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_closeWhenCurrent && (ModalRoute.of(context)?.isCurrent ?? false)) {
-      _closeWhenCurrent = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _pop());
-    }
-  }
-
-  void _pop() {
-    if (mounted) Navigator.of(context).pop();
-  }
-
-  /// Closes the modal. False when it is already closing or already left its
-  /// route (Esc, Back or the scrim got there first), so callers do not act
-  /// twice.
-  bool _requestClose() {
-    final route = ModalRoute.of(context);
-    if (_closing || route == null || !route.isActive) return false;
-    _closing = true;
-    if (route.isCurrent) {
-      _pop();
-    } else {
-      _closeWhenCurrent = true;
-    }
-    return true;
   }
 
   /// "Tìm lời trực tuyến…": the modal closes and the picker opens in its
@@ -108,7 +73,7 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal> {
     final navigator = Navigator.of(context);
     final id = widget.trackId;
     final follows = widget.followsPlaying;
-    if (!_requestClose()) return;
+    if (!requestModalClose()) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!navigator.mounted) return;
       unawaited(
@@ -137,7 +102,7 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal> {
     explicitChildNodes: true,
     child: LyricsForTrackBody(
       trackId: widget.trackId,
-      close: _requestClose,
+      close: requestModalClose,
       onFindOnline: _openPicker,
     ),
   );
