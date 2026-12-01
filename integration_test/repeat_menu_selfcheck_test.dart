@@ -6,7 +6,7 @@ import 'package:flutter/gestures.dart' show HitTestResult, PointerDeviceKind;
 import 'package:flutter/rendering.dart' show OffsetLayer, RenderBox;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart'
-    show DefaultTextStyle, Icon, Offset, Rect, Size, Text;
+    show DefaultTextStyle, Icon, Offset, Rect, RichText, Size, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
@@ -64,7 +64,13 @@ void main() {
         final view = tester.binding.renderViews.first;
         final layer = view.debugLayer! as OffsetLayer;
         final data = await tester.runAsync(() async {
-          final image = await layer.toImage(Offset.zero & view.size);
+          // The root layer works in physical pixels: take all of them.
+          final image = await layer.toImage(
+            Offset.zero & (view.size * tester.view.devicePixelRatio),
+          );
+          debugPrint(
+            'REPEAT-CHECK shot $name size ${image.width}x${image.height}',
+          );
           return image.toByteData(format: ui.ImageByteFormat.png);
         });
         final png = data!.buffer.asUint8List();
@@ -135,10 +141,11 @@ void main() {
       }
       for (var i = 0; i < rows.evaluate().length; i++) {
         final row = rows.at(i);
-        final text = find.descendant(of: row, matching: find.byType(Text));
-        final weight = text.evaluate().isEmpty
+        // The style the title is painted with (merged by Text into RichText).
+        final paint = find.descendant(of: row, matching: find.byType(RichText));
+        final weight = paint.evaluate().isEmpty
             ? null
-            : DefaultTextStyle.of(tester.element(text.first)).style.fontWeight;
+            : tester.widget<RichText>(paint.first).text.style?.fontWeight;
         final marks = find
             .descendant(
               of: row,
