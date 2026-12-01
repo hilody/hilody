@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/database/queue_store.dart';
@@ -418,6 +419,12 @@ Future<void> _openPluginSettingsAndBack(WidgetTester tester) async {
   final router = container.read(routerProvider);
   String where() =>
       router.routerDelegate.currentConfiguration.last.matchedLocation;
+  String whereWithQuery() {
+    final config = router.routerDelegate.currentConfiguration;
+    final top = config.last;
+    return (top is ImperativeRouteMatch ? top.matches.uri : config.uri)
+        .toString();
+  }
 
   router.go('/online');
   await tester.pumpAndSettle();
@@ -433,7 +440,7 @@ Future<void> _openPluginSettingsAndBack(WidgetTester tester) async {
 
   await tester.tap(openSettings);
   await tester.pumpAndSettle();
-  expect(where(), '/settings/plugins/p/$sourceId');
+  expect(whereWithQuery(), '/settings/plugins/p/$sourceId?section=config');
 
   await tester.binding.handlePopRoute();
   await tester.pumpAndSettle();

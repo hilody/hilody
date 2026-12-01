@@ -6,8 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../playback/state/now_playing_panel.dart';
+import '../../../plugins/domain/plugin_page_location.dart';
 import '../../domain/online/online_search_state.dart';
-import '../lyrics_settings_link.dart';
 import '../lyrics_spinner.dart';
 
 /// "Đang tìm trong LRCLIB…": a source that has not answered yet (or, with
@@ -80,7 +80,9 @@ class PickerFailureNote extends ConsumerWidget {
               if (!closePicker()) return;
               // The desktop Now Playing panel would hide the page.
               panel.close();
-              router.go(lyricsPluginPageLocation(sourceId));
+              router.go(
+                pluginPageLocation(sourceId, section: pluginPageConfigSection),
+              );
             }
           : null,
     );

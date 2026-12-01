@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../lyrics/ui/lyrics_for_track_modal.dart';
+import '../../../plugins/domain/plugin_page_location.dart';
 import '../../domain/settings/tool_groups.dart';
 import '../../domain/variables/variable_catalog.dart';
 import '../../domain/variables/variable_values.dart' show queueShortEntries;
@@ -63,7 +64,9 @@ class ComposerNoticeView extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final host = ref.read(chatHostProvider);
     final sendNotice = ref.read(composerSendNoticeProvider.notifier);
-    void openPlugin(String id) => host.openSettings(aiPluginPageLocation(id));
+    void openPlugin(String id) => host.openSettings(
+      pluginPageLocation(id, section: pluginPageConfigSection),
+    );
     void dismiss() => sendNotice.clear();
 
     KInlineNotice warn(

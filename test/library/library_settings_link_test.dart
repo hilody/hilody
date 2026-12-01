@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/library/domain/scan_status.dart';
-import 'package:kanaru/src/library/state/library_settings_focus.dart';
 import 'package:kanaru/src/library/state/scan/scan_capabilities.dart';
 import 'package:kanaru/src/library/state/scan_providers.dart';
 import 'package:kanaru/src/library/ui/browse/library_empty_state.dart';
@@ -84,11 +83,7 @@ void main() {
       expect(find.text('library settings'), findsOneWidget);
       expect(
         router.routerDelegate.currentConfiguration.uri.toString(),
-        librarySettingsLocation,
-      );
-      expect(
-        container.read(librarySettingsFocusProvider)?.anchor,
-        LibrarySettingsAnchor.folders,
+        librarySettingsFoldersLocation,
       );
     },
   );
@@ -118,11 +113,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       router.routerDelegate.currentConfiguration.uri.toString(),
-      librarySettingsLocation,
-    );
-    expect(
-      container.read(librarySettingsFocusProvider)?.anchor,
-      LibrarySettingsAnchor.folders,
+      librarySettingsFoldersLocation,
     );
   });
 

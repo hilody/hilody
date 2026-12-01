@@ -7,17 +7,18 @@ const String lyricsSettingsLocation = '/settings/lyrics';
 /// store route belongs to `screens/plugins`, which this module cannot import.
 const String lyricsPluginStoreLocation = '/settings/plugins?kind=lyrics';
 
-/// The page of the installed plugin [installId] (its settings and status),
-/// where "needs setup" leads. Same reason as the two above: the route belongs
-/// to `screens/plugins`.
-String lyricsPluginPageLocation(String installId) =>
-    '/settings/plugins/p/${Uri.encodeComponent(installId)}';
+/// Section id of the online sources in `?section=`; the page registers it.
+const String lyricsSettingsSourcesSection = 'sources';
+
+/// Section id of the translation block in `?section=`; the page registers it.
+const String lyricsSettingsTranslationSection = 'translation';
 
 /// Settings › Lyrics scrolled to "Nguồn lời trực tuyến" with the section
 /// pulsed once. Where the ⚙ of the lyrics modals and a plugin page lead.
-const String lyricsSourcesSettingsLocation = '/settings/lyrics?focus=sources';
+const String lyricsSourcesSettingsLocation =
+    '$lyricsSettingsLocation?section=$lyricsSettingsSourcesSection';
 
 /// Settings › Lyrics scrolled to "Dịch lời" with the section pulsed once.
 /// Where the ⚙ of the Dịch lời modal leads.
 const String lyricsTranslationSettingsLocation =
-    '/settings/lyrics?focus=translation';
+    '$lyricsSettingsLocation?section=$lyricsSettingsTranslationSection';

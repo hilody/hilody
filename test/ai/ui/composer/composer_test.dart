@@ -503,7 +503,9 @@ void main() {
         findsOneWidget,
       );
       await tester.tap(find.text('Open plugin settings'));
-      expect(setup.host.calls, ['openSettings /settings/plugins/p/p1']);
+      expect(setup.host.calls, [
+        'openSettings /settings/plugins/p/p1?section=config',
+      ]);
     });
 
     testWidgets('no model: the button reads Choose a model and the note offers '

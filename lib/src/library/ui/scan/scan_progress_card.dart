@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/scan_status.dart';
-import '../../state/library_settings_focus.dart';
 import '../../state/scan/scan_capabilities.dart';
 import '../../state/scan_providers.dart';
 import '../library_settings_links.dart';
@@ -111,11 +110,7 @@ class _ScanProgressCardState extends ConsumerState<ScanProgressCard> {
           title: Text(l10n.scanHomeNoTracks),
           showBar: false,
           action: TextButton(
-            onPressed: () => openLibrarySettings(
-              context,
-              ref,
-              focus: LibrarySettingsAnchor.folders,
-            ),
+            onPressed: () => openLibrarySettings(context, folders: true),
             child: Text(l10n.scanHomeChangeFolders),
           ),
         );

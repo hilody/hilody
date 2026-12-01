@@ -41,7 +41,8 @@ router:
   it; the chat is reopened from the ✦ button.
 
 `ai_settings_link.dart` (settings work) holds the locations the chat links to
-(`aiSettingsLocation`, `aiPluginStoreLocation`, `aiPluginPageLocation`).
+(`aiSettingsLocation`, `aiPluginStoreLocation`); plugin pages come from
+`pluginPageLocation` in `plugins/domain`.
 
 `openChatPage(router)` (same file as the host) is the one way to show the phone
 page: pushes `/chat` when absent, pops back to it when it is below other pages,
@@ -239,7 +240,7 @@ messages they are one small scrolling row above the composer.
   by editing the text, by ×, by Huỷ and by an accepted send) > the gentle
   "model without tools" line. `ComposerNoticeView` maps them to `KInlineNotice`
   (warning tone; quiet for the gentle one). Plugin settings go through
-  `ChatHost.openSettings(aiPluginPageLocation(id))`, "Tìm lời bài này" through
+  `ChatHost.openSettings(pluginPageLocation(id, section: pluginPageConfigSection))`, "Tìm lời bài này" through
   `chatFindLyricsProvider` (the lyrics modal for the playing song).
 - **Send:** `sendFromComposer` calls `ChatSessionController.send` and turns a
   refusal into the note; the field is cleared only by `SendSent` and only when
@@ -327,7 +328,7 @@ stored row:
   model_not_found [Đổi model] (`modelPickerRequestProvider.request()`), blocked
   [Thử lại], blocked host no button, removed [Chọn plugin] (`showPluginPicker`),
   key / config [Mở cài đặt plugin], broken [Mở plugin] (`ChatHost.openSettings`
-  with `aiPluginPageLocation`). Names: plugin from `chatPluginsProvider` (else
+  with `pluginPageLocation`; [Mở cài đặt plugin] adds `section: pluginPageConfigSection`). Names: plugin from `chatPluginsProvider` (else
   "Plugin"), host from `chatCardHostProvider` (first declared host), model from
   the message.
 - **Countdown:** a rate-limit card with an end time (`ErrorPart.retryAt` or the
