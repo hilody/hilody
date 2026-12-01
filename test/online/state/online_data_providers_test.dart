@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/database/tables/plugin_tables.drift.dart';
+import 'package:kanaru/src/online/data/run/install_run_queue.dart';
 import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
 import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
@@ -109,4 +113,68 @@ void main() {
       isA<StreamingRunClient>(),
     );
   });
+
+  test('one run queue serves every client', () async {
+    await start();
+    final queue = container.read(onlineRunQueueProvider);
+    expect(queue, isA<InstallRunQueue>());
+    expect(container.read(onlineRunQueueProvider), same(queue));
+  });
+
+  test('the manifest read tells loading, not streaming and scripts', () async {
+    await installStreaming(rows);
+    final lyrics = testInstallId(2);
+    await rows.installOrRevive(
+      lyrics,
+      draftOf(packageOf()),
+      const PluginSource.file('lyrics.zip'),
+    );
+    await start();
+    final reads = Provider.autoDispose.family<ManifestScriptsRead, String>(
+      readManifestScripts,
+    );
+    final scripts = container.read(reads(testInstallId()));
+    expect(scripts, isA<ManifestScripts>());
+    expect((scripts as ManifestScripts).keyToFile['search'], 'search.js');
+    expect(container.read(reads(lyrics)), isA<ManifestScriptsNotStreaming>());
+    expect(
+      container.read(reads(testInstallId(9))),
+      isA<ManifestScriptsNotStreaming>(),
+    );
+  });
+
+  test(
+    'capabilities follow the installs list through an error like before',
+    () async {
+      await installStreaming(rows);
+      final live = await rows.live();
+      final feed = StreamController<List<PluginRow>>();
+      addTearDown(feed.close);
+      container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          pluginRowsProvider.overrideWithValue(rows),
+          pluginConfigStoreProvider.overrideWithValue(
+            PluginConfigStore(db, rows),
+          ),
+          pluginRunnerProvider.overrideWithValue(FakePluginRunner()),
+          installedPluginsProvider.overrideWith((ref) => feed.stream),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.listen(installedPluginsProvider, (_, _) {});
+      feed.add(live);
+      await pumpEventQueue();
+      expect(
+        container.read(onlineCapabilitiesProvider(testInstallId())),
+        isNotNull,
+      );
+      feed.addError(StateError('db'));
+      await pumpEventQueue();
+      expect(
+        container.read(onlineCapabilitiesProvider(testInstallId())),
+        isNull,
+      );
+    },
+  );
 }
