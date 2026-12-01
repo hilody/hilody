@@ -22,7 +22,7 @@ String? idProblem(Object? id) {
 }
 
 /// [value] cleaned when it is a string of 1 to [max] code points, else null.
-String? _text(Object? value, int max) {
+String? cleanedText(Object? value, int max) {
   if (value is! String) return null;
   final text = cleanText(value);
   if (text.isEmpty || text.runes.length > max) return null;
@@ -45,7 +45,7 @@ String? _text(Object? value, int max) {
   final id = raw['id'];
   final problem = idProblem(id);
   if (problem != null) return (null, problem);
-  final title = _text(raw['title'], maxTitleRunes);
+  final title = cleanedText(raw['title'], maxTitleRunes);
   if (title == null) {
     return (null, 'title must be 1 to $maxTitleRunes characters');
   }
@@ -55,27 +55,30 @@ String? _text(Object? value, int max) {
       kind: kind,
       id: id as String,
       title: title,
-      subtitle: _text(raw['subtitle'], maxSubtitleRunes),
-      artist: _text(raw['artist'], maxArtistRunes),
-      artists: _readArtists(raw['artists']),
+      subtitle: cleanedText(raw['subtitle'], maxSubtitleRunes),
+      artist: cleanedText(raw['artist'], maxArtistRunes),
+      artists: readCardArtists(raw['artists']),
       album: _readAlbum(raw),
       duration: ms == null || ms > maxDurationMs
           ? null
           : Duration(milliseconds: ms),
       artworkUrl: httpsLink(raw['artworkUrl']),
       webUrl: httpsLink(raw['webUrl']),
+      plays: _plays(raw['plays']),
+      hasLyrics: raw['hasLyrics'] == true,
     ),
     null,
   );
 }
 
-List<CardRef> _readArtists(Object? raw) {
+/// The `artists` array of a card or detail header (at most [maxCardArtists]).
+List<CardRef> readCardArtists(Object? raw) {
   if (raw is! List) return const [];
   final out = <CardRef>[];
   for (final entry in raw) {
     if (out.length >= maxCardArtists) break;
     if (entry is! Map) continue;
-    final name = _text(entry['title'], maxArtistRunes);
+    final name = cleanedText(entry['title'], maxArtistRunes);
     if (name == null) continue;
     final id = entry['id'];
     out.add(
@@ -91,9 +94,23 @@ CardRef? _readAlbum(Map<Object?, Object?> raw) {
       ? albums.first as Map
       : null;
   final name =
-      _text(raw['album'], maxTitleRunes) ??
-      (first == null ? null : _text(first['title'], maxTitleRunes));
+      cleanedText(raw['album'], maxTitleRunes) ??
+      (first == null ? null : cleanedText(first['title'], maxTitleRunes));
   if (name == null) return null;
   final id = first?['id'];
   return CardRef(id: idProblem(id) == null ? id as String : null, name: name);
+}
+
+/// A play count: a whole number from 0 to [maxPlays] (a whole double counts).
+int? _plays(Object? value) {
+  final int number;
+  if (value is int) {
+    number = value;
+  } else if (value is double && value.isFinite && value == value.truncate()) {
+    if (value.abs() > maxPlays) return null;
+    number = value.toInt();
+  } else {
+    return null;
+  }
+  return number >= 0 && number <= maxPlays ? number : null;
 }

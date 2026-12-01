@@ -112,7 +112,8 @@ void main() {
   });
 
   group('serial per install', () {
-    test('search and stream never overlap; stream jumps the queue', () async {
+    test('a stream cuts the search in flight, goes first, the search runs '
+        'again', () async {
       final gates = <Completer<RunOutcome>>[];
       FakeScript slow(RunOutcome o) => (_, _) {
         final c = Completer<RunOutcome>();
@@ -126,15 +127,17 @@ void main() {
       final s2 = client.search(id, 'two');
       final st = client.stream(id, 'x');
       await pumpEventQueue();
-      expect(runner.calls.map((c) => c.script), ['search']);
-      gates[0].complete(const RunOk(''));
-      await pumpEventQueue();
       expect(runner.calls.map((c) => c.script), ['search', 'stream']);
       gates[1].complete(const RunOk(''));
       await pumpEventQueue();
       expect(runner.calls.map((c) => c.script), ['search', 'stream', 'search']);
+      expect(runner.calls[2].input, {'query': 'one'});
       gates[2].complete(const RunOk(''));
-      await Future.wait([s1, s2, st]);
+      await pumpEventQueue();
+      expect(runner.calls[3].input, {'query': 'two'});
+      gates[3].complete(const RunOk(''));
+      final results = await Future.wait([s1, s2, st]);
+      expect(results[0], isA<OnlineOk<PageRead>>());
       expect(runner.maxInFlight, 1);
     });
 
@@ -229,10 +232,12 @@ void main() {
   });
 
   group('stream queue wait', () {
-    testWidgets('behind a long run: busy after 5 s, never run', (tester) async {
-      runner.blockUntilCancelled(id, 'search');
+    testWidgets('behind a running stream: busy after 5 s, never run', (
+      tester,
+    ) async {
+      runner.blockUntilCancelled(id, 'stream');
       final running = RunCancel();
-      final search = client.search(id, 'q', cancel: running);
+      final blocker = client.stream(id, 'a', cancel: running);
       await tester.pump();
       OnlineResult<StreamRead>? result;
       final stream = client.stream(id, 'x').then((r) => result = r);
@@ -242,17 +247,17 @@ void main() {
       await stream;
       expect(failed(result!).kind, OnlineFailureKind.busy);
       expect(failed(result!).failureClass, OnlineFailureClass.source);
-      expect(runner.calls.map((c) => c.script), ['search']);
+      expect(runner.calls.map((c) => c.script), ['stream']);
       running.cancel();
-      await search;
+      await blocker;
     });
 
     testWidgets('a caller cancel while waiting is abandoned, not busy', (
       tester,
     ) async {
-      runner.blockUntilCancelled(id, 'search');
+      runner.blockUntilCancelled(id, 'stream');
       final running = RunCancel();
-      final search = client.search(id, 'q', cancel: running);
+      final blocker = client.stream(id, 'a', cancel: running);
       await tester.pump();
       final waiting = RunCancel();
       final stream = client.stream(id, 'x', cancel: waiting);
@@ -260,7 +265,7 @@ void main() {
       waiting.cancel();
       expect(await stream, isA<OnlineAbandoned<StreamRead>>());
       running.cancel();
-      await search;
+      await blocker;
     });
   });
 
@@ -426,6 +431,98 @@ void main() {
         expect(isolateCalls, 1);
       },
     );
+  });
+
+  group('a stream cutting a search', () {
+    FakeScript firstBlocksThen(RunOutcome o) {
+      var n = 0;
+      return (_, _) => ++n == 1 ? Completer<RunOutcome>().future : o;
+    }
+
+    test(
+      'cut once: the search runs again and its result is returned',
+      () async {
+        runner
+          ..on(id, 'search', firstBlocksThen(pageOk()))
+          ..answer(id, 'stream', streamOk());
+        final search = client.search(id, 'q');
+        await pumpEventQueue();
+        final stream = client.stream(id, 'x');
+        expect(await search, isA<OnlineOk<PageRead>>());
+        expect(await stream, isA<OnlineOk<StreamRead>>());
+        expect(runner.calls.map((c) => c.script), [
+          'search',
+          'stream',
+          'search',
+        ]);
+      },
+    );
+
+    test('cut twice: busy, no third run', () async {
+      runner
+        ..blockUntilCancelled(id, 'search')
+        ..answer(id, 'stream', streamOk());
+      final search = client.search(id, 'q');
+      await pumpEventQueue();
+      await client.stream(id, 'one');
+      await pumpEventQueue();
+      expect(runner.callsOf(id, 'search'), 2);
+      await client.stream(id, 'two');
+      expect(failed(await search).kind, OnlineFailureKind.busy);
+      expect(runner.callsOf(id, 'search'), 2);
+      expect(runner.callsOf(id, 'stream'), 2);
+    });
+
+    test(
+      'the caller cancelling wins over the cut: abandoned, one run',
+      () async {
+        runner
+          ..blockUntilCancelled(id, 'search')
+          ..answer(id, 'stream', streamOk());
+        final cancel = RunCancel();
+        final search = client.search(id, 'q', cancel: cancel);
+        await pumpEventQueue();
+        cancel.cancel();
+        await client.stream(id, 'x');
+        expect(await search, isA<OnlineAbandoned<PageRead>>());
+        expect(runner.callsOf(id, 'search'), 1);
+      },
+    );
+
+    test('a prefetch (not urgent) cuts nothing', () async {
+      runner
+        ..blockUntilCancelled(id, 'search')
+        ..answer(id, 'stream', streamOk());
+      final running = RunCancel();
+      final search = client.search(id, 'q', cancel: running);
+      await pumpEventQueue();
+      final waiting = RunCancel();
+      final prefetch = client.stream(id, 'x', urgent: false, cancel: waiting);
+      await pumpEventQueue();
+      expect(runner.cancelled, isEmpty);
+      waiting.cancel();
+      expect(await prefetch, isA<OnlineAbandoned<StreamRead>>());
+      running.cancel();
+      expect(await search, isA<OnlineAbandoned<PageRead>>());
+    });
+
+    test('a stream in flight is never cut', () async {
+      var n = 0;
+      runner.on(
+        id,
+        'stream',
+        (_, _) => ++n == 1 ? Completer<RunOutcome>().future : streamOk(),
+      );
+      final running = RunCancel();
+      final first = client.stream(id, 'a', cancel: running);
+      await pumpEventQueue();
+      final second = client.stream(id, 'b');
+      await pumpEventQueue();
+      expect(runner.cancelled, isEmpty);
+      running.cancel();
+      expect(await first, isA<OnlineAbandoned<StreamRead>>());
+      expect(await second, isA<OnlineOk<StreamRead>>());
+    });
   });
 
   test('the queue is idle after calls end', () async {

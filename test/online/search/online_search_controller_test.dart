@@ -162,7 +162,7 @@ void main() {
       expect(view(), isA<SearchFailed>());
     });
 
-    test('retry cancels the previous run and loads again', () async {
+    test('retry after a failed first page loads again with a new run', () async {
       final tokens = <RunCancel?>[];
       var n = 0;
       runner.on(install, 'search', (_, cancel) {
@@ -179,7 +179,8 @@ void main() {
       await settle();
       expect(view(), isA<SearchResults>());
       expect(tokens.length, 2);
-      expect(tokens.first!.isCancelled, isTrue);
+      // The queue gives each run its own token, unlinked when the run ends;
+      // the first run had already failed, so only the new run's token counts.
       expect(tokens.last!.isCancelled, isFalse);
     });
 

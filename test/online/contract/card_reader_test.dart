@@ -181,4 +181,18 @@ void main() {
     );
     expect(c!.artists, hasLength(10));
   });
+
+  test('plays and hasLyrics', () {
+    OnlineCard read(Map<String, Object?> o) => readCard(card(o)).$1!;
+    expect(read({'plays': 0}).plays, 0);
+    expect(read({'plays': 12.0}).plays, 12);
+    expect(read({'plays': 10000000000000}).plays, 10000000000000);
+    for (final bad in [-1, 10000000000001, 1.5, double.nan, '5', true]) {
+      expect(read({'plays': bad}).plays, isNull, reason: '$bad');
+    }
+    expect(read({'hasLyrics': true}).hasLyrics, isTrue);
+    expect(read({'hasLyrics': 'true'}).hasLyrics, isFalse);
+    expect(read({}).hasLyrics, isFalse);
+    expect(read({'plays': 1}) == read({'plays': 2}), isFalse);
+  });
 }

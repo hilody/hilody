@@ -1,69 +1,126 @@
 import 'dart:async';
 
+import '../../../plugins/data/run/run_cancel.dart';
 import '../../../plugins/domain/net/cancel_token.dart';
 
 /// A waiter's turn did not come within its `maxWait`.
 class QueueWaitExceeded implements Exception {
   const QueueWaitExceeded();
-
   @override
   String toString() => 'QueueWaitExceeded';
 }
 
-/// Runs one body at a time per plugin install. Waiters go first in, first
-/// out; a priority waiter goes ahead of every non-priority one (never ahead
-/// of the body in flight).
+sealed class QueueResult<T> {
+  const QueueResult();
+}
+
+/// The body ran (the last run, when it was cut once and run again).
+final class QueueRan<T> extends QueueResult<T> {
+  const QueueRan(this.value);
+  final T value;
+}
+
+/// The caller's cancel fired while the call waited for its turn.
+final class QueueCancelled<T> extends QueueResult<T> {
+  const QueueCancelled();
+}
+
+/// An urgent waiter cut the body a second time: it is not run a third time.
+final class QueuePreempted<T> extends QueueResult<T> {
+  const QueuePreempted();
+}
+
+/// Runs one body at a time per plugin install, first in first out; a priority
+/// waiter goes ahead of non-priority ones, and an urgent one also cuts a
+/// preemptible body in flight.
 class InstallRunQueue {
   final _lanes = <String, _Lane>{};
 
   /// True when nothing runs or waits for [installId].
   bool isIdle(String installId) => !_lanes.containsKey(installId);
 
-  /// Runs [body] when the install's turn comes and returns its result, or
-  /// null without running it when [cancel] fires (or was fired) while
-  /// waiting. A throwing body rethrows to its caller and frees the slot. When
-  /// [maxWait] is set and the turn has not come by then, the waiter leaves
-  /// the queue without running and [QueueWaitExceeded] is thrown (a body
-  /// already running is never cut).
-  Future<T?> run<T>(
+  /// Runs [body] when the install's turn comes, with this turn's own token
+  /// (linked to [cancel]). [QueueCancelled] when [cancel] fires while
+  /// waiting; [QueueWaitExceeded] is thrown past [maxWait]; a throwing body
+  /// rethrows and frees the slot.
+  ///
+  /// A non-null [preemptedIf] makes the body preemptible: an [urgent]
+  /// priority waiter cancels its token, and if the result then satisfies
+  /// [preemptedIf] (a throwing predicate counts as no) the call waits again
+  /// (after the priority waiters, before the others) and runs once more; cut
+  /// twice it is [QueuePreempted]. A run that finished before the cut landed
+  /// is kept, and the caller's own cancel wins: [QueueRan], no re-run.
+  Future<QueueResult<T>> run<T>(
     String installId,
-    Future<T> Function() body, {
+    Future<T> Function(RunCancel turn) body, {
     bool priority = false,
+    bool urgent = false,
+    bool Function(T result)? preemptedIf,
     CancelToken? cancel,
     Duration? maxWait,
   }) async {
-    if (cancel != null && cancel.isCancelled) return null;
-    final lane = _lanes[installId];
-    if (lane == null) {
+    if (cancel != null && cancel.isCancelled) return QueueCancelled<T>();
+    final existing = _lanes[installId];
+    if (existing == null) {
       _lanes[installId] = _Lane();
     } else {
-      final waiter = _Waiter(priority);
-      lane.add(waiter);
-      final stop = cancel?.listen(() {
-        if (lane.remove(waiter)) waiter.turn.complete(_Turn.cancelled);
-      });
-      final timer = maxWait == null
-          ? null
-          : Timer(maxWait, () {
-              if (lane.remove(waiter)) waiter.turn.complete(_Turn.timedOut);
-            });
-      final turn = await waiter.turn.future;
-      timer?.cancel();
-      stop?.call();
-      switch (turn) {
-        case _Turn.granted:
-          break;
-        case _Turn.cancelled:
-          return null;
-        case _Turn.timedOut:
-          throw const QueueWaitExceeded();
+      final waiter = _Waiter(priority: priority, urgent: urgent && priority);
+      existing.add(waiter);
+      final t = await _wait(existing, waiter, cancel, maxWait);
+      if (t == _Turn.cancelled) return QueueCancelled<T>();
+    }
+    var cuts = 0;
+    while (true) {
+      final lane = _lanes[installId]!;
+      final flight = _Flight(preemptible: preemptedIf != null);
+      lane.flight = flight;
+      final unlink = cancel?.listen(flight.turn.cancel);
+      final T result;
+      try {
+        result = await body(flight.turn);
+      } catch (_) {
+        unlink?.call();
+        lane.endFlight(flight);
+        _release(installId);
+        rethrow;
+      }
+      unlink?.call();
+      lane.endFlight(flight);
+      if ((cancel?.isCancelled ?? false) ||
+          !flight.cut ||
+          !_cutResult(preemptedIf, result)) {
+        _release(installId);
+        return QueueRan<T>(result);
+      }
+      final again = _Waiter(priority: false, urgent: false);
+      if (++cuts == 1) lane.addResumed(again);
+      _release(installId);
+      if (cuts > 1) return QueuePreempted<T>();
+      if (await _wait(lane, again, cancel, null) == _Turn.cancelled) {
+        return QueueCancelled<T>();
       }
     }
-    try {
-      return await body();
-    } finally {
-      _release(installId);
-    }
+  }
+
+  /// Waits for [waiter]'s turn (already added to [lane]).
+  Future<_Turn> _wait(
+    _Lane lane,
+    _Waiter waiter,
+    CancelToken? cancel,
+    Duration? maxWait,
+  ) async {
+    final stop = cancel?.listen(() {
+      if (lane.remove(waiter)) waiter.turn.complete(_Turn.cancelled);
+    });
+    final timer = maxWait == null
+        ? null
+        : Timer(maxWait, () {
+            if (lane.remove(waiter)) waiter.turn.complete(_Turn.timedOut);
+          });
+    final turn = await waiter.turn.future;
+    timer?.cancel();
+    stop?.call();
+    return turn == _Turn.timedOut ? throw const QueueWaitExceeded() : turn;
   }
 
   void _release(String installId) {
@@ -78,28 +135,62 @@ class InstallRunQueue {
   }
 }
 
+/// A predicate that throws counts as "not cut": the result is kept.
+bool _cutResult<T>(bool Function(T)? test, T result) {
+  try {
+    return test!(result);
+  } on Object {
+    return false;
+  }
+}
+
 enum _Turn { granted, cancelled, timedOut }
 
 class _Waiter {
-  _Waiter(this.priority);
+  _Waiter({required this.priority, required this.urgent});
 
-  final bool priority;
+  final bool priority, urgent;
   final turn = Completer<_Turn>();
+}
+
+class _Flight {
+  _Flight({required this.preemptible});
+
+  final turn = RunCancel();
+  final bool preemptible;
+  bool cut = false;
 }
 
 class _Lane {
   final _waiters = <_Waiter>[];
+  _Flight? flight;
 
   void add(_Waiter w) {
-    if (!w.priority) {
+    if (w.priority) {
+      _insertAfterPriority(w);
+      if (w.urgent) _cutFlight();
+    } else {
       _waiters.add(w);
-      return;
     }
+  }
+
+  /// A cut run waits again: after the priority waiters, before the others.
+  void addResumed(_Waiter w) => _insertAfterPriority(w);
+
+  void _insertAfterPriority(_Waiter w) {
     final at = _waiters.indexWhere((o) => !o.priority);
     _waiters.insert(at < 0 ? _waiters.length : at, w);
   }
 
-  bool remove(_Waiter w) => _waiters.remove(w);
+  void _cutFlight() {
+    final f = flight;
+    if (f == null || !f.preemptible || f.cut) return;
+    f.cut = true;
+    f.turn.cancel();
+  }
 
+  void endFlight(_Flight f) => flight = identical(flight, f) ? null : flight;
+
+  bool remove(_Waiter w) => _waiters.remove(w);
   _Waiter? pop() => _waiters.isEmpty ? null : _waiters.removeAt(0);
 }

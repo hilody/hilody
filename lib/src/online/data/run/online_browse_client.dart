@@ -1,0 +1,194 @@
+import '../../../plugins/data/run/plugin_runner.dart';
+import '../../../plugins/data/run/run_cancel.dart';
+import '../../domain/contract/declared_scripts.dart';
+import '../../domain/contract/genre_list.dart';
+import '../../domain/contract/home_answer.dart';
+import '../../domain/contract/online_card.dart';
+import '../../domain/contract/online_detail.dart';
+import '../../domain/contract/online_page.dart';
+import '../../domain/contract/script_call.dart';
+import '../../domain/failure/online_failure.dart';
+import '../../domain/link/pasted_link.dart';
+import '../contract/card_reader.dart';
+import 'browse_run.dart';
+import 'install_run_queue.dart';
+import 'isolate_runner.dart';
+import 'run_finish.dart';
+import 'run_reads.dart';
+
+/// Runs the browse scripts of a streaming plugin (`home`, tabs and lazy
+/// sections, `genre`, `album`, `playlist`, `artist`, `related`, `resolve`).
+///
+/// Every call goes through the shared per-install queue as a non-priority,
+/// preemptible run (the current track's `stream` may cut it once), with
+/// inputs never logged. A locked install, or a lock state that cannot be
+/// read, runs nothing (fail closed). Every call takes the install's
+/// [DeclaredScripts] first; the install id is theirs.
+class OnlineBrowseClient {
+  OnlineBrowseClient(
+    PluginRunner runner,
+    InstallRunQueue queue,
+    Future<Set<String>> Function() lockedIds, {
+    IsolateRunner run = runInIsolate,
+  }) : _run = BrowseRunner(runner, queue, lockedIds),
+       _isolate = run;
+
+  final BrowseRunner _run;
+  final IsolateRunner _isolate;
+
+  Future<OnlineResult<HomeRead>> home(
+    DeclaredScripts scripts, {
+    required RunCancel cancel,
+  }) => _run<HomeRead>(
+    scripts,
+    'home',
+    const {},
+    (json) => readHomeIn(_isolate, json, scripts),
+    cancel,
+    isEmpty: homeReadIsEmpty,
+    notes: (r) => r.rejectionSummary,
+  );
+
+  /// A tab or "see all" page: the script and input of [call].
+  Future<OnlineResult<PageRead>> page(
+    DeclaredScripts scripts,
+    ScriptCall call, {
+    String? next,
+    required RunCancel cancel,
+  }) => _pageOf(
+    scripts,
+    _own(scripts, call),
+    {'input': call.input, 'next': ?next},
+    false,
+    next,
+    cancel,
+  );
+
+  /// The cards of a lazy section.
+  Future<OnlineResult<PageRead>> lazy(
+    DeclaredScripts scripts,
+    ScriptCall call, {
+    required RunCancel cancel,
+  }) => _pageOf(
+    scripts,
+    _own(scripts, call),
+    {'input': call.input},
+    true,
+    null,
+    cancel,
+  );
+
+  Future<OnlineResult<GenreListRead>> genres(
+    DeclaredScripts scripts, {
+    required RunCancel cancel,
+  }) => _run<GenreListRead>(
+    scripts,
+    'genre',
+    const {},
+    (json) => readGenreListIn(_isolate, json, scripts),
+    cancel,
+    isEmpty: genreReadIsEmpty,
+    notes: (r) => r.rejectionSummary,
+  );
+
+  Future<OnlineResult<DetailRead>> album(
+    DeclaredScripts scripts,
+    String id, {
+    String? next,
+    required RunCancel cancel,
+  }) => _detail(scripts, 'album', id, next, cancel);
+
+  Future<OnlineResult<DetailRead>> playlist(
+    DeclaredScripts scripts,
+    String id, {
+    String? next,
+    required RunCancel cancel,
+  }) => _detail(scripts, 'playlist', id, next, cancel);
+
+  Future<OnlineResult<DetailRead>> artist(
+    DeclaredScripts scripts,
+    String id, {
+    String? next,
+    required RunCancel cancel,
+  }) => _detail(scripts, 'artist', id, next, cancel);
+
+  /// Tracks related to [trackId].
+  Future<OnlineResult<PageRead>> related(
+    DeclaredScripts scripts,
+    String trackId, {
+    String? next,
+    required RunCancel cancel,
+  }) => _pageOf(
+    scripts,
+    'related',
+    {'id': _checked(trackId), 'next': ?next},
+    false,
+    next,
+    cancel,
+  );
+
+  /// The card a pasted link stands for.
+  Future<OnlineResult<OnlineCard>> resolve(
+    DeclaredScripts scripts,
+    CheckedLink link, {
+    required RunCancel cancel,
+  }) {
+    if (link.installId != scripts.installId) {
+      throw ArgumentError('link belongs to another install');
+    }
+    return _run<OnlineCard>(
+      scripts,
+      'resolve',
+      {'url': link.normalized},
+      (json) => readResolveIn(_isolate, json),
+      cancel,
+    );
+  }
+
+  /// The script of [call], which must be of this install.
+  String _own(DeclaredScripts scripts, ScriptCall call) {
+    if (call.installId != scripts.installId) {
+      throw ArgumentError('call belongs to another install');
+    }
+    return call.script;
+  }
+
+  Future<OnlineResult<PageRead>> _pageOf(
+    DeclaredScripts scripts,
+    String script,
+    Map<String, Object?> input,
+    bool lazyAnswer,
+    String? next,
+    RunCancel cancel,
+  ) => _run<PageRead>(
+    scripts,
+    script,
+    input,
+    (json) => readPageIn(_isolate, json, scripts, lazyAnswer, next),
+    cancel,
+    isEmpty: pageReadIsEmpty,
+    notes: (r) => r.rejectionSummary,
+  );
+
+  Future<OnlineResult<DetailRead>> _detail(
+    DeclaredScripts scripts,
+    String script,
+    String id,
+    String? next,
+    RunCancel cancel,
+  ) => _run<DetailRead>(
+    scripts,
+    script,
+    {'id': _checked(id), 'next': ?next},
+    (json) => readDetailIn(_isolate, json, scripts, next),
+    cancel,
+    isEmpty: (r) => r.detail.isEmpty,
+    notes: (r) => r.rejectionSummary,
+  );
+}
+
+String _checked(String id) {
+  final problem = idProblem(id);
+  if (problem != null) throw ArgumentError(problem);
+  return id;
+}

@@ -4,30 +4,29 @@ import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/run/run_outcome.dart';
 import '../../../plugins/domain/run/run_request.dart';
 import '../../domain/contract/contract_limits.dart';
-import '../../domain/contract/online_output_exception.dart';
 import '../../domain/contract/online_page.dart';
 import '../../domain/contract/stream_answer.dart';
 import '../../domain/failure/online_failure.dart';
-import '../../domain/failure/run_outcome_failures.dart';
 import '../contract/autocomplete_reader.dart';
-import '../contract/page_reader.dart';
-import '../contract/stream_reader.dart';
 import 'install_run_queue.dart';
 import 'isolate_runner.dart';
+import 'run_finish.dart';
+import 'run_reads.dart';
 
 const autocompleteTimeout = Duration(seconds: 5);
 const pageRunTimeout = Duration(seconds: 20);
 const streamRunTimeout = Duration(seconds: 20);
 
-/// How long a `stream` call waits for its turn behind a run in flight.
+/// How long a `stream` call waits for its turn.
 const streamQueueWait = Duration(seconds: 5);
 
 /// The only way the online module runs a streaming plugin's scripts.
 ///
 /// `search` and `stream` run one at a time per install (a `stream` goes
-/// ahead of waiting searches). `autocomplete` runs outside that queue with
-/// empty storage that is never saved, so a whole-map storage write-back
-/// cannot race a search, and a newer autocomplete cancels the older one.
+/// ahead of waiting searches and, by default, cuts a search or browse run in
+/// flight of the same install; the cut run runs again once). `autocomplete`
+/// runs outside that queue with empty storage that is never saved, and a
+/// newer autocomplete cancels the older one.
 /// Inputs are never written to the run log: they hold what the user typed.
 class StreamingRunClient {
   StreamingRunClient(
@@ -52,67 +51,65 @@ class StreamingRunClient {
     String? filter,
     RunCancel? cancel,
   }) async {
-    final text = _checkedQuery(query);
-    final outcome = await _queued(
+    return _queued<PageRead>(
       installId,
       PluginRunRequest(
         installId: installId,
         script: 'search',
-        input: {'query': text, 'next': ?next, 'filter': ?filter},
+        input: {'query': checkedQuery(query), 'next': ?next, 'filter': ?filter},
         timeout: pageRunTimeout,
         kinds: const {PluginKind.streaming},
         logInput: false,
       ),
-      priority: false,
+      preemptedIf: endedByCaller,
       cancel: cancel,
-    );
-    if (outcome == null) return const OnlineAbandoned();
-    return _finish<PageRead>(
-      installId,
-      'search',
-      outcome,
-      OnlineScriptRole.page,
-      (json) => _readSearch(_isolate, json, next),
-      isEmpty: (read) => read.page.sections.every((s) => s.cards.isEmpty),
-      notes: (read) => read.rejectionSummary,
+      finish: (outcome) => finishOnlineRun<PageRead>(
+        _runner,
+        installId,
+        'search',
+        outcome,
+        OnlineScriptRole.page,
+        (json) => readSearchIn(_isolate, json, next),
+        isEmpty: pageReadIsEmpty,
+        notes: (read) => read.rejectionSummary,
+      ),
     );
   }
 
   /// A playable answer, or [StreamUnsupported] (returned as `OnlineOk`: the
   /// caller maps it to the item-level cause and keeps the media type).
+  /// [urgent] (the current track) cuts a search or browse run in flight of
+  /// the same install; a prefetch passes false. A `stream` is never cut.
   Future<OnlineResult<StreamRead>> stream(
     String installId,
     String itemId, {
     bool fresh = false,
     RunCancel? cancel,
+    bool urgent = true,
   }) async {
     if (itemId.isEmpty) throw ArgumentError('itemId must not be empty');
-    final RunOutcome? outcome;
-    try {
-      outcome = await _queued(
-        installId,
-        PluginRunRequest(
-          installId: installId,
-          script: 'stream',
-          input: {'id': itemId, if (fresh) 'fresh': true},
-          timeout: streamRunTimeout,
-          kinds: const {PluginKind.streaming},
-          logInput: false,
-        ),
-        priority: true,
-        cancel: cancel,
-        maxWait: _queueWait,
-      );
-    } on QueueWaitExceeded {
-      return const OnlineFailed(OnlineFailure(OnlineFailureKind.busy));
-    }
-    if (outcome == null) return const OnlineAbandoned();
-    return _finish<StreamRead>(
+    return _queued<StreamRead>(
       installId,
-      'stream',
-      outcome,
-      OnlineScriptRole.stream,
-      (json) => _readStream(_isolate, json),
+      PluginRunRequest(
+        installId: installId,
+        script: 'stream',
+        input: {'id': itemId, if (fresh) 'fresh': true},
+        timeout: streamRunTimeout,
+        kinds: const {PluginKind.streaming},
+        logInput: false,
+      ),
+      priority: true,
+      urgent: urgent,
+      cancel: cancel,
+      maxWait: _queueWait,
+      finish: (outcome) => finishOnlineRun<StreamRead>(
+        _runner,
+        installId,
+        'stream',
+        outcome,
+        OnlineScriptRole.stream,
+        (json) => readStreamIn(_isolate, json),
+      ),
     );
   }
 
@@ -142,7 +139,8 @@ class StreamingRunClient {
         cancel: cancel,
       );
       if (cancel.isCancelled) return const OnlineAbandoned();
-      return await _finish<List<String>>(
+      return await finishOnlineRun<List<String>>(
+        _runner,
         installId,
         'autocomplete',
         outcome,
@@ -159,82 +157,34 @@ class StreamingRunClient {
     }
   }
 
-  /// Cancels the install's running autocomplete, if any (its call returns
-  /// `OnlineAbandoned`).
-  void cancelAutocomplete(String installId) =>
-      _autocompletes.remove(installId)?.cancel();
+  /// Cancels the install's running autocomplete (it returns `OnlineAbandoned`).
+  void cancelAutocomplete(String id) => _autocompletes.remove(id)?.cancel();
 
-  Future<RunOutcome?> _queued(
+  /// Queues the run of [request]; past [maxWait] the call is `busy`.
+  Future<OnlineResult<T>> _queued<T>(
     String installId,
     PluginRunRequest request, {
-    required bool priority,
+    bool priority = false,
+    bool urgent = false,
+    bool Function(RunOutcome outcome)? preemptedIf,
     RunCancel? cancel,
     Duration? maxWait,
-  }) => _queue.run<RunOutcome>(
-    installId,
-    () => _runner.run(request, cancel: cancel),
-    priority: priority,
-    cancel: cancel,
-    maxWait: maxWait,
-  );
-
-  Future<OnlineResult<T>> _finish<T>(
-    String installId,
-    String script,
-    RunOutcome outcome,
-    OnlineScriptRole role,
-    Future<T> Function(String json) read, {
-    bool Function(T value)? isEmpty,
-    String? Function(T value)? notes,
-    bool report = true,
+    required Future<OnlineResult<T>> Function(RunOutcome outcome) finish,
   }) async {
-    switch (decideOnlineRun(outcome, role: role)) {
-      case OnlineRunAbandoned():
-        return OnlineAbandoned<T>();
-      case OnlineRunFailed(:final failure):
-        return OnlineFailed<T>(failure);
-      case OnlineRunData(:final json, :final sticky):
-        final T value;
-        try {
-          value = await read(json);
-        } on OnlineOutputException catch (e) {
-          if (report) _runner.reportRejectedOutput(installId, script, e.reason);
-          return const OnlineFailed(
-            OnlineFailure(OnlineFailureKind.invalidOutput),
-          );
-        }
-        final summary = notes?.call(value);
-        if (report && summary != null) {
-          _runner.reportRejectedOutput(installId, script, summary);
-        }
-        // An empty answer with a failure inside the run is a failure, never
-        // "no results"; a non-empty one counts.
-        if (sticky != null && (isEmpty?.call(value) ?? false)) {
-          return OnlineFailed<T>(sticky);
-        }
-        return OnlineOk<T>(value);
+    final QueueResult<RunOutcome> result;
+    try {
+      result = await _queue.run<RunOutcome>(
+        installId,
+        (turn) => _runner.run(request, cancel: turn),
+        priority: priority,
+        urgent: urgent,
+        preemptedIf: preemptedIf,
+        cancel: cancel,
+        maxWait: maxWait,
+      );
+    } on QueueWaitExceeded {
+      return const OnlineFailed(OnlineFailure(OnlineFailureKind.busy));
     }
+    return finishQueued(result, finish);
   }
 }
-
-String _checkedQuery(String query) {
-  final text = query.trim();
-  final length = text.runes.length;
-  if (length < 1 || length > maxQueryRunes) {
-    throw ArgumentError('query must be 1-$maxQueryRunes code points');
-  }
-  return text;
-}
-
-// These take only plain values, so what reaches the isolate is the output
-// text and the cursor: a closure made inside a client method would carry the
-// whole client (database, ports), which an isolate cannot receive.
-Future<PageRead> _readSearch(IsolateRunner run, String json, String? next) =>
-    json.length > onlineIsolateThreshold
-    ? run(() => readSearchOutput(json, inputNext: next))
-    : Future.value(readSearchOutput(json, inputNext: next));
-
-Future<StreamRead> _readStream(IsolateRunner run, String json) =>
-    json.length > onlineIsolateThreshold
-    ? run(() => readStreamOutput(json))
-    : Future.value(readStreamOutput(json));

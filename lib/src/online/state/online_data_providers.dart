@@ -4,13 +4,23 @@ import '../../database/state/database_providers.dart';
 import '../../plugins/domain/package/plugin_kind.dart';
 import '../../plugins/state/plugin_run_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
+import '../data/run/install_run_queue.dart';
 import '../data/run/streaming_run_client.dart';
 import '../data/tracks/online_track_writer.dart';
 import '../domain/contract/online_capabilities.dart';
 
-/// The only way the module runs a streaming plugin's scripts.
+/// The one per-install run queue: the streaming and the browse client share
+/// it, so a `stream` can cut a browse run of the same install.
+final onlineRunQueueProvider = Provider<InstallRunQueue>(
+  (ref) => InstallRunQueue(),
+);
+
+/// The only way the module runs `search`, `stream` and `autocomplete`.
 final streamingRunClientProvider = Provider<StreamingRunClient>(
-  (ref) => StreamingRunClient(ref.watch(pluginRunnerProvider)),
+  (ref) => StreamingRunClient(
+    ref.watch(pluginRunnerProvider),
+    queue: ref.watch(onlineRunQueueProvider),
+  ),
 );
 
 final onlineTrackWriterProvider = Provider<OnlineTrackWriter>(
@@ -21,10 +31,53 @@ final onlineTrackWriterProvider = Provider<OnlineTrackWriter>(
   ),
 );
 
+/// What the manifest of one install says about its scripts.
+sealed class ManifestScriptsRead {
+  const ManifestScriptsRead();
+}
+
+/// The installs list is still loading.
+class ManifestScriptsLoading extends ManifestScriptsRead {
+  const ManifestScriptsLoading();
+}
+
+/// No such install, or it is not a streaming plugin.
+class ManifestScriptsNotStreaming extends ManifestScriptsRead {
+  const ManifestScriptsNotStreaming();
+}
+
+/// The manifest does not parse, or the installs list failed to load.
+class ManifestScriptsUnreadable extends ManifestScriptsRead {
+  const ManifestScriptsUnreadable();
+}
+
+/// The manifest's script keys with their files.
+class ManifestScripts extends ManifestScriptsRead {
+  const ManifestScripts(this.keyToFile);
+
+  final Map<String, String> keyToFile;
+}
+
+/// Reads the manifest of the streaming plugin [installId] once, for the
+/// providers that need its scripts.
+ManifestScriptsRead readManifestScripts(Ref ref, String installId) {
+  final installed = ref.watch(installedPluginProvider(installId));
+  if (installed.hasError) return const ManifestScriptsUnreadable();
+  if (!installed.hasValue) return const ManifestScriptsLoading();
+  final row = installed.requireValue;
+  if (row == null || row.kind != PluginKind.streaming.wire) {
+    return const ManifestScriptsNotStreaming();
+  }
+  final manifest = ref.watch(pluginRowsProvider).manifestOf(row);
+  if (manifest == null) return const ManifestScriptsUnreadable();
+  return ManifestScripts(manifest.scripts);
+}
+
 /// What the streaming plugin [installId] offers; null when it is not
 /// installed, not a streaming plugin, or its manifest does not parse.
 final onlineCapabilitiesProvider = Provider.autoDispose
     .family<OnlineCapabilities?, String>((ref, installId) {
+      // `.value` keeps the previous row through a stream error.
       final row = ref.watch(installedPluginProvider(installId)).value;
       if (row == null || row.kind != PluginKind.streaming.wire) return null;
       final manifest = ref.watch(pluginRowsProvider).manifestOf(row);
