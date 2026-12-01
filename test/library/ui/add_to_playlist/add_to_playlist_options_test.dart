@@ -271,6 +271,79 @@ void main() {
     expect(await opened.result, {pendingKey(1), pendingKey(2)});
   });
 
+  group('name dialog opened from the picker', () {
+    Future<AddToPlaylistPickerContent> openDialog(WidgetTester tester) async {
+      final s = await _fixture(tester, playlists: 1);
+      final c = await _content(tester, s);
+      await pumpOpener(tester, onOpen: _open(c, _Opened()));
+      await openIt(tester);
+      await tester.tap(find.text('New playlist…'));
+      await tester.pumpAndSettle();
+      return c;
+    }
+
+    FilledButton confirm(WidgetTester tester, AddToPlaylistPickerContent c) =>
+        tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, c.l10n.playlistPickerNewConfirm),
+        );
+
+    testWidgets('prefilled, fully selected, focused, counter shown', (
+      tester,
+    ) async {
+      final c = await openDialog(tester);
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller!.text, 'New playlist');
+      expect(
+        field.controller!.selection,
+        const TextSelection(baseOffset: 0, extentOffset: 12),
+      );
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText))
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      expect(find.text(c.l10n.plScreensCharCount(12, 200)), findsOneWidget);
+      expect(confirm(tester, c).onPressed, isNotNull);
+    });
+
+    testWidgets('empty and too long names block confirm', (tester) async {
+      final c = await openDialog(tester);
+      await tester.enterText(find.byType(TextField), '   ');
+      await tester.pump();
+      expect(find.text(c.l10n.playlistNameEmpty), findsOneWidget);
+      expect(confirm(tester, c).onPressed, isNull);
+
+      await tester.enterText(find.byType(TextField), 'x' * 201);
+      await tester.pump();
+      expect(find.text(c.l10n.playlistNameTooLong), findsOneWidget);
+      expect(confirm(tester, c).onPressed, isNull);
+
+      await tester.enterText(find.byType(TextField), 'ok');
+      await tester.pump();
+      expect(confirm(tester, c).onPressed, isNotNull);
+    });
+
+    testWidgets('Enter ignores an invalid name', (tester) async {
+      final c = await openDialog(tester);
+      await tester.enterText(find.byType(TextField), '');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsOneWidget);
+      expect(c.pendingNames, isEmpty);
+    });
+
+    testWidgets('Enter submits the cleaned name', (tester) async {
+      final c = await openDialog(tester);
+      await tester.enterText(find.byType(TextField), '  Gym  ');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+      expect(c.pendingNames, {pendingKey(1): 'Gym'});
+    });
+  });
+
   testWidgets('cancelling the name dialog leaves the picker as it was', (
     tester,
   ) async {

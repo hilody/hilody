@@ -355,7 +355,7 @@ what the picker shows), `_confirm` (`AddConfirmStep`), `_message` (toast text),
    songs, repeats of a queue once). The Favorites hint is only its accessible
    description. No ⓘ. The footer shows the count of ticks, or the error of the
    last confirm in the error colour until the ticks change.
-4. **Name dialog** (`showPendingPlaylistNameDialog`): a visible body line, a
+4. **Name dialog** (`PlaylistNameDialog`, the create / duplicate dialog): a
    prefilled and selected default name (`nextDefaultName` over existing and
    pending names). Nothing is created here: a pending playlist is created on
    Add only if its key is still ticked.

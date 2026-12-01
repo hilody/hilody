@@ -63,6 +63,14 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
   });
 
+  uiTest('control characters never enter the field', (t) async {
+    final h = await PlaylistUiHarness.pump(t);
+    await _open(t, h);
+    await t.enterText(_field(), 'a\tb\nc\u007Fd');
+    await t.pump();
+    expect(t.widget<TextField>(_field()).controller!.text, 'abcd');
+  });
+
   uiTest('control characters are not counted nor saved', (t) async {
     final h = await PlaylistUiHarness.pump(t);
     final l10n = h.l10n(t);

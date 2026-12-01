@@ -105,6 +105,15 @@ void main() {
     });
   }
 
+  uiTest('control characters never enter the name field', (t) async {
+    final h = await PlaylistUiHarness.pump(t);
+    final src = await seedPlaylist(t, h);
+    await _open(t, h, src);
+    await t.enterText(_name(), 'a\tb\nc\u0000d');
+    await t.pump();
+    expect(t.widget<TextField>(_name()).controller!.text, 'abcd');
+  });
+
   uiTest('unchanged Save closes without a write or a toast', (t) async {
     final h = await PlaylistUiHarness.pump(t);
     final l10n = h.l10n(t);

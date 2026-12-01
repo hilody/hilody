@@ -8,8 +8,8 @@ import '../../domain/playlists/playlist_ids.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../playlist_common/playlist_cover.dart';
 import '../playlist_common/playlist_labels.dart';
+import '../playlists/dialogs/playlist_name_dialog.dart';
 import 'add_to_playlist_model.dart';
-import 'pending_playlist_name_dialog.dart';
 
 /// Everything `showMultiSelectionPicker<String>` needs for the "add to
 /// playlist" picker, built from the playlists and per-playlist counts loaded
@@ -165,17 +165,25 @@ class AddToPlaylistPickerContent {
   );
 
   Future<SelectionOption<String>?> _addPending(BuildContext context) async {
-    final name = await showPendingPlaylistNameDialog(
+    // The dialog pops itself after `submit`, so the name is read after it.
+    String? name;
+    await showKDialog<void>(
       context,
-      initialName: nextDefaultName(
-        l10n.playlistDefaultName,
-        l10n.plAddDefaultNameNumbered,
-        [..._userNames, ...pendingNames.values],
+      builder: (_) => PlaylistNameDialog(
+        title: l10n.playlistCreateTitle,
+        confirmLabel: l10n.playlistPickerNewConfirm,
+        initialName: nextDefaultName(
+          l10n.playlistDefaultName,
+          l10n.plAddDefaultNameNumbered,
+          [..._userNames, ...pendingNames.values],
+        ),
+        submit: (n) async => name = n,
       ),
     );
-    if (name == null) return null;
+    final picked = name;
+    if (picked == null) return null;
     final key = pendingKey(++_typed);
-    pendingNames[key] = name;
+    pendingNames[key] = picked;
     return SelectionOption<String>.media(
       value: key,
       cover: KCover(
@@ -185,10 +193,10 @@ class AddToPlaylistPickerContent {
         placeholderSeed: key,
         placeholderIcon: KIcons.playlists,
       ),
-      mediaTitle: name,
+      mediaTitle: picked,
       mediaTag: l10n.playlistPickerNewBadge,
       mediaLine2: l10n.playlistPickerNewHint,
-      filterText: name,
+      filterText: picked,
     );
   }
 
