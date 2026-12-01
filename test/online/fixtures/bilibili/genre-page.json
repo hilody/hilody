@@ -1,0 +1,331 @@
+{
+  "sections": [
+    {
+      "title": "原创音乐",
+      "layout": "list",
+      "items": [
+        {
+          "kind": "track",
+          "id": "BV1fV1EzLEpN",
+          "title": "或许在另外的时空里我们会相遇",
+          "subtitle": "M3moo",
+          "artist": "M3moo",
+          "artists": [
+            {
+              "id": "3546867746998374",
+              "title": "M3moo"
+            }
+          ],
+          "durationMs": 144000,
+          "artworkUrl": "https://i0.hdslb.com/bfs/archive/64030c8879cc2cbd5d1d139d50aeaed8509cdfc6.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117682238198198"
+        },
+        {
+          "kind": "track",
+          "id": "BV1SKsK6fEg5",
+          "title": "【洛天依原创/初投稿】《譬如我》| 可那些没有天赋的人呢？",
+          "subtitle": "八万春本春",
+          "artist": "八万春本春",
+          "artists": [
+            {
+              "id": "403521281",
+              "title": "八万春本春"
+            }
+          ],
+          "durationMs": 153000,
+          "artworkUrl": "https://i1.hdslb.com/bfs/archive/0ea2cd6fa03a9236319393b14ebe26db92a048a5.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117626286117185"
+        },
+        {
+          "kind": "track",
+          "id": "318590574",
+          "title": "原创音乐小墨菲",
+          "subtitle": "陈晓婉的碗",
+          "artist": "陈晓婉的碗",
+          "artists": [
+            {
+              "id": "398108352",
+              "title": "陈晓婉的碗"
+            }
+          ],
+          "durationMs": 0,
+          "artworkUrl": "https://archive.biliimg.com/bfs/archive/5bf4529736ebbb66c5b377a4bea96a384e595225.jpg",
+          "webUrl": "https://www.bilibili.com/cheese/play/ss318590574?query_from=0&search_query=%E5%8E%9F%E5%88%9B%E9%9F%B3%E4%B9%90"
+        },
+        {
+          "kind": "track",
+          "id": "BV1Bwy6zuE3B",
+          "title": "【原创说唱】爸爸妈妈，为什么做好人这么难啊？—— 「正义」",
+          "subtitle": "有棵里里",
+          "artist": "有棵里里",
+          "artists": [
+            {
+              "id": "12939237",
+              "title": "有棵里里"
+            }
+          ],
+          "durationMs": 213000,
+          "artworkUrl": "https://i0.hdslb.com/bfs/archive/6a7a4bd884eac6f7f34da8f34b6dee0156a2aefc.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117676651318180"
+        },
+        {
+          "kind": "track",
+          "id": "BV1zGyWztEbw",
+          "title": "当琴行老板收了一台和我初中在杂物间发现的同款琴，回忆直接如潮水般涌来",
+          "subtitle": "小憩memories",
+          "artist": "小憩memories",
+          "artists": [
+            {
+              "id": "3493295724431962",
+              "title": "小憩memories"
+            }
+          ],
+          "durationMs": 311000,
+          "artworkUrl": "https://i1.hdslb.com/bfs/archive/15ce08aa2321e8e1a754b7ffeec23d8e2ea79415.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117648113343249"
+        },
+        {
+          "kind": "track",
+          "id": "BV1RjWd6GE73",
+          "title": "“当你获得了斩断过去的剑 但你却总挥不出”",
+          "subtitle": "失落花园-",
+          "artist": "失落花园-",
+          "artists": [
+            {
+              "id": "3546968051682259",
+              "title": "失落花园-"
+            }
+          ],
+          "durationMs": 118000,
+          "artworkUrl": "https://i1.hdslb.com/bfs/archive/cbab9e9ed64e73610bbbb9254623ee212007bf86.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117602747752162"
+        },
+        {
+          "kind": "track",
+          "id": "BV1J8yezdEnP",
+          "title": "“严重的抑郁不会直接失忆 而是会断断续续的失去记忆”",
+          "subtitle": "失落花园-",
+          "artist": "失落花园-",
+          "artists": [
+            {
+              "id": "3546968051682259",
+              "title": "失落花园-"
+            }
+          ],
+          "durationMs": 136000,
+          "artworkUrl": "https://i2.hdslb.com/bfs/archive/b9770f89af9749adf7c68aa801ae371a4f8b92eb.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117654236960771"
+        },
+        {
+          "kind": "track",
+          "id": "BV1EbyazUEgm",
+          "title": "“当你追了很久的剧终于迎来了大结局”",
+          "subtitle": "_银河小鱼",
+          "artist": "_银河小鱼",
+          "artists": [
+            {
+              "id": "3690993157146872",
+              "title": "_银河小鱼"
+            }
+          ],
+          "durationMs": 130000,
+          "artworkUrl": "https://i2.hdslb.com/bfs/archive/71264c1e6c7ebeae9ce765a7800a86c80870bf72.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117653414877929"
+        },
+        {
+          "kind": "track",
+          "id": "187657475",
+          "title": "Ai写歌创作转原创发行全流程教学",
+          "subtitle": "小C音乐发行",
+          "artist": "小C音乐发行",
+          "artists": [
+            {
+              "id": "3546794285861224",
+              "title": "小C音乐发行"
+            }
+          ],
+          "durationMs": 0,
+          "artworkUrl": "https://archive.biliimg.com/bfs/archive/d7fab1de01d0b826f7df28fc705994c089e81fbf.jpg",
+          "webUrl": "https://www.bilibili.com/cheese/play/ss187657475?query_from=0&search_query=%E5%8E%9F%E5%88%9B%E9%9F%B3%E4%B9%90"
+        },
+        {
+          "kind": "track",
+          "id": "BV1P7y3ziEjL",
+          "title": "【诗岸原创】我死在绵延无尽的春天",
+          "subtitle": "NK_nekoP",
+          "artist": "NK_nekoP",
+          "artists": [
+            {
+              "id": "3546676086180207",
+              "title": "NK_nekoP"
+            }
+          ],
+          "durationMs": 168000,
+          "artworkUrl": "https://i2.hdslb.com/bfs/archive/b9de6ce32d2a015ccac8d7702341075909dbc169.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117658011830716"
+        },
+        {
+          "kind": "track",
+          "id": "BV14vyWzkE4p",
+          "title": "你的意思是五年级原创古风歌吗 纳尼",
+          "subtitle": "Cecilia悄悄",
+          "artist": "Cecilia悄悄",
+          "artists": [
+            {
+              "id": "699669038",
+              "title": "Cecilia悄悄"
+            }
+          ],
+          "durationMs": 51000,
+          "artworkUrl": "https://i2.hdslb.com/bfs/archive/87b5c63247695d6a6e93f5885ca82107d0f115f1.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117647861681041"
+        },
+        {
+          "kind": "track",
+          "id": "BV1GxyWzUE4q",
+          "title": "&quot;明明那么欢快的曲调 却有一种BE感&quot;",
+          "subtitle": "小想sama",
+          "artist": "小想sama",
+          "artists": [
+            {
+              "id": "8911278",
+              "title": "小想sama"
+            }
+          ],
+          "durationMs": 130000,
+          "artworkUrl": "https://i1.hdslb.com/bfs/archive/7bc76dd60e52e056eebb9f945e470c6a4f65c738.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117648163609115"
+        },
+        {
+          "kind": "track",
+          "id": "BV1V61KzuEcc",
+          "title": "【诗岸原创】装作人的小孩  “你变成，我看夜空的眼睛……”",
+          "subtitle": "Utopia_乌托邦P",
+          "artist": "Utopia_乌托邦P",
+          "artists": [
+            {
+              "id": "1858510441",
+              "title": "Utopia_乌托邦P"
+            }
+          ],
+          "durationMs": 191000,
+          "artworkUrl": "https://i0.hdslb.com/bfs/archive/e5a3fe858e618728c9c1615c16c2dace103340fa.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117691968914812"
+        },
+        {
+          "kind": "track",
+          "id": "BV19kyszdEJw",
+          "title": "✵上帝造我？不，我造我。✵造我 𝔉𝔬𝔯𝔤𝔢 𝔐𝔶𝔰𝔢𝔩𝔣 | 原创曲",
+          "subtitle": "漆柚柚柚",
+          "artist": "漆柚柚柚",
+          "artists": [
+            {
+              "id": "570735",
+              "title": "漆柚柚柚"
+            }
+          ],
+          "durationMs": 218000,
+          "artworkUrl": "https://i0.hdslb.com/bfs/archive/2c210b8dca401d2983fd8afdd7a160f472451096.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117649539402939"
+        },
+        {
+          "kind": "track",
+          "id": "392439044",
+          "title": "【WARM HOUSE.】原创音乐制作课程",
+          "subtitle": "乐高WARM_HOUSE_",
+          "artist": "乐高WARM_HOUSE_",
+          "artists": [
+            {
+              "id": "3623649",
+              "title": "乐高WARM_HOUSE_"
+            }
+          ],
+          "durationMs": 0,
+          "artworkUrl": "https://archive.biliimg.com/bfs/archive/86235f1f415bc4fea6c72a0637b0aff832e60cbc.jpg",
+          "webUrl": "https://www.bilibili.com/cheese/play/ss392439044?query_from=0&search_query=%E5%8E%9F%E5%88%9B%E9%9F%B3%E4%B9%90"
+        },
+        {
+          "kind": "track",
+          "id": "BV1pk1Dz1E5D",
+          "title": "“连同你那颗冰冷的心脏，一同淹没于雨幕之中。”  《雨世隔绝》 星尘原创/地米p",
+          "subtitle": "地米p",
+          "artist": "地米p",
+          "artists": [
+            {
+              "id": "255137994",
+              "title": "地米p"
+            }
+          ],
+          "durationMs": 207000,
+          "artworkUrl": "https://i1.hdslb.com/bfs/archive/82cb4f02d83d0d6f0cd08ed36b56640944febdae.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117704518278750"
+        },
+        {
+          "kind": "track",
+          "id": "BV1FJWX6CEZ7",
+          "title": "“传说鸟儿一生只唱一次歌”",
+          "subtitle": "M3moo",
+          "artist": "M3moo",
+          "artists": [
+            {
+              "id": "3546867746998374",
+              "title": "M3moo"
+            }
+          ],
+          "durationMs": 117000,
+          "artworkUrl": "https://i2.hdslb.com/bfs/archive/defecd466a7791d73fb5755cc14365c6fb7ecbb6.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117602462471546"
+        },
+        {
+          "kind": "track",
+          "id": "BV1e1ysz9Epa",
+          "title": "一觉醒来，我的歌成别人的了？？",
+          "subtitle": "M3moo",
+          "artist": "M3moo",
+          "artists": [
+            {
+              "id": "3546867746998374",
+              "title": "M3moo"
+            }
+          ],
+          "durationMs": 59000,
+          "artworkUrl": "https://i1.hdslb.com/bfs/archive/36af74e8a8a2b590bad3cc34f952a15b98612350.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117649170241156"
+        },
+        {
+          "kind": "track",
+          "id": "BV1Vd15zcEzp",
+          "title": "【原创音乐】Morii",
+          "subtitle": "_Palettee_",
+          "artist": "_Palettee_",
+          "artists": [
+            {
+              "id": "484449361",
+              "title": "_Palettee_"
+            }
+          ],
+          "durationMs": 285000,
+          "artworkUrl": "https://i0.hdslb.com/bfs/archive/f2575e0b4544b977b6252b4086b29c496bc8c283.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117697287298325"
+        },
+        {
+          "kind": "track",
+          "id": "BV1vC1yzDEdQ",
+          "title": "写首原创《不记名》，词曲编曲都是我自己…",
+          "subtitle": "糖醋蛋黄",
+          "artist": "糖醋蛋黄",
+          "artists": [
+            {
+              "id": "397213719",
+              "title": "糖醋蛋黄"
+            }
+          ],
+          "durationMs": 67000,
+          "artworkUrl": "https://i0.hdslb.com/bfs/archive/260121d3a52ce34738be98ebd57f5e9bbf447f6b.jpg",
+          "webUrl": "http://www.bilibili.com/video/av117699652946821"
+        }
+      ]
+    }
+  ],
+  "next": null
+}

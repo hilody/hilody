@@ -1,0 +1,684 @@
+{
+  "filters": [
+    {
+      "title": "Bài hát",
+      "input": "songs"
+    },
+    {
+      "title": "Playlist & Album",
+      "input": "playlists"
+    },
+    {
+      "title": "Nghệ sĩ",
+      "input": "artists"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Kết quả hàng đầu",
+      "layout": "top",
+      "items": [
+        {
+          "kind": "track",
+          "id": "AgPKIiafCdV0",
+          "title": "Blinding Lights",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "The-Weeknd",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 200000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/4/b/7/3/4b73326856c641cd6fbd07733282c6eb.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-The-Weeknd/AgPKIiafCdV0.html"
+        }
+      ]
+    },
+    {
+      "title": "Bài hát",
+      "layout": "list",
+      "items": [
+        {
+          "kind": "track",
+          "id": "fxePdMEPNSfo",
+          "title": "Blinding Lights (Piano Version)",
+          "subtitle": "Flying Fingers, Piano Tribute Players",
+          "artist": "Flying Fingers, Piano Tribute Players",
+          "artists": [
+            {
+              "id": "Flying-Fingers",
+              "title": "Flying Fingers"
+            },
+            {
+              "id": "Piano-Tribute-Players",
+              "title": "Piano Tribute Players"
+            }
+          ],
+          "durationMs": 121000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/d/0/c/f/d0cf1784df6adc2861dbc5f571fd2ac9.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Piano-Version-Flying-Fingers-Piano-Tribute-Players/fxePdMEPNSfo.html"
+        },
+        {
+          "kind": "track",
+          "id": "BsLU03LWsbTY",
+          "title": "Blinding Lights",
+          "subtitle": "Pentatonix",
+          "artist": "Pentatonix",
+          "artists": [
+            {
+              "id": "Pentatonix",
+              "title": "Pentatonix"
+            }
+          ],
+          "durationMs": 182000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/6/e/e/f/6eef280eeabdbeba032e835f96873c25.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Pentatonix/BsLU03LWsbTY.html"
+        },
+        {
+          "kind": "track",
+          "id": "o9Gwu2STYEow",
+          "title": "Blinding Lights (171 BPM)",
+          "subtitle": "RunFit",
+          "artist": "RunFit",
+          "artists": [
+            {
+              "id": "RunFit.IW79BFCA",
+              "title": "RunFit"
+            }
+          ],
+          "durationMs": 203000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/f/7/8/f/f78f7a923d61e63b57f59b6bc3141686.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-171-BPM-RunFit/o9Gwu2STYEow.html"
+        },
+        {
+          "kind": "track",
+          "id": "CusWLw3SVw7B",
+          "title": "Blinding Lights",
+          "subtitle": "Double Chick",
+          "artist": "Double Chick",
+          "artists": [
+            {
+              "id": "Double-Chick.IW7A0OFA",
+              "title": "Double Chick"
+            }
+          ],
+          "durationMs": 179000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/3/1/1/1/3111f82412b62de4ce96998b6308edca.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Double-Chick/CusWLw3SVw7B.html"
+        },
+        {
+          "kind": "track",
+          "id": "5W8a4U9op8Px",
+          "title": "Blinding Lights",
+          "subtitle": "LYNS",
+          "artist": "LYNS",
+          "artists": [
+            {
+              "id": "LYNS.IW80A87Z",
+              "title": "LYNS"
+            }
+          ],
+          "durationMs": 209000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/0/9/f/1/09f11a3abacfb33e4bf5fa9779653d15.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-LYNS/5W8a4U9op8Px.html"
+        },
+        {
+          "kind": "track",
+          "id": "n7eHLQQjBTIM",
+          "title": "Blinding Lights (Guitar Version)",
+          "subtitle": "Andy Angel",
+          "artist": "Andy Angel",
+          "artists": [
+            {
+              "id": "Andy-Angel-IW77ED8U",
+              "title": "Andy Angel"
+            }
+          ],
+          "durationMs": 225000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/8/b/e/5/8be5c49099c21613a95c63fd935c999e.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Guitar-Version-Andy-Angel/n7eHLQQjBTIM.html"
+        },
+        {
+          "kind": "track",
+          "id": "9tM4HanuBh5o",
+          "title": "Blinding Lights",
+          "subtitle": "Lostlt",
+          "artist": "Lostlt",
+          "artists": [
+            {
+              "id": "Lostlt.IW7Z6ZBF",
+              "title": "Lostlt"
+            }
+          ],
+          "durationMs": 202000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/5/9/7/2/5972465e9614979172e5e096b0857d48.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Lostlt/9tM4HanuBh5o.html"
+        },
+        {
+          "kind": "track",
+          "id": "uOLKFoswcY4",
+          "title": "Blinding Lights",
+          "subtitle": "Piano Cat",
+          "artist": "Piano Cat",
+          "artists": [
+            {
+              "id": "Piano-Cat.IW96ACUB",
+              "title": "Piano Cat"
+            }
+          ],
+          "durationMs": 178000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/4/5/b/3/45b3b25f799660e42334133f7e70c606.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Piano-Cat/uOLKFoswcY4.html"
+        },
+        {
+          "kind": "track",
+          "id": "2L70NwqoeLgm",
+          "title": "Blinding Lights (LoFi)",
+          "subtitle": "LORDFI",
+          "artist": "LORDFI",
+          "artists": [
+            {
+              "id": "LORDFI.IW7CO7WA",
+              "title": "LORDFI"
+            }
+          ],
+          "durationMs": 171000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/2/e/d/d/2edd3c06aac1515b78a4d198365a6a76.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-LoFi-LORDFI/2L70NwqoeLgm.html"
+        },
+        {
+          "kind": "track",
+          "id": "5MUrpoGDW92u",
+          "title": "Blinding Lights",
+          "subtitle": "Frank Rivers",
+          "artist": "Frank Rivers",
+          "artists": [
+            {
+              "id": "Frank-Rivers.IW7EZZW0",
+              "title": "Frank Rivers"
+            }
+          ],
+          "durationMs": 201000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/8/c/6/0/8c609c780512c31a14461c5718c7f8bf.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Frank-Rivers/5MUrpoGDW92u.html"
+        },
+        {
+          "kind": "track",
+          "id": "u3FDAdG3mnS",
+          "title": "Blinding Lights",
+          "subtitle": "BFF Girls",
+          "artist": "BFF Girls",
+          "artists": [
+            {
+              "id": "BFF Girls",
+              "title": "BFF Girls"
+            }
+          ],
+          "durationMs": 161000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/6/e/c/1/6ec1d8fd6ba3bbb094dc4e5e9af1a582.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-BFF-Girls/u3FDAdG3mnS.html"
+        },
+        {
+          "kind": "track",
+          "id": "2cEdr8fkG0vw",
+          "title": "Blinding Lights",
+          "subtitle": "Guitar Cafetéria",
+          "artist": "Guitar Cafetéria",
+          "artists": [
+            {
+              "id": "Guitar-Cafeteria.IW8B86EW",
+              "title": "Guitar Cafetéria"
+            }
+          ],
+          "durationMs": 272000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/6/f/7/0/6f70272f06612d5614a2b2e6df6c94d7.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Guitar-Cafeteria/2cEdr8fkG0vw.html"
+        },
+        {
+          "kind": "track",
+          "id": "OJ4BQCG4sC73",
+          "title": "Blinding Lights",
+          "subtitle": "Dreaming Arrows",
+          "artist": "Dreaming Arrows",
+          "artists": [
+            {
+              "id": "Dreaming-Arrows.IW7F99DB",
+              "title": "Dreaming Arrows"
+            }
+          ],
+          "durationMs": 155000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/d/f/9/6/df96a9b55949e51f1da7ca5ccdb0ba5e.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Dreaming-Arrows/OJ4BQCG4sC73.html"
+        },
+        {
+          "kind": "track",
+          "id": "z46MibBlgAOR",
+          "title": "Blinding Lights",
+          "subtitle": "The Lofi Man",
+          "artist": "The Lofi Man",
+          "artists": [
+            {
+              "id": "The-Lofi-Man.IW7B9W0C",
+              "title": "The Lofi Man"
+            }
+          ],
+          "durationMs": 148000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/8/5/a/0/85a07b259bc038c057dd70954c5db75c.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-The-Lofi-Man/z46MibBlgAOR.html"
+        },
+        {
+          "kind": "track",
+          "id": "3wDXhxK1vcFN",
+          "title": "Blinding Lights (Sped Up)",
+          "subtitle": "Turbocharged Titans",
+          "artist": "Turbocharged Titans",
+          "artists": [
+            {
+              "id": "Turbocharged-Titans.IW80UZOE",
+              "title": "Turbocharged Titans"
+            }
+          ],
+          "durationMs": 150000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/c/6/d/1/c6d1ec76b9116faf27569475509976b4.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Sped-Up-Turbocharged-Titans/3wDXhxK1vcFN.html"
+        },
+        {
+          "kind": "track",
+          "id": "GATRgFyiEm3E",
+          "title": "Blinding Lights (Workout Remix 171 BPM)",
+          "subtitle": "Power Music Workout",
+          "artist": "Power Music Workout",
+          "artists": [
+            {
+              "id": "Power Music Workout",
+              "title": "Power Music Workout"
+            }
+          ],
+          "durationMs": 219000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/0/8/3/a/083aef06d9b763da307712182605765c.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Workout-Remix-171-BPM-Power-Music-Workout/GATRgFyiEm3E.html"
+        },
+        {
+          "kind": "track",
+          "id": "neA3TV7XfCT4",
+          "title": "Blinding Lights",
+          "subtitle": "Uriel Kutner",
+          "artist": "Uriel Kutner",
+          "artists": [
+            {
+              "id": "Uriel-Kutner.IW7AZ6DC",
+              "title": "Uriel Kutner"
+            }
+          ],
+          "durationMs": 237000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/6/9/3/5/693535b11912a7e8bfd3c74a20079468.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Uriel-Kutner/neA3TV7XfCT4.html"
+        },
+        {
+          "kind": "track",
+          "id": "DwdfrpmScBNH",
+          "title": "Blinding Lights",
+          "subtitle": "Yori",
+          "artist": "Yori",
+          "artists": [
+            {
+              "id": "Yori.IW6879AU",
+              "title": "Yori"
+            }
+          ],
+          "durationMs": 152000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/7/5/5/d/755d37ef2ff24d6087d727a49e011c7a.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Yori/DwdfrpmScBNH.html"
+        },
+        {
+          "kind": "track",
+          "id": "qMm1rxuUcvbx",
+          "title": "Blinding Lights",
+          "subtitle": "Alistair Griffin",
+          "artist": "Alistair Griffin",
+          "artists": [
+            {
+              "id": "Alistair-Griffin",
+              "title": "Alistair Griffin"
+            }
+          ],
+          "durationMs": 233000,
+          "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/a/e/f/8/aef8c95b002c61638c309c4f4ae73211.jpg",
+          "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Alistair-Griffin/qMm1rxuUcvbx.html"
+        }
+      ],
+      "more": {
+        "filter": "songs"
+      }
+    }
+  ],
+  "items": [
+    {
+      "kind": "track",
+      "id": "AgPKIiafCdV0",
+      "title": "Blinding Lights",
+      "subtitle": "The Weeknd",
+      "artist": "The Weeknd",
+      "artists": [
+        {
+          "id": "The-Weeknd",
+          "title": "The Weeknd"
+        }
+      ],
+      "durationMs": 200000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/4/b/7/3/4b73326856c641cd6fbd07733282c6eb.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-The-Weeknd/AgPKIiafCdV0.html"
+    },
+    {
+      "kind": "track",
+      "id": "fxePdMEPNSfo",
+      "title": "Blinding Lights (Piano Version)",
+      "subtitle": "Flying Fingers, Piano Tribute Players",
+      "artist": "Flying Fingers, Piano Tribute Players",
+      "artists": [
+        {
+          "id": "Flying-Fingers",
+          "title": "Flying Fingers"
+        },
+        {
+          "id": "Piano-Tribute-Players",
+          "title": "Piano Tribute Players"
+        }
+      ],
+      "durationMs": 121000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/d/0/c/f/d0cf1784df6adc2861dbc5f571fd2ac9.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Piano-Version-Flying-Fingers-Piano-Tribute-Players/fxePdMEPNSfo.html"
+    },
+    {
+      "kind": "track",
+      "id": "BsLU03LWsbTY",
+      "title": "Blinding Lights",
+      "subtitle": "Pentatonix",
+      "artist": "Pentatonix",
+      "artists": [
+        {
+          "id": "Pentatonix",
+          "title": "Pentatonix"
+        }
+      ],
+      "durationMs": 182000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/6/e/e/f/6eef280eeabdbeba032e835f96873c25.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Pentatonix/BsLU03LWsbTY.html"
+    },
+    {
+      "kind": "track",
+      "id": "o9Gwu2STYEow",
+      "title": "Blinding Lights (171 BPM)",
+      "subtitle": "RunFit",
+      "artist": "RunFit",
+      "artists": [
+        {
+          "id": "RunFit.IW79BFCA",
+          "title": "RunFit"
+        }
+      ],
+      "durationMs": 203000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/f/7/8/f/f78f7a923d61e63b57f59b6bc3141686.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-171-BPM-RunFit/o9Gwu2STYEow.html"
+    },
+    {
+      "kind": "track",
+      "id": "CusWLw3SVw7B",
+      "title": "Blinding Lights",
+      "subtitle": "Double Chick",
+      "artist": "Double Chick",
+      "artists": [
+        {
+          "id": "Double-Chick.IW7A0OFA",
+          "title": "Double Chick"
+        }
+      ],
+      "durationMs": 179000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/3/1/1/1/3111f82412b62de4ce96998b6308edca.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Double-Chick/CusWLw3SVw7B.html"
+    },
+    {
+      "kind": "track",
+      "id": "5W8a4U9op8Px",
+      "title": "Blinding Lights",
+      "subtitle": "LYNS",
+      "artist": "LYNS",
+      "artists": [
+        {
+          "id": "LYNS.IW80A87Z",
+          "title": "LYNS"
+        }
+      ],
+      "durationMs": 209000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/0/9/f/1/09f11a3abacfb33e4bf5fa9779653d15.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-LYNS/5W8a4U9op8Px.html"
+    },
+    {
+      "kind": "track",
+      "id": "n7eHLQQjBTIM",
+      "title": "Blinding Lights (Guitar Version)",
+      "subtitle": "Andy Angel",
+      "artist": "Andy Angel",
+      "artists": [
+        {
+          "id": "Andy-Angel-IW77ED8U",
+          "title": "Andy Angel"
+        }
+      ],
+      "durationMs": 225000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/8/b/e/5/8be5c49099c21613a95c63fd935c999e.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Guitar-Version-Andy-Angel/n7eHLQQjBTIM.html"
+    },
+    {
+      "kind": "track",
+      "id": "9tM4HanuBh5o",
+      "title": "Blinding Lights",
+      "subtitle": "Lostlt",
+      "artist": "Lostlt",
+      "artists": [
+        {
+          "id": "Lostlt.IW7Z6ZBF",
+          "title": "Lostlt"
+        }
+      ],
+      "durationMs": 202000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/5/9/7/2/5972465e9614979172e5e096b0857d48.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Lostlt/9tM4HanuBh5o.html"
+    },
+    {
+      "kind": "track",
+      "id": "uOLKFoswcY4",
+      "title": "Blinding Lights",
+      "subtitle": "Piano Cat",
+      "artist": "Piano Cat",
+      "artists": [
+        {
+          "id": "Piano-Cat.IW96ACUB",
+          "title": "Piano Cat"
+        }
+      ],
+      "durationMs": 178000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/4/5/b/3/45b3b25f799660e42334133f7e70c606.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Piano-Cat/uOLKFoswcY4.html"
+    },
+    {
+      "kind": "track",
+      "id": "2L70NwqoeLgm",
+      "title": "Blinding Lights (LoFi)",
+      "subtitle": "LORDFI",
+      "artist": "LORDFI",
+      "artists": [
+        {
+          "id": "LORDFI.IW7CO7WA",
+          "title": "LORDFI"
+        }
+      ],
+      "durationMs": 171000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/2/e/d/d/2edd3c06aac1515b78a4d198365a6a76.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-LoFi-LORDFI/2L70NwqoeLgm.html"
+    },
+    {
+      "kind": "track",
+      "id": "5MUrpoGDW92u",
+      "title": "Blinding Lights",
+      "subtitle": "Frank Rivers",
+      "artist": "Frank Rivers",
+      "artists": [
+        {
+          "id": "Frank-Rivers.IW7EZZW0",
+          "title": "Frank Rivers"
+        }
+      ],
+      "durationMs": 201000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/8/c/6/0/8c609c780512c31a14461c5718c7f8bf.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Frank-Rivers/5MUrpoGDW92u.html"
+    },
+    {
+      "kind": "track",
+      "id": "u3FDAdG3mnS",
+      "title": "Blinding Lights",
+      "subtitle": "BFF Girls",
+      "artist": "BFF Girls",
+      "artists": [
+        {
+          "id": "BFF Girls",
+          "title": "BFF Girls"
+        }
+      ],
+      "durationMs": 161000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/6/e/c/1/6ec1d8fd6ba3bbb094dc4e5e9af1a582.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-BFF-Girls/u3FDAdG3mnS.html"
+    },
+    {
+      "kind": "track",
+      "id": "2cEdr8fkG0vw",
+      "title": "Blinding Lights",
+      "subtitle": "Guitar Cafetéria",
+      "artist": "Guitar Cafetéria",
+      "artists": [
+        {
+          "id": "Guitar-Cafeteria.IW8B86EW",
+          "title": "Guitar Cafetéria"
+        }
+      ],
+      "durationMs": 272000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/6/f/7/0/6f70272f06612d5614a2b2e6df6c94d7.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Guitar-Cafeteria/2cEdr8fkG0vw.html"
+    },
+    {
+      "kind": "track",
+      "id": "OJ4BQCG4sC73",
+      "title": "Blinding Lights",
+      "subtitle": "Dreaming Arrows",
+      "artist": "Dreaming Arrows",
+      "artists": [
+        {
+          "id": "Dreaming-Arrows.IW7F99DB",
+          "title": "Dreaming Arrows"
+        }
+      ],
+      "durationMs": 155000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/d/f/9/6/df96a9b55949e51f1da7ca5ccdb0ba5e.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Dreaming-Arrows/OJ4BQCG4sC73.html"
+    },
+    {
+      "kind": "track",
+      "id": "z46MibBlgAOR",
+      "title": "Blinding Lights",
+      "subtitle": "The Lofi Man",
+      "artist": "The Lofi Man",
+      "artists": [
+        {
+          "id": "The-Lofi-Man.IW7B9W0C",
+          "title": "The Lofi Man"
+        }
+      ],
+      "durationMs": 148000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/8/5/a/0/85a07b259bc038c057dd70954c5db75c.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-The-Lofi-Man/z46MibBlgAOR.html"
+    },
+    {
+      "kind": "track",
+      "id": "3wDXhxK1vcFN",
+      "title": "Blinding Lights (Sped Up)",
+      "subtitle": "Turbocharged Titans",
+      "artist": "Turbocharged Titans",
+      "artists": [
+        {
+          "id": "Turbocharged-Titans.IW80UZOE",
+          "title": "Turbocharged Titans"
+        }
+      ],
+      "durationMs": 150000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/c/6/d/1/c6d1ec76b9116faf27569475509976b4.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Sped-Up-Turbocharged-Titans/3wDXhxK1vcFN.html"
+    },
+    {
+      "kind": "track",
+      "id": "GATRgFyiEm3E",
+      "title": "Blinding Lights (Workout Remix 171 BPM)",
+      "subtitle": "Power Music Workout",
+      "artist": "Power Music Workout",
+      "artists": [
+        {
+          "id": "Power Music Workout",
+          "title": "Power Music Workout"
+        }
+      ],
+      "durationMs": 219000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/0/8/3/a/083aef06d9b763da307712182605765c.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Workout-Remix-171-BPM-Power-Music-Workout/GATRgFyiEm3E.html"
+    },
+    {
+      "kind": "track",
+      "id": "neA3TV7XfCT4",
+      "title": "Blinding Lights",
+      "subtitle": "Uriel Kutner",
+      "artist": "Uriel Kutner",
+      "artists": [
+        {
+          "id": "Uriel-Kutner.IW7AZ6DC",
+          "title": "Uriel Kutner"
+        }
+      ],
+      "durationMs": 237000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/6/9/3/5/693535b11912a7e8bfd3c74a20079468.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Uriel-Kutner/neA3TV7XfCT4.html"
+    },
+    {
+      "kind": "track",
+      "id": "DwdfrpmScBNH",
+      "title": "Blinding Lights",
+      "subtitle": "Yori",
+      "artist": "Yori",
+      "artists": [
+        {
+          "id": "Yori.IW6879AU",
+          "title": "Yori"
+        }
+      ],
+      "durationMs": 152000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/7/5/5/d/755d37ef2ff24d6087d727a49e011c7a.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Yori/DwdfrpmScBNH.html"
+    },
+    {
+      "kind": "track",
+      "id": "qMm1rxuUcvbx",
+      "title": "Blinding Lights",
+      "subtitle": "Alistair Griffin",
+      "artist": "Alistair Griffin",
+      "artists": [
+        {
+          "id": "Alistair-Griffin",
+          "title": "Alistair Griffin"
+        }
+      ],
+      "durationMs": 233000,
+      "artworkUrl": "https://photo-resize-zmp3.zmdcdn.me/w240_r1x1_jpeg/cover/a/e/f/8/aef8c95b002c61638c309c4f4ae73211.jpg",
+      "webUrl": "https://zingmp3.vn/bai-hat/Blinding-Lights-Alistair-Griffin/qMm1rxuUcvbx.html"
+    }
+  ],
+  "next": "next-fixture-1"
+}

@@ -33,12 +33,36 @@ const _manifestHosts = <String, List<String>>{
   ],
   // youtube, plugin version 3
   'youtube': ['www.youtube.com', 'i.ytimg.com', '*.googlevideo.com'],
+  // bilibili, plugin version 3
+  'bilibili': [
+    'api.bilibili.com',
+    'www.bilibili.com',
+    '*.akamaized.net',
+    '*.bilivideo.com',
+    '*.bilivideo.cn',
+  ],
+  // soundcloud, plugin version 7
+  'soundcloud': [
+    'soundcloud.com',
+    '*.soundcloud.com',
+    'api-v2.soundcloud.com',
+    'api.soundcloud.com',
+    '*.sndcdn.com',
+    '*.media-streaming.soundcloud.cloud',
+    '*.soundcloud.cloud',
+  ],
+  // zingmp3-source, plugin version 3
+  'zingmp3-source': ['zingmp3.vn', '*.zingmp3.vn', '*.zmdcdn.me'],
 };
 
 const _containers = <String, Set<StreamContainer>>{
   'audius': {StreamContainer.mp3},
   'jamendo': {StreamContainer.mp3},
   'youtube': {StreamContainer.webm, StreamContainer.mp4},
+  'bilibili': {StreamContainer.mp4},
+  // SoundCloud answers HLS only: the stream test expects StreamUnsupported.
+  'soundcloud': <StreamContainer>{},
+  'zingmp3-source': {StreamContainer.mp3},
 };
 
 String _read(String slug, String script) =>
@@ -72,6 +96,16 @@ void main() {
 
       test('stream reads as a playable answer on a covered host', () {
         final read = readStreamOutput(_read(slug, 'stream'));
+        if (slug == 'soundcloud') {
+          // The recording shows an HLS playlist (8 of 10 first search hits
+          // were HLS, the rest failed): this app cannot play it yet.
+          expect(read, isA<StreamUnsupported>());
+          expect(
+            (read as StreamUnsupported).mediaType,
+            'application/vnd.apple.mpegurl',
+          );
+          return;
+        }
         expect(read, isA<StreamPlayable>());
         final answer = (read as StreamPlayable).answer;
         expect(_containers[slug], contains(answer.container));
@@ -117,7 +151,9 @@ void main() {
             expect(persisted[i], isNull);
           }
         }
-        if (slug != 'audius') {
+        // Audius and Bilibili covers sit on hosts their manifests do not list
+        // (Bilibili: `*.hdslb.com`): none of theirs persist.
+        if (slug != 'audius' && slug != 'bilibili') {
           expect(persisted.whereType<String>(), isNotEmpty);
         }
       });

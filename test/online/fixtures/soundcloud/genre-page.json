@@ -1,0 +1,331 @@
+{
+  "sections": [
+    {
+      "title": "electronic",
+      "layout": "list",
+      "items": [
+        {
+          "kind": "track",
+          "id": "2424133851",
+          "title": "ELLA – superfresh 2.0 (tt)",
+          "subtitle": "tlkwdm",
+          "artist": "tlkwdm",
+          "artists": [
+            {
+              "id": "1447052810",
+              "title": "tlkwdm"
+            }
+          ],
+          "durationMs": 177705,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-r5ojLcLLMyHhbgPX-WiUJCQ-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/tlkwdm1-11/ella-superfresh-2-0-tt"
+        },
+        {
+          "kind": "track",
+          "id": "2157170529",
+          "title": "BUCKSHOT & FAKEMINK - FEVER (PROD. OSCAR18 + GRIMOIRE)",
+          "subtitle": "BUCKSHOT",
+          "artist": "BUCKSHOT",
+          "artists": [
+            {
+              "id": "307319715",
+              "title": "BUCKSHOT"
+            }
+          ],
+          "durationMs": 144568,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-p7TjGkxivzrv6Tz7-IX16GQ-large.png",
+          "webUrl": "https://soundcloud.com/buckshottt/buckshot-fakemink-fever"
+        },
+        {
+          "kind": "track",
+          "id": "972470395",
+          "title": "ELLA - SUPERFRESH Feat. ХОЛОД",
+          "subtitle": "ELLA",
+          "artist": "ELLA",
+          "artists": [
+            {
+              "id": "310229774",
+              "title": "ELLA"
+            }
+          ],
+          "durationMs": 193446,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-Oyy7gbu8rhKA5AfE-4xL6Ig-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/ella_spela/superfresh"
+        },
+        {
+          "kind": "track",
+          "id": "2371740299",
+          "title": "Raya (Slowed)",
+          "subtitle": "Zericxxn",
+          "artist": "Zericxxn",
+          "artists": [
+            {
+              "id": "1604178549",
+              "title": "Zericxxn"
+            }
+          ],
+          "durationMs": 109830,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-uOHNdgah7hWr-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/zericxxn/raya-slowed"
+        },
+        {
+          "kind": "track",
+          "id": "2238653066",
+          "title": "Nuki & Kokk - Ring Ring (Monkey J Kor Ver Remix)",
+          "subtitle": "Monkey-J",
+          "artist": "Monkey-J",
+          "artists": [
+            {
+              "id": "12022293",
+              "title": "Monkey-J"
+            }
+          ],
+          "durationMs": 198958,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-AktgmPUyZZbI9Av2-FOeDkw-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/dj-soong-e/nuki-kokk-ring-ring-monkey-j"
+        },
+        {
+          "kind": "track",
+          "id": "2314914782",
+          "title": "SƠN THUỶ TRÙNG MÂY x THUỶ CHUNG x YẾN VÔ HIẾT (VIETZ x WI. REMIX)",
+          "subtitle": "WirA Records",
+          "artist": "WirA Records",
+          "artists": [
+            {
+              "id": "1268240047",
+              "title": "WirA Records"
+            }
+          ],
+          "durationMs": 375443,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-Y6jbqNcC9IYAyNeY-56YcVA-large.png",
+          "webUrl": "https://soundcloud.com/wirarecordings/s-n-thu-tr-ng-m-y-x-thu-chung"
+        },
+        {
+          "kind": "track",
+          "id": "2159740782",
+          "title": "madk1d, tewiq, 2kizz & greyrock — MARTINE ROSE",
+          "subtitle": "шиммер",
+          "artist": "шиммер",
+          "artists": [
+            {
+              "id": "1471388175",
+              "title": "шиммер"
+            }
+          ],
+          "durationMs": 110589,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-dZUYTgfQVZzfKQwk-ZCHa8g-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/nastyaczimmer/martine-rose-2"
+        },
+        {
+          "kind": "track",
+          "id": "2387941788",
+          "title": "7 MANN",
+          "subtitle": "DJ HARDWICK",
+          "artist": "DJ HARDWICK",
+          "artists": [
+            {
+              "id": "1641213884",
+              "title": "DJ HARDWICK"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-Ymu0fodWywvM-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/djhardwick-sc/7-mann"
+        },
+        {
+          "kind": "track",
+          "id": "2377251620",
+          "title": "forworn- effycore",
+          "subtitle": "forworn",
+          "artist": "forworn",
+          "artists": [
+            {
+              "id": "1127402020",
+              "title": "forworn"
+            }
+          ],
+          "durationMs": 112931,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-dCgEuFZqYK1yGuGL-jSwXQQ-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/forworn/forworn-effycore"
+        },
+        {
+          "kind": "track",
+          "id": "2249133425",
+          "title": "MONTAGEM ALQUIMIA (Slowed) /// h6itam",
+          "subtitle": "DILXC",
+          "artist": "DILXC",
+          "artists": [
+            {
+              "id": "1607594451",
+              "title": "DILXC"
+            }
+          ],
+          "durationMs": 103219,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-pcTwuvarADB94YKo-1at33A-large.png",
+          "webUrl": "https://soundcloud.com/dilxcoff/montagem-alquimia-slowed-h6itam-2"
+        },
+        {
+          "kind": "track",
+          "id": "1553270944",
+          "title": "ecstacy - (slowed)",
+          "subtitle": "SUICIDAL-IDOL",
+          "artist": "SUICIDAL-IDOL",
+          "artists": [
+            {
+              "id": "458070987",
+              "title": "SUICIDAL-IDOL"
+            }
+          ],
+          "durationMs": 119166,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-VBRE2zpP7rdekXPC-OrTWyg-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/suicidal-idol/ecstacy-slowed"
+        },
+        {
+          "kind": "track",
+          "id": "2356073171",
+          "title": "TUL8TE - Garee2a Awy  توليت",
+          "subtitle": "elmixlogy",
+          "artist": "elmixlogy",
+          "artists": [
+            {
+              "id": "45027826",
+              "title": "elmixlogy"
+            }
+          ],
+          "durationMs": 136606,
+          "artworkUrl": "https://i1.sndcdn.com/avatars-M153YB3TSqZpbvzE-R67mBA-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/mohamedpopmix/tul8te-garee2a-awy"
+        },
+        {
+          "kind": "track",
+          "id": "2048539408",
+          "title": "I Want Things to Be Beautiful",
+          "subtitle": "Girls Rituals",
+          "artist": "Girls Rituals",
+          "artists": [
+            {
+              "id": "32314518",
+              "title": "Girls Rituals"
+            }
+          ],
+          "durationMs": 106883,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-7OPmIsoDvTdikRAA-yRWSxA-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/devimccallion/i-want-things-to-be-beautiful"
+        },
+        {
+          "kind": "track",
+          "id": "2328423302",
+          "title": "Prospa - Dreams",
+          "subtitle": "CircoLoco Records",
+          "artist": "CircoLoco Records",
+          "artists": [
+            {
+              "id": "840135961",
+              "title": "CircoLoco Records"
+            }
+          ],
+          "durationMs": 236295,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-Jm7xRXes63yWJLPE-q9btdw-large.png",
+          "webUrl": "https://soundcloud.com/circolocorecords/prospa-feat-rohan-pinnock-hamilton-dreams-11"
+        },
+        {
+          "kind": "track",
+          "id": "2285257661",
+          "title": "misery . . . (prod. pupsies & elujjin/goetia)",
+          "subtitle": "pupsies",
+          "artist": "pupsies",
+          "artists": [
+            {
+              "id": "1330262889",
+              "title": "pupsies"
+            }
+          ],
+          "durationMs": 166448,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-IYiQd5RvlQhbLsuY-nMG7gA-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/pupsies/misery-prod-pupsies-elujjin"
+        },
+        {
+          "kind": "track",
+          "id": "2427880494",
+          "title": "WITH ME [Crankdat Remix]",
+          "subtitle": "Crankdat",
+          "artist": "Crankdat",
+          "artists": [
+            {
+              "id": "51276113",
+              "title": "Crankdat"
+            }
+          ],
+          "durationMs": 138637,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-JWlVRPhW4S8S6EoR-WzXbrg-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/crankdatmusic/with-me-crankdat-remix"
+        },
+        {
+          "kind": "track",
+          "id": "2443472628",
+          "title": "Frequencies Electric Dreams",
+          "subtitle": "Nova Blue",
+          "artist": "Nova Blue",
+          "artists": [
+            {
+              "id": "16561191",
+              "title": "Nova Blue"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-OplNbEdE0C6Q-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/novablueofficial/frequencies-electric-dreams"
+        },
+        {
+          "kind": "track",
+          "id": "2218829702",
+          "title": "WORK (CRANKDAT REMIX)",
+          "subtitle": "Crankdat",
+          "artist": "Crankdat",
+          "artists": [
+            {
+              "id": "51276113",
+              "title": "Crankdat"
+            }
+          ],
+          "durationMs": 198903,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-Gp0YJiYWyYOdT2vX-tquRxA-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/crankdatmusic/work-crankdat-remix"
+        },
+        {
+          "kind": "track",
+          "id": "2223406382",
+          "title": "BASS CANNON (CRANKDAT REMIX)",
+          "subtitle": "Crankdat",
+          "artist": "Crankdat",
+          "artists": [
+            {
+              "id": "51276113",
+              "title": "Crankdat"
+            }
+          ],
+          "durationMs": 190848,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-qGMkLZFKtXCp9BUb-uPQd6A-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/crankdatmusic/bass-cannon-crankdat-remix"
+        },
+        {
+          "kind": "track",
+          "id": "2363284148",
+          "title": "Electronic",
+          "subtitle": "only fire",
+          "artist": "only fire",
+          "artists": [
+            {
+              "id": "405861312",
+              "title": "only fire"
+            }
+          ],
+          "durationMs": 184402,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-MbzYrwSeIOL2-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/onlyfire/electronic"
+        }
+      ]
+    }
+  ],
+  "next": null
+}

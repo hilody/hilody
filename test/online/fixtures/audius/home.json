@@ -1,0 +1,347 @@
+{
+  "sections": [
+    {
+      "title": "Thịnh hành hôm nay",
+      "layout": "list",
+      "items": [
+        {
+          "kind": "track",
+          "id": "mRqz49r",
+          "title": "Fer Bronckers - Drunken Banana",
+          "subtitle": "Fer Bronckers",
+          "artist": "Fer Bronckers",
+          "artists": [
+            {
+              "id": "WgjyZZk",
+              "title": "Fer Bronckers"
+            }
+          ],
+          "durationMs": 298000,
+          "artworkUrl": "https://v.monophonic.digital/content/baeaaaiqsebmjdb4yua6lkwcvv47awnhyji2r3k5d3ca5lnh7h2lerer2yas6q/480x480.jpg",
+          "webUrl": "https://audius.co/FerBronckers/fer-bronckers-drunken-banana"
+        },
+        {
+          "kind": "track",
+          "id": "QV1m13",
+          "title": "DEE MAD - AIRBUS RIDDIM (Ft. Mc Nick) [Dabow Flip]",
+          "subtitle": "Dabow",
+          "artist": "Dabow",
+          "artists": [
+            {
+              "id": "Lw7gr",
+              "title": "Dabow"
+            }
+          ],
+          "durationMs": 125000,
+          "artworkUrl": "https://audius-creator-15.theblueprint.xyz/content/baeaaaiqsearsi6y3adrba5hikr6feulnfxrlbimoix5aeryc6oyzqivtu4ddc/480x480.jpg",
+          "webUrl": "https://audius.co/Dabowmusic/dee-mad-airbus-riddim-ft-mc-nick-dabow-flip"
+        },
+        {
+          "kind": "track",
+          "id": "M2l69g9",
+          "title": "AC Slater - Jack Got Jacked - Jack Beats Remix (Raar Edit)",
+          "subtitle": "Raar",
+          "artist": "Raar",
+          "artists": [
+            {
+              "id": "9RzXA",
+              "title": "Raar"
+            }
+          ],
+          "durationMs": 173000,
+          "artworkUrl": "https://val011.open-audio-validator.com/content/baeaaaiqseanulmmvbt4nzwsbpyxcgpnlu33dh3rjsa44twncnaafq5kpjmbkw/480x480.jpg",
+          "webUrl": "https://audius.co/pimpmyraar/ac-slater-jack-got-jacked-jack-beats-remix-raar-edit"
+        },
+        {
+          "kind": "track",
+          "id": "3Rzoyb8",
+          "title": "Sweater Weather (ZEVY Remix)",
+          "subtitle": "ZEVY",
+          "artist": "ZEVY",
+          "artists": [
+            {
+              "id": "LjxYo",
+              "title": "ZEVY"
+            }
+          ],
+          "durationMs": 171000,
+          "artworkUrl": "https://val010.open-audio-validator.com/content/baeaaaiqsece4udlixgwi45p2yeptl6uq4msizhm5dwf23foa67xwr2fiu4vek/480x480.jpg",
+          "webUrl": "https://audius.co/ZEVY/sweater-weather-zevy-remix"
+        },
+        {
+          "kind": "track",
+          "id": "528k5R6",
+          "title": "EvoluShawn - Doom",
+          "subtitle": "Aspire Higher",
+          "artist": "Aspire Higher",
+          "artists": [
+            {
+              "id": "DN707",
+              "title": "Aspire Higher"
+            }
+          ],
+          "durationMs": 181000,
+          "artworkUrl": "https://val012.open-audio-validator.com/content/baeaaaiqsea4yd2hwkmekyfsjm4chpr4fgncmdmnsxxxcwvravugknquqvaawo/480x480.jpg",
+          "webUrl": "https://audius.co/AspireHigher/evolushawn-doom"
+        },
+        {
+          "kind": "track",
+          "id": "jm8vVaV",
+          "title": "Shadows On Skin",
+          "subtitle": "zameer",
+          "artist": "zameer",
+          "artists": [
+            {
+              "id": "yNgJNWx",
+              "title": "zameer"
+            }
+          ],
+          "durationMs": 240000,
+          "artworkUrl": "https://val001.open-audio-validator.com/content/baeaaaiqsednyalhq4o6qnayix2xtgq34dvbsouxzvmjxvz7ebkvhu52hpwnao/480x480.jpg",
+          "webUrl": "https://audius.co/182f6468/shadows-on-skin"
+        },
+        {
+          "kind": "track",
+          "id": "VQX2pKP",
+          "title": "DOWN BAD | Melodic Guitar Trap Beat",
+          "subtitle": "I.R.T Beats",
+          "artist": "I.R.T Beats",
+          "artists": [
+            {
+              "id": "aAX9O6A",
+              "title": "I.R.T Beats"
+            }
+          ],
+          "durationMs": 185000,
+          "artworkUrl": "https://audius-creator-15.theblueprint.xyz/content/baeaaaiqseaw7tm6xh4aycvewdqr6s5ksktd2fnj4gylbtcbjufv3zx6xwle3c/480x480.jpg",
+          "webUrl": "https://audius.co/irtbeats/down-bad-|-melodic-guitar-trap-beat"
+        },
+        {
+          "kind": "track",
+          "id": "WY2bWo6",
+          "title": "Infinite Design",
+          "subtitle": "willeke",
+          "artist": "willeke",
+          "artists": [
+            {
+              "id": "XBB36Qq",
+              "title": "willeke"
+            }
+          ],
+          "durationMs": 272000,
+          "artworkUrl": "https://audius-discovery-3.altego.net/content/baeaaaiqsebzzpq4ins5hhgtjuqsfjgg2b6bl2gxwwhqlxfpg7wqvo7aatdxrk/480x480.jpg",
+          "webUrl": "https://audius.co/4fdb4c36/infinite-design"
+        },
+        {
+          "kind": "track",
+          "id": "XOr7k6Z",
+          "title": "Velvet Static",
+          "subtitle": "ellory",
+          "artist": "ellory",
+          "artists": [
+            {
+              "id": "aW3N5Zo",
+              "title": "ellory"
+            }
+          ],
+          "durationMs": 329000,
+          "artworkUrl": "https://audius-content-5.figment.io/content/baeaaaiqseaj7sax5i5zfiv4esd4b4dw72uye6q6fzfgnw7sbcwqdsdesk2y6e/480x480.jpg",
+          "webUrl": "https://audius.co/07db43a7/velvet-static"
+        },
+        {
+          "kind": "track",
+          "id": "yNxE28E",
+          "title": "Mercy In The Dirt",
+          "subtitle": "yaneisy",
+          "artist": "yaneisy",
+          "artists": [
+            {
+              "id": "QNQwAdR",
+              "title": "yaneisy"
+            }
+          ],
+          "durationMs": 160000,
+          "artworkUrl": "https://v.monophonic.digital/content/baeaaaiqsedqviralbgdxt7d5apteuigcdteebofutv4syvo7sxai34rsrajma/480x480.jpg",
+          "webUrl": "https://audius.co/5d7a25d8/mercy-in-the-dirt"
+        },
+        {
+          "kind": "track",
+          "id": "VRazlO9",
+          "title": "Safe In The Harbor",
+          "subtitle": "emmary",
+          "artist": "emmary",
+          "artists": [
+            {
+              "id": "AMQGAlR",
+              "title": "emmary"
+            }
+          ],
+          "durationMs": 240000,
+          "artworkUrl": "https://audius-content-4.figment.io/content/baeaaaiqseawuumjvbt4kmvrgisplenkxs3bh3jk7rmohoemdq5dxexpdklb3u/480x480.jpg",
+          "webUrl": "https://audius.co/a26a4541/safe-in-the-harbor"
+        },
+        {
+          "kind": "track",
+          "id": "EJqEA3M",
+          "title": "Sparking Horizons",
+          "subtitle": "oniel",
+          "artist": "oniel",
+          "artists": [
+            {
+              "id": "GGZWyw",
+              "title": "oniel"
+            }
+          ],
+          "durationMs": 214000,
+          "artworkUrl": "https://cn3.mainnet.audiusindex.org/content/baeaaaiqsebkp2opa6gu433nct47abedpofyeh6tqak4xmnslo4ibehzziwxbc/480x480.jpg",
+          "webUrl": "https://audius.co/c50cbbf4/sparking-horizons"
+        },
+        {
+          "kind": "track",
+          "id": "ggogOp",
+          "title": "LouLou Players & LADO-B - Love For The Game (Short Mix)",
+          "subtitle": "Crypto Ravers",
+          "artist": "Crypto Ravers",
+          "artists": [
+            {
+              "id": "BBZaRP",
+              "title": "Crypto Ravers"
+            }
+          ],
+          "durationMs": 187000,
+          "artworkUrl": "https://v.monophonic.digital/content/baeaaaiqsea3i2w5omr5iwqnevn4qg6xe4ewo74wwl4x4csoqbyxvhfmmse7ju/480x480.jpg",
+          "webUrl": "https://audius.co/cryptoravers/loulou-players-lado-b-love-for-the-game-short-mix"
+        },
+        {
+          "kind": "track",
+          "id": "JZEoY0o",
+          "title": "Hopscotch Groove",
+          "subtitle": "the",
+          "artist": "the",
+          "artists": [
+            {
+              "id": "G2ym0Kw",
+              "title": "the"
+            }
+          ],
+          "durationMs": 178000,
+          "artworkUrl": "https://val016.open-audio-validator.com/content/baeaaaiqseahncgyrwqqp7xrdqqw7rlmozgtymgmbjqikzek3fjmiur5kmf2l2/480x480.jpg",
+          "webUrl": "https://audius.co/b8a13150/hopscotch-groove"
+        },
+        {
+          "kind": "track",
+          "id": "y2W1AdX",
+          "title": "Hold The Horizon",
+          "subtitle": "kenzleigh",
+          "artist": "kenzleigh",
+          "artists": [
+            {
+              "id": "y26wGjw",
+              "title": "kenzleigh"
+            }
+          ],
+          "durationMs": 220000,
+          "artworkUrl": "https://audius-02.staked.cloud/content/baeaaaiqseataktbinnpaeurx4ir66jg7zxwwps7nusjts6hptizowqfya3brk/480x480.jpg",
+          "webUrl": "https://audius.co/kenzleigh541/hold-the-horizon"
+        }
+      ]
+    },
+    {
+      "title": "Playlists thịnh hành",
+      "layout": "shelf",
+      "items": [
+        {
+          "kind": "playlist",
+          "id": "DOPRl",
+          "title": "Hot & New on Audius🔥",
+          "subtitle": "Audius · 18 tracks",
+          "artist": "Audius",
+          "artworkUrl": "https://audius-discovery-2.altego.net/content/01KH6XGYQ8T86WPVSMN21NECWB/480x480.jpg",
+          "webUrl": "https://audius.co/Audius/playlist/hot-new-on-audius🔥"
+        },
+        {
+          "kind": "playlist",
+          "id": "OPXJpzQ",
+          "title": "Hot & New: 10/19/26",
+          "subtitle": "Hot & New Archives · 21 tracks",
+          "artist": "Hot & New Archives",
+          "artworkUrl": "https://cn3.mainnet.audiusindex.org/content/01M7JW90XJHGVXP9EZ3FBNP8QP/480x480.jpg",
+          "webUrl": "https://audius.co/hotandnew/playlist/hot-new-101926"
+        },
+        {
+          "kind": "playlist",
+          "id": "RpodEGK",
+          "title": "All Things Bass: Week of 10/12/26",
+          "subtitle": "140 Archive · 15 tracks",
+          "artist": "140 Archive",
+          "artworkUrl": "https://audius-creator-10.theblueprint.xyz/content/01M7JTJFN799MC6BBHAKRHMKB2/480x480.jpg",
+          "webUrl": "https://audius.co/140/playlist/all-things-bass-week-of-101226"
+        },
+        {
+          "kind": "playlist",
+          "id": "wz6bmm5",
+          "title": "Hot & New: Week of 9/21/26",
+          "subtitle": "Hot & New Archives · 20 tracks",
+          "artist": "Hot & New Archives",
+          "artworkUrl": "https://v.monophonic.digital/content/01M7JW4QD6621SBF5GFDA0YR48/480x480.jpg",
+          "webUrl": "https://audius.co/hotandnew/playlist/hot-new-week-of-92126"
+        },
+        {
+          "kind": "playlist",
+          "id": "MGVkzRZ",
+          "title": "Hot & New: Week of 8/31/26",
+          "subtitle": "Hot & New Archives · 20 tracks",
+          "artist": "Hot & New Archives",
+          "artworkUrl": "https://audius-content-10.figment.io/content/01M7JVXRCV1P7TYV2Y71FRZPFA/480x480.jpg",
+          "webUrl": "https://audius.co/hotandnew/playlist/hot-new-week-of-83126"
+        },
+        {
+          "kind": "playlist",
+          "id": "4W67oyr",
+          "title": "Hot & New: 10/19/26",
+          "subtitle": "Hot & New Archives · 21 tracks",
+          "artist": "Hot & New Archives",
+          "artworkUrl": "https://audius-04.staked.cloud/content/01M7JW99VJYA0PZ1BTDKZR3EFP/480x480.jpg",
+          "webUrl": "https://audius.co/hotandnew/playlist/hot-new-101926-1"
+        },
+        {
+          "kind": "playlist",
+          "id": "lygPoZ",
+          "title": "Hot & New: Week of 10/5/26",
+          "subtitle": "Hot & New Archives · 21 tracks",
+          "artist": "Hot & New Archives",
+          "artworkUrl": "https://v.monophonic.digital/content/01M7JW6YFJ303HY47K8FBAGTX6/480x480.jpg",
+          "webUrl": "https://audius.co/hotandnew/playlist/hot-new-week-of-10526"
+        },
+        {
+          "kind": "playlist",
+          "id": "ozkbOY2",
+          "title": "All Things Bass",
+          "subtitle": "Audius · 21 tracks",
+          "artist": "Audius",
+          "artworkUrl": "https://val005.open-audio-validator.com/content/baeaaaiqsecrek7mhkwrty6zfoz2etqhvxzyhomlerrskgl7dahdjap3agz23y/480x480.jpg",
+          "webUrl": "https://audius.co/Audius/playlist/all-things-bass"
+        },
+        {
+          "kind": "playlist",
+          "id": "W99plk",
+          "title": "Hot & New: Week of 11/2/26",
+          "subtitle": "Hot & New Archives · 20 tracks",
+          "artist": "Hot & New Archives",
+          "artworkUrl": "https://audius-content-4.figment.io/content/01M7JWAZ9C5MF65PQX0EZHVA27/480x480.jpg",
+          "webUrl": "https://audius.co/hotandnew/playlist/hot-new-week-of-11226-1"
+        },
+        {
+          "kind": "playlist",
+          "id": "zzpwXQw",
+          "title": "All Things Bass: Week of 10/5/26",
+          "subtitle": "140 Archive · 15 tracks",
+          "artist": "140 Archive",
+          "artworkUrl": "https://audius-content-7.figment.io/content/01M7JTH0EQAXE5TSQJ00FVBXA2/480x480.jpg",
+          "webUrl": "https://audius.co/140/playlist/all-things-bass-week-of-10526"
+        }
+      ]
+    }
+  ],
+  "next": null
+}

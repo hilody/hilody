@@ -1,0 +1,676 @@
+{
+  "filters": [
+    {
+      "title": "Tracks",
+      "input": "tracks"
+    },
+    {
+      "title": "Playlists & Albums",
+      "input": "playlists"
+    },
+    {
+      "title": "Nghệ sĩ",
+      "input": "users"
+    }
+  ],
+  "sections": [
+    {
+      "title": "Kết quả hàng đầu",
+      "layout": "top",
+      "items": [
+        {
+          "kind": "track",
+          "id": "1316258221",
+          "title": "The Weeknd - Blinding Lights full",
+          "subtitle": "Minh Prime",
+          "artist": "Minh Prime",
+          "artists": [
+            {
+              "id": "978685288",
+              "title": "Minh Prime"
+            }
+          ],
+          "durationMs": 762820,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-12n314eZNB8i9ydb-S3uaYg-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/user-167787390/the-weeknd-blinding-lights"
+        }
+      ]
+    },
+    {
+      "title": "Bài hát nổi bật",
+      "layout": "list",
+      "items": [
+        {
+          "kind": "track",
+          "id": "718846078",
+          "title": "Blinding Lights",
+          "subtitle": "The Weeknd",
+          "artist": "The Weeknd",
+          "artists": [
+            {
+              "id": "3274725",
+              "title": "The Weeknd"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-SvBzZV82wurP-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/theweeknd/blinding-lights"
+        },
+        {
+          "kind": "track",
+          "id": "781154188",
+          "title": "The Weeknd - Blinding lights (Lee Wright Remake)",
+          "subtitle": "Lee Wright",
+          "artist": "Lee Wright",
+          "artists": [
+            {
+              "id": "26117886",
+              "title": "Lee Wright"
+            }
+          ],
+          "durationMs": 159863,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-a0STLLgLK9kgeFId-cWP0yg-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/chainside/the-weeknd-blinded-by-the-light-lee-wright-remake"
+        },
+        {
+          "kind": "track",
+          "id": "2094050781",
+          "title": "Blinding Lights - The Weeknd (SPARKZ Remix)",
+          "subtitle": "SPARKZ",
+          "artist": "SPARKZ",
+          "artists": [
+            {
+              "id": "889235560",
+              "title": "SPARKZ"
+            }
+          ],
+          "durationMs": 204958,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-RNRSQntYZtUYMbGQ-lnwzxA-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/musicsparkz/bl-sparkz"
+        },
+        {
+          "kind": "track",
+          "id": "720640018",
+          "title": "Blinding Lights (slowed)",
+          "subtitle": "Pablito",
+          "artist": "Pablito",
+          "artists": [
+            {
+              "id": "106183119",
+              "title": "Pablito"
+            }
+          ],
+          "durationMs": 256098,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-000645208951-8s31q9-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/diablomorado/blinding-lights-slowed"
+        },
+        {
+          "kind": "track",
+          "id": "2406851433",
+          "title": "Blinding Lights",
+          "subtitle": "ordinary mondays",
+          "artist": "ordinary mondays",
+          "artists": [
+            {
+              "id": "1756821249",
+              "title": "ordinary mondays"
+            }
+          ],
+          "durationMs": 112546,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-GLRq19GFEGrM-0-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/ordinarymondays/blinding-lights"
+        },
+        {
+          "kind": "track",
+          "id": "2403985545",
+          "title": "The Weeknd - Blinding Lights (Fideles Edit)",
+          "subtitle": "Melodic House & Techno Anthem",
+          "artist": "Melodic House & Techno Anthem",
+          "artists": [
+            {
+              "id": "1350404181",
+              "title": "Melodic House & Techno Anthem"
+            }
+          ],
+          "durationMs": 301055,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-vqa0ttUNozVphesa-Vd9eiw-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/industrialsounds/the-weeknd-blinding-lights-fideles-edit"
+        },
+        {
+          "kind": "track",
+          "id": "2274096695",
+          "title": "Blinding Lights",
+          "subtitle": "Jump Singers",
+          "artist": "Jump Singers",
+          "artists": [
+            {
+              "id": "1176114340",
+              "title": "Jump Singers"
+            }
+          ],
+          "durationMs": 208769,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-LOzwVN5TpQHegdjC-JZ0HFg-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/jump-singers/blinding-lights"
+        },
+        {
+          "kind": "track",
+          "id": "879479020",
+          "title": "Addal - Blinding Lights",
+          "subtitle": "ADDAL",
+          "artist": "ADDAL",
+          "artists": [
+            {
+              "id": "9969027",
+              "title": "ADDAL"
+            }
+          ],
+          "durationMs": 254562,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-vYmwetrfDkVIkRpw-jVT49Q-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/addal/addal-blinding-lights-1"
+        },
+        {
+          "kind": "track",
+          "id": "2086800306",
+          "title": "BLINDING LIGHTS x FLASHING LIGHTS",
+          "subtitle": "Alexander Likens",
+          "artist": "Alexander Likens",
+          "artists": [
+            {
+              "id": "1188780715",
+              "title": "Alexander Likens"
+            }
+          ],
+          "durationMs": 175222,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-GFWJAWHnUlR1ztOR-z0oQjA-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/user-596462352/spectre-blinding-lights-x"
+        },
+        {
+          "kind": "track",
+          "id": "2294701979",
+          "title": "Blinding Lights - Jump Singers (128k).mp3",
+          "subtitle": "DJhaf",
+          "artist": "DJhaf",
+          "artists": [
+            {
+              "id": "156293949",
+              "title": "DJhaf"
+            }
+          ],
+          "durationMs": 208780,
+          "artworkUrl": "https://i1.sndcdn.com/avatars-8vFzy8cJx3SZeeG5-ULrgyg-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/hafid-benarbia/blinding-lights-jump-singers"
+        },
+        {
+          "kind": "track",
+          "id": "1668655809",
+          "title": "blinding lights - the weeknd (slowed & reverbed?)",
+          "subtitle": "yaromilov",
+          "artist": "yaromilov",
+          "artists": [
+            {
+              "id": "972089230",
+              "title": "yaromilov"
+            }
+          ],
+          "durationMs": 221749,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-1KBaz7eX7lZN5m51-zlt7sw-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/user-940587657/blinding-lights-the-weeknd"
+        },
+        {
+          "kind": "track",
+          "id": "851514058",
+          "title": "Revelries - Blinding Lights (Weeknd Cover Remix)",
+          "subtitle": "Revelries",
+          "artist": "Revelries",
+          "artists": [
+            {
+              "id": "184389231",
+              "title": "Revelries"
+            }
+          ],
+          "durationMs": 176452,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-NUZBzW9CLsV7AmvH-TlttmQ-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/revelriesmusic/blinding_lights"
+        },
+        {
+          "kind": "track",
+          "id": "782786578",
+          "title": "Blinding Lights (slowed)",
+          "subtitle": "PULS3",
+          "artist": "PULS3",
+          "artists": [
+            {
+              "id": "765009364",
+              "title": "PULS3"
+            }
+          ],
+          "durationMs": 221076,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-miRErEfRDxP7nCZn-XE50Bw-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/user-111626996/blinding-lights-in-an-empty-mall-slowed"
+        },
+        {
+          "kind": "track",
+          "id": "1037335363",
+          "title": "blinding lights x big poppa",
+          "subtitle": "kanye south",
+          "artist": "kanye south",
+          "artists": [
+            {
+              "id": "965968483",
+              "title": "kanye south"
+            }
+          ],
+          "durationMs": 205952,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-3szkQoOqAM2M2UKb-fpADxg-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/user-351929551/blinding-lights-x-big-poppa"
+        },
+        {
+          "kind": "track",
+          "id": "2434718571",
+          "title": "Unresolved x Refold - Blinding Lights † | Official Preview [OUT NOW]",
+          "subtitle": "Unresolved",
+          "artist": "Unresolved",
+          "artists": [
+            {
+              "id": "75277165",
+              "title": "Unresolved"
+            }
+          ],
+          "durationMs": 178921,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-TSqytlLTwWXClRjG-XrzvXg-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/unresolvedmedia/unresolved-x-refold-blinding-lights"
+        },
+        {
+          "kind": "track",
+          "id": "900437770",
+          "title": "The Weekend - Blinding Lights (Remake)",
+          "subtitle": "sediem2",
+          "artist": "sediem2",
+          "artists": [
+            {
+              "id": "152793107",
+              "title": "sediem2"
+            }
+          ],
+          "durationMs": 98345,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-zPAiyUbcJ7aURuon-YH2SvA-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/sediem/the-weekend-blinding-lights"
+        },
+        {
+          "kind": "track",
+          "id": "792992560",
+          "title": "Blinding Lights 2020",
+          "subtitle": "Alfons",
+          "artist": "Alfons",
+          "artists": [
+            {
+              "id": "49447775",
+              "title": "Alfons"
+            }
+          ],
+          "durationMs": 30000,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-cOGShcY00TwP-0-large.png",
+          "webUrl": "https://soundcloud.com/alfonsmusic/blinding-lights-2020"
+        },
+        {
+          "kind": "track",
+          "id": "1131997387",
+          "title": "Tamer Kaan & Jordan Rys - Blinding Lights",
+          "subtitle": "Tamer Kaan",
+          "artist": "Tamer Kaan",
+          "artists": [
+            {
+              "id": "300780559",
+              "title": "Tamer Kaan"
+            }
+          ],
+          "durationMs": 142617,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-RGuDVA2Uo8ptqtJY-x5ScDQ-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/tamerkaan/tamer-kaan-jordan-rys-blinding-lights"
+        },
+        {
+          "kind": "track",
+          "id": "916376074",
+          "title": "Slowed And Reverb - SZA - All The Stars + Heartless+ One Kiss + Blinding Lights",
+          "subtitle": "weeb",
+          "artist": "weeb",
+          "artists": [
+            {
+              "id": "897687215",
+              "title": "weeb"
+            }
+          ],
+          "durationMs": 966394,
+          "artworkUrl": "https://i1.sndcdn.com/artworks-Q6OQU0ykKdpWTw9X-NbEawg-t500x500.jpg",
+          "webUrl": "https://soundcloud.com/shinso-430912146/slowed-and-reverb-sza-all-the-stars-heartless-one-kiss-blinding-lights"
+        }
+      ],
+      "more": {
+        "filter": "tracks"
+      }
+    }
+  ],
+  "items": [
+    {
+      "kind": "track",
+      "id": "1316258221",
+      "title": "The Weeknd - Blinding Lights full",
+      "subtitle": "Minh Prime",
+      "artist": "Minh Prime",
+      "artists": [
+        {
+          "id": "978685288",
+          "title": "Minh Prime"
+        }
+      ],
+      "durationMs": 762820,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-12n314eZNB8i9ydb-S3uaYg-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/user-167787390/the-weeknd-blinding-lights"
+    },
+    {
+      "kind": "track",
+      "id": "718846078",
+      "title": "Blinding Lights",
+      "subtitle": "The Weeknd",
+      "artist": "The Weeknd",
+      "artists": [
+        {
+          "id": "3274725",
+          "title": "The Weeknd"
+        }
+      ],
+      "durationMs": 30000,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-SvBzZV82wurP-0-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/theweeknd/blinding-lights"
+    },
+    {
+      "kind": "track",
+      "id": "781154188",
+      "title": "The Weeknd - Blinding lights (Lee Wright Remake)",
+      "subtitle": "Lee Wright",
+      "artist": "Lee Wright",
+      "artists": [
+        {
+          "id": "26117886",
+          "title": "Lee Wright"
+        }
+      ],
+      "durationMs": 159863,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-a0STLLgLK9kgeFId-cWP0yg-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/chainside/the-weeknd-blinded-by-the-light-lee-wright-remake"
+    },
+    {
+      "kind": "track",
+      "id": "2094050781",
+      "title": "Blinding Lights - The Weeknd (SPARKZ Remix)",
+      "subtitle": "SPARKZ",
+      "artist": "SPARKZ",
+      "artists": [
+        {
+          "id": "889235560",
+          "title": "SPARKZ"
+        }
+      ],
+      "durationMs": 204958,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-RNRSQntYZtUYMbGQ-lnwzxA-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/musicsparkz/bl-sparkz"
+    },
+    {
+      "kind": "track",
+      "id": "720640018",
+      "title": "Blinding Lights (slowed)",
+      "subtitle": "Pablito",
+      "artist": "Pablito",
+      "artists": [
+        {
+          "id": "106183119",
+          "title": "Pablito"
+        }
+      ],
+      "durationMs": 256098,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-000645208951-8s31q9-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/diablomorado/blinding-lights-slowed"
+    },
+    {
+      "kind": "track",
+      "id": "2406851433",
+      "title": "Blinding Lights",
+      "subtitle": "ordinary mondays",
+      "artist": "ordinary mondays",
+      "artists": [
+        {
+          "id": "1756821249",
+          "title": "ordinary mondays"
+        }
+      ],
+      "durationMs": 112546,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-GLRq19GFEGrM-0-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/ordinarymondays/blinding-lights"
+    },
+    {
+      "kind": "track",
+      "id": "2403985545",
+      "title": "The Weeknd - Blinding Lights (Fideles Edit)",
+      "subtitle": "Melodic House & Techno Anthem",
+      "artist": "Melodic House & Techno Anthem",
+      "artists": [
+        {
+          "id": "1350404181",
+          "title": "Melodic House & Techno Anthem"
+        }
+      ],
+      "durationMs": 301055,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-vqa0ttUNozVphesa-Vd9eiw-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/industrialsounds/the-weeknd-blinding-lights-fideles-edit"
+    },
+    {
+      "kind": "track",
+      "id": "2274096695",
+      "title": "Blinding Lights",
+      "subtitle": "Jump Singers",
+      "artist": "Jump Singers",
+      "artists": [
+        {
+          "id": "1176114340",
+          "title": "Jump Singers"
+        }
+      ],
+      "durationMs": 208769,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-LOzwVN5TpQHegdjC-JZ0HFg-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/jump-singers/blinding-lights"
+    },
+    {
+      "kind": "track",
+      "id": "879479020",
+      "title": "Addal - Blinding Lights",
+      "subtitle": "ADDAL",
+      "artist": "ADDAL",
+      "artists": [
+        {
+          "id": "9969027",
+          "title": "ADDAL"
+        }
+      ],
+      "durationMs": 254562,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-vYmwetrfDkVIkRpw-jVT49Q-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/addal/addal-blinding-lights-1"
+    },
+    {
+      "kind": "track",
+      "id": "2086800306",
+      "title": "BLINDING LIGHTS x FLASHING LIGHTS",
+      "subtitle": "Alexander Likens",
+      "artist": "Alexander Likens",
+      "artists": [
+        {
+          "id": "1188780715",
+          "title": "Alexander Likens"
+        }
+      ],
+      "durationMs": 175222,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-GFWJAWHnUlR1ztOR-z0oQjA-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/user-596462352/spectre-blinding-lights-x"
+    },
+    {
+      "kind": "track",
+      "id": "2294701979",
+      "title": "Blinding Lights - Jump Singers (128k).mp3",
+      "subtitle": "DJhaf",
+      "artist": "DJhaf",
+      "artists": [
+        {
+          "id": "156293949",
+          "title": "DJhaf"
+        }
+      ],
+      "durationMs": 208780,
+      "artworkUrl": "https://i1.sndcdn.com/avatars-8vFzy8cJx3SZeeG5-ULrgyg-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/hafid-benarbia/blinding-lights-jump-singers"
+    },
+    {
+      "kind": "track",
+      "id": "1668655809",
+      "title": "blinding lights - the weeknd (slowed & reverbed?)",
+      "subtitle": "yaromilov",
+      "artist": "yaromilov",
+      "artists": [
+        {
+          "id": "972089230",
+          "title": "yaromilov"
+        }
+      ],
+      "durationMs": 221749,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-1KBaz7eX7lZN5m51-zlt7sw-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/user-940587657/blinding-lights-the-weeknd"
+    },
+    {
+      "kind": "track",
+      "id": "851514058",
+      "title": "Revelries - Blinding Lights (Weeknd Cover Remix)",
+      "subtitle": "Revelries",
+      "artist": "Revelries",
+      "artists": [
+        {
+          "id": "184389231",
+          "title": "Revelries"
+        }
+      ],
+      "durationMs": 176452,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-NUZBzW9CLsV7AmvH-TlttmQ-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/revelriesmusic/blinding_lights"
+    },
+    {
+      "kind": "track",
+      "id": "782786578",
+      "title": "Blinding Lights (slowed)",
+      "subtitle": "PULS3",
+      "artist": "PULS3",
+      "artists": [
+        {
+          "id": "765009364",
+          "title": "PULS3"
+        }
+      ],
+      "durationMs": 221076,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-miRErEfRDxP7nCZn-XE50Bw-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/user-111626996/blinding-lights-in-an-empty-mall-slowed"
+    },
+    {
+      "kind": "track",
+      "id": "1037335363",
+      "title": "blinding lights x big poppa",
+      "subtitle": "kanye south",
+      "artist": "kanye south",
+      "artists": [
+        {
+          "id": "965968483",
+          "title": "kanye south"
+        }
+      ],
+      "durationMs": 205952,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-3szkQoOqAM2M2UKb-fpADxg-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/user-351929551/blinding-lights-x-big-poppa"
+    },
+    {
+      "kind": "track",
+      "id": "2434718571",
+      "title": "Unresolved x Refold - Blinding Lights † | Official Preview [OUT NOW]",
+      "subtitle": "Unresolved",
+      "artist": "Unresolved",
+      "artists": [
+        {
+          "id": "75277165",
+          "title": "Unresolved"
+        }
+      ],
+      "durationMs": 178921,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-TSqytlLTwWXClRjG-XrzvXg-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/unresolvedmedia/unresolved-x-refold-blinding-lights"
+    },
+    {
+      "kind": "track",
+      "id": "900437770",
+      "title": "The Weekend - Blinding Lights (Remake)",
+      "subtitle": "sediem2",
+      "artist": "sediem2",
+      "artists": [
+        {
+          "id": "152793107",
+          "title": "sediem2"
+        }
+      ],
+      "durationMs": 98345,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-zPAiyUbcJ7aURuon-YH2SvA-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/sediem/the-weekend-blinding-lights"
+    },
+    {
+      "kind": "track",
+      "id": "792992560",
+      "title": "Blinding Lights 2020",
+      "subtitle": "Alfons",
+      "artist": "Alfons",
+      "artists": [
+        {
+          "id": "49447775",
+          "title": "Alfons"
+        }
+      ],
+      "durationMs": 30000,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-cOGShcY00TwP-0-large.png",
+      "webUrl": "https://soundcloud.com/alfonsmusic/blinding-lights-2020"
+    },
+    {
+      "kind": "track",
+      "id": "1131997387",
+      "title": "Tamer Kaan & Jordan Rys - Blinding Lights",
+      "subtitle": "Tamer Kaan",
+      "artist": "Tamer Kaan",
+      "artists": [
+        {
+          "id": "300780559",
+          "title": "Tamer Kaan"
+        }
+      ],
+      "durationMs": 142617,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-RGuDVA2Uo8ptqtJY-x5ScDQ-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/tamerkaan/tamer-kaan-jordan-rys-blinding-lights"
+    },
+    {
+      "kind": "track",
+      "id": "916376074",
+      "title": "Slowed And Reverb - SZA - All The Stars + Heartless+ One Kiss + Blinding Lights",
+      "subtitle": "weeb",
+      "artist": "weeb",
+      "artists": [
+        {
+          "id": "897687215",
+          "title": "weeb"
+        }
+      ],
+      "durationMs": 966394,
+      "artworkUrl": "https://i1.sndcdn.com/artworks-Q6OQU0ykKdpWTw9X-NbEawg-t500x500.jpg",
+      "webUrl": "https://soundcloud.com/shinso-430912146/slowed-and-reverb-sza-all-the-stars-heartless-one-kiss-blinding-lights"
+    }
+  ],
+  "next": "next-fixture-1"
+}

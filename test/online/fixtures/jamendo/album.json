@@ -1,0 +1,33 @@
+{
+  "kind": "album",
+  "id": "289483",
+  "title": "Blinding Lights",
+  "artist": "Hybrid Factory",
+  "artists": [
+    {
+      "id": "526763",
+      "title": "Hybrid Factory"
+    }
+  ],
+  "artworkUrl": "https://usercontent.jamendo.com?type=album&id=289483&width=300&trackid=1730963",
+  "items": [
+    {
+      "kind": "track",
+      "id": "1730963",
+      "title": "Blinding Lights",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Blinding Lights",
+      "albums": [],
+      "durationMs": 129000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=289483&width=300&trackid=1730963",
+      "webUrl": "https://www.jamendo.com/track/1730963"
+    }
+  ]
+}

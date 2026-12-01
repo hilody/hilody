@@ -1,0 +1,10 @@
+{
+  "url": "https://playback.media-streaming.soundcloud.cloud/ZPlWIUpUD7Jz/aac_160k/1070a362-43ed-401a-8935-388b8147e244/playlist.m3u8?fixture=1",
+  "headers": {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "Referer": "https://soundcloud.com/"
+  },
+  "mimeType": "application/vnd.apple.mpegurl",
+  "bitrate": 160000,
+  "expiresAtMs": 1796114411000
+}
