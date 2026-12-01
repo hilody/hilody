@@ -3,7 +3,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/rendering.dart' show OffsetLayer;
+import 'package:flutter/gestures.dart' show HitTestResult;
+import 'package:flutter/rendering.dart' show OffsetLayer, RenderBox;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart'
     show DefaultTextStyle, Icon, Offset, Rect, Size, Text;
@@ -20,7 +21,8 @@ import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/playback/ui/repeat_button.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KRepeatIcon, SelectionRow;
+import 'package:kanaru_ui/kanaru_ui.dart'
+    show KRepeatIcon, KToggleIconButton, SelectionRow;
 import 'package:material_ui/material_ui.dart' show Material, Scaffold;
 
 import 'support/fixtures.dart';
@@ -192,6 +194,56 @@ void main() {
     );
     await settle();
 
+    /// Logs where the repeat buttons are and what a tap at the one in the page
+    /// would hit.
+    void diagnose(String when) {
+      final view = tester.view;
+      final root = tester.binding.renderViews.first.size;
+      final panel = container.read(nowPlayingPanelProvider);
+      debugPrint(
+        'REPEAT-CHECK diag [$when] view ${view.physicalSize} '
+        'dpr ${view.devicePixelRatio}, root $root, panel open ${panel.open} '
+        'covered ${panel.covered}, uri '
+        '${container.read(routerProvider).routeInformationProvider.value.uri}',
+      );
+      final all = find.byType(RepeatButton);
+      final inPage = repeat.evaluate().toSet();
+      debugPrint(
+        'REPEAT-CHECK diag [$when] RepeatButtons ${all.evaluate().length}, '
+        'in page ${inPage.length}',
+      );
+      for (final e in all.evaluate()) {
+        final box = e.renderObject! as RenderBox;
+        final rect = box.localToGlobal(Offset.zero) & box.size;
+        debugPrint(
+          'REPEAT-CHECK diag [$when]   button $rect '
+          'inPage ${inPage.contains(e)}, hitTestable '
+          '${find.byWidget(e.widget).hitTestable().evaluate().isNotEmpty}',
+        );
+        final result = HitTestResult();
+        tester.binding.hitTestInView(result, rect.center, view.viewId);
+        final path = result.path
+            .take(8)
+            .map((h) => '${h.target.runtimeType}')
+            .join(' > ');
+        debugPrint('REPEAT-CHECK diag [$when]   hit at ${rect.center}: $path');
+      }
+      for (final e
+          in find
+              .descendant(
+                of: find.byType(RepeatButton),
+                matching: find.byType(KToggleIconButton),
+              )
+              .evaluate()) {
+        final w = e.widget as KToggleIconButton;
+        debugPrint(
+          'REPEAT-CHECK diag [$when]   toggle enabled ${w.onPressed != null}',
+        );
+      }
+    }
+
+    diagnose('after open');
+
     /// Desktop Now Playing closes on a location change: say so when it did
     /// and open it again, so a closed page is told apart from a test bug.
     Future<void> ensureOpen(String state) async {
@@ -215,6 +267,13 @@ void main() {
 
     Future<void> openRepeat(String state) async {
       await ensureOpen(state);
+      if (repeat.hitTestable().evaluate().isEmpty) {
+        diagnose('before tap $state');
+        throw TestFailure(
+          'The repeat button in Now Playing is not hit-testable before '
+          'opening the menu ($state); see the REPEAT-CHECK diag lines',
+        );
+      }
       await tester.tap(repeat.hitTestable().first);
       await settle();
       expect(
