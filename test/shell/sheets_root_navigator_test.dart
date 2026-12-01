@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/extension/state/extension_providers.dart';
 import 'package:kanaru/src/extension/state/extension_registry.dart';
+import 'package:kanaru/src/extension/state/registry_entries.dart';
 import 'package:kanaru/src/library/state/browse/selection_providers.dart';
 import 'package:kanaru/src/shell/ui/mobile_shell.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -9,13 +10,31 @@ import 'package:material_ui/material_ui.dart';
 
 import '../playback/support/ui_host.dart';
 
-/// Opens each kind of tab-page modal from a page inside the real
-/// [MobileShell] (a branch navigator under the root one).
+/// Opens each kind of tab-page modal from the root page of a non-Home tab of
+/// the real [MobileShell] (a branch navigator under the root one), so the
+/// shell's own Back chain is live.
+final _items = [
+  for (final (i, id, path) in [(0, 'home', '/'), (1, 'shell', '/shell')])
+    NavItem(
+      id: id,
+      path: path,
+      icon: KIcons.placeholder,
+      selectedIcon: KIcons.placeholder,
+      label: (_) => id,
+      order: i,
+    ),
+];
+
 final _routes = <RouteBase>[
   StatefulShellRoute.indexedStack(
     builder: (context, state, shell) =>
-        MobileShell(navigationShell: shell, items: const []),
+        MobileShell(navigationShell: shell, items: _items),
     branches: [
+      // Home. The harness's own `/` route matches first, so this branch only
+      // gives the shell its Home index (Back from the other tab goes there).
+      StatefulShellBranch(
+        routes: [GoRoute(path: '/', builder: (_, _) => const SizedBox())],
+      ),
       StatefulShellBranch(
         routes: [
           GoRoute(
@@ -119,6 +138,7 @@ void main() {
       expect(find.text(content), findsNothing);
       // The tab page is still there.
       expect(find.text('open picker'), findsOneWidget);
+      // The shell did not also leave the tab for Home.
       expect(host.router!.state.uri.path, '/shell');
     });
   }
@@ -142,6 +162,8 @@ void main() {
     final state = host.container.read(librarySelectionProvider);
     expect(state.expanded, isTrue);
     expect(state.ids, [host.h.tracks[1]]);
+    expect(host.router!.state.uri.path, '/shell');
+    expect(find.text('open picker'), findsOneWidget);
 
     selection.clear();
     await tester.pump();
