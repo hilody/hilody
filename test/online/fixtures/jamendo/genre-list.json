@@ -1,0 +1,54 @@
+{
+  "items": [
+    {
+      "id": "pop",
+      "title": "Pop & R&B",
+      "artworkUrl": "https://www.jamendo.com/images/genres/pop.jpg"
+    },
+    {
+      "id": "rock",
+      "title": "Rock & Alternative",
+      "artworkUrl": "https://www.jamendo.com/images/genres/rock.jpg"
+    },
+    {
+      "id": "electronic",
+      "title": "Electronic & Dance",
+      "artworkUrl": "https://www.jamendo.com/images/genres/electronic.jpg"
+    },
+    {
+      "id": "hiphop",
+      "title": "Hip-Hop & Rap",
+      "artworkUrl": "https://www.jamendo.com/images/genres/hiphop.jpg"
+    },
+    {
+      "id": "jazz",
+      "title": "Jazz & Blues",
+      "artworkUrl": "https://www.jamendo.com/images/genres/jazz.jpg"
+    },
+    {
+      "id": "classical",
+      "title": "Cổ điển (Classical)",
+      "artworkUrl": "https://www.jamendo.com/images/genres/classical.jpg"
+    },
+    {
+      "id": "chillout",
+      "title": "Chillout & Lofi",
+      "artworkUrl": "https://www.jamendo.com/images/genres/chillout.jpg"
+    },
+    {
+      "id": "ambient",
+      "title": "Ambient & Không gian",
+      "artworkUrl": "https://www.jamendo.com/images/genres/ambient.jpg"
+    },
+    {
+      "id": "soundtrack",
+      "title": "Nhạc phim (Soundtrack)",
+      "artworkUrl": "https://www.jamendo.com/images/genres/soundtrack.jpg"
+    },
+    {
+      "id": "metal",
+      "title": "Metal & Hardcore",
+      "artworkUrl": "https://www.jamendo.com/images/genres/metal.jpg"
+    }
+  ]
+}

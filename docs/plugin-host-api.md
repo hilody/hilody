@@ -311,7 +311,7 @@ A plugin of type `lyrics` declares two scripts, `search` and `lyrics`. Each is a
 
 ## Streaming scripts
 
-A plugin of type `streaming` declares `search` and `stream`, and may declare `autocomplete` (more scripts are read by later features). Each is an ordinary script whose `execute(input)` receives one object. The app checks the output once, with the limits below. Lengths count code points; text is cleaned (control, bidi and zero-width characters removed, trimmed). An item that breaks a rule is dropped and the app notes its position and a fixed reason, never the plugin's text.
+A plugin of type `streaming` declares `search` and `stream`, and may declare `autocomplete` and the browse scripts below (`home`, `genre`, `album`, `playlist`, `artist`, `related`, `resolve`, plus extra scripts a plugin names itself). Each is an ordinary script whose `execute(input)` receives one object. The app checks the output once, with the limits below. Lengths count code points; text is cleaned (control, bidi and zero-width characters removed, trimmed). An item that breaks a rule is dropped and the app notes its position and a fixed reason, never the plugin's text.
 
 **Ids** are handed back to the plugin exactly as sent, never trimmed. An id is 1-200 code points, has no control character, is not `.` or `..`, is not URL-shaped (contains `://` or starts with `//`) and has no unpaired UTF-16 surrogate (a lone `\ud800`); a card with a bad id is dropped.
 
@@ -323,11 +323,43 @@ A plugin of type `streaming` declares `search` and `stream`, and may declare `au
 
 **`autocomplete`.** Input: `{ query }`. Output: a JSON array of strings (an object such as `{ suggestions: [...] }` is invalid). Each is cleaned, 1-200 code points; non-strings, empty entries and repeats are skipped; the first 10 are kept.
 
-Real outputs of these scripts (Audius, Jamendo, YouTube, recorded live; the README there lists two known Jamendo deviations) are in `test/online/fixtures/`.
+### Browse scripts
+
+Optional scripts that let the app show a home page, genres, albums, playlists, artists, related tracks and pasted links. All of them use the card, link and id rules above and the same run rules (below). Browse output is read with a few extra rules: the first 200 x 4 entries of a raw `items` array (500 x 4 for a detail's `tracks`, 20 x 4 tabs, 200 x 4 genres) are walked, the rest is counted as "not read"; an entry that breaks a rule is dropped with a note (position and fixed reason). A read keeps the first 20 notes and counts the others, so a plugin with a thousand bad cards still logs a short line.
+
+**Script names.** A tab, a lazy section or a `more` names its script as `script`: a manifest `script` key or the file name it points to, 1-64 characters of `A-Z a-z 0-9 _ . -`. Only a **non-fixed** script counts: `search`, `stream`, `autocomplete`, `home`, `genre`, `album`, `playlist`, `artist`, `related` and `resolve` (by key or by their file) are refused, and so is a file name shared by two keys. A call is `{ script, input? }`; `input` is a string of at most 8 KiB (default empty). The app hands it back to that script as `{ input }`.
+
+**`home`.** Input: `{}`. Output: either a page (an object with `sections` and/or `items`, read like a `search` page without filters) or an array of at most 20 tabs `{ title (1-50), script, input? }`. A bad tab is dropped; no usable tab is invalid. The *Thể loại* (genre) page is never a tab: it comes from `genre`.
+
+**Page scripts.** A tab, a "see all" `more` and `genre` (with an input) answer `{ input, next? }` with a page: `{ sections?, items?, next? }`. Sections follow the `search` rules plus two extras: a section may be **lazy** (no `items` array, a call `{ script, input? }`: the app loads its cards later by running that script with `{ input }`) and `more` may carry `{ script, input? }` (the whole list of the section; `more.filter` is read only for `search`). `filters` are ignored. A page keeps at most 200 cards over all sections; `layout` is `top`, `list` or `shelf` and any other value, `grid` included, reads as `list`. A flat page (`items` and no `sections`) is one untitled list; `rank: true` marks it as a ranking (cards numbered), any other value is ignored with a note, and sections are never ranked. `next` rules are those of `search`.
+
+**Lazy section.** Input `{ input }` (no `next`). Its answer is a page whose own lazy sections and `more` are dropped (no nesting).
+
+**`genre`.** Run twice in two shapes:
+
+- *List*, input `{}`: an array of at most 200 `{ title (1-100), input (1 byte to 8 KiB), group? (cut to 100), color? }`, in at most 30 groups (entries of further groups are dropped); `color` is `#RGB` or `#RRGGBB`, else absent; entries in the same `group` are listed together, no `group` is its own group. A `script` field is ignored: every entry opens `genre`. An output with no valid entry is invalid. An entry without an `input` (a tile that is only a title) is dropped, so a plugin whose list has only such tiles has **no genre page**: its list is invalid.
+- *Page*, input `{ input, next? }` (always `genre`, whatever `script` the entry carried): a page as above. A catalogue that answers the list again for every input is a plugin bug the app cannot tell apart; return only the genre's own cards.
+
+**`album`, `playlist`, `artist`.** Input `{ id, next? }`, `id` a card id the plugin gave. Output is a detail page in one of two shapes:
+
+- *Wrapper:* `{ info: { ... }, tracks?, sections?, next? }`.
+- *Flat:* the header fields at the top level next to `items` (or `tracks`) and `next`; used when there is no `info`. `tracks` wins over `items`.
+
+Header fields: `title` (required, 1-300; a first page without one is invalid), `subtitle` (up to 300), `artists` (up to 10 `{ id?, title }`) or `artist` (a name, up to 200; used when `artists` has no entry), `artworkUrl`, `webUrl` (link rules above), `description`, `year` (a whole number 1000-9999) and `trackCount` (a whole number 0-1 000 000); a field that breaks its rule reads as absent. `description` is **plain text**: control, bidi and zero-width characters removed, line breaks kept (three or more in a row become two), at most 5000 characters (longer is cut, with a note); no HTML or Markdown is rendered. `tracks` holds track cards only (another kind is dropped), at most **500 per page** (more are counted and dropped; give the rest through `next`); a repeated id is dropped. `sections` follow the page rules (lazy and `more` allowed). A page asked with an input `next` is **headerless**: its `info` or header fields are ignored and nothing needs a title. A detail with no track and no section is empty.
+
+**`related`.** Input `{ id, next? }`, `id` a **track** card id. Output: a page.
+
+**`resolve`.** Input `{ url }`: a link the user pasted, after the app checked its shape (https; `http` is sent as `https`; at most 2000 characters, no control character, no user info, no port, a public host name, never an IP literal). Any such link the plugin's `metadata.regexp` accepts can arrive, so the plugin must check it again and answer an error for what it cannot place. Output: **one card** (an object, not an array); a card with a URL-shaped id, or any other bad card, makes the answer invalid.
+
+**Where browse reads differ from `search`.** Filters are read only on `search`. Lazy sections and `more.script` are read only in browse pages and details, not in `search`. `rank` is read only on a flat browse page. `plays` (a whole number 0 to 10 000 000 000 000, else absent) and `hasLyrics` (only `true` counts) are card fields read on every script that returns cards.
+
+Real outputs of these scripts (recorded live, sanitised) are in `test/online/fixtures/`; its README lists the plugins, counts and known deviations.
 
 **Errors.** The app reads `Response.error` kinds for streaming plugins like this: `unavailable` = the item is gone (removed or geo-blocked), `unsupported` = content the plugin cannot serve (a livestream), `auth` on any script = the source's own login or key is wrong, which the user fixes for the whole source (report a single gated item as `unavailable`, not `auth`), `network` = the plugin saw the network fail, `rateLimited` / `quota` = wait and retry (a 429 the runtime saw during the run counts as `rateLimited` whatever kind the script reports). A failure the runtime saw inside a run (a failed `fetch`, a 429) that the script caught still counts when the answer comes back empty: an empty page with such a failure is shown as that failure, never as "no results". A page with at least one card is shown as it is.
 
-**Time.** `autocomplete` is cut after 5 s, `search` and `stream` after 20 s. One script of a plugin runs at a time (a `stream` goes ahead of waiting searches and waits at most 5 s for its turn, then fails as busy); `autocomplete` is the exception: it runs beside them, starts with an empty `localStorage` and saves nothing, and a newer call cancels the older one. The input of these scripts is never written to the run log.
+**Time.** `autocomplete` is cut after 5 s; `search`, `stream` and every browse script after 20 s. **One script of a plugin runs at a time**, browse scripts included: they wait in one queue per install, first in first out. A `stream` for the track being played goes ahead of the waiting calls and waits at most 5 s for its turn, then fails as busy. If a `search` or a browse run of the same install is still running, that `stream` **interrupts** it: the run is cancelled and run again from the start once the `stream` is done, so a script may run twice for one request and must not assume it runs once. Interrupted twice, the call fails as busy. A run that had already finished is kept, and so is a run the user cancelled. Only the current track interrupts; a `stream` that prefetches the next track waits its turn. `autocomplete` is the exception to the queue: it runs beside the others, starts with an empty `localStorage` and saves nothing, and a newer call cancels the older one. The input of these scripts is never written to the run log.
+
+**Failures of browse scripts.** A failure the runtime saw inside the run (a failed `fetch`, a 429) that the script caught still counts, even when the output cannot be read: a browse answer the app cannot read after such a failure is shown as that failure (offline, rate limited, ...), never as "invalid output". This holds for `home`, tabs, `genre`, `album`, `playlist`, `artist`, `related` and `resolve`; the unreadable output is still reported to the plugin's log. With no failure inside the run, an unreadable answer is invalid output. `search` keeps reading an unreadable answer as invalid output.
 
 ## Streaming runs
 

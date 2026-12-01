@@ -1,0 +1,577 @@
+{
+  "sections": [
+    {
+      "title": "Bảng xếp hạng Âm nhạc",
+      "layout": "list",
+      "items": [
+        {
+          "kind": "track",
+          "id": "BV17VZpY1ENA",
+          "title": "给我们的组合起个名！",
+          "subtitle": "田一名sir",
+          "artist": "田一名sir",
+          "artists": [
+            {
+              "id": "477676711",
+              "title": "田一名sir"
+            }
+          ],
+          "durationMs": 15000,
+          "artworkUrl": "http://i1.hdslb.com/bfs/archive/51bc7808f99e37cff17c16e0b181b98b13b67ddd.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV17VZpY1ENA"
+        },
+        {
+          "kind": "track",
+          "id": "BV1zKZrYAEi8",
+          "title": "20世纪美国乡村经典民谣《阳光彩虹小白马》",
+          "subtitle": "我太高兴了",
+          "artist": "我太高兴了",
+          "artists": [
+            {
+              "id": "28454359",
+              "title": "我太高兴了"
+            }
+          ],
+          "durationMs": 60000,
+          "artworkUrl": "http://i1.hdslb.com/bfs/archive/d303383bea066823493acd7a12673bf61805f086.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1zKZrYAEi8"
+        },
+        {
+          "kind": "track",
+          "id": "BV11eZ8Y5EVi",
+          "title": "循环歌单|【八方来财】|“【来财の小曲】谁懂憋佬仔出来时的救赎感”",
+          "subtitle": "蛋某人音乐",
+          "artist": "蛋某人音乐",
+          "artists": [
+            {
+              "id": "423517587",
+              "title": "蛋某人音乐"
+            }
+          ],
+          "durationMs": 3619000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/45c78a47fc36c69ce9ebc8b465aed9ba4a8a2910.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV11eZ8Y5EVi"
+        },
+        {
+          "kind": "track",
+          "id": "BV1DDZHYhE59",
+          "title": "盘点男组合那些神级翻唱，你最喜欢哪个组合呢？",
+          "subtitle": "小王音乐盘点",
+          "artist": "小王音乐盘点",
+          "artists": [
+            {
+              "id": "1511710379",
+              "title": "小王音乐盘点"
+            }
+          ],
+          "durationMs": 324000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/27dc045595ba9cad38d73d739cc688feb4439a09.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1DDZHYhE59"
+        },
+        {
+          "kind": "track",
+          "id": "BV1RdZEY8E8T",
+          "title": "\" 阳 光 唢 呐 小 白 马 \"",
+          "subtitle": "浑元Rysn",
+          "artist": "浑元Rysn",
+          "artists": [
+            {
+              "id": "42561463",
+              "title": "浑元Rysn"
+            }
+          ],
+          "durationMs": 115000,
+          "artworkUrl": "http://i1.hdslb.com/bfs/archive/53703e85e0617452655caa17b53c9a2b213cfcbf.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1RdZEY8E8T"
+        },
+        {
+          "kind": "track",
+          "id": "BV1MXZJYpEuN",
+          "title": "向佐VS药水哥！《剑灵2》双人对决mv《灵帧起手》上线",
+          "subtitle": "剑灵2",
+          "artist": "剑灵2",
+          "artists": [
+            {
+              "id": "3546599898745577",
+              "title": "剑灵2"
+            }
+          ],
+          "durationMs": 219000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/309da36a56245137e9aedb5b2ee8cb208eefe6b0.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1MXZJYpEuN"
+        },
+        {
+          "kind": "track",
+          "id": "BV1t1Z4YgEcM",
+          "title": "【SMTR25】SMTR25 Introduction film_松河",
+          "subtitle": "SMTR25",
+          "artist": "SMTR25",
+          "artists": [
+            {
+              "id": "3546879430232966",
+              "title": "SMTR25"
+            }
+          ],
+          "durationMs": 26000,
+          "artworkUrl": "http://i2.hdslb.com/bfs/archive/e02d8f7a478b5c230598569287deaaa7b216050f.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1t1Z4YgEcM"
+        },
+        {
+          "kind": "track",
+          "id": "BV1KRZhYSE98",
+          "title": "【AI蚊子】恋爱循环",
+          "subtitle": "阮念゜",
+          "artist": "阮念゜",
+          "artists": [
+            {
+              "id": "263110257",
+              "title": "阮念゜"
+            }
+          ],
+          "durationMs": 89000,
+          "artworkUrl": "http://i1.hdslb.com/bfs/archive/2f6cd6439f9379f466a3381c50a9082b5f92c5ec.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1KRZhYSE98"
+        },
+        {
+          "kind": "track",
+          "id": "BV16gZpYmEqW",
+          "title": "中国唢呐硬控甲亢哥20秒！没有人能逃得过一首《通天大道宽又阔》！",
+          "subtitle": "民乐也疯狂",
+          "artist": "民乐也疯狂",
+          "artists": [
+            {
+              "id": "694257352",
+              "title": "民乐也疯狂"
+            }
+          ],
+          "durationMs": 48000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/62868f3d440e019ed7c0d740097af93ecb0e9bf0.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV16gZpYmEqW"
+        },
+        {
+          "kind": "track",
+          "id": "BV15bZfY3E8B",
+          "title": "他们朝我扔泥巴 我拿泥巴种荷花.",
+          "subtitle": "我爱吃派大星",
+          "artist": "我爱吃派大星",
+          "artists": [
+            {
+              "id": "296465852",
+              "title": "我爱吃派大星"
+            }
+          ],
+          "durationMs": 46000,
+          "artworkUrl": "http://i2.hdslb.com/bfs/archive/93c7a384378f793ac6c6c94d3ebca3966eb7aa9a.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV15bZfY3E8B"
+        },
+        {
+          "kind": "track",
+          "id": "BV1e6ZHYMEtS",
+          "title": "tia tia 都需要你爱！#不得不爱",
+          "subtitle": "里湘纯子",
+          "artist": "里湘纯子",
+          "artists": [
+            {
+              "id": "16513024",
+              "title": "里湘纯子"
+            }
+          ],
+          "durationMs": 22000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/ef12403d9a6bc2477c50ab6bc62cc125749611b4.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1e6ZHYMEtS"
+        },
+        {
+          "kind": "track",
+          "id": "BV1vgZrY8Eoo",
+          "title": "当我穿越回到小时候遇见小时候的自己时",
+          "subtitle": "康养彭于晏",
+          "artist": "康养彭于晏",
+          "artists": [
+            {
+              "id": "670858806",
+              "title": "康养彭于晏"
+            }
+          ],
+          "durationMs": 62000,
+          "artworkUrl": "http://i1.hdslb.com/bfs/archive/6399324ad3e6587db92761c8a426ac403ae57077.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1vgZrY8Eoo"
+        },
+        {
+          "kind": "track",
+          "id": "BV1S1oeYbEe1",
+          "title": "我们俩吉他弹唱～",
+          "subtitle": "屁屁猪ne",
+          "artist": "屁屁猪ne",
+          "artists": [
+            {
+              "id": "1845949074",
+              "title": "屁屁猪ne"
+            }
+          ],
+          "durationMs": 67000,
+          "artworkUrl": "http://i2.hdslb.com/bfs/archive/5b36127e9403fce100f38c35b8d1ff4133ce7b58.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1S1oeYbEe1"
+        },
+        {
+          "kind": "track",
+          "id": "BV1eAZAYDEYC",
+          "title": "今天遇到高手了......",
+          "subtitle": "钢琴波波",
+          "artist": "钢琴波波",
+          "artists": [
+            {
+              "id": "3546561017547542",
+              "title": "钢琴波波"
+            }
+          ],
+          "durationMs": 210000,
+          "artworkUrl": "http://i2.hdslb.com/bfs/archive/f65e280d448b1d5d074908cbe3cca33cb7d94d59.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1eAZAYDEYC"
+        },
+        {
+          "kind": "track",
+          "id": "BV1bdZxYCEXi",
+          "title": "盘点2025上半年爆火的9首破亿神曲，很多人听过却不知道歌名!",
+          "subtitle": "是青橘啦",
+          "artist": "是青橘啦",
+          "artists": [
+            {
+              "id": "434404417",
+              "title": "是青橘啦"
+            }
+          ],
+          "durationMs": 2080000,
+          "artworkUrl": "http://i1.hdslb.com/bfs/archive/6e2bfd7d04675bc6693502f05f5b69f9b13f5021.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1bdZxYCEXi"
+        },
+        {
+          "kind": "track",
+          "id": "BV1FSZnYVE7P",
+          "title": "将鬼畜动机编成曲 居然只需要这几步？",
+          "subtitle": "楷智吃饱了",
+          "artist": "楷智吃饱了",
+          "artists": [
+            {
+              "id": "1428861257",
+              "title": "楷智吃饱了"
+            }
+          ],
+          "durationMs": 54000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/99d373203ba21b038047a7a2e7bb6b5bfb6f215a.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1FSZnYVE7P"
+        },
+        {
+          "kind": "track",
+          "id": "BV1J6ZzYwEJU",
+          "title": "声音是从电路板出来的 电路板叫STYLOSETTE 有音色跟效果 就是你链到香蕉上 或者黄瓜上 他也出来这种声 只要物体导电 他就会出声音 物体只是作为一个按键",
+          "subtitle": "那边那个g蛋",
+          "artist": "那边那个g蛋",
+          "artists": [
+            {
+              "id": "518742534",
+              "title": "那边那个g蛋"
+            }
+          ],
+          "durationMs": 15000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/f1e20759ebf675f1d072926415f67119f030da2e.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1J6ZzYwEJU"
+        },
+        {
+          "kind": "track",
+          "id": "BV1YQZxYjEBX",
+          "title": "【愚人节直拍团建】以前的不容易，心酸，通过这首歌真的奔向星辰大海了！#黄霄雲 #星辰大海 #黄霄雲广州演唱会",
+          "subtitle": "王心凌桔梗花",
+          "artist": "王心凌桔梗花",
+          "artists": [
+            {
+              "id": "482861451",
+              "title": "王心凌桔梗花"
+            }
+          ],
+          "durationMs": 56000,
+          "artworkUrl": "http://i2.hdslb.com/bfs/archive/e18166a5f981d9cbd01cc351cc6d348e35f8594a.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1YQZxYjEBX"
+        },
+        {
+          "kind": "track",
+          "id": "BV1oko9YAE9C",
+          "title": "“胜利之舞”是啥？短短几天播放43亿，网友：太魔性！",
+          "subtitle": "Da圣音乐",
+          "artist": "Da圣音乐",
+          "artists": [
+            {
+              "id": "353230307",
+              "title": "Da圣音乐"
+            }
+          ],
+          "durationMs": 193000,
+          "artworkUrl": "http://i1.hdslb.com/bfs/archive/9b7178b5ad0aec0ff1f7e1a8590660e298bc5b81.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1oko9YAE9C"
+        },
+        {
+          "kind": "track",
+          "id": "BV12uZbYkEo5",
+          "title": "一边打BBOX 一边吃纳豆",
+          "subtitle": "BBoxer酋长",
+          "artist": "BBoxer酋长",
+          "artists": [
+            {
+              "id": "297882491",
+              "title": "BBoxer酋长"
+            }
+          ],
+          "durationMs": 176000,
+          "artworkUrl": "http://i1.hdslb.com/bfs/archive/c6e0bff7922c6d7acde08ddc50e23c2d0c3b016b.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV12uZbYkEo5"
+        }
+      ]
+    },
+    {
+      "title": "Thịnh hành Bilibili",
+      "layout": "shelf",
+      "items": [
+        {
+          "kind": "track",
+          "id": "BV18j1yzuExH",
+          "title": "⚡️ 极 限 四 选 一 ⚡️",
+          "subtitle": "伢伢gagako",
+          "artist": "伢伢gagako",
+          "artists": [
+            {
+              "id": "632887",
+              "title": "伢伢gagako"
+            }
+          ],
+          "durationMs": 98000,
+          "artworkUrl": "http://i1.hdslb.com/bfs/archive/6d54943f12ef427b77b04508b84ff0ee1b93cd70.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV18j1yzuExH"
+        },
+        {
+          "kind": "track",
+          "id": "BV19LykzMEW7",
+          "title": "“每天一遍，防止抑郁率达99.999%！！！”",
+          "subtitle": "wrizedm",
+          "artist": "wrizedm",
+          "artists": [
+            {
+              "id": "346749212",
+              "title": "wrizedm"
+            }
+          ],
+          "durationMs": 168000,
+          "artworkUrl": "http://i2.hdslb.com/bfs/archive/45ad9bd3df0393c60f683e62b31432a0d2f48691.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV19LykzMEW7"
+        },
+        {
+          "kind": "track",
+          "id": "BV1WvykzsEmt",
+          "title": "真跳60分钟😡绝望算不算时间啊？ 超高校级的绝望舞步！【bilibilionly同人扶持计划】",
+          "subtitle": "矮乐多Aliga",
+          "artist": "矮乐多Aliga",
+          "artists": [
+            {
+              "id": "259333",
+              "title": "矮乐多Aliga"
+            }
+          ],
+          "durationMs": 3629000,
+          "artworkUrl": "http://i1.hdslb.com/bfs/archive/2845375405b21592589c80127037f0aea41af084.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1WvykzsEmt"
+        },
+        {
+          "kind": "track",
+          "id": "BV1rc1jz1EdM",
+          "title": "⚡对 对 子 战 神 10⚡",
+          "subtitle": "洛温阿特金森",
+          "artist": "洛温阿特金森",
+          "artists": [
+            {
+              "id": "30222764",
+              "title": "洛温阿特金森"
+            }
+          ],
+          "durationMs": 96000,
+          "artworkUrl": "http://i2.hdslb.com/bfs/archive/48cf7ac2ea810fa55f8ee27a2c977ad74a4f3f6d.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1rc1jz1EdM"
+        },
+        {
+          "kind": "track",
+          "id": "BV1BA12zdEF7",
+          "title": "【纯稚｜白小纯×青稚】双星 · BINARY STARS",
+          "subtitle": "Aurita丶",
+          "artist": "Aurita丶",
+          "artists": [
+            {
+              "id": "172731983",
+              "title": "Aurita丶"
+            }
+          ],
+          "durationMs": 1143000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/93df719ea8145318855eb0065da737800d103c95.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1BA12zdEF7"
+        },
+        {
+          "kind": "track",
+          "id": "BV1f81QzkEmG",
+          "title": "处刑！真人版弹丸论破!",
+          "subtitle": "哦呼w",
+          "artist": "哦呼w",
+          "artists": [
+            {
+              "id": "59905809",
+              "title": "哦呼w"
+            }
+          ],
+          "durationMs": 2019000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/70fb6437492f8d1c49d515a4f03a8703a5934a83.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1f81QzkEmG"
+        },
+        {
+          "kind": "track",
+          "id": "BV1z31XzyEhN",
+          "title": "听完这只小狐狸唱歌将被牵上红线~",
+          "subtitle": "鹿火CAVY",
+          "artist": "鹿火CAVY",
+          "artists": [
+            {
+              "id": "1839002753",
+              "title": "鹿火CAVY"
+            }
+          ],
+          "durationMs": 72000,
+          "artworkUrl": "http://i1.hdslb.com/bfs/archive/6053cc5eff5d79448f9c60c20ee080eef323d71a.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1z31XzyEhN"
+        },
+        {
+          "kind": "track",
+          "id": "BV14E19zfEhq",
+          "title": "纯手搓！挑战真人还原知更鸟名场面 💜",
+          "subtitle": "河野华",
+          "artist": "河野华",
+          "artists": [
+            {
+              "id": "18343098",
+              "title": "河野华"
+            }
+          ],
+          "durationMs": 82000,
+          "artworkUrl": "http://i2.hdslb.com/bfs/archive/33d1b12e2d4f4efa0cf3d60328e362c27acea0c6.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV14E19zfEhq"
+        },
+        {
+          "kind": "track",
+          "id": "BV18j1yzuECo",
+          "title": "交响乐团现场版不再曼波",
+          "subtitle": "虎纹章鱼",
+          "artist": "虎纹章鱼",
+          "artists": [
+            {
+              "id": "8913850",
+              "title": "虎纹章鱼"
+            }
+          ],
+          "durationMs": 52000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/75eb0e409b7eb2561e846baf8afa320f7059553c.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV18j1yzuECo"
+        },
+        {
+          "kind": "track",
+          "id": "BV1c819zHETN",
+          "title": "钻戒 她教会了我女生爱人的方式也是默默付出",
+          "subtitle": "椰椰笔",
+          "artist": "椰椰笔",
+          "artists": [
+            {
+              "id": "140334313",
+              "title": "椰椰笔"
+            }
+          ],
+          "durationMs": 187000,
+          "artworkUrl": "http://i1.hdslb.com/bfs/archive/1290f86bdc984b9746834afe44145d741640f2c4.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1c819zHETN"
+        },
+        {
+          "kind": "track",
+          "id": "BV17F1dzSEW7",
+          "title": "《星布谷地》幕后记录 | 心之所想，星之所向",
+          "subtitle": "星布谷地",
+          "artist": "星布谷地",
+          "artists": [
+            {
+              "id": "3546622923377024",
+              "title": "星布谷地"
+            }
+          ],
+          "durationMs": 1858000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/4955b10432405ec85643af6c06d46a55e7cd74d9.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV17F1dzSEW7"
+        },
+        {
+          "kind": "track",
+          "id": "BV1zX1Xz2EoJ",
+          "title": "迟到的性教育",
+          "subtitle": "深圳卫健委",
+          "artist": "深圳卫健委",
+          "artists": [
+            {
+              "id": "698057488",
+              "title": "深圳卫健委"
+            }
+          ],
+          "durationMs": 117000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/f54f6d3ae9d11f71d60ecd0696dd6504c545e049.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1zX1Xz2EoJ"
+        },
+        {
+          "kind": "track",
+          "id": "BV1Ua1XzcEdN",
+          "title": "⚡逆 天 擎 天 柱⚡",
+          "subtitle": "瑄羽猫",
+          "artist": "瑄羽猫",
+          "artists": [
+            {
+              "id": "431233688",
+              "title": "瑄羽猫"
+            }
+          ],
+          "durationMs": 169000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/1024a91a269f2f4ed2d6655d05a7cdf2e0aacc49.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1Ua1XzcEdN"
+        },
+        {
+          "kind": "track",
+          "id": "BV1gU1QzhENc",
+          "title": "遗憾吗",
+          "subtitle": "故人多难留",
+          "artist": "故人多难留",
+          "artists": [
+            {
+              "id": "3546600555153617",
+              "title": "故人多难留"
+            }
+          ],
+          "durationMs": 157000,
+          "artworkUrl": "http://i2.hdslb.com/bfs/archive/b2bb784af098c39a78b71fda56d6eee801ee3e71.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1gU1QzhENc"
+        },
+        {
+          "kind": "track",
+          "id": "BV1Am1uzwEt2",
+          "title": "你把我忘了吗？很多年后……",
+          "subtitle": "DeathBorder",
+          "artist": "DeathBorder",
+          "artists": [
+            {
+              "id": "3632320210798963",
+              "title": "DeathBorder"
+            }
+          ],
+          "durationMs": 78000,
+          "artworkUrl": "http://i0.hdslb.com/bfs/archive/d9b463f2966ba9c03725d2e8310e978f14a2538c.jpg",
+          "webUrl": "https://www.bilibili.com/video/BV1Am1uzwEt2"
+        }
+      ]
+    }
+  ],
+  "next": null
+}

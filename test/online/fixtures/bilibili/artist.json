@@ -1,0 +1,33 @@
+{
+  "info": {
+    "title": "yinlqskjq",
+    "subtitle": "UP chủ trên Bilibili",
+    "artworkUrl": "https://i1.hdslb.com/bfs/archive/4a2257d86e72b828320bd209135b5182de924595.jpg",
+    "description": "",
+    "webUrl": "https://www.bilibili.com/space/480844482"
+  },
+  "sections": [
+    {
+      "title": "Video & Nhạc nổi bật",
+      "layout": "list",
+      "items": [
+        {
+          "kind": "track",
+          "id": "BV1bT411y7fW",
+          "title": "R7-美丽女人(DJR7版) 伴奏 高音质和声伴奏张迈-绿色背影 无损伴奏张迈-绿色背影 原版伴奏",
+          "subtitle": "yinlqskjq",
+          "artist": "yinlqskjq",
+          "artists": [
+            {
+              "id": "3493123720218826",
+              "title": "yinlqskjq"
+            }
+          ],
+          "durationMs": 61000,
+          "artworkUrl": "https://i1.hdslb.com/bfs/archive/4a2257d86e72b828320bd209135b5182de924595.jpg",
+          "webUrl": "http://www.bilibili.com/video/av480844482"
+        }
+      ]
+    }
+  ]
+}

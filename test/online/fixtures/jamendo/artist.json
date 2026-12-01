@@ -1,0 +1,1457 @@
+{
+  "kind": "artist",
+  "id": "526763",
+  "title": "Hybrid Factory",
+  "artworkUrl": "https://usercontent.jamendo.com?type=artist&id=526763&width=300",
+  "items": [
+    {
+      "kind": "track",
+      "id": "1730923",
+      "title": "No Pressure",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "No Pressure",
+      "albums": [
+        {
+          "id": "227344",
+          "title": "No Pressure"
+        }
+      ],
+      "durationMs": 166000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=227344&width=300&trackid=1730923",
+      "webUrl": "https://www.jamendo.com/track/1730923"
+    },
+    {
+      "kind": "track",
+      "id": "1730933",
+      "title": "Higher",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Higher",
+      "albums": [
+        {
+          "id": "241795",
+          "title": "Higher"
+        }
+      ],
+      "durationMs": 274000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=241795&width=300&trackid=1730933",
+      "webUrl": "https://www.jamendo.com/track/1730933"
+    },
+    {
+      "kind": "track",
+      "id": "1730954",
+      "title": "Broken",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Broken",
+      "albums": [
+        {
+          "id": "252326",
+          "title": "Broken"
+        }
+      ],
+      "durationMs": 264000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=252326&width=300&trackid=1730954",
+      "webUrl": "https://www.jamendo.com/track/1730954"
+    },
+    {
+      "kind": "track",
+      "id": "1730955",
+      "title": "Dial Tone",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Dial Tone",
+      "albums": [
+        {
+          "id": "260972",
+          "title": "Dial Tone"
+        }
+      ],
+      "durationMs": 161000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=260972&width=300&trackid=1730955",
+      "webUrl": "https://www.jamendo.com/track/1730955"
+    },
+    {
+      "kind": "track",
+      "id": "1730956",
+      "title": "Darkness",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Darkness",
+      "albums": [
+        {
+          "id": "268246",
+          "title": "Darkness"
+        }
+      ],
+      "durationMs": 193000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=268246&width=300&trackid=1730956",
+      "webUrl": "https://www.jamendo.com/track/1730956"
+    },
+    {
+      "kind": "track",
+      "id": "1730958",
+      "title": "BSC",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "BSC",
+      "albums": [
+        {
+          "id": "274514",
+          "title": "BSC"
+        }
+      ],
+      "durationMs": 236000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=274514&width=300&trackid=1730958",
+      "webUrl": "https://www.jamendo.com/track/1730958"
+    },
+    {
+      "kind": "track",
+      "id": "1730959",
+      "title": "Drop",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Drop",
+      "albums": [
+        {
+          "id": "279988",
+          "title": "Drop"
+        }
+      ],
+      "durationMs": 165000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=279988&width=300&trackid=1730959",
+      "webUrl": "https://www.jamendo.com/track/1730959"
+    },
+    {
+      "kind": "track",
+      "id": "1730960",
+      "title": "Alliance",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Alliance",
+      "albums": [
+        {
+          "id": "279989",
+          "title": "Alliance"
+        }
+      ],
+      "durationMs": 196000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=279989&width=300&trackid=1730960",
+      "webUrl": "https://www.jamendo.com/track/1730960"
+    },
+    {
+      "kind": "track",
+      "id": "1730962",
+      "title": "Oldy",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Oldy",
+      "albums": [
+        {
+          "id": "284954",
+          "title": "Oldy"
+        }
+      ],
+      "durationMs": 205000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=284954&width=300&trackid=1730962",
+      "webUrl": "https://www.jamendo.com/track/1730962"
+    },
+    {
+      "kind": "track",
+      "id": "1730963",
+      "title": "Blinding Lights",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Blinding Lights",
+      "albums": [
+        {
+          "id": "289483",
+          "title": "Blinding Lights"
+        }
+      ],
+      "durationMs": 129000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=289483&width=300&trackid=1730963",
+      "webUrl": "https://www.jamendo.com/track/1730963"
+    },
+    {
+      "kind": "track",
+      "id": "1730965",
+      "title": "Middle",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Middle",
+      "albums": [
+        {
+          "id": "289485",
+          "title": "Middle"
+        }
+      ],
+      "durationMs": 257000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=289485&width=300&trackid=1730965",
+      "webUrl": "https://www.jamendo.com/track/1730965"
+    },
+    {
+      "kind": "track",
+      "id": "1878986",
+      "title": "Cypher IV",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Cypher IV",
+      "albums": [
+        {
+          "id": "451970",
+          "title": "Cypher IV"
+        }
+      ],
+      "durationMs": 205000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451970&width=300&trackid=1878986",
+      "webUrl": "https://www.jamendo.com/track/1878986"
+    },
+    {
+      "kind": "track",
+      "id": "1878985",
+      "title": "Cypher V",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Cypher V",
+      "albums": [
+        {
+          "id": "451971",
+          "title": "Cypher V"
+        }
+      ],
+      "durationMs": 169000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451971&width=300&trackid=1878985",
+      "webUrl": "https://www.jamendo.com/track/1878985"
+    },
+    {
+      "kind": "track",
+      "id": "1879028",
+      "title": "ReConcile",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "ReConcile",
+      "albums": [
+        {
+          "id": "451974",
+          "title": "ReConcile"
+        }
+      ],
+      "durationMs": 212000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451974&width=300&trackid=1879028",
+      "webUrl": "https://www.jamendo.com/track/1879028"
+    },
+    {
+      "kind": "track",
+      "id": "1879027",
+      "title": "Big Drip",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Big Drip",
+      "albums": [
+        {
+          "id": "451975",
+          "title": "Big Drip"
+        }
+      ],
+      "durationMs": 226000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451975&width=300&trackid=1879027",
+      "webUrl": "https://www.jamendo.com/track/1879027"
+    },
+    {
+      "kind": "track",
+      "id": "1879032",
+      "title": "SSO",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "SSO",
+      "albums": [
+        {
+          "id": "451976",
+          "title": "SSO"
+        }
+      ],
+      "durationMs": 104000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451976&width=300&trackid=1879032",
+      "webUrl": "https://www.jamendo.com/track/1879032"
+    },
+    {
+      "kind": "track",
+      "id": "1879038",
+      "title": "PM",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "PM",
+      "albums": [
+        {
+          "id": "451977",
+          "title": "PM"
+        }
+      ],
+      "durationMs": 105000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451977&width=300&trackid=1879038",
+      "webUrl": "https://www.jamendo.com/track/1879038"
+    },
+    {
+      "kind": "track",
+      "id": "1879037",
+      "title": "Tanos",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Tanos",
+      "albums": [
+        {
+          "id": "451978",
+          "title": "Tanos"
+        }
+      ],
+      "durationMs": 200000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451978&width=300&trackid=1879037",
+      "webUrl": "https://www.jamendo.com/track/1879037"
+    },
+    {
+      "kind": "track",
+      "id": "1879039",
+      "title": "Infiammabile",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Infiammabile",
+      "albums": [
+        {
+          "id": "451979",
+          "title": "Infiammabile"
+        }
+      ],
+      "durationMs": 225000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451979&width=300&trackid=1879039",
+      "webUrl": "https://www.jamendo.com/track/1879039"
+    },
+    {
+      "kind": "track",
+      "id": "1879031",
+      "title": "LAR",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "LAR",
+      "albums": [
+        {
+          "id": "451981",
+          "title": "LAR"
+        }
+      ],
+      "durationMs": 192000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451981&width=300&trackid=1879031",
+      "webUrl": "https://www.jamendo.com/track/1879031"
+    },
+    {
+      "kind": "track",
+      "id": "1879029",
+      "title": "WayUp",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "WayUp",
+      "albums": [
+        {
+          "id": "451982",
+          "title": "WayUp"
+        }
+      ],
+      "durationMs": 222000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451982&width=300&trackid=1879029",
+      "webUrl": "https://www.jamendo.com/track/1879029"
+    },
+    {
+      "kind": "track",
+      "id": "1878990",
+      "title": "Feel",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Feel",
+      "albums": [
+        {
+          "id": "451983",
+          "title": "Feel"
+        }
+      ],
+      "durationMs": 202000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451983&width=300&trackid=1878990",
+      "webUrl": "https://www.jamendo.com/track/1878990"
+    },
+    {
+      "kind": "track",
+      "id": "1878991",
+      "title": "Bricks",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Bricks",
+      "albums": [
+        {
+          "id": "451984",
+          "title": "Bricks"
+        }
+      ],
+      "durationMs": 201000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451984&width=300&trackid=1878991",
+      "webUrl": "https://www.jamendo.com/track/1878991"
+    },
+    {
+      "kind": "track",
+      "id": "1878989",
+      "title": "The One",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "The One",
+      "albums": [
+        {
+          "id": "451985",
+          "title": "The One"
+        }
+      ],
+      "durationMs": 172000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451985&width=300&trackid=1878989",
+      "webUrl": "https://www.jamendo.com/track/1878989"
+    },
+    {
+      "kind": "track",
+      "id": "1878992",
+      "title": "Paranoid",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Paranoid",
+      "albums": [
+        {
+          "id": "451988",
+          "title": "Paranoid"
+        }
+      ],
+      "durationMs": 177000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451988&width=300&trackid=1878992",
+      "webUrl": "https://www.jamendo.com/track/1878992"
+    },
+    {
+      "kind": "track",
+      "id": "1878994",
+      "title": "Cypher II",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Cypher II",
+      "albums": [
+        {
+          "id": "451989",
+          "title": "Cypher II"
+        }
+      ],
+      "durationMs": 162000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451989&width=300&trackid=1878994",
+      "webUrl": "https://www.jamendo.com/track/1878994"
+    },
+    {
+      "kind": "track",
+      "id": "1878995",
+      "title": "Suffering",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Suffering",
+      "albums": [
+        {
+          "id": "451990",
+          "title": "Suffering"
+        }
+      ],
+      "durationMs": 216000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451990&width=300&trackid=1878995",
+      "webUrl": "https://www.jamendo.com/track/1878995"
+    },
+    {
+      "kind": "track",
+      "id": "1878996",
+      "title": "Cypher I",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Cypher I",
+      "albums": [
+        {
+          "id": "451991",
+          "title": "Cypher I"
+        }
+      ],
+      "durationMs": 226000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451991&width=300&trackid=1878996",
+      "webUrl": "https://www.jamendo.com/track/1878996"
+    },
+    {
+      "kind": "track",
+      "id": "1878997",
+      "title": "Know Yourself",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Know Yourself",
+      "albums": [
+        {
+          "id": "451992",
+          "title": "Know Yourself"
+        }
+      ],
+      "durationMs": 176000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451992&width=300&trackid=1878997",
+      "webUrl": "https://www.jamendo.com/track/1878997"
+    },
+    {
+      "kind": "track",
+      "id": "1878998",
+      "title": "Trappin",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Trappin",
+      "albums": [
+        {
+          "id": "451993",
+          "title": "Trappin"
+        }
+      ],
+      "durationMs": 176000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451993&width=300&trackid=1878998",
+      "webUrl": "https://www.jamendo.com/track/1878998"
+    },
+    {
+      "kind": "track",
+      "id": "1878988",
+      "title": "My Type",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "My Type",
+      "albums": [
+        {
+          "id": "451997",
+          "title": "My Type"
+        }
+      ],
+      "durationMs": 208000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=451997&width=300&trackid=1878988",
+      "webUrl": "https://www.jamendo.com/track/1878988"
+    },
+    {
+      "kind": "track",
+      "id": "1879017",
+      "title": "Lotus_137_wHook_pt.2",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Lotus_137_wHook_pt.2",
+      "albums": [
+        {
+          "id": "452011",
+          "title": "Lotus_137_wHook_pt.2"
+        }
+      ],
+      "durationMs": 185000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452011&width=300&trackid=1879017",
+      "webUrl": "https://www.jamendo.com/track/1879017"
+    },
+    {
+      "kind": "track",
+      "id": "1879016",
+      "title": "Feelings",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Feelings",
+      "albums": [
+        {
+          "id": "452012",
+          "title": "Feelings"
+        }
+      ],
+      "durationMs": 185000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452012&width=300&trackid=1879016",
+      "webUrl": "https://www.jamendo.com/track/1879016"
+    },
+    {
+      "kind": "track",
+      "id": "1879018",
+      "title": "Lotus",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Lotus",
+      "albums": [
+        {
+          "id": "452013",
+          "title": "Lotus"
+        }
+      ],
+      "durationMs": 186000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452013&width=300&trackid=1879018",
+      "webUrl": "https://www.jamendo.com/track/1879018"
+    },
+    {
+      "kind": "track",
+      "id": "1879019",
+      "title": "Africa",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Africa",
+      "albums": [
+        {
+          "id": "452014",
+          "title": "Africa"
+        }
+      ],
+      "durationMs": 157000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452014&width=300&trackid=1879019",
+      "webUrl": "https://www.jamendo.com/track/1879019"
+    },
+    {
+      "kind": "track",
+      "id": "1879020",
+      "title": "HollyG",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "HollyG",
+      "albums": [
+        {
+          "id": "452015",
+          "title": "HollyG"
+        }
+      ],
+      "durationMs": 178000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452015&width=300&trackid=1879020",
+      "webUrl": "https://www.jamendo.com/track/1879020"
+    },
+    {
+      "kind": "track",
+      "id": "1879023",
+      "title": "ReLapse",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "ReLapse",
+      "albums": [
+        {
+          "id": "452016",
+          "title": "ReLapse"
+        }
+      ],
+      "durationMs": 208000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452016&width=300&trackid=1879023",
+      "webUrl": "https://www.jamendo.com/track/1879023"
+    },
+    {
+      "kind": "track",
+      "id": "1879024",
+      "title": "Sunlight",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Sunlight",
+      "albums": [
+        {
+          "id": "452017",
+          "title": "Sunlight"
+        }
+      ],
+      "durationMs": 223000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452017&width=300&trackid=1879024",
+      "webUrl": "https://www.jamendo.com/track/1879024"
+    },
+    {
+      "kind": "track",
+      "id": "1879026",
+      "title": "Morty",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Morty",
+      "albums": [
+        {
+          "id": "452018",
+          "title": "Morty"
+        }
+      ],
+      "durationMs": 208000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452018&width=300&trackid=1879026",
+      "webUrl": "https://www.jamendo.com/track/1879026"
+    },
+    {
+      "kind": "track",
+      "id": "1879015",
+      "title": "Too Fly",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Too Fly",
+      "albums": [
+        {
+          "id": "452019",
+          "title": "Too Fly"
+        }
+      ],
+      "durationMs": 248000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452019&width=300&trackid=1879015",
+      "webUrl": "https://www.jamendo.com/track/1879015"
+    },
+    {
+      "kind": "track",
+      "id": "1879025",
+      "title": "Sunlight",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Sunlight",
+      "albums": [
+        {
+          "id": "452020",
+          "title": "Sunlight"
+        }
+      ],
+      "durationMs": 224000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452020&width=300&trackid=1879025",
+      "webUrl": "https://www.jamendo.com/track/1879025"
+    },
+    {
+      "kind": "track",
+      "id": "1879000",
+      "title": "On The Run",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "On The Run",
+      "albums": [
+        {
+          "id": "452630",
+          "title": "On The Run"
+        }
+      ],
+      "durationMs": 212000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452630&width=300&trackid=1879000",
+      "webUrl": "https://www.jamendo.com/track/1879000"
+    },
+    {
+      "kind": "track",
+      "id": "1878999",
+      "title": "All Talk",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "All Talk",
+      "albums": [
+        {
+          "id": "452631",
+          "title": "All Talk"
+        }
+      ],
+      "durationMs": 181000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452631&width=300&trackid=1878999",
+      "webUrl": "https://www.jamendo.com/track/1878999"
+    },
+    {
+      "kind": "track",
+      "id": "1879013",
+      "title": "One Last Drink",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "One Last Drink",
+      "albums": [
+        {
+          "id": "452633",
+          "title": "One Last Drink"
+        }
+      ],
+      "durationMs": 221000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452633&width=300&trackid=1879013",
+      "webUrl": "https://www.jamendo.com/track/1879013"
+    },
+    {
+      "kind": "track",
+      "id": "1879014",
+      "title": "Broadway",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Broadway",
+      "albums": [
+        {
+          "id": "452634",
+          "title": "Broadway"
+        }
+      ],
+      "durationMs": 236000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452634&width=300&trackid=1879014",
+      "webUrl": "https://www.jamendo.com/track/1879014"
+    },
+    {
+      "kind": "track",
+      "id": "1879012",
+      "title": "Will",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Will",
+      "albums": [
+        {
+          "id": "452635",
+          "title": "Will"
+        }
+      ],
+      "durationMs": 193000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452635&width=300&trackid=1879012",
+      "webUrl": "https://www.jamendo.com/track/1879012"
+    },
+    {
+      "kind": "track",
+      "id": "1879010",
+      "title": "Narrow Road",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Narrow Road",
+      "albums": [
+        {
+          "id": "452636",
+          "title": "Narrow Road"
+        }
+      ],
+      "durationMs": 259000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452636&width=300&trackid=1879010",
+      "webUrl": "https://www.jamendo.com/track/1879010"
+    },
+    {
+      "kind": "track",
+      "id": "1879011",
+      "title": "Lake",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Lake",
+      "albums": [
+        {
+          "id": "452637",
+          "title": "Lake"
+        }
+      ],
+      "durationMs": 228000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452637&width=300&trackid=1879011",
+      "webUrl": "https://www.jamendo.com/track/1879011"
+    },
+    {
+      "kind": "track",
+      "id": "1879009",
+      "title": "Questions",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Questions",
+      "albums": [
+        {
+          "id": "452638",
+          "title": "Questions"
+        }
+      ],
+      "durationMs": 210000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452638&width=300&trackid=1879009",
+      "webUrl": "https://www.jamendo.com/track/1879009"
+    },
+    {
+      "kind": "track",
+      "id": "1879002",
+      "title": "Skyfall",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Skyfall",
+      "albums": [
+        {
+          "id": "452639",
+          "title": "Skyfall"
+        }
+      ],
+      "durationMs": 187000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452639&width=300&trackid=1879002",
+      "webUrl": "https://www.jamendo.com/track/1879002"
+    },
+    {
+      "kind": "track",
+      "id": "1879003",
+      "title": "Galore",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Galore",
+      "albums": [
+        {
+          "id": "452640",
+          "title": "Galore"
+        }
+      ],
+      "durationMs": 180000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452640&width=300&trackid=1879003",
+      "webUrl": "https://www.jamendo.com/track/1879003"
+    },
+    {
+      "kind": "track",
+      "id": "1879007",
+      "title": "XXOC",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "XXOC",
+      "albums": [
+        {
+          "id": "452641",
+          "title": "XXOC"
+        }
+      ],
+      "durationMs": 151000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452641&width=300&trackid=1879007",
+      "webUrl": "https://www.jamendo.com/track/1879007"
+    },
+    {
+      "kind": "track",
+      "id": "1879006",
+      "title": "Sociopath",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Sociopath",
+      "albums": [
+        {
+          "id": "452642",
+          "title": "Sociopath"
+        }
+      ],
+      "durationMs": 214000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452642&width=300&trackid=1879006",
+      "webUrl": "https://www.jamendo.com/track/1879006"
+    },
+    {
+      "kind": "track",
+      "id": "1879005",
+      "title": "MIss Me",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "MIss Me",
+      "albums": [
+        {
+          "id": "452643",
+          "title": "MIss Me"
+        }
+      ],
+      "durationMs": 159000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452643&width=300&trackid=1879005",
+      "webUrl": "https://www.jamendo.com/track/1879005"
+    },
+    {
+      "kind": "track",
+      "id": "1879004",
+      "title": "Legion",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Legion",
+      "albums": [
+        {
+          "id": "452644",
+          "title": "Legion"
+        }
+      ],
+      "durationMs": 217000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452644&width=300&trackid=1879004",
+      "webUrl": "https://www.jamendo.com/track/1879004"
+    },
+    {
+      "kind": "track",
+      "id": "1879008",
+      "title": "Mystery",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Mystery",
+      "albums": [
+        {
+          "id": "452645",
+          "title": "Mystery"
+        }
+      ],
+      "durationMs": 231000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=452645&width=300&trackid=1879008",
+      "webUrl": "https://www.jamendo.com/track/1879008"
+    },
+    {
+      "kind": "track",
+      "id": "2252724",
+      "title": "Connect",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "Connect",
+      "albums": [
+        {
+          "id": "602626",
+          "title": "Connect"
+        }
+      ],
+      "durationMs": 244000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=602626&width=300&trackid=2252724",
+      "webUrl": "https://www.jamendo.com/track/2252724"
+    },
+    {
+      "kind": "track",
+      "id": "2252727",
+      "title": "prod. by Hybrid Factory - Bushido",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "prod. by Hybrid Factory - Bushido",
+      "albums": [
+        {
+          "id": "602628",
+          "title": "prod. by Hybrid Factory - Bushido"
+        }
+      ],
+      "durationMs": 144000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=602628&width=300&trackid=2252727",
+      "webUrl": "https://www.jamendo.com/track/2252727"
+    },
+    {
+      "kind": "track",
+      "id": "2252726",
+      "title": "prod. by Hybrid Factory - 8442",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "prod. by Hybrid Factory - 8442",
+      "albums": [
+        {
+          "id": "602629",
+          "title": "prod. by Hybrid Factory - 8442"
+        }
+      ],
+      "durationMs": 198000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=602629&width=300&trackid=2252726",
+      "webUrl": "https://www.jamendo.com/track/2252726"
+    },
+    {
+      "kind": "track",
+      "id": "2252725",
+      "title": "prod.by Hybrid Factory - 10PM 141BPM",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "prod.by Hybrid Factory - 10PM 141BPM",
+      "albums": [
+        {
+          "id": "602630",
+          "title": "prod.by Hybrid Factory - 10PM 141BPM"
+        }
+      ],
+      "durationMs": 208000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=602630&width=300&trackid=2252725",
+      "webUrl": "https://www.jamendo.com/track/2252725"
+    },
+    {
+      "kind": "track",
+      "id": "2252728",
+      "title": "prod.by Hybrid Factory - Fade",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "prod.by Hybrid Factory - Fade",
+      "albums": [
+        {
+          "id": "602641",
+          "title": "prod.by Hybrid Factory - Fade"
+        }
+      ],
+      "durationMs": 205000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=602641&width=300&trackid=2252728",
+      "webUrl": "https://www.jamendo.com/track/2252728"
+    },
+    {
+      "kind": "track",
+      "id": "2252739",
+      "title": "too_deep_142_12022023",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "too_deep_142_12022023",
+      "albums": [
+        {
+          "id": "602645",
+          "title": "too_deep_142_12022023"
+        }
+      ],
+      "durationMs": 224000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=602645&width=300&trackid=2252739",
+      "webUrl": "https://www.jamendo.com/track/2252739"
+    },
+    {
+      "kind": "track",
+      "id": "2252738",
+      "title": "prod.by Hybrid Factory - Stone",
+      "subtitle": "Hybrid Factory",
+      "artist": "Hybrid Factory",
+      "artists": [
+        {
+          "id": "",
+          "title": "Hybrid Factory"
+        }
+      ],
+      "album": "prod.by Hybrid Factory - Stone",
+      "albums": [
+        {
+          "id": "602646",
+          "title": "prod.by Hybrid Factory - Stone"
+        }
+      ],
+      "durationMs": 209000,
+      "artworkUrl": "https://usercontent.jamendo.com?type=album&id=602646&width=300&trackid=2252738",
+      "webUrl": "https://www.jamendo.com/track/2252738"
+    }
+  ]
+}
