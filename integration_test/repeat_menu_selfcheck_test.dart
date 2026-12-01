@@ -1,0 +1,210 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/rendering.dart' show OffsetLayer;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/widgets.dart'
+    show DefaultTextStyle, Icon, Offset, Rect, Size, Text;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:kanaru/src/media/domain/play_context.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/playback/domain/repeat_mode.dart';
+import 'package:kanaru/src/playback/state/now_playing_panel.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:kanaru/src/playback/ui/repeat_button.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KRepeatIcon, SelectionRow;
+import 'package:material_ui/material_ui.dart' show Material;
+
+import 'support/harness.dart';
+
+/// Self-check of the repeat menu next to the sort dropdown: same dense size,
+/// no check marks. Works on the Linux desktop shell (window 1400x900) and on
+/// the Android phone (mobile shell, the device's own size). Screenshots (the
+/// app's own root layer) go to `$SHOT_DIR` (default `/tmp/kanaru-it/shots`) as
+/// `repeat-<platform>-<state>.png` and `sort-<platform>.png`. Measurements are
+/// printed with the prefix `REPEAT-CHECK`.
+///
+/// Run (build lock for the compile only, device lock for the run):
+/// ```
+/// .claude/scripts/it-prepare.sh <ref> <linux|android> repeat_menu_selfcheck_test.dart
+/// SHOT_DIR=<dir> .claude/scripts/it-run.sh <artifact dir>
+/// ```
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('repeat menu and sort dropdown share the dense size', (
+    tester,
+  ) async {
+    final platform = Platform.isAndroid ? 'android' : 'linux';
+    if (!Platform.isAndroid) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1400, 900);
+      addTearDown(tester.view.reset);
+    }
+
+    final app = await startKanaru(tester);
+    final container = app.container;
+    final player = container.read(playerControllerProvider);
+
+    final shotRoot = Platform.environment['SHOT_DIR'];
+    Future<void> shot(String name) async {
+      try {
+        final view = tester.binding.renderViews.first;
+        final layer = view.debugLayer! as OffsetLayer;
+        final data = await tester.runAsync(() async {
+          final image = await layer.toImage(Offset.zero & view.size);
+          return image.toByteData(format: ui.ImageByteFormat.png);
+        });
+        final dir = Directory(
+          shotRoot == null || shotRoot.isEmpty
+              ? '/tmp/kanaru-it/shots'
+              : shotRoot,
+        )..createSync(recursive: true);
+        File('${dir.path}/$name.png')
+            .writeAsBytesSync(data!.buffer.asUint8List());
+      } on Object catch (e) {
+        // A screenshot is for the eye only: never fail the test for it.
+        debugPrint('screenshot $name failed: $e');
+      }
+    }
+
+    Future<void> settle() async {
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    /// Logs the menu rect, each row's height, text size, glyph size and the
+    /// distance of the menu to every window edge.
+    void measure(String label) {
+      final rows = find.byType(SelectionRow);
+      final window = tester.view.physicalSize / tester.view.devicePixelRatio;
+      Rect? menu;
+      final lines = <String>[];
+      for (var i = 0; i < rows.evaluate().length; i++) {
+        final row = rows.at(i);
+        final rect = tester.getRect(row);
+        menu = menu == null ? rect : menu.expandToInclude(rect);
+        final text = find.descendant(of: row, matching: find.byType(Text));
+        final fontSize = text.evaluate().isEmpty
+            ? null
+            : DefaultTextStyle.of(tester.element(text.first)).style.fontSize;
+        final glyph = find.descendant(
+          of: row,
+          matching: find.byWidgetPredicate(
+            (w) => w is Icon || w is KRepeatIcon,
+          ),
+        );
+        final glyphSize = glyph.evaluate().isEmpty
+            ? null
+            : tester.getSize(glyph.first);
+        lines.add(
+          'row $i: height ${rect.height}, top ${rect.top}, '
+          'font $fontSize, glyph $glyphSize',
+        );
+      }
+      debugPrint('REPEAT-CHECK [$label] window $window');
+      // The visible surface: the nearest raised Material around the rows.
+      final surfaces = find
+          .ancestor(of: rows.first, matching: find.byType(Material))
+          .evaluate()
+          .where((e) => (e.widget as Material).elevation > 0);
+      if (surfaces.isNotEmpty) {
+        final r = tester.getRect(find.byWidget(surfaces.first.widget));
+        debugPrint(
+          'REPEAT-CHECK [$label] surface $r (width ${r.width}); to edges: '
+          'left ${r.left}, right ${window.width - r.right}, '
+          'bottom ${window.height - r.bottom}',
+        );
+      }
+      if (menu != null) {
+        debugPrint(
+          'REPEAT-CHECK [$label] rows rect $menu '
+          '(width ${menu.width}); to edges: left ${menu.left}, '
+          'right ${window.width - menu.right}, '
+          'bottom ${window.height - menu.bottom}',
+        );
+      }
+      for (final l in lines) {
+        debugPrint('REPEAT-CHECK [$label] $l');
+      }
+    }
+
+    final ids = await app.trackIdsByTitle();
+    await player.playTracks([
+      TrackId(ids.values.first),
+    ], context: const PlayContext(PlayContextKind.songs));
+    await app.pumpUntil(
+      () => container.read(nowPlayingProvider).value != null,
+      what: 'a track to be playing',
+    );
+    await player.pause();
+
+    container.read(nowPlayingPanelProvider.notifier).open();
+    await app.pumpUntil(
+      () =>
+          container.read(nowPlayingPanelProvider).covered &&
+          find.byType(RepeatButton).hitTestable().evaluate().isNotEmpty,
+      what: 'Now Playing with the repeat button',
+    );
+    await settle();
+
+    Future<void> openRepeat(String state) async {
+      await tester.tap(find.byType(RepeatButton).hitTestable().first);
+      await settle();
+      expect(
+        find.byType(SelectionRow),
+        findsNWidgets(5),
+        reason: 'repeat menu has five rows ($state)',
+      );
+      measure('repeat-$state');
+      await shot('repeat-$platform-$state');
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await settle();
+      expect(find.byType(SelectionRow), findsNothing, reason: 'menu closed');
+    }
+
+    await player.setRepeat(RepeatMode.off);
+    await settle();
+    await openRepeat('off');
+    await player.setRepeat(RepeatMode.one);
+    await settle();
+    await openRepeat('one');
+    await player.setRepeatTimes(3);
+    await settle();
+    await openRepeat('counted3');
+    await player.setRepeat(RepeatMode.all);
+    await settle();
+    await openRepeat('all');
+    await player.setRepeat(RepeatMode.allShuffled);
+    await settle();
+    await openRepeat('allShuffled');
+    await player.setRepeat(RepeatMode.off);
+
+    // Sort dropdown of the Songs tab, for the size comparison.
+    container.read(nowPlayingPanelProvider.notifier).close();
+    await app.pumpUntil(
+      () => !container.read(nowPlayingPanelProvider).covered,
+      what: 'Now Playing to stop covering the shell',
+    );
+    await settle();
+    final sort = find.byTooltip('Sort').hitTestable();
+    await app.pumpUntil(
+      () => sort.evaluate().isNotEmpty,
+      what: 'the sort button of the Songs tab',
+    );
+    await tester.tap(sort.first);
+    await settle();
+    expect(
+      find.byType(SelectionRow),
+      findsWidgets,
+      reason: 'sort dropdown rows',
+    );
+    measure('sort');
+    await shot('sort-$platform');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle();
+  }, timeout: const Timeout(Duration(minutes: 4)));
+}

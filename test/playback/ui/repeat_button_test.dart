@@ -4,6 +4,7 @@ import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/playback/state/queue_view_provider.dart';
 import 'package:kanaru/src/playback/ui/repeat_button.dart';
+import 'package:kanaru/src/playback/ui/repeat_menu.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
@@ -60,7 +61,10 @@ void main() {
     await host.run(tester, () => host.h.c.setRepeat(RepeatMode.one));
     expect(find.byIcon(KIcons.repeatOne), findsOneWidget);
     expect(find.byKey(KToggleIconButton.dotKey), findsOneWidget);
-    expect(tester.widget<KIconButton>(find.byType(KIconButton)).onPressed, isNull);
+    expect(
+      tester.widget<KIconButton>(find.byType(KIconButton)).onPressed,
+      isNull,
+    );
   });
 
   testWidgets('closes an open menu when the queue becomes empty', (
@@ -75,7 +79,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(SelectionRow), findsNothing);
-    expect(tester.widget<KIconButton>(find.byType(KIconButton)).onPressed, isNull);
+    expect(
+      tester.widget<KIconButton>(find.byType(KIconButton)).onPressed,
+      isNull,
+    );
   });
 
   for (final (name, size) in [
@@ -295,6 +302,97 @@ void main() {
       for (final e in find.byType(SelectionRow).evaluate())
         tester.getSize(find.byWidget(e.widget)).height,
     ];
-    expect(heights.every((h) => h >= 48), isTrue, reason: '$heights');
+    expect(heights.every((h) => h == 40), isTrue, reason: '$heights');
+  });
+
+  for (final (name, size) in [
+    ('desktop', const Size(1280, 700)),
+    ('mobile', const Size(400, 800)),
+  ]) {
+    testWidgets('$name: dense rows, no gap, width within 200-360', (
+      tester,
+    ) async {
+      final host = await _pump(tester, size: size);
+      await _open(host, tester);
+      final rows = find.byType(SelectionRow);
+      for (var i = 0; i < 5; i++) {
+        final r = tester.getRect(rows.at(i));
+        expect(r.height, 40, reason: 'row $i');
+        if (i > 0) {
+          expect(r.top, tester.getRect(rows.at(i - 1)).bottom, reason: 'gap');
+        }
+      }
+      final width = tester.getSize(rows.first).width + 2 * KSpace.x2;
+      expect(width, inInclusiveRange(200, 360));
+    });
+  }
+
+  Rect surface(WidgetTester tester) => tester.getRect(
+    find
+        .ancestor(
+          of: find.byType(RepeatMenuRows),
+          matching: find.byType(Material),
+        )
+        .first,
+  );
+
+  for (final (name, size) in [
+    ('desktop', const Size(1280, 700)),
+    ('mobile', const Size(400, 800)),
+  ]) {
+    for (final (side, alignment) in [
+      ('right', Alignment.bottomRight),
+      ('left', Alignment.bottomLeft),
+    ]) {
+      testWidgets('$name: a button at the $side edge keeps the menu 16 dp in', (
+        tester,
+      ) async {
+        final host = await pumpWithPlayer(
+          tester,
+          Align(alignment: alignment, child: const RepeatButton()),
+          size: size,
+        );
+        await _open(host, tester);
+        final menu = surface(tester);
+        expect(menu.left, greaterThanOrEqualTo(KSpace.x4));
+        expect(size.width - menu.right, greaterThanOrEqualTo(KSpace.x4));
+      });
+    }
+
+    // A phone menu is as wide as the screen allows, so it cannot line up.
+    if (size.width > 1000) {
+      testWidgets('$name: a centred button keeps the menu on its left edge', (
+        tester,
+      ) async {
+        final host = await pumpWithPlayer(
+          tester,
+          const Center(child: RepeatButton()),
+          size: size,
+        );
+        await _open(host, tester);
+        expect(
+          surface(tester).left,
+          tester.getRect(find.byType(RepeatButton)).left,
+        );
+      });
+    }
+  }
+
+  testWidgets('the chosen row is selected for semantics, none has a mark', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    await host.run(tester, () => host.h.c.setRepeat(RepeatMode.one));
+    await _open(host, tester);
+    final handle = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(_row(_one).first),
+      isSemantics(isSelected: true),
+    );
+    expect(
+      tester.getSemantics(_row(_off).first),
+      isSemantics(isSelected: false),
+    );
+    handle.dispose();
   });
 }

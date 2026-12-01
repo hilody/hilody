@@ -56,33 +56,35 @@ class _RepeatButtonState extends ConsumerState<RepeatButton> {
 
     return MenuAnchor(
       controller: _menu,
-      style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainerHighest),
-        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-      ),
+      reservedPadding: KMenuEdgeInset.reservedPadding,
+      style: KMenuEdgeInset.style(),
+      alignmentOffset: KMenuEdgeInset.alignmentOffset,
       menuChildren: [
-        RepeatMenuRows(
-          mode: mode,
-          times: counting ? times : 0,
-          stopped: stopped || empty,
-          draft: _draft,
-          onMode: (m) {
-            _menu.close();
-            ref.read(playerControllerProvider).setRepeat(m);
-          },
-          onCount: (n) {
-            if (empty) return;
-            _menu.close();
-            ref.read(playerControllerProvider).setRepeatTimes(n);
-          },
-          onStep: (n) {
-            if (empty) return;
-            if (counting) {
+        KMenuEdgeInset.surface(
+          color: scheme.surfaceContainerHighest,
+          child: RepeatMenuRows(
+            mode: mode,
+            times: counting ? times : 0,
+            stopped: stopped || empty,
+            draft: _draft,
+            onMode: (m) {
+              _menu.close();
+              ref.read(playerControllerProvider).setRepeat(m);
+            },
+            onCount: (n) {
+              if (empty) return;
+              _menu.close();
               ref.read(playerControllerProvider).setRepeatTimes(n);
-            } else {
-              setState(() => _draft = n);
-            }
-          },
+            },
+            onStep: (n) {
+              if (empty) return;
+              if (counting) {
+                ref.read(playerControllerProvider).setRepeatTimes(n);
+              } else {
+                setState(() => _draft = n);
+              }
+            },
+          ),
         ),
       ],
       builder: (context, controller, _) => KToggleIconButton(
