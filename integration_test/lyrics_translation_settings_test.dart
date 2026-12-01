@@ -512,11 +512,11 @@ void main() {
     }
   });
 
-  group('deep link ?focus=translation', () {
+  group('deep link ?section=translation', () {
     Future<void> open(WidgetTester tester, Size size) async {
       await pumpSettings(
         tester,
-        location: '${SettingsPaths.lyrics}?focus=translation',
+        location: '${SettingsPaths.lyrics}?section=translation',
         size: size,
         overrides: _services(const [_google]),
       );

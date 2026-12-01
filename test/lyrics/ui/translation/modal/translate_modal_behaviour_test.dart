@@ -96,7 +96,26 @@ void main() {
         await host.open(tester, size: size);
         await tester.tap(_button('Translation settings'));
         await host.settle(tester);
-        expect(host.location, '/settings/lyrics?focus=translation');
+        expect(host.location, '/settings/lyrics?section=translation');
+        expect(find.text('Translate lyrics'), findsNothing);
+      });
+
+      testWidgets('"Set up" opens the plugin page at its settings', (
+        tester,
+      ) async {
+        final host = TranslateHost();
+        await host.turnOn();
+        host.setView(
+          const TranslationView(
+            status: TranslationStatus.failed(
+              TranslationFailure.needsConfig(['API key']),
+            ),
+          ),
+        );
+        await host.open(tester, size: size);
+        await tester.tap(find.text('Set up'));
+        await host.settle(tester);
+        expect(host.location, '/settings/plugins/p/google?section=config');
         expect(find.text('Translate lyrics'), findsNothing);
       });
 

@@ -30,7 +30,7 @@ class AboutSettingsPage extends ConsumerWidget {
             AppEdition.pro => l10n.settingsAboutEditionPro,
           },
         ),
-        SettingsBlock(
+        SetupCard(
           children: [
             KListRow(
               leading: const Icon(KIcons.license),

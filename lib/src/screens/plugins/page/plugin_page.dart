@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
+import '../../../plugins/domain/plugin_page_location.dart';
 import '../../../plugins/state/alerts_provider.dart';
 import '../../../plugins/state/install_ops.dart';
 import '../../../plugins/state/plugin_page_provider.dart';
@@ -23,7 +24,6 @@ import 'details_block.dart';
 import 'error_band.dart';
 import 'plugin_head_card.dart';
 import 'plugin_page_header.dart';
-import 'plugin_page_notice.dart';
 import 'soon_blocks.dart';
 import 'update_band.dart';
 
@@ -40,86 +40,14 @@ class PluginPage extends ConsumerStatefulWidget {
   ConsumerState<PluginPage> createState() => _PluginPageState();
 }
 
-class _PluginPageState extends ConsumerState<PluginPage>
-    with WidgetsBindingObserver {
-  final _nameKey = GlobalKey();
-  final _headerKey = GlobalKey();
-  final _slotKey = GlobalKey<ConfigSlotState>();
-  final _collapsed = ValueNotifier<bool>(false);
-
+class _PluginPageState extends ConsumerState<PluginPage> {
   /// The user confirmed the removal: the page is blank until it leaves, so the
   /// plugin vanishing from the list never shows "không còn được cài".
   bool _removing = false;
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeMetrics() => _queueMeasure();
-
-  @override
-  void didChangeTextScaleFactor() => _queueMeasure();
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _collapsed.dispose();
-    super.dispose();
-  }
-
-  bool _measureQueued = false;
-
-  /// Scroll offset of the latest notification.
-  double _pixels = 0;
-
   /// The plugin's name while the page is blank for a removal, so the header
   /// keeps it instead of falling back to "Chi tiết plugin".
   String? _lastName;
-
-  /// A scroll moved the list. Layout of the new offset is not done yet, so
-  /// the position of the name is read after the frame.
-  bool _onScroll(ScrollNotification notification) {
-    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
-      return false;
-    }
-    _pixels = notification.metrics.pixels;
-    _queueMeasure();
-    return false;
-  }
-
-  /// Reads the position of the name once the frame is laid out.
-  void _queueMeasure() {
-    if (_measureQueued) return;
-    _measureQueued = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _measureQueued = false;
-      if (mounted) _measure(_pixels);
-    });
-  }
-
-  /// The header shows the plugin's name while the name in the head card is
-  /// under the header.
-  void _measure(double pixels) {
-    final name = _nameKey.currentContext?.findRenderObject();
-    final header = _headerKey.currentContext?.findRenderObject();
-    if (header is! RenderBox || !header.attached) return;
-    if (name is! RenderBox || !name.attached) {
-      // The list dropped the head card: it is far above.
-      _collapsed.value = pixels > 0;
-      return;
-    }
-    final nameBottom = name.localToGlobal(Offset(0, name.size.height)).dy;
-    final headerBottom = header.localToGlobal(Offset(0, header.size.height)).dy;
-    if (nameBottom.isNaN) {
-      // Kept by the list but off the screen and not laid out: far above.
-      _collapsed.value = pixels > 0;
-      return;
-    }
-    _collapsed.value = nameBottom <= headerBottom + 0.5;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -127,13 +55,7 @@ class _PluginPageState extends ConsumerState<PluginPage>
     final page = ref.watch(pluginPageProvider(widget.installId));
     final data = _removing ? null : page.value;
     if (data != null) _lastName = data.row.name;
-    // New page data moves the name without a scroll: measure after the frame
-    // (a window or text scale change does the same, see the observer).
-    _queueMeasure();
-    return NotificationListener<ScrollNotification>(
-      onNotification: _onScroll,
-      child: _scaffold(context, l10n, page, data),
-    );
+    return KDetailTitleHost(child: _scaffold(context, l10n, page, data));
   }
 
   Widget _scaffold(
@@ -145,22 +67,26 @@ class _PluginPageState extends ConsumerState<PluginPage>
     return SettingsScaffold(
       title: l10n.pluginsPageTitle,
       parentPath: PluginPaths.store,
-      headerBuilder: (context, onBack) => KeyedSubtree(
-        key: _headerKey,
-        child: PluginPageHeader(
-          collapsed: _collapsed,
-          name: data?.row.name ?? (_removing ? _lastName : null),
-          onBack: onBack,
-          actions: [
-            if (data != null)
-              KIconButton(
-                icon: KIcons.delete,
-                emphasis: KIconEmphasis.critical,
-                tooltip: l10n.pluginsRemoveTooltip(data.row.name),
-                onPressed: () => unawaited(_remove()),
-              ),
-          ],
-        ),
+      // Every child stays built for two reasons: a link can scroll to the
+      // settings form (`?section=config`), and the header title follows the
+      // name in the head card, which a lazy list would drop while scrolled.
+      buildAll: true,
+      revealable: true,
+      // While the plugin is read the page has no children to scroll to.
+      revealReady: page.hasValue,
+      headerBuilder: (context, onBack) => PluginPageHeader(
+        name: data?.row.name,
+        pinnedName: _removing ? _lastName : null,
+        onBack: onBack,
+        actions: [
+          if (data != null)
+            KIconButton(
+              icon: KIcons.delete,
+              emphasis: KIconEmphasis.critical,
+              tooltip: l10n.pluginsRemoveTooltip(data.row.name),
+              onPressed: () => unawaited(_remove()),
+            ),
+        ],
       ),
       children: _children(context, l10n, page, data),
     );
@@ -175,22 +101,28 @@ class _PluginPageState extends ConsumerState<PluginPage>
     if (_removing) return const [];
     if (page.hasError) {
       return [
-        PluginPageNotice(
+        KEmpty(
+          announce: true,
           icon: KIcons.warning,
           message: l10n.pluginsPageLoadFailed,
-          actionLabel: l10n.pluginsRetry,
-          onAction: _retry,
+          action: FilledButton.tonal(
+            onPressed: _retry,
+            child: Text(l10n.pluginsRetry),
+          ),
         ),
       ];
     }
     if (page.isLoading) return const [];
     if (data == null) {
       return [
-        PluginPageNotice(
+        KEmpty(
+          announce: true,
           icon: KIcons.extension,
           message: l10n.pluginsPageGone,
-          actionLabel: l10n.pluginsPageToStore,
-          onAction: () => context.go(PluginPaths.store),
+          action: FilledButton.tonal(
+            onPressed: () => context.go(PluginPaths.store),
+            child: Text(l10n.pluginsPageToStore),
+          ),
         ),
       ];
     }
@@ -201,22 +133,26 @@ class _PluginPageState extends ConsumerState<PluginPage>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.x3,
         children: [
-          PluginHeadCard(data: data, nameKey: _nameKey),
+          PluginHeadCard(data: data),
           if (data.update != null) UpdateBand(data: data),
           // One red band: a problem of the plugin first, the 429 pause last.
           if (PluginErrorBand.applies(data))
-            PluginErrorBand(
-              data: data,
-              onOpenConfig: () => unawaited(_openConfig()),
+            // Under the scaffold's scope: [Mở cấu hình] reveals the form
+            // without leaving the page.
+            Builder(
+              builder: (bandContext) => PluginErrorBand(
+                data: data,
+                onOpenConfig: () => unawaited(
+                  KRevealScope.of(bandContext).reveal(pluginPageConfigSection),
+                ),
+              ),
             )
           else if (pausedUntil != null)
             PluginPausedBand(installId: widget.installId, until: pausedUntil),
         ],
       ),
-      // Chi tiết and the settings share one child so the lazy list builds the
-      // slot with Chi tiết (the error band's [Mở cấu hình] needs its state);
-      // the spacing is the scaffold's block gap, so every section is apart
-      // by the same amount.
+      // Chi tiết and the settings share one child; the spacing is the
+      // scaffold's block gap, so every section is apart by the same amount.
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: SettingsScaffold.blockGap,
@@ -224,7 +160,6 @@ class _PluginPageState extends ConsumerState<PluginPage>
           DetailsBlock(data: data),
           if (hasConfig)
             ConfigSlot(
-              key: _slotKey,
               child: ConfigForm(
                 installId: widget.installId,
                 locked: _formLocked(data),
@@ -253,15 +188,6 @@ class _PluginPageState extends ConsumerState<PluginPage>
   void _retry() {
     ref.invalidate(installedPluginsProvider);
     ref.invalidate(pluginPageProvider(widget.installId));
-  }
-
-  /// Scrolls to the settings. The scroll is programmatic, so the name is
-  /// measured again once it has finished.
-  Future<void> _openConfig() async {
-    await _slotKey.currentState?.reveal(
-      animate: !MediaQuery.disableAnimationsOf(context),
-    );
-    if (mounted) _queueMeasure();
   }
 
   Future<void> _remove() async {

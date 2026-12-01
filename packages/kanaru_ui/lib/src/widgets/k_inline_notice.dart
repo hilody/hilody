@@ -10,8 +10,8 @@ import 'k_inline_notice_layout.dart';
 import 'k_inline_notice_retry.dart';
 
 /// Colour intent of a [KInlineNotice]. [normal] and [error] only change the
-/// icon colour; [errorFilled] and [primaryFilled] tint the whole strip
-/// (`errorContainer` / `primaryContainer`) for a page-level banner.
+/// icon colour; [errorFilled], [primaryFilled] and [secondaryFilled] tint the
+/// whole strip (`errorContainer` / `primaryContainer` / `secondaryContainer`) for a page-level banner.
 /// [warning] is a tertiary strip that blocks something (an alert for screen
 /// readers); [quiet] has no background and is a gentle note that blocks
 /// nothing. Both use the compact 13 / 18 text and always put their buttons
@@ -21,6 +21,7 @@ enum KInlineNoticeTone {
   error,
   errorFilled,
   primaryFilled,
+  secondaryFilled,
   warning,
   quiet,
 }
@@ -149,6 +150,7 @@ class KInlineNotice extends StatelessWidget {
   bool get _filled =>
       tone == KInlineNoticeTone.errorFilled ||
       tone == KInlineNoticeTone.primaryFilled ||
+      tone == KInlineNoticeTone.secondaryFilled ||
       tone == KInlineNoticeTone.warning;
 
   @override
@@ -171,6 +173,7 @@ class KInlineNotice extends StatelessWidget {
     final background = switch (tone) {
       KInlineNoticeTone.errorFilled => scheme.errorContainer,
       KInlineNoticeTone.primaryFilled => scheme.primaryContainer,
+      KInlineNoticeTone.secondaryFilled => scheme.secondaryContainer,
       KInlineNoticeTone.warning => scheme.tertiaryContainer,
       KInlineNoticeTone.quiet => null,
       _ => scheme.surfaceContainerHigh,
@@ -178,6 +181,7 @@ class KInlineNotice extends StatelessWidget {
     final foreground = switch (tone) {
       KInlineNoticeTone.errorFilled => scheme.onErrorContainer,
       KInlineNoticeTone.primaryFilled => scheme.onPrimaryContainer,
+      KInlineNoticeTone.secondaryFilled => scheme.onSecondaryContainer,
       KInlineNoticeTone.warning => scheme.onTertiaryContainer,
       KInlineNoticeTone.quiet => scheme.onSurfaceVariant,
       _ => scheme.onSurface,

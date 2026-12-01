@@ -263,6 +263,7 @@ class TranslateHost {
           lyricsSettingsLocation,
           '/settings/plugins',
           '/settings/plugins/p/gemini',
+          '/settings/plugins/p/google',
         ])
           GoRoute(
             path: path,

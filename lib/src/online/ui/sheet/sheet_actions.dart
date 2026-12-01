@@ -4,6 +4,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/domain/plugin_page_location.dart';
 import '../../state/source/online_source_prefs_provider.dart';
 import '../../state/source/online_sources_provider.dart';
 import '../states/online_clock.dart';
@@ -48,7 +49,8 @@ class SheetActions {
     ref.read(onlineSourcePrefsProvider.notifier).togglePin(id);
   }
 
-  void openPluginPage(String id) => _navigate(onlinePluginPageLocation(id));
+  void openPluginPage(String id) =>
+      _navigate(pluginPageLocation(id, section: pluginPageConfigSection));
 
   void openStore() => _navigate(onlineStreamingStoreLocation);
 

@@ -3,7 +3,6 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../state/library_settings_focus.dart';
 import '../library_settings_links.dart';
 
 /// Shown instead of every list when the library holds no visible track.
@@ -58,11 +57,7 @@ class LibraryEmptyState extends ConsumerWidget {
         ),
         const KGap(KSpace.x4),
         FilledButton.tonal(
-          onPressed: () => openLibrarySettings(
-            context,
-            ref,
-            focus: LibrarySettingsAnchor.folders,
-          ),
+          onPressed: () => openLibrarySettings(context, folders: true),
           child: Text(l10n.libraryChooseFolders),
         ),
       ],

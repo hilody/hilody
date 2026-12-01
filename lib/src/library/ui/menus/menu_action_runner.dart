@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
 
@@ -15,6 +14,7 @@ import '../../state/browse/selection_providers.dart';
 import '../../state/favorites_providers.dart';
 import '../../state/folder_exclusion_providers.dart';
 import '../browse/library_navigation.dart';
+import '../router_top_location.dart';
 import '../add_to_playlist/add_to_playlist.dart';
 import '../browse/play_actions.dart';
 import 'menu_model.dart';
@@ -39,17 +39,6 @@ class MenuActionRunner {
   /// page, such as the song info route the menu was opened over.
   final VoidCallback? beforeNavigate;
 
-  /// The location on top of the router, an imperatively pushed page
-  /// included; null without a router.
-  Uri? _openLocation() {
-    final config = GoRouter.maybeOf(_context)
-        ?.routerDelegate
-        .currentConfiguration;
-    if (config == null || config.isEmpty) return null;
-    final top = config.last;
-    return top is ImperativeRouteMatch ? top.matches.uri : config.uri;
-  }
-
   /// `MenuAction.run` calls still running; [settled] waits for them.
   final List<Future<void>> _running = [];
 
@@ -68,7 +57,7 @@ class MenuActionRunner {
         beforeNavigate?.call();
         // The page is already open (an artist's own page lists that artist
         // in "Go to artist"): the menu has closed, nothing more to do.
-        if (_openLocation() == Uri.parse(location)) return;
+        if (routerTopLocation(_context) == Uri.parse(location)) return;
         // A push: Back returns to the page the menu was opened from. Not
         // awaited, the future completes when that page is popped.
         try {

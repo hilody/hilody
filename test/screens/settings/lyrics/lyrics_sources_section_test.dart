@@ -374,14 +374,14 @@ void main() {
         .position
         .pixels;
 
-    testWidgets('?focus=sources scrolls to the section and pulses it', (
+    testWidgets('?section=sources scrolls to the section and pulses it', (
       tester,
     ) async {
       await _open(
         tester,
         [for (var i = 1; i <= 8; i++) _src(i)],
         size: small,
-        location: '/settings/lyrics?focus=sources',
+        location: '/settings/lyrics?section=sources',
       );
       expect(offset(tester), 0);
       var pulsed = false;
@@ -403,7 +403,7 @@ void main() {
         tester,
         [for (var i = 1; i <= 8; i++) _src(i)],
         size: small,
-        location: '/settings/lyrics?focus=sources',
+        location: '/settings/lyrics?section=sources',
         reduceMotion: true,
       );
       await settle(tester);
@@ -412,14 +412,14 @@ void main() {
       expect(offset(tester), greaterThan(0));
     });
 
-    testWidgets('a later ?focus=sources on the same page scrolls again', (
+    testWidgets('a later ?section=sources on the same page scrolls again', (
       tester,
     ) async {
       final h = await _open(tester, [
         for (var i = 1; i <= 8; i++) _src(i),
       ], size: small);
       expect(offset(tester), 0);
-      h.router.go('/settings/lyrics?focus=sources');
+      h.router.go('/settings/lyrics?section=sources');
       await settle(tester);
       expect(offset(tester), greaterThan(0));
       await tester.pumpAndSettle();
@@ -430,7 +430,7 @@ void main() {
           .position
           .jumpTo(0);
       await tester.pump();
-      h.router.go('/settings/lyrics?focus=sources');
+      h.router.go('/settings/lyrics?section=sources');
       await settle(tester);
       expect(offset(tester), greaterThan(0));
     });

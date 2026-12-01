@@ -9,7 +9,6 @@ import '../../../../library/state/scan/library_counts_provider.dart';
 import '../../../../library/state/scan_providers.dart';
 import '../../../../library/ui/scan/scan_card_state.dart';
 import '../../../first_run/ui/folder_actions.dart';
-import '../settings_scaffold.dart';
 
 /// Head of Settings › Library: what the library holds with a "Rescan" button,
 /// the time of the last scan of this session, or the scan progress card while
@@ -34,7 +33,7 @@ class LibraryOverviewCard extends ConsumerWidget {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
     final last = status is ScanFinished ? status : null;
-    return SettingsBlock(
+    return SetupCard(
       children: [
         Padding(
           padding: const EdgeInsets.all(KSpace.x4),

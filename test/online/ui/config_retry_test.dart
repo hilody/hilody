@@ -55,7 +55,7 @@ void main() {
       );
       await tester.tap(pluginSettings);
       await tester.pumpAndSettle();
-      expect(h.location, '/settings/plugins/p/id-demo');
+      expect(h.locationWithQuery, '/settings/plugins/p/id-demo?section=config');
       // The results page is covered while the field is filled.
       _status(h, const AsyncLoading());
       await tester.pump();
@@ -147,7 +147,7 @@ void main() {
       expect(find.text('Blinding Lights'), findsNothing);
       await tester.tap(pluginSettings);
       await tester.pumpAndSettle();
-      expect(h.location, '/settings/plugins/p/id-demo');
+      expect(h.locationWithQuery, '/settings/plugins/p/id-demo?section=config');
     });
 
     testWidgets('unknown settings keep the history', (tester) async {
