@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -9,15 +8,14 @@ import '../../../media/domain/track_playable.dart';
 import '../../domain/history/history_models.dart';
 import '../../domain/history/history_ranges.dart';
 import '../../domain/playlists/playlist_models.dart';
-import '../../state/favorites_providers.dart';
 import '../../state/history/history_actions.dart';
 import '../add_to_playlist/add_to_playlist.dart';
 import '../history/history_export_rows.dart';
+import '../menus/favorite_all.dart';
+import '../menus/menu_items.dart';
 import '../menus/menu_model.dart';
 import '../menus/open_menu.dart';
 import 'most_played_labels.dart';
-
-final _log = Logger('library.history');
 
 /// Plays [entries] in rank order (shuffled when [shuffle]), songs that cannot
 /// play left out, and says so when nothing played. [context] belongs to a
@@ -120,12 +118,10 @@ MenuSpec buildMostPlayedMenu(
             ),
           ),
         ),
-        MenuItemSpec(
-          MenuItemId.favorite,
-          icon: KIcons.heart,
-          title: l10n.libraryMenuFavoriteAll,
+        favoriteAllRow(
+          l10n,
           enabled: enabled,
-          action: MenuAction.run((ctx) => favoriteAll(ctx, queue.ids)),
+          add: (c, _) => addTracksToFavorites(c, queue.ids),
         ),
         trackListExportRow(
           l10n,
@@ -146,29 +142,3 @@ List<TrackId> mostPlayedExportTracks(List<TopEntry> entries) => [
   for (final e in ([...entries]..sort((a, b) => a.rank.compareTo(b.rank))))
     e.track.id,
 ];
-
-/// Adds [ids] to Favorites and says how many were added and how many were
-/// there already.
-Future<void> favoriteAll(BuildContext context, List<TrackId> ids) async {
-  final l10n = AppLocalizations.of(context);
-  final container = ProviderScope.containerOf(context, listen: false);
-  final messenger = ScaffoldMessenger.of(context);
-  try {
-    final already = await container.read(favoriteTrackIdsProvider.future);
-    final skipped = ids.where(already.contains).length;
-    await container.read(favoritesControllerProvider).setFavorite(ids, true);
-    if (messenger.mounted) {
-      showAppSnackBarOn(
-        messenger,
-        l10n.playlistFavoritedAll(ids.length - skipped, skipped),
-      );
-    }
-  } on Object catch (e) {
-    _log.warning(
-      'Adding the most played to Favorites failed: ${e.runtimeType}',
-    );
-    if (messenger.mounted) {
-      showAppSnackBarOn(messenger, l10n.historyMostPlayedFavoriteFailed);
-    }
-  }
-}

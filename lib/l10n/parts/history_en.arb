@@ -338,6 +338,5 @@
       }
     }
   },
-  "historyMostPlayedOpenDay": "Open in Most played",
-  "historyMostPlayedFavoriteFailed": "Couldn't add to Favorites"
+  "historyMostPlayedOpenDay": "Open in Most played"
 }

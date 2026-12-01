@@ -60,10 +60,27 @@ Future<void> _toast(WidgetTester t, String text) => eventually(
   what: 'toast "$text"',
 );
 
+/// Runs the "Add all to favorites" row of the menu built for [detail], the
+/// way the menu does.
+Future<void> _favoriteAllRow(
+  PlaylistUiHarness h,
+  WidgetTester t,
+  PlaylistDetail detail,
+) {
+  final spec = buildPlaylistMenu(
+    detail,
+    menuEnv(),
+    onOwnPage: true,
+    desktop: false,
+  );
+  final action = rowOf(spec, MenuItemId.playlistFavoriteAll).action;
+  return h.launch(t, (c) => (action as RunAction).run(c));
+}
+
 void main() {
   setUpAll(() => initializeDateFormatting('en'));
 
-  group('favoriteAllOf', () {
+  group('add all to favorites row', () {
     uiTest('says how many were added and how many were already there', (
       t,
     ) async {
@@ -76,7 +93,8 @@ void main() {
           playlistUids: [PlaylistUids.favorites],
         ),
       );
-      unawaited(h.launch(t, (c) => favoriteAllOf(c, src.uid)));
+      final detail = await _detail(t, h, src.uid);
+      unawaited(_favoriteAllRow(h, t, detail));
       await _toast(t, l10n.playlistFavoritedAll(2, 1));
       expect(
         await t.runAsync(() => h.fixture.liveTracks(PlaylistUids.favorites)),
@@ -90,8 +108,9 @@ void main() {
       final h = await PlaylistUiHarness.pump(t);
       final l10n = h.l10n(t);
       final src = await _seed(t, h, 'Src');
+      final detail = await _detail(t, h, src.uid);
       await t.runAsync(() => h.fixture.repo.deletePlaylist(src.uid));
-      unawaited(h.launch(t, (c) => favoriteAllOf(c, src.uid)));
+      unawaited(_favoriteAllRow(h, t, detail));
       await _toast(t, l10n.libraryNotFoundMessage);
       expect(
         await t.runAsync(() => h.fixture.liveTracks(PlaylistUids.favorites)),
@@ -103,9 +122,10 @@ void main() {
       final h = await PlaylistUiHarness.pump(t);
       final l10n = h.l10n(t);
       final src = await _seed(t, h, 'Src');
+      final detail = await _detail(t, h, src.uid);
       h.store.addAllError = StateError('locked');
-      unawaited(h.launch(t, (c) => favoriteAllOf(c, src.uid)));
-      await _toast(t, l10n.playlistSaveFailed);
+      unawaited(_favoriteAllRow(h, t, detail));
+      await _toast(t, l10n.libraryFavoriteFailed);
     });
   });
 

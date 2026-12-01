@@ -7,9 +7,9 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../domain/playlists/playlist_models.dart';
-import '../../state/favorites_providers.dart';
 import '../../state/saved_queues/saved_queue_providers.dart';
 import '../add_to_playlist/add_to_playlist.dart';
+import '../menus/favorite_all.dart';
 import 'saved_queue_read.dart';
 
 final _log = Logger('library.saved_queues');
@@ -99,37 +99,23 @@ Future<void> saveSavedQueueAsPlaylist(
   },
 );
 
-/// Adds the songs of saved queue [uid] to Favorites and says how many were
-/// added and how many were there already.
-Future<void> favoriteSavedQueue(BuildContext context, String uid) => _guarded(
-  context,
-  'adding saved queue $uid to Favorites',
-  (l10n) => l10n.libraryFavoriteFailed,
-  (root, l10n, container) async {
-    final ids = await _playableOrSay(root, l10n, container, uid);
-    if (ids == null) return;
-    final distinct = ids.toSet();
-    // A provider nobody listens to is paused and never answers: hold it open
-    // for the read (the page may have no heart on screen to do it).
-    final Set<TrackId> already;
-    final hold = container.listen(favoriteTrackIdsProvider, (_, _) {});
-    try {
-      already = await container.read(favoriteTrackIdsProvider.future);
-    } finally {
-      hold.close();
-    }
-    final skipped = distinct.where(already.contains).length;
-    await container
-        .read(favoritesControllerProvider)
-        .setFavorite(distinct.toList(), true);
-    if (root.mounted) {
-      showAppSnackBar(
-        root,
-        l10n.playlistFavoritedAll(distinct.length - skipped, skipped),
-      );
-    }
-  },
-);
+/// Adds the songs of saved queue [uid] to Favorites for
+/// `addAllToFavoritesAndSay`; null after saying why on [root] when the queue
+/// is gone or has nothing playable.
+Future<AddToPlaylistsResult?> favoriteSavedQueue(
+  ProviderContainer container,
+  BuildContext root,
+  String uid,
+) async {
+  final ids = await _playableOrSay(
+    root,
+    AppLocalizations.of(root),
+    container,
+    uid,
+  );
+  if (ids == null) return null;
+  return addTracksToFavorites(container, ids);
+}
 
 /// Removes the entries of saved queue [uid] whose song is missing now (read at
 /// the moment of the call, not from the count the menu drew) and says how

@@ -4248,9 +4248,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get historyMostPlayedOpenDay => 'Mở trong Phát nhiều nhất';
 
   @override
-  String get historyMostPlayedFavoriteFailed => 'Không thêm được vào Yêu thích';
-
-  @override
   String get savedQueueExplain =>
       'Khi bạn phát thứ khác, hàng đợi bị thay được giữ ở đây (tối đa 20, cũ nhất bị bỏ).';
 

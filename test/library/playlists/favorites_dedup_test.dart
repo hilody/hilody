@@ -64,6 +64,33 @@ void main() {
     expect(s.autoCoverKeys, ['cover-hidden']);
   });
 
+  test('a hidden copy is written to Favorites but not counted; another '
+      'target still counts it', () async {
+    final other = await f.repo.createPlaylist(name: 'Other');
+    final r = await f.repo.addToPlaylists(
+      tracks: [shown, hidden],
+      playlistUids: [PlaylistUids.favorites],
+    );
+    expect(r.addedTrackCount, 1);
+    expect(r.skippedTrackCount, 0);
+    final again = await f.repo.addToPlaylists(
+      tracks: [shown, hidden],
+      playlistUids: [PlaylistUids.favorites],
+    );
+    expect(again.addedTrackCount, 0);
+    expect(again.skippedTrackCount, 1);
+    await apply(enabled: false);
+    expect(await favoriteIds(), [shown, hidden]);
+
+    await apply();
+    final both = await f.repo.addToPlaylists(
+      tracks: [hidden],
+      playlistUids: [PlaylistUids.favorites, other],
+    );
+    expect(both.addedTrackCount, 1);
+    expect(both.skippedTrackCount, 0);
+  });
+
   test('shown copy is listed when favourited', () async {
     await f.repo.addToPlaylists(
       tracks: [shown],

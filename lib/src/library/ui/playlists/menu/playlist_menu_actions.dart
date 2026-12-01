@@ -12,33 +12,6 @@ import '../playlist_removal_toasts.dart';
 
 final _log = Logger('library.playlists');
 
-/// Adds every available song of playlist [uid] to Favorites and says how many
-/// were added and skipped (already there). A playlist deleted meanwhile says
-/// so, nothing is written.
-Future<void> favoriteAllOf(BuildContext context, String uid) async {
-  final l10n = AppLocalizations.of(context);
-  final store = ProviderScope.containerOf(context).read(playlistStoreProvider);
-  final messenger = ScaffoldMessenger.of(context);
-  try {
-    final result = await store.addAllToFavorites(uid);
-    if (!messenger.mounted) return;
-    showAppSnackBarOn(
-      messenger,
-      result.goneUids.isNotEmpty
-          ? l10n.libraryNotFoundMessage
-          : l10n.playlistFavoritedAll(
-              result.addedTrackCount,
-              result.skippedTrackCount,
-            ),
-    );
-  } on Object catch (error, stack) {
-    _log.warning('Adding $uid to Favorites failed', error, stack);
-    if (messenger.mounted) {
-      showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
-    }
-  }
-}
-
 /// Copies Favorites into a new playlist named [name] at once (no dialog).
 Future<void> saveFavoritesAsPlaylist(
   BuildContext context,

@@ -88,10 +88,9 @@ void main() {
       rowOf(spec, MenuItemId.shuffle).action,
       MenuAction.play(trackIds(3), shuffle: true, context: context),
     );
-    expect(
-      rowOf(spec, MenuItemId.favorite).action,
-      MenuAction.favorite(trackIds(3), on: true),
-    );
+    expect(rowOf(spec, MenuItemId.favorite).action, isA<RunAction>());
+    expect(rowOf(spec, MenuItemId.favorite).enabled, isTrue);
+    expect(rowOf(_menu(tracks: 0), MenuItemId.favorite).enabled, isFalse);
   });
 
   test('dimmed set', () {

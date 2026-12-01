@@ -307,10 +307,12 @@ class AddToPlaylistsResult {
   /// Targets deleted before the write.
   final List<String> goneUids;
 
-  /// Distinct batch tracks added to at least one target.
+  /// Distinct batch tracks added to at least one target. The Favorites target
+  /// leaves out duplicate-hidden songs (Favorites does not show them).
   final int addedTrackCount;
 
-  /// Distinct batch tracks skipped in at least one target.
+  /// Distinct batch tracks skipped in at least one target; the Favorites
+  /// target leaves out duplicate-hidden songs here too.
   final int skippedTrackCount;
 
   @override

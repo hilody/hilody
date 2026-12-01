@@ -6760,12 +6760,6 @@ abstract class AppLocalizations {
   /// **'Open in Most played'**
   String get historyMostPlayedOpenDay;
 
-  /// No description provided for @historyMostPlayedFavoriteFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t add to Favorites'**
-  String get historyMostPlayedFavoriteFailed;
-
   /// No description provided for @savedQueueExplain.
   ///
   /// In en, this message translates to:

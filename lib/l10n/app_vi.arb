@@ -3288,7 +3288,6 @@
     }
   },
   "historyMostPlayedOpenDay": "Mở trong Phát nhiều nhất",
-  "historyMostPlayedFavoriteFailed": "Không thêm được vào Yêu thích",
   "savedQueueExplain": "Khi bạn phát thứ khác, hàng đợi bị thay được giữ ở đây (tối đa 20, cũ nhất bị bỏ).",
   "savedQueueEmpty": "Chưa có hàng đợi nào được lưu. Khi bạn phát thứ khác, hàng đợi bị thay sẽ được giữ ở đây.",
   "savedQueueName": "{day} · {time}",

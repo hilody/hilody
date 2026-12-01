@@ -10,6 +10,7 @@ import '../browse/library_labels.dart';
 import '../../state/custom_cover_providers.dart' show CustomCoverKind;
 import '../covers/pick_custom_cover.dart';
 import '../library_locations.dart';
+import 'favorite_all.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
@@ -152,7 +153,11 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
             data.ids,
             l10n.playlistPickerFrom(artist.name),
           ),
-          favoriteAllRow(l10n, data.ids),
+          favoriteAllRow(
+            l10n,
+            enabled: data.ids.isNotEmpty,
+            add: (c, _) => addTracksToFavorites(c, data.ids),
+          ),
           askAiRow(
             env,
             l10n.libraryMenuAskAiArtist,
