@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,6 +44,9 @@ class HlsHarness {
   final runner = FakePluginRunner();
   final spyHolder = SpyHolder();
   final locked = <String>{};
+
+  /// Items whose first (cached) stream answer is a link the origin refuses.
+  final staleItems = <String>{};
   final logs = <String>[];
   final proxyGets = <ProxyGet>[];
   final timings = <String>[];
@@ -127,10 +131,21 @@ class HlsHarness {
               }
               h.hooks.add(r);
             });
-            // No sound in the desktop session.
-            unawaited(
-              engine.set('ao', 'null').then<void>((_) {}, onError: (_) {}),
-            );
+            // The phone plays through its real output, as a user hears it.
+            // Linux is the user's live desktop: silent (`null`) unless
+            // `HLS_REAL_AO=1`; `HLS_AO_NULL_BUFFER=0` drops the null
+            // output's own buffer, for telling it from the stream.
+            if (Platform.isLinux &&
+                Platform.environment['HLS_REAL_AO'] != '1') {
+              final buffer = Platform.environment['HLS_AO_NULL_BUFFER'];
+              unawaited(
+                engine.set('ao', 'null').then<void>((_) async {
+                  if (buffer != null) {
+                    await engine.set('ao-null-buffer', buffer);
+                  }
+                }, onError: (_) {}),
+              );
+            }
             return engine;
           };
         }),

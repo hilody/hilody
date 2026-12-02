@@ -1,5 +1,8 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/ui/browse/play_actions.dart';
+import 'package:kanaru/src/online/data/proxy/proxy_paths.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
@@ -59,34 +62,51 @@ Future<List<OnlineCard>> searchCards(
   return const [];
 }
 
-/// Where the log and the engine's load hooks stood: pass it to
-/// [playingIsHls] to look only at what a play caused.
-typedef PlayMark = ({int logs, int hooks});
-
-PlayMark markPlay(HlsHarness h) => (logs: h.logs.length, hooks: h.hooks.length);
-
-/// Whether the file mpv is playing now was opened as HLS (the engine pinned
-/// `mov` for it). The tapped card can fail (a stale signed URL answers 403)
-/// and the queue then moves on to a later card, so the question is about
-/// the file that actually plays, not the tapped one. Every failed attempt
-/// since [mark] is printed, never ignored.
-Future<bool> playingIsHls(HlsHarness h, PlayMark mark) async {
-  for (final line in h.logs.skip(mark.logs)) {
-    if (line.contains('online.proxy: hls ') && line.contains(' http-')) {
-      h.note('open attempt failed: ${line.trim()}');
-    }
+/// Whether the open of the track [locator] (the card id) is an HLS
+/// playthrough. Matches by locator, not by position in the spy's records:
+/// the engine also opens the next entry ahead and a replaced queue's late
+/// prefetch can land in between. Waits up to 30 s for the open to settle
+/// (resolve, playlists, init and segment 0 take seconds on a phone); a
+/// timeout fails the test.
+Future<bool> hlsOpenFor(HlsHarness h, String locator) async {
+  for (var i = 0; i < 300; i++) {
+    final uri = h.spy.of(locator).lastOrNull?.uri;
+    final key = uri == null ? null : canonicalProxyUrl('$uri');
+    final p = key == null ? null : h.spy.impl.playthroughs.lookup(key);
+    if (p != null && p.format != null) return p.hls != null;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
   }
-  for (final hook in h.hooks.skip(mark.hooks)) {
-    if (hook['stream-open-filename'] == 'kanaru-refused://') {
-      h.note('open attempt failed: the engine was handed a refusal');
-    }
+  throw TestFailure('the open of "$locator" did not settle in 30 s');
+}
+
+/// Where the log stood: pass it to [reportOpenAttempts] to look only at what
+/// a play caused.
+typedef PlayMark = int;
+
+PlayMark markPlay(HlsHarness h) => h.logs.length;
+
+/// Prints every refused open attempt since [mark] (a stale cached answer is
+/// refused with 403 / 410) and checks the app's answer to it: at most one
+/// fresh stream run per open, and exactly one when an HLS step was refused
+/// (a progressive refusal is not logged by kind, so its fresh run only
+/// counts against the "at most one"). The slice ends at the first successful `hls open` line, i.e. the
+/// tapped card's own open (the engine opens the next entry after it).
+void reportOpenAttempts(HlsHarness h, PlayMark mark) {
+  final lines = h.logs.skip(mark).toList();
+  final end = lines.indexWhere((l) => l.contains('online.proxy: hls open '));
+  final open = end < 0 ? lines : lines.take(end).toList();
+  final refused = open
+      .where((l) => RegExp(r' http-(403|410)\b').hasMatch(l))
+      .toList();
+  final fresh = open.where((l) => l.contains('fresh resolve')).length;
+  for (final line in refused) {
+    h.note('open attempt refused: ${line.trim()}');
   }
-  final path = await h.text('path');
-  final hook = h.hooks.lastWhere(
-    (r) => r['path'] == path,
-    orElse: () => const {},
-  );
-  return hook['file-local-options/demuxer-lavf-format'] == 'mov';
+  h.note('open attempts refused: ${refused.length}; fresh stream runs: $fresh');
+  expect(fresh, lessThanOrEqualTo(1), reason: 'fresh is spent once per open');
+  if (refused.isNotEmpty) {
+    expect(fresh, 1, reason: 'a refused HLS open is resolved fresh once');
+  }
 }
 
 Future<void> playCard(
@@ -105,4 +125,31 @@ Future<void> playCard(
   expect(result, OnlinePlayResult.played);
   await probe.waitSound(null, const Duration(milliseconds: 1), 'first sound');
   await probe.waitLoaded(changedFrom: before);
+}
+
+/// Gapless between two HLS tracks: replays card 0, seeks near its end and
+/// measures the hand-over. The real gap (`HandOver.residualMs`) is checked
+/// against the phase's 50 ms on Linux; on the phone it is printed for the
+/// report (real network and real audio output).
+Future<void> liveHandOver(
+  HlsHarness h,
+  PlayProbe probe,
+  String install,
+  List<OnlineCard> cards,
+) async {
+  await playCard(h, probe, install, cards, 0);
+  await probe.waitLoaded();
+  final span = Duration(
+    milliseconds: (((await h.number('duration')) ?? 0) * 1000).round(),
+  );
+  if (span <= const Duration(seconds: 15)) {
+    h.skip('hand-over', 'the track lasts only $span');
+    return;
+  }
+  await probe.controller.seek(span - const Duration(seconds: 3));
+  final handOver = await probe.measureHandOver(
+    duration: span.inMilliseconds / 1000,
+  );
+  h.note('hand-over: $handOver');
+  if (Platform.isLinux) expectGapless(handOver);
 }

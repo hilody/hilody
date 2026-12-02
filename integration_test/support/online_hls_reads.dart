@@ -1,39 +1,12 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/database/tables.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/online/data/proxy/hls/flat_layout.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_paths.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
-import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 
-import '../../test/online/proxy/support/world_rows.dart';
-import '../../test/online/tracks/tracks_test_support.dart';
-import '../../test/plugins/data/store_test_support.dart'
-    show draftOf, packageOf;
 import 'online_hls_harness.dart';
 
-/// Seeds one remote row per id on [install]; returns their ids by locator.
-Future<Map<String, TrackId>> seedRemote(
-  HlsHarness h,
-  String install,
-  Map<String, ({String title, Duration length})> tracks,
-) async {
-  final writer = h.c.read(onlineTrackWriterProvider);
-  final out = <String, TrackId>{};
-  for (final e in tracks.entries) {
-    out[e.key] = (await writer.upsertCards(install, [
-      track(e.key, title: e.value.title, duration: e.value.length),
-    ])).single;
-  }
-  return out;
-}
+export 'online_hls_seed.dart';
 
 /// What the harness reads from the engine and the proxy.
 extension HlsReads on HlsHarness {
@@ -93,34 +66,31 @@ extension HlsReads on HlsHarness {
   }
 }
 
-/// Checks where a settled, paused seek landed. The harness plays through the
-/// `null` audio output, which holds a buffer (`ao-null-buffer`, 0.2 s by
-/// default in mpv) that a paused `time-pos` does not include: a landing early
-/// by up to that buffer is the output's reporting, not the stream. When mpv
-/// does not tell the option, or the output is a real one, no slack is allowed. Late by more than
-/// [late] or early by more than 0.1 s plus the buffer fails.
+/// Checks where a seek landed: no more than 0.1 s early, and no later than
+/// [late] (phase 5: within 0.1 s; far seeks on a long mix allow more).
 Future<void> expectLanded(
   HlsHarness h,
   double timePos,
   double want, {
   double late = 0.1,
 }) async {
-  // Only the test AO (`null`) buffers; a real output keeps strict +-0.1 s.
-  final slack = await h.text('current-ao') == 'null'
-      ? double.tryParse(await h.text('options/ao-null-buffer')) ?? 0
-      : 0.0;
   final error = timePos - want;
   expect(
     error,
-    inInclusiveRange(-(0.1 + slack), late),
+    inInclusiveRange(-0.1, late),
     reason:
-        'landed $timePos for $want (error $error, ao-null-buffer slack $slack)',
+        'landed $timePos for $want (error $error, '
+        'current-ao=${await h.text('current-ao')})',
   );
 }
 
-/// What [PlayProbe.measureHandOver] saw. [tail] is the part of A's duration
-/// that was never played: a tail near 0 with a gap near 0 is gapless; a long
-/// tail means the flattened duration (sum of EXTINF) is longer than the audio.
+/// What [PlayProbe.measureHandOver] saw. The wall time from A's last
+/// sampled position to B's first position past 0.05 s holds three things: the
+/// [tail] of A that mpv still had buffered and played out after the entry
+/// switched (A's decoder reaches its end well before A's audio ends), the
+/// 50 ms of B that counts as moving, and the real gap. The real gap is what
+/// is left: [residualMs], which gapless playback keeps near 0 (phase 5:
+/// 50 ms at most on Linux).
 class HandOver {
   const HandOver({
     required this.aLast,
@@ -128,54 +98,42 @@ class HandOver {
     required this.gapMs,
   });
 
+  /// The 50 ms of B played before its position counts as moving.
+  static const bMovingMs = 50;
+
   final double aLast;
   final double aDuration;
 
   /// From A's last observed position to B's first moving position.
   final int gapMs;
+
+  /// A's duration not yet played at the last sample (buffered, played out).
   double get tail => aDuration - aLast;
+
+  /// The silence between A's last sound and B's first, in ms.
+  double get residualMs => gapMs - tail * 1000 - bMovingMs;
 
   @override
   String toString() =>
-      'A last time-pos $aLast of duration $aDuration (tail ${tail.toStringAsFixed(3)} s); '
-      'gap A last position -> B first moving position $gapMs ms';
+      'A last time-pos $aLast of duration $aDuration '
+      '(tail ${tail.toStringAsFixed(3)} s); wall gap $gapMs ms; '
+      'real gap (gap - tail - ${bMovingMs}ms) '
+      '${residualMs.toStringAsFixed(0)} ms';
 }
 
-/// The fake streaming plugin of the hermetic group.
-extension HlsFakePlugin on HlsHarness {
-  /// Installs a streaming plugin row `IT <slug>` whose `stream` answers each
-  /// item with its HLS playlist on the fake origin.
-  Future<String> installFakePlugin(String slug) async {
-    final rows = c.read(pluginRowsProvider);
-    final db = c.read(appDatabaseProvider);
-    final json = streamingWith(name: 'IT $slug', hosts: ['example.com']);
-    final scripts = (json['script']! as Map<String, Object?>).values;
-    final package = packageOf(json, {
-      for (final file in scripts)
-        'src/$file': 'function execute(i) { return i; }',
-    });
-    final url = repoSource.repoUrl!;
-    final id = repoInstallId(url, slug);
-    final folder = await c.read(pluginFilesProvider).write(id, package);
-    await rows.installOrRevive(
-      id,
-      draftOf(package, folder),
-      PluginSource.repo(url, slug),
-    );
-    await (db.update(db.plugins)..where((t) => t.installId.equals(id))).write(
-      PluginsCompanion(consentedHostsJson: Value(jsonEncode(worldHosts))),
-    );
-    runner.on(id, 'stream', (request, _) {
-      final item = (request.input! as Map)['id']! as String;
-      return RunOk(
-        jsonEncode({
-          'url': 'https://stream.example.test/$item/media.m3u8',
-          'mimeType': 'application/vnd.apple.mpegurl',
-        }),
-      );
-    });
-    return id;
-  }
+/// Gapless: the real gap between two entries is at most 50 ms (phase 5).
+///
+/// The tail is bounded too: it is what the buffers hold (0.416-0.419 s
+/// observed: `audio-buffer` 0.2 + `ao-null-buffer` 0.2 + a frame), and a
+/// longer one would mean A's duration overstates its audio and the
+/// subtraction hides a real gap.
+void expectGapless(HandOver handOver) {
+  expect(handOver.tail, lessThan(0.6), reason: 'hand-over: $handOver');
+  expect(
+    handOver.residualMs,
+    lessThanOrEqualTo(50),
+    reason: 'hand-over: $handOver',
+  );
 }
 
 /// Skipped steps are never silent.

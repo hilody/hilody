@@ -45,6 +45,12 @@ class HlsOrigin {
 
   final HttpServer _server;
   final routes = <String, Uint8List Function()>{};
+
+  /// Paths that answer `403` (a signed link that went stale).
+  final forbidden = <String>{};
+
+  /// Paths whose answer waits this long before it starts.
+  final delays = <String, Duration>{};
   final hits = <OriginHit>[];
 
   /// Paths asked for that no route serves (a crafted segment must never make
@@ -68,7 +74,13 @@ class HlsOrigin {
     final path = request.uri.path;
     hits.add((path: path, atUs: hlsClock.elapsedMicroseconds));
     final response = request.response..persistentConnection = false;
+    final wait = delays[path];
+    if (wait != null) await Future<void>.delayed(wait);
     final build = routes[path];
+    if (forbidden.contains(path)) {
+      response.statusCode = 403;
+      return response.close();
+    }
     if (build == null) {
       unknown.add(path);
       response.statusCode = 404;
@@ -100,6 +112,9 @@ class HlsOrigin {
       routes['/$id/seg/$k.m4s'] = () => segment?.call(k) ?? hlsSegment(k);
     }
   }
+
+  /// How many times [path] was asked for.
+  int hitsOf(String path) => hits.where((h) => h.path == path).length;
 
   /// The segment fetches of track [id] that arrived at or after [atUs], as
   /// (index, arrival), in arrival order.

@@ -10,6 +10,7 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 
 import '../../test/online/proxy/hls/support/fmp4_builder.dart';
 import '../../test/online/proxy/hls/support/hls_fixtures.dart' show mediaText;
+import 'online_hls_early_steps.dart';
 import 'online_hls_far_seek.dart';
 import 'online_hls_fixture.dart';
 import 'online_hls_harness.dart';
@@ -32,6 +33,8 @@ Future<void> hlsHermetic(WidgetTester tester) async {
     ..addTrack('t20', 20)
     ..addTrack('t2', 20)
     ..addTrack('mix', 371)
+    ..addTrack('st', 20)
+    ..addTrack('sk', 20)
     ..addTrack(
       'bad5',
       20,
@@ -56,6 +59,8 @@ Future<void> hlsHermetic(WidgetTester tester) async {
     't20': (title: 'Shape of You', length: _short),
     't2': (title: 'Blinding Lights', length: _short),
     'mix': (title: 'Levitating', length: _mix),
+    'st': (title: 'Peaches', length: _short),
+    'sk': (title: 'Save Your Tears', length: _short),
     'bad5': (title: 'Starboy', length: _short),
     'poly': (title: 'Watermelon Sugar', length: _short),
   });
@@ -129,9 +134,9 @@ Future<void> hlsHermetic(WidgetTester tester) async {
   await probe.waitLoaded();
   final lengthA = (await h.number('duration')) ?? 0;
   await probe.controller.seek(_short - const Duration(seconds: 3));
-  h.note(
-    'step 4: hand-over: ${await probe.measureHandOver(duration: lengthA)}',
-  );
+  final handOver = await probe.measureHandOver(duration: lengthA);
+  h.note('step 4: hand-over: $handOver');
+  expectGapless(handOver);
   expect(probe.track(), ids['t2'], reason: 'the second track did not follow');
 
   // ---- 5. crafted segments refuse the track ----
@@ -169,23 +174,11 @@ Future<void> hlsHermetic(WidgetTester tester) async {
   expect(origin.unknown, isEmpty, reason: 'requests outside the known paths');
   h.note('step 5: requests outside the known paths: ${origin.unknown.length}');
 
+  // ---- 5a / 5b. a stale cached answer; a seek before the load ----
+  await staleCachedAnswer(h, probe, origin, ids, play);
+  await seekBeforeLoad(h, probe, origin, ids);
+
   // ---- 6. log hygiene ----
   await probe.controller.pause();
-  final bad = [
-    for (final line in h.logs)
-      if (line.contains('https://') ||
-          line.contains('example.test') ||
-          line.contains(h.token) ||
-          line.contains('Edit lists'))
-        line.replaceAll(h.token, '<token>'),
-  ];
-  for (final line in bad.take(20)) {
-    h.note('step 6 offending line: $line');
-  }
-  final refused = h.logs.where((l) => l.contains(' 503')).length;
-  h.note(
-    'step 6: ${h.logs.length} log lines, ${bad.length} with a URL, host, '
-    'token or "Edit lists"; 503 lines: $refused',
-  );
-  expect(bad, isEmpty);
+  checkLogHygiene(h);
 }

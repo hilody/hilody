@@ -106,7 +106,9 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
     final clock = Stopwatch()..start();
     final mark = markPlay(h);
     await playCard(h, probe, install, found, 0);
-    if (await playingIsHls(h, mark)) {
+    final isHls = await hlsOpenFor(h, found.first.id);
+    reportOpenAttempts(h, mark);
+    if (isHls) {
       cards = found;
       h.note(
         '"$query": HLS track, tap -> sound ${clock.elapsedMilliseconds} ms',
@@ -142,20 +144,7 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
   h.note('next: sounding; ${h.timingTable()}');
 
   // Gapless between two HLS tracks of the same results.
-  await playCard(h, probe, install, cards, 0);
-  await probe.waitLoaded();
-  final span = Duration(
-    milliseconds: (((await h.number('duration')) ?? 0) * 1000).round(),
-  );
-  if (span <= const Duration(seconds: 15)) {
-    h.skip('hand-over', 'the track lasts only $span');
-  } else {
-    const tail = Duration(seconds: 3);
-    await probe.controller.seek(span - tail);
-    h.note(
-      'hand-over: ${await probe.measureHandOver(duration: span.inMilliseconds / 1000)}',
-    );
-  }
+  await liveHandOver(h, probe, install, cards);
 
   // The long mix: far seeks with their latency.
   final mixes = await searchCards(h, install, _mixQuery);
@@ -172,7 +161,9 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
   }
   final mixMark = markPlay(h);
   await playCard(h, probe, install, mixes, at);
-  if (!await playingIsHls(h, mixMark)) {
+  final mixIsHls = await hlsOpenFor(h, mixes[at].id);
+  reportOpenAttempts(h, mixMark);
+  if (!mixIsHls) {
     h.skip('far seeks', 'the mix opened as a progressive track, not HLS');
     return;
   }

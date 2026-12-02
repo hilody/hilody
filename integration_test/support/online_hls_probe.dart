@@ -55,8 +55,9 @@ class PlayProbe {
   /// Measures the hand-over from the current entry A to the next one, after
   /// the caller seeked A near its end: A's last observed `time-pos` and its
   /// [duration] (read by the caller before the seek: after it the property may
-  /// already be B's or unset) (the tail A did not play), then the wall time from that last
-  /// observation to B's first moving `time-pos`. Polls every 20 ms.
+  /// already be B's or unset), then the wall time from that last observation
+  /// to B's first moving `time-pos`. Polls every 20 ms. See [HandOver] for
+  /// what that wall time holds besides the hand-over itself.
   Future<HandOver> measureHandOver({required double duration}) async {
     final a = entry();
     final clock = Stopwatch()..start();
@@ -84,8 +85,7 @@ class PlayProbe {
   }
 
   /// Waits until mpv has loaded the current entry and is playing it: a
-  /// duration is known and `time-pos` is above 0 (a seek sent earlier is
-  /// refused by mpv with "error running command"). After switching entries,
+  /// duration is known and `time-pos` is above 0. After switching entries,
   /// pass the `path` read before the switch as [changedFrom]: the properties
   /// of the previous file linger until mpv loads the next one.
   Future<void> waitLoaded({String? changedFrom}) => h.app.pumpUntil(
@@ -97,63 +97,40 @@ class PlayProbe {
     timeout: const Duration(seconds: 60),
   );
 
-  Future<void> _untilNear(double want, Duration timeout) => h.app.pumpUntil(
-    () async {
-      final t = await h.number('time-pos');
-      return t != null && t > want - 2 && t < want + 2;
-    },
-    what: 'time-pos near $want s',
-    timeout: timeout,
-  );
-
-  /// Pauses, seeks to [target], waits until mpv's `time-pos` is near it and
-  /// settled, reads it, resumes. [ms] is the time until `time-pos` was near.
-  /// The entry is loaded first; if the seek still does not land within 20 s
-  /// (mpv refused the command) it is sent once more.
+  /// Seeks the way a user does (while playing, sent once, never resent) and
+  /// measures the landing the way the spike did: the first `time-pos` mpv
+  /// reports once `seeking` is `no` and the position is near [target]. The
+  /// entry is loaded first, so the number is a landing and not the load; a
+  /// seek sent before the load is its own step (`seekBeforeLoad`). [ms] is the
+  /// time until that first position.
   Future<({double timePos, int ms})> seekSettled(Duration target) async {
     final want = target.inMilliseconds / 1000;
     await waitLoaded();
-    await controller.pause();
     final clock = Stopwatch()..start();
     await controller.seek(target);
-    try {
-      await _untilNear(want, const Duration(seconds: 20));
-    } on TestFailure {
-      h.note('seek to $want s did not land in 20 s: sending it once more');
-      await controller.seek(target);
-      await _untilNear(want, const Duration(seconds: 60));
-    }
-    final ms = clock.elapsedMilliseconds;
-    // As the spike measured: wait until mpv is no longer seeking or waiting
-    // for data, then read `time-pos` twice 300 ms apart. Paused and settled,
-    // both reads are equal; a difference means the engine was playing (or
-    // still buffering), and the number is not a landing position.
+    // mpv sets `seeking` a moment after the command: do not read it first.
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    var landed = -1.0;
     await h.app.pumpUntil(
-      () async =>
-          await h.text('seeking') == 'no' &&
-          await h.text('paused-for-cache') == 'no',
-      what: 'mpv to finish seeking',
-      timeout: const Duration(seconds: 30),
+      () async {
+        if (await h.text('seeking') != 'no') return false;
+        final t = await h.number('time-pos');
+        if (t == null || (t - want).abs() > 2) return false;
+        landed = t;
+        return true;
+      },
+      what: 'time-pos near $want s once mpv stopped seeking',
+      timeout: const Duration(seconds: 60),
+      step: const Duration(milliseconds: 20),
     );
-    final first = (await h.number('time-pos')) ?? -1;
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    final timePos = (await h.number('time-pos')) ?? -1;
-    expect(
-      timePos,
-      closeTo(first, 0.001),
-      reason:
-          'seek to $want s: time-pos moved while paused '
-          '(pause=${await h.text('pause')}): not a landing position',
-    );
+    final ms = clock.elapsedMilliseconds;
     h.note(
-      'seek to $want s: first read $first, landed at $timePos '
-      '(pause=${await h.text('pause')}, hr-seek=${await h.text('hr-seek')}, '
-      'audio-pts=${await h.text('audio-pts')}, '
-      'playback-time=${await h.text('playback-time')}, '
+      'seek to $want s: first position after seeking=no $landed '
+      '(error ${(landed - want).toStringAsFixed(3)} s; '
       'current-ao=${await h.text('current-ao')}, '
-      'ao-null-buffer=${await h.text('options/ao-null-buffer')})',
+      'ao-null-buffer=${await h.text('options/ao-null-buffer')}, '
+      'audio-pts=${await h.text('audio-pts')})',
     );
-    await controller.play();
-    return (timePos: timePos, ms: ms);
+    return (timePos: landed, ms: ms);
   }
 }
