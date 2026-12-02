@@ -61,9 +61,16 @@ Future<void> hlsHermetic(WidgetTester tester) async {
   });
   final commands = h.c.read(playbackCommandsProvider);
   const songs = PlayContext(PlayContextKind.songs);
-  Future<void> play(List<String> locators) => commands
-      .playTracks([for (final l in locators) ids[l]!], context: songs)
-      .timeout(const Duration(seconds: 30));
+  // Returns when mpv has loaded the new first entry (its path changed), so
+  // the next step never reads the previous track's position or duration.
+  Future<void> play(List<String> locators) async {
+    final before = await h.text('path');
+    await commands
+        .playTracks([for (final l in locators) ids[l]!], context: songs)
+        .timeout(const Duration(seconds: 30));
+    await probe.waitLoaded(changedFrom: before);
+  }
+
   bool playing(String l) => probe.track() == ids[l];
   Future<void> playsFor(String l, Duration atLeast) => h.app.pumpUntil(
     () => playing(l) && probe.sounding(null, atLeast),

@@ -103,10 +103,9 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
   for (final query in _queries) {
     final found = await searchCards(h, install, query);
     if (found.length < 2) continue;
-    final opens = h.spy.opens.length;
     final clock = Stopwatch()..start();
     await playCard(h, probe, install, found, 0);
-    if (await hlsOpenAt(h, opens)) {
+    if (await hlsOpenFor(h, found.first.id)) {
       cards = found;
       h.note(
         '"$query": HLS track, tap -> sound ${clock.elapsedMilliseconds} ms',
@@ -170,9 +169,8 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
     h.skip('far seeks', 'no result of "$_mixQuery" lasts 50 minutes');
     return;
   }
-  final mixOpen = h.spy.opens.length;
   await playCard(h, probe, install, mixes, at);
-  if (!await hlsOpenAt(h, mixOpen)) {
+  if (!await hlsOpenFor(h, mixes[at].id)) {
     h.skip('far seeks', 'the mix opened as a progressive track, not HLS');
     return;
   }

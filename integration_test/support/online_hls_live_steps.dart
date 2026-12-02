@@ -60,19 +60,21 @@ Future<List<OnlineCard>> searchCards(
   return const [];
 }
 
-/// Whether the open that [h]'s engine made at index [from] of the spy's
-/// records (the current track's open: later ones are prefetches of the next
-/// entry) is an HLS playthrough. Waits up to 15 s for that open to settle,
-/// so a late answer is not read as "not HLS".
-Future<bool> hlsOpenAt(HlsHarness h, int from) async {
-  for (var i = 0; i < 150; i++) {
-    final uri = h.spy.opens.length > from ? h.spy.opens[from].uri : null;
+/// Whether the open of the track [locator] (the card id) is an HLS
+/// playthrough. Matches by locator, not by position in the spy's records:
+/// the engine also opens the next entry ahead and a replaced queue's late
+/// prefetch can land in between. Waits up to 30 s for the open to settle
+/// (resolve, playlists, init and segment 0 take seconds on a phone); a
+/// timeout fails the test.
+Future<bool> hlsOpenFor(HlsHarness h, String locator) async {
+  for (var i = 0; i < 300; i++) {
+    final uri = h.spy.of(locator).lastOrNull?.uri;
     final key = uri == null ? null : canonicalProxyUrl('$uri');
     final p = key == null ? null : h.spy.impl.playthroughs.lookup(key);
     if (p != null && p.format != null) return p.hls != null;
     await Future<void>.delayed(const Duration(milliseconds: 100));
   }
-  throw TestFailure('the open at index $from did not settle in 15 s');
+  throw TestFailure('the open of "$locator" did not settle in 30 s');
 }
 
 Future<void> playCard(
@@ -82,6 +84,7 @@ Future<void> playCard(
   List<OnlineCard> cards,
   int index,
 ) async {
+  final before = await h.text('path');
   final result = await OnlinePlayAction(
     writer: h.c.read(onlineTrackWriterProvider),
     requests: h.c.read(playRequestsProvider.notifier),
@@ -89,4 +92,5 @@ Future<void> playCard(
   ).playFrom(installId, 'SoundCloud', cards, index);
   expect(result, OnlinePlayResult.played);
   await probe.waitSound(null, const Duration(milliseconds: 1), 'first sound');
+  await probe.waitLoaded(changedFrom: before);
 }

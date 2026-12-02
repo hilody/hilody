@@ -85,9 +85,12 @@ class PlayProbe {
 
   /// Waits until mpv has loaded the current entry and is playing it: a
   /// duration is known and `time-pos` is above 0 (a seek sent earlier is
-  /// refused by mpv with "error running command").
-  Future<void> waitLoaded() => h.app.pumpUntil(
+  /// refused by mpv with "error running command"). After switching entries,
+  /// pass the `path` read before the switch as [changedFrom]: the properties
+  /// of the previous file linger until mpv loads the next one.
+  Future<void> waitLoaded({String? changedFrom}) => h.app.pumpUntil(
     () async =>
+        (changedFrom == null || await h.text('path') != changedFrom) &&
         ((await h.number('duration')) ?? 0) > 0 &&
         ((await h.number('time-pos')) ?? 0) > 0,
     what: 'the entry loaded and playing [pos=${pos()}]',
