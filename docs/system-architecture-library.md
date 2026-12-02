@@ -1686,7 +1686,7 @@ the no-music note's auto refresh) happen only while the page is shown
 
 A rule change (duration, size, formats, `.nomedia`) shows "Applies at the
 next scan" with a "Rescan" action; nothing scans by itself. The format picker
-is `showMultiSelectionSheet` in live mode (`onChanged`, no footer) with
+is `showMultiSelectionPicker` in live mode (`onChanged`, no footer) with
 `minSelected: 1`: the last chosen format is locked and "Select all" is off
 once everything is chosen.
 

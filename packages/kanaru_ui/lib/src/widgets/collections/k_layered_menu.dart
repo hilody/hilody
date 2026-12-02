@@ -3,10 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
 import '../../tokens/k_motion.dart';
-import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
-import '../k_row_edges.dart';
+import '../k_modal_surface.dart';
 import 'k_layered_menu_header.dart';
 import 'k_menu_row.dart';
 
@@ -44,41 +43,19 @@ Future<void> showKLayeredMenu(
       _MenuBody(root: root, backTooltip: backTooltip, viaKeyboard: viaKeyboard);
   if (FormFactor.of(context) == FormFactor.mobile) {
     final height = MediaQuery.sizeOf(context).height * 0.85;
-    return showModalBottomSheet<void>(
-      context: context,
-      sheetAnimationStyle: KMotion.routeAnimationStyle(context),
-      useRootNavigator: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      shape: KShape.of(
-        BorderRadius.vertical(top: KRadius.xl.topLeft),
-        continuous: true,
-      ),
-      constraints: BoxConstraints(maxHeight: height),
-      builder: (context) =>
-          KRowEdgesScope(edges: KRowEdges.fullBleed, child: body(context)),
+    return kShowBottomSheet<void>(
+      context,
+      builder: body,
+      maxHeight: height,
+      bottomGap: 0,
     );
   }
-  return showDialog<void>(
-    context: context,
-    animationStyle: KMotion.routeAnimationStyle(context),
-    useRootNavigator: true,
-    barrierColor: const Color(0x73000000), // 45 %
-    builder: (context) => KRowEdgesScope(
-      edges: KRowEdges.inset,
-      child: Dialog(
-        shape: KShape.of(KRadius.xl, continuous: true),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: KLayeredMenu.desktopWidth,
-            maxHeight: KLayeredMenu.desktopMaxHeight,
-          ),
-          child: body(context),
-        ),
-      ),
-    ),
+  return kShowDialogCard<void>(
+    context,
+    builder: body,
+    maxWidth: KLayeredMenu.desktopWidth,
+    maxHeight: KLayeredMenu.desktopMaxHeight,
+    barrierColor: kScrim45,
   );
 }
 

@@ -161,6 +161,17 @@ void main() {
     );
   });
 
+  testWidgets('mobile sheet fills 85 % and rests on the window bottom', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(host(_opener(_page(filler: 40))));
+    await _open(tester);
+    final rect = tester.getRect(find.byType(BottomSheet));
+    expect(rect.height, 680);
+    expect(rect.bottom, 800);
+  });
+
   testWidgets('desktop is a 400 wide dialog of at most 640 on a 45 % barrier', (
     tester,
   ) async {

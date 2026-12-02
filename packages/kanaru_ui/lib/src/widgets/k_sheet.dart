@@ -1,12 +1,7 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_layout.dart';
-import '../tokens/k_motion.dart';
-import '../tokens/k_shape.dart';
-import '../tokens/k_space.dart';
-import 'k_row_edges.dart';
+import 'k_modal_surface.dart';
 import 'k_sheet_modal.dart';
 
 /// Look of [showKSheet].
@@ -87,13 +82,7 @@ Future<T?> showKSheetScrimmed<T>(
     alwaysBottom: alwaysBottom,
     scrimAlpha: scrimAlpha,
   );
-  if (returnFocus == null) return result;
-  return result.whenComplete(() {
-    // After the route's own focus handling has run.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (returnFocus.context?.mounted == true) returnFocus.requestFocus();
-    });
-  });
+  return kReturnFocusAfter<T>(result, returnFocus);
 }
 
 Future<T?> _show<T>(
@@ -117,25 +106,13 @@ Future<T?> _show<T>(
         useRootNavigator: useRootNavigator,
       );
     }
-    return showDialog<T>(
-      context: context,
-      animationStyle: KMotion.routeAnimationStyle(context),
+    return kShowDialogCard<T>(
+      context,
+      builder: builder,
       useRootNavigator: useRootNavigator,
-      builder: (context) => KRowEdgesScope(
-        edges: KRowEdges.inset,
-        child: Dialog(
-          shape: KShape.of(KRadius.xl, continuous: true),
-          clipBehavior: Clip.antiAlias,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: KLayout.sheet,
-              maxHeight: size.height * maxHeightFraction,
-              minHeight: fixedHeight ? size.height * maxHeightFraction : 0,
-            ),
-            child: builder(context),
-          ),
-        ),
-      ),
+      maxWidth: KLayout.sheet,
+      maxHeight: size.height * maxHeightFraction,
+      minHeight: fixedHeight ? size.height * maxHeightFraction : 0,
     );
   }
   if (modal) {
@@ -147,40 +124,13 @@ Future<T?> _show<T>(
       useRootNavigator: useRootNavigator,
     );
   }
-  final maxHeight = size.height * maxHeightFraction;
-  return showModalBottomSheet<T>(
-    context: context,
-    sheetAnimationStyle: KMotion.routeAnimationStyle(context),
+  return kShowBottomSheet<T>(
+    context,
+    builder: builder,
     useRootNavigator: useRootNavigator,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    enableDrag: draggable,
-    barrierColor: scrimAlpha == null
-        ? null
-        : Theme.of(context).colorScheme.scrim.withValues(alpha: scrimAlpha),
-    shape: KShape.of(
-      BorderRadius.vertical(top: KRadius.xl.topLeft),
-      continuous: true,
-    ),
-    constraints: BoxConstraints(maxHeight: maxHeight),
-    builder: (context) {
-      // The keyboard shrinks the room the content may use.
-      final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-      final available = math.min(maxHeight, size.height - keyboard);
-      return KRowEdgesScope(
-        edges: KRowEdges.fullBleed,
-        child: Padding(
-          padding: EdgeInsets.only(bottom: keyboard + KSpace.x2),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: available,
-              minHeight: fixedHeight ? available : 0,
-            ),
-            child: builder(context),
-          ),
-        ),
-      );
-    },
+    maxHeight: size.height * maxHeightFraction,
+    fixedHeight: fixedHeight,
+    draggable: draggable,
+    scrimAlpha: scrimAlpha,
   );
 }

@@ -1,0 +1,119 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../tokens/k_motion.dart';
+import '../tokens/k_shape.dart';
+import '../tokens/k_space.dart';
+import 'k_row_edges.dart';
+
+/// 45 % black: the barrier of the desktop dialogs that tint the window and the
+/// scrim painted by the overlay page frames.
+const Color kScrim45 = Color(0x73000000);
+
+/// The one centred dialog card of kanaru_ui: [Dialog] with the large squircle,
+/// rows inset ([KRowEdges.inset]) and a size box.
+///
+/// [maxHeight] null leaves the height to the content; [minHeight] makes the
+/// card at least that tall. [barrierColor] null keeps the theme barrier.
+/// [useRootNavigator] defaults to true: a dialog covers the whole window.
+/// Internal to kanaru_ui (not exported).
+Future<T?> kShowDialogCard<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  required double maxWidth,
+  double? maxHeight,
+  double minHeight = 0,
+  Color? barrierColor,
+  bool useRootNavigator = true,
+}) {
+  return showDialog<T>(
+    context: context,
+    animationStyle: KMotion.routeAnimationStyle(context),
+    useRootNavigator: useRootNavigator,
+    barrierColor: barrierColor,
+    builder: (context) => KRowEdgesScope(
+      edges: KRowEdges.inset,
+      child: Dialog(
+        shape: KShape.of(KRadius.xl, continuous: true),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: maxWidth,
+            maxHeight: maxHeight ?? double.infinity,
+            minHeight: minHeight,
+          ),
+          child: builder(context),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The one bottom sheet of kanaru_ui: scroll controlled, safe area, drag
+/// handle, top large squircle, rows full bleed ([KRowEdges.fullBleed]).
+///
+/// The content may use at most [maxHeight], less while the keyboard is up
+/// (the box shrinks with the keyboard; with no text field it changes nothing),
+/// and exactly that much when [fixedHeight]. [bottomGap] sits under the
+/// content, above the keyboard. [scrimAlpha] null keeps the theme scrim.
+/// Internal to kanaru_ui (not exported).
+Future<T?> kShowBottomSheet<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  required double maxHeight,
+  bool fixedHeight = false,
+  bool draggable = true,
+  double? scrimAlpha,
+  double bottomGap = KSpace.x2,
+  bool useRootNavigator = true,
+}) {
+  final windowHeight = MediaQuery.sizeOf(context).height;
+  return showModalBottomSheet<T>(
+    context: context,
+    sheetAnimationStyle: KMotion.routeAnimationStyle(context),
+    useRootNavigator: useRootNavigator,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    enableDrag: draggable,
+    barrierColor: scrimAlpha == null
+        ? null
+        : Theme.of(context).colorScheme.scrim.withValues(alpha: scrimAlpha),
+    shape: KShape.of(
+      BorderRadius.vertical(top: KRadius.xl.topLeft),
+      continuous: true,
+    ),
+    constraints: BoxConstraints(maxHeight: maxHeight),
+    builder: (context) {
+      // The keyboard shrinks the room the content may use.
+      final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+      final available = math.min(maxHeight, windowHeight - keyboard);
+      return KRowEdgesScope(
+        edges: KRowEdges.fullBleed,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: keyboard + bottomGap),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: available,
+              minHeight: fixedHeight ? available : 0,
+            ),
+            child: builder(context),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Gives [node] focus once [result] completes, after the route's own focus
+/// handling has run, and only while [node] is still attached to the tree.
+/// A null [node] returns [result] as it is.
+Future<T?> kReturnFocusAfter<T>(Future<T?> result, FocusNode? node) {
+  if (node == null) return result;
+  return result.whenComplete(() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (node.context?.mounted == true) node.requestFocus();
+    });
+  });
+}

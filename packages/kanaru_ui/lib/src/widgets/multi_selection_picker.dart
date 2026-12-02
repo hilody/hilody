@@ -2,15 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
-import '../tokens/k_motion.dart';
-import '../tokens/k_shape.dart';
 import 'anchored_panel_layout.dart';
 import 'k_anchored_panel.dart';
+import 'k_modal_surface.dart';
 import 'k_sheet.dart';
 import 'multi_selection_body.dart';
 import 'multi_selection_model.dart' show MultiSelectionFilter;
 import 'selection_picker.dart';
-import 'k_row_edges.dart';
 
 export 'multi_selection_body.dart' show MultiSelectionAction;
 
@@ -120,22 +118,10 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
       ),
     );
   }
-  return showDialog<Set<T>>(
-    context: context,
-    animationStyle: KMotion.routeAnimationStyle(context),
-    builder: (_) => KRowEdgesScope(
-      edges: KRowEdges.inset,
-      child: Dialog(
-        shape: KShape.of(KRadius.xl, continuous: true),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: KLayout.dialog,
-            maxHeight: _dialogMaxHeight,
-          ),
-          child: body(sheet: false),
-        ),
-      ),
-    ),
+  return kShowDialogCard<Set<T>>(
+    context,
+    builder: (_) => body(sheet: false),
+    maxWidth: KLayout.dialog,
+    maxHeight: _dialogMaxHeight,
   );
 }

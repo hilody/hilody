@@ -35,13 +35,7 @@ Future<T?> showKAnchoredPanel<T>(
           align: align,
           bottomInset: MediaQuery.paddingOf(context).bottom,
         ),
-        child: Material(
-          elevation: 3,
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          shape: KShape.of(KRadius.lg, continuous: true),
-          clipBehavior: Clip.antiAlias,
-          child: builder(context),
-        ),
+        child: kAnchoredPanelMaterial(context, builder(context)),
       );
       return insetRows
           ? KRowEdgesScope(edges: KRowEdges.inset, child: panel)
@@ -49,6 +43,16 @@ Future<T?> showKAnchoredPanel<T>(
     },
   );
 }
+
+/// The anchored panel surface: tonal, large squircle, elevation 3. Shared by
+/// [showKAnchoredPanel] and the sort popover, which place it differently.
+Widget kAnchoredPanelMaterial(BuildContext context, Widget child) => Material(
+  elevation: 3,
+  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+  shape: KShape.of(KRadius.lg, continuous: true),
+  clipBehavior: Clip.antiAlias,
+  child: child,
+);
 
 /// Global rect of the widget behind [key], or null when it is not on screen:
 /// the anchor of [showKAnchoredPanel].

@@ -5,15 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../icons/k_icons.dart';
 import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
-import '../tokens/k_motion.dart';
-import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'anchored_panel_layout.dart';
 import 'k_anchored_panel.dart';
 import 'k_gap.dart';
+import 'k_modal_surface.dart';
 import 'k_sheet.dart';
 import 'picker_footer.dart';
-import 'k_row_edges.dart';
 import 'selection_picker_action.dart';
 import 'selection_row.dart';
 
@@ -181,21 +179,7 @@ Future<T?> showSelectionPicker<T>(
     return showKSheet<T>(context, builder: body);
   }
   if (rect == null) {
-    return showDialog<T>(
-      context: context,
-      animationStyle: KMotion.routeAnimationStyle(context),
-      builder: (context) => KRowEdgesScope(
-        edges: KRowEdges.inset,
-        child: Dialog(
-          shape: KShape.of(KRadius.xl, continuous: true),
-          clipBehavior: Clip.antiAlias,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: KLayout.dialog),
-            child: body(context),
-          ),
-        ),
-      ),
-    );
+    return kShowDialogCard<T>(context, builder: body, maxWidth: KLayout.dialog);
   }
   return showKAnchoredPanel<T>(
     context,

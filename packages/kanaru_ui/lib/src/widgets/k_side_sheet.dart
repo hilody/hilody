@@ -8,6 +8,7 @@ import '../tokens/k_motion.dart';
 import '../tokens/k_shape.dart';
 import 'k_icon_button.dart';
 import 'k_modal_esc_scope.dart';
+import 'k_modal_surface.dart';
 import 'k_row_edges.dart';
 import 'k_sheet.dart';
 import 'selection_row_trailing.dart';
@@ -94,13 +95,7 @@ Future<T?> showKSideSheet<T>(
       ),
     ),
   );
-  if (returnFocus == null) return result;
-  return result.whenComplete(() {
-    // After the route's own focus handling has run.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (returnFocus.context?.mounted == true) returnFocus.requestFocus();
-    });
-  });
+  return kReturnFocusAfter<T>(result, returnFocus);
 }
 
 /// Width of the side sheet [showKAdaptiveSheet] opens on the desktop shell.
