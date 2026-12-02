@@ -37,6 +37,7 @@ final class ResolveFailed extends ResolveResult {
 
 /// Runs `stream.js` of [view] for [itemId] and maps the outcome. The run is
 /// cancelled when [deadline] passes (busy `timeout`) or when [cancel] is.
+/// [fresh] asks the plugin to skip its cached answer (a stale signed URL).
 Future<ResolveResult> resolveStream(
   StreamingRunClient client,
   InstallView view,
@@ -44,6 +45,7 @@ Future<ResolveResult> resolveStream(
   required RunCancel cancel,
   required Duration deadline,
   required OpenClock clock,
+  bool fresh = false,
 }) async {
   RemoteFailure refusal(ProxyRefusal why) =>
       failureOfRefusal(why, installId: view.installId, sourceName: view.name);
@@ -57,7 +59,12 @@ Future<ResolveResult> resolveStream(
   });
   final OnlineResult<StreamRead> result;
   try {
-    result = await client.stream(view.installId, itemId, cancel: cancel);
+    result = await client.stream(
+      view.installId,
+      itemId,
+      fresh: fresh,
+      cancel: cancel,
+    );
   } on Object catch (e) {
     _log.warning('A stream run threw (${e.runtimeType})');
     return ResolveFailed(

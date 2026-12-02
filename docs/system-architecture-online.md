@@ -135,7 +135,8 @@ Rows are written only when the user refers to them: `OnlineTrackWriter.upsertCar
 - **Free / Pro.** Checked at open start and end, on every GET and every chunk, through `LockGate`: single flight, a result reused for at most 1 s, a 2 s timeout; an error or timeout is `unknown` and fails closed at open and GET. A lock found at a GET is recorded before the 404.
 - **Timeouts.** `urlFor` ready wait 1.5 s; open 41 s; resolve 26 s; later chunk head 15 s; body stall 15 s; head kept 60 s; server idle 10 s; failure memory 2 min and 256 entries (longer than the engine's open wait plus `network-timeout`).
 - **Logging.** `Logger('online.proxy')`: install id, status, byte counts, code and error type only. Never a token, host, URL, header value or plugin text.
-- **Left for later.** Expiry margin, one fresh resolve on 403, the dead mark, fine failure codes and the plugin log, the cut record (`onCut` is a no-op hook), `prepare` prefetch and a parked first chunk, serving upstreams that ignore `Range`.
+- **One fresh resolve at open** (`open_retry.dart`): when the open is refused by the origin with 403 / 410 (a cached stream answer of the plugin whose signed URL went stale: the playlist, init or first chunk) the open runs `stream` once more with `fresh: true`, inside the same open deadline, on the same stream lane of the run queue. At most once per open; if the fresh answer is refused too, that failure is the result. Other failures (a failed run, a timeout, a refusal of ours) are not retried. A 403 in the middle of a track is a later PR.
+- **Left for later.** Expiry margin, the dead mark, fine failure codes and the plugin log, the cut record (`onCut` is a no-op hook), `prepare` prefetch and a parked first chunk, serving upstreams that ignore `Range`.
 
 ### Flattened HLS body (`data/proxy/hls/`)
 

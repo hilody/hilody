@@ -10,6 +10,7 @@ import 'hls/hls_play_open.dart';
 import 'hls/hls_timing.dart';
 import 'install_view.dart';
 import 'media_sniff.dart';
+import 'open_retry.dart';
 import 'playthrough.dart';
 import 'proxy_limits.dart';
 import 'proxy_refusal.dart';
@@ -22,6 +23,8 @@ const _cancelled = OpenFailed(null);
 /// The shared open of [p]: resolve, first chunk, full-window sniff. The probe
 /// handle is always closed. On success [p] holds format, total, head, digest,
 /// answer and target. [left] is the time the call that began it has left.
+/// A cached answer the origin refuses (403 / 410 at open) is resolved once
+/// more with `fresh`, inside the same [left] budget.
 Future<OpenOutcome> openPlaythrough(
   Playthrough p,
   InstallView view, {
@@ -30,6 +33,33 @@ Future<OpenOutcome> openPlaythrough(
   required ProxyLimits limits,
   required OpenClock clock,
   required Duration Function() left,
+}) async {
+  return openWithFreshRetry(
+    p,
+    view,
+    left: left,
+    once: ({required fresh}) => _openOnce(
+      p,
+      view,
+      runs: runs,
+      http: http,
+      limits: limits,
+      clock: clock,
+      left: left,
+      fresh: fresh,
+    ),
+  );
+}
+
+Future<OpenOutcome> _openOnce(
+  Playthrough p,
+  InstallView view, {
+  required StreamingRunClient runs,
+  required PluginHttpClient http,
+  required ProxyLimits limits,
+  required OpenClock clock,
+  required Duration Function() left,
+  required bool fresh,
 }) async {
   OpenFailed refused(ProxyRefusal why) => OpenFailed(
     failureOfRefusal(why, installId: view.installId, sourceName: view.name),
@@ -44,6 +74,7 @@ Future<OpenOutcome> openPlaythrough(
     cancel: p.run,
     deadline: budget < limits.resolveDeadline ? budget : limits.resolveDeadline,
     clock: clock,
+    fresh: fresh,
   );
   final ResolvedStream stream;
   switch (resolved) {
