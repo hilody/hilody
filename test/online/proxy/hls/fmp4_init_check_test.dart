@@ -83,8 +83,20 @@ void main() {
     expect(() => checkInit(buildInit(codec: 'Opus')), unsupported);
     expect(() => checkInit(buildInit(codec: 'fLaC')), unsupported);
     expect(() => checkInit(buildInit(truncateEsds: 10)), invalid);
-    expect(() => checkInit(buildInit(oti: 0x6b)), unsupported);
+    for (final oti in [0x69, 0x6b, 0x65, 0x41, 0]) {
+      expect(() => checkInit(buildInit(oti: oti)), unsupported, reason: '$oti');
+    }
     expect(() => checkInit(buildInit(mdhdTimescale: 0)), invalid);
+  });
+
+  test('MPEG-4 and MPEG-2 AAC object type indications are accepted', () {
+    for (final oti in [0x40, 0x66, 0x67, 0x68]) {
+      expect(checkInit(buildInit(oti: oti)).sampleRate, 44100, reason: '$oti');
+    }
+    // SSR (AOT 3) under its MPEG-2 OTI; the slot bound is the same.
+    expect(checkInit(buildInit(oti: 0x68, aot: 3)).channels, 2);
+    // The AudioSpecificConfig rules still apply under an MPEG-2 OTI.
+    expect(() => checkInit(buildInit(oti: 0x67, aot: 23)), unsupported);
   });
 
   test('AudioSpecificConfig rules refuse', () {

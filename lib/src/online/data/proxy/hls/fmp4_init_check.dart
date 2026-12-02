@@ -122,6 +122,9 @@ InitFacts _trackFacts(Uint8List b, Mp4Box trak) {
   final esds = need(childrenOf(b, mp4a, skip: 28), 'esds');
   final asc = parseEsds(b, esds);
   final rate = [mp4aRate, timescale, asc.rate, asc.sbrRate].reduce(math.max);
+  // The 96 000 cap also bounds the mdhd timescale. Lifting it needs the
+  // overflow guards ExoPlayer has: `subsegment_duration` below 2^32, a split
+  // `expectedTfdt` multiplication, and a bounded timescale.
   if (rate < 8000 || rate > 96000) throw _unsupported;
   return InitFacts(
     trackId: trackId,

@@ -13,6 +13,14 @@ const _rates = [
 const _channelsOf = [0, 1, 2, 3, 4, 5, 6, 8];
 const _allowedAot = {1, 2, 3, 4, 5, 29};
 
+/// `objectTypeIndication` values that carry AAC: 0x40 (MPEG-4 audio) and
+/// 0x66 / 0x67 / 0x68 (MPEG-2 AAC Main / LC / SSR). The AudioSpecificConfig
+/// still has to pass [_allowedAot]. SSR (AOT 3) stays allowed: its frames are
+/// 1 024 samples and its raw data block is bounded like LC's, so the slot size
+/// of `FlatLayout.slotSize` still holds. 0x69 / 0x6b (MPEG-1/2 audio, MP3)
+/// and everything else are refused.
+const _aacOti = {0x40, 0x66, 0x67, 0x68};
+
 /// What the `esds` of an `mp4a` entry says about the stream.
 class AacConfig {
   const AacConfig({
@@ -31,7 +39,7 @@ class AacConfig {
 }
 
 /// Parses an `esds` box (payload after the box header): OTI must be `0x40`
-/// (AAC), the AudioSpecificConfig must be a plain AAC family with a fixed
+/// or `0x66` to `0x68` (AAC), the AudioSpecificConfig must be a plain AAC family with a fixed
 /// channel configuration 1 to 7 and rates in 8 000 to 96 000.
 AacConfig parseEsds(Uint8List b, Mp4Box esds) {
   needPayload(esds, 4);
@@ -44,7 +52,7 @@ AacConfig parseEsds(Uint8List b, Mp4Box esds) {
   if (flags & 0x40 != 0) p += 1 + b.u8(p);
   if (flags & 0x20 != 0) p += 2;
   final dec = _descriptor(b, p, es.end, 0x04);
-  if (b.u8(dec.body) != 0x40) throw _unsupported;
+  if (!_aacOti.contains(b.u8(dec.body))) throw _unsupported;
   final info = _descriptor(b, dec.body + 13, dec.end, 0x05);
   return _parseAsc(b, info.body, info.end);
 }
