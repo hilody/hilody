@@ -82,6 +82,9 @@ Future<UpstreamResult<UpstreamOpen>> openFollowing(
   var stripped = false;
   for (var hop = 0; ; hop++) {
     if (cancel.isCancelled) return const Err(null);
+    // The judge re-parses the URL and answers with a normalised copy: use it
+    // for the verdict and the host only. The request, and the URL kept as
+    // final, stay [current], so a playlist URL keeps its raw path and query.
     final judged = judgeKnownUrl(current, site);
     if (judged == null) {
       return Err(
@@ -106,7 +109,7 @@ Future<UpstreamResult<UpstreamOpen>> openFollowing(
     final opened = await streams.open(
       PluginHttpRequest(
         method: 'GET',
-        url: judged,
+        url: current,
         headers: headers,
         body: Uint8List(0),
       ),
@@ -125,7 +128,7 @@ Future<UpstreamResult<UpstreamOpen>> openFollowing(
       return const Err(null);
     }
     if (!_redirects.contains(handle.status)) {
-      return Ok(UpstreamOpen(handle, judged, headers));
+      return Ok(UpstreamOpen(handle, current, headers));
     }
     final location = headerOf(handle.headers, 'location')?.trim();
     await handle.close();
