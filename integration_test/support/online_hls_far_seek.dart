@@ -4,9 +4,12 @@ import 'online_hls_fixture.dart';
 import 'online_hls_harness.dart';
 import 'online_hls_probe.dart';
 
-/// One far seek on [locator] to [target] seconds, with the fetch assertion
-/// of the phase: the first upstream segment fetched after the proxy GET at
-/// slot k's start is k, and none below k - 1 follows.
+/// One far seek on [locator] to [target] seconds. The proof is the proxy's
+/// own line `hls timing seek slot k ready` (not `(cached)`: a body that
+/// started at slot k and waited for a fetch of k), the proxy GET at slot k's
+/// start, and where playback landed. Fetches cannot be attributed to a body
+/// from the origin log (the old body reads ahead), so their count is only
+/// printed.
 Future<void> farSeek(
   HlsHarness h,
   PlayProbe probe,

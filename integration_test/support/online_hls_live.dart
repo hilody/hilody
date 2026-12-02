@@ -45,6 +45,7 @@ Future<void> hlsLive(WidgetTester tester) async {
   if (own != null) {
     h.note('SoundCloud is already installed: using it as it is');
     await _session(tester, h, own.installId);
+    _summary(h);
     return;
   }
   final services = c.read(pluginServicesProvider);
@@ -80,12 +81,14 @@ Future<void> hlsLive(WidgetTester tester) async {
     if (installed is! Installed) {
       final why = switch (installed) {
         InstallRefused(:final failure) => 'refused: ${failure.name}',
-        InstallPrepareFailed(:final failure) => 'prepare failed: $failure',
+        InstallPrepareFailed(:final failure) =>
+          'prepare failed: ${failure.runtimeType}',
         _ => installed.runtimeType.toString(),
       };
       throw TestFailure('SoundCloud install ended as $why');
     }
     await _session(tester, h, held.installId);
+    _summary(h);
   } finally {
     final removed = await services.repos.remove(repoId);
     if (removed == RepoRemoveResult.failed) {
@@ -113,7 +116,7 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
     h.note('"$query": not an HLS track, next query');
   }
   if (cards == null) {
-    markTestSkipped('no SoundCloud query gave an HLS track');
+    h.skip('open', 'no SoundCloud query gave an HLS track');
     return;
   }
   h.note('open timing: ${h.timingTable()}');
@@ -145,7 +148,7 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
     milliseconds: (((await h.number('duration')) ?? 0) * 1000).round(),
   );
   if (span <= const Duration(seconds: 15)) {
-    h.note('hand-over not measured: the track lasts only $span');
+    h.skip('hand-over', 'the track lasts only $span');
   } else {
     const tail = Duration(seconds: 3);
     await probe.controller.seek(span - tail);
@@ -157,20 +160,20 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
   // The long mix: far seeks with their latency.
   final mixes = await searchCards(h, install, _mixQuery);
   if (mixes.isEmpty) {
-    h.note('"$_mixQuery" gave no results (busy?): far seeks skipped');
+    h.skip('far seeks', '"$_mixQuery" gave no results (search busy?)');
     return;
   }
   final at = mixes.indexWhere(
     (m) => (m.duration ?? Duration.zero) >= const Duration(minutes: 50),
   );
   if (at < 0) {
-    h.note('no result of "$_mixQuery" lasts 50 minutes: far seeks skipped');
+    h.skip('far seeks', 'no result of "$_mixQuery" lasts 50 minutes');
     return;
   }
   final mixOpen = h.spy.opens.length;
   await playCard(h, probe, install, mixes, at);
   if (!await hlsOpenAt(h, mixOpen)) {
-    h.note('the mix is not an HLS track: far seeks skipped');
+    h.skip('far seeks', 'the mix opened as a progressive track, not HLS');
     return;
   }
   for (final target in [1800, 3000]) {
@@ -183,4 +186,13 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
     );
   }
   await probe.controller.pause();
+}
+
+/// Ends the live test: every step that could not run is listed, and the
+/// test is marked skipped so the result never reads as a plain pass.
+void _summary(HlsHarness h) {
+  if (h.skipped.isEmpty) return;
+  final list = h.skipped.join('; ');
+  h.note('SKIPPED steps: $list');
+  markTestSkipped('steps not run: $list');
 }

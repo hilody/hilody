@@ -52,8 +52,11 @@ Future<List<OnlineCard>> searchCards(
     }
     h.note('"$query": search busy (attempt $attempt of $attempts)');
     h.c.invalidate(onlineSourceSearchProvider(key));
-    await Future<void>.delayed(Duration(seconds: 5 * attempt));
+    if (attempt < attempts) {
+      await Future<void>.delayed(Duration(seconds: 5 * attempt));
+    }
   }
+  h.skip('search "$query"', 'busy after $attempts attempts');
   return const [];
 }
 
@@ -69,7 +72,7 @@ Future<bool> hlsOpenAt(HlsHarness h, int from) async {
     if (p != null && p.format != null) return p.hls != null;
     await Future<void>.delayed(const Duration(milliseconds: 100));
   }
-  return false;
+  throw TestFailure('the open at index $from did not settle in 15 s');
 }
 
 Future<void> playCard(

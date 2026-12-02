@@ -1,7 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,16 +8,12 @@ import 'package:kanaru/src/extension/domain/license.dart';
 import 'package:kanaru/src/extension/state/extension_providers.dart';
 import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart'
     show multiStreamingFeature;
-import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/online/state/online_playback_providers.dart';
 import 'package:kanaru/src/playback/data/media_kit_engine.dart';
 import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
 import 'package:kanaru/src/playback/state/playback_data_providers.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
-import 'package:kanaru/src/plugins/domain/install/install_id.dart';
-import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 import 'package:logging/logging.dart';
@@ -28,9 +22,6 @@ import 'package:media_kit/media_kit.dart' hide Playable;
 import '../../test/lyrics/support/fake_plugin_runner.dart';
 import '../../test/online/proxy/support/proxy_net.dart';
 import '../../test/online/proxy/support/world_rows.dart';
-import '../../test/online/tracks/tracks_test_support.dart';
-import '../../test/plugins/data/store_test_support.dart'
-    show draftOf, packageOf;
 import 'harness.dart';
 import 'online_hls_fixture.dart';
 import 'online_proxy_fixture.dart';
@@ -56,6 +47,9 @@ class HlsHarness {
   final proxyGets = <ProxyGet>[];
   final timings = <String>[];
   final cuts = <String>[];
+
+  /// Steps a live run could not do, with the reason (listed at the end).
+  final skipped = <String>[];
   final hooks = <Map<String, String>>[];
   NativePlayer? native;
   late RunningApp app;
@@ -164,39 +158,5 @@ class HlsHarness {
       timings.add(r.message);
     }
     if (r.message.startsWith('cut ')) cuts.add(r.message);
-  }
-
-  /// Installs a streaming plugin row `IT <slug>` whose `stream` answers each
-  /// item with its HLS playlist on the fake origin.
-  Future<String> installFakePlugin(String slug) async {
-    final rows = c.read(pluginRowsProvider);
-    final db = c.read(appDatabaseProvider);
-    final json = streamingWith(name: 'IT $slug', hosts: ['example.com']);
-    final scripts = (json['script']! as Map<String, Object?>).values;
-    final package = packageOf(json, {
-      for (final file in scripts)
-        'src/$file': 'function execute(i) { return i; }',
-    });
-    final url = repoSource.repoUrl!;
-    final id = repoInstallId(url, slug);
-    final folder = await c.read(pluginFilesProvider).write(id, package);
-    await rows.installOrRevive(
-      id,
-      draftOf(package, folder),
-      PluginSource.repo(url, slug),
-    );
-    await (db.update(db.plugins)..where((t) => t.installId.equals(id))).write(
-      PluginsCompanion(consentedHostsJson: Value(jsonEncode(worldHosts))),
-    );
-    runner.on(id, 'stream', (request, _) {
-      final item = (request.input! as Map)['id']! as String;
-      return RunOk(
-        jsonEncode({
-          'url': 'https://stream.example.test/$item/media.m3u8',
-          'mimeType': 'application/vnd.apple.mpegurl',
-        }),
-      );
-    });
-    return id;
   }
 }
