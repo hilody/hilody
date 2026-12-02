@@ -56,6 +56,37 @@ class PlayProbe {
     timeout: timeout,
   );
 
+  /// Measures the hand-over from the current entry A to the next one, after
+  /// the caller seeked A near its end: A's last observed `time-pos` and its
+  /// `duration` (the tail A did not play), then the wall time from that last
+  /// observation to B's first moving `time-pos`. Polls every 20 ms.
+  Future<HandOver> measureHandOver() async {
+    final a = entry();
+    final duration = (await h.number('duration')) ?? 0;
+    final clock = Stopwatch()..start();
+    var aLast = 0.0;
+    var aLastAt = 0;
+    int? bAt;
+    await h.app.pumpUntil(
+      () async {
+        final tp = await h.number('time-pos');
+        if (entry() == a) {
+          if (tp != null) {
+            aLast = tp;
+            aLastAt = clock.elapsedMilliseconds;
+          }
+          return false;
+        }
+        if (tp != null && tp > 0.05) bAt = clock.elapsedMilliseconds;
+        return bAt != null;
+      },
+      what: 'the next entry to move [a last=$aLast of $duration]',
+      timeout: const Duration(seconds: 90),
+      step: const Duration(milliseconds: 20),
+    );
+    return HandOver(aLast: aLast, aDuration: duration, gapMs: bAt! - aLastAt);
+  }
+
   /// Waits until mpv has loaded the current entry and is playing it: a
   /// duration is known and `time-pos` is above 0 (a seek sent earlier is
   /// refused by mpv with "error running command").
@@ -221,4 +252,27 @@ Future<void> expectLanded(
     reason:
         'landed $timePos for $want (error $error, ao-null-buffer slack $slack)',
   );
+}
+
+/// What [PlayProbe.measureHandOver] saw. [tail] is the part of A's duration
+/// that was never played: a tail near 0 with a gap near 0 is gapless; a long
+/// tail means the flattened duration (sum of EXTINF) is longer than the audio.
+class HandOver {
+  const HandOver({
+    required this.aLast,
+    required this.aDuration,
+    required this.gapMs,
+  });
+
+  final double aLast;
+  final double aDuration;
+
+  /// From A's last observed position to B's first moving position.
+  final int gapMs;
+  double get tail => aDuration - aLast;
+
+  @override
+  String toString() =>
+      'A last time-pos $aLast of duration $aDuration (tail ${tail.toStringAsFixed(3)} s); '
+      'gap A last position -> B first moving position $gapMs ms';
 }

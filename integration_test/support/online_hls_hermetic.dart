@@ -120,12 +120,8 @@ Future<void> hlsHermetic(WidgetTester tester) async {
   await play(['t20', 't2']);
   await playsFor('t20', const Duration(seconds: 2));
   await probe.controller.seek(_short - const Duration(seconds: 3));
-  await playsFor('t20', _short - const Duration(seconds: 2));
-  final remaining = _short - probe.pos();
-  final handover = Stopwatch()..start();
-  await playsFor('t2', const Duration(milliseconds: 300));
-  final gap = handover.elapsedMilliseconds - remaining.inMilliseconds - 300;
-  h.note('step 4: hand-over gap about $gap ms (Linux expected <= 50 ms)');
+  h.note('step 4: hand-over: ${await probe.measureHandOver()}');
+  expect(probe.track(), ids['t2'], reason: 'the second track did not follow');
 
   // ---- 5. crafted segments refuse the track ----
   for (final bad in ['bad5', 'poly']) {

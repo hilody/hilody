@@ -148,18 +148,8 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
     h.note('hand-over not measured: the track lasts only $span');
   } else {
     const tail = Duration(seconds: 3);
-    final entry = probe.entry();
-    final clock = Stopwatch();
     await probe.controller.seek(span - tail);
-    clock.start();
-    await probe.waitSound(entry, const Duration(milliseconds: 1), 'next entry');
-    h.note(
-      'hand-over: seek ${tail.inSeconds} s before the end -> next sounding '
-      '${clock.elapsedMilliseconds} ms; gap about '
-      '${clock.elapsedMilliseconds - tail.inMilliseconds} ms; '
-      'hls open lines so far: '
-      '${h.logs.where((l) => l.contains('hls open')).length}',
-    );
+    h.note('hand-over: ${await probe.measureHandOver()}');
   }
 
   // The long mix: far seeks with their latency.

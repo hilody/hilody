@@ -6,6 +6,10 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/extension/domain/license.dart';
+import 'package:kanaru/src/extension/state/extension_providers.dart';
+import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart'
+    show multiStreamingFeature;
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
@@ -102,6 +106,11 @@ class HlsHarness {
             () async => {...h.locked},
           ),
         ],
+        // The live group may meet a phone that already has another streaming
+        // plugin: Free allows one. Grant the Pro feature for the test only.
+        if (origin == null)
+          proFeatureStatusProvider(multiStreamingFeature)
+              .overrideWithValue(LicenseStatus.granted),
         h.spyHolder.override,
         audioEngineFactoryProvider.overrideWith((ref) {
           final remote = ref.read(remotePlaybackProvider);
