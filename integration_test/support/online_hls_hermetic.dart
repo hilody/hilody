@@ -15,8 +15,8 @@ import 'online_hls_fixture.dart';
 import 'online_hls_harness.dart';
 import 'online_hls_probe.dart';
 
-const _short = Duration(seconds: 200); // 20 segments
-const _mix = Duration(seconds: 3710); // 371 segments
+final _short = hlsLength(20);
+final _mix = hlsLength(371);
 
 /// Hermetic HLS playback on the real engine: fake SoundCloud-shaped streams
 /// from an https origin on loopback, a fake plugin runner. Steps 1-6 of the
@@ -88,7 +88,9 @@ Future<void> hlsHermetic(WidgetTester tester) async {
   );
   expect(await h.text('file-format'), contains('mov'));
   final duration = await h.number('duration');
-  expect(duration, closeTo(200, 0.1));
+  // mpv reports the demuxed length: the sum of the frames. One AAC frame
+  // (23 ms) plus mpv's rounding of a 200 s duration stays under 50 ms.
+  expect(duration, closeTo(_short.inMicroseconds / 1e6, 0.05));
   final paths = [for (final x in origin.hits) x.path];
   expect(paths.take(2), ['/t20/media.m3u8', '/t20/init.mp4']);
   h.note(
@@ -144,7 +146,12 @@ Future<void> hlsHermetic(WidgetTester tester) async {
     expect(failure?.code, 'bad-answer', reason: bad);
     expect(failure?.kind, RemoteFailureKind.track, reason: bad);
     // Slot 5 starts at 50 s: playback stops where the crafted slot begins.
-    expect(lastPos.inMilliseconds / 1000, closeTo(50, 3), reason: bad);
+    // Slot 5 starts at 5 x 10.0078 s.
+    expect(
+      lastPos.inMilliseconds / 1000,
+      closeTo(5 * hlsSegmentSeconds, 3),
+      reason: bad,
+    );
     h.note(
       'step 5: $bad ended at ${lastPos.inMilliseconds / 1000} s -> '
       '${failure?.code}; the next entry plays; notices '

@@ -11,9 +11,20 @@ import '../../test/online/proxy/support/proxy_cert.dart';
 /// test can order "the proxy GET" and "the upstream fetch" it caused.
 final hlsClock = Stopwatch()..start();
 
-/// 10 s of 44.1 kHz AAC in timescale units, and the frames that fill them.
-const hlsSegmentTicks = 441000;
-const hlsFramesPerSegment = 430;
+/// One segment holds ceil(10 s x 44100 / 1024) = 431 AAC frames, i.e. 441 344
+/// ticks = 10.007846 s. Like SoundCloud, the playlist's EXTINF is that exact
+/// frame duration, so the sum of EXTINF is the media length mpv reports.
+const hlsSegmentTicks = 441344;
+const hlsFramesPerSegment = 431;
+const hlsSegmentSeconds = hlsSegmentTicks / 44100;
+
+/// The slot (segment index) that holds [seconds] of the track.
+int hlsSlotOfSecond(num seconds) => seconds ~/ hlsSegmentSeconds;
+
+/// A track of [segments] segments: its length.
+Duration hlsLength(int segments) => Duration(
+  microseconds: (segments * hlsSegmentTicks * 1000000 / 44100).round(),
+);
 
 /// One upstream request: the path and when it arrived on [hlsClock].
 typedef OriginHit = ({String path, int atUs});
@@ -75,7 +86,12 @@ class HlsOrigin {
   /// [segment] replaces the bytes of a segment (a crafted one).
   void addTrack(String id, int segments, {Uint8List Function(int k)? segment}) {
     final playlist = Uint8List.fromList(
-      utf8.encode(mediaText(segments: segments)),
+      utf8.encode(
+        mediaText(
+          segments: segments,
+          seconds: hlsSegmentSeconds.toStringAsFixed(6),
+        ),
+      ),
     );
     final init = buildInit();
     routes['/$id/media.m3u8'] = () => playlist;

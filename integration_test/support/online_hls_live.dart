@@ -88,7 +88,7 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
     final opens = h.spy.opens.length;
     final clock = Stopwatch()..start();
     await playCard(h, probe, install, found, 0);
-    if (h.spy.opens.length > opens && isHlsOpen(h)) {
+    if (await hlsOpenAt(h, opens)) {
       cards = found;
       h.note(
         '"$query": HLS track, tap -> sound ${clock.elapsedMilliseconds} ms',
@@ -137,12 +137,17 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
       'hand-over: seek ${tail.inSeconds} s before the end -> next sounding '
       '${clock.elapsedMilliseconds} ms; gap about '
       '${clock.elapsedMilliseconds - tail.inMilliseconds} ms; '
-      'next is HLS: ${isHlsOpen(h)}',
+      'hls open lines so far: '
+      '${h.logs.where((l) => l.contains('hls open')).length}',
     );
   }
 
   // The long mix: far seeks with their latency.
   final mixes = await searchCards(h, install, _mixQuery);
+  if (mixes.isEmpty) {
+    h.note('"$_mixQuery" gave no results (busy?): far seeks skipped');
+    return;
+  }
   final at = mixes.indexWhere(
     (m) => (m.duration ?? Duration.zero) >= const Duration(minutes: 50),
   );
@@ -150,8 +155,9 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
     h.note('no result of "$_mixQuery" lasts 50 minutes: far seeks skipped');
     return;
   }
+  final mixOpen = h.spy.opens.length;
   await playCard(h, probe, install, mixes, at);
-  if (!isHlsOpen(h)) {
+  if (!await hlsOpenAt(h, mixOpen)) {
     h.note('the mix is not an HLS track: far seeks skipped');
     return;
   }

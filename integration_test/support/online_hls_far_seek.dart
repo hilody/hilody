@@ -15,7 +15,7 @@ Future<void> farSeek(
   int target,
 ) async {
   final layout = h.layoutOf(locator)!;
-  final k = target ~/ 10;
+  final k = hlsSlotOfSecond(target);
   final ranges = await h.seekableRanges();
   final cached =
       ranges != null && ranges.any((r) => target >= r.start && target <= r.end);
