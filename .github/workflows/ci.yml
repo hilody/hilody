@@ -69,9 +69,9 @@ jobs:
       - name: Gate
         run: tool/check
 
-      # Saved even when the gate failed, so a rerun does not download again.
+      # Saved even when the gate failed, so a rerun does not download again; only when the library is there.
       - name: Save sqlite3 hook download
-        if: always() && steps.sqlite3-cache.outputs.cache-hit != 'true' && hashFiles('.dart_tool/hooks_runner/shared/sqlite3/**') != ''
+        if: always() && steps.sqlite3-cache.outputs.cache-hit != 'true' && hashFiles('.dart_tool/hooks_runner/shared/sqlite3/**/libsqlite3.so') != ''
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .dart_tool/hooks_runner/shared/sqlite3
