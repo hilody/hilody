@@ -104,7 +104,7 @@ Future<void> hlsHermetic(WidgetTester tester) async {
 
   // ---- 2. seek inside the short track ----
   final inside = await probe.seekSettled(seconds(70));
-  expect((inside.timePos - 70).abs(), lessThanOrEqualTo(0.1));
+  await expectLanded(h, inside.timePos, 70);
   h.note(
     'step 2: seek to 70 s -> time-pos ${inside.timePos} in ${inside.ms} ms',
   );

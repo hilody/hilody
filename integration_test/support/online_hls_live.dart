@@ -37,6 +37,16 @@ Future<void> hlsLive(WidgetTester tester) async {
   }
   final h = await HlsHarness.start(tester);
   final c = h.c;
+  // The user's own SoundCloud (installed from another repository, or a Free
+  // limit of one streaming plugin) is reused, never replaced or removed.
+  final own = (await c.read(pluginRowsProvider).live())
+      .where((r) => r.name.toLowerCase().contains('soundcloud'))
+      .firstOrNull;
+  if (own != null) {
+    h.note('SoundCloud is already installed: using it as it is');
+    await _session(tester, h, own.installId);
+    return;
+  }
   final services = c.read(pluginServicesProvider);
   final added = await services.repos.add(_repository);
   final int repoId;
@@ -68,7 +78,12 @@ Future<void> hlsLive(WidgetTester tester) async {
         .installer
         .install(held.token);
     if (installed is! Installed) {
-      throw TestFailure('SoundCloud install ended as ${installed.runtimeType}');
+      final why = switch (installed) {
+        InstallRefused(:final failure) => 'refused: ${failure.name}',
+        InstallPrepareFailed(:final failure) => 'prepare failed: $failure',
+        _ => installed.runtimeType.toString(),
+      };
+      throw TestFailure('SoundCloud install ended as $why');
     }
     await _session(tester, h, held.installId);
   } finally {
@@ -125,8 +140,13 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
 
   // Gapless between two HLS tracks of the same results.
   await playCard(h, probe, install, cards, 0);
-  final span = probe.lastPos?.duration;
-  if (span != null && span > const Duration(seconds: 15)) {
+  await probe.waitLoaded();
+  final span = Duration(
+    milliseconds: (((await h.number('duration')) ?? 0) * 1000).round(),
+  );
+  if (span <= const Duration(seconds: 15)) {
+    h.note('hand-over not measured: the track lasts only $span');
+  } else {
     const tail = Duration(seconds: 3);
     final entry = probe.entry();
     final clock = Stopwatch();
@@ -164,7 +184,7 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
   for (final target in [1800, 3000]) {
     final before = h.timings.length;
     final seek = await probe.seekSettled(Duration(seconds: target));
-    expect((seek.timePos - target).abs(), lessThanOrEqualTo(0.5));
+    await expectLanded(h, seek.timePos, target.toDouble(), late: 0.5);
     h.note(
       'mix seek to $target s: time-pos ${seek.timePos} in ${seek.ms} ms; '
       '${h.timings.skip(before).where((t) => t.contains('seek')).join(' | ')}',

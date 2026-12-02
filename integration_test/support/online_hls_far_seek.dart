@@ -22,7 +22,7 @@ Future<void> farSeek(
   final getsBefore = h.proxyGets.length;
   final timingsBefore = h.timings.length;
   final seek = await probe.seekSettled(Duration(seconds: target));
-  expect((seek.timePos - target).abs(), lessThanOrEqualTo(0.2));
+  await expectLanded(h, seek.timePos, target.toDouble(), late: 0.2);
   final latency = h.timings
       .skip(timingsBefore)
       .where((t) => t.contains('seek'));

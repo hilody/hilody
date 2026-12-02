@@ -115,8 +115,12 @@ class PlayProbe {
       );
     }
     h.note(
-      'seek to $want s: landed at $timePos (pause=${await h.text('pause')}, '
-      'hr-seek=${await h.text('hr-seek')})',
+      'seek to $want s: first read $first, landed at $timePos '
+      '(pause=${await h.text('pause')}, hr-seek=${await h.text('hr-seek')}, '
+      'audio-pts=${await h.text('audio-pts')}, '
+      'playback-time=${await h.text('playback-time')}, '
+      'current-ao=${await h.text('current-ao')}, '
+      'ao-null-buffer=${await h.text('options/ao-null-buffer')})',
     );
     await controller.play();
     return (timePos: timePos, ms: ms);
@@ -195,4 +199,26 @@ extension HlsReads on HlsHarness {
     }
     return out;
   }
+}
+
+/// Checks where a settled, paused seek landed. The harness plays through the
+/// `null` audio output, which holds a buffer (`ao-null-buffer`, 0.2 s by
+/// default in mpv) that a paused `time-pos` does not include: a landing early
+/// by up to that buffer is the output's reporting, not the stream. When mpv
+/// does not tell the option, no slack is allowed. Late by more than
+/// [late] or early by more than 0.1 s plus the buffer fails.
+Future<void> expectLanded(
+  HlsHarness h,
+  double timePos,
+  double want, {
+  double late = 0.1,
+}) async {
+  final slack = double.tryParse(await h.text('options/ao-null-buffer')) ?? 0;
+  final error = timePos - want;
+  expect(
+    error,
+    inInclusiveRange(-(0.1 + slack), late),
+    reason:
+        'landed $timePos for $want (error $error, ao-null-buffer slack $slack)',
+  );
 }
