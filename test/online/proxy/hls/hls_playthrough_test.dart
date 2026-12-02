@@ -51,6 +51,21 @@ void main() {
     );
   });
 
+  test(
+    'segment 0 is fetched at open, a GET at 0 does not fetch it again',
+    () async {
+      final (u, l) = await open();
+      await rig.w.until(() => rig.up.hits('/seg/0.m4s') == 1);
+      expect(
+        rig.up.requests.where((r) => r.path.startsWith('/seg/')),
+        hasLength(1),
+      );
+      final a = await rig.get(u, range: 'bytes=0-${l.slotStart(1) - 1}');
+      expect(a.cut, isFalse);
+      expect(rig.up.hits('/seg/0.m4s'), 1);
+    },
+  );
+
   test('the playlist, then the init, then the first segment', () async {
     final (u, l) = await open();
     await rig.get(u, range: 'bytes=0-${l.slotStart(1) - 1}');
@@ -73,6 +88,7 @@ void main() {
       rig.up.requests.map((r) => r.path).toSet().difference({
         '/media.m3u8',
         '/init.mp4',
+        '/seg/0.m4s', // fetched at open
         '/seg/1.m4s',
         '/seg/2.m4s',
         '/seg/3.m4s',

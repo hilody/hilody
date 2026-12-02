@@ -107,18 +107,23 @@ class SegmentStore {
   }
 
   /// Starts segment [k] in the background when nothing has it. A failure is
-  /// dropped: the demand that needs the segment decides what to do.
-  void prefetch(int k, {bool Function()? takeRequest}) {
-    if (_disposed || _kept.containsKey(k) || _flights.containsKey(k)) return;
+  /// dropped: the demand that needs the segment decides what to do. Returns
+  /// the fetch's result, or null when nothing was started.
+  Future<SegmentRead>? prefetch(int k, {bool Function()? takeRequest}) {
+    if (_disposed || _kept.containsKey(k) || _flights.containsKey(k)) {
+      return null;
+    }
     final flight = _start(k, takeRequest, force: false);
-    if (flight == null) return;
+    if (flight == null) return null;
+    final done = flight.done.future;
     unawaited(
-      flight.done.future.then((r) {
+      done.then((r) {
         if (r is SegmentCut && r.failure != null) {
           _log.fine('prefetch failed ${r.failure!.code ?? r.failure!.kind}');
         }
       }),
     );
+    return done;
   }
 
   _Flight? _start(int k, bool Function()? takeRequest, {required bool force}) {

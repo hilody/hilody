@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:logging/logging.dart';
 
 import '../../../../foundation/result.dart';
@@ -10,6 +12,7 @@ import 'fmp4_init_check.dart';
 import 'hls_open.dart';
 import 'hls_segment_fetch.dart';
 import 'hls_segment_store.dart';
+import 'hls_timing.dart' show logHlsTiming;
 import 'mp4_boxes.dart';
 
 final _log = Logger('online.proxy');
@@ -55,6 +58,21 @@ Future<OpenOutcome> openHlsPlaythrough(
         limits,
         p.token,
         onThrow: fetcher.badAnswer,
+      );
+      // Segment 0 starts now, not when mpv sends its first GET: a next entry
+      // is opened minutes ahead but mpv only reaches it as the current one
+      // ends, and a slow link needs seconds for the first segment (2-4.5 s on
+      // the phone), which would be a gap. A GET at 0 joins this fetch.
+      final prefetchClock = Stopwatch()..start();
+      unawaited(
+        p.segments!.prefetch(0)?.then((r) {
+          if (r is SegmentOk) {
+            logHlsTiming(
+              'segment 0 prefetched',
+              prefetchClock.elapsedMilliseconds,
+            );
+          }
+        }),
       );
       return const OpenDone();
   }
