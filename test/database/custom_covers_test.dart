@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -178,15 +179,30 @@ void main() {
     });
     await addPlaylist(file, uid: 'pl-a');
     final seen = <String?>[];
-    final sub = watchCustomCoverKey(file, 'playlist', 'pl-a').listen(seen.add);
+    final reached = <int, Completer<void>>{};
+    final sub = watchCustomCoverKey(file, 'playlist', 'pl-a').listen((key) {
+      seen.add(key);
+      reached.remove(seen.length)?.complete();
+    });
     addTearDown(sub.cancel);
-    await pumpEventQueue();
+    // The watch runs on the background isolate: wait for each value instead of
+    // assuming how many event-queue turns it takes.
+    Future<void> length(int n) => seen.length >= n
+        ? Future<void>.value()
+        : (reached[n] ??= Completer<void>()).future.timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => fail('watch gave $seen, expected $n values'),
+          );
+    await length(1);
+    expect(seen, [null]);
     expect(await setCustomCover(file, 'playlist', 'pl-a', 'k1'), isNull);
-    await pumpEventQueue();
+    await length(2);
+    expect(seen, [null, 'k1']);
     await file.delete(file.playlists).go();
+    await length(3);
     await pumpEventQueue();
-    expect(await referencedCustomCoverKeys(file), isEmpty);
     expect(seen, [null, 'k1', null]);
+    expect(await referencedCustomCoverKeys(file), isEmpty);
     await expectLater(
       file.customStatement(
         "INSERT INTO custom_covers VALUES ('bad', 'x', 'k', 1)",

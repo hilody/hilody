@@ -153,24 +153,34 @@ void main() {
         final slow = InstallHarness(
           exclusiveWait: const Duration(milliseconds: 100),
         );
-        final runs = RunnerHarness(
-          slow,
-          engine: FakePluginEngine((req, _) async {
-            await Future<void>.delayed(const Duration(milliseconds: 600));
-            return const EngineResult(status: EngineStatus.cancelled);
-          }),
-        );
+        final release = Completer<void>();
+        final engine = FakePluginEngine((req, _) async {
+          await release.future;
+          return const EngineResult(status: EngineStatus.cancelled);
+        });
+        final runs = RunnerHarness(slow, engine: engine);
         addTearDown(() async {
+          if (!release.isCompleted) release.complete();
           runs.dispose();
           await slow.dispose();
         });
         await runs.install();
+        var runEnded = false;
         final run = runs.runner.run(runRequest());
-        await Future<void>.delayed(const Duration(milliseconds: 50));
+        unawaited(run.whenComplete(() => runEnded = true));
+        await untilRunning(engine);
 
-        final watch = Stopwatch()..start();
-        expect(await slow.actions.remover.remove(id), RemoveResult.removed);
-        expect(watch.elapsedMilliseconds, lessThan(500));
+        // The remove returns while the run still holds: order, not wall time.
+        expect(
+          await slow.actions.remover
+              .remove(id)
+              .timeout(const Duration(seconds: 10)),
+          RemoveResult.removed,
+        );
+        expect(runEnded, isFalse);
+        expect(engine.active, 1);
+
+        release.complete();
         expect(await run, isA<RunCancelled>());
       },
     );
