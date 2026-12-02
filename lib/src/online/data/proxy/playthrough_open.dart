@@ -4,7 +4,10 @@ import '../../../foundation/result.dart';
 import '../../../playback/data/remote_open_coordinator.dart' show OpenClock;
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../../plugins/data/net/plugin_http_stream.dart';
+import '../../domain/contract/stream_answer.dart' show StreamContainer;
 import '../run/streaming_run_client.dart';
+import 'hls/hls_play_open.dart';
+import 'hls/hls_timing.dart';
 import 'install_view.dart';
 import 'media_sniff.dart';
 import 'playthrough.dart';
@@ -33,6 +36,7 @@ Future<OpenOutcome> openPlaythrough(
   );
   if (p.token.isCancelled) return _cancelled;
   final budget = left();
+  final resolveTimer = Stopwatch()..start();
   final resolved = await resolveStream(
     runs,
     view,
@@ -52,6 +56,17 @@ Future<OpenOutcome> openPlaythrough(
   }
   if (p.token.isCancelled) return _cancelled;
   p.answer = stream.answer;
+  if (stream.answer.container == StreamContainer.hls) {
+    logHlsTiming('resolve', resolveTimer.elapsedMilliseconds);
+    return openHlsPlaythrough(
+      p,
+      view,
+      http: http,
+      limits: limits,
+      clock: clock,
+      left: left,
+    );
+  }
   final origin = UpstreamTarget(stream.answer.url, stream.answer.headers);
   final chunk = await openChunk(
     0,

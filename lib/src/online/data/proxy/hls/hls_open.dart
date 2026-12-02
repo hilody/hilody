@@ -17,6 +17,7 @@ import 'hls_failure.dart';
 import 'hls_fetch.dart';
 import 'hls_flat_rules.dart';
 import 'hls_media_load.dart';
+import 'hls_timing.dart';
 
 final _log = Logger('online.proxy');
 
@@ -94,6 +95,7 @@ Future<HlsOpenResult> openHls(
   final budget = left();
   if (cancel.isCancelled) return const Err(null);
   if (budget <= Duration.zero) return Err(failureOfHlsTimeout(site));
+  final initTimer = Stopwatch()..start();
   final got = await fetchWhole(
     init.uri,
     answer.headers,
@@ -106,6 +108,7 @@ Future<HlsOpenResult> openHls(
     cancel: cancel,
   );
   if (got is! WholeOk) return Err(failureOfWhole(got, 'init', site, clock));
+  logHlsTiming('init', initTimer.elapsedMilliseconds);
   if (cancel.isCancelled) return const Err(null);
   final segments = load.media.segments;
   final FlatLayout layout;

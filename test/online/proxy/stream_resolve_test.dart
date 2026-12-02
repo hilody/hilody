@@ -68,7 +68,7 @@ void main() {
     expect(f.sourceName, 'Audius');
   });
 
-  test('a webm answer is allowed, HLS is format-unsupported', () async {
+  test('a webm answer is allowed, a transport stream is unsupported', () async {
     runner.answer(_id, 'stream', RunOk(fixture('youtube')));
     expect(
       await resolve(['rr1---sn-fixture.googlevideo.com']),
@@ -79,8 +79,8 @@ void main() {
       'stream',
       RunOk(
         jsonEncode({
-          'url': 'https://cdn.example.com/a.m3u8',
-          'mimeType': 'application/vnd.apple.mpegurl',
+          'url': 'https://cdn.example.com/a.ts',
+          'mimeType': 'video/mp2t',
         }),
       ),
     );

@@ -389,11 +389,14 @@ void main() {
       expect(await client.search(id, 'q'), isA<OnlineOk<PageRead>>());
     });
 
-    test('an HLS stream is ok with StreamUnsupported', () async {
+    test('an HLS stream is a playable hls answer, mp2t unsupported', () async {
       runner.answer(id, 'stream', streamOk('application/x-mpegurl'));
+      final hls = value(await client.stream(id, 'x'));
+      expect((hls as StreamPlayable).answer.container, StreamContainer.hls);
+      runner.answer(id, 'stream', streamOk('video/mp2t'));
       final read = value(await client.stream(id, 'x'));
       expect(read, isA<StreamUnsupported>());
-      expect((read as StreamUnsupported).mediaType, 'application/x-mpegurl');
+      expect((read as StreamUnsupported).mediaType, 'video/mp2t');
     });
 
     test('failures from the outcome come back as failed', () async {

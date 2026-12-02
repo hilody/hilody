@@ -16,6 +16,8 @@ import '../upstream_fetch.dart' show UpstreamResult;
 import '../upstream_judge.dart';
 import 'hls_failure.dart';
 import 'hls_fetch.dart';
+import 'hls_raw_check.dart';
+import 'hls_timing.dart';
 
 final _log = Logger('online.proxy');
 
@@ -117,10 +119,12 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
   RemoteFailure refused(HlsRefusalKind kind) => failureOfHlsRefusal(kind, site);
   var url = answer.url;
   var name = 'playlist';
+  bool? mediaRaw;
   // The playlist, then at most the media playlist a master points to.
   for (var depth = 0; depth < 2; depth++) {
     final budget = left();
     if (budget <= Duration.zero) return Err(failureOfHlsTimeout(site));
+    final timer = Stopwatch()..start();
     final got = await fetchWhole(
       url,
       answer.headers,
@@ -141,12 +145,25 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
     final playlist = outcome.playlist;
     switch (playlist) {
       case HlsMediaPlaylist():
+        logHlsRaw(
+          got.bytes,
+          got.finalUrl,
+          playlist,
+          depth == 0 ? null : mediaRaw,
+          maxBytes: hlsInlineParseBytes,
+        );
+        logHlsTiming(
+          'media',
+          timer.elapsedMilliseconds,
+          note: '(${playlist.segments.length} seg)',
+        );
         if (!_derivedAllowed(playlist, site)) {
           return Err(refused(HlsRefusalKind.blockedHost));
         }
         return Ok(LoadedMedia(playlist, got.finalUrl, outcome.hasGap));
       case HlsMasterPlaylist():
         if (depth > 0) return Err(refused(HlsRefusalKind.invalid));
+        logHlsTiming('master', timer.elapsedMilliseconds);
         try {
           url = chooseHlsVariant(playlist);
         } on HlsRefusal catch (e) {
@@ -155,6 +172,7 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
         if (judgeKnownUrl(url, site) == null) {
           return Err(refused(HlsRefusalKind.blockedHost));
         }
+        mediaRaw = rawEqualOf(got.bytes, got.finalUrl, url);
         name = 'media';
     }
   }

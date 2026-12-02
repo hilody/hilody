@@ -23,6 +23,10 @@ final _log = Logger('online.proxy');
 /// first, calls the playthrough's cut hook, then ends the stream with an
 /// error, so the response ends short. The client leaving, or the playthrough
 /// ending, ends it without a record of its own.
+///
+/// [src] belongs to every body: its token is the body's cancel token (linked
+/// to the playthrough's, cancelled by [stop]) and it makes the refusals.
+/// Only [BodyPump] opens chunks through it.
 abstract class BodyStream {
   BodyStream(
     this.hub,
