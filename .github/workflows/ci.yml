@@ -36,6 +36,29 @@ jobs:
       - name: Resolve workspace
         run: flutter pub get
 
+      # The sqlite3 build hook downloads libsqlite3 on the first test compile.
+      # Cache only its shared download dir (the hook re-hashes the file on reuse);
+      # never the per-package hook outputs or the whole .dart_tool.
+      - name: Read sqlite3 release tag
+        id: sqlite3-tag
+        run: |
+          version=$(awk '/^  sqlite3:$/{f=1} f&&/^    version:/{gsub(/"/,"",$2); print $2; exit}' pubspec.lock)
+          file="${PUB_CACHE:-$HOME/.pub-cache}/hosted/pub.dev/sqlite3-${version}/lib/src/hook/asset_hashes.dart"
+          tag=$(grep -oP "releaseTag = '\K[^']+" "$file" 2>/dev/null || true)
+          if [ -z "$tag" ]; then
+            echo "::warning::sqlite3 release tag not found in $file"
+            tag=unknown
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Restore sqlite3 hook download
+        id: sqlite3-cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .dart_tool/hooks_runner/shared/sqlite3
+          key: sqlite3-hook-${{ runner.os }}-${{ steps.sqlite3-tag.outputs.tag }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: sqlite3-hook-${{ runner.os }}-${{ steps.sqlite3-tag.outputs.tag }}-
+
       - name: Resolve architecture lint package
         working-directory: tool/architecture_lint
         run: dart pub get
@@ -45,6 +68,14 @@ jobs:
       # gate's own tests. Same script as the local gate.
       - name: Gate
         run: tool/check
+
+      # Saved even when the gate failed, so a rerun does not download again.
+      - name: Save sqlite3 hook download
+        if: always() && steps.sqlite3-cache.outputs.cache-hit != 'true' && hashFiles('.dart_tool/hooks_runner/shared/sqlite3/**') != ''
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: .dart_tool/hooks_runner/shared/sqlite3
+          key: sqlite3-hook-${{ runner.os }}-${{ steps.sqlite3-tag.outputs.tag }}-${{ hashFiles('pubspec.lock') }}
 
   rust:
     name: Rust
