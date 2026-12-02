@@ -1,0 +1,158 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/online/data/proxy/hls/hls_open.dart';
+import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+
+import '../support/rig_checks.dart';
+import 'support/fmp4_builder.dart';
+import 'support/hls_fixtures.dart';
+import 'support/hls_upstream.dart';
+
+const secret = 'SeKrEt0123456789';
+
+void main() {
+  late HlsUpstream up;
+  final logs = RigLogs();
+  setUp(() async {
+    up = await HlsUpstream.start();
+    logs.start();
+  });
+  tearDown(() async {
+    await logs.stopAndCheckToken(secret);
+    await up.close();
+  });
+
+  Future<HlsOpenResult> open({
+    ProxyLimits limits = const ProxyLimits(),
+    CancelToken? cancel,
+    Duration Function()? left,
+    String path = '/media.m3u8',
+  }) => openHls(
+    hlsAnswer('$path?sig=$secret', {'cookie': 'sid=$secret'}),
+    testView,
+    client: up.client,
+    limits: limits,
+    clock: () => DateTime.utc(2026, 12, 2),
+    cancel: cancel ?? CancelToken(),
+    left: left ?? () => const Duration(seconds: 5),
+  );
+
+  void serve({int segments = 4, List<int>? init}) {
+    up.text('/media.m3u8', mediaText(segments: segments));
+    up.put('/init.mp4', init ?? buildInit());
+  }
+
+  test('a flat stream opens into a layout', () async {
+    serve(segments: 4);
+    final flat = okValue(await open());
+    final layout = flat.layout;
+    expect(layout.segmentCount, 4);
+    expect(flat.segmentUris, hasLength(4));
+    expect(flat.segmentUris[3].path, '/seg/3.m4s');
+    var slots = 0;
+    for (var i = 0; i < 4; i++) {
+      slots += layout.slotSizeOf(i);
+    }
+    expect(layout.total, layout.initLength + slots);
+    expect(flat.originHost, 'stream.example.test');
+    expect(flat.mediaSequence, 0);
+    expect(flat.toString(), isNot(contains('example')));
+    expect(flat.toString(), isNot(contains('m4s')));
+    expect(await up.settledSockets(), 0);
+  });
+
+  test('a master chain opens through the audio rendition', () async {
+    up.text('/media.m3u8', masterText());
+    up.text('/audio.m3u8', mediaText());
+    up.put('/init.mp4', buildInit());
+    expect(okValue(await open()).segmentUris, hasLength(3));
+  });
+
+  test('an init that is not AAC is an unsupported format', () async {
+    serve(init: buildInit(codec: 'fLaC'));
+    expect(failureCode(await open()), 'format-unsupported');
+  });
+
+  test('a garbage init is an unsupported format, not a crash', () async {
+    serve(init: List.filled(64, 0xAB));
+    expect(failureCode(await open()), 'format-unsupported');
+  });
+
+  test('an init answered 403 is http-403', () async {
+    serve();
+    up.answer('/init.mp4', 403);
+    expect(failureCode(await open()), 'http-403');
+  });
+
+  test('an init over the cap is an unsupported format', () async {
+    serve();
+    const small = ProxyLimits(maxInitBytes: 100);
+    expect(failureCode(await open(limits: small)), 'format-unsupported');
+  });
+
+  test('a key refuses the stream before any init request', () async {
+    up.text(
+      '/media.m3u8',
+      mediaText(extra: '#EXT-X-KEY:METHOD=AES-128,URI="key"\n'),
+    );
+    expect(failureCode(await open()), 'format-unsupported');
+    expect(up.hits('/init.mp4'), 0);
+  });
+
+  test('a deadline spent between steps is a timeout', () async {
+    serve();
+    var calls = 0;
+    final r = await open(
+      left: () => calls++ < 1 ? const Duration(seconds: 5) : Duration.zero,
+    );
+    expect(failureCode(r), 'timeout');
+    expect(up.hits('/init.mp4'), 0);
+  });
+
+  test(
+    'a cancel mid-chain gives a null failure and no more requests',
+    () async {
+      up.text('/media.m3u8', masterText());
+      up.text('/audio.m3u8', mediaText());
+      up.put('/init.mp4', buildInit());
+      up.holds['/audio.m3u8'] = Completer<void>();
+      final cancel = CancelToken();
+      Future<void>.delayed(const Duration(milliseconds: 150), cancel.cancel);
+      final r = await open(cancel: cancel);
+      expect(failureCode(r), isNull);
+      up.holds['/audio.m3u8']!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(up.hits('/init.mp4'), 0);
+      expect(await up.settledSockets(), 0);
+    },
+  );
+
+  test('log lines never hold a URL, host or header', () async {
+    serve();
+    up.answer('/init.mp4', 403);
+    await open();
+    up.text('/media.m3u8', mediaText(host: 'evil.example.org'));
+    await open();
+    up.text('/media.m3u8', mediaText(endlist: false));
+    await open();
+    final lines = logs.messages.where((m) => m.startsWith('hls'));
+    expect(lines, contains(startsWith('hls init http-403')));
+    expect(lines, contains(startsWith('hls refused playlist blockedHost')));
+    expect(lines, contains(startsWith('hls refused playlist live')));
+    for (final m in logs.messages) {
+      for (final s in [
+        secret,
+        'sig=',
+        'example',
+        'm3u8',
+        'm4s',
+        'cookie',
+        'https',
+      ]) {
+        expect(m, isNot(contains(s)), reason: 'log line leaks $s');
+      }
+    }
+  });
+}
