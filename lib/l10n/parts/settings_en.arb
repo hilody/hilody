@@ -28,7 +28,6 @@
   "settingsRootAboutDesc": "License, native libraries",
   "settingsAppearanceColorMotionTitle": "Color and motion",
   "settingsAppearancePureBlack": "Pure black",
-  "settingsAppearancePureBlackNeedsDark": "Dark theme only",
   "settingsAppearanceMotion": "Animations",
   "settingsAppearanceTextTitle": "Text",
   "settingsAppearanceFont": "Font",
@@ -153,10 +152,9 @@
   "settingsPlaybackPreviousRestartDesc": "Within the first 3 seconds it goes to the previous track.",
   "settingsPlaybackHistory": "Record listening history",
   "settingsPlaybackHistoryDesc": "Used by History, Most played and Continue listening.",
-  "settingsPlaybackHistoryOff": "Off · what was recorded stays",
+  "settingsPlaybackHistoryOff": "Listening history you already have is kept",
   "settingsPlaybackListenRule": "Count a listen after",
   "settingsPlaybackListenCaption": "A track counts as a listen when it reaches whichever comes first. Default: 4 minutes or 50 %.",
-  "settingsPlaybackListenNeedsHistory": "Turn on Record listening history to use this",
   "settingsPlaybackListenNoTime": "Not used",
   "settingsPlaybackListenEndLabel": "Whole track",
   "settingsPlaybackListenTimeLive": "After {duration} of listening",
@@ -237,7 +235,6 @@
   "settingsAppearanceWindowFrameDesc": "Use the system title bar and window border instead of the Kanaru bar.",
   "settingsAppearanceWindowFrameApply": "Applies after Kanaru is reopened",
   "settingsAppearanceTextSizeDefault": "Default",
-  "settingsPlaybackNeedsReplayGain": "Turn on ReplayGain to use this",
   "settingsSectionHintTooltip": "About {section}",
   "@settingsSectionHintTooltip": {
     "placeholders": {

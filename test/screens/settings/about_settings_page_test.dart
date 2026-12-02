@@ -11,7 +11,7 @@ void main() {
     await pumpSettings(tester, location: SettingsPaths.about);
     expect(find.text('Kanaru'), findsOneWidget);
     expect(find.text('Free edition'), findsOneWidget);
-    expect(find.text('GPL-3.0-or-later'), findsOneWidget);
+    expect(find.text('Kanaru EULA'), findsOneWidget);
     expect(find.text('License'), findsOneWidget);
     expect(find.text('Open source licenses'), findsOneWidget);
     expect(find.text('Native libraries'), findsOneWidget);

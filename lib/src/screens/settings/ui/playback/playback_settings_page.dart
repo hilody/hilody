@@ -133,14 +133,15 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
               onChanged: (v) =>
                   ref.read(historyEnabledProvider.notifier).set(v),
             ),
-            SetupValueRow(
-              anchorKey: _listenKey,
-              icon: KIcons.count,
-              title: Text(l10n.settingsPlaybackListenRule),
-              value: Text(listenRuleValue(l10n, rule)),
-              enabled: history,
-              disabledReason: Text(l10n.settingsPlaybackListenNeedsHistory),
-              onTap: () => _openListenRule(l10n),
+            KDependentRows(
+              visible: history,
+              child: SetupValueRow(
+                anchorKey: _listenKey,
+                icon: KIcons.count,
+                title: Text(l10n.settingsPlaybackListenRule),
+                value: Text(listenRuleValue(l10n, rule)),
+                onTap: () => _openListenRule(l10n),
+              ),
             ),
           ],
         ),

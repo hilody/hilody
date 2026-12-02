@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.kanaru313.kanaru_community</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>GPL-3.0-or-later</project_license>
+  <project_license>LicenseRef-proprietary=https://github.com/kanaru313/kanaru-community/blob/main/LICENSE</project_license>
   <name>Kanaru</name>
   <summary>Music player for your local library</summary>
   <description>
