@@ -94,8 +94,30 @@ class PlayProbe {
       await _untilNear(want, const Duration(seconds: 60));
     }
     final ms = clock.elapsedMilliseconds;
-    await Future<void>.delayed(const Duration(milliseconds: 400));
+    // As the spike measured: wait until mpv is no longer seeking or waiting
+    // for data, then read `time-pos` twice 300 ms apart. Paused and settled,
+    // both reads are equal; a difference means the engine was playing (or
+    // still buffering), and the number is not a landing position.
+    await h.app.pumpUntil(
+      () async =>
+          await h.text('seeking') == 'no' &&
+          await h.text('paused-for-cache') == 'no',
+      what: 'mpv to finish seeking',
+      timeout: const Duration(seconds: 30),
+    );
+    final first = (await h.number('time-pos')) ?? -1;
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     final timePos = (await h.number('time-pos')) ?? -1;
+    if ((timePos - first).abs() > 0.001) {
+      h.note(
+        'seek to $want s: time-pos moved $first -> $timePos while "paused" '
+        '(pause=${await h.text('pause')}): playing, not a landing position',
+      );
+    }
+    h.note(
+      'seek to $want s: landed at $timePos (pause=${await h.text('pause')}, '
+      'hr-seek=${await h.text('hr-seek')})',
+    );
     await controller.play();
     return (timePos: timePos, ms: ms);
   }
