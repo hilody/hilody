@@ -7,8 +7,8 @@ import '../../icons/k_icons.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_motion.dart';
-import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
+import '../k_anchored_panel.dart';
 import '../selection_row.dart';
 import 'k_sort_pick.dart';
 import '../k_row_edges.dart';
@@ -54,12 +54,9 @@ Future<KSortPick<T>?> showKSortPopover<T>(
       edges: KRowEdges.inset,
       child: CustomSingleChildLayout(
         delegate: _PopoverLayout(rect),
-        child: Material(
-          elevation: 3,
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          shape: KShape.of(KRadius.lg, continuous: true),
-          clipBehavior: Clip.antiAlias,
-          child: IntrinsicWidth(
+        child: kAnchoredPanelMaterial(
+          context,
+          IntrinsicWidth(
             child: _PopoverBody<T>(
               criteria: criteria,
               selected: selected,

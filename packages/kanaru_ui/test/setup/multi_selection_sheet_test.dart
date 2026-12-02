@@ -20,6 +20,39 @@ const _options = [
   SelectionOption(value: 'c', title: Text('Recordings')),
 ];
 
+/// Opens [MultiSelectionSheet] the way a caller does: through [showKSheet].
+Future<Set<T>?> _openSheet<T>(
+  BuildContext context, {
+  required List<SelectionOption<T>> options,
+  required Widget title,
+  String Function(int n)? confirmLabel,
+  String? cancelLabel,
+  Set<T> initial = const {},
+  Widget? subtitle,
+  Widget? emptyNote,
+  String? selectAllLabel,
+  String Function(int n, int total)? selectedCountLabel,
+  int minSelected = 0,
+  String? minSelectedNote,
+  ValueChanged<Set<T>>? onChanged,
+}) => showKSheet<Set<T>>(
+  context,
+  builder: (_) => MultiSelectionSheet<T>(
+    options: options,
+    title: title,
+    subtitle: subtitle,
+    emptyNote: emptyNote,
+    selectAllLabel: selectAllLabel,
+    selectedCountLabel: selectedCountLabel,
+    minSelected: minSelected,
+    minSelectedNote: minSelectedNote,
+    onChanged: onChanged,
+    confirmLabel: confirmLabel,
+    cancelLabel: cancelLabel,
+    initial: initial,
+  ),
+);
+
 Widget _opener(
   void Function(Set<String>?) onResult, {
   List<SelectionOption<String>> options = _options,
@@ -28,7 +61,7 @@ Widget _opener(
 }) => Builder(
   builder: (context) => TextButton(
     onPressed: () async => onResult(
-      await showMultiSelectionSheet<String>(
+      await _openSheet<String>(
         context,
         options: options,
         initial: initial,
@@ -499,7 +532,7 @@ void main() {
           Builder(
             builder: (context) => TextButton(
               onPressed: () async => (onResult ?? (_) {})(
-                await showMultiSelectionSheet<String>(
+                await _openSheet<String>(
                   context,
                   options: const [
                     SelectionOption(value: 'a', title: Text('A')),
@@ -605,7 +638,7 @@ void main() {
         host(
           Builder(
             builder: (context) => TextButton(
-              onPressed: () => showMultiSelectionSheet<String>(
+              onPressed: () => _openSheet<String>(
                 context,
                 options: const [
                   SelectionOption(value: 'a', title: Text('A')),

@@ -161,6 +161,33 @@ void main() {
     );
   });
 
+  testWidgets('mobile sheet fills 85 % and rests on the window bottom', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(host(_opener(_page(filler: 40))));
+    await _open(tester);
+    final rect = tester.getRect(find.byType(BottomSheet));
+    expect(rect.height, 680);
+    expect(rect.bottom, 800);
+  });
+
+  testWidgets('mobile sheet ignores the keyboard inset', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(host(_opener(_page(filler: 40))));
+    await _open(tester);
+    final listBefore = tester.getSize(find.byType(Scrollable).last).height;
+    await tester.tap(find.text('Play'));
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await _open(tester);
+    final rect = tester.getRect(find.byType(BottomSheet));
+    expect(rect.height, 680);
+    expect(rect.bottom, 800);
+    expect(tester.getSize(find.byType(Scrollable).last).height, listBefore);
+  });
+
   testWidgets('desktop is a 400 wide dialog of at most 640 on a 45 % barrier', (
     tester,
   ) async {

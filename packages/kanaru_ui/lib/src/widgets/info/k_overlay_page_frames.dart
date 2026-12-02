@@ -4,6 +4,7 @@ import '../../icons/k_icons.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_icon_button.dart';
+import '../k_modal_surface.dart';
 
 /// The header row: focus-transparent, so `viaKeyboard` can find its first
 /// button through [node].
@@ -136,7 +137,7 @@ class KOverlayBoxFrame extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onClose,
-              child: const ColoredBox(color: Color(0x73000000)),
+              child: const ColoredBox(color: kScrim45),
             ),
           ),
         ),

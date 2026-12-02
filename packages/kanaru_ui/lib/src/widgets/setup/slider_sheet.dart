@@ -3,13 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
 import '../../tokens/k_layout.dart';
-import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../anchored_panel_layout.dart';
 import '../k_anchored_panel.dart';
 import '../k_focus_ring.dart';
 import '../k_gap.dart';
+import '../k_modal_surface.dart';
 import '../k_sheet.dart';
 
 /// One slider of [showSliderSheet], over a fixed list of [stops].
@@ -73,17 +73,10 @@ Future<void> showSliderSheet(
   }
   final rect = AnchoredPanelLayout.rectOf(anchor);
   if (rect == null) {
-    return showDialog<void>(
-      context: context,
-      animationStyle: KMotion.routeAnimationStyle(context),
-      builder: (context) => Dialog(
-        shape: KShape.of(KRadius.xl, continuous: true),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: KLayout.dialog),
-          child: body(context),
-        ),
-      ),
+    return kShowDialogCard<void>(
+      context,
+      builder: body,
+      maxWidth: KLayout.dialog,
     );
   }
   return showKAnchoredPanel<void>(
