@@ -2,14 +2,18 @@ import 'dart:typed_data';
 
 import '../../../domain/hls/hls_lines.dart';
 import '../../../domain/hls/hls_models.dart' show HlsMediaPlaylist;
-import 'hls_timing.dart' show hlsRawEqual, logHlsRawEqual;
+import '../../../domain/hls/hls_values.dart' show resolveHlsUri;
+import 'hls_timing.dart' show logHlsRawEqual;
 
 final _uriAttr = RegExp(r'URI="([^"]*)"');
 
-/// Whether the playlist text that names [target] (a URI line or a `URI="..."`
-/// attribute that resolves against [base] to it) equals the URL string the
-/// app requests. Null when the playlist is not lexable or no line names it.
-/// Never logs or returns the text.
+/// Whether the request for [target] sends the text the playlist wrote: the
+/// path and query of [target] (what `HttpClient` puts in the request line)
+/// against the path and query of the playlist line or `URI="..."` attribute
+/// that resolves against [base] to [target]. True: sent as written. False:
+/// the request line differs (the URL was re-encoded on the way). Null: the
+/// playlist is not lexable or no line names [target]. Never logs or returns
+/// the text.
 bool? rawEqualOf(Uint8List playlist, Uri base, Uri target) {
   try {
     for (final line in lexHlsPlaylist(playlist)) {
@@ -21,16 +25,43 @@ bool? rawEqualOf(Uint8List playlist, Uri base, Uri target) {
         HlsTag() => const <String>[],
       };
       for (final raw in candidates) {
-        final resolved = Uri.tryParse(raw);
-        if (resolved != null && base.resolveUri(resolved) == target) {
-          return hlsRawEqual(raw, target);
+        // Same location, compared normalised: a request that was
+        // re-encoded must still be recognised, to be reported as false.
+        if (raw.isEmpty ||
+            _normalised(resolveHlsUri(base, raw)) != _normalised(target)) {
+          continue;
         }
+        return _sentAsWritten(raw, target);
       }
     }
   } on Object {
     return null;
   }
   return null;
+}
+
+String _normalised(Uri uri) => Uri.parse(uri.toString()).toString();
+
+// scheme and authority, path, query of a reference (RFC 3986 appendix B).
+final _parts = RegExp(
+  r'^(?:[A-Za-z][A-Za-z0-9+.\-]*:)?(//[^/?#]*)?([^?#]*)(?:\?([^#]*))?',
+);
+
+bool _sentAsWritten(String raw, Uri target) {
+  final m = _parts.firstMatch(raw)!;
+  final query = m.group(3);
+  if (target.hasQuery != (query != null) || target.query != (query ?? '')) {
+    return false;
+  }
+  var path = m.group(2)!;
+  if (m.group(1) == null && !path.startsWith('/')) {
+    // A relative path is merged with the base: its text ends the sent path.
+    while (path.startsWith('./') || path.startsWith('../')) {
+      path = path.substring(path.indexOf('/') + 1);
+    }
+    return path.isEmpty || target.path.endsWith(path);
+  }
+  return target.path == path;
 }
 
 /// Logs whether the playlist text of the first segment and of the init equals

@@ -36,17 +36,6 @@ void logHlsRawEqual({bool? media, bool? init, bool? segment}) {
   );
 }
 
-/// Whether the playlist [raw] text equals the string of the [built] request
-/// URL. A relative [raw] cannot equal an absolute URL, so it counts as equal
-/// when Dart's `Uri` leaves it unchanged (no re-encoding of characters or
-/// escapes). Dot segments (`./`, `../`) are not checked: resolving them
-/// against the base is not compared here.
-bool hlsRawEqual(String raw, Uri built) {
-  final parsed = Uri.tryParse(raw);
-  if (parsed == null) return false;
-  return parsed.hasScheme ? raw == built.toString() : parsed.toString() == raw;
-}
-
 /// The clock of one body: starts when the proxy GET is served, reports when
 /// the first slot's segment is ready and when its first byte went out.
 ///
