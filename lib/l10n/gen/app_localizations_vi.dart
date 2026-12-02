@@ -2756,9 +2756,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsAppearancePureBlack => 'Nền đen tuyền';
 
   @override
-  String get settingsAppearancePureBlackNeedsDark => 'Chỉ dùng với chủ đề Tối';
-
-  @override
   String get settingsAppearanceMotion => 'Hiệu ứng chuyển động';
 
   @override
@@ -3085,7 +3082,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Dùng cho Lịch sử, Phát nhiều nhất, Nghe tiếp.';
 
   @override
-  String get settingsPlaybackHistoryOff => 'Đang tắt · lịch sử đã ghi vẫn giữ';
+  String get settingsPlaybackHistoryOff => 'Lịch sử đã ghi vẫn giữ';
 
   @override
   String get settingsPlaybackListenRule => 'Tính một lượt nghe sau';
@@ -3093,10 +3090,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get settingsPlaybackListenCaption =>
       'Bài được tính một lượt nghe khi tới mốc nào trước. Mặc định 4 phút hoặc 50 %.';
-
-  @override
-  String get settingsPlaybackListenNeedsHistory =>
-      'Bật Ghi lịch sử nghe để dùng';
 
   @override
   String get settingsPlaybackListenNoTime => 'Không dùng';
@@ -3171,9 +3164,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsAppearanceTextSizeDefault => 'Mặc định';
-
-  @override
-  String get settingsPlaybackNeedsReplayGain => 'Bật ReplayGain để dùng';
 
   @override
   String settingsSectionHintTooltip(String section) {

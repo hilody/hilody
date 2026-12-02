@@ -108,32 +108,28 @@ class _PlaybackAudioSectionState extends ConsumerState<PlaybackAudioSection> {
           value: Text(_modeLabel(l10n, mode)),
           onTap: () => _pickMode(l10n, mode),
         ),
-        SetupValueRow(
-          anchorKey: _preampKey,
-          icon: KIcons.preamp,
-          title: Text(l10n.settingsPlaybackPreamp),
-          value: Text(formatDb(preamp)),
-          enabled: active,
-          disabledReason: Text(
-            '${formatDb(preamp)}\n${l10n.settingsPlaybackNeedsReplayGain}',
+        KDependentRows(
+          visible: active,
+          child: Column(
+            children: [
+              SetupValueRow(
+                anchorKey: _preampKey,
+                icon: KIcons.preamp,
+                title: Text(l10n.settingsPlaybackPreamp),
+                value: Text(formatDb(preamp)),
+                onTap: () => _pickPreamp(l10n, preamp),
+              ),
+              KSwitchRow(
+                leading: const Icon(KIcons.clipping),
+                title: Text(l10n.settingsPlaybackClipping),
+                subtitle: Text(l10n.settingsPlaybackClippingDesc),
+                switchLabel: l10n.settingsPlaybackClipping,
+                value: clipping,
+                onChanged: (v) =>
+                    ref.read(replayGainPreventClippingProvider.notifier).set(v),
+              ),
+            ],
           ),
-          onTap: () => _pickPreamp(l10n, preamp),
-        ),
-        KSwitchRow(
-          leading: const Icon(KIcons.clipping),
-          title: Text(l10n.settingsPlaybackClipping),
-          subtitle: Text(
-            active
-                ? l10n.settingsPlaybackClippingDesc
-                : '${l10n.settingsPlaybackClippingDesc}\n'
-                      '${l10n.settingsPlaybackNeedsReplayGain}',
-          ),
-          switchLabel: l10n.settingsPlaybackClipping,
-          value: clipping,
-          onChanged: active
-              ? (v) =>
-                    ref.read(replayGainPreventClippingProvider.notifier).set(v)
-              : null,
         ),
       ],
     );

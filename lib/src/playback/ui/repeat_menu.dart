@@ -26,8 +26,10 @@ String repeatLabel(AppLocalizations l10n, RepeatMode mode, int times) {
 
 /// The rows of the repeat menu, in this order: stop at the end, repeat this
 /// song, repeat it N more times (with a minus and a plus), repeat the queue,
-/// repeat it reshuffled every pass. Rows are [SelectionRow]s: value left,
-/// primary check right, tonal fill when selected.
+/// repeat it reshuffled every pass. Same size as the sort dropdown: dense
+/// icon [SelectionRow]s (40 dp, 36 dp tint, no gap between rows), width
+/// following the content. The chosen row is tinted and bold, with no check
+/// mark; the counted row carries the minus and plus at its end.
 ///
 /// [mode] and [times] are the player's; [draft] is the number the counted row
 /// arms with while no count runs. [stopped] dims the counted row and its
@@ -43,10 +45,6 @@ class RepeatMenuRows extends StatelessWidget {
     required this.onCount,
     required this.onStep,
   });
-
-  /// Space between two rows, so the tonal fills of neighbours do not touch.
-  static const _gap = 2.0;
-  static const _maxWidth = 340.0;
 
   final RepeatMode mode;
   final int times;
@@ -70,25 +68,27 @@ class RepeatMenuRows extends StatelessWidget {
     final shown = counting ? times : draft;
 
     Widget modeRow(RepeatMode m) => SelectionRow(
+      dense: true,
       leading: KRepeatIcon(
         glyph: repeatGlyph(m),
-        size: KIconSize.md,
+        size: KIconSize.sm,
         menu: true,
       ),
-      title: Text(repeatLabel(l10n, m, 0)),
+      title: _RowText(repeatLabel(l10n, m, 0)),
       selected: !counting && mode == m,
       onTap: () => onMode(m),
     );
 
     final countedRow = SelectionRow(
+      dense: true,
       leading: KRepeatIcon(
         glyph: KRepeatGlyph.counted,
         count: shown,
-        size: KIconSize.md,
+        size: KIconSize.sm,
       ),
       title: Row(
         children: [
-          Expanded(child: Text(repeatLabel(l10n, mode, shown))),
+          Expanded(child: _RowText(repeatLabel(l10n, mode, shown))),
           KCountStepper(
             value: shown,
             max: maxRepeatTimes,
@@ -106,24 +106,30 @@ class RepeatMenuRows extends StatelessWidget {
     );
 
     return KMenuWidth(
-      maxWidth: _maxWidth,
       child: Padding(
         padding: const EdgeInsets.all(KSpace.x2),
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             modeRow(RepeatMode.off),
-            const SizedBox(height: _gap),
             modeRow(RepeatMode.one),
-            const SizedBox(height: _gap),
             countedRow,
-            const SizedBox(height: _gap),
             modeRow(RepeatMode.all),
-            const SizedBox(height: _gap),
             modeRow(RepeatMode.allShuffled),
           ],
         ),
       ),
     );
   }
+}
+
+class _RowText extends StatelessWidget {
+  const _RowText(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(text, maxLines: 1, overflow: TextOverflow.ellipsis);
 }

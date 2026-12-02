@@ -64,8 +64,8 @@ class _AppearanceSettingsPageState
     final seekStyle = ref.watch(seekBarStyleProvider);
     final font = ref.watch(activeFontProvider);
     final desktop = FormFactor.of(context) == FormFactor.desktop;
-    // Pure black only changes the dark theme.
-    final pureBlackLocked = theme == ThemeChoice.light;
+    // Pure black only changes the dark theme: hidden with the Light theme.
+    final pureBlackHidden = theme == ThemeChoice.light;
     return SettingsScaffold(
       title: l10n.settingsRootAppearance,
       parentPath: SettingsPaths.root,
@@ -77,21 +77,16 @@ class _AppearanceSettingsPageState
         SetupSection(
           title: Text(l10n.settingsAppearanceColorMotionTitle),
           children: [
-            KSwitchRow(
-              leading: const Icon(KIcons.pureBlack),
-              title: Text(l10n.settingsAppearancePureBlack),
-              // Locked: the reason replaces the desc.
-              subtitle: Text(
-                pureBlackLocked
-                    ? l10n.settingsAppearancePureBlackNeedsDark
-                    : l10n.settingsAppearancePureBlackDesc,
+            KDependentRows(
+              visible: !pureBlackHidden,
+              child: KSwitchRow(
+                leading: const Icon(KIcons.pureBlack),
+                title: Text(l10n.settingsAppearancePureBlack),
+                subtitle: Text(l10n.settingsAppearancePureBlackDesc),
+                switchLabel: l10n.settingsAppearancePureBlack,
+                value: pureBlack,
+                onChanged: (v) => ref.read(pureBlackProvider.notifier).set(v),
               ),
-              lockedLabel: l10n.settingsAppearancePureBlackNeedsDark,
-              switchLabel: l10n.settingsAppearancePureBlack,
-              value: pureBlack,
-              onChanged: pureBlackLocked
-                  ? null
-                  : (v) => ref.read(pureBlackProvider.notifier).set(v),
             ),
             KSwitchRow(
               leading: const Icon(KIcons.motion),

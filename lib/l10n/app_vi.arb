@@ -2163,7 +2163,6 @@
   "settingsRootAboutDesc": "Giấy phép, thư viện native",
   "settingsAppearanceColorMotionTitle": "Màu và chuyển động",
   "settingsAppearancePureBlack": "Nền đen tuyền",
-  "settingsAppearancePureBlackNeedsDark": "Chỉ dùng với chủ đề Tối",
   "settingsAppearanceMotion": "Hiệu ứng chuyển động",
   "settingsAppearanceTextTitle": "Chữ",
   "settingsAppearanceFont": "Phông chữ",
@@ -2288,10 +2287,9 @@
   "settingsPlaybackPreviousRestartDesc": "Bấm trong 3 giây đầu bài thì về bài trước",
   "settingsPlaybackHistory": "Ghi lịch sử nghe",
   "settingsPlaybackHistoryDesc": "Dùng cho Lịch sử, Phát nhiều nhất, Nghe tiếp.",
-  "settingsPlaybackHistoryOff": "Đang tắt · lịch sử đã ghi vẫn giữ",
+  "settingsPlaybackHistoryOff": "Lịch sử đã ghi vẫn giữ",
   "settingsPlaybackListenRule": "Tính một lượt nghe sau",
   "settingsPlaybackListenCaption": "Bài được tính một lượt nghe khi tới mốc nào trước. Mặc định 4 phút hoặc 50 %.",
-  "settingsPlaybackListenNeedsHistory": "Bật Ghi lịch sử nghe để dùng",
   "settingsPlaybackListenNoTime": "Không dùng",
   "settingsPlaybackListenEndLabel": "Hết bài",
   "settingsPlaybackListenTimeLive": "Sau {duration} nghe",
@@ -2372,7 +2370,6 @@
   "settingsAppearanceWindowFrameDesc": "Dùng thanh tiêu đề và viền cửa sổ của hệ thống thay cho thanh của Kanaru.",
   "settingsAppearanceWindowFrameApply": "Áp dụng sau khi mở lại Kanaru",
   "settingsAppearanceTextSizeDefault": "Mặc định",
-  "settingsPlaybackNeedsReplayGain": "Bật ReplayGain để dùng",
   "settingsSectionHintTooltip": "Giải thích {section}",
   "@settingsSectionHintTooltip": {
     "placeholders": {

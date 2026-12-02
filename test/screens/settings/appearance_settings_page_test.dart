@@ -96,7 +96,9 @@ void main() {
   });
 
   group('Pure black', () {
-    testWidgets('locked with a reason on the light theme', (tester) async {
+    testWidgets('hidden on the light theme, back on dark and system', (
+      tester,
+    ) async {
       final h = await pumpSettings(
         tester,
         location: SettingsPaths.appearance,
@@ -104,17 +106,17 @@ void main() {
       );
       await h.store.write('app.theme', 'light');
       await tester.pumpAndSettle();
-      expect(find.text('Dark theme only'), findsOneWidget);
-      // The reason replaces the desc.
-      expect(
-        find.text(
-          'A fully black background in the Dark theme, good for OLED screens.',
-        ),
-        findsNothing,
-      );
-      await tester.tap(find.text('Pure black'));
+      expect(find.text('Pure black'), findsNothing);
+      expect(find.text('Dark theme only'), findsNothing);
+      await h.store.write('app.theme', 'dark');
       await tester.pumpAndSettle();
-      expect(h.store.read('app.pure_black'), isNull);
+      expect(find.text('Pure black'), findsOneWidget);
+      await h.store.write('app.theme', 'light');
+      await tester.pumpAndSettle();
+      expect(find.text('Pure black'), findsNothing);
+      await h.store.write('app.theme', 'system');
+      await tester.pumpAndSettle();
+      expect(find.text('Pure black'), findsOneWidget);
     });
 
     testWidgets('writes app.pure_black on the dark theme', (tester) async {
