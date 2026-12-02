@@ -58,11 +58,11 @@ class PlayProbe {
 
   /// Measures the hand-over from the current entry A to the next one, after
   /// the caller seeked A near its end: A's last observed `time-pos` and its
-  /// `duration` (the tail A did not play), then the wall time from that last
+  /// [duration] (read by the caller before the seek: after it the property may
+  /// already be B's or unset) (the tail A did not play), then the wall time from that last
   /// observation to B's first moving `time-pos`. Polls every 20 ms.
-  Future<HandOver> measureHandOver() async {
+  Future<HandOver> measureHandOver({required double duration}) async {
     final a = entry();
-    final duration = (await h.number('duration')) ?? 0;
     final clock = Stopwatch()..start();
     var aLast = 0.0;
     var aLastAt = 0;

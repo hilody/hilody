@@ -149,7 +149,9 @@ Future<void> _session(WidgetTester tester, HlsHarness h, String install) async {
   } else {
     const tail = Duration(seconds: 3);
     await probe.controller.seek(span - tail);
-    h.note('hand-over: ${await probe.measureHandOver()}');
+    h.note(
+      'hand-over: ${await probe.measureHandOver(duration: span.inMilliseconds / 1000)}',
+    );
   }
 
   // The long mix: far seeks with their latency.

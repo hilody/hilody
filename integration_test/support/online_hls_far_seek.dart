@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter_test/flutter_test.dart';
 
 import 'online_hls_fixture.dart';
@@ -53,21 +51,13 @@ Future<void> farSeek(
     isTrue,
     reason: 'slot $k was served from memory after a far seek: $ready',
   );
-  // The old body keeps reading ahead for a moment after the new GET: its
-  // fetches continue from the frontier it had reached (a few slots on).
-  // Anything below k - 1 that is not that continuation would be the new body
-  // reading forward from the wrong place.
-  final before = origin
-      .segmentsAfter(locator, 0)
-      .where((f) => f.atUs < get!.atUs)
-      .map((f) => f.k);
-  final frontier = before.isEmpty ? 0 : before.reduce(math.max);
-  final stray = origin
-      .segmentsAfter(locator, get!.atUs)
-      .where((f) => f.k < k - 1 && (f.k < frontier - 1 || f.k > frontier + 5));
-  expect(stray, isEmpty, reason: 'fetches not explained by the old body');
+  // Which fetches belong to which body cannot be told from the origin log
+  // (the old body reads ahead for a while), so they are only counted. The
+  // proof is the proxy line above (a body that started at slot k and waited
+  // for it; a body reading from 0 would log `segment`/`next slot`) and the
+  // landing check.
   h.note(
-    'step 3: slot $k: old body frontier $frontier, '
-    '${origin.segmentsAfter(locator, get.atUs).length} fetches after the GET',
+    'step 3: slot $k: ${origin.segmentsAfter(locator, get!.atUs).length} '
+    'upstream fetches after the GET (information only)',
   );
 }

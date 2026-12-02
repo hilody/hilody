@@ -119,8 +119,12 @@ Future<void> hlsHermetic(WidgetTester tester) async {
   // ---- 4. gapless between two HLS tracks ----
   await play(['t20', 't2']);
   await playsFor('t20', const Duration(seconds: 2));
+  await probe.waitLoaded();
+  final lengthA = (await h.number('duration')) ?? 0;
   await probe.controller.seek(_short - const Duration(seconds: 3));
-  h.note('step 4: hand-over: ${await probe.measureHandOver()}');
+  h.note(
+    'step 4: hand-over: ${await probe.measureHandOver(duration: lengthA)}',
+  );
   expect(probe.track(), ids['t2'], reason: 'the second track did not follow');
 
   // ---- 5. crafted segments refuse the track ----
