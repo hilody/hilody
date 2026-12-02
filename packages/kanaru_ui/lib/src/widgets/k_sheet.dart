@@ -28,8 +28,9 @@ enum KSheetDialog {
 /// [maxHeightFraction] of the screen instead of fitting its content.
 /// Rows inside follow the surface: [KRowEdges.fullBleed] in the sheet,
 /// [KRowEdges.inset] in the dialog (see [KRowEdgesScope]).
-/// [useRootNavigator] shows it above every nested navigator (for example over
-/// the shell's bottom bar and mini player).
+/// [useRootNavigator] (default true) shows it above every nested navigator, so
+/// a sheet covers the whole window (bottom bar, mini player, sidebar, player
+/// bar). Pass false only to keep a modal on a tab, with a written reason.
 ///
 /// [dialog] picks the look ([KSheetDialog.modal]: content scrolls, so it must
 /// not hold an `Expanded`; [fixedHeight] then only applies to the sheet, and
@@ -45,7 +46,7 @@ Future<T?> showKSheet<T>(
   bool draggable = true,
   double maxHeightFraction = 0.85,
   bool fixedHeight = false,
-  bool useRootNavigator = false,
+  bool useRootNavigator = true,
   KSheetDialog dialog = KSheetDialog.standard,
   bool alwaysBottom = false,
   FocusNode? returnFocus,
@@ -69,7 +70,7 @@ Future<T?> showKSheetScrimmed<T>(
   bool draggable = true,
   double maxHeightFraction = 0.85,
   bool fixedHeight = false,
-  bool useRootNavigator = false,
+  bool useRootNavigator = true,
   KSheetDialog dialog = KSheetDialog.standard,
   bool alwaysBottom = false,
   double? scrimAlpha,

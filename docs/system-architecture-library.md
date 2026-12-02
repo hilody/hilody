@@ -1816,8 +1816,8 @@ height, grip, sticky footer); on desktop a centred dialog 400 wide and at most
 640 tall on a 45 % barrier, arrow keys move (first row focused when opened
 from the keyboard). Both open on
 the root navigator, so the shortcut guard and the selection Back handling see
-a modal route. It builds its own sheet instead of `showKSheet` (which can target the
-root navigator since `useRootNavigator`): `showKSheet` turns into a 640 wide
+a modal route. It builds its own sheet instead of `showKSheet` (which is on the
+root navigator by default, `useRootNavigator: true`): `showKSheet` turns into a 640 wide
 dialog from 600 px, but this menu stays a sheet up to the desktop form factor
 (1200 px) and is a 400 wide dialog above it.
 
