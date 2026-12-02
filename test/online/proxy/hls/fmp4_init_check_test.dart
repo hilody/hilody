@@ -93,8 +93,11 @@ void main() {
     for (final oti in [0x40, 0x66, 0x67, 0x68]) {
       expect(checkInit(buildInit(oti: oti)).sampleRate, 44100, reason: '$oti');
     }
-    // SSR (AOT 3) under its MPEG-2 OTI; the slot bound is the same.
-    expect(checkInit(buildInit(oti: 0x68, aot: 3)).channels, 2);
+    // The SSR OTI is accepted; an SSR AudioSpecificConfig is not.
+    expect(checkInit(buildInit(oti: 0x68, aot: 2)).channels, 2);
+    for (final oti in [0x40, 0x68]) {
+      expect(() => checkInit(buildInit(oti: oti, aot: 3)), unsupported);
+    }
     // The AudioSpecificConfig rules still apply under an MPEG-2 OTI.
     expect(() => checkInit(buildInit(oti: 0x67, aot: 23)), unsupported);
   });
@@ -158,7 +161,7 @@ void main() {
   });
 
   test('every allowed object type passes', () {
-    for (final aot in [1, 2, 3, 4, 5, 29]) {
+    for (final aot in [1, 2, 4, 5, 29]) {
       expect(checkInit(buildInit(aot: aot)).sampleRate, 44100, reason: '$aot');
     }
   });

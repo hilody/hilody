@@ -11,14 +11,13 @@ const _rates = [
   16000, 12000, 11025, 8000, 7350,
 ];
 const _channelsOf = [0, 1, 2, 3, 4, 5, 6, 8];
-const _allowedAot = {1, 2, 3, 4, 5, 29};
+const _allowedAot = {1, 2, 4, 5, 29};
 
 /// `objectTypeIndication` values that carry AAC: 0x40 (MPEG-4 audio) and
 /// 0x66 / 0x67 / 0x68 (MPEG-2 AAC Main / LC / SSR). The AudioSpecificConfig
-/// still has to pass [_allowedAot]. SSR (AOT 3) stays allowed: its frames are
-/// 1 024 samples and its raw data block is bounded like LC's, so the slot size
-/// of `FlatLayout.slotSize` still holds. 0x69 / 0x6b (MPEG-1/2 audio, MP3)
-/// and everything else are refused.
+/// still has to pass [_allowedAot], which leaves out SSR (AOT 3): decoders
+/// do not play it. 0x69 / 0x6b (MPEG-1/2 audio, MP3) and everything else are
+/// refused.
 const _aacOti = {0x40, 0x66, 0x67, 0x68};
 
 /// What the `esds` of an `mp4a` entry says about the stream.
