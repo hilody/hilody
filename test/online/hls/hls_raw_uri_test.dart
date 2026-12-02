@@ -69,6 +69,40 @@ void main() {
       }
     });
 
+    test('== and hashCode follow Dart Uri for scheme and host case', () {
+      final raw = resolveHlsUri(base, 'HTTPS://H.Example.com/x.ts?a=1');
+      final plain = Uri(
+        scheme: 'https',
+        host: 'h.example.com',
+        path: '/x.ts',
+        query: 'a=1',
+      );
+      expect(raw.toString(), 'https://h.example.com/x.ts?a=1');
+      expect(raw == plain, isTrue);
+      expect(plain == raw, isTrue);
+      expect(raw.hashCode, plain.hashCode);
+      expect({plain}.contains(raw), isTrue);
+    });
+
+    test('a different raw path or query is not equal, both ways', () {
+      final raw = resolveHlsUri(base, 'https://h/a%7e.ts');
+      final plain = Uri.parse('https://h/a%7e.ts'); // normalised: /a~.ts
+      expect(raw == plain, isFalse);
+      expect(plain == raw, isFalse);
+      final other = resolveHlsUri(base, 'https://h/a%7e.ts?x');
+      expect(raw == other, isFalse);
+    });
+
+    test('removeFragment keeps the raw path and query', () {
+      final raw = resolveHlsUri(base, 'https://h/a%7e.ts?s=%7e|#frag');
+      final stripped = raw.removeFragment();
+      expect(stripped.path, '/a%7e.ts');
+      expect(stripped.query, 's=%7e|');
+      expect(stripped.hasFragment, isFalse);
+      expect(stripped.toString(), 'https://h/a%7e.ts?s=%7e|');
+      expect(stripped.removeFragment(), same(stripped));
+    });
+
     test('equals a Uri of the same text', () {
       final uri = resolveHlsUri(base, 'https://h/a.ts');
       expect(uri, Uri.parse('https://h/a.ts'));

@@ -51,7 +51,7 @@ Uri resolveRawHlsUri(Uri base, String text) {
   if (match == null || !_safe.hasMatch(raw) || !normalised.hasAuthority) {
     return normalised;
   }
-  return RawHlsUri._(raw, normalised, match.group(3)!, match.group(4));
+  return RawHlsUri._(normalised, match.group(3)!, match.group(4));
 }
 
 /// RFC 3986 §5.2.2 on the raw strings; null when [base] has no authority.
@@ -113,11 +113,12 @@ String _removeDots(String path) {
   return out.join('/');
 }
 
-/// A [Uri] whose `path`, `query` and `toString` are the playlist's text.
+/// A [Uri] whose `path` and `query` are the playlist's text. Scheme, host,
+/// port, user info and fragment are the parsed (normalised) ones, so `==` and
+/// `hashCode` agree with Dart's own `Uri` for the same location.
 final class RawHlsUri implements Uri {
-  RawHlsUri._(this._raw, this._parsed, this.path, this._query);
+  RawHlsUri._(this._parsed, this.path, this._query);
 
-  final String _raw;
   final Uri _parsed;
   final String? _query;
 
@@ -131,12 +132,29 @@ final class RawHlsUri implements Uri {
   bool get hasEmptyPath => path.isEmpty;
   @override
   bool get hasAbsolutePath => path.startsWith('/');
+
   @override
-  String toString() => _raw;
+  String toString() =>
+      '${_parsed.scheme}://${_parsed.authority}$path'
+      '${hasQuery ? '?$query' : ''}'
+      '${_parsed.hasFragment ? '#${_parsed.fragment}' : ''}';
+
+  /// Component-wise like Dart's `Uri`: equal to another [Uri] only when path
+  /// and query (raw here) match too.
   @override
-  bool operator ==(Object other) => other is Uri && other.toString() == _raw;
+  bool operator ==(Object other) =>
+      other is Uri &&
+      scheme == other.scheme &&
+      userInfo == other.userInfo &&
+      host == other.host &&
+      port == other.port &&
+      path == other.path &&
+      hasQuery == other.hasQuery &&
+      query == other.query &&
+      hasFragment == other.hasFragment &&
+      fragment == other.fragment;
   @override
-  int get hashCode => _raw.hashCode;
+  int get hashCode => toString().hashCode;
 
   @override
   String get scheme => _parsed.scheme;
@@ -176,7 +194,9 @@ final class RawHlsUri implements Uri {
   @override
   UriData? get data => _parsed.data;
   @override
-  Uri removeFragment() => _parsed.hasFragment ? _parsed.removeFragment() : this;
+  Uri removeFragment() => _parsed.hasFragment
+      ? RawHlsUri._(_parsed.removeFragment(), path, _query)
+      : this;
   @override
   Uri resolve(String reference) => _parsed.resolve(reference);
   @override
