@@ -29,7 +29,7 @@ class _KDependentRowsState extends State<KDependentRows>
     value: widget.visible ? 1 : 0,
   )..addStatusListener((_) => setState(() {}));
 
-  late final Animation<double> _curved = CurvedAnimation(
+  late final CurvedAnimation _curved = CurvedAnimation(
     parent: _controller,
     curve: KMotion.dialogCurve,
   );
@@ -49,6 +49,7 @@ class _KDependentRowsState extends State<KDependentRows>
 
   @override
   void dispose() {
+    _curved.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -67,6 +68,8 @@ class _KDependentRowsState extends State<KDependentRows>
           ignoring: !widget.visible,
           child: SizeTransition(
             sizeFactor: _curved,
+            // Anchored to the top: rows grow downward from the parent row.
+            alignment: AlignmentDirectional.topStart,
             child: FadeTransition(opacity: _curved, child: widget.child),
           ),
         ),

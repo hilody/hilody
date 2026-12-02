@@ -113,10 +113,15 @@ void main() {
       expect(clippingRow(tester).onChanged, isNotNull);
 
       // Off again: the rows leave, the chosen preamp is kept.
+      await h.store.write('playback.replay_gain_preamp_db', -6);
       await h.store.write('playback.replay_gain_mode', 'off');
       await tester.pumpAndSettle();
       expect(find.text('Preamp'), findsNothing);
       expect(find.text('Prevent clipping'), findsNothing);
+      await h.store.write('playback.replay_gain_mode', 'track');
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.replay_gain_preamp_db'), -6);
+      expect(find.text('−6 dB'), findsOneWidget);
     });
 
     testWidgets('the preamp picker writes the number', (tester) async {
