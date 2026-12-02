@@ -1,5 +1,3 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/ui/browse/play_actions.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_paths.dart';
@@ -127,10 +125,10 @@ Future<void> playCard(
   await probe.waitLoaded(changedFrom: before);
 }
 
-/// Gapless between two HLS tracks: replays card 0, seeks near its end and
-/// measures the hand-over. The real gap (`HandOver.residualMs`) is checked
-/// against the phase's 50 ms on Linux; on the phone it is printed for the
-/// report (real network and real audio output).
+/// Gapless between two HLS tracks: replays card 0, waits until the next entry
+/// is open and a listener's margin has passed, seeks near the end of card 0 and measures the hand-over. The
+/// real gap (`HandOver.residualMs`) must be at most the phase's 50 ms on
+/// both shells (the spike measured 3-17 ms on the phone).
 Future<void> liveHandOver(
   HlsHarness h,
   PlayProbe probe,
@@ -139,6 +137,14 @@ Future<void> liveHandOver(
 ) async {
   await playCard(h, probe, install, cards, 0);
   await probe.waitLoaded();
+  // The next entry is opened as soon as this one plays; a listener reaches
+  // the end minutes later. Wait for that open to settle, then a fixed margin
+  // (the time a listener gives it), not for any line the app logs.
+  if (!await hlsOpenFor(h, cards[1].id)) {
+    h.skip('hand-over', 'the next entry did not open as HLS');
+    return;
+  }
+  await Future<void>.delayed(const Duration(seconds: 5));
   final span = Duration(
     milliseconds: (((await h.number('duration')) ?? 0) * 1000).round(),
   );
@@ -151,5 +157,5 @@ Future<void> liveHandOver(
     duration: span.inMilliseconds / 1000,
   );
   h.note('hand-over: $handOver');
-  if (Platform.isLinux) expectGapless(handOver);
+  expectGapless(handOver);
 }

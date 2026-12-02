@@ -111,10 +111,17 @@ class PlayProbe {
     // mpv sets `seeking` a moment after the command: do not read it first.
     await Future<void>.delayed(const Duration(milliseconds: 20));
     var landed = -1.0;
+    var previousPoll = clock.elapsedMilliseconds;
+    var sincePrevious = 0;
+    var readMs = 0;
     await h.app.pumpUntil(
       () async {
+        final started = clock.elapsedMilliseconds;
+        sincePrevious = started - previousPoll;
+        previousPoll = started;
         if (await h.text('seeking') != 'no') return false;
         final t = await h.number('time-pos');
+        readMs = clock.elapsedMilliseconds - started;
         if (t == null || (t - want).abs() > 2) return false;
         landed = t;
         return true;
@@ -127,6 +134,7 @@ class PlayProbe {
     h.note(
       'seek to $want s: first position after seeking=no $landed '
       '(error ${(landed - want).toStringAsFixed(3)} s; '
+      'ms since the previous poll $sincePrevious, the read itself $readMs; '
       'current-ao=${await h.text('current-ao')}, '
       'ao-null-buffer=${await h.text('options/ao-null-buffer')}, '
       'audio-pts=${await h.text('audio-pts')})',

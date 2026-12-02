@@ -29,13 +29,39 @@ Duration hlsLength(int segments) => Duration(
 /// One upstream request: the path and when it arrived on [hlsClock].
 typedef OriginHit = ({String path, int atUs});
 
-/// The segment `k` of a fake track: valid fMP4 (`styp`, `sidx`, `moof`,
-/// `mdat`) of about 645 KB, i.e. 64 KB per second of audio.
-Uint8List hlsSegment(int k) => buildSegment(
-  tfdt: k * hlsSegmentTicks,
+/// Segment 0 built once, and where its `tfdt` value sits. Building a segment
+/// takes 55-80 ms of the one isolate the app, the proxy, the test and this
+/// origin share, so building one per request stalled the event loop for as
+/// long as the old and the new body fetched (12 fetches after a far seek) and
+/// delayed the test's own reads of `time-pos`. The segments of a track differ
+/// only in that value, so a copy is patched instead.
+final _template = buildSegment(
+  tfdt: 0,
   frames: hlsFramesPerSegment,
   frameBytes: 1500,
 );
+final _tfdtAt = _findTfdt(_template);
+
+int _findTfdt(Uint8List bytes) {
+  for (var i = 4; i + 12 <= bytes.length; i++) {
+    if (bytes[i] == 0x74 &&
+        bytes[i + 1] == 0x66 &&
+        bytes[i + 2] == 0x64 &&
+        bytes[i + 3] == 0x74) {
+      return i + 8; // type, then version + flags, then the 32-bit value
+    }
+  }
+  throw StateError('no tfdt in the template segment');
+}
+
+/// The segment `k` of a fake track: valid fMP4 (`styp`, `sidx`, `moof`,
+/// `mdat`) of about 645 KB, i.e. 64 KB per second of audio. Its `tfdt` is
+/// `k` x [hlsSegmentTicks] (version 0, 32 bits: fine up to slot 9000).
+Uint8List hlsSegment(int k) {
+  final bytes = Uint8List.fromList(_template);
+  ByteData.sublistView(bytes).setUint32(_tfdtAt, k * hlsSegmentTicks);
+  return bytes;
+}
 
 /// An https origin on loopback for the HLS tests: paths are built when asked
 /// (a 371-segment mix is 240 MB and is never held), every request is logged,
