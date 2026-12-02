@@ -26,7 +26,8 @@ final class HlsUriLine extends HlsLine {
 }
 
 /// Splits playlist [bytes] into lines (LF or CRLF, optional UTF-8 BOM) and
-/// drops blank lines and `#` comments. The first line must be `#EXTM3U`.
+/// drops blank lines and `#` comments. The first line that is not blank must
+/// be `#EXTM3U`.
 ///
 /// Invalid UTF-8, a missing or late `#EXTM3U` → `invalid`; a line over
 /// [hlsMaxLineBytes] → `tooLarge`. It stops as soon as the playlist has more
@@ -59,12 +60,12 @@ List<HlsLine> lexHlsPlaylist(List<int> bytes) {
       throw const HlsRefusal(HlsRefusalKind.invalid);
     }
     start = next;
+    if (text.isEmpty) continue;
     if (first) {
       if (text != '#EXTM3U') throw const HlsRefusal(HlsRefusalKind.invalid);
       first = false;
       continue;
     }
-    if (text.isEmpty) continue;
     if (!text.startsWith('#')) {
       if (++uriLines > hlsMaxSegments) _tooLarge();
       _add(lines, HlsUriLine(text));

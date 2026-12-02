@@ -10,7 +10,8 @@ import 'hls_values.dart';
 /// An `EXT-X-STREAM-INF` takes the next URI line; a second one before it, or
 /// the end of the playlist, is `invalid`, as is a URI line with no
 /// `EXT-X-STREAM-INF`. An `EXT-X-MEDIA` without `TYPE` or `GROUP-ID` cannot
-/// be chosen and is left out. More variants or renditions than the bounds →
+/// be chosen and is left out, as is a non-audio one (subtitles, video) whose
+/// `URI` is bad; a bad `URI` on an `AUDIO` one is `invalid` / `tooLarge`. More variants or renditions than the bounds →
 /// `tooLarge`.
 HlsMasterPlaylist parseHlsMaster(List<HlsLine> lines, Uri base) {
   final variants = <HlsVariant>[];
@@ -65,11 +66,22 @@ HlsRendition? _rendition(Map<String, String> attributes, Uri base) {
   final type = attributes['TYPE'];
   final group = attributes['GROUP-ID'];
   if (type == null || group == null) return null;
-  final uri = attributes['URI'];
+  final text = attributes['URI'];
+  Uri? uri;
+  if (text != null) {
+    try {
+      uri = resolveHlsUri(base, text);
+    } on HlsRefusal {
+      // An audio rendition may be the one played: a bad URI refuses the
+      // playlist. Any other type is never played: drop it.
+      if (type == 'AUDIO') rethrow;
+      return null;
+    }
+  }
   return HlsRendition(
     type: type,
     groupId: group,
-    uri: uri == null ? null : resolveHlsUri(base, uri),
+    uri: uri,
     isDefault: attributes['DEFAULT'] == 'YES',
     isAutoselect: attributes['AUTOSELECT'] == 'YES',
   );

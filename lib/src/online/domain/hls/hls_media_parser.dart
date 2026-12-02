@@ -59,19 +59,20 @@ HlsMediaPlaylist parseHlsMedia(List<HlsLine> lines, Uri base) {
           case 'EXT-X-VERSION':
             if (parseHlsUnsigned(value) == null) _invalid();
           case 'EXT-X-TARGETDURATION':
+            // Nothing reads it and `EXTINF` is checked on its own, so a
+            // malformed value (`10.0`, `0`) is ignored, not refused.
             final seconds = parseHlsUnsigned(value);
-            if (seconds == null ||
-                seconds < 1 ||
-                seconds > hlsMaxSegmentDuration.inSeconds) {
-              _invalid();
+            if (seconds != null &&
+                seconds >= 1 &&
+                seconds <= hlsMaxSegmentDuration.inSeconds) {
+              targetDuration = Duration(seconds: seconds);
             }
-            targetDuration = Duration(seconds: seconds);
           case 'EXT-X-MEDIA-SEQUENCE':
             mediaSequence = parseHlsUnsigned(value) ?? _invalid();
           case 'EXT-X-DISCONTINUITY-SEQUENCE':
             if (parseHlsUnsigned(value) == null) _invalid();
           case 'EXT-X-PLAYLIST-TYPE':
-            if (value != 'VOD' && value != 'EVENT') _invalid();
+            break; // unused: `EXT-X-ENDLIST` is what proves a VOD
           case 'EXTINF':
             if (pendingDuration != null || value == null) _invalid();
             final comma = value.indexOf(',');

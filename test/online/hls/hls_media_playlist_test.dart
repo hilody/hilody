@@ -46,7 +46,6 @@ void main() {
       for (final body in [
         '',
         '#EXT-X-TARGETDURATION:4\n#EXTINF:4,\ns.ts\n#EXT-X-ENDLIST',
-        '\n#EXTM3U\n#EXTINF:4,\ns.ts\n#EXT-X-ENDLIST',
         '#EXTM3U8\n#EXTINF:4,\ns.ts\n#EXT-X-ENDLIST',
       ]) {
         expectRefused(() => parseText(body), HlsRefusalKind.invalid);
@@ -291,17 +290,12 @@ void main() {
       );
     });
 
-    test('bad VERSION, TARGETDURATION, MEDIA-SEQUENCE, PLAYLIST-TYPE', () {
+    test('bad VERSION, MEDIA-SEQUENCE, DISCONTINUITY-SEQUENCE', () {
       for (final tag in [
         '#EXT-X-VERSION:x',
-        '#EXT-X-TARGETDURATION:0',
-        '#EXT-X-TARGETDURATION:4.5',
-        '#EXT-X-TARGETDURATION:3601',
-        '#EXT-X-TARGETDURATION:999999999999999',
         '#EXT-X-MEDIA-SEQUENCE:-1',
         '#EXT-X-MEDIA-SEQUENCE:',
         '#EXT-X-DISCONTINUITY-SEQUENCE:a',
-        '#EXT-X-PLAYLIST-TYPE:LIVE',
       ]) {
         expectRefused(
           () => parseText(media([tag, '#EXTINF:4,', 's.ts'])),

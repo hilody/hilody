@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'hls_limits.dart';
 import 'hls_models.dart';
+import 'hls_raw_uri.dart';
 import 'hls_refusal.dart';
 
 final _digits = RegExp(r'^[0-9]+$');
@@ -67,19 +68,14 @@ HlsByteRange completeHlsByteRange(
   return HlsByteRange(offset: offset, length: parsed.length);
 }
 
-/// Resolves a URI from a playlist against [base]. Empty or unparseable →
-/// `invalid`; longer than [hlsMaxUriLength] → `tooLarge`. Which hosts and
-/// schemes are allowed is the loader's call, not this one's.
+/// Resolves a URI from a playlist against [base] and keeps the playlist's
+/// text: an absolute line as written, a relative one merged on the raw
+/// strings (RFC 3986 §5.2, nothing re-encoded). See `RawHlsUri`. Empty or
+/// unparseable → `invalid`; longer than [hlsMaxUriLength] → `tooLarge`. Which
+/// hosts and schemes are allowed is the loader's call, not this one's.
 Uri resolveHlsUri(Uri base, String? text) {
   if (text == null || text.isEmpty) {
     throw const HlsRefusal(HlsRefusalKind.invalid);
   }
-  if (text.length > hlsMaxUriLength) {
-    throw const HlsRefusal(HlsRefusalKind.tooLarge);
-  }
-  try {
-    return base.resolveUri(Uri.parse(text));
-  } on FormatException {
-    throw const HlsRefusal(HlsRefusalKind.invalid);
-  }
+  return resolveRawHlsUri(base, text);
 }
