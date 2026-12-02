@@ -48,6 +48,7 @@ Future<void> showKLayeredMenu(
       builder: body,
       maxHeight: height,
       bottomGap: 0,
+      keyboardAware: false,
     );
   }
   return kShowDialogCard<void>(

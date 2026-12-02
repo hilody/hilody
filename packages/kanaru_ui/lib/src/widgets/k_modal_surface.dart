@@ -56,7 +56,8 @@ Future<T?> kShowDialogCard<T>(
 /// The content may use at most [maxHeight], less while the keyboard is up
 /// (the box shrinks with the keyboard; with no text field it changes nothing),
 /// and exactly that much when [fixedHeight]. [bottomGap] sits under the
-/// content, above the keyboard. [scrimAlpha] null keeps the theme scrim.
+/// content, above the keyboard. [keyboardAware] false leaves the sheet as it
+/// is while the keyboard is up (no shrinking, no extra padding). [scrimAlpha] null keeps the theme scrim.
 /// Internal to kanaru_ui (not exported).
 Future<T?> kShowBottomSheet<T>(
   BuildContext context, {
@@ -67,6 +68,7 @@ Future<T?> kShowBottomSheet<T>(
   double? scrimAlpha,
   double bottomGap = KSpace.x2,
   bool useRootNavigator = true,
+  bool keyboardAware = true,
 }) {
   final windowHeight = MediaQuery.sizeOf(context).height;
   return showModalBottomSheet<T>(
@@ -87,6 +89,12 @@ Future<T?> kShowBottomSheet<T>(
     constraints: BoxConstraints(maxHeight: maxHeight),
     builder: (context) {
       // The keyboard shrinks the room the content may use.
+      if (!keyboardAware) {
+        return KRowEdgesScope(
+          edges: KRowEdges.fullBleed,
+          child: builder(context),
+        );
+      }
       final keyboard = MediaQuery.viewInsetsOf(context).bottom;
       final available = math.min(maxHeight, windowHeight - keyboard);
       return KRowEdgesScope(

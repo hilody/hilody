@@ -39,7 +39,11 @@ void main() {
             builder: (_) => Builder(
               builder: (context) {
                 edges = KRowEdgesScope.maybeOf(context);
-                return const SizedBox(key: Key('body'), height: 10);
+                return const SizedBox(
+                  key: Key('body'),
+                  width: 900,
+                  height: 900,
+                );
               },
             ),
           ),
@@ -58,12 +62,13 @@ void main() {
           )
           .first,
     );
-    expect(box.width, lessThanOrEqualTo(300));
+    expect(box.width, 300);
+    expect(box.height, 200);
     final card = find.ancestor(
       of: find.byKey(const Key('body')),
       matching: find.byType(Material),
     );
-    expect(tester.getSize(card.first).height, 120);
+    expect(tester.getSize(card.first).height, 200);
   });
 
   testWidgets('bottom sheet is full bleed, fixed height fills maxHeight', (
