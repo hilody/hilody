@@ -56,20 +56,43 @@ class PlayProbe {
     timeout: timeout,
   );
 
+  /// Waits until mpv has loaded the current entry and is playing it: a
+  /// duration is known and `time-pos` is above 0 (a seek sent earlier is
+  /// refused by mpv with "error running command").
+  Future<void> waitLoaded() => h.app.pumpUntil(
+    () async =>
+        ((await h.number('duration')) ?? 0) > 0 &&
+        ((await h.number('time-pos')) ?? 0) > 0,
+    what: 'the entry loaded and playing [pos=${pos()}]',
+    timeout: const Duration(seconds: 60),
+  );
+
+  Future<void> _untilNear(double want, Duration timeout) => h.app.pumpUntil(
+    () async {
+      final t = await h.number('time-pos');
+      return t != null && t > want - 2 && t < want + 2;
+    },
+    what: 'time-pos near $want s',
+    timeout: timeout,
+  );
+
   /// Pauses, seeks to [target], waits until mpv's `time-pos` is near it and
   /// settled, reads it, resumes. [ms] is the time until `time-pos` was near.
+  /// The entry is loaded first; if the seek still does not land within 20 s
+  /// (mpv refused the command) it is sent once more.
   Future<({double timePos, int ms})> seekSettled(Duration target) async {
     final want = target.inMilliseconds / 1000;
+    await waitLoaded();
     await controller.pause();
     final clock = Stopwatch()..start();
     await controller.seek(target);
-    await h.app.pumpUntil(
-      () async =>
-          ((await h.number('time-pos')) ?? -1e9) > want - 2 &&
-          ((await h.number('time-pos')) ?? 1e9) < want + 2,
-      what: 'time-pos near $want s',
-      timeout: const Duration(seconds: 60),
-    );
+    try {
+      await _untilNear(want, const Duration(seconds: 20));
+    } on TestFailure {
+      h.note('seek to $want s did not land in 20 s: sending it once more');
+      await controller.seek(target);
+      await _untilNear(want, const Duration(seconds: 60));
+    }
     final ms = clock.elapsedMilliseconds;
     await Future<void>.delayed(const Duration(milliseconds: 400));
     final timePos = (await h.number('time-pos')) ?? -1;
