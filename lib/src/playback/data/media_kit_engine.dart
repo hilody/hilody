@@ -15,6 +15,7 @@ import 'mpv_options.dart';
 import 'mpv_playlist_tracker.dart';
 import 'mpv_replay_gain.dart';
 import 'mpv_resume.dart';
+import 'mpv_seek_hold.dart';
 import 'remote_load_hook.dart';
 import 'remote_open_coordinator.dart';
 
@@ -545,6 +546,17 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   }
 
   Future<void> _seekNow(Duration position) => _run(() async {
+    if (!await _seekHold.loaded()) {
+      // mpv has not opened the file yet and would reject the seek.
+      await _seekHold.hold(position);
+    } else {
+      _seekHold.drop();
+      await _sendSeek(position);
+    }
+    if (!_events.isClosed) _events.add(EngineSeeked(position));
+  });
+
+  Future<void> _sendSeek(Duration position) async {
     if (_player case final p?) {
       await p.seek(position);
     } else {
@@ -552,8 +564,20 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
       await command(['seek', s, 'absolute']);
     }
     _eof = false;
-    if (!_events.isClosed) _events.add(EngineSeeked(position));
-  });
+  }
+
+  late final _seekHold = SeekHold(
+    mpv: this,
+    generation: () => _loadGen,
+    disposed: () => _disposed,
+    run: (task) => _run(task),
+    send: _sendSeek,
+    current: () => _tracker.currentMpvId,
+    entry: () async {
+      final pos = await tryInt('playlist-playing-pos') ?? -1;
+      return pos >= 0 ? tryInt('playlist/$pos/id') : null;
+    },
+  );
 
   late final _replayGain = MpvReplayGain(
     console: this,
