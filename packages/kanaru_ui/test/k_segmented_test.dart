@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -199,26 +198,28 @@ void main() {
     );
   });
 
-  for (final (name, size, min) in [
-    ('desktop', const Size(1300, 800), 36.0),
-    ('touch', const Size(400, 800), 48.0),
-  ]) {
-    testWidgets('200 % text on $name: the track grows, labels stay inside it', (
-      tester,
-    ) async {
-      useWindow(tester, size);
-      await tester.pumpWidget(host(_segmented(width: 500), textScale: 2));
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-      final track = tester.getRect(find.byType(KSegmented<String>));
-      for (final label in ['Phút', 'Số bài']) {
-        final text = tester.getRect(find.text(label));
-        expect(track.top, lessThanOrEqualTo(text.top), reason: label);
-        expect(track.bottom, greaterThanOrEqualTo(text.bottom), reason: label);
-      }
-      expect(track.height, name == 'desktop' ? greaterThan(min) : min);
-      expectTextsFit(tester, find.byType(KSegmented<String>));
-    });
+  {
+    testWidgets(
+      '200 % text on desktop: the track grows, labels stay inside it',
+      (tester) async {
+        useWindow(tester, const Size(1300, 800));
+        await tester.pumpWidget(host(_segmented(width: 500), textScale: 2));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        final track = tester.getRect(find.byType(KSegmented<String>));
+        for (final label in ['Phút', 'Số bài']) {
+          final text = tester.getRect(find.text(label));
+          expect(track.top, lessThanOrEqualTo(text.top), reason: label);
+          expect(
+            track.bottom,
+            greaterThanOrEqualTo(text.bottom),
+            reason: label,
+          );
+        }
+        expect(track.height, greaterThan(36.0));
+        expectTextsFit(tester, find.byType(KSegmented<String>));
+      },
+    );
   }
 
   testWidgets('semantics: focusable, focused only on the focused segment', (
@@ -315,48 +316,157 @@ void main() {
     expect(_fill(tester, 'Số bài'), scheme.secondaryContainer);
   });
 
-  testWidgets('200 % text wraps labels, grows the height, no ellipsis', (
-    tester,
-  ) async {
-    useWindow(tester, const Size(400, 800));
-    const long = [
-      KSegment(value: 'a', label: 'Theo độ cao'),
-      KSegment(value: 'b', label: 'Chuyển màu'),
-    ];
-    Widget build(double scale) => host(
-      MediaQuery(
-        data: MediaQueryData(
-          size: const Size(400, 800),
-          textScaler: TextScaler.linear(scale),
-        ),
-        child: Center(
-          child: SizedBox(
-            width: 360,
-            child: KSegmented<String>(
-              segments: long,
-              value: 'a',
-              onChanged: (_) {},
-            ),
+  group('stacked layout', () {
+    Widget scaled(
+      double scale, {
+      double width = 360,
+      List<KSegment<String>>? segs,
+      ValueChanged<String>? onChanged,
+      String value = 'min',
+    }) => host(
+      Center(
+        child: SizedBox(
+          width: width,
+          child: KSegmented<String>(
+            segments: segs ?? _segments,
+            value: value,
+            onChanged: onChanged ?? (_) {},
+            semanticLabel: 'Kiểu',
           ),
         ),
       ),
+      textScale: scale,
     );
-    await tester.pumpWidget(build(2));
-    expect(
-      tester.getSize(find.byType(KSegmented<String>)).height,
-      greaterThan(48),
-    );
-    final first = tester.renderObject<RenderParagraph>(
-      find.text('Theo độ cao'),
-    );
-    expect(
-      first.size.height,
-      greaterThan(first.getMaxIntrinsicHeight(double.infinity) * 1.5),
-    );
-    for (final label in ['Theo độ cao', 'Chuyển màu']) {
-      final p = tester.renderObject<RenderParagraph>(find.text(label));
-      expect(p.didExceedMaxLines, isFalse);
+
+    void expectRow(WidgetTester tester) {
+      final a = tester.getRect(find.text('Phút'));
+      final b = tester.getRect(find.text('Số bài'));
+      expect(a.center.dy, closeTo(b.center.dy, 0.5));
+      expect(b.left, greaterThan(a.right));
     }
+
+    void expectStacked(WidgetTester tester) {
+      final track = tester.getRect(find.byType(KSegmented<String>));
+      final a = tester.getRect(_seg('Phút'));
+      final b = tester.getRect(_seg('Số bài'));
+      expect(b.top, greaterThanOrEqualTo(a.bottom - 0.5));
+      expect(a.height, greaterThanOrEqualTo(48));
+      expect(b.height, greaterThanOrEqualTo(48));
+      // Full width: both segments span the track inside its padding.
+      expect(a.width, closeTo(track.width - 4, 0.5));
+      expect(b.width, closeTo(track.width - 4, 0.5));
+    }
+
+    testWidgets('mobile 100 %: one row', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(scaled(1));
+      expectRow(tester);
+    });
+
+    testWidgets('mobile 200 %: stacked, no overflow', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(scaled(2));
+      expect(tester.takeException(), isNull);
+      expectStacked(tester);
+    });
+
+    testWidgets('mobile narrow with long labels at 100 %: stacked', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      const long = [
+        KSegment(value: 'min', label: 'Theo độ cao của sóng'),
+        KSegment(value: 'tracks', label: 'Chuyển màu theo bài'),
+      ];
+      await tester.pumpWidget(scaled(1, width: 200, segs: long));
+      final a = tester.getRect(_seg('Theo độ cao của sóng'));
+      final b = tester.getRect(_seg('Chuyển màu theo bài'));
+      expect(b.top, greaterThanOrEqualTo(a.bottom - 0.5));
+    });
+
+    testWidgets('mobile 200 %: a label wider than the track wraps inside it', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      const long = [
+        KSegment(value: 'min', label: 'Sóng cao'),
+        KSegment(value: 'tracks', label: 'Màu đổi'),
+      ];
+      await tester.pumpWidget(scaled(2, width: 160, segs: long));
+      expect(tester.takeException(), isNull);
+      final track = tester.getRect(find.byType(KSegmented<String>));
+      final a = tester.getRect(_seg('Sóng cao'));
+      final b = tester.getRect(_seg('Màu đổi'));
+      expect(b.top, greaterThanOrEqualTo(a.bottom - 0.5));
+      for (final label in ['Sóng cao', 'Màu đổi']) {
+        final text = tester.getRect(find.text(label));
+        expect(text.left, greaterThanOrEqualTo(track.left), reason: label);
+        expect(text.right, lessThanOrEqualTo(track.right), reason: label);
+        expect(text.height, greaterThan(28 * 1.2), reason: '$label wraps');
+      }
+      expectTextsFit(tester, find.byType(KSegmented<String>));
+    });
+
+    testWidgets('desktop 200 %: still one row', (tester) async {
+      useWindow(tester, const Size(1300, 800));
+      await tester.pumpWidget(scaled(2, width: 500));
+      expectRow(tester);
+    });
+
+    testWidgets('stacked: tap selects, only the chosen one is tinted', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      String? chosen;
+      await tester.pumpWidget(scaled(2, onChanged: (v) => chosen = v));
+      await tester.tap(find.text('Số bài'));
+      expect(chosen, 'tracks');
+      await tester.pumpWidget(scaled(2, value: 'tracks'));
+      await tester.pumpAndSettle();
+      final scheme = Theme.of(tester.element(find.text('Phút'))).colorScheme;
+      expect(_fill(tester, 'Số bài'), scheme.secondaryContainer);
+      expect(_fill(tester, 'Phút'), isNot(scheme.secondaryContainer));
+    });
+
+    testWidgets('stacked: up / down move focus, left / right do not', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(scaled(2));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      bool focused(String l) => Focus.of(tester.element(find.text(l))).hasFocus;
+      expect(focused('Phút'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(focused('Phút'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(focused('Số bài'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(focused('Phút'), isTrue);
+    });
+
+    testWidgets('stacked: semantics flags unchanged', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(scaled(2));
+      expect(
+        tester.getSemantics(find.text('Phút')),
+        isSemantics(
+          label: 'Phút',
+          isButton: true,
+          isSelected: true,
+          isInMutuallyExclusiveGroup: true,
+          hasTapAction: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+        ),
+      );
+      semantics.dispose();
+    });
   });
 }
 
