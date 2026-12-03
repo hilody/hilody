@@ -27,6 +27,7 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_controls.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
+import 'package:kanaru/src/screens/settings/state/display_settings.dart';
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_previews.dart';
 import 'package:kanaru/src/shell/ui/player_bar.dart';
 import 'package:kanaru_ui/kanaru_ui.dart'
@@ -150,12 +151,37 @@ void main() {
       }
     }
 
+    final textScale0 = container.read(appTextScaleProvider);
+
+    /// Sets the window size and the text scale. 200 % needs the system factor
+    /// and the app setting together (the app snaps 200 to 150 and a system-only
+    /// change does not relayout): 1.4 x 150 % reaches the 2.0 cap. Waits until
+    /// the page's own scaler reports it.
     Future<void> setView(Size? size, double scale) async {
       if (size != null) {
         tester.view.physicalSize = size;
       }
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      final big = scale > 1.5;
+      tester.platformDispatcher.textScaleFactorTestValue = big ? 1.4 : scale;
+      await container
+          .read(appTextScaleProvider.notifier)
+          .set(big ? 150 : textScale0);
       await settle();
+      final nav = find.byType(Navigator).first;
+      final want = big ? 27.9 : 0.0;
+      await app.pumpUntil(
+        () {
+          final px = MediaQuery.textScalerOf(tester.element(nav)).scale(14);
+          return big ? px >= want : px <= 14 * 1.5 + 0.1;
+        },
+        what: 'the text scaler to reach ${big ? '200 %' : 'the base scale'}',
+        timeout: const Duration(seconds: 10),
+      );
+      await settle();
+      debugPrint(
+        '$_p text scale ${big ? 200 : 100} %: 14 sp -> '
+        '${MediaQuery.textScalerOf(tester.element(nav)).scale(14)}',
+      );
     }
 
     Duration? duration() =>
@@ -183,7 +209,9 @@ void main() {
 
       final view = tester.view.physicalSize / tester.view.devicePixelRatio;
       sb.write(' view=${f1(view.width)}x${f1(view.height)}');
-      sb.write(' text=${tester.platformDispatcher.textScaleFactor}');
+      sb.write(
+        ' text14=${MediaQuery.textScalerOf(tester.element(find.byType(Navigator).first)).scale(14)}',
+      );
       final slot = rectOf('band', find.byType(NowPlayingSeekSlot));
       rectOf('waveBar', find.byType(KWaveformSeekBar));
       rectOf('squiggleBar', find.byType(KSquiggleSeekBar));
@@ -421,6 +449,7 @@ void main() {
       Future<void> mobilePhase(
         String prefix,
         List<(Size?, double)> configs,
+        Size? extraSize,
       ) async {
         container.read(routerProvider).go('/library/songs');
         await settle();
@@ -510,12 +539,41 @@ void main() {
             }
           }
         }
-        await setView(configs.first.$1, 1);
+        // 200 % text on the lyrics screen and the Thanh tua page.
+        await setView(extraSize, 2);
+        final card2 = find.byType(LyricsCard);
+        await tester.ensureVisible(card2.first);
+        await settle();
+        await tester.tap(card2.first, warnIfMissed: false);
+        final lyrics2 = find.byType(LyricsScreen);
+        await app.pumpUntil(
+          () => lyrics2.evaluate().isNotEmpty,
+          what: 'the lyrics screen at 200 %',
+        );
+        await settle();
+        geo('$prefix-lyrics-x2', lyrics2);
+        await shot('$prefix-lyrics-x2');
+        await stripCheck('$prefix-lyrics-x2', lyrics2);
+        await tester.tap(
+          find
+              .descendant(
+                of: find.byType(LyricsScreenHeader),
+                matching: find.byType(KIconButton),
+              )
+              .first,
+        );
+        await app.pumpUntil(
+          () => lyrics2.evaluate().isEmpty,
+          what: 'the lyrics screen to close',
+        );
+        await settle();
+        await settingsPage('$prefix-x2');
+        await setView(extraSize, 1);
       }
 
       if (Platform.isAndroid) {
         await settingsPage('android');
-        await mobilePhase('android', [(null, 1), (null, 2)]);
+        await mobilePhase('android', [(null, 1), (null, 2)], null);
       } else {
         // Desktop: player bar, then the panel.
         container.read(routerProvider).go('/library/songs');
@@ -568,11 +626,12 @@ void main() {
           (const Size(360, 640), 1),
           (const Size(360, 640), 2),
           (const Size(360, 520), 2),
-        ]);
+        ], const Size(360, 640));
       }
     } finally {
       // Put every changed setting back, also when an assertion failed.
       tester.platformDispatcher.clearTextScaleFactorTestValue();
+      await container.read(appTextScaleProvider.notifier).set(textScale0);
       await container.read(squiggleSeekOptionsProvider.notifier).set(squiggle0);
       await container.read(waveSeekOptionsProvider.notifier).set(wave0);
       await container.read(seekBarStyleProvider.notifier).set(style0);
