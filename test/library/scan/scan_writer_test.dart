@@ -384,6 +384,49 @@ void main() {
       expect(await keysOf('track_composers', 'composer_key', t.id), isEmpty);
     });
 
+    test('a re-read updates changed lists and keeps unchanged ones', () async {
+      const same = TagFields(title: 'S', genres: ['Rock'], composers: ['X']);
+      await writeBatch(db, folder.sourceId, [
+        snapNames('s.mp3', same),
+        snapNames(
+          'c.mp3',
+          const TagFields(title: 'C', genres: ['Rock'], composers: ['X']),
+        ),
+      ]);
+      final s0 = await trackAt(db, folder.sourceId, 's.mp3');
+      final c0 = await trackAt(db, folder.sourceId, 'c.mp3');
+      Future<List<int>> rowids(int id) async => [
+        for (final r
+            in await db
+                .customSelect(
+                  'SELECT rowid AS r FROM track_genres WHERE track_id = ?',
+                  variables: [Variable.withInt(id)],
+                )
+                .get())
+          r.read<int>('r'),
+      ];
+      final before = await rowids(s0.id);
+      await writeBatch(db, folder.sourceId, [
+        snapNames('s.mp3', same),
+        snapNames(
+          'c.mp3',
+          const TagFields(
+            title: 'C',
+            genres: ['Jazz', 'Pop'],
+            composers: ['Y', 'Z'],
+          ),
+        ),
+      ]);
+      expect(await rowids(s0.id), before);
+      expect(await keysOf('track_genres', 'genre_key', s0.id), ['rock']);
+      expect(await keysOf('track_composers', 'composer_key', s0.id), ['x']);
+      expect(await keysOf('track_genres', 'genre_key', c0.id), ['jazz', 'pop']);
+      expect(await keysOf('track_composers', 'composer_key', c0.id), [
+        'y',
+        'z',
+      ]);
+    });
+
     test('a failing batch leaves no child rows', () async {
       final bad = SnapshotWrite(
         BuiltTrack(
@@ -435,16 +478,28 @@ void main() {
       expect(hits['track_genres'], 1);
     });
 
-    test('a row new in the batch gets no DELETE, an old one does', () async {
-      final log = StatementLog();
-      final logged = openLoggedDb(log);
-      addTearDown(logged.close);
-      final f = await addScanFolder(logged);
-      SnapshotWrite one(String l) => _snap(f, l, tagged('x'));
-      await writeBatch(logged, f.sourceId, [one('a.mp3'), one('b.mp3')]);
-      expect(log.updatesMatching('DELETE FROM track_'), 0);
-      await writeBatch(logged, f.sourceId, [one('a.mp3')]);
-      expect(log.updatesMatching('DELETE FROM track_'), 3);
-    });
+    test(
+      'a new row gets no DELETE, an unchanged one none, a changed one does',
+      () async {
+        final log = StatementLog();
+        final logged = openLoggedDb(log);
+        addTearDown(logged.close);
+        final f = await addScanFolder(logged);
+        SnapshotWrite one(String l, [String t = 'x']) => _snap(
+          f,
+          l,
+          tagged(
+            t,
+            fields: TagFields(title: t, artists: [t], genres: [t]),
+          ),
+        );
+        await writeBatch(logged, f.sourceId, [one('a.mp3'), one('b.mp3')]);
+        expect(log.updatesMatching('DELETE FROM track_'), 0);
+        await writeBatch(logged, f.sourceId, [one('a.mp3')]);
+        expect(log.updatesMatching('DELETE FROM track_'), 0);
+        await writeBatch(logged, f.sourceId, [one('a.mp3', 'y')]);
+        expect(log.updatesMatching('DELETE FROM track_'), 2);
+      },
+    );
   });
 }

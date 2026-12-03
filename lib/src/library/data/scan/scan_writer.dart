@@ -87,6 +87,7 @@ Future<WriteOutcome> writeBatch(
       return const WriteOutcome(sourceGone: true);
     }
     final ids = <int>[];
+    final nameWrites = <TrackNamesEntry>[];
     // Ids are never reused, so a row above the batch's highest id is new and
     // has no child rows to delete.
     final maxBefore = await _maxTrackId(db);
@@ -97,7 +98,7 @@ Future<WriteOutcome> writeBatch(
           // A locator listed twice in one batch upserts the same id again:
           // its rows exist by then.
           final fresh = id > maxBefore && !ids.contains(id);
-          await writeTrackNames(db, id, built.names, fresh: fresh);
+          nameWrites.add((trackId: id, names: built.names, fresh: fresh));
           final details = built.details;
           if (details != null) await _writeDetails(db, id, details);
           ids.add(id);
@@ -105,6 +106,7 @@ Future<WriteOutcome> writeBatch(
           await _writeDetails(db, trackId, details);
       }
     }
+    await writeTrackNamesBatch(db, nameWrites);
     if (ids.isNotEmpty) {
       db.notifyUpdates({
         for (final t in TrackNameTable.values) TableUpdate(t.table),
