@@ -91,6 +91,9 @@ void main() {
       expect(favorites.unexpectedCalls, ['setFavorite', 'toggle']);
       expect(favorites.calls, isEmpty);
       expect(favorites.toggles, isEmpty);
+      // The constructor's addTearDown(verifyNoUnexpectedCalls) is what runs
+      // this check automatically; removing it is caught only by review (no
+      // subprocess runner here), so the check is called by hand below.
       // The tear-down check would fail this test: clear it so it can end.
       expect(favorites.verifyNoUnexpectedCalls, throwsA(isA<TestFailure>()));
       favorites.unexpectedCalls.clear();

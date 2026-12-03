@@ -118,8 +118,9 @@ section. `tool/check_reuse --list-rules` lists the rules.
   rule; the self-test fails when a pattern stops matching it), and the markers
   for the legitimate survivors. A scenario double in `test/` that does more than
   the shared fake (an extra interface, scripted dialogs, call times) stays with
-  `// reuse-ok: test-fake: <what it does more>` above its class. Patterns are POSIX ERE read by git: `\b`, `\s`,
-  `\w` only outside brackets, `[[:alnum:]_]` inside.
+  `// reuse-ok: test-fake: <what it does more>` above its class.
+  Patterns are POSIX ERE read by git: `\b`, `\s`, `\w` only outside
+  brackets, `[[:alnum:]_]` inside.
 
 | Need | Use | Where | Rule |
 |---|---|---|---|

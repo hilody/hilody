@@ -9,7 +9,8 @@ import 'package:kanaru/src/platform/domain/document_picker.dart';
 /// records itself in [unexpectedCalls] and throws [StateError]. A tear-down
 /// check registered by the constructor fails the test when [unexpectedCalls]
 /// is not empty, even if the app caught the error. Build it inside a test or
-/// `setUp` (outside one, `addTearDown` is a usage error).
+/// `setUp`: outside one `addTearDown` is a usage error, and in `setUpAll` the
+/// failure lands on `(tearDownAll)`, charged to the group.
 ///
 /// Handlers: [onOpen], [onCreate], [onRead], [onWrite], [onDiscard]. The
 /// plain fake never enforces `maxBytes`: [onRead] returns what its handler
@@ -136,10 +137,7 @@ class FakeDocumentPicker implements DocumentPicker {
     final handler = onWrite ?? _strict('write');
     final result = await handler(target, bytes);
     if (result is Ok) {
-      writes.add((
-        target: target,
-        text: utf8.decode(bytes, allowMalformed: true),
-      ));
+      writes.add((target: target, text: utf8.decode(bytes)));
     }
     return result;
   }

@@ -8,7 +8,8 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 /// itself in [unexpectedCalls] and throws [StateError]. A tear-down check
 /// registered by the constructor fails the test when [unexpectedCalls] is not
 /// empty, even if the app caught the error and showed its failure UI. Build it
-/// inside a test or `setUp` (outside one, `addTearDown` is a usage error).
+/// inside a test or `setUp`: outside one `addTearDown` is a usage error, and
+/// in `setUpAll` the failure lands on `(tearDownAll)`, charged to the group.
 ///
 /// - `FakeFavorites(set: true)` enables [setFavorite]; `toggle: true`
 ///   enables [toggle]; `FakeFavorites.recording()` enables both.

@@ -15,9 +15,9 @@ import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/fake_document_picker.dart';
+import '../../support/test_app_paths.dart';
 import '../data/services_test_support.dart';
 import '../data/store_test_support.dart';
-import '../../support/test_app_paths.dart';
 
 void main() {
   late AppDatabase db;

@@ -13,8 +13,8 @@ import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
 import '../../database/support/test_db.dart';
 import '../../support/fake_document_picker.dart';
 import '../../support/memory_settings_store.dart';
-import '../data/services_test_support.dart';
 import '../../support/test_app_paths.dart';
+import '../data/services_test_support.dart';
 
 /// A container over an in-memory database; [unlocked] is the Pro state.
 class StateHarness {
