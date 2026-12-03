@@ -220,8 +220,10 @@ void uiTest(String description, Future<void> Function(WidgetTester t) body) =>
 
 /// Waits until [condition] holds while the page runs live: each round lets the
 /// real database answer, then moves the fake clock 16 ms so routes, toasts and
-/// snack bars proceed. At most 30 s of fake time, 10 s of real time; fails
-/// naming [what].
+/// snack bars proceed. The real-time bound (10 s) is the one that trips under
+/// load; [maxFake] is only a backstop far above what 10 s of 16 ms rounds can
+/// reach, so a slow machine never fails sooner than the real clock says.
+/// Fails naming [what].
 Future<void> pumpLiveUntil(
   WidgetTester tester,
   bool Function() condition, {
@@ -230,7 +232,7 @@ Future<void> pumpLiveUntil(
   tester,
   condition,
   step: const Duration(milliseconds: 16),
-  maxFake: const Duration(seconds: 30),
+  maxFake: const Duration(minutes: 30),
   what: what,
 );
 

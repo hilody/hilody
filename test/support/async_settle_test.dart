@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../database/support/test_db.dart';
 import 'async_settle.dart';
 
 void main() {
@@ -127,7 +128,14 @@ void main() {
       tester,
     ) async {
       var fired = false;
-      Timer(const Duration(milliseconds: 250), () => fired = true);
+      // Longer than rounds x step (3 x 100 ms): only the settle can fire it.
+      Timer(const Duration(milliseconds: 700), () => fired = true);
+      await settleIo(
+        tester,
+        rounds: 3,
+        step: const Duration(milliseconds: 100),
+      );
+      expect(fired, isFalse);
       await settleIo(
         tester,
         rounds: 3,
@@ -135,6 +143,31 @@ void main() {
         andSettle: true,
       );
       expect(fired, isTrue);
+    });
+
+    testWidgets('delivers an in-memory drift watch() emission', (tester) async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: StreamBuilder<int>(
+            stream: db.select(db.tracks).watch().map((r) => r.length),
+            builder: (_, snap) => Text('n${snap.data}'),
+          ),
+        ),
+      );
+      await settleIo(tester);
+      expect(find.text('n0'), findsOneWidget);
+      await tester.runAsync(() async {
+        final source = await addSource(db);
+        await addTrack(db, source, locator: 'a.mp3');
+      });
+      await settleIo(tester);
+      expect(find.text('n1'), findsOneWidget);
+      // Cancelling a drift stream leaves a zero-length timer behind.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 1));
     });
   });
 

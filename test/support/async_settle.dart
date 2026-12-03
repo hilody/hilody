@@ -1,5 +1,6 @@
-/// The one toolkit for "let async work finish" in tests. Every wait here is
-/// bounded by a real-time timeout and names what it waited for when it trips.
+/// The one toolkit for "let async work finish" in tests. [pumpUntil] and
+/// [until] are bounded by a real-time timeout, [settleIo] by its fixed number
+/// of rounds; each names what it waited for when it trips.
 ///
 /// Pick by what the work runs on:
 ///  * [settleIo]: in-memory drift streams and microtasks only (a fixed number

@@ -159,7 +159,7 @@ section. `tool/check_reuse --list-rules` lists the rules.
 | Test double of `DocumentPicker` | `FakeDocumentPicker` (strict: a member without a handler records in `unexpectedCalls`, throws, and fails the test at tear-down; `.inMemory()` for read / write / discard) | `test/support/fake_document_picker.dart` | `test-fake` |
 | Test double of `FavoritesController` | `FakeFavorites(set:, toggle:)` / `.recording()` (strict like the picker; `failure`, `gate`) | `test/support/fake_favorites.dart` | `test-fake` |
 | Test double of `PlaybackCommands` | `FakePlaybackCommands` | `test/support/fake_playback_commands.dart` | `test-fake` |
-| Let async work finish in a widget test (in-memory drift streams / microtasks only) | `settleIo(t, rounds:, step:, andSettle:)`; never for file, isolate, socket or stopwatch work | `test/support/async_settle.dart` | `test-settle-def` |
+| Let async work finish in a widget test (in-memory drift streams / microtasks only) | `settleIo(t, rounds:, step:, andSettle:)`; never for file, isolate, socket or stopwatch work; anything read from real app paths (e.g. the full-app harness's temp folder) waits with `pumpUntil` on what the test checks | `test/support/async_settle.dart` | `test-settle-def` |
 | Wait for a visible / provider state in a widget test | `pumpUntil(t, done, what:)` real-work mode (moves no fake time; real `timeout`); `step:` + `maxFake:` only for work on the fake clock | `test/support/async_settle.dart` | `test-settle-def` |
 | Wait for a condition in a pure Dart test (real I/O, isolates, timers) | `until(done, what:, timeout:)`; inside `testWidgets` pass `tester:` | `test/support/async_settle.dart` | `test-settle-def` |
 | Flush microtasks only | `pumpEventQueue(times: N)` (no helper) | `flutter_test` | |
