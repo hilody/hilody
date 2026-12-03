@@ -157,7 +157,7 @@ Future<void> _run(
     showAppSnackBar(root, l10n.libraryNothingToPlay);
     return;
   }
-  // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
+  // reuse-ok: play-request: begin only: a newer play supersedes older pending requests; this path plays without its own isNewest check
   ref.read(playRequestsProvider.notifier).begin();
   final commands = ref.read(playbackCommandsProvider);
   final message = l10n.libraryPlayFailed;

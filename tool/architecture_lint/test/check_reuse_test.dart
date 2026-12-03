@@ -112,6 +112,48 @@ void main() {
       );
     }
     expect(out(r), isNot(contains('grep failed')));
+    // One canary line per top-level alternative of a pattern: every planted
+    // line fires, so a typo in one alternative fails here.
+    for (final e in _alternatives.entries) {
+      final name = '${e.key}.dart';
+      final hits = lines
+          .where(
+            (l) =>
+                l.split(':').first.endsWith('/$name') &&
+                l.contains('[${e.key}]'),
+          )
+          .length;
+      expect(hits, e.value, reason: '${e.key}: one hit per alternative');
+    }
+  });
+
+  test('every scope of every rule matches a tracked file in this repo', () {
+    final repoRoot = p.dirname(p.dirname(p.normalize(script)));
+    final lines = _run(script, [
+      '--list-scopes',
+    ]).stdout.toString().trim().split('\n');
+    expect(lines.length, ruleIds.length - 1);
+    for (final l in lines) {
+      final tab = l.indexOf('\t');
+      final id = l.substring(0, tab);
+      final tokens = l.substring(tab + 1).split(' ');
+      final cut = tokens.indexOf('--except');
+      final scopes = cut < 0 ? tokens : tokens.sublist(0, cut);
+      expect(scopes, isNotEmpty, reason: id);
+      for (final spec in scopes) {
+        final r = Process.runSync('git', [
+          'ls-files',
+          '--',
+          spec,
+        ], workingDirectory: repoRoot);
+        expect(r.exitCode, 0, reason: '$id $spec: ${r.stderr}');
+        expect(
+          r.stdout.toString().trim(),
+          isNotEmpty,
+          reason: 'rule $id: scope $spec matches no tracked file (moved?)',
+        );
+      }
+    }
   });
 
   test('a clean tree passes and counts the rules', () {
@@ -281,6 +323,28 @@ void main() {
       expect(out(r), contains('[broken-rule] grep failed'));
     });
 
+    test('a grep that exits 1 with a message on stderr fails the gate', () {
+      final text = File(script).readAsStringSync();
+      final broken = tempDir();
+      // A stub git whose grep says "no hit" (exit 1) but complains.
+      final bin = Directory(p.join(broken.path, 'bin'))..createSync();
+      File(p.join(bin.path, 'git'))
+        ..writeAsStringSync('#!/bin/sh\necho oops >&2\nexit 1\n')
+        ..createSync();
+      Process.runSync('chmod', ['+x', p.join(bin.path, 'git')]);
+      expect(text, contains(r'-z $noise'));
+      final r = Process.runSync(
+        'bash',
+        [
+          script,
+          repo({'lib/a.dart': 'void f() {}\n'}).path,
+        ],
+        environment: {'PATH': '${bin.path}:${Platform.environment['PATH']}'},
+      );
+      expect(r.exitCode, 2, reason: out(r));
+      expect(out(r), contains('grep failed (exit 1): oops'));
+    });
+
     test('a directory that is not a git repo fails the gate', () {
       final r = check(tempDir());
       expect(r.exitCode, 2, reason: out(r));
@@ -314,6 +378,19 @@ void main() {
     });
   });
 }
+
+/// Rules whose pattern has several top-level alternatives -> number of
+/// alternatives (one canary line each).
+const _alternatives = {
+  'serial-chain': 3,
+  'clock-text': 3,
+  'time-of-day': 5,
+  'path-helper': 2,
+  'mpv-property': 2,
+  'play-request': 2,
+  'config-bounds': 3,
+  'text-fold': 2,
+};
 
 ProcessResult _run(String script, List<String> args) =>
     Process.runSync('bash', [script, ...args]);

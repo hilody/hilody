@@ -127,7 +127,7 @@ class HistoryActions {
   }) async {
     // A caller that read before playing passes the number it took at the
     // start; the others take theirs here, in the synchronous step that plays.
-    // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
+    // reuse-ok: play-request: begin only: a newer play supersedes older pending requests; this path plays without its own isNewest check
     if (request == null) _ref.read(playRequestsProvider.notifier).begin();
     try {
       await playIds(

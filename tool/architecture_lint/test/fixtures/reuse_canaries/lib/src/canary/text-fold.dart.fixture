@@ -1,1 +1,2 @@
 String _foldCanary(String s) => s;
+final foldCall = foldForMatch(text);

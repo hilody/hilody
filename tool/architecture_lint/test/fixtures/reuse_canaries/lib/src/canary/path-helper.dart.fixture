@@ -1,1 +1,2 @@
 String fileStem(String p) => p;
+String normalizeRootPath(String p) => p;

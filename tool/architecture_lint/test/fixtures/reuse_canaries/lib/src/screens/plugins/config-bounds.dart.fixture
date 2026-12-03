@@ -1,1 +1,3 @@
-bool boundsCanary() => number < max;
+bool boundsNumber() => number < max;
+bool boundsLength() => length > min;
+bool boundsItems() => count > configMaxItems;

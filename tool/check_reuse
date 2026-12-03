@@ -10,6 +10,7 @@
 #   tool/check_reuse [root]       check the git tree at root (default: repo root)
 #   tool/check_reuse --list-rules       rule ids, one per line
 #   tool/check_reuse --list-patterns    "id<TAB>pattern" per rule
+#   tool/check_reuse --list-scopes      "id<TAB>scope pathspecs" per rule
 #
 # Fail closed: `git grep` exit 1 means "no hit"; exit >= 2 (bad pattern, not a
 # repo) fails the gate. Patterns are POSIX ERE read by git (glibc): GNU \b \s \w
@@ -39,7 +40,7 @@ settings-decode @@ [sS]etting\.decode\(raw\) @@ setting decode by hand: use read
 playable-rule @@ TrackAvailability\.present @@ playable rule copy: use isPlayableTrack / PlayableQueue (media/domain/track_playable.dart) @@ lib/src/library/ui/ lib/src/screens/ lib/src/ai/ui/
 favorites-all @@ favoriteTrackIdsProvider\.future @@ add-all-to-Favorites copy: use favoriteAllRow + addAllToFavoritesAndSay (library/ui/menus/) @@ lib/src/library/ui/
 play-start @@ \.playTracks\( @@ new play path: start with PlayRequests.begin() and playIds (library/state/play/play_requests.dart) @@ lib/ --except lib/src/playback/
-play-request @@ [rR]equests[A-Za-z_]*\.begin\(\)|playRequestsProvider\.notifier\)\.begin\(\) @@ new play path: follow the contract in docs/system-architecture-library.md (number in the synchronous part, isNewest right before playTracks) and add a marker with the reason @@ lib/
+play-request @@ [rR]equests[A-Za-z_]*\.begin\(\)|playRequestsProvider\.notifier\)\.begin\(\) @@ new play path: follow the contract in docs/system-architecture-library.md (number in the synchronous part, isNewest right before playTracks), add its `// reuse-ok: play-request: <reason>` marker in the same PR, the reviewer checks the contract @@ lib/
 run-fault @@ FetchFailureKind\. @@ plugin run result classifier copy: use classifyFault -> RunFault (plugins/domain/run/run_fault.dart) @@ lib/src/lyrics/ lib/src/online/ lib/src/ai/
 page-layer @@ PopScope\( @@ page Back/Esc layer copy: use PageLayerScope + ListFilter (library/ui/browse/) @@ lib/src/library/ui/browse/ lib/src/library/ui/detail/
 confirm-dialog @@ showKDialog<bool\??>\( @@ confirm dialog copy: use confirmAction (kanaru_ui k_dialog.dart) @@ lib/
@@ -91,6 +92,10 @@ case "${1:-}" in
   for i in "${!IDS[@]}"; do printf '%s\t%s\n' "${IDS[i]}" "${RES[i]}"; done
   exit 0
   ;;
+--list-scopes)
+  for i in "${!IDS[@]}"; do printf '%s\t%s\n' "${IDS[i]}" "${SCOPES[i]}"; done
+  exit 0
+  ;;
 esac
 
 cd "${1:-$(dirname "$0")/..}"
@@ -104,7 +109,9 @@ FAIL=0
 HITS=''
 
 TMP=$(mktemp -d)
-trap 'command rm -rf "$TMP"' EXIT
+# Stop greps still running (an early exit) before the folder goes; a failed rm
+# in the trap must not change the exit code.
+trap 'kill $(jobs -p) 2>/dev/null || true; wait 2>/dev/null || true; command rm -rf "$TMP" 2>/dev/null || true' EXIT
 
 # start_grep <key> <ERE> <pathspec>...: runs git grep in the background; the
 # result is read with collect <key> <id>. Greps run side by side (eight at a
@@ -115,19 +122,35 @@ start_grep() {
   while (($(jobs -rp | wc -l) >= 8)); do wait -n || true; done
   (
     rc=0
-    git grep --untracked -nE -e "$re" -- "$@" >"$TMP/$key.out" 2>"$TMP/$key.err" || rc=$?
-    echo "$rc" >"$TMP/$key.rc"
+    # Open both files first: a failed redirect must not read as "no hit".
+    if ! : >"$TMP/$key.out" 2>"$TMP/$key.err"; then
+      rc=70
+    else
+      git grep --untracked -nE -e "$re" -- "$@" >"$TMP/$key.out" 2>"$TMP/$key.err" || rc=$?
+    fi
+    # Atomic: the reader never sees a half-written code.
+    { echo "$rc" >"$TMP/$key.rc.tmp" && mv "$TMP/$key.rc.tmp" "$TMP/$key.rc"; } 2>/dev/null
   ) &
 }
 
-# collect <key> <id>: sets HITS (path:line:text lines). Exit 1 of git grep is
-# "no hit"; anything above fails the gate.
+# collect <key> <id>: sets HITS (path:line:text lines). Only exit 0, or exit 1
+# with nothing on stderr ("no hit"), passes; a missing code or a lost job fails
+# the gate.
 collect() {
   local key=$1 id=$2 rc
-  while [[ ! -f $TMP/$key.rc ]]; do wait -n 2>/dev/null || true; done
+  while [[ ! -f $TMP/$key.rc ]]; do
+    if ! wait -n 2>/dev/null && [[ ! -f $TMP/$key.rc ]] && (($(jobs -rp | wc -l) == 0)); then
+      echo "[$id] grep lost: no result and no job left" >&2
+      exit 2
+    fi
+  done
   rc=$(<"$TMP/$key.rc")
-  if ((rc >= 2)); then
-    echo "[$id] grep failed (exit $rc): $(<"$TMP/$key.err")" >&2
+  # A scope folder missing from a small tree makes git warn; the real repo is
+  # covered by the scope self-test (--list-scopes), so that warning is not a fault.
+  local noise
+  noise=$(grep -v '^warning: could not open directory' "$TMP/$key.err" || true)
+  if ! [[ $rc == 0 || ($rc == 1 && -z $noise) ]]; then
+    echo "[$id] grep failed (exit ${rc:-none}): $(<"$TMP/$key.err")" >&2
     exit 2
   fi
   HITS=$(<"$TMP/$key.out")

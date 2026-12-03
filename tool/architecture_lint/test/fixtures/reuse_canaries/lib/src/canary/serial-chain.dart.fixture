@@ -1,3 +1,5 @@
 class A {
   Future<void> _tail = Future.value();
+  final next = _tail = _other.then((_) {});
+  final slot = _tails[key];
 }

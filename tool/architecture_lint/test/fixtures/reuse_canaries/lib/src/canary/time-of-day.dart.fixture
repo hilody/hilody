@@ -1,1 +1,5 @@
-final todCanary = DateFormat.Hm();
+final todHm = DateFormat.Hm();
+final todPattern = DateFormat('HH:mm');
+final todSystem = alwaysUse24HourFormat;
+final todHelper = formatTimeOfDay(now);
+final todContext = formatClock(context, now);
