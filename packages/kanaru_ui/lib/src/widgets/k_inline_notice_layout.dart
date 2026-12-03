@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_space.dart';
+import 'k_inline_notice_row.dart';
 
 /// Arrangement of the parts of a `KInlineNotice`: icon, text, buttons and ×.
 /// Used by the notice only; not exported.
@@ -30,7 +31,8 @@ class KInlineNoticeLayout extends StatelessWidget {
   /// Buttons sit in a row under the text (the × stays at the top right).
   final bool underText;
 
-  /// One button under the text, at the end, because the text scale is large.
+  /// The one button goes under the text, at the end, whatever the measure
+  /// says (a title line, or a large text scale); otherwise the row measures.
   final bool stacked;
   final bool compact;
 
@@ -70,32 +72,12 @@ class KInlineNoticeLayout extends StatelessWidget {
         ],
       );
     }
-    if (stacked) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              icon,
-              const SizedBox(width: _gap),
-              Expanded(child: text),
-              ?trailing,
-            ],
-          ),
-          Align(alignment: Alignment.centerRight, child: action),
-        ],
-      );
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        icon,
-        const SizedBox(width: _gap),
-        Expanded(child: text),
-        ?trailing,
-        if (action != null) ...[const SizedBox(width: _gap), action!],
-      ],
+    return KInlineNoticeRow(
+      icon: icon,
+      text: text,
+      action: action,
+      trailing: trailing,
+      forceStacked: stacked,
     );
   }
 }

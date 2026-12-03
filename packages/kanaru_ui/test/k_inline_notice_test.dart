@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:kanaru_ui/src/widgets/k_inline_notice_row.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/host.dart';
@@ -182,16 +183,139 @@ void main() {
     Future<bool> stacked(double scale) async {
       await tester.pumpWidget(
         host(
-          _notice(action: 'Bật', onAction: () {}),
+          _notice(message: 'Đã tắt.', action: 'Bật', onAction: () {}),
           textScale: scale,
         ),
       );
       return tester.getTopLeft(find.byType(TextButton)).dy >=
-          tester.getBottomLeft(find.text(_msg)).dy;
+          tester.getBottomLeft(find.text('Đã tắt.')).dy;
     }
 
     expect(await stacked(1.49), isFalse);
     expect(await stacked(1.5), isTrue);
+  });
+
+  group('action placement follows the measure', () {
+    const short = 'Đã tắt ghi.';
+    const longMsg =
+        'Đang tắt ghi lịch sử nghe. Những gì đã ghi vẫn còn và có thể xem lại '
+        'bất cứ lúc nào trong phần lịch sử của ứng dụng.';
+    // The test font is 14 px per glyph, so widths are wide on purpose.
+    const longAction = 'Dùng màu này';
+
+    Future<void> pump(
+      WidgetTester tester,
+      double width, {
+      String message = short,
+      String action = 'Bật',
+      String? title,
+      double scale = 1.0,
+      TextDirection dir = TextDirection.ltr,
+    }) async {
+      useWindow(tester, Size(width, 800));
+      await tester.pumpWidget(
+        host(
+          Directionality(
+            textDirection: dir,
+            child: _notice(
+              message: message,
+              title: title,
+              action: action,
+              onAction: () {},
+            ),
+          ),
+          textScale: scale,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    }
+
+    bool isStacked(WidgetTester tester, String message) =>
+        tester.getTopLeft(find.byType(TextButton)).dy >=
+        tester.getBottomLeft(find.text(message)).dy - 0.5;
+
+    for (final width in [380.0, 600.0]) {
+      testWidgets('short message and short action stay inline at $width', (
+        tester,
+      ) async {
+        await pump(tester, width);
+        expect(isStacked(tester, short), isFalse);
+      });
+    }
+
+    for (final width in [380.0, 600.0]) {
+      testWidgets('a message that wraps stacks, action at the end at $width', (
+        tester,
+      ) async {
+        // 380 wraps for sure; at 600 the line plus button may fit, so the
+        // test widens the text until it cannot.
+        await pump(tester, width, message: longMsg * 2);
+        expect(isStacked(tester, longMsg * 2), isTrue);
+        final strip = tester.getRect(find.byType(KInlineNotice));
+        final button = tester.getRect(find.byType(TextButton));
+        expect(button.right, closeTo(strip.right - 8, 0.5));
+      });
+    }
+
+    testWidgets('short message with a long action: stacked at 380', (
+      tester,
+    ) async {
+      await pump(tester, 380, action: longAction);
+      expect(isStacked(tester, short), isTrue);
+    });
+
+    testWidgets('short message with a long action: inline at 600', (
+      tester,
+    ) async {
+      await pump(tester, 600, action: longAction);
+      expect(isStacked(tester, short), isFalse);
+    });
+
+    testWidgets('200 % text stacks', (tester) async {
+      await pump(tester, 600, scale: 2.0);
+      expect(isStacked(tester, short), isTrue);
+    });
+
+    testWidgets('a title stacks the action under the message', (tester) async {
+      await pump(tester, 600, title: 'Tệp thiếu thẻ');
+      expect(isStacked(tester, short), isTrue);
+    });
+
+    for (final stacked in [false, true]) {
+      testWidgets('dry layout equals laid-out size (stacked: $stacked)', (
+        tester,
+      ) async {
+        await pump(tester, 600, title: stacked ? 'Tệp thiếu thẻ' : null);
+        final box = tester.renderObject<RenderBox>(
+          find.byType(KInlineNoticeRow),
+        );
+        expect(box.getDryLayout(box.constraints), box.size);
+      });
+    }
+
+    testWidgets('RTL: the stacked action aligns to the end (left)', (
+      tester,
+    ) async {
+      await pump(tester, 380, message: longMsg, dir: TextDirection.rtl);
+      expect(isStacked(tester, longMsg), isTrue);
+      final strip = tester.getRect(find.byType(KInlineNotice));
+      final button = tester.getRect(find.byType(TextButton));
+      expect(button.left, closeTo(strip.left + 8, 0.5));
+    });
+
+    testWidgets('works under an intrinsic-sizing parent', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(
+        host(
+          Center(
+            child: IntrinsicWidth(
+              child: _notice(message: short, action: 'Bật', onAction: () {}),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('action label without handler is rejected', (tester) async {
@@ -646,6 +770,21 @@ void main() {
       expect(messages.where((m) => '$m'.contains('Có thể thử lại')).length, 1);
       await tester.tap(find.byType(TextButton));
       expect(taps, 1);
+    });
+
+    testWidgets('short message stays stacked after the countdown ends', (
+      tester,
+    ) async {
+      now = t0;
+      useWindow(tester, const Size(600, 800));
+      await tester.pumpWidget(band(() {}));
+      bool stacked() =>
+          tester.getTopLeft(find.byType(TextButton)).dy >=
+          tester.getBottomLeft(find.text('Quá nhiều yêu cầu')).dy - 0.5;
+      expect(stacked(), isTrue);
+      await advance(tester, const Duration(seconds: 48));
+      expect(find.text('Thử lại'), findsOneWidget);
+      expect(stacked(), isTrue);
     });
 
     testWidgets('disposed mid-count leaves no timer', (tester) async {
