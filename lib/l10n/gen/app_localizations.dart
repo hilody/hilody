@@ -4561,7 +4561,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarStyleLineCaption.
   ///
   /// In en, this message translates to:
-  /// **'A continuous wave outline, filled in'**
+  /// **'A soft outline rising from a baseline'**
   String get settingsSeekBarStyleLineCaption;
 
   /// No description provided for @settingsSeekBarStyleMirrorCaption.

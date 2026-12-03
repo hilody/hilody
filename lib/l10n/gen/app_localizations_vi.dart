@@ -2801,7 +2801,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSeekBarStyleDotsCaption => 'Cột chấm như đèn LED';
 
   @override
-  String get settingsSeekBarStyleLineCaption => 'Viền sóng liền, tô kín';
+  String get settingsSeekBarStyleLineCaption =>
+      'Đường bao mềm mọc từ đường nền';
 
   @override
   String get settingsSeekBarStyleMirrorCaption =>
