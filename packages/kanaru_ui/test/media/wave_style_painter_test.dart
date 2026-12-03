@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -66,17 +67,16 @@ void main() {
   group('alpha of what is drawn', () {
     // Band 57 dp tall: the centre line sits on a pixel edge.
     const size = Size(120, 57);
-    const midX = 60;
     const midY = 28;
 
-    for (final kind in [KSeekKind.bars, KSeekKind.line]) {
+    for (final kind in [KSeekKind.bars]) {
       for (final played in KWavePlayed.values) {
         testWidgets('${kind.name} ${played.name}: played .85, dim .35', (
           tester,
         ) async {
           final style = _style(kind, KWaveLook(played: played));
           // The bar centre of bar 11 (offset 6 + 11 * 5 + 1) for the bars.
-          final x = kind == KSeekKind.bars ? 6 + 11 * 5 + 1 : midX;
+          final x = 6 + 11 * 5 + 1;
           expect(
             await _alphaAt(
               tester,
@@ -103,6 +103,51 @@ void main() {
       }
     }
 
+    // The line kind with a constant bar height of 30: the curve is flat, so
+    // its y is known.
+    final base = waveLineBaseline(size.height);
+    final top =
+        base -
+        waveLineRise(
+          waveBarHeight(30, 1, size.height),
+          math.min(waveformMaxExtent, size.height - 24),
+          base,
+        );
+    final onCurve = top.floor();
+    final inWash = (top + 3).round();
+
+    for (final played in KWavePlayed.values) {
+      testWidgets('line ${played.name}: stroke .85 / .35, wash .22', (
+        tester,
+      ) async {
+        final style = _style(KSeekKind.line, KWaveLook(played: played));
+        Future<int> at(bool isPlayed, int y) =>
+            _alphaAt(tester, style, played: isPlayed, x: 60, y: y, size: size);
+        // The wash is under the stroke's lower half, so it adds a little.
+        expect(await at(true, onCurve), inInclusiveRange(_a(0.85), _a(0.9)));
+        expect(await at(false, onCurve), inInclusiveRange(_a(0.35), _a(0.45)));
+        expect(await at(true, inWash), closeTo(_a(0.22), 2));
+        expect(await at(false, inWash), closeTo(_a(0.35 * 0.22 / 0.85), 2));
+      });
+    }
+
+    testWidgets(
+      'line is one-sided: nothing above the curve or below the rule',
+      (tester) async {
+        final style = _style(KSeekKind.line, const KWaveLook());
+        Future<int> at(int y) =>
+            _alphaAt(tester, style, played: true, x: 60, y: y, size: size);
+        expect(await at(onCurve - 3), 0);
+        // The rule sits just under the baseline; the mirrored half is empty.
+        expect(
+          await at((base + waveformLineRuleOffset).floor()),
+          greaterThan(0),
+        );
+        expect(await at((base + 5).ceil()), 0);
+        expect(await at(size.height.toInt() - 1), 0);
+      },
+    );
+
     testWidgets('line outline rest: stroke only, interior empty', (
       tester,
     ) async {
@@ -110,20 +155,35 @@ void main() {
         KSeekKind.line,
         const KWaveLook(played: KWavePlayed.gradient, rest: KWaveRest.outline),
       );
-      // The top edge of the outline is at y 13; the inside stays clear.
+      Future<int> at(int y) =>
+          _alphaAt(tester, style, played: false, x: 60, y: y, size: size);
+      expect(await at(onCurve), closeTo(_a(0.55), 2));
+      expect(await at(inWash), 0, reason: 'no wash');
       expect(
-        await _alphaAt(tester, style, played: false, x: 60, y: 28, size: size),
+        await at((base + waveformLineRuleOffset).floor()),
         0,
+        reason: 'no rule',
       );
-      final edge = await _alphaAt(
-        tester,
-        style,
-        played: false,
-        x: 60,
-        y: 13,
-        size: size,
+    });
+
+    testWidgets('line: touch factors raise the curve', (tester) async {
+      final style = _style(KSeekKind.line, const KWaveLook());
+      final heights = List.filled(20, 20.0);
+      double topOf(Float32List? factors) {
+        final b = waveLinePath(
+          style: style,
+          size: size,
+          inset: seekInset,
+          heights: heights,
+          factors: factors,
+        ).getBounds();
+        return b.top;
+      }
+
+      expect(
+        topOf(Float32List.fromList(List.filled(20, 1.5))),
+        lessThan(topOf(null)),
       );
-      expect(edge, inInclusiveRange(_a(0.55 * 0.5), _a(0.55)));
     });
 
     testWidgets('bars outline rest: the stroke is 0.55, the inside clear', (
@@ -180,6 +240,37 @@ void main() {
       expect(alpha[2], 0, reason: 'inside the right inset');
     });
 
+    testWidgets('hidden rest line of the line kind sits on its baseline', (
+      tester,
+    ) async {
+      final style = _style(
+        KSeekKind.line,
+        const KWaveLook(rest: KWaveRest.hidden),
+      );
+      final recorder = ui.PictureRecorder();
+      paintRestLine(
+        Canvas(recorder),
+        style: style,
+        size: size,
+        inset: seekInset,
+        from: 40,
+      );
+      final picture = recorder.endRecording();
+      final row = waveLineBaseline(size.height).floor();
+      final alpha = await tester.runAsync(() async {
+        final image = await picture.toImage(120, 57);
+        final data = (await image.toByteData())!;
+        image.dispose();
+        return [
+          data.getUint8((row * 120 + 80) * 4 + 3),
+          data.getUint8((28 * 120 + 80) * 4 + 3),
+        ];
+      });
+      picture.dispose();
+      expect(alpha![0], inInclusiveRange(_a(0.8), _a(0.9)));
+      expect(alpha[1], 0, reason: 'not on the centre line');
+    });
+
     testWidgets('mirror: the reflection is 40 % of the bar alpha', (
       tester,
     ) async {
@@ -211,13 +302,13 @@ void main() {
     });
 
     testWidgets('opacity scales the alpha', (tester) async {
-      final style = _style(KSeekKind.line, const KWaveLook());
+      final style = _style(KSeekKind.bars, const KWaveLook());
       expect(
         await _alphaAt(
           tester,
           style,
           played: true,
-          x: 60,
+          x: 62,
           y: 28,
           size: size,
           opacity: 0.5,

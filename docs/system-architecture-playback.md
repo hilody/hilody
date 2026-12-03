@@ -1221,7 +1221,7 @@ mini player band, `KSeekState.dragging` / `focused` / `keyboardFocus`; a cancell
   `look` (`KWaveLook`: density, played single / gradient / by height, rest dim / outline / hidden, feedback jelly / lens / off). One painter
   (`paintWaveShapes`) draws every kind for the played and the rest layer (clipped at the exact position) and records them as pictures keyed
   by levels, size, dpr, kind, look (without the feedback) and the theme colours the pictures use, so a position tick still only moves two clips. Dots: Ø `max(w, 2.5)`,
-  step `Ø + max(g, 1.5)`; line: a closed mirrored outline through the bar tops; mirror: baseline at 66 % of the band, reflection at 40 %
+  step `Ø + max(g, 1.5)`; line: one open, never mirrored soft envelope (quadratic through the bar tops) rising from a baseline at 78 % of the band, with a 22 % wash under it, a faint 1 dp rule below the baseline and a 2.2 dp stroke (rest outline: 1.2 dp stroke only); mirror: baseline at 66 % of the band, reflection at 40 %
   alpha. A hidden rest draws a thin `outlineVariant` line from the position on. `lib/src/playback/ui/seek_bar_look.dart` maps the domain
   style and `WaveSeekOptions` to them (exhaustive switches; `seekKindOf` is null for squiggle and flat, which have `squiggleLookOf` / `flatLookOf`).
 - **Squiggle, flat look and the ★ fallback** (`k_squiggle_seek_bar.dart`, `k_flat_styled_seek_bar.dart`, `k_seek_band.dart`; looks `KSquiggleLook`, `KFlatLook`

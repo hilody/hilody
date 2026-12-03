@@ -64,8 +64,6 @@ void paintWaveShapes(
       canvas,
       style: style,
       size: size,
-      cy: cy,
-      maxH: maxH,
       alpha: alpha,
       outline: outline,
       path:
@@ -182,8 +180,9 @@ void _paintDots(
   }
 }
 
-/// The closed outline through the tops of the bars and back through their
-/// mirrored bottoms (the line kind), one point per bar.
+/// The open curve of the line kind: one point per bar, [waveLineRise] above
+/// the baseline, joined by quadratic curves through the midpoints and ending
+/// with a straight segment to the last point. Never mirrored.
 Path waveLinePath({
   required WaveStyle style,
   required Size size,
@@ -192,6 +191,8 @@ Path waveLinePath({
   Float32List? factors,
 }) {
   final n = heights.length;
+  final path = Path();
+  if (n == 0) return path;
   final w = style.barWidth;
   final pitch = w + style.barGap;
   final offset = waveformBarsOffset(
@@ -201,70 +202,106 @@ Path waveLinePath({
     barWidth: w,
     barGap: style.barGap,
   );
-  final cy = size.height / 2;
-  double heightOf(int j) => waveBarHeight(
-    heights[j],
-    factors != null && j < factors.length ? factors[j] : 1,
-    size.height,
+  final base = waveLineBaseline(size.height);
+  final maxH = math.min(waveformMaxExtent, size.height - 24);
+  Offset pointAt(int j) => Offset(
+    offset + j * pitch + w / 2,
+    base -
+        waveLineRise(
+          waveBarHeight(
+            heights[j],
+            factors != null && j < factors.length ? factors[j] : 1,
+            size.height,
+          ),
+          maxH,
+          base,
+        ),
   );
-  final path = Path();
-  for (var j = 0; j < n; j++) {
-    final x = offset + j * pitch + w / 2;
-    final y = cy - heightOf(j) / 2;
-    j == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+  var prev = pointAt(0);
+  path.moveTo(prev.dx, prev.dy);
+  for (var j = 1; j < n; j++) {
+    final cur = pointAt(j);
+    path.quadraticBezierTo(
+      prev.dx,
+      prev.dy,
+      (prev.dx + cur.dx) / 2,
+      (prev.dy + cur.dy) / 2,
+    );
+    prev = cur;
   }
-  for (var j = n - 1; j >= 0; j--) {
-    path.lineTo(offset + j * pitch + w / 2, cy + heightOf(j) / 2);
-  }
-  return path..close();
+  return path..lineTo(prev.dx, prev.dy);
 }
 
+/// Paints the line kind: a wash under the curve down to the baseline, a faint
+/// rule just below it, then the curve; a dimmed rest outline is the curve
+/// alone, thin. Both layers of a bar share [path] and are clipped by the
+/// caller, so the seam between them stays exact.
 void _paintLine(
   Canvas canvas, {
   required WaveStyle style,
   required Size size,
-  required double cy,
-  required double maxH,
   required double alpha,
   required bool outline,
   required Path path,
 }) {
   final p = style.palette;
+  final base = waveLineBaseline(size.height);
   final shaded = style.look.played != KWavePlayed.single;
   // With a shader the alpha lives in its stops only: the paint colour is
   // multiplied into the shader output.
+  void setColour(double a) {
+    _paint
+      ..color = shaded
+          ? const Color(0xFF000000)
+          : p.primary.withValues(alpha: a)
+      ..shader = switch (style.look.played) {
+        KWavePlayed.single => null,
+        KWavePlayed.gradient => ui.Gradient.linear(
+          Offset.zero,
+          Offset(size.width, 0),
+          [p.primary.withValues(alpha: a), p.tertiary.withValues(alpha: a)],
+        ),
+        KWavePlayed.height => ui.Gradient.linear(
+          Offset(0, base),
+          Offset(0, waveformLineHeadroom),
+          [p.tertiary.withValues(alpha: a), p.primary.withValues(alpha: a)],
+        ),
+      };
+  }
+
+  final bounds = path.getBounds();
+  if (!outline) {
+    setColour(alpha * waveformLineWashAlpha / waveformPlayedAlpha);
+    _paint.style = PaintingStyle.fill;
+    canvas.drawPath(
+      Path.from(path)
+        ..lineTo(bounds.right, base)
+        ..lineTo(bounds.left, base)
+        ..close(),
+      _paint,
+    );
+    setColour(alpha * 0.5);
+    canvas.drawRect(
+      Rect.fromLTRB(
+        bounds.left,
+        base + waveformLineRuleOffset,
+        bounds.right,
+        base + waveformLineRuleOffset + 1,
+      ),
+      _paint,
+    );
+  }
+  setColour(alpha);
   _paint
-    ..color = shaded
-        ? const Color(0xFF000000)
-        : p.primary.withValues(alpha: alpha)
-    ..style = outline ? PaintingStyle.stroke : PaintingStyle.fill
-    ..strokeWidth = waveformLineOutlineStroke
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = outline ? waveformLineOutlineStroke : waveformLineStroke
     ..strokeJoin = StrokeJoin.round
-    ..shader = switch (style.look.played) {
-      KWavePlayed.single => null,
-      KWavePlayed.gradient => ui.Gradient.linear(
-        Offset.zero,
-        Offset(size.width, 0),
-        [
-          p.primary.withValues(alpha: alpha),
-          p.tertiary.withValues(alpha: alpha),
-        ],
-      ),
-      KWavePlayed.height => ui.Gradient.linear(
-        Offset(0, cy - maxH / 2),
-        Offset(0, cy + maxH / 2),
-        [
-          p.primary.withValues(alpha: alpha),
-          p.tertiary.withValues(alpha: alpha),
-          p.primary.withValues(alpha: alpha),
-        ],
-        const [0, 0.5, 1],
-      ),
-    };
+    ..strokeCap = StrokeCap.round;
   canvas.drawPath(path, _paint);
   _paint
     ..shader = null
-    ..strokeJoin = StrokeJoin.miter;
+    ..strokeJoin = StrokeJoin.miter
+    ..strokeCap = StrokeCap.butt;
 }
 
 /// The thin line that stands for a hidden rest, from [from] to the right
@@ -279,9 +316,11 @@ void paintRestLine(
 }) {
   final to = size.width - inset;
   if (from >= to) return;
-  final y = style.kind == KSeekKind.mirror
-      ? waveMirrorBaseline(size.height)
-      : size.height / 2;
+  final y = switch (style.kind) {
+    KSeekKind.mirror => waveMirrorBaseline(size.height),
+    KSeekKind.line => waveLineBaseline(size.height),
+    _ => size.height / 2,
+  };
   _paint
     ..shader = null
     ..style = PaintingStyle.fill

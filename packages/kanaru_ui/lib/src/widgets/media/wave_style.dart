@@ -35,6 +35,20 @@ const double waveformReflectionAlpha = 0.4;
 const double waveformOutlineStroke = 1;
 const double waveformLineOutlineStroke = 1.2;
 
+/// The line kind stands on this share of the band height, with its tallest
+/// point [waveformLineHeadroom] below the top.
+const double waveformLineBaseShare = 0.78;
+const double waveformLineHeadroom = 4;
+
+/// Opacity of the wash under the line when the layer is fully played; a dimmer
+/// layer scales it by the same ratio as its stroke.
+const double waveformLineWashAlpha = 0.22;
+
+/// Width of the line's stroke, and the rule just below its baseline (1 dp
+/// tall, [waveformLineRuleOffset] under the baseline, half the layer alpha).
+const double waveformLineStroke = 2.2;
+const double waveformLineRuleOffset = 1;
+
 /// The theme colours the shapes are drawn with.
 class WavePalette {
   const WavePalette({
@@ -135,6 +149,21 @@ double waveMirrorRise(double height, double maxHeight, double baseline) =>
     math.min(
       height / maxHeight * (baseline - waveformMirrorHeadroom),
       baseline - 2,
+    );
+
+/// y of the baseline of the line kind in a band [bandHeight] tall.
+double waveLineBaseline(double bandHeight) =>
+    bandHeight * waveformLineBaseShare;
+
+/// How far a point of [height] (of at most [maxHeight]) rises above the line
+/// baseline: at least 1.5, never within 2 dp of the top.
+double waveLineRise(double height, double maxHeight, double baseline) =>
+    math.max(
+      1.5,
+      math.min(
+        height / maxHeight * (baseline - waveformLineHeadroom),
+        baseline - 2,
+      ),
     );
 
 /// Rounds [v] to a device pixel.
