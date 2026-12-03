@@ -73,6 +73,19 @@ void main() {
     });
   });
 
+  group('invisible characters', () {
+    test('are dropped, accents and letters kept', () {
+      expect(groupKey('Na\u200bme'), 'name');
+      expect(groupKey('\ufeffName'), 'name');
+      expect(groupKey('Na\u00adme'), 'name');
+      expect(groupKey('\u200b'), '');
+      expect(groupKey('Ølsen'), 'ølsen');
+      expect(groupKey('Łódź'), 'łódź');
+      expect(groupKey('ＡＢＣ'), 'ａｂｃ');
+    });
+    test('keys version is 2', () => expect(libraryKeysVersion, 2));
+  });
+
   group('control characters', () {
     test('become spaces', () {
       expect(groupKey('a\u0000b\u001fc\u007fd'), 'a b c d');

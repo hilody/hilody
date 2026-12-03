@@ -13,8 +13,8 @@ them, the library reads the stored columns.
 
 | Function | Result |
 |---|---|
-| `groupKey(String name)` | Control characters become spaces; NFC; lower case; trimmed; inner whitespace collapsed. Accents kept: "Hà" and "Ha" are different artists. |
-| `searchForm(String text)` | `groupKey` with diacritics folded (`foldDiacritics`). Used for FTS columns and the in-list filter. |
+| `groupKey(String name)` | Invisible characters (soft hyphen, U+200B-U+200F, bidi marks, U+2060-U+2064, BOM; `stripInvisible`) dropped first; control characters become spaces; NFC; lower case; trimmed; inner whitespace collapsed. Accents kept (`ł`, `ø`, `ß` too; fullwidth letters unchanged): "Hà" and "Ha" are different artists. |
+| `searchForm(String text)` | `groupKey` with diacritics folded (`foldDiacritics`: also `đ ð ø ł ß æ œ þ ı` to ASCII, `ß` to `ss`, fullwidth ASCII to ASCII, ideographic space to a space). Used for FTS columns and the in-list filter. |
 | `sortForm(String text)` | Same as `searchForm`. A leading "the" or "a" is not removed. |
 | `albumArtistKeyFor({String? albumArtist, required List<String> artists})` | Raw (apply `groupKey` yourself): album artist, else first non-empty track artist, else `''`. |
 | `songKey({required String title, required List<String> artists})` | Stable 16-hex hash of `groupKey(title)` and `groupKey(first artist)`. |
@@ -25,8 +25,11 @@ them, the library reads the stored columns.
 - `AlbumKey(artistKey, titleKey)`: `encode()` and `static decode(String)`.
   `ArtistKey(key)`: `encode()` and `static decode(String)`. Both decoders return
   null for a malformed or non-canonical id.
-- `libraryKeysVersion` (1): bump it when any function changes. The scanner
+- `libraryKeysVersion` (2): bump it when any function changes. The scanner
   recomputes the keys of rows whose `tracks.keys_version` is lower.
+  Stored references that hold encoded keys (custom covers, history and saved-queue
+  contexts, `playback.context`, AI chat chips) are not re-keyed: before release a
+  keys change relies on the dev wipe; the first bump after release must re-key them.
 
 ### Stored-column rule
 

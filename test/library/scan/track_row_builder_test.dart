@@ -514,11 +514,17 @@ void main() {
     expect(_v(b.row.genre), isNull);
   });
 
-  test('a genre of an invisible character never aborts the row', () {
-    // Invisible characters are not stripped from keys yet: the value is a
-    // group of its own, written like any other name.
+  test('a genre of an invisible character gives no row', () {
     final b = _build(_ok(const TagFields(title: 'T', genres: ['\u200b'])));
-    expect(b.names.lists[TrackNameTable.genres], hasLength(1));
+    expect(b.names.lists[TrackNameTable.genres], isEmpty);
+    expect(_v(b.row.genre), isNull);
+  });
+
+  test('an artist of an invisible character never aborts the row', () {
+    final b = _build(
+      _ok(const TagFields(title: 'T', artists: ['\u200b'], album: 'X')),
+    );
+    expect(b.names.lists[TrackNameTable.artists], isEmpty);
   });
 
   test('no composer and no genre give no rows and null columns', () {

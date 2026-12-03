@@ -6,17 +6,17 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 
 /// Bump when any function below changes; the scanner rewrites keys of rows
 /// with `tracks.keys_version` < this.
-const int libraryKeysVersion = 1;
+const int libraryKeysVersion = 2;
 
 final RegExp _whitespace = RegExp(r'\s+');
 final RegExp _controls = RegExp(r'[\x00-\x1F\x7F]');
 
-/// Grouping key: control characters become spaces, then NFC, lower case,
+/// Grouping key: invisible characters dropped first, control characters become spaces, then NFC, lower case,
 /// trimmed, inner whitespace collapsed; accents KEPT (Vietnamese "Hà" and "Ha" are different artists).
 String groupKey(String name) {
   // Precomposed form makes "ũ" typed as u + U+0303 equal the single code point.
   return unorm
-      .nfc(name.replaceAll(_controls, ' '))
+      .nfc(stripInvisible(name).replaceAll(_controls, ' '))
       .toLowerCase()
       .trim()
       .replaceAll(_whitespace, ' ');

@@ -16,6 +16,10 @@ void main() {
     expect(split('BAC/DCE'), ['BAC', 'DCE']);
   });
 
+  test('names differing by an invisible character are one name', () {
+    expect(splitArtists(['A; A\u200b']), ['A']);
+  });
+
   test('splits on featuring words between whitespace only', () {
     expect(split('A feat. B'), ['A', 'B']);
     expect(split('A FEAT B'), ['A', 'B']);

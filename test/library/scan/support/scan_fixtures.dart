@@ -9,6 +9,7 @@ import 'package:drift/drift.dart'
         Value,
         Variable;
 import 'package:drift/native.dart';
+import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/scan/native_tag_reader.dart';
 import 'package:kanaru/src/library/data/scan/tag_pass.dart';
@@ -198,7 +199,7 @@ Future<void> addManyTracks(AppDatabase db, int sourceId, int count) =>
             mtimeMs: const Value(10),
             sizeBytes: const Value(100),
             tagsVersion: const Value(tagsPassVersion),
-            keysVersion: const Value(1),
+            keysVersion: const Value(libraryKeysVersion),
             addedAt: 1000,
             updatedAt: 1000,
           ),
