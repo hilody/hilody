@@ -333,6 +333,23 @@ void main() {
       return [for (final r in rows) r.read<String>('k')];
     }
 
+    test('an invisible-only artist and genre do not abort the batch', () async {
+      final out = await writeBatch(db, folder.sourceId, [
+        snapNames('a.mp3', const TagFields(title: 'A', artists: ['X'])),
+        snapNames(
+          'b.mp3',
+          const TagFields(title: 'B', artists: ['\u200b'], genres: ['\u200b']),
+        ),
+        snapNames('c.mp3', const TagFields(title: 'C', artists: ['Z'])),
+      ]);
+      expect(out, isNotNull);
+      final b = await trackAt(db, folder.sourceId, 'b.mp3');
+      await trackAt(db, folder.sourceId, 'a.mp3');
+      await trackAt(db, folder.sourceId, 'c.mp3');
+      expect(await keysOf('track_artists', 'artist_key', b.id), isEmpty);
+      expect(await keysOf('track_genres', 'genre_key', b.id), isEmpty);
+    });
+
     test('composers and genres are written with the track', () async {
       await writeBatch(db, folder.sourceId, [
         snapNames(

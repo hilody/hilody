@@ -527,6 +527,26 @@ void main() {
     expect(b.names.lists[TrackNameTable.artists], isEmpty);
   });
 
+  test('an invisible-only title falls back to the file name', () {
+    final b = _build(_ok(const TagFields(title: '\u200b')));
+    expect(_v(b.row.title), isNot('\u200b'));
+    expect(_v(b.row.title), isNotEmpty);
+  });
+
+  test('an invisible-only album artist behaves like no tag', () {
+    final b = _build(
+      _ok(
+        const TagFields(
+          title: 'T',
+          artists: ['Foo'],
+          album: 'X',
+          albumArtists: ['\u200b'],
+        ),
+      ),
+    );
+    expect(_v(b.row.albumArtist), isNull);
+  });
+
   test('no composer and no genre give no rows and null columns', () {
     final b = _build(_ok(const TagFields(title: 'T')));
     expect(b.names.lists[TrackNameTable.composers], isEmpty);

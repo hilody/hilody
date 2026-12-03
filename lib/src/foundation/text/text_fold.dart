@@ -48,7 +48,11 @@ final RegExp _letters = RegExp('[đðøłßæœþı]');
 /// Reference fold: drop invisible characters, fullwidth to ASCII, NFD, drop
 /// combining marks (U+0300-U+036F), NFC (keeps kana dakuten), lower case,
 /// then the non-decomposing letters (đ ð ø ł ß æ œ þ ı).
+/// Number of [_slowFold] calls; tests read it to prove the fast path is used.
+int debugSlowFoldCalls = 0;
+
 String _slowFold(String s) {
+  debugSlowFoldCalls++;
   final narrow = stripInvisible(s)
       .replaceAllMapped(_fullwidth, (m) => _unwide(m[0]!.codeUnitAt(0)));
   final stripped = unorm.nfd(narrow).replaceAll(_combiningMarks, '');
@@ -88,9 +92,10 @@ bool _isCaseOnly(int u) =>
     (u >= 0xff00 && u <= 0xffef && !(u >= 0xff01 && u <= 0xff5e));
 
 /// Drop invisible characters, fullwidth ASCII to ASCII, NFD -> drop combining
-/// marks (U+0300-U+036F) -> NFC -> lower case -> đ ð ø ł ß æ œ þ ı to ASCII. "Vũ Cát Tường" becomes "vu cat tuong"; CJK is unchanged and
-/// kana keep their dakuten. Single pass with a lookup table; returns [s]
-/// itself when nothing changes.
+/// marks (U+0300-U+036F) -> NFC -> lower case -> đ ð ø ł ß æ œ þ ı to ASCII.
+/// "Vũ Cát Tường" becomes "vu cat tuong"; CJK is unchanged and kana keep
+/// their dakuten. Single pass with a lookup table; returns [s] itself when
+/// nothing changes.
 String foldDiacritics(String s) {
   final table = _table ??= _buildTable();
   StringBuffer? out;

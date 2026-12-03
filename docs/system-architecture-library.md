@@ -25,8 +25,11 @@ them, the library reads the stored columns.
 - `AlbumKey(artistKey, titleKey)`: `encode()` and `static decode(String)`.
   `ArtistKey(key)`: `encode()` and `static decode(String)`. Both decoders return
   null for a malformed or non-canonical id.
-- `libraryKeysVersion` (2): bump it when any function changes. The scanner
-  recomputes the keys of rows whose `tracks.keys_version` is lower.
+- `libraryKeysVersion` (2): bump it when any function changes. A bump makes
+  the scanner re-read every local file (a full tag read) and rewrite the keys
+  of rows whose `tracks.keys_version` is lower. Rows the scanner does not read
+  (online rows in `card_track_row.dart`, playlist-import rows in
+  `playlist_import_writes.dart`) are not recomputed.
   Stored references that hold encoded keys (custom covers, history and saved-queue
   contexts, `playback.context`, AI chat chips) are not re-keyed: before release a
   keys change relies on the dev wipe; the first bump after release must re-key them.

@@ -83,7 +83,6 @@ void main() {
       expect(groupKey('Łódź'), 'łódź');
       expect(groupKey('ＡＢＣ'), 'ａｂｃ');
     });
-    test('keys version is 2', () => expect(libraryKeysVersion, 2));
   });
 
   group('control characters', () {

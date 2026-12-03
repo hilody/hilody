@@ -11,8 +11,9 @@ const int libraryKeysVersion = 2;
 final RegExp _whitespace = RegExp(r'\s+');
 final RegExp _controls = RegExp(r'[\x00-\x1F\x7F]');
 
-/// Grouping key: invisible characters dropped first, control characters become spaces, then NFC, lower case,
-/// trimmed, inner whitespace collapsed; accents KEPT (Vietnamese "Hà" and "Ha" are different artists).
+/// Grouping key: invisible characters dropped first, control characters
+/// become spaces, then NFC, lower case, trimmed, inner whitespace collapsed;
+/// accents KEPT (Vietnamese "Hà" and "Ha" are different artists).
 String groupKey(String name) {
   // Precomposed form makes "ũ" typed as u + U+0303 equal the single code point.
   return unorm

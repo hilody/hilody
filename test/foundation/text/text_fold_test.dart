@@ -77,16 +77,20 @@ void main() {
       expect(identical(stripInvisible(s), s), isTrue);
       expect(stripInvisible('a\u200bb\u202ec\u2066d'), 'abcd');
     });
-    test('fold speed: 100k short names under a generous bound', () {
-      final names = List.generate(100000, (i) => 'Artist Name $i Đức Łódź');
-      final sw = Stopwatch()..start();
+    test('100k short names never take the slow path', () {
+      foldDiacritics('Đ'); // builds the table (it uses the slow path)
+      final before = debugSlowFoldCalls;
       var n = 0;
-      for (final x in names) {
-        n += foldDiacritics(x).length;
+      for (var i = 0; i < 100000; i++) {
+        n += foldDiacritics('Artist Name $i Đức Łódź').length;
       }
-      sw.stop();
       expect(n, greaterThan(0));
-      expect(sw.elapsedMilliseconds, lessThan(2000));
+      expect(debugSlowFoldCalls, before);
+    });
+    test('the counter sees the slow path', () {
+      final before = debugSlowFoldCalls;
+      foldDiacritics('\u2126 x');
+      expect(debugSlowFoldCalls, greaterThan(before));
     });
   });
 
