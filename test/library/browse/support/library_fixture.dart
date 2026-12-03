@@ -80,7 +80,8 @@ Future<int> addLibraryTrack(
           for (final a in artists) (key: groupKey(a), name: a),
         ],
       }),
-      fresh: true,
+      // Adding the same file twice replaces its names, as a rescan does.
+      fresh: false,
     ),
   );
   db.notifyUpdates({const TableUpdate('track_artists')});

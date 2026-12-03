@@ -112,17 +112,8 @@ void main() {
     final composerOnly = await add('c.flac', 'zzz', composer: 'moon');
     final artist = await add('a.flac', 'bbb', artist: 'moon');
     final title = await add('t.flac', 'moon');
-    final rows = await db
-        .customSelect(
-          'SELECT rowid FROM track_search WHERE track_search MATCH ? '
-          'ORDER BY bm25(track_search, $trackSearchWeights)',
-          variables: [Variable.withString(ftsPrefixQuery('moon')!)],
-        )
-        .get();
-    expect(
-      [for (final r in rows) r.read<int>('rowid')],
-      [title, artist, composerOnly],
-    );
+    final res = await TrackSearchQuery(db).searchTracks('moon');
+    expect([for (final r in res.rows) r.id], [title, artist, composerOnly]);
   });
 
   test('delete removes the row from the index', () async {

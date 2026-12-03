@@ -353,6 +353,22 @@ void main() {
       expect(t.composerSearch, 'calvin harris dua lipa');
     });
 
+    test('a locator listed twice in one batch writes its lists once', () async {
+      await writeBatch(db, folder.sourceId, [
+        snapNames(
+          'a.mp3',
+          const TagFields(title: 'A', genres: ['Rock'], composers: ['X']),
+        ),
+        snapNames(
+          'a.mp3',
+          const TagFields(title: 'A', genres: ['Jazz'], composers: ['Y']),
+        ),
+      ]);
+      final t = await trackAt(db, folder.sourceId, 'a.mp3');
+      expect(await keysOf('track_genres', 'genre_key', t.id), ['jazz']);
+      expect(await keysOf('track_composers', 'composer_key', t.id), ['y']);
+    });
+
     test('a rewrite replaces the old lists', () async {
       await writeBatch(db, folder.sourceId, [
         snapNames(
