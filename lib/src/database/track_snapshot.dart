@@ -60,6 +60,7 @@ const trackScanColumns = {
   'cover_scan_version',
   'lyrics_version',
   'scan_error',
+  'cover_error',
 };
 
 /// Columns the user owns; survive every snapshot upsert.

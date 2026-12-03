@@ -49,14 +49,14 @@ bool _pathsMatch(CoverRead r, String key) {
 }
 
 _Update _setError(int id, String kind) => _Update(
-  'UPDATE tracks SET scan_error = ? WHERE id = ?',
+  'UPDATE tracks SET cover_error = ? WHERE id = ?',
   [Variable.withString(kind), Variable.withInt(id)],
 );
 
 /// Turns [results] into narrow updates of `tracks` (and `cover_colors`):
 /// `Found` stores the key and the pass version; `NoCover` clears the key,
 /// except without sidecars, where the version stays so sidecar covers arrive
-/// once the permission is back; a transient failure records `scan_error` and
+/// once the permission is back; a transient failure records `cover_error` and
 /// keeps key and version; a permanent one (the audio file is unreadable)
 /// clears the key and bumps the version. The paths Rust reports must equal
 /// [coverRelativePath], else the result counts as a transient failure.
@@ -90,7 +90,7 @@ Future<CoverBatchOutcome> applyCoverResults(
         updates.add(
           _Update(
             'UPDATE tracks SET cover_key = ?, cover_scan_version = ?, '
-            'scan_error = NULL WHERE id = ?',
+            'cover_error = NULL WHERE id = ?',
             [
               Variable.withString(key),
               Variable.withInt(coverPassVersion),
@@ -131,7 +131,7 @@ Future<CoverBatchOutcome> applyCoverResults(
           updates.add(
             _Update(
               'UPDATE tracks SET ${keepKey}cover_scan_version = ?, '
-              'scan_error = ? WHERE id = ?',
+              'cover_error = ? WHERE id = ?',
               [
                 Variable.withInt(coverPassVersion),
                 Variable.withString(kind),

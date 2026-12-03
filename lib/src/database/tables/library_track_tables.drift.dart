@@ -59,6 +59,7 @@ typedef $$TracksTableCreateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<int> coverScanVersion,
   i0.Value<int> lyricsVersion,
   i0.Value<String?> scanError,
+  i0.Value<String?> coverError,
   i0.Value<String?> nameKey,
   i0.Value<int> dupHidden,
   i0.Value<int?> rating,
@@ -120,6 +121,7 @@ typedef $$TracksTableUpdateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<int> coverScanVersion,
   i0.Value<int> lyricsVersion,
   i0.Value<String?> scanError,
+  i0.Value<String?> coverError,
   i0.Value<String?> nameKey,
   i0.Value<int> dupHidden,
   i0.Value<int?> rating,
@@ -524,6 +526,11 @@ class $$TracksTableFilterComposer
 
   i0.ColumnFilters<String> get scanError => $composableBuilder(
     column: $table.scanError,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get coverError => $composableBuilder(
+    column: $table.coverError,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -987,6 +994,11 @@ class $$TracksTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
+  i0.ColumnOrderings<String> get coverError => $composableBuilder(
+    column: $table.coverError,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
   i0.ColumnOrderings<String> get nameKey => $composableBuilder(
     column: $table.nameKey,
     builder: (column) => i0.ColumnOrderings(column),
@@ -1253,6 +1265,11 @@ class $$TracksTableAnnotationComposer
 
   i0.GeneratedColumn<String> get scanError =>
       $composableBuilder(column: $table.scanError, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get coverError => $composableBuilder(
+    column: $table.coverError,
+    builder: (column) => column,
+  );
 
   i0.GeneratedColumn<String> get nameKey =>
       $composableBuilder(column: $table.nameKey, builder: (column) => column);
@@ -1541,6 +1558,7 @@ class $$TracksTableTableManager
                 i0.Value<int> coverScanVersion = const i0.Value.absent(),
                 i0.Value<int> lyricsVersion = const i0.Value.absent(),
                 i0.Value<String?> scanError = const i0.Value.absent(),
+                i0.Value<String?> coverError = const i0.Value.absent(),
                 i0.Value<String?> nameKey = const i0.Value.absent(),
                 i0.Value<int> dupHidden = const i0.Value.absent(),
                 i0.Value<int?> rating = const i0.Value.absent(),
@@ -1601,6 +1619,7 @@ class $$TracksTableTableManager
                 coverScanVersion: coverScanVersion,
                 lyricsVersion: lyricsVersion,
                 scanError: scanError,
+                coverError: coverError,
                 nameKey: nameKey,
                 dupHidden: dupHidden,
                 rating: rating,
@@ -1663,6 +1682,7 @@ class $$TracksTableTableManager
                 i0.Value<int> coverScanVersion = const i0.Value.absent(),
                 i0.Value<int> lyricsVersion = const i0.Value.absent(),
                 i0.Value<String?> scanError = const i0.Value.absent(),
+                i0.Value<String?> coverError = const i0.Value.absent(),
                 i0.Value<String?> nameKey = const i0.Value.absent(),
                 i0.Value<int> dupHidden = const i0.Value.absent(),
                 i0.Value<int?> rating = const i0.Value.absent(),
@@ -1723,6 +1743,7 @@ class $$TracksTableTableManager
                 coverScanVersion: coverScanVersion,
                 lyricsVersion: lyricsVersion,
                 scanError: scanError,
+                coverError: coverError,
                 nameKey: nameKey,
                 dupHidden: dupHidden,
                 rating: rating,
@@ -4097,6 +4118,17 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     type: i0.DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const i0.VerificationMeta _coverErrorMeta = const i0.VerificationMeta(
+    'coverError',
+  );
+  @override
+  late final i0.GeneratedColumn<String> coverError = i0.GeneratedColumn<String>(
+    'cover_error',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const i0.VerificationMeta _nameKeyMeta = const i0.VerificationMeta(
     'nameKey',
   );
@@ -4263,6 +4295,7 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     coverScanVersion,
     lyricsVersion,
     scanError,
+    coverError,
     nameKey,
     dupHidden,
     rating,
@@ -4632,6 +4665,12 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         scanError.isAcceptableOrUnknown(data['scan_error']!, _scanErrorMeta),
       );
     }
+    if (data.containsKey('cover_error')) {
+      context.handle(
+        _coverErrorMeta,
+        coverError.isAcceptableOrUnknown(data['cover_error']!, _coverErrorMeta),
+      );
+    }
     if (data.containsKey('name_key')) {
       context.handle(
         _nameKeyMeta,
@@ -4917,6 +4956,10 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         i0.DriftSqlType.string,
         data['${effectivePrefix}scan_error'],
       ),
+      coverError: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}cover_error'],
+      ),
       nameKey: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.string,
         data['${effectivePrefix}name_key'],
@@ -5036,8 +5079,12 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
   /// Reserved for the lyrics module; 0 = no lyrics tokens.
   final int lyricsVersion;
 
-  /// Error kind of the last failed pass; NULL = ok.
+  /// Error kind of the last failed tag pass; NULL = ok.
   final String? scanError;
+
+  /// Error kind of the last failed cover pass; NULL = ok. Apart from
+  /// `scan_error` so a cover timeout never reads as "tags unreadable".
+  final String? coverError;
 
   /// `groupKey` of the file name without folder and extension, written with
   /// the row by the scanner on every read; NULL = never merges, '' for an
@@ -5108,6 +5155,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     required this.coverScanVersion,
     required this.lyricsVersion,
     this.scanError,
+    this.coverError,
     this.nameKey,
     required this.dupHidden,
     this.rating,
@@ -5242,6 +5290,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     map['lyrics_version'] = i0.Variable<int>(lyricsVersion);
     if (!nullToAbsent || scanError != null) {
       map['scan_error'] = i0.Variable<String>(scanError);
+    }
+    if (!nullToAbsent || coverError != null) {
+      map['cover_error'] = i0.Variable<String>(coverError);
     }
     if (!nullToAbsent || nameKey != null) {
       map['name_key'] = i0.Variable<String>(nameKey);
@@ -5389,6 +5440,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       scanError: scanError == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(scanError),
+      coverError: coverError == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(coverError),
       nameKey: nameKey == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(nameKey),
@@ -5471,6 +5525,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       coverScanVersion: serializer.fromJson<int>(json['coverScanVersion']),
       lyricsVersion: serializer.fromJson<int>(json['lyricsVersion']),
       scanError: serializer.fromJson<String?>(json['scanError']),
+      coverError: serializer.fromJson<String?>(json['coverError']),
       nameKey: serializer.fromJson<String?>(json['nameKey']),
       dupHidden: serializer.fromJson<int>(json['dupHidden']),
       rating: serializer.fromJson<int?>(json['rating']),
@@ -5538,6 +5593,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       'coverScanVersion': serializer.toJson<int>(coverScanVersion),
       'lyricsVersion': serializer.toJson<int>(lyricsVersion),
       'scanError': serializer.toJson<String?>(scanError),
+      'coverError': serializer.toJson<String?>(coverError),
       'nameKey': serializer.toJson<String?>(nameKey),
       'dupHidden': serializer.toJson<int>(dupHidden),
       'rating': serializer.toJson<int?>(rating),
@@ -5601,6 +5657,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     int? coverScanVersion,
     int? lyricsVersion,
     i0.Value<String?> scanError = const i0.Value.absent(),
+    i0.Value<String?> coverError = const i0.Value.absent(),
     i0.Value<String?> nameKey = const i0.Value.absent(),
     int? dupHidden,
     i0.Value<int?> rating = const i0.Value.absent(),
@@ -5671,6 +5728,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     coverScanVersion: coverScanVersion ?? this.coverScanVersion,
     lyricsVersion: lyricsVersion ?? this.lyricsVersion,
     scanError: scanError.present ? scanError.value : this.scanError,
+    coverError: coverError.present ? coverError.value : this.coverError,
     nameKey: nameKey.present ? nameKey.value : this.nameKey,
     dupHidden: dupHidden ?? this.dupHidden,
     rating: rating.present ? rating.value : this.rating,
@@ -5775,6 +5833,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           ? data.lyricsVersion.value
           : this.lyricsVersion,
       scanError: data.scanError.present ? data.scanError.value : this.scanError,
+      coverError: data.coverError.present
+          ? data.coverError.value
+          : this.coverError,
       nameKey: data.nameKey.present ? data.nameKey.value : this.nameKey,
       dupHidden: data.dupHidden.present ? data.dupHidden.value : this.dupHidden,
       rating: data.rating.present ? data.rating.value : this.rating,
@@ -5848,6 +5909,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           ..write('coverScanVersion: $coverScanVersion, ')
           ..write('lyricsVersion: $lyricsVersion, ')
           ..write('scanError: $scanError, ')
+          ..write('coverError: $coverError, ')
           ..write('nameKey: $nameKey, ')
           ..write('dupHidden: $dupHidden, ')
           ..write('rating: $rating, ')
@@ -5913,6 +5975,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     coverScanVersion,
     lyricsVersion,
     scanError,
+    coverError,
     nameKey,
     dupHidden,
     rating,
@@ -5977,6 +6040,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           other.coverScanVersion == this.coverScanVersion &&
           other.lyricsVersion == this.lyricsVersion &&
           other.scanError == this.scanError &&
+          other.coverError == this.coverError &&
           other.nameKey == this.nameKey &&
           other.dupHidden == this.dupHidden &&
           other.rating == this.rating &&
@@ -6039,6 +6103,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
   final i0.Value<int> coverScanVersion;
   final i0.Value<int> lyricsVersion;
   final i0.Value<String?> scanError;
+  final i0.Value<String?> coverError;
   final i0.Value<String?> nameKey;
   final i0.Value<int> dupHidden;
   final i0.Value<int?> rating;
@@ -6099,6 +6164,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.coverScanVersion = const i0.Value.absent(),
     this.lyricsVersion = const i0.Value.absent(),
     this.scanError = const i0.Value.absent(),
+    this.coverError = const i0.Value.absent(),
     this.nameKey = const i0.Value.absent(),
     this.dupHidden = const i0.Value.absent(),
     this.rating = const i0.Value.absent(),
@@ -6160,6 +6226,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.coverScanVersion = const i0.Value.absent(),
     this.lyricsVersion = const i0.Value.absent(),
     this.scanError = const i0.Value.absent(),
+    this.coverError = const i0.Value.absent(),
     this.nameKey = const i0.Value.absent(),
     this.dupHidden = const i0.Value.absent(),
     this.rating = const i0.Value.absent(),
@@ -6227,6 +6294,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Expression<int>? coverScanVersion,
     i0.Expression<int>? lyricsVersion,
     i0.Expression<String>? scanError,
+    i0.Expression<String>? coverError,
     i0.Expression<String>? nameKey,
     i0.Expression<int>? dupHidden,
     i0.Expression<int>? rating,
@@ -6289,6 +6357,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       if (coverScanVersion != null) 'cover_scan_version': coverScanVersion,
       if (lyricsVersion != null) 'lyrics_version': lyricsVersion,
       if (scanError != null) 'scan_error': scanError,
+      if (coverError != null) 'cover_error': coverError,
       if (nameKey != null) 'name_key': nameKey,
       if (dupHidden != null) 'dup_hidden': dupHidden,
       if (rating != null) 'rating': rating,
@@ -6353,6 +6422,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Value<int>? coverScanVersion,
     i0.Value<int>? lyricsVersion,
     i0.Value<String?>? scanError,
+    i0.Value<String?>? coverError,
     i0.Value<String?>? nameKey,
     i0.Value<int>? dupHidden,
     i0.Value<int?>? rating,
@@ -6414,6 +6484,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       coverScanVersion: coverScanVersion ?? this.coverScanVersion,
       lyricsVersion: lyricsVersion ?? this.lyricsVersion,
       scanError: scanError ?? this.scanError,
+      coverError: coverError ?? this.coverError,
       nameKey: nameKey ?? this.nameKey,
       dupHidden: dupHidden ?? this.dupHidden,
       rating: rating ?? this.rating,
@@ -6580,6 +6651,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     if (scanError.present) {
       map['scan_error'] = i0.Variable<String>(scanError.value);
     }
+    if (coverError.present) {
+      map['cover_error'] = i0.Variable<String>(coverError.value);
+    }
     if (nameKey.present) {
       map['name_key'] = i0.Variable<String>(nameKey.value);
     }
@@ -6667,6 +6741,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
           ..write('coverScanVersion: $coverScanVersion, ')
           ..write('lyricsVersion: $lyricsVersion, ')
           ..write('scanError: $scanError, ')
+          ..write('coverError: $coverError, ')
           ..write('nameKey: $nameKey, ')
           ..write('dupHidden: $dupHidden, ')
           ..write('rating: $rating, ')

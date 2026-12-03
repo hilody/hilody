@@ -188,6 +188,7 @@ BuiltTrack buildTrackRow({
     keysVersion: const Value(libraryKeysVersion),
     scanError: Value(error?.kind),
     coverScanVersion: resetCovers ? const Value(0) : const Value.absent(),
+    coverError: resetCovers ? const Value(null) : const Value.absent(),
     addedAt: Value(now),
     updatedAt: Value(now),
   );

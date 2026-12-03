@@ -128,7 +128,7 @@ Future<List<Map<String, Object?>>> coverRows(AppDatabase db) async {
   final rows = await db
       .customSelect(
         'SELECT id, locator, status, cover_key, cover_scan_version, '
-        'scan_error FROM tracks ORDER BY id',
+        'scan_error, cover_error FROM tracks ORDER BY id',
       )
       .get();
   return [for (final r in rows) r.data];

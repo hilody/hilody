@@ -123,8 +123,12 @@ class Tracks extends Table {
   /// Reserved for the lyrics module; 0 = no lyrics tokens.
   IntColumn get lyricsVersion => integer().withDefault(const Constant(0))();
 
-  /// Error kind of the last failed pass; NULL = ok.
+  /// Error kind of the last failed tag pass; NULL = ok.
   TextColumn get scanError => text().nullable()();
+
+  /// Error kind of the last failed cover pass; NULL = ok. Apart from
+  /// `scan_error` so a cover timeout never reads as "tags unreadable".
+  TextColumn get coverError => text().nullable()();
 
   // Duplicate hiding
   /// `groupKey` of the file name without folder and extension, written with
