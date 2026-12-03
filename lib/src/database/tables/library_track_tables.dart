@@ -23,27 +23,13 @@ abstract final class TrackStatus {
 /// One row per track of every source (local, remote, plugin). Foreign keys
 /// into this table are always `ON DELETE RESTRICT`.
 @DataClassName('Track')
-@TableIndex.sql(
-  'CREATE INDEX tracks_present_title ON tracks (title_sort, id) '
-  "WHERE status = 'present'",
-)
 @TableIndex(name: 'tracks_status', columns: {#status, #sourceId})
 @TableIndex(name: 'tracks_added_at', columns: {#addedAt})
 @TableIndex(
   name: 'tracks_album_key',
   columns: {#albumArtistKey, #albumTitleKey},
 )
-@TableIndex(name: 'tracks_song_key', columns: {#songKey})
-@TableIndex(name: 'tracks_rel_path', columns: {#sourceId, #relPath})
 @TableIndex(name: 'tracks_language', columns: {#language})
-@TableIndex.sql(
-  'CREATE INDEX tracks_tags_version ON tracks (tags_version) '
-  "WHERE status = 'present'",
-)
-@TableIndex.sql(
-  'CREATE INDEX tracks_keys_version ON tracks (keys_version) '
-  "WHERE status = 'present'",
-)
 @TableIndex.sql(
   'CREATE INDEX tracks_cover_version ON tracks (cover_scan_version) '
   "WHERE status = 'present'",

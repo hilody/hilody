@@ -567,7 +567,7 @@ to the snapshot columns:
 | `lyrics_version` | Reserved for the lyrics module; 0 means no lyrics tokens |
 | `scan_error` | Error kind of the last failed pass; NULL means ok |
 
-Indexes: `tracks_tags_version`, `tracks_keys_version`, `tracks_cover_version`.
+Index: `tracks_cover_version`. Version checks for tags and keys run in Dart from `storedRowsOf`, so those versions have no index.
 
 **Rule.** A pass writes its version only on success or on a permanent error.
 On a transient error it writes `scan_error` and leaves the version alone, so the

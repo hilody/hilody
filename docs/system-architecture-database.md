@@ -42,8 +42,8 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 - Times are epoch milliseconds, `INTEGER`.
 - Booleans are `INTEGER NOT NULL CHECK (x IN (0, 1))`.
 - `CHECK` is used only on fixed sets: track status, rating range, booleans, `custom_covers.kind` (adding a kind after the first release is a table rebuild). Open-ended kinds (`sources.kind`, `playlists.kind`, `saved_items.kind`) are validated by Dart constants, so adding a kind needs no table rebuild.
-- `foreign_keys = ON` and `recursive_triggers = ON` on every connection, set by `configureConnection` in `setup:` (runs inside the database isolate, so it must stay a top-level function; register any future custom SQL function or collation there too) and again in `beforeOpen`.
-- `AppDatabase.file` uses `NativeDatabase.createInBackground`: SQLite runs on its own isolate. `await appDb.openedConnection()` opens the database and returns the connection extension databases open on (`ProDatabase.connect(await appDb.openedConnection())`); bootstrap hands startup hooks that result. This is enforced in code because the remote executor runs the migration of the last database that touched it: an extension that queried before `AppDatabase` opened would run its own create step. `sharedConnection` is the raw getter, valid only after open. Extension databases, watch streams and transactions behave as on an in-memory database (`test/database/background_isolate_test.dart`). `beforeOpen` and the schema guard run on the calling isolate; their errors and SQLite's reach callers as `DriftRemoteException` (nested for `beforeOpen`). For a SQLite error, `remoteCause` is the `SqliteException` itself (one level), unwrapped by one helper; for `beforeOpen` and guard errors rely only on `toString()` (the original message, so the startup error screen shows the same text). The connection must stay single (no `readPool`): TEMP tables and transactions are per connection. Journal mode is SQLite's default (rollback journal, no WAL), so every commit is durable when it returns and nothing flushes or closes the database on exit.
+- Pragmas on every connection, set by `configureConnection` in `setup:`, in this order: `busy_timeout = 5000` (first, because switching to WAL needs a lock another process may hold), `journal_mode = WAL`, `synchronous = NORMAL`, `journal_size_limit = 8388608` (the `-wal` shrinks back to 8 MiB after a big transaction), `foreign_keys = ON`, `recursive_triggers = ON`. `configureConnection` runs inside the database isolate, so it must stay a top-level function; register any future custom SQL function or collation there too. `beforeOpen` repeats the per-connection pragmas.
+- `AppDatabase.file` uses `NativeDatabase.createInBackground`: SQLite runs on its own isolate. `await appDb.openedConnection()` opens the database and returns the connection extension databases open on (`ProDatabase.connect(await appDb.openedConnection())`); bootstrap hands startup hooks that result. This is enforced in code because the remote executor runs the migration of the last database that touched it: an extension that queried before `AppDatabase` opened would run its own create step. `sharedConnection` is the raw getter, valid only after open. Extension databases, watch streams and transactions behave as on an in-memory database (`test/database/background_isolate_test.dart`). `beforeOpen` and the schema guard run on the calling isolate; their errors and SQLite's reach callers as `DriftRemoteException` (nested for `beforeOpen`). For a SQLite error, `remoteCause` is the `SqliteException` itself (one level), unwrapped by one helper; for `beforeOpen` and guard errors rely only on `toString()` (the original message, so the startup error screen shows the same text). The connection must stay single (no `readPool`): TEMP tables and transactions are per connection. WAL with `synchronous = NORMAL` (set unconditionally) makes a commit a log append instead of two fsyncs (about 12 ms to 0.05 ms for one row). Trade-off: after a power loss or OS crash the last commits may be lost (the file stays consistent); an app crash or kill loses nothing, so nothing needs to flush or close the database on exit. `journal_mode` is persistent in the file and only set in `configureConnection`; `beforeOpen` repeats the per-connection pragmas. `-wal` and `-shm` live next to `kanaru.db`, are recovered on the next open after a kill, and must be deleted together with it (deleting only `kanaru.db` leaves a stale log). Any future backup copies through SQLite (`VACUUM INTO`), never the bare file. In-memory databases report `journal_mode = memory`.
 - The device id is stored in no table. It comes from `dataDir/device_id` (`FileDeviceId`), exposed as `deviceIdProvider`. `play_log.device_id` records it per row; the column is plain text and the database does not check it.
 
 ### uid
@@ -210,7 +210,7 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 
 ### Schema version
 
-- `schemaVersion` stays 1 until the first release. Developer databases from before this schema are deleted. A debug-only guard (`schema_guard.dart`) compares every table, index and trigger of a fresh in-memory `AppDatabase` with the file, ignoring in-memory databases, FTS5 shadow tables and objects only the file has (extension tables share the file). On a difference it fails with a message to delete the file that names the differing objects.
+- `schemaVersion` stays 1 until the first release. Developer databases from before this schema are deleted. A pre-release guard (`schema_guard.dart`, runs in every build until the first release) compares every table, index and trigger of a fresh in-memory `AppDatabase` with the file, ignoring in-memory databases, FTS5 shadow tables and objects only the file has (extension tables share the file). On a difference it fails with a message to delete `kanaru.db`, `kanaru.db-wal` and `kanaru.db-shm` together that names the differing objects.
 
 ## Foreign key list
 
@@ -374,15 +374,10 @@ User columns survive every snapshot upsert.
 
 | Name | Columns | Notes |
 |---|---|---|
-| `tracks_present_title` | `(title_sort, id) WHERE status = 'present'` | Library list. |
 | `tracks_status` | `(status, source_id)` | Also serves the GC per status. |
 | `tracks_added_at` | `(added_at)` | |
 | `tracks_album_key` | `(album_artist_key, album_title_key)` | |
-| `tracks_song_key` | `(song_key)` | |
-| `tracks_rel_path` | `(source_id, rel_path)` | Folder tree. |
 | `tracks_language` | `(language)` | |
-| `tracks_tags_version` | `(tags_version) WHERE status = 'present'` | Scanner: rows with an old tag pass. |
-| `tracks_keys_version` | `(keys_version) WHERE status = 'present'` | Scanner: rows with old keys. |
 | `tracks_cover_version` | `(cover_scan_version) WHERE status = 'present'` | Scanner: rows with an old cover pass. |
 | `tracks_genre_key` | `(genre_key) WHERE status = 'present'` | Genres list. |
 | `tracks_name_key` | `(name_key) WHERE status = 'present'` | Finds names held by two or more present rows in `applyDuplicateHiding`. |
@@ -441,7 +436,7 @@ Owner: lyrics (the table file `tables/lyrics_tables.dart` is in `database/`, whi
 
 No other indexes (the primary key is the lookup). The lyrics module writes it through `lyrics/data/lyrics_choice_store.dart` (`setLyricsOff` and `setLyricsFile` upsert, `clearLyricsChoice` deletes) and reads it with the facts query that joins `tracks`, `track_details` and this table.
 
-The schema is still v1 and changed in place. The schema guard runs only in debug builds, so a release build over an older dev database opens without this table and the GC run then fails (and is only logged): clear dev data after updating (phone: `pm clear`, Linux: isolated XDG dirs).
+The schema is still v1 and changed in place. The schema guard runs in every build, so an older dev database is refused at startup: clear dev data after updating (phone: `pm clear`, Linux: isolated XDG dirs).
 
 ### cover_colors: Coded in wave 1
 
@@ -692,7 +687,7 @@ The storage is kept when the plugin is updated or repaired (the row is not touch
 
 **Tombstone.** A plugin row is never deleted. Remove, in one transaction, deletes the `plugin_data` row, sets `removed_at` and clears `package_dir`; the package folder is deleted after the commit (a failure is left to the sweep). Installing the same id again revives the row: `removed_at` cleared, new source and package columns, new consented hosts, `installed_at` = now, an empty `plugin_data` row. `PluginRows.installOrRevive` leaves a live row alone. `lyrics_source_prefs` of the first spec is not a table of this group: source order and enabled flags belong to the modules that consume plugins.
 
-The schema is still v1 and changed in place; the schema guard runs only in debug builds, so a release build over an older dev database opens without these tables. Clear dev data after updating (phone: `pm clear`, Linux: isolated XDG dirs).
+The schema is still v1 and changed in place; the schema guard runs in every build, so an older dev database is refused at startup. Clear dev data after updating (phone: `pm clear`, Linux: isolated XDG dirs).
 
 ### ai: Coded with the AI chat foundation
 
