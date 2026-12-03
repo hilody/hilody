@@ -564,6 +564,12 @@ void main() {
       final isStacked = b.top >= a.bottom - 0.5 && (b.left - a.left).abs() < 1;
       debugPrint('$_p stack $prefix: a=$a b=$b stacked=$isStacked');
       check(isStacked == stacked, '$prefix: stacked=$isStacked, want $stacked');
+      if (!stacked) {
+        check(
+          (a.height - b.height).abs() < 0.5,
+          '$prefix: paired boxes differ in height ${a.height} vs ${b.height}',
+        );
+      }
       drainErrors(prefix);
       await shot(prefix);
     }
