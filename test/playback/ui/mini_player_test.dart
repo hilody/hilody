@@ -15,6 +15,7 @@ import 'package:kanaru/src/playback/ui/play_pause_button.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/async_settle.dart';
 import '../support/ui_host.dart';
 import '../../support/icon_button_finders.dart';
 
@@ -97,7 +98,7 @@ void main() {
           );
       await host.h.play();
     });
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     final cover = tester.widget<TrackCover>(find.byType(TrackCover));
     expect(cover.seed, AlbumKey('artist', 'album').encode());
   });
@@ -133,7 +134,7 @@ void main() {
         );
         await host.h.play();
       });
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       expect(tester.takeException(), isNull);
       expect(tester.getSize(card()).height, 72);
       final cardRect = tester.getRect(card());
@@ -386,7 +387,7 @@ void main() {
         tester,
         () async => host.h.engine.emit(EngineLoaded(host.h.loadedToken, total)),
       );
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
     }
 
     Rect band(WidgetTester tester) => tester.getRect(find.byType(MiniSeekBand));
@@ -588,10 +589,10 @@ void main() {
     Future<void> settle(WidgetTester tester, UiHost host) async {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await host.run(tester, () async {});
       await tester.pump(const Duration(seconds: 1));
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
     }
 
     /// A vertical drag of [dy] over [ms], released in the real zone so the
@@ -664,7 +665,7 @@ void main() {
       await g.moveBy(const Offset(0, 70));
       await host.run(tester, g.up);
       await tester.pump();
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await expectStopped(host, tester);
       // Providers of the gone card close their streams on a zero timer.
       await tester.pump(const Duration(milliseconds: 50));

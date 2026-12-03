@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/platform/data/json_settings_store.dart';
 
+import '../support/async_settle.dart';
+
 void main() {
   late Directory dir;
   late File file;
@@ -20,13 +22,6 @@ void main() {
     }
     await dir.delete(recursive: true);
   });
-
-  /// Real file I/O finishes outside the event queue: poll up to 5 s.
-  Future<void> settle(bool Function() done) async {
-    for (var i = 0; i < 100 && !done(); i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
-  }
 
   List<File> badCopies() => dir
       .listSync()
@@ -205,7 +200,7 @@ void main() {
 
     Process.runSync('chmod', ['700', dir.path]);
     timers.last(); // the retry fires after its task ended
-    await settle(() => !store.isFailing);
+    await until(() => !store.isFailing);
     expect(store.isFailing, isFalse);
     var json = jsonDecode(await file.readAsString()) as Map;
     expect((json['values'] as Map)['a.b'], 1);
@@ -213,7 +208,7 @@ void main() {
     await store.write('a.b', 2);
     expect(timers, hasLength(3), reason: 'a new timer, not a stale one');
     timers.last();
-    await settle(
+    await until(
       () =>
           ((jsonDecode(file.readAsStringSync()) as Map)['values']
               as Map)['a.b'] ==

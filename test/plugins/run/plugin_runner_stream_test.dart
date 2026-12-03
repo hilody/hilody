@@ -10,6 +10,7 @@ import 'package:kanaru/src/plugins/domain/run/run_request.dart';
 import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
 import 'package:logging/logging.dart';
 
+import '../../support/async_settle.dart';
 import '../data/install_test_support.dart';
 import '../domain/plugin_test_support.dart';
 import '../state/state_test_support.dart';
@@ -193,7 +194,7 @@ void main() {
         ),
       ];
       final (run, cancel) = hold();
-      await waitFor(() => r.engine.streamExchanges.isNotEmpty);
+      await until(() => r.engine.streamExchanges.isNotEmpty);
       expect(r.tables.single.length, 1);
       expect(r.tables.single.isSealed, isFalse);
 
@@ -227,10 +228,10 @@ void main() {
   test('second stream request waits then runs', () async {
     await start();
     final (first, cancel) = hold();
-    await waitFor(() => r.engine.active == 1);
+    await until(() => r.engine.active == 1);
     r.engine.streamUntilCancelled = false;
     final second = r.runner.run(streamRequest());
-    await waitFor(() => r.streamAdmission.waiting == 1);
+    await until(() => r.streamAdmission.waiting == 1);
     expect(r.engine.streamRequests, hasLength(1));
 
     cancel.cancel();
@@ -245,7 +246,7 @@ void main() {
   test('stream wait over 10 s returns RunBusy and setup ran once', () async {
     await start(streamWait: const Duration(milliseconds: 60));
     final (first, cancel) = hold();
-    await waitFor(() => r.engine.active == 1);
+    await until(() => r.engine.active == 1);
     final readsBefore = spy.reads;
 
     final outcome = await r.runner.run(streamRequest());
@@ -310,7 +311,7 @@ void main() {
 
       expect((outcome as RunFailed).reason, RunFailReason.timeout);
       expect(r.streamAdmission.inUse, 1, reason: 'the runtime has not let go');
-      await waitFor(() => r.streamAdmission.inUse == 0);
+      await until(() => r.streamAdmission.inUse == 0);
 
       r.engine.streamNeverCompletes = false;
       expect(await r.runner.run(streamRequest()), isA<RunOk>());
@@ -324,7 +325,7 @@ void main() {
   test('normal runs are not blocked by a running stream', () async {
     await start();
     final (first, cancel) = hold();
-    await waitFor(() => r.engine.active == 1);
+    await until(() => r.engine.active == 1);
 
     final normal = await r.runner.run(runRequest());
 
@@ -366,7 +367,7 @@ void main() {
     () async {
       await start();
       final (run, _) = hold();
-      await waitFor(() => r.engine.active == 1);
+      await until(() => r.engine.active == 1);
 
       expect(
         await h.actions.remover.remove(demoPluginId),

@@ -9,6 +9,7 @@ import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
 import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
+import '../../support/async_settle.dart';
 import '../data/install_test_support.dart';
 import '../domain/plugin_test_support.dart';
 import 'support/fake_plugin_engine.dart';
@@ -91,7 +92,7 @@ void main() {
         return FakePluginEngine.okResult();
       };
       final runs = [for (var i = 0; i < 4; i++) r.runner.run(runRequest())];
-      await waitFor(() => engine.active == 4);
+      await until(() => engine.active == 4);
       hold.complete();
       expect((await Future.wait(runs)).every((o) => o is RunOk), isTrue);
     });
@@ -102,7 +103,7 @@ void main() {
       await start(engine: engine);
       final a = r.runner.run(runRequest());
       final b = r.runner.run(runRequest());
-      await waitFor(() => engine.active == 2);
+      await until(() => engine.active == 2);
 
       expect(
         await h.actions.remover.remove(demoPluginId),
@@ -162,7 +163,7 @@ void main() {
       await start(engine: engine, slots: 1, manifest: form);
       await h.actions.configWrites.setValue(demoPluginId, 'key', 'abc');
       final holder = r.runner.run(runRequest());
-      await waitFor(() => engine.active == 1);
+      await until(() => engine.active == 1);
       final waiting = r.runner.run(runRequest());
       await Future<void>.delayed(const Duration(milliseconds: 30));
 
@@ -210,7 +211,7 @@ void main() {
         await start(engine: engine);
         final cancel = RunCancel();
         final run = r.runner.run(runRequest(), cancel: cancel);
-        await waitFor(() => engine.active == 1);
+        await until(() => engine.active == 1);
 
         // Both stop signals reach the job before the engine answers.
         final hold = Completer<void>();
@@ -237,7 +238,7 @@ void main() {
       await start(engine: engine);
       final cancel = RunCancel();
       final run = r.runner.run(runRequest(), cancel: cancel);
-      await waitFor(() => engine.active == 1);
+      await until(() => engine.active == 1);
 
       expect(cancel.cancel, returnsNormally);
       expect(((await run) as RunCancelled).reason, RunCancelReason.caller);
@@ -262,7 +263,7 @@ void main() {
         runRequest(timeout: const Duration(milliseconds: 20)),
         cancel: cancel,
       );
-      await waitFor(() => engine.active == 1);
+      await until(() => engine.active == 1);
       cancel.cancel();
       await run;
       await Future<void>.delayed(const Duration(milliseconds: 120));
@@ -298,7 +299,7 @@ void main() {
         };
         final cancel = RunCancel();
         final run = r.runner.run(runRequest(), cancel: cancel);
-        await waitFor(() => r.handler.seen.isNotEmpty);
+        await until(() => r.handler.seen.isNotEmpty);
 
         expect(cancel.cancel, returnsNormally);
         expect(((await run) as RunCancelled).reason, RunCancelReason.caller);

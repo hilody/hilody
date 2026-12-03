@@ -10,10 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'most_played_harness.dart';
 
-Future<void> _settle(WidgetTester tester) async {
-  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-  await tester.pumpAndSettle();
-}
+import '../../../support/async_settle.dart';
 
 Future<void> _openPicker(WidgetTester tester, String chip) async {
   await tester.tap(find.widgetWithText(KChip, chip));
@@ -89,7 +86,7 @@ void main() {
       await tester.pump();
       expect(save(tester).onPressed, isNotNull);
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(h.container.read(mostPlayedLimitProvider), 1000);
       expect(find.byType(AlertDialog), findsNothing);
     });
@@ -102,7 +99,7 @@ void main() {
       await tester.enterText(find.byType(TextField), '42');
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(tester.takeException(), isNull);
       expect(h.container.read(mostPlayedLimitProvider), 42);
       expect(find.byType(AlertDialog), findsNothing);
@@ -155,7 +152,7 @@ void main() {
         await tester.pump();
         await tester.enterText(find.byType(TextField), '7');
         await tester.testTextInput.receiveAction(TextInputAction.done);
-        await _settle(tester);
+        await settleIo(tester, rounds: 1, andSettle: true);
         expect(tester.takeException(), isNull);
         expect(container.read(mostPlayedLimitProvider), isNot(7));
       },
@@ -181,7 +178,7 @@ void main() {
       );
       await openDialog(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(SelectionRow), findsNothing);
       expect(h.container.read(mostPlayedLimitProvider), 100);

@@ -17,31 +17,12 @@ import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show KDetailPage;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/async_settle.dart';
 import '../../../../support/fake_cover_importer.dart';
 import '../../../../support/memory_settings_store.dart';
 import '../../../playlists/support/playlist_fixtures.dart';
 import 'test_store.dart';
 import '../../../../support/test_app_paths.dart';
-
-/// Waits (real time, bounded) until [condition] holds, pumping between polls:
-/// for results of real database work that fake time cannot advance.
-Future<void> eventually(
-  WidgetTester tester,
-  bool Function() condition, {
-  String? what,
-}) async {
-  final end = DateTime.now().add(const Duration(seconds: 10));
-  while (!condition()) {
-    if (DateTime.now().isAfter(end)) {
-      fail('timed out waiting for ${what ?? 'condition'}');
-    }
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 5)),
-    );
-    // Advancing fake time too, so route and snack bar animations proceed.
-    await tester.pump(const Duration(milliseconds: 16));
-  }
-}
 
 /// A [MaterialApp.router] over the real repository (in-memory database) with
 /// a host screen at `/`, a list stub at `/playlists` and `/playlists/:uid`
@@ -236,6 +217,22 @@ void uiTest(String description, Future<void> Function(WidgetTester t) body) =>
       await body(t);
       await drain(t);
     });
+
+/// Waits until [condition] holds while the page runs live: each round lets the
+/// real database answer, then moves the fake clock 16 ms so routes, toasts and
+/// snack bars proceed. At most 30 s of fake time, 10 s of real time; fails
+/// naming [what].
+Future<void> pumpLiveUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  String what = 'condition',
+}) => pumpUntil(
+  tester,
+  condition,
+  step: const Duration(milliseconds: 16),
+  maxFake: const Duration(seconds: 30),
+  what: what,
+);
 
 /// Waits until the live track ids of playlist [uid] satisfy [ok] and returns
 /// them: the result of a write that finishes in real time.

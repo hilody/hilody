@@ -10,6 +10,7 @@ import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/mini_player_carousel.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 
+import '../../support/async_settle.dart';
 import '../support/ui_host.dart';
 
 Widget _player(
@@ -47,9 +48,9 @@ Offset _grab(WidgetTester tester) =>
 Future<void> _settle(WidgetTester tester, UiHost host) async {
   await tester.pump();
   await tester.pump(const Duration(seconds: 1));
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   await tester.pump(const Duration(seconds: 1));
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
 }
 
 /// A drag of [dx] over [ms] in [steps] moves, released in the real zone so
@@ -134,7 +135,7 @@ void main() {
     testWidgets('right goes to the previous entry', (tester) async {
       final host = await pumpWithPlayer(tester, _player([]));
       await host.run(tester, host.h.c.next);
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await _swipe(tester, host, _width(tester) * 0.4);
       expect(_current(host), 0);
     });
@@ -147,11 +148,11 @@ void main() {
         previousButtonSetting.encode(PreviousButtonPolicy.restartAfter3s),
       );
       await host.run(tester, host.h.c.next);
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       host.h.engine
         ..emit(EngineLoaded(host.h.loadedToken, const Duration(minutes: 3)))
         ..tickPosition(const Duration(seconds: 10));
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await _swipe(tester, host, _width(tester) * 0.4);
       expect(_current(host), 0);
     });
@@ -163,7 +164,7 @@ void main() {
       await g.moveBy(Offset(-area.width * 0.5, 0));
       await tester.pump();
       // The neighbour's title comes from the database.
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       expect(find.text('T0'), findsOneWidget);
       expect(
         tester.getRect(find.text('T1')).left,
@@ -190,7 +191,7 @@ void main() {
         tester,
         () => host.h.c.playEntry(host.h.c.queueState.items.last.entryId),
       );
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await _swipe(tester, host, -_width(tester) * 0.4);
       expect(_current(host), 5);
       expect(host.h.notices.whereType<QueueEnd>(), hasLength(1));
@@ -234,7 +235,7 @@ void main() {
         tester,
         () => host.h.c.playEntry(host.h.c.queueState.items.last.entryId),
       );
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await _swipe(tester, host, -_width(tester) * 0.2);
       expect(_current(host), 5);
       expect(host.h.notices, isEmpty);
@@ -247,7 +248,7 @@ void main() {
       await g.moveBy(Offset(_width(tester) * 0.2, 0));
       await g.moveBy(Offset(_width(tester) * 0.2, 0));
       await host.run(tester, host.h.c.next);
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await host.run(tester, g.up);
       await _settle(tester, host);
       expect(_current(host), 1, reason: 'no Previous on the new entry');
@@ -272,14 +273,14 @@ void main() {
         await host.h.c.setRepeat(RepeatMode.allShuffled);
         await host.h.c.playEntry(host.h.c.queueState.items.last.entryId);
       });
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       final lastId = host.h.c.queueState.currentItem!.entryId;
       final area = tester.getRect(find.byType(MiniPlayerCarousel));
       final g = await tester.startGesture(_grab(tester));
       await g.moveBy(Offset(-area.width * 0.4, 0));
       await g.moveBy(Offset(-area.width * 0.1, 0));
       await tester.pump();
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       // The first entry of the new pass is unknown: only a bare cover peeks
       // in, no title from the old order.
       // Previous (T4), the current entry and a bare cover for the unknown one.
@@ -325,7 +326,7 @@ void main() {
       await g.moveBy(Offset(-_width(tester) * 0.2, 0));
       // A headset button moves on while the finger is down.
       await host.run(tester, host.h.c.next);
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await host.run(tester, g.up);
       await _settle(tester, host);
       expect(_current(host), 1, reason: 'one step, not two');
@@ -385,7 +386,7 @@ void main() {
       final g = await tester.startGesture(_grab(tester));
       await g.moveBy(Offset(-_width(tester) * 0.5, 0));
       await host.run(tester, g.up);
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await tester.pump();
       expect(_current(host), 1);
       expect(find.text('T1'), findsOneWidget);

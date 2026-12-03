@@ -11,6 +11,7 @@ import 'package:kanaru/src/shell/ui/player_bar.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/async_settle.dart';
 import '../support/icon_button_finders.dart';
 import 'support/desktop_now_playing_host.dart';
 
@@ -75,7 +76,7 @@ void main() {
         host.h.engine.emit(
           EngineLoaded(host.h.loadedToken, const Duration(minutes: 3)),
         );
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         if (focused) await _focusShell(tester);
 
         await _key(tester, host, LogicalKeyboardKey.arrowRight);
@@ -98,7 +99,7 @@ void main() {
           host.h.engine.emit(
             EngineLoaded(host.h.loadedToken, const Duration(minutes: 3)),
           );
-          await host.letStreamsArrive(tester);
+          await settleIo(tester);
           if (focused) await _focusShell(tester);
 
           // First key down seeks by 5s.
@@ -372,7 +373,7 @@ void main() {
     host.h.engine.emit(
       EngineLoaded(host.h.loadedToken, const Duration(minutes: 3)),
     );
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     host.routerRef.go('/field');
     await tester.pumpAndSettle();
     expect(
@@ -477,7 +478,7 @@ void main() {
         EngineLoaded(host.h.loadedToken, const Duration(minutes: 3)),
       );
       await host.run(tester, () => host.h.c.setVolume(50));
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
 
       final sliderFocusNode = tester
           .widget<Focus>(

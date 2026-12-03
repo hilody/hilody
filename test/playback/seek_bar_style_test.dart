@@ -19,6 +19,8 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 
 import 'support/ui_host.dart';
 
+import '../support/async_settle.dart';
+
 final _levels = Uint8List.fromList(List.generate(120, (i) => (i * 7) % 256));
 
 final _fourMinutes = playbackPositionProvider.overrideWith(
@@ -79,12 +81,12 @@ void main() {
     tester,
   ) async {
     final waveform = _CountingWaveform();
-    final host = await pumpWithPlayer(
+    await pumpWithPlayer(
       tester,
       const Align(child: PlaybackWaveformSeekBar()),
       overrides: [_fourMinutes, waveform.override],
     );
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(waveform.started, 1);
     expect(_bar(tester).levels, isNotNull);
   });
@@ -93,7 +95,7 @@ void main() {
     tester,
   ) async {
     final waveform = _CountingWaveform();
-    final host = await pumpWithPlayer(
+    await pumpWithPlayer(
       tester,
       const Align(child: PlaybackWaveformSeekBar()),
       overrides: [
@@ -102,7 +104,7 @@ void main() {
         _startsAt(seekBarStyleProvider, seekBarStyleSetting, SeekBarStyle.flat),
       ],
     );
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(waveform.started, 0);
     expect(find.byType(KFlatStyledSeekBar), findsOneWidget);
     expect(find.byType(KWaveformSeekBar), findsNothing);
@@ -120,7 +122,7 @@ void main() {
       await host.container
           .read(seekBarStyleProvider.notifier)
           .set(SeekBarStyle.flat);
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await tester.pump();
       expect(find.byType(KWaveformSeekBar), findsNothing);
       expect(find.byType(KFlatStyledSeekBar), findsOneWidget);
@@ -129,7 +131,7 @@ void main() {
       await host.container
           .read(seekBarStyleProvider.notifier)
           .set(SeekBarStyle.bars);
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await tester.pump();
       expect(waveform.started, before + 1);
       expect(_bar(tester).levels, isNotNull);
@@ -142,7 +144,7 @@ void main() {
   ]) {
     testWidgets('$name never starts the waveform', (tester) async {
       final waveform = _CountingWaveform();
-      final host = await pumpWithPlayer(
+      await pumpWithPlayer(
         tester,
         const Align(child: PlaybackWaveformSeekBar()),
         overrides: [
@@ -160,7 +162,7 @@ void main() {
           ),
         ],
       );
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       expect(waveform.started, 0);
     });
   }
@@ -169,7 +171,7 @@ void main() {
     tester,
   ) async {
     final waveform = _CountingWaveform();
-    final host = await pumpWithPlayer(
+    await pumpWithPlayer(
       tester,
       const Align(child: PlaybackWaveformSeekBar()),
       overrides: [
@@ -188,7 +190,7 @@ void main() {
         ),
       ],
     );
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(waveform.started, 0);
   });
 
@@ -197,7 +199,7 @@ void main() {
     // The wave kind decodes for itself; the squiggle fallback adds nothing:
     // no waveform for the track, so it shows, and it must not follow music.
     final waveform = _CountingWaveform(status: WaveformStatus.none);
-    final host = await pumpWithPlayer(
+    await pumpWithPlayer(
       tester,
       const Align(child: PlaybackWaveformSeekBar()),
       overrides: [
@@ -215,7 +217,7 @@ void main() {
         ),
       ],
     );
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.pump(const Duration(milliseconds: 300));
     expect(waveform.started, 1, reason: 'only the wave kind decodes');
     expect(_bar(tester).status, KWaveformStatus.none);
@@ -225,7 +227,7 @@ void main() {
   });
 
   testWidgets('the flat ★ fallback uses the flat options', (tester) async {
-    final host = await pumpWithPlayer(
+    await pumpWithPlayer(
       tester,
       const Align(child: PlaybackWaveformSeekBar()),
       overrides: [
@@ -241,7 +243,7 @@ void main() {
         ),
       ],
     );
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.pump(const Duration(milliseconds: 300));
     final track = tester.widget<KFlatSeekTrack>(find.byType(KFlatSeekTrack));
     expect(track.look.thickness, KFlatThickness.thick);
@@ -252,7 +254,7 @@ void main() {
     tester,
   ) async {
     final waveform = _CountingWaveform();
-    final host = await pumpWithPlayer(
+    await pumpWithPlayer(
       tester,
       const Align(child: PlaybackWaveformSeekBar()),
       overrides: [
@@ -270,7 +272,7 @@ void main() {
         ),
       ],
     );
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.pump(const Duration(milliseconds: 300));
     final bar = tester.widget<KSquiggleSeekBar>(find.byType(KSquiggleSeekBar));
     expect(bar.look.motion, KSquiggleMotion.music);
@@ -290,7 +292,7 @@ void main() {
           _startsAt(seekBarStyleProvider, seekBarStyleSetting, style),
         ],
       );
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       bool playing() => style == SeekBarStyle.flat
           ? tester
                 .widget<KFlatStyledSeekBar>(find.byType(KFlatStyledSeekBar))
@@ -300,7 +302,7 @@ void main() {
                 .playing;
       expect(playing(), isTrue);
       await host.run(tester, host.h.c.pause);
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       expect(playing(), isFalse);
     });
   }
@@ -321,14 +323,14 @@ void main() {
           _startsAt(seekBarFallbackProvider, seekBarFallbackSetting, fallback),
         ],
       );
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await tester.pump(const Duration(milliseconds: 300));
       bool playing() => fallback == SeekBarFallback.squiggle
           ? tester.widget<KSquiggleTrack>(find.byType(KSquiggleTrack)).playing
           : tester.widget<KFlatSeekTrack>(find.byType(KFlatSeekTrack)).playing;
       expect(playing(), isTrue);
       await host.run(tester, host.h.c.pause);
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       expect(playing(), isFalse);
     });
   }
@@ -336,7 +338,7 @@ void main() {
   testWidgets('the ★ fallback keeps its own look, not the wave look', (
     tester,
   ) async {
-    final host = await pumpWithPlayer(
+    await pumpWithPlayer(
       tester,
       const Align(child: PlaybackWaveformSeekBar()),
       overrides: [
@@ -353,7 +355,7 @@ void main() {
         ),
       ],
     );
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.pump(const Duration(milliseconds: 300));
     expect(
       tester.widget<KFlatSeekTrack>(find.byType(KFlatSeekTrack)).look,

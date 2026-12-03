@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/controller_harness.dart' show ctx;
 import '../../playback/support/ui_host.dart';
+import '../../support/async_settle.dart';
 import 'support/song_menu_pump.dart';
 
 /// A router, which the selection panel's Back handling needs.
@@ -104,7 +105,7 @@ Future<void> _swipe(WidgetTester tester, UiHost host, String title) async {
     await host.h.settle();
   });
   await tester.pump();
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
 }
 
 void main() {
@@ -188,7 +189,7 @@ void main() {
       final host = await _pump(tester);
       // T1 is queued again at the end: entries T0..T5, T1.
       await host.run(tester, () => host.h.c.enqueue([host.h.tracks[1]]));
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       final rows = find.byType(QueueRow);
       expect(rows, findsNWidgets(7));
       // Anchor: the second T1 (last row). Then Shift+click T5.
@@ -224,7 +225,7 @@ void main() {
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       final anchor = host.h.c.queueState.items[2].entryId;
       await host.run(tester, () => host.h.c.remove({anchor}));
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await _tapWith(tester, host, LogicalKeyboardKey.shiftLeft, 'T5');
       expect(_picked(host)..sort(), [2, 3, 5]);
     });
@@ -289,7 +290,7 @@ void main() {
           host.h.tracks[5],
         ], context: ctx),
       );
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       expect(_picked(host), [2]);
       expect(find.byType(QueueRow), findsNWidgets(3));
       expect(_check(_row('T2')), findsOneWidget);

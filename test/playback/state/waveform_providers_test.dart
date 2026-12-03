@@ -29,12 +29,6 @@ QueueView _view(
   repeat: repeat,
 );
 
-Future<void> _settle() async {
-  for (var i = 0; i < 8; i++) {
-    await Future<void>.delayed(Duration.zero);
-  }
-}
-
 void main() {
   group('waveformWantOf', () {
     test('the current entry and the next in play order', () {
@@ -98,18 +92,18 @@ void main() {
     });
 
     test('no job runs while no seek bar is mounted', () async {
-      await _settle();
+      await pumpEventQueue(times: 8);
       expect(repo.loads, isEmpty);
     });
 
     test('mounting starts the current entry, then the next', () async {
       final sub = container.listen(waveformProvider, (_, _) {});
-      await _settle();
+      await pumpEventQueue(times: 8);
       expect(repo.started, ['/music/10.flac']);
       repo
           .loadOf('/music/10.flac')
           .finish(Ready(Uint8List.fromList([1, 2, 3]), 1000));
-      await _settle();
+      await pumpEventQueue(times: 8);
       expect(repo.started, ['/music/10.flac', '/music/20.flac']);
       final view = container.read(waveformProvider).value!;
       expect(view.entryId, 1);
@@ -119,20 +113,20 @@ void main() {
 
     test('the last seek bar going away cancels the job', () async {
       final sub = container.listen(waveformProvider, (_, _) {});
-      await _settle();
+      await pumpEventQueue(times: 8);
       final job = repo.loadOf('/music/10.flac');
       sub.close();
-      await _settle();
+      await pumpEventQueue(times: 8);
       expect(job.cancelled, isTrue);
     });
 
     test('a same-frame remount keeps the job', () async {
       final first = container.listen(waveformProvider, (_, _) {});
-      await _settle();
+      await pumpEventQueue(times: 8);
       final job = repo.loadOf('/music/10.flac');
       first.close();
       final second = container.listen(waveformProvider, (_, _) {});
-      await _settle();
+      await pumpEventQueue(times: 8);
       expect(job.cancelled, isFalse);
       expect(repo.loads.length, 1);
       second.close();
@@ -140,10 +134,10 @@ void main() {
 
     test('a track change cancels the old job and starts the new one', () async {
       final sub = container.listen(waveformProvider, (_, _) {});
-      await _settle();
+      await pumpEventQueue(times: 8);
       final job = repo.loadOf('/music/10.flac');
       queue.add(_view(6, 4));
-      await _settle();
+      await pumpEventQueue(times: 8);
       expect(job.cancelled, isTrue);
       expect(repo.started.last, '/music/50.flac');
       sub.close();

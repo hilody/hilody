@@ -7,6 +7,8 @@ import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'support/proxy_world.dart';
 import 'support/sniff_bytes.dart';
 
+import '../../support/async_settle.dart';
+
 void main() {
   late ProxyWorld w;
 
@@ -71,7 +73,7 @@ void main() {
       final abandon = Completer<void>();
       final u = w.url();
       final result = w.open(u, abandon);
-      await w.until(() => w.runner.calls.isNotEmpty);
+      await until(() => w.runner.calls.isNotEmpty);
       abandon.complete();
       expect(await result, isNull);
       expect(w.runner.cancelled, hasLength(1));
@@ -87,10 +89,10 @@ void main() {
         final abandon = Completer<void>();
         final u = w.url();
         final result = w.open(u, abandon);
-        await w.until(() => w.fixture.requests.isNotEmpty);
+        await until(() => w.fixture.requests.isNotEmpty);
         abandon.complete();
         expect(await result, isNull);
-        await w.until(() => w.dialer.openSockets == 0);
+        await until(() => w.dialer.openSockets == 0);
         expect(w.failureOf(u), isNull);
         expect(w.playthroughs.count, 0);
       },
@@ -105,7 +107,7 @@ void main() {
         final u = w.url();
         final a = w.open(u, first);
         final b = w.open(u);
-        await w.until(() => w.fixture.requests.isNotEmpty);
+        await until(() => w.fixture.requests.isNotEmpty);
         first.complete();
         expect(await a, isNull);
         w.fixture.holdHead!.complete();

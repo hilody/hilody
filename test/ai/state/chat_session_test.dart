@@ -20,6 +20,7 @@ import 'package:kanaru/src/library/domain/ask_ai_target.dart';
 import 'package:kanaru/src/library/state/play/play_requests.dart';
 import 'package:kanaru/src/plugins/data/install/remover.dart';
 
+import '../../support/async_settle.dart';
 import '../data/conversation_store_fixtures.dart';
 import '../domain/tools/fake_tool_env.dart';
 import 'chat_harness.dart';
@@ -80,21 +81,6 @@ class SwapQueueTool extends AiTool {
           ),
         ),
       );
-}
-
-Future<void> until(bool Function() done) async {
-  for (var i = 0; i < 600 && !done(); i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-  }
-  expect(done(), isTrue, reason: 'the condition was never met');
-}
-
-Future<void> untilAsync(Future<bool> Function() done) async {
-  for (var i = 0; i < 600; i++) {
-    if (await done()) return;
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-  }
-  fail('the condition was never met');
 }
 
 void main() {
@@ -384,7 +370,7 @@ void main() {
     await t.session.send('go');
     await until(() => live.isNotEmpty);
     Future<String?> stored() async => (await transcript()).last.liveText;
-    await untilAsync(() async => await stored() == 'abc');
+    await until(() async => await stored() == 'abc');
 
     // Inside the interval: shown live, not written.
     t.engine.lastOnEvent!('{"t":"text","d":"def"}');
@@ -395,7 +381,7 @@ void main() {
     // After the interval the next delta writes everything received so far.
     await Future<void>.delayed(const Duration(milliseconds: 1000));
     t.engine.lastOnEvent!('{"t":"text","d":"ghi"}');
-    await untilAsync(() async => await stored() == 'abcdefghi');
+    await until(() async => await stored() == 'abcdefghi');
   });
 
   test('kill after some deltas keeps the flushed prefix', () async {
@@ -452,7 +438,7 @@ void main() {
 
     expect(await t.h.actions.remover.remove(t.installId), RemoveResult.removed);
 
-    await untilAsync(() async {
+    await until(() async {
       final rows = await t.store.messages(chat, limit: 100);
       return rows.every((m) => m.providerJson == null);
     });

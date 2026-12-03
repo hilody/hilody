@@ -27,8 +27,8 @@ void main() {
 
     await tick(tester, 'Chill');
     await pressAdd(tester);
-    await pumpUntil(tester, () => toast('Added 1 song to “Chill”'));
-    await pumpUntil(tester, () => env.ended);
+    await pumpFlowUntil(tester, () => toast('Added 1 song to “Chill”'));
+    await pumpFlowUntil(tester, () => env.ended);
     await tester.pumpAndSettle();
 
     expect(await env.held(tester, a), [
@@ -48,7 +48,7 @@ void main() {
     await tick(tester, 'B');
     await _newPlaylist(tester, 'Road trip');
     await pressAdd(tester, 'Add to 3 playlists');
-    await pumpUntil(
+    await pumpFlowUntil(
       tester,
       () => toast('Added 3 songs to 3 playlists (1 new)'),
     );
@@ -66,7 +66,7 @@ void main() {
 
     await _newPlaylist(tester, 'Road trip');
     await tester.tap(find.text(en.playlistCancel));
-    await pumpUntil(tester, () => env.ended);
+    await pumpFlowUntil(tester, () => env.ended);
 
     expect(await env.exists(tester, 'Road trip'), isFalse);
     expect(find.byType(SnackBar), findsNothing);
@@ -108,7 +108,7 @@ void main() {
       final (env, chill) = await open(tester);
       await pressAddAndWaitForQuestion(tester);
       await answerAlready(tester, en, en.playlistAlreadySkip);
-      await pumpUntil(
+      await pumpFlowUntil(
         tester,
         () => toast('Added 2 songs to “Chill”, skipped 1'),
       );
@@ -126,7 +126,7 @@ void main() {
       final (env, chill) = await open(tester);
       await pressAddAndWaitForQuestion(tester);
       await answerAlready(tester, en, en.playlistAlreadyMove);
-      await pumpUntil(
+      await pumpFlowUntil(
         tester,
         () => toast('Added 3 songs to “Chill”, dropped 1 old copy'),
       );
@@ -144,7 +144,7 @@ void main() {
       final (env, chill) = await open(tester);
       await pressAddAndWaitForQuestion(tester);
       await answerAlready(tester, en, en.playlistAlreadyAll);
-      await pumpUntil(tester, () => toast('Added 3 songs to “Chill”'));
+      await pumpFlowUntil(tester, () => toast('Added 3 songs to “Chill”'));
 
       final t = env.tracks;
       expect(await env.held(tester, chill), [
@@ -182,7 +182,7 @@ void main() {
       expect(toast(en.plAddTimedOut), isFalse);
 
       await answerAlready(tester, en, en.playlistAlreadySkip);
-      await pumpUntil(
+      await pumpFlowUntil(
         tester,
         () => toast('Added 2 songs to “Chill”, skipped 1'),
       );
@@ -204,11 +204,14 @@ void main() {
     await pumpUntilFound(tester, find.text(en.playlistAlreadyTitle));
     await settleBusy(tester);
     await answerAlready(tester, en, en.playlistAlreadySkip);
-    await pumpUntil(tester, () => env.ended);
+    await pumpFlowUntil(tester, () => env.ended);
 
     expect(await env.held(tester, a), [t[0].value, t[1].value]);
     expect(await env.held(tester, b), [t[0].value, t[1].value, t[0].value]);
-    await pumpUntil(tester, () => toast(en.playlistAddedSummary(2, 2, 0, 1)));
+    await pumpFlowUntil(
+      tester,
+      () => toast(en.playlistAddedSummary(2, 2, 0, 1)),
+    );
   });
 
   testWidgets('Favorites holding every song: no question, nothing new', (
@@ -226,7 +229,7 @@ void main() {
 
     await tick(tester, 'Favorites');
     await pressAdd(tester);
-    await pumpUntil(
+    await pumpFlowUntil(
       tester,
       () => toast('Every song is already in “Favorites”'),
     );
@@ -248,7 +251,7 @@ void main() {
       await tick(tester, 'A');
       await env.db(tester, () => env.store.deletePlaylist(a));
       await pressAdd(tester);
-      await pumpUntil(tester, () => footerError(en.playlistAddedGone(1)));
+      await pumpFlowUntil(tester, () => footerError(en.playlistAddedGone(1)));
 
       expect(title, findsOneWidget);
       expect(env.store.addCalls, 0);
@@ -286,7 +289,7 @@ void main() {
       await tick(tester, 'B');
       await env.db(tester, () => env.store.deletePlaylist(b));
       await pressAdd(tester, 'Add to 2 playlists');
-      await pumpUntil(
+      await pumpFlowUntil(
         tester,
         () => toast('Added 3 songs to “A”. ${en.playlistAddedGone(1)}'),
       );
@@ -305,7 +308,7 @@ void main() {
       await env.deleteTrack(tester, env.tracks[2]);
       await tick(tester, 'A');
       await pressAdd(tester);
-      await pumpUntil(
+      await pumpFlowUntil(
         tester,
         () => toast('Added 2 songs to “A”, 1 song no longer in the library'),
       );
@@ -323,7 +326,7 @@ void main() {
       await env.markMissing(tester, env.tracks[2]);
       await tick(tester, 'A');
       await pressAdd(tester);
-      await pumpUntil(tester, () => toast('Added 3 songs to “A”'));
+      await pumpFlowUntil(tester, () => toast('Added 3 songs to “A”'));
       expect((await env.held(tester, a)).length, 3);
     });
 
@@ -339,7 +342,7 @@ void main() {
       }
       await tick(tester, 'A');
       await pressAdd(tester);
-      await pumpUntil(tester, () => footerError(en.plAddSongsGone));
+      await pumpFlowUntil(tester, () => footerError(en.plAddSongsGone));
 
       expect(title, findsOneWidget);
       expect(await env.held(tester, a), isEmpty);
@@ -358,7 +361,7 @@ void main() {
     );
 
     await tester.tap(find.text(en.playlistCancel));
-    await pumpUntil(tester, () => env.ended);
+    await pumpFlowUntil(tester, () => env.ended);
     await env.db(
       tester,
       () => env.store.addToPlaylists(
@@ -406,7 +409,7 @@ void main() {
     await tick(tester, 'A');
     await pressAddAndWaitForQuestion(tester);
     await answerAlready(tester, en, en.playlistAlreadyAll);
-    await pumpUntil(tester, () => toast('Added 3 songs to “A”'));
+    await pumpFlowUntil(tester, () => toast('Added 3 songs to “A”'));
     expect((await env.held(tester, a)).length, 4);
   });
 

@@ -4,6 +4,7 @@ import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/playlists/playlist_sql.dart';
 import 'package:kanaru/src/library/data/saved_queues/saved_queue_repository.dart';
 
+import '../../support/async_settle.dart';
 import '../playlists/support/playlist_fixtures.dart';
 
 void main() {
@@ -94,10 +95,10 @@ void main() {
     final sub = repo
         .watchSavedQueue(uid)
         .listen((d) => seen.add(d!.summary.savedQueue!.savedAt));
-    await pumpUntil(() => seen.isNotEmpty);
+    await until(() => seen.isNotEmpty);
     clock = 50;
     expect(await repo.touch(uid), isTrue);
-    await pumpUntil(() => seen.length >= 2);
+    await until(() => seen.length >= 2);
     await sub.cancel();
     expect(seen, [10, 50]);
   });
@@ -167,11 +168,4 @@ void main() {
     expect(await repo.removeMissingFromSavedQueue(normal), 0);
     expect((await f.repo.loadPlaylist(normal))!.entries, hasLength(1));
   });
-}
-
-/// Waits (real time, short) until [done].
-Future<void> pumpUntil(bool Function() done) async {
-  for (var i = 0; i < 100 && !done(); i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-  }
 }

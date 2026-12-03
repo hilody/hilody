@@ -6,6 +6,7 @@ import 'package:kanaru/src/shell/ui/player_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shell/support/desktop_now_playing_host.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
 
 NowPlayingPanelState _state(DesktopHost host) =>
@@ -14,7 +15,7 @@ NowPlayingPanelState _state(DesktopHost host) =>
 Future<void> _settle(WidgetTester tester, [DesktopHost? host]) async {
   await tester.pump();
   await settleSlide(tester);
-  await host?.letStreamsArrive(tester);
+  if (host != null) await settleIo(tester);
 }
 
 void main() {

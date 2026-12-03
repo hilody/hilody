@@ -54,7 +54,7 @@ Future<PlaylistDetail> _detail(
   String uid,
 ) async => (await t.runAsync(() => h.fixture.repo.loadPlaylist(uid)))!;
 
-Future<void> _toast(WidgetTester t, String text) => eventually(
+Future<void> _toast(WidgetTester t, String text) => pumpLiveUntil(
   t,
   () => find.text(text).evaluate().isNotEmpty,
   what: 'toast "$text"',
@@ -234,7 +234,7 @@ void main() {
       final src = await _seed(t, h, 'Src', missing: 1);
       final page = playlistPageProvider(src.uid);
       final sub = h.container.listen(page, (_, _) {});
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.container.read(page).detail.value?.entries.length == 4,
         what: 'page loaded',
@@ -267,7 +267,7 @@ void main() {
       final src = await _seed(t, h, 'Src');
       final page = playlistPageProvider(src.uid);
       final sub = h.container.listen(page, (_, _) {});
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.container.read(page).detail.value?.entries.length == 3,
         what: 'page loaded',
@@ -294,7 +294,7 @@ void main() {
       final src = await _seed(t, h, 'Src', missing: 1);
       final page = playlistPageProvider(src.uid);
       final sub = h.container.listen(page, (_, _) {});
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.container.read(page).detail.value?.entries.length == 4,
         what: 'page loaded',
@@ -364,7 +364,7 @@ void main() {
       );
       final page = playlistPageProvider(src.uid);
       final sub = h.container.listen(page, (_, _) {});
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.container.read(page).detail.value?.entries.length == 3,
         what: 'page loaded',
@@ -407,7 +407,7 @@ void main() {
       )).entries.where((e) => !e.available).map((e) => e.uid).toList();
       final page = playlistPageProvider(src.uid);
       final sub = h.container.listen(page, (_, _) {});
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.container.read(page).detail.value?.entries.length == 4,
         what: 'page loaded',

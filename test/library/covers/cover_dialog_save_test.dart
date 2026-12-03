@@ -13,6 +13,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'cover_test_support.dart';
 
+import '../../support/async_settle.dart';
+
 const _texts = CoverTexts(
   changed: 'changed',
   resetDone: 'reset',
@@ -145,7 +147,7 @@ void main() {
       expect(await d.ctl.save(messenger: messenger, texts: _texts), isFalse);
 
       d.c.dispose();
-      await waitUntil(() => !d.image.file.existsSync());
+      await until(() => !d.image.file.existsSync());
       expect(d.image.file.existsSync(), isFalse);
     });
   });
@@ -170,7 +172,7 @@ void main() {
       cover.gate!.complete();
 
       expect(await saving, isFalse);
-      await waitUntil(
+      await until(
         () => !d.image.file.existsSync() && !previewFile.existsSync(),
       );
       expect(d.image.file.existsSync(), isFalse);

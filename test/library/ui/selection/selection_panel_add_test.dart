@@ -78,7 +78,7 @@ void main() {
     await tester.tap(find.text(en.playlistPickerNewConfirm));
     await tester.pumpAndSettle();
     await pressAdd(tester);
-    await pumpUntil(
+    await pumpFlowUntil(
       tester,
       () => toast('Added 3 songs to “Mix”'),
       reason: 'the toast',

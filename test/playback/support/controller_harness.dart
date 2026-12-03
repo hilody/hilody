@@ -17,6 +17,8 @@ import 'package:kanaru/src/playback/data/play_log_writer.dart';
 import 'package:kanaru/src/playback/state/listen_recorder.dart';
 import 'package:kanaru/src/playback/state/player_controller.dart';
 
+import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
+
 import '../../database/support/test_db.dart';
 import '../../support/memory_settings_store.dart';
 import 'fake_audio_engine.dart';
@@ -199,9 +201,7 @@ class Harness {
   }
 
   Future<void> pumpTicks() async {
-    for (var i = 0; i < 5; i++) {
-      await Future<void>.delayed(Duration.zero);
-    }
+    await pumpEventQueue(times: 5);
     await c.settled();
   }
 

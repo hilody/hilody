@@ -10,6 +10,8 @@ import 'package:kanaru/src/playback/domain/remote_playback.dart';
 
 import 'support/proxy_world.dart';
 
+import '../../support/async_settle.dart';
+
 void main() {
   late ProxyWorld w;
 
@@ -37,7 +39,7 @@ void main() {
     w.runner.blockUntilCancelled(w.installId, 'stream');
     final u = w.url();
     final result = w.open(u);
-    await w.until(() => w.runner.calls.isNotEmpty);
+    await until(() => w.runner.calls.isNotEmpty);
     await w.remove();
     expect(await result, isNull);
     expect(w.runner.cancelled, hasLength(1));
@@ -186,7 +188,7 @@ void main() {
     w.runner.blockUntilCancelled(w.installId, 'stream');
     final u = w.url();
     final result = w.open(u);
-    await w.until(() => w.runner.calls.isNotEmpty);
+    await until(() => w.runner.calls.isNotEmpty);
     w.playthroughs.close();
     expect(await result, isNull);
     expect(w.failureOf(u), isNull);

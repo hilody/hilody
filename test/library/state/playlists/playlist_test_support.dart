@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_store.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
@@ -53,17 +52,6 @@ PlaylistDetail detail(
 List<String> uidsOf(PlaylistDetail? d) => [
   for (final e in d?.entries ?? const <PlaylistEntryView>[]) e.uid,
 ];
-
-/// Polls [condition] (yielding to the event loop) until it holds.
-Future<void> waitFor(bool Function() condition, {String? what}) async {
-  final end = DateTime.now().add(const Duration(seconds: 5));
-  while (!condition()) {
-    if (DateTime.now().isAfter(end)) {
-      fail('timed out waiting for ${what ?? 'condition'}');
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 1));
-  }
-}
 
 class PendingCall<T> {
   PendingCall(this.args);

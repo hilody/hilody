@@ -18,6 +18,7 @@ import 'package:kanaru/src/shell/ui/playback_notice_listener.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../support/controller_harness.dart' show ctx;
 import '../../support/ui_host.dart';
 import 'queue_test_support.dart';
@@ -60,7 +61,7 @@ Future<void> _removeRow(WidgetTester tester, UiHost host, String title) async {
     find.ancestor(of: find.text(title), matching: find.byType(QueueRow)),
   );
   await host.run(tester, () async => row.onRemove());
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
 }
 
 /// A controller whose `remove` waits on [gate], so a test can hold a swipe's
@@ -272,7 +273,7 @@ void main() {
         await host.h.settle();
       });
       await tester.pump(const Duration(milliseconds: 300));
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       expect(host.h.c.queueState.length, 5);
       handle.dispose();
     });
@@ -303,7 +304,7 @@ void main() {
         await host.h.settle();
       });
       await tester.pump();
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       expect(host.h.c.queueState.length, 5);
       expect(find.text('Removed “T2”'), findsOneWidget);
     });
@@ -327,7 +328,7 @@ void main() {
             await host.h.settle();
           });
           await tester.pump();
-          await host.letStreamsArrive(tester);
+          await settleIo(tester);
         }
 
         await swipe(find.text('T2'));
@@ -400,7 +401,7 @@ void main() {
         tester,
         () => host.h.c.playTracks([host.h.tracks.first], context: ctx),
       );
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await _removeRow(tester, host, 'T0');
       expect(emptied, 1);
       expect(host.h.c.queueState.length, 0);

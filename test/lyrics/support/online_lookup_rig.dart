@@ -12,6 +12,8 @@ import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 
+import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
+
 import '../../database/support/test_db.dart';
 import 'fake_plugin_runner.dart';
 
@@ -115,9 +117,5 @@ class LookupRig {
 
   int get nowMs => clock.millisecondsSinceEpoch;
 
-  Future<void> settle() async {
-    for (var i = 0; i < 30; i++) {
-      await Future<void>.delayed(Duration.zero);
-    }
-  }
+  Future<void> settle() => pumpEventQueue(times: 30);
 }

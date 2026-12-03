@@ -25,6 +25,7 @@ import '../../../lyrics/support/fake_plugin_runner.dart';
 import '../../../playback/support/manual_open_clock.dart';
 import '../../../plugins/data/store_test_support.dart'
     show draftOf, packageOf, testInstallId;
+import '../../../support/async_settle.dart';
 import '../../tracks/tracks_test_support.dart';
 import 'fixture_upstream.dart';
 import 'proxy_net.dart';
@@ -207,13 +208,6 @@ class ProxyWorld {
 
   Future<RemoteOpenOptions?> open(Uri u, [Completer<void>? abandon]) =>
       playthroughs.open(u, (abandon ?? Completer<void>()).future);
-
-  Future<void> until(bool Function() done) async {
-    for (var i = 0; i < 200 && !done(); i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-    expect(done(), isTrue, reason: 'condition not reached');
-  }
 
   Future<void> remove() async {
     await rows.remove(installId);

@@ -10,7 +10,7 @@ import '../../../library/ui/add_to_playlist/support/picker_host.dart';
 import '../../../playback/support/ui_host.dart';
 
 export '../../../library/ui/add_to_playlist/support/flow_harness.dart'
-    show pumpUntil, pumpUntilFound, pressAdd, tick, toast;
+    show pumpFlowUntil, pumpUntilFound, pressAdd, tick, toast;
 
 /// Now Playing as its own route, for hosts that push it over a home page.
 final nowPlayingRoutes = <RouteBase>[

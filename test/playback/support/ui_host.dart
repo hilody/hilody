@@ -9,6 +9,7 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/async_settle.dart';
 import '../../support/player_phase_override.dart';
 import 'controller_harness.dart';
 import 'sleep_timer_harness.dart' show sleepTickerOverride;
@@ -24,18 +25,6 @@ class UiHost {
   /// Set when the widget was pumped with [pumpWithPlayer]'s `routes`.
   final GoRouter? router;
 
-  /// Lets database streams (track info, favorites) deliver their first value.
-  Future<void> letStreamsArrive(WidgetTester tester) async {
-    // Controller work started from a widget callback runs in the test's fake
-    // zone: it advances only when real time and pumps alternate.
-    for (var i = 0; i < 3; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 30)),
-      );
-      await tester.pump();
-    }
-  }
-
   /// Taps [finder] in the real zone and waits for the controller to finish
   /// what the tap started, then pumps. A tap in the fake zone would leave the
   /// controller's database work waiting for real time.
@@ -45,7 +34,7 @@ class UiHost {
       await h.settle();
     });
     await tester.pump();
-    await letStreamsArrive(tester);
+    await settleIo(tester);
   }
 
   /// Runs real async work (database, controller chain) outside fake time.
@@ -103,7 +92,7 @@ Future<UiHost> pumpWithPlayer(
   final host = UiHost(h, container, router: router);
   addTearDown(() async {
     container.dispose();
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.runAsync(h.close);
   });
   if (play) await host.run(tester, h.play);
@@ -134,6 +123,6 @@ Future<UiHost> pumpWithPlayer(
     ),
   );
   await tester.pump();
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   return host;
 }

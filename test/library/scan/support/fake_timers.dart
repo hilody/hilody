@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
+
 /// A clock and timers the test moves by hand.
 class FakeTimers {
   DateTime now = DateTime(2026, 11, 10);
@@ -25,20 +27,14 @@ class FakeTimers {
       if (due.isEmpty) break;
       now = due.first.at;
       due.first.fire();
-      await _settle();
+      await settle();
     }
     now = end;
-    await _settle();
+    await settle();
   }
 
   /// Lets queued microtasks and zero-delay futures run.
-  Future<void> settle() => _settle();
-
-  Future<void> _settle() async {
-    for (var i = 0; i < 5; i++) {
-      await Future<void>.delayed(Duration.zero);
-    }
-  }
+  Future<void> settle() => pumpEventQueue(times: 5);
 }
 
 class _FakeTimer implements Timer {

@@ -15,6 +15,7 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/data/track_info_rows.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 import 'support/library_fixture.dart';
 import 'support/query_counter.dart';
 import 'support/wait.dart';

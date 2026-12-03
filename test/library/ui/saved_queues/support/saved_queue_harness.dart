@@ -18,6 +18,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../database/support/test_db.dart';
+import '../../../../support/async_settle.dart';
 import '../../../../support/fake_playback_commands.dart';
 import '../../../../support/memory_settings_store.dart';
 import 'fake_saved_queue_store.dart';
@@ -132,10 +133,8 @@ Future<SavedQueueHarness> pumpSavedQueues(
 }
 
 /// Lets streams and routes finish: the fake store answers on microtasks.
-Future<void> settle(WidgetTester tester) async {
-  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-  await tester.pumpAndSettle();
-}
+Future<void> settle(WidgetTester tester) =>
+    settleIo(tester, rounds: 1, andSettle: true);
 
 /// The l10n of the page on screen (Vietnamese).
 AppLocalizations l10nOf(WidgetTester tester) =>

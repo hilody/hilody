@@ -24,6 +24,7 @@ import '../../playback/support/controller_harness.dart';
 import '../../playback/support/sleep_timer_harness.dart'
     show sleepTickerOverride;
 import '../../playback/support/ui_host.dart';
+import '../../support/async_settle.dart';
 import '../../support/fake_scan_commands.dart';
 import '../../support/player_phase_override.dart';
 
@@ -133,7 +134,7 @@ Future<DesktopHost> pumpDesktopShell(
     await tester.pumpWidget(const SizedBox());
     container.dispose();
     router.dispose();
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.runAsync(h.close);
   });
   if (play) {
@@ -156,7 +157,7 @@ Future<DesktopHost> pumpDesktopShell(
     container.read(rightPanelProvider.notifier).show(RightPanelKind.chat);
   }
   await tester.pump();
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   return host;
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/async_settle.dart';
 import 'fake_clear_recorder.dart';
 import 'history_page_harness.dart';
 
@@ -33,11 +34,6 @@ Future<void> _openConfirm(WidgetTester tester) async {
 Finder get _confirm =>
     find.descendant(of: find.byType(AlertDialog), matching: find.text('Xoá'));
 
-Future<void> _settle(WidgetTester tester) async {
-  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-  await tester.pumpAndSettle();
-}
-
 void main() {
   testWidgets('asks first, with the number of plays and the date', (
     tester,
@@ -60,7 +56,7 @@ void main() {
     final (_, recorder) = await _page(tester);
     await _openConfirm(tester);
     await tester.tap(_confirm);
-    await _settle(tester);
+    await settleIo(tester, rounds: 1, andSettle: true);
     final start = DateTime(2026, 11, 19);
     expect(recorder.calls, [
       (
@@ -88,7 +84,7 @@ void main() {
     final (_, recorder) = await _page(tester, result: null);
     await _openConfirm(tester);
     await tester.tap(_confirm);
-    await _settle(tester);
+    await settleIo(tester, rounds: 1, andSettle: true);
     expect(recorder.calls, hasLength(1));
     expect(find.text('Không xoá được lịch sử'), findsOneWidget);
     expect(find.textContaining('Đã xoá'), findsNothing);

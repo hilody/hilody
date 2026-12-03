@@ -15,6 +15,8 @@ import 'package:kanaru/src/platform/state/image_file_picker_provider.dart';
 
 import 'cover_test_support.dart';
 
+import '../../support/async_settle.dart';
+
 void main() {
   late Directory dir;
   late FakeCoverController cover;
@@ -294,7 +296,7 @@ void main() {
     await ctl.drop(image);
     final preview = stateOf(c).picked!.preview!.file;
     c.dispose();
-    await waitUntil(() => !image.file.existsSync() && !preview.existsSync());
+    await until(() => !image.file.existsSync() && !preview.existsSync());
     expect(image.file.existsSync(), isFalse);
     expect(preview.existsSync(), isFalse);
   });
@@ -306,7 +308,7 @@ void main() {
     await ctl.drop(own);
     final preview = stateOf(c).picked!.preview!.file;
     await ctl.drop(pickedFile(dir, 'next.jpg', temporary: false));
-    await waitUntil(() => !preview.existsSync());
+    await until(() => !preview.existsSync());
     expect(own.file.existsSync(), isTrue);
     expect(preview.existsSync(), isFalse);
     c.dispose();
@@ -358,7 +360,7 @@ void main() {
     final second = pickedFile(dir, 'two.jpg');
     cover.previewError = const FormatException('bad');
     await ctl.drop(second);
-    await waitUntil(() => !second.file.existsSync());
+    await until(() => !second.file.existsSync());
 
     final s = stateOf(c);
     expect(s.picked!.image, same(first));
@@ -371,9 +373,7 @@ void main() {
 
     // Still the controller's: dispose deletes it.
     c.dispose();
-    await waitUntil(
-      () => !first.file.existsSync() && !firstPreview.existsSync(),
-    );
+    await until(() => !first.file.existsSync() && !firstPreview.existsSync());
     expect(first.file.existsSync(), isFalse);
     expect(firstPreview.existsSync(), isFalse);
   });
@@ -390,7 +390,7 @@ void main() {
     expect(first.file.existsSync(), isTrue, reason: 'new one still reading');
     cover.previewGate!.complete();
     await done;
-    await waitUntil(() => !first.file.existsSync());
+    await until(() => !first.file.existsSync());
     expect(first.file.existsSync(), isFalse);
   });
 
@@ -407,7 +407,7 @@ void main() {
     c.dispose();
     cover.previewGate!.complete();
     await done;
-    await waitUntil(
+    await until(
       () =>
           !first.file.existsSync() &&
           !firstPreview.existsSync() &&

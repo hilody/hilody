@@ -22,6 +22,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/ui_host.dart';
+import '../../support/async_settle.dart';
 
 final _levels = Uint8List.fromList(List.generate(120, (i) => (i * 7) % 256));
 
@@ -182,8 +183,8 @@ void main() {
   for (final width in [390.0, 560.0]) {
     group('slot at $width dp', () {
       testWidgets('holds the waveform bar in the 72 dp band', (tester) async {
-        final host = await _pump(tester, width);
-        await host.letStreamsArrive(tester);
+        await _pump(tester, width);
+        await settleIo(tester);
         expect(find.byType(PlaybackWaveformSeekBar), findsOneWidget);
         expect(find.byType(KWaveformSeekBar), findsOneWidget);
         // One source for the slot and the band it holds.
@@ -199,7 +200,7 @@ void main() {
         ) async {
           final host = await _pump(tester, width, waveform: _playing);
           await host.container.read(seekBarStyleProvider.notifier).set(style);
-          await host.letStreamsArrive(tester);
+          await settleIo(tester);
           await tester.pump(const Duration(milliseconds: 300));
           expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
           final bar = switch (style) {
@@ -216,8 +217,8 @@ void main() {
       testWidgets('shows the dotted band while nothing is known', (
         tester,
       ) async {
-        final host = await _pump(tester, width);
-        await host.letStreamsArrive(tester);
+        await _pump(tester, width);
+        await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
         expect(_bar(tester).status, KWaveformStatus.unknown);
         expect(_bar(tester).levels, isNull);
@@ -227,8 +228,8 @@ void main() {
       });
 
       testWidgets('draws the bars of the playing entry', (tester) async {
-        final host = await _pump(tester, width, waveform: _playing);
-        await host.letStreamsArrive(tester);
+        await _pump(tester, width, waveform: _playing);
+        await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
         expect(_bar(tester).status, KWaveformStatus.ready);
         expect(_bar(tester).levels, _levels);
@@ -243,12 +244,12 @@ void main() {
       testWidgets('no waveform for the playing entry: the fallback bar', (
         tester,
       ) async {
-        final host = await _pump(
+        await _pump(
           tester,
           width,
           waveform: _playingWithStatus(WaveformStatus.none),
         );
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
         expect(_bar(tester).status, KWaveformStatus.none);
         expect(_bar(tester).levels, isNull);
@@ -259,12 +260,12 @@ void main() {
       testWidgets('computing for the playing entry: dots, no fallback', (
         tester,
       ) async {
-        final host = await _pump(
+        await _pump(
           tester,
           width,
           waveform: _playingWithStatus(WaveformStatus.computing),
         );
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
         expect(_bar(tester).status, KWaveformStatus.computing);
         expect(find.byKey(waveformBandKey), findsOneWidget);
@@ -272,8 +273,8 @@ void main() {
       });
 
       testWidgets('passes the time bubble and the cancel text', (tester) async {
-        final host = await _pump(tester, width, waveform: _playing);
-        await host.letStreamsArrive(tester);
+        await _pump(tester, width, waveform: _playing);
+        await settleIo(tester);
         expect(_bar(tester).bubbleLabel!(const Duration(seconds: 65)), '1:05');
         expect(_bar(tester).cancelLabel, 'Release to cancel');
       });
@@ -283,7 +284,7 @@ void main() {
           'the target', (tester) async {
         final semantics = tester.ensureSemantics();
         final host = await _pumpWithLabels(tester, width);
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         expect(_label(tester, _followKey), '0:10');
         expect(_spoken(tester), '0:10 of 4:00');
 
@@ -330,7 +331,7 @@ void main() {
           width,
           settleTimeout: _shortTimeout,
         );
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         await _dragTo(tester, host, 90.5);
         await _waitShortTimeout(tester);
         expect(host.container.read(playbackScrubProvider), isNull);
@@ -343,7 +344,7 @@ void main() {
         tester,
       ) async {
         final host = await _pumpWithLabels(tester, width);
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         final box = tester.getRect(find.byType(KWaveformSeekBar));
         final g = await tester.startGesture(
           Offset(_xAt(box, 30.5), box.center.dy),
@@ -368,7 +369,7 @@ void main() {
           width,
           position: positions.override,
         );
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         await _dragTo(tester, host, 65.5);
         expect(_label(tester, _followKey), '1:05');
         // An old tick before the seek lands changes nothing.
@@ -390,7 +391,7 @@ void main() {
           width,
           position: positions.override,
         );
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         await _dragTo(tester, host, 65.9);
         expect(_label(tester, _followKey), '1:05');
         await positions.emit(tester, 1, 66.1);
@@ -405,7 +406,7 @@ void main() {
           width,
           position: positions.override,
         );
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         await _dragTo(tester, host, 65.5);
         expect(_label(tester, _followKey), '1:05');
         await positions.emit(tester, 2, 0);
@@ -415,7 +416,7 @@ void main() {
 
       testWidgets('leaving the tree mid-drag clears the scrub', (tester) async {
         final host = await _pumpWithLabels(tester, width);
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         final box = tester.getRect(find.byType(KWaveformSeekBar));
         final g = await tester.startGesture(
           Offset(box.left + 40, box.center.dy),
@@ -439,7 +440,7 @@ void main() {
         tester,
       ) async {
         final again = await _pumpWithLabels(tester, width);
-        await again.letStreamsArrive(tester);
+        await settleIo(tester);
         await _dragTo(tester, again, 65.5);
         expect(again.container.read(playbackScrubProvider), isNotNull);
         await tester.pumpWidget(
@@ -454,7 +455,7 @@ void main() {
 
       testWidgets("another entry's scrub is ignored", (tester) async {
         final host = await _pumpWithLabels(tester, width);
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         host.container
             .read(playbackScrubProvider.notifier)
             .report(2, const Duration(seconds: 65));
@@ -468,8 +469,8 @@ void main() {
       });
 
       testWidgets("never draws another entry's bars", (tester) async {
-        final host = await _pump(tester, width, waveform: _stale);
-        await host.letStreamsArrive(tester);
+        await _pump(tester, width, waveform: _stale);
+        await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
         expect(_bar(tester).levels, isNull);
         expect(_bar(tester).status, KWaveformStatus.unknown);
@@ -491,7 +492,7 @@ void main() {
             EngineLoaded(host.h.loadedToken, const Duration(seconds: 240)),
           ),
         );
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
 
         final strip = tester.getRect(find.byType(KWaveformSeekBar));
         final drag = await tester.startGesture(
@@ -510,7 +511,7 @@ void main() {
             EngineLoaded(nextToken, const Duration(seconds: 180)),
           );
         });
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
 
         await drag.moveBy(const Offset(40, 0));
         await tester.runAsync(() async {

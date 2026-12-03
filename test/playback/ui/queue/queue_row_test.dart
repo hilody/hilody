@@ -16,6 +16,7 @@ import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../support/ui_host.dart';
 import 'queue_test_support.dart';
 
@@ -352,7 +353,7 @@ void main() {
           await host.h.settle();
         });
         await tester.pump();
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         expect(menuCalls, isEmpty);
         final after = [for (final i in host.h.c.queueState.items) i.entryId];
         expect(after, [
@@ -395,7 +396,7 @@ void main() {
           await host.h.settle();
         });
         await tester.pump();
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         final after = [for (final i in host.h.c.queueState.items) i.entryId];
         expect(after, before);
         expect(menuCalls, isEmpty);

@@ -5,6 +5,7 @@ import 'package:kanaru/src/playback/ui/queue/queue_header.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../support/controller_harness.dart' show ctx;
 import '../../support/ui_host.dart';
 import '../../../support/icon_button_finders.dart';
@@ -39,7 +40,7 @@ Future<void> _queue(
       context: ctx,
     ),
   );
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
 }
 
 void main() {

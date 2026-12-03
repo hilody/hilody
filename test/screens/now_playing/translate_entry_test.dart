@@ -35,6 +35,7 @@ import '../../lyrics/ui/translation/modal/translate_modal_host.dart'
 import '../../playback/support/ui_host.dart';
 import '../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../shell/support/desktop_now_playing_host.dart';
+import '../../support/async_settle.dart';
 import '../plugins/support/plugin_fixtures.dart' show liveRow;
 
 const _track = TrackId(1);
@@ -473,7 +474,7 @@ void main() {
       final host = await _pumpEntries(tester, feed, on: false);
       await tester.tap(find.byType(TranslatePill), buttons: kSecondaryButton);
       await tester.pump();
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       expect(host.container.read(translationOnProvider), isTrue);
       expect(feed.builds, 0);
     });
@@ -508,7 +509,7 @@ void main() {
       LogicalKeyboardKey k,
     ) async {
       await key(tester, k);
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
     }
 
     testWidgets('a click on the pill opens "Translate lyrics"', (tester) async {

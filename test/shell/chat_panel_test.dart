@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ai/ui/support/chat_ui_support.dart';
 import '../support/app_harness.dart';
+import '../support/async_settle.dart';
 import '../support/icon_button_finders.dart';
 import '../support/memory_settings_store.dart';
 import '../support/nav_fixture.dart';
@@ -36,7 +37,7 @@ RightPanelKind _kind(DesktopHost host) =>
 Future<void> _settle(WidgetTester tester, DesktopHost host) async {
   await tester.pump();
   await settleSlide(tester);
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
 }
 
 Future<void> _ctrl(

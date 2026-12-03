@@ -15,7 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../support/fake_playback_commands.dart';
 import 'support/playlist_page_support.dart';
 import 'support/playlist_ui_harness.dart'
-    show PlaylistUiHarness, canTap, eventually;
+    show PlaylistUiHarness, canTap, pumpLiveUntil;
 
 const _longDescription =
     'Một danh sách rất dài các bài hát cho những buổi chiều mưa, gồm nhạc '
@@ -78,7 +78,7 @@ void main() {
       (t) async {
         final h = await pumpPlaylistPage(t, uid: PlaylistUids.favorites);
         await seedFavorites(t, h, ['One']);
-        await eventually(
+        await pumpLiveUntil(
           t,
           () => find.text('One').evaluate().isNotEmpty,
           what: 'the favorite',
@@ -376,7 +376,7 @@ Future<void> eventuallyCalls(
   WidgetTester t,
   FakePlaybackCommands playback,
   int count,
-) => eventually(
+) => pumpLiveUntil(
   t,
   () => playback.calls.length >= count,
   what: '$count play calls',

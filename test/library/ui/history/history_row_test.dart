@@ -5,14 +5,10 @@ import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../history/state/fake_history_store.dart';
 import 'history_page_harness.dart';
-
-Future<void> _settle(WidgetTester tester) async {
-  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-  await tester.pump();
-}
 
 void main() {
   testWidgets('the third line is when the play began and which time it was', (
@@ -61,7 +57,7 @@ void main() {
         },
       );
       await tester.tap(find.text('Song 3'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1);
       final call = h.playback.calls.single as PlayTracksCall;
       expect(call.tracks.map((t) => t.value), [1, 3]);
       expect(call.startIndex, 1);
@@ -81,7 +77,7 @@ void main() {
       );
       await focusRow(tester, 'Song 2');
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-      await _settle(tester);
+      await settleIo(tester, rounds: 1);
       expect(h.store.removed, [
         ['p2'],
       ]);
@@ -98,7 +94,7 @@ void main() {
       );
       await focusRow(tester, 'Gone');
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-      await _settle(tester);
+      await settleIo(tester, rounds: 1);
       expect(h.store.removed, [
         ['p1'],
       ]);

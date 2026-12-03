@@ -15,6 +15,7 @@ import '../../plugins/data/install_test_support.dart';
 import '../../plugins/domain/chat_test_support.dart';
 import '../../plugins/run/support/fake_plugin_engine.dart';
 import '../../plugins/run/support/runner_support.dart';
+import '../../support/async_settle.dart';
 import '../state/scripted_chat_engine.dart';
 
 AiConversation _conversation(String? installId) => AiConversation(
@@ -203,7 +204,7 @@ void main() {
     final chat = runner();
     final run = chat.run(_request(chatId), onDelta: deltas.add);
     await engine.started;
-    await waitFor(() => deltas.isNotEmpty);
+    await until(() => deltas.isNotEmpty);
 
     chat.cancel();
     engine.lastOnEvent!(textEvent('after'));

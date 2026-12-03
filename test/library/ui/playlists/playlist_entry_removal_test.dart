@@ -14,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../support/icon_button_finders.dart';
 import 'support/playlist_page_support.dart';
 import 'support/playlist_ui_harness.dart'
-    show PlaylistUiHarness, eventually, eventuallyLive, tapUndo;
+    show PlaylistUiHarness, eventuallyLive, tapUndo, pumpLiveUntil;
 import 'support/reorder_support.dart';
 
 const _titles = ['Alpha', 'Bravo', 'Cello'];
@@ -44,7 +44,7 @@ Future<void> _untilGone(
   PlaylistUiHarness h,
   String uid,
   String title,
-) => eventually(
+) => pumpLiveUntil(
   t,
   () =>
       !(shownDetail(h, uid)?.entries.any((e) => e.info.title == title) ??
@@ -118,7 +118,7 @@ void main() {
       final l10n = pageL10n(t);
       h.store.removeError = StateError('disk full');
       await _swipe(t, 'Bravo', -0.85);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistSaveFailed).evaluate().isNotEmpty,
         what: 'the failure toast',
@@ -139,7 +139,7 @@ void main() {
       expect(find.text(l10n.playlistRemovedEntry('Bravo')), findsNothing);
       gate.complete();
       await _untilGone(t, h, uid, 'Bravo');
-      await eventually(
+      await pumpLiveUntil(
         t,
         () =>
             find.text(l10n.playlistRemovedEntry('Bravo')).evaluate().isNotEmpty,
@@ -236,7 +236,7 @@ void main() {
       expect(byAnyIconButton(l10n.plScreensEditDone), findsNothing);
       expect(_focusedTitle(), isNull);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'PlaylistPage');
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.store.committed.length == 2,
         what: 'each removal to commit its predecessor',
@@ -300,7 +300,7 @@ void main() {
       expect(find.text('Alpha'), findsNothing);
       expect(find.text('Bravo'), findsNothing);
       gate.complete();
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistSaveFailed).evaluate().isNotEmpty,
         what: 'the failure toast',
@@ -323,7 +323,11 @@ void main() {
       expect(h.store.committed, isEmpty);
       await _swipe(t, 'Bravo', 0.85);
       await _untilGone(t, h, uid, 'Bravo');
-      await eventually(t, () => h.store.committed.length == 1, what: 'commit');
+      await pumpLiveUntil(
+        t,
+        () => h.store.committed.length == 1,
+        what: 'commit',
+      );
       expect(h.store.committed.single.entryUids, hasLength(1));
     });
 
@@ -362,9 +366,13 @@ void main() {
       await t.runAsync(
         () => h.container.read(playlistRemovalHolderProvider).commitPending(),
       );
-      await eventually(t, () => h.store.committed.isNotEmpty, what: 'commit');
+      await pumpLiveUntil(
+        t,
+        () => h.store.committed.isNotEmpty,
+        what: 'commit',
+      );
       await tapUndo(t, l10n);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.libraryMenuUndoFailed).evaluate().isNotEmpty,
         what: 'the undo failure toast',
@@ -387,16 +395,24 @@ void main() {
       // Nothing on the page watches the heart: keep the answer alive.
       final heart = h.container.listen(isFavoriteProvider(bravo), (_, _) {});
       addTearDown(heart.close);
-      await eventually(t, () => heart.read(), what: 'Bravo to be a favorite');
+      await pumpLiveUntil(
+        t,
+        () => heart.read(),
+        what: 'Bravo to be a favorite',
+      );
       await t.tap(byAnyIconButton(l10n.plScreensEditList));
       await settlePlaylistPage(t);
       await _swipe(t, 'Bravo', -0.85);
-      await eventually(t, () => !heart.read(), what: 'Bravo to be un-hearted');
+      await pumpLiveUntil(
+        t,
+        () => !heart.read(),
+        what: 'Bravo to be un-hearted',
+      );
       await settlePlaylistPage(t);
       expect(find.text(l10n.playlistRemovedFavorite('Bravo')), findsOneWidget);
 
       await tapUndo(t, l10n);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => heart.read(),
         what: 'Bravo to be a favorite again',

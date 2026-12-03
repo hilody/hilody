@@ -7,6 +7,7 @@ import 'package:kanaru/src/shell/ui/playback_notice_listener.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../playback/support/ui_host.dart';
+import '../support/async_settle.dart';
 
 void main() {
   test('every notice has words in both languages', () {
@@ -74,7 +75,7 @@ void main() {
     // Previous at the first entry raises the "first track" notice.
     await tester.pump();
     await host.run(tester, host.h.c.previous);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.text('This is the first track'), findsOneWidget);
   });
 
@@ -91,7 +92,7 @@ void main() {
     });
     // No track now; Play on the empty queue raises "queue empty".
     await host.run(tester, host.h.c.play);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.text('The queue is empty'), findsOneWidget);
     expect(find.text('page'), findsOneWidget);
   });
@@ -103,7 +104,7 @@ void main() {
       play: false,
     );
     await host.run(tester, host.h.c.play);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.byType(SnackBar), findsNothing);
   });
 
@@ -123,7 +124,7 @@ void main() {
     // A second start does not subscribe twice.
     key.currentState!.start();
     await host.run(tester, host.h.c.previous);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.text('This is the first track'), findsOneWidget);
     expect(find.byType(SnackBar), findsOneWidget);
   });
@@ -135,7 +136,7 @@ void main() {
     );
     await tester.pump();
     await host.run(tester, host.h.c.previous);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.text('This is the first track'), findsOneWidget);
     // Let the first toast expire (4 s), then raise the same (const) notice.
     for (var i = 0; i < 6; i++) {
@@ -143,7 +144,7 @@ void main() {
     }
     expect(find.byType(SnackBar), findsNothing);
     await host.run(tester, host.h.c.previous);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.text('This is the first track'), findsOneWidget);
   });
 }

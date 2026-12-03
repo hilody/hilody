@@ -11,17 +11,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/app_harness.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
-
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 4; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
-    await tester.pump(const Duration(milliseconds: 600));
-  }
-  await tester.pumpAndSettle();
-}
 
 /// Two songs in Favorites of the app under test.
 Future<void> _seedFavorites(WidgetTester tester, ProviderContainer c) async {
@@ -50,7 +41,12 @@ void main() {
     await _seedFavorites(tester, c);
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     router.go(LibraryLocations.playlist(PlaylistUids.favorites));
-    await _settle(tester);
+    await settleIo(
+      tester,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(find.text('Alpha'), findsOneWidget);
 
     await tester.tap(byAnyIconButton('Edit list'));
@@ -66,7 +62,12 @@ void main() {
     expect(_path(router), LibraryLocations.playlists);
     // The page is gone, and so is its edit mode: a new visit starts normal.
     router.go(LibraryLocations.playlist(PlaylistUids.favorites));
-    await _settle(tester);
+    await settleIo(
+      tester,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(byAnyIconButton('Done'), findsNothing);
     expect(byAnyIconButton('Edit list'), findsOneWidget);
     handle.dispose();
@@ -80,16 +81,31 @@ void main() {
     await _seedFavorites(tester, c);
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     router.go(LibraryLocations.playlist(PlaylistUids.favorites));
-    await _settle(tester);
+    await settleIo(
+      tester,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     await tester.tap(byAnyIconButton('Edit list'));
     await tester.pumpAndSettle();
     expect(byAnyIconButton('Done'), findsOneWidget);
 
     router.go('/library');
-    await _settle(tester);
+    await settleIo(
+      tester,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     // Esc on the other tab does nothing to the hidden page.
     router.go(LibraryLocations.playlist(PlaylistUids.favorites));
-    await _settle(tester);
+    await settleIo(
+      tester,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(byAnyIconButton('Done'), findsNothing);
     expect(byAnyIconButton('Edit list'), findsOneWidget);
     handle.dispose();
@@ -103,14 +119,24 @@ void main() {
     await _seedFavorites(tester, c);
     final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
     router.go(LibraryLocations.playlists);
-    await _settle(tester);
+    await settleIo(
+      tester,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     await tester.tap(
       find.descendant(
         of: find.byKey(const ValueKey('sidebar')),
         matching: find.text('Favorites'),
       ),
     );
-    await _settle(tester);
+    await settleIo(
+      tester,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(_path(router), '/playlists/favorites');
 
     await tester.tap(byAnyIconButton('Edit list'));
@@ -140,14 +166,24 @@ void main() {
       await _seedFavorites(tester, c);
       final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
       router.go(LibraryLocations.playlists);
-      await _settle(tester);
+      await settleIo(
+        tester,
+        rounds: 4,
+        step: const Duration(milliseconds: 600),
+        andSettle: true,
+      );
       await tester.tap(
         find.descendant(
           of: find.byKey(const ValueKey('sidebar')),
           matching: find.text('Favorites'),
         ),
       );
-      await _settle(tester);
+      await settleIo(
+        tester,
+        rounds: 4,
+        step: const Duration(milliseconds: 600),
+        andSettle: true,
+      );
       if (viaFilter) {
         await tester.tap(byAnyIconButton('Filter'));
         await tester.pump();

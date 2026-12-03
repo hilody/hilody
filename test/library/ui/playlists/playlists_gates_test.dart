@@ -81,7 +81,7 @@ void main() {
 
     final uid = (await storedPlaylists(t, h)).single.uid;
     await t.runAsync(() => h.fixture.repo.deletePlaylist(uid));
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.byType(PlaylistCard).evaluate().isEmpty,
       what: 'the playlist gone from the page',

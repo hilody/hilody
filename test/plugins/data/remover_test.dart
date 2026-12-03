@@ -9,6 +9,7 @@ import 'package:kanaru/src/plugins/domain/install/install_result.dart';
 import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
+import '../../support/async_settle.dart';
 import '../domain/plugin_test_support.dart';
 import '../run/support/fake_plugin_engine.dart';
 import '../run/support/runner_support.dart';
@@ -118,13 +119,6 @@ void main() {
   );
 
   group('run gate', () {
-    Future<void> untilRunning(FakePluginEngine engine) async {
-      for (var i = 0; i < 100 && engine.active == 0; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
-      expect(engine.active, 1);
-    }
-
     test('a remove cancels the run in flight and completes', () async {
       await installDemo();
       final engine = FakePluginEngine();
@@ -132,7 +126,7 @@ void main() {
       final runs = RunnerHarness(h, engine: engine);
       addTearDown(runs.dispose);
       final run = runs.runner.run(runRequest());
-      await untilRunning(engine);
+      await until(() => engine.active == 1, what: 'the run to start');
 
       expect(await h.actions.remover.remove(id), RemoveResult.removed);
 
@@ -168,7 +162,7 @@ void main() {
         var runEnded = false;
         final run = runs.runner.run(runRequest());
         unawaited(run.whenComplete(() => runEnded = true));
-        await untilRunning(engine);
+        await until(() => engine.active == 1, what: 'the run to start');
 
         // The remove returns while the run still holds: order, not wall time.
         expect(

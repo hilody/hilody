@@ -18,6 +18,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
+import '../support/async_settle.dart';
 import '../support/icon_button_finders.dart';
 import '../playback/support/ui_host.dart';
 import '../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
@@ -146,7 +147,7 @@ void main() {
       ),
     );
     await tester.runAsync(() => host.h.play());
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(tester.takeException(), isNull);
     final text = tester.widget<Text>(find.text(title));
     expect(text.overflow, TextOverflow.ellipsis);

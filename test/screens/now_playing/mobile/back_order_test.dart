@@ -9,6 +9,7 @@ import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
 
 final _routes = <RouteBase>[
@@ -41,7 +42,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.tap(byIconButton('Queue'));
     await tester.pump();
     for (var i = 0; i < 8; i++) {
@@ -73,7 +74,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.scrollUntilVisible(
       find.byType(LyricsCard),
       200,

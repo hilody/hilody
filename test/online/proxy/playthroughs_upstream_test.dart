@@ -8,6 +8,8 @@ import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'support/proxy_world.dart';
 import 'support/sniff_bytes.dart';
 
+import '../../support/async_settle.dart';
+
 void main() {
   late ProxyWorld w;
 
@@ -94,7 +96,7 @@ void main() {
       expect(await w.open(u), isNull);
       expect(w.failureOf(u)?.kind, RemoteFailureKind.busy);
       expect(w.failureOf(u)?.code, 'timeout');
-      await w.until(() => w.dialer.openSockets == 0);
+      await until(() => w.dialer.openSockets == 0);
     });
 
     test('a trickle is cut by the open deadline', () async {
@@ -120,7 +122,7 @@ void main() {
       expect(clock.elapsed, lessThan(const Duration(seconds: 5)));
       expect(w.failureOf(u)?.kind, RemoteFailureKind.busy);
       expect(w.failureOf(u)?.code, 'timeout');
-      await w.until(() => w.dialer.openSockets == 0);
+      await until(() => w.dialer.openSockets == 0);
       expect(w.playthroughs.count, 0);
     });
 
@@ -129,12 +131,12 @@ void main() {
       w.fixture.holdHead = Completer();
       final u = w.url();
       final result = w.open(u);
-      await w.until(() => w.fixture.requests.isNotEmpty);
+      await until(() => w.fixture.requests.isNotEmpty);
       w.manual.advance(const Duration(seconds: 41));
       expect(await result, isNull);
       expect(w.failureOf(u)?.kind, RemoteFailureKind.busy);
       expect(w.failureOf(u)?.code, 'timeout');
-      await w.until(() => w.dialer.openSockets == 0);
+      await until(() => w.dialer.openSockets == 0);
       expect(w.playthroughs.count, 0);
     });
 
@@ -143,7 +145,7 @@ void main() {
       w.runner.blockUntilCancelled(w.installId, 'stream');
       final u = w.url();
       final result = w.open(u);
-      await w.until(() => w.runner.calls.isNotEmpty);
+      await until(() => w.runner.calls.isNotEmpty);
       w.manual.advance(const Duration(seconds: 41));
       expect(await result, isNull);
       expect(w.failureOf(u)?.code, 'timeout');
@@ -178,7 +180,7 @@ void main() {
       expect(held.isCompleted, isTrue);
       expect(w.playthroughs.count, 0);
       expect(w.manual.pendingTimers, 0);
-      await w.until(() => w.dialer.openSockets == 0);
+      await until(() => w.dialer.openSockets == 0);
     });
 
     test(

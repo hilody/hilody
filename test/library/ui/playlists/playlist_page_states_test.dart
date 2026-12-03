@@ -12,7 +12,7 @@ import '../../../support/icon_button_finders.dart';
 import '../support/detail_fixture.dart' show headerNodes, inPageHeader;
 import 'support/playlist_page_support.dart';
 import 'support/playlist_ui_harness.dart'
-    show PlaylistUiHarness, canTap, eventually;
+    show PlaylistUiHarness, canTap, pumpLiveUntil;
 
 const _unknownUid = '01HZZZZZZZZZZZZZZZZZZZZZZZ';
 
@@ -43,7 +43,7 @@ void main() {
       );
       expect(byIconButton('Back'), findsNothing);
       await seedFavorites(t, h, ['One']);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text('One').evaluate().isNotEmpty,
         what: 'the favorite',

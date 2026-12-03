@@ -9,6 +9,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../playback/support/ui_host.dart';
+import '../support/async_settle.dart';
 
 /// Opens each kind of tab-page modal from the root page of a non-Home tab of
 /// the real [MobileShell] (a branch navigator under the root one), so the
@@ -113,7 +114,7 @@ Future<UiHost> _pump(WidgetTester tester) async {
   host.router!.go('/shell');
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   return host;
 }
 

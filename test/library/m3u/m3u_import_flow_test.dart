@@ -14,6 +14,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 import 'support/m3u_flow_harness.dart';
 
 /// Fails the write of an imported playlist, like a database error would.
@@ -284,7 +285,7 @@ void main() {
     ) async {
       h.picker.readGate = gate;
       final flow = h.start(t, runM3uImport);
-      await h.until(
+      await pumpUntil(
         t,
         () => h.container.read(m3uImportProgressProvider) != null,
         what: 'the import to begin',

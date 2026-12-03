@@ -8,6 +8,8 @@ import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
 
 import 'playlist_test_support.dart';
 
+import '../../../support/async_settle.dart';
+
 void main() {
   late FakeStore store;
   late ProviderContainer c;
@@ -21,7 +23,7 @@ void main() {
     addTearDown(c.dispose);
     sub = c.listen(playlistPageProvider('p'), (_, _) {});
     addTearDown(sub.close);
-    await waitFor(() => sub.read().detail.hasValue, what: 'first detail');
+    await until(() => sub.read().detail.hasValue, what: 'first detail');
   }
 
   PlaylistPageController ctl() => c.read(playlistPageProvider('p').notifier);
@@ -56,7 +58,7 @@ void main() {
     final waiter = ctl().afterWrites().then((_) => released = true);
     store.moves.single.result.complete(PlaylistMove.moved);
     await f;
-    await waitFor(() => store.loads == 1, what: 'settle read started');
+    await until(() => store.loads == 1, what: 'settle read started');
     expect(released, isFalse);
     expect(sub.read().busy, isTrue);
     gate.complete();
@@ -72,7 +74,7 @@ void main() {
     expect(store.moves, hasLength(1));
     store.moves[0].result.complete(PlaylistMove.moved);
     await f1;
-    await waitFor(() => store.moves.length == 2, what: 'second write');
+    await until(() => store.moves.length == 2, what: 'second write');
     expect(store.moves[1].args, ['c', null]);
     store.loadResult = detail(['c', 'b', 'a'], updatedAt: 2);
     store.moves[1].result.complete(PlaylistMove.moved);
@@ -140,7 +142,7 @@ void main() {
         ),
       ),
     );
-    await waitFor(() => store.moves.length == 2, what: 'second move');
+    await until(() => store.moves.length == 2, what: 'second move');
     store.moves[1].result.complete(PlaylistMove.gone);
     await check;
   });
@@ -189,7 +191,7 @@ void main() {
     final f2 = ctl().removeUnavailable();
     store.removals[0].result.complete(removal(['b']));
     await f1;
-    await waitFor(() => store.removals.length == 2, what: 'second removal');
+    await until(() => store.removals.length == 2, what: 'second removal');
     expect(store.removals[1].args.single, ['c']);
     store.loadResult = detail(['a'], updatedAt: 2);
     store.removals[1].result.complete(removal(['c']));
@@ -205,7 +207,7 @@ void main() {
     expect(store.undos, isEmpty);
     store.moves[0].result.complete(PlaylistMove.moved);
     await f1;
-    await waitFor(() => store.undos.length == 1, what: 'undo call');
+    await until(() => store.undos.length == 1, what: 'undo call');
     store.loadResult = detail(['b', 'a', 'x'], updatedAt: 3);
     store.undos[0].result.complete(1);
     expect(await f2, 1);
@@ -272,11 +274,11 @@ void main() {
     test('a newer or equal value is taken when idle', () async {
       await open(detail(['a', 'b'], updatedAt: 3));
       store.stream.add(detail(['b', 'a'], updatedAt: 3));
-      await waitFor(() => shown().first == 'b', what: 'equal updatedAt');
+      await until(() => shown().first == 'b', what: 'equal updatedAt');
       store.stream.add(detail(['a'], updatedAt: 4));
-      await waitFor(() => shown().length == 1, what: 'newer updatedAt');
+      await until(() => shown().length == 1, what: 'newer updatedAt');
       store.stream.add(null);
-      await waitFor(() => sub.read().detail.value == null, what: 'deleted');
+      await until(() => sub.read().detail.value == null, what: 'deleted');
     });
   });
 }

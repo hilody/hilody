@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/controller_harness.dart' show ctx;
 import '../../playback/support/ui_host.dart';
+import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/add_to_playlist_support.dart';
 
@@ -88,7 +89,10 @@ void main() {
         await _newPlaylist(tester, 'Road trip');
         await pressAdd(tester);
         // The picker counts distinct songs; the playlist keeps every entry.
-        await pumpUntil(tester, () => toast('Added 4 songs to “Road trip”'));
+        await pumpFlowUntil(
+          tester,
+          () => toast('Added 4 songs to “Road trip”'),
+        );
 
         final t = host.h.tracks;
         final uid = (await tester.runAsync(
@@ -119,13 +123,13 @@ void main() {
     host.router!.push('/now-playing');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.tap(byIconButton('Queue'));
     await tester.pump();
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     final uid = await createPlaylist(tester, host, 'Chill');
 
     await tester.tap(_save);
@@ -133,7 +137,7 @@ void main() {
     await waitForPicker(tester);
     await tick(tester, 'Chill');
     await pressAdd(tester);
-    await pumpUntil(
+    await pumpFlowUntil(
       tester,
       () => toast('Added 6 songs to “Chill”'),
       reason: 'a toast that can be reached above the sheet',

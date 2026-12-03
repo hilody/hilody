@@ -8,6 +8,8 @@ import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
 
 import 'playlist_test_support.dart';
 
+import '../../../support/async_settle.dart';
+
 class _Store implements PlaylistStore {
   _Store(this.details);
 
@@ -55,7 +57,7 @@ void main() {
     final normal = c.listen(playlistDetailProvider('p1'), (_, _) {});
     addTearDown(queue.close);
     addTearDown(normal.close);
-    await waitFor(
+    await until(
       () => queue.read().hasValue && normal.read().hasValue,
       what: 'details',
     );

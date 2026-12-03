@@ -20,13 +20,6 @@ WaveformWant _want(int current, [int? next]) => WaveformWant(
   nextTrack: next == null ? null : TrackId(next),
 );
 
-/// Lets the loader's microtasks and the fake repository's futures run.
-Future<void> _settle() async {
-  for (var i = 0; i < 8; i++) {
-    await Future<void>.delayed(Duration.zero);
-  }
-}
-
 class _Harness {
   _Harness({int memory = 8}) {
     loader = WaveformLoader(
@@ -47,12 +40,12 @@ class _Harness {
 
   Future<void> want(WaveformWant w) async {
     wants.add(w);
-    await _settle();
+    await pumpEventQueue(times: 8);
   }
 
   Future<void> finish(int track, WaveformResult r) async {
     repo.loadOf(_path(TrackId(track))).finish(r);
-    await _settle();
+    await pumpEventQueue(times: 8);
   }
 
   Future<void> close() async {
@@ -66,7 +59,7 @@ void main() {
   test('nothing is decoded until somebody watches', () async {
     final h = _Harness();
     h.wants.add(_want(1, 2));
-    await _settle();
+    await pumpEventQueue(times: 8);
     expect(h.repo.loads, isEmpty);
     await h.close();
   });
@@ -145,7 +138,7 @@ void main() {
     await h.want(_want(1, 2));
     final job = h.repo.loadOf(_path(const TrackId(1)));
     await h.sub!.cancel();
-    await _settle();
+    await pumpEventQueue(times: 8);
     expect(job.cancelled, isTrue);
     expect(h.repo.loads.length, 1);
     await h.wants.close();
@@ -170,7 +163,7 @@ void main() {
     final wants = StreamController<WaveformWant>();
     final sub = again.watch(wants.stream).listen((_) {});
     wants.add(_want(1));
-    await _settle();
+    await pumpEventQueue(times: 8);
     expect(h.repo.started, [_path(const TrackId(1))]);
     await sub.cancel();
     await wants.close();
@@ -241,7 +234,7 @@ void main() {
     final views = <WaveformView>[];
     final sub = loader.watch(h.wants.stream).listen(views.add);
     h.wants.add(_want(1, 2));
-    await _settle();
+    await pumpEventQueue(times: 8);
     expect(views.last.entryId, 1);
     expect(views.last.levels, isNull);
     expect(views.last.status, WaveformStatus.none);
@@ -348,7 +341,7 @@ void main() {
     final views = <WaveformView>[];
     final sub = again.watch(wants.stream).listen(views.add);
     wants.add(_want(1));
-    await _settle();
+    await pumpEventQueue(times: 8);
     expect(views.last.status, WaveformStatus.computing);
     expect(h.repo.started.where((p) => p.endsWith('/1.flac')).length, 2);
     await sub.cancel();
@@ -364,7 +357,7 @@ void main() {
       // Same turn: the queue moves to 2 and the prefetch of 2 times out.
       h.wants.add(_want(2, 3));
       h.repo.loadOf(_path(const TrackId(2))).finish(const RetryLater());
-      await _settle();
+      await pumpEventQueue(times: 8);
       expect(h.views.last.entryId, 2);
       expect(h.views.last.status, WaveformStatus.none);
       expect(h.repo.started.where((p) => p.endsWith('/2.flac')).length, 1);
@@ -381,11 +374,11 @@ void main() {
       // The disk lookup for entry 2 is held open while its job finishes.
       final gate = h.repo.peekGate = Completer<void>();
       h.wants.add(_want(2, 3));
-      await _settle();
+      await pumpEventQueue(times: 8);
       h.repo.loadOf(_path(const TrackId(2))).finish(_ready(2));
-      await _settle();
+      await pumpEventQueue(times: 8);
       gate.complete();
-      await _settle();
+      await pumpEventQueue(times: 8);
       expect(h.views.last.entryId, 2);
       expect(h.views.last.status, WaveformStatus.ready);
       expect(h.views.last.levels, [2, 3, 4]);

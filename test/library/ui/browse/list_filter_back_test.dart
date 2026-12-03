@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../database/support/test_db.dart';
 import '../../../library/browse/support/library_fixture.dart';
 import '../../../support/app_harness.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/detail_fixture.dart' show albumId;
 
@@ -36,35 +37,26 @@ String _location(WidgetTester tester) =>
 
 Finder get _field => find.byType(KFilterField);
 
-Future<void> _settle(WidgetTester tester, {int rounds = 4}) async {
-  for (var i = 0; i < rounds; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 25)),
-    );
-    await tester.pump(const Duration(seconds: 2));
-  }
-}
-
 Future<void> _go(WidgetTester tester, String path) async {
   _router(tester).go(path);
-  await _settle(tester);
+  await settleIo(tester, rounds: 4, step: const Duration(seconds: 2));
 }
 
 Future<void> _push(WidgetTester tester, String path) async {
   _router(tester).push(path);
-  await _settle(tester);
+  await settleIo(tester, rounds: 4, step: const Duration(seconds: 2));
 }
 
 Future<void> _openFilter(WidgetTester tester) async {
   await tester.tap(byIconButton('Filter'));
-  await _settle(tester, rounds: 2);
+  await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
   expect(_field, findsOneWidget);
 }
 
 /// Back, the way the platform sends it.
 Future<bool> _back(WidgetTester tester) async {
   final handled = await tester.binding.handlePopRoute();
-  await _settle(tester, rounds: 2);
+  await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
   return handled;
 }
 
@@ -75,7 +67,7 @@ Future<void> _escOutsideField(WidgetTester tester) async {
   await tester.pump();
   await tester.pump();
   await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-  await _settle(tester, rounds: 2);
+  await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
 }
 
 /// Records `SystemNavigator.pop` calls (the app exits).
@@ -147,7 +139,7 @@ Future<_App> _pump(WidgetTester tester, {required double width}) async {
     playedAt: DateTime.now().millisecondsSinceEpoch,
   );
   await addPlaylist(db, name: 'Road trip');
-  await _settle(tester);
+  await settleIo(tester, rounds: 4, step: const Duration(seconds: 2));
   return _App(c, ids);
 }
 
@@ -183,7 +175,7 @@ Future<void> _dropKaySong(WidgetTester tester, AppDatabase db) async {
     "WHERE title = 'Kay 1'",
     updates: {db.tracks},
   );
-  await _settle(tester, rounds: 6);
+  await settleIo(tester, rounds: 6, step: const Duration(seconds: 2));
 }
 
 String? _focusLabel() => FocusManager.instance.primaryFocus?.debugLabel;
@@ -290,7 +282,7 @@ void main() {
       expect(_field, findsNothing);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await _settle(tester, rounds: 2);
+      await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
       expect(find.byType(DetailSongsHost), findsOneWidget);
 
       // Back pops the pushed page only.
@@ -321,7 +313,7 @@ void main() {
       expect(_field, findsNothing);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await _settle(tester, rounds: 2);
+      await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
       // Back at the Playlists tab root goes Home; it never closes the hidden
       // filter.
       expect(await _back(tester), isTrue);
@@ -338,7 +330,7 @@ void main() {
       await _openFilter(tester);
       app.selection.addRange(app.trackIds.take(2));
       app.selection.setExpanded(true);
-      await _settle(tester, rounds: 2);
+      await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
 
       expect(await _back(tester), isTrue);
       expect(app.selected.expanded, isFalse);
@@ -357,7 +349,7 @@ void main() {
       await _openFilter(tester);
       app.selection.addRange(app.trackIds.take(2));
       app.selection.setExpanded(true);
-      await _settle(tester, rounds: 2);
+      await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
 
       expect(await _back(tester), isTrue);
       expect(app.selected.expanded, isFalse);
@@ -428,7 +420,7 @@ void main() {
       await _openFilter(tester);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await _settle(tester, rounds: 2);
+      await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
       expect(_field, findsNothing);
       expect(_location(tester), _songs);
     });
@@ -442,7 +434,7 @@ void main() {
       await _openFilter(tester);
       app.selection.addRange(app.trackIds.take(2));
       app.selection.setExpanded(true);
-      await _settle(tester, rounds: 2);
+      await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
 
       await _escOutsideField(tester);
       expect(app.selected.expanded, isFalse);
@@ -464,10 +456,10 @@ void main() {
         tester.element(find.byType(Scaffold).first),
         builder: (_) => const AlertDialog(content: Text('a dialog')),
       );
-      await _settle(tester, rounds: 2);
+      await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await _settle(tester, rounds: 2);
+      await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
       expect(find.text('a dialog'), findsNothing);
       expect(_field, findsOneWidget);
     });
@@ -500,7 +492,7 @@ void main() {
       // Open and close the filter: the page lets go again.
       await _openFilter(tester);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await _settle(tester, rounds: 2);
+      await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
       expect(_field, findsNothing);
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pump();

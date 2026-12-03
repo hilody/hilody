@@ -32,7 +32,7 @@ Future<String?> _await(WidgetTester t, Future<String?> result) async {
       done = true;
     }),
   );
-  await eventually(t, () => done, what: 'dialog result');
+  await pumpLiveUntil(t, () => done, what: 'dialog result');
   return value;
 }
 
@@ -98,7 +98,7 @@ void main() {
     final src = await seedPlaylist(t, h);
     await h.giveCustomCover(t, src.uid);
     final result = await _open(t, h, src);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.plScreensDuplicateCopyCover).evaluate().isNotEmpty,
       what: 'copy-cover row',
@@ -120,7 +120,7 @@ void main() {
     final src = await seedPlaylist(t, h);
     await h.giveCustomCover(t, src.uid);
     final result = await _open(t, h, src);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.plScreensDuplicateCopyCover).evaluate().isNotEmpty,
       what: 'copy-cover row',
@@ -188,7 +188,7 @@ void main() {
     h.store.duplicateError = StateError('boom');
     await _open(t, h, src);
     await t.tap(_confirm(l10n.plScreensDuplicateConfirm));
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistSaveFailed).evaluate().isNotEmpty,
       what: 'failure toast',

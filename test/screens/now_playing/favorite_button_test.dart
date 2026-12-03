@@ -9,6 +9,7 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
 
 import '../../playback/support/ui_host.dart';
+import '../../support/async_settle.dart';
 import '../../support/fake_favorites.dart';
 import '../../support/icon_button_finders.dart';
 
@@ -50,17 +51,17 @@ void main() {
         ),
       ),
     );
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(byIconButton('Add to favorites'), findsOneWidget);
     expect(host.container.read(isFavoriteProvider(id)), isFalse);
 
     await tester.tap(find.byType(FavoriteButton));
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(host.container.read(isFavoriteProvider(id)), isTrue);
     expect(byIconButton('Remove from favorites'), findsOneWidget);
 
     await tester.tap(find.byType(FavoriteButton));
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(host.container.read(isFavoriteProvider(id)), isFalse);
     expect(byIconButton('Add to favorites'), findsOneWidget);
   });
@@ -88,7 +89,7 @@ void main() {
         ),
       ),
     );
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.tap(find.byType(FavoriteButton));
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Could not change favorites'), findsOneWidget);
@@ -116,7 +117,7 @@ void main() {
         ),
       ),
     );
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
   }
 
   testWidgets('a tap while a write runs is ignored, a later one goes', (

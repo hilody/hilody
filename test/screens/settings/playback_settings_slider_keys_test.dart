@@ -6,6 +6,7 @@ import 'package:kanaru/src/screens/settings/ui/playback/playback_settings_page.d
 import 'package:material_ui/material_ui.dart';
 
 import '../../shell/support/desktop_now_playing_host.dart';
+import '../../support/async_settle.dart';
 
 const _path = '/playback-settings';
 
@@ -67,7 +68,7 @@ void main() {
         'percent': 50,
       }, reason: '$key');
     }
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(seeks(), seeksBefore, reason: 'no seek from the arrow keys');
     expect(await position(), const Duration(seconds: 10));
   });

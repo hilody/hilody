@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../support/icon_button_finders.dart';
 import 'support/playlist_page_support.dart';
 import 'support/playlist_ui_harness.dart'
-    show PlaylistUiHarness, canTap, eventually;
+    show PlaylistUiHarness, canTap, pumpLiveUntil;
 import 'support/reorder_support.dart';
 
 const _all = ['Alpha', 'Bravo', 'Cello', 'Delta'];
@@ -45,7 +45,7 @@ Future<void> _moveBehind(
       afterEntryUid: afterTitle == null ? null : names[afterTitle],
     ),
   );
-  await eventually(
+  await pumpLiveUntil(
     t,
     () => _dataOrder(h, uid).join(',') != before,
     what: 'the page to take the stored move',

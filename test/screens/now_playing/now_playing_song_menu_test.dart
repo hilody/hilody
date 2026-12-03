@@ -26,6 +26,7 @@ import '../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 import '../../playback/support/ui_host.dart';
 import '../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../library/ui/info/song_info_harness.dart' show link;
+import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/song_menu_pump.dart';
 
@@ -91,7 +92,7 @@ Future<UiHost> _pump(
   host.router!.push('/now-playing');
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   if (open) {
     await _openMenu(
       tester,
@@ -357,7 +358,7 @@ void main() {
     expect(find.text('Art One · Alb'), findsOneWidget);
     expect(find.text('T0'), findsWidgets);
     await tester.tap(find.text('Add to favorites'));
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(host.container.read(isFavoriteProvider(host.h.tracks[0])), isTrue);
     expect(host.container.read(isFavoriteProvider(host.h.tracks[1])), isFalse);
   });
@@ -369,7 +370,7 @@ void main() {
     final id = host.h.tracks.first;
     expect(host.container.read(isFavoriteProvider(id)), isFalse);
     await tester.tap(find.byType(FavoriteButton).first);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(host.container.read(isFavoriteProvider(id)), isTrue);
     await _openMenu(tester);
     expect(find.text('Remove from favorites'), findsOneWidget);
@@ -404,7 +405,7 @@ void main() {
       host.router!.push('/now-playing');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       return (host, node);
     }
 

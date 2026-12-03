@@ -3,6 +3,7 @@ import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 
 import '../../plugins/data/store_test_support.dart' show testInstallId;
+import '../../support/async_settle.dart';
 import 'support/impl_rig.dart';
 import 'support/sniff_bytes.dart';
 
@@ -122,7 +123,7 @@ void main() {
       await rig.servers.last.close(force: true);
       final during = await rig.port.urlFor(rig.ref());
       expect((during as RemoteStream).uri, before);
-      await rig.w.until(() => rig.servers.length == 2);
+      await until(() => rig.servers.length == 2);
       expect(rig.servers.last.port, before.port);
       expect(await rig.open(before), isNotNull);
       expect((await rig.get(before)).$2, mp3Stream(10000));
@@ -135,7 +136,7 @@ void main() {
         final u = await rig.url();
         rig.binds.failBind = true;
         await rig.servers.last.close(force: true);
-        await rig.w.until(() => !rig.port.listener.isUp);
+        await until(() => !rig.port.listener.isUp);
         // The last port is still used for URLs.
         expect(await rig.url(), u);
         expect(await rig.open(u), isNull);

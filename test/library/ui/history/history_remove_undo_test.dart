@@ -7,17 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'history_page_harness.dart';
 
-Future<void> _settle(WidgetTester tester) async {
-  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-  await tester.pump();
-}
+import '../../../support/async_settle.dart';
 
 /// Lets the toast come in, run its 4 s and go out, then lets the commit run.
 Future<void> _letToastClose(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 1));
   await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
-  await _settle(tester);
+  await settleIo(tester, rounds: 1);
 }
 
 /// Lets the toast come in (its action takes taps only then).
@@ -28,7 +25,7 @@ Future<void> _letToastIn(WidgetTester tester) =>
 Future<void> _remove(WidgetTester tester, String title) async {
   await focusRow(tester, title);
   await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-  await _settle(tester);
+  await settleIo(tester, rounds: 1);
 }
 
 Future<HistoryHarness> _page(WidgetTester tester) => pumpHistoryPage(
@@ -71,7 +68,7 @@ void main() {
     await _remove(tester, 'Song 3');
     await _letToastIn(tester);
     await tester.tap(find.text('Hoàn tác'));
-    await _settle(tester);
+    await settleIo(tester, rounds: 1);
     expect(h.store.undone, hasLength(1));
     expect(
       h.store.undone.single.expand((b) => b.uids),
@@ -80,7 +77,7 @@ void main() {
     // Closing the toast after Undo commits nothing.
     await tester.pump(const Duration(seconds: 6));
     await tester.pumpAndSettle();
-    await _settle(tester);
+    await settleIo(tester, rounds: 1);
     expect(h.store.committed, isEmpty);
   });
 
@@ -110,7 +107,7 @@ void main() {
       h.store.undoError = StateError('disk');
       await _letToastIn(tester);
       await tester.tap(find.text('Hoàn tác'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1);
       // The toast of the removal leaves first, then the error comes in.
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 1));
@@ -165,7 +162,7 @@ void main() {
     h.container.dispose();
     // Drift closes its query streams on a zero-length timer.
     await tester.pump(const Duration(milliseconds: 10));
-    await _settle(tester);
+    await settleIo(tester, rounds: 1);
     expect(tester.takeException(), isNull);
     expect(h.store.committed.single.single.uids, ['p2']);
   });
@@ -179,7 +176,7 @@ void main() {
     // 3 s after the second removal: the first toast's 4 s are long gone.
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 2));
-    await _settle(tester);
+    await settleIo(tester, rounds: 1);
     expect(find.text('Đã xoá 2 lượt nghe'), findsOneWidget);
     expect(h.store.committed, isEmpty);
     await _letToastClose(tester);
@@ -198,13 +195,13 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     final done = h.container.read(historyRemovalHolderProvider).commit();
     await tester.pump();
-    await _settle(tester);
+    await settleIo(tester, rounds: 1);
     await done;
     await tester.pumpAndSettle();
     expect(h.store.committed, hasLength(1));
     expect(find.text('Đã xoá 1 lượt nghe'), findsNothing);
     await tester.pump(const Duration(seconds: 6));
-    await _settle(tester);
+    await settleIo(tester, rounds: 1);
     expect(h.store.committed, hasLength(1));
   });
 
@@ -216,7 +213,7 @@ void main() {
     showAppSnackBar(context, 'other toast');
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(const Duration(seconds: 1));
-    await _settle(tester);
+    await settleIo(tester, rounds: 1);
     expect(find.text('other toast'), findsOneWidget);
     await h.container.read(historyRemovalHolderProvider).commit();
     await tester.pump();

@@ -12,6 +12,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/desktop_now_playing_host.dart';
+import '../support/async_settle.dart';
 import '../support/icon_button_finders.dart';
 
 const _queueTip = 'Queue (Ctrl+Shift+Q)';
@@ -24,7 +25,7 @@ RightPanelKind _kind(DesktopHost host) =>
 Future<void> _settle(WidgetTester tester, DesktopHost host) async {
   await tester.pump();
   await settleSlide(tester);
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
 }
 
 /// Whether the top bar button is tonal (the player bar has its own Queue one).

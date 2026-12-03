@@ -13,17 +13,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/app_harness.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
-
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 4; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
-    await tester.pump(const Duration(milliseconds: 600));
-  }
-  await tester.pumpAndSettle();
-}
 
 /// Alpha and Bravo in Favorites of the app under test.
 Future<List<TrackId>> _seedFavorites(
@@ -54,7 +45,12 @@ Future<void> _openFavorites(WidgetTester t, {required bool desktop}) async {
   final router = _router(t);
   if (desktop) {
     router.go(LibraryLocations.playlists);
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     await t.tap(
       find.descendant(
         of: find.byKey(const ValueKey('sidebar')),
@@ -64,7 +60,12 @@ Future<void> _openFavorites(WidgetTester t, {required bool desktop}) async {
   } else {
     router.go(LibraryLocations.playlist(PlaylistUids.favorites));
   }
-  await _settle(t);
+  await settleIo(
+    t,
+    rounds: 4,
+    step: const Duration(milliseconds: 600),
+    andSettle: true,
+  );
   expect(_path(router), '/playlists/favorites');
 }
 
@@ -250,7 +251,12 @@ void main() {
           matching: find.text('Playlists'),
         ),
       );
-      await _settle(t);
+      await settleIo(
+        t,
+        rounds: 4,
+        step: const Duration(milliseconds: 600),
+        andSettle: true,
+      );
       expect(_path(_router(t)), '/playlists');
 
       await _filterBy(t, 'so');
@@ -258,7 +264,12 @@ void main() {
       FocusManager.instance.primaryFocus?.unfocus();
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Create'));
-      await _settle(t);
+      await settleIo(
+        t,
+        rounds: 4,
+        step: const Duration(milliseconds: 600),
+        andSettle: true,
+      );
       expect(find.text('New playlist'), findsOneWidget);
 
       await _esc(t);
@@ -290,10 +301,20 @@ void main() {
           matching: find.text('Playlists'),
         ),
       );
-      await _settle(t);
+      await settleIo(
+        t,
+        rounds: 4,
+        step: const Duration(milliseconds: 600),
+        andSettle: true,
+      );
       expect(_path(_router(t)), '/playlists');
       await t.tap(find.byTooltip('Create'));
-      await _settle(t);
+      await settleIo(
+        t,
+        rounds: 4,
+        step: const Duration(milliseconds: 600),
+        andSettle: true,
+      );
       expect(find.text('New playlist'), findsOneWidget);
 
       await _esc(t);

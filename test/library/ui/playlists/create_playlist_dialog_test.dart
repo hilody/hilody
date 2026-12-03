@@ -82,7 +82,11 @@ void main() {
       expect(find.text(l10n.plScreensCharCount(3, 200)), findsOneWidget);
 
       await t.tap(_create(l10n.playlistCreateConfirm));
-      await eventually(t, () => h.store.createCalls == 1, what: 'create call');
+      await pumpLiveUntil(
+        t,
+        () => h.store.createCalls == 1,
+        what: 'create call',
+      );
       final uid = await t.runAsync(() => result);
       final stored = await storedPlaylists(t, h);
       expect(stored.single.name, 'abc');
@@ -169,7 +173,7 @@ void main() {
     h.store.createError = StateError('disk full');
     final result = await _open(t, h);
     await t.tap(_create(l10n.playlistCreateConfirm));
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistSaveFailed).evaluate().isNotEmpty,
       what: 'failure toast',
@@ -223,6 +227,6 @@ Future<String?> _awaitResult(WidgetTester t, Future<String?> result) async {
       done = true;
     }),
   );
-  await eventually(t, () => done, what: 'dialog result');
+  await pumpLiveUntil(t, () => done, what: 'dialog result');
   return value;
 }
