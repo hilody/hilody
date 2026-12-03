@@ -3,6 +3,8 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
+import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/domain/seek_style_tuning.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
@@ -67,14 +69,23 @@ void main() {
         await _pick(tester, 'Outline');
         await _pick(tester, 'Jelly');
         expect(
-          h.container.read(waveSeekOptionsProvider),
+          waveOptionsOf(
+            h.container.read(seekStyleTuningProvider),
+            SeekBarStyle.mirror,
+          ),
           const WaveSeekOptions(
             density: WaveDensity.dense,
             rest: WaveRest.outline,
             feedback: WaveFeedback.jelly,
           ),
         );
-        expect(h.store.read('playback.seek_bar_wave'), isA<Map>());
+        expect(h.store.read('playback.seek_bar_tuning'), {
+          'mirror': {
+            'density': 'dense',
+            'rest': 'outline',
+            'feedback': 'jelly',
+          },
+        });
       });
 
       testWidgets('the squiggle group shows its rows and the drift note only '
@@ -93,7 +104,10 @@ void main() {
         await _pick(tester, 'Long');
         await _pick(tester, 'Dot');
         expect(
-          h.container.read(squiggleSeekOptionsProvider),
+          squiggleOptionsOf(
+            h.container.read(seekStyleTuningProvider),
+            SeekBarStyle.squiggle,
+          ),
           const SquiggleSeekOptions(
             amplitude: SquiggleAmplitude.high,
             wavelength: SquiggleWavelength.long,
@@ -114,7 +128,10 @@ void main() {
         await _pick(tester, 'None');
         await _pick(tester, 'Comet');
         expect(
-          h.container.read(flatSeekOptionsProvider),
+          flatOptionsOf(
+            h.container.read(seekStyleTuningProvider),
+            SeekBarStyle.flat,
+          ),
           const FlatSeekOptions(
             thickness: FlatThickness.thin,
             thumb: SeekThumb.none,
@@ -133,27 +150,43 @@ void main() {
     expect(_button('Reset to default', enabled: true), findsOneWidget);
     await tester.tap(find.text('Reset to default'));
     await tester.pumpAndSettle();
-    expect(h.container.read(waveSeekOptionsProvider), WaveSeekOptions.defaults);
+    expect(h.container.read(seekStyleTuningProvider), SeekStyleTuning.empty);
     expect(_button('Reset to default', enabled: false), findsOneWidget);
     // Still open: reset asks nothing and closes nothing.
     expect(find.text('Customise · Bars'), findsOneWidget);
     semantics.dispose();
   });
 
-  testWidgets('reset leaves the options of the other groups alone', (
+  testWidgets('reset leaves the options of the other styles alone', (
     tester,
   ) async {
     final h = await _open(tester, 'Bars');
-    const squiggle = SquiggleSeekOptions(motion: SquiggleMotion.still);
-    const flat = FlatSeekOptions(effect: FlatEffect.sparks);
-    await h.container.read(squiggleSeekOptionsProvider.notifier).set(squiggle);
-    await h.container.read(flatSeekOptionsProvider.notifier).set(flat);
+    await h.container
+        .read(seekStyleTuningProvider.notifier)
+        .update(
+          (t) => t
+              .withValue('squiggle', 'motion', 'still')
+              .withValue('flat', 'effect', 'sparks')
+              .withValue('dots', 'density', 'loose'),
+        );
     await _pick(tester, 'Dense');
     await tester.tap(find.text('Reset to default'));
     await tester.pumpAndSettle();
-    expect(h.container.read(waveSeekOptionsProvider), WaveSeekOptions.defaults);
-    expect(h.container.read(squiggleSeekOptionsProvider), squiggle);
-    expect(h.container.read(flatSeekOptionsProvider), flat);
+    final tuning = h.container.read(seekStyleTuningProvider);
+    expect(waveOptionsOf(tuning, SeekBarStyle.bars), WaveSeekOptions.defaults);
+    expect(
+      squiggleOptionsOf(tuning, SeekBarStyle.squiggle),
+      const SquiggleSeekOptions(motion: SquiggleMotion.still),
+    );
+    expect(
+      flatOptionsOf(tuning, SeekBarStyle.flat),
+      const FlatSeekOptions(effect: FlatEffect.sparks),
+    );
+    expect(
+      waveOptionsOf(tuning, SeekBarStyle.dots).density,
+      WaveDensity.loose,
+      reason: 'Chấm keeps its own tuning',
+    );
   });
 
   testWidgets('Esc closes the sheet', (tester) async {

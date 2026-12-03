@@ -78,9 +78,7 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
   Widget _cards(AppLocalizations l10n) {
     final style = ref.watch(seekBarStyleProvider);
     final fallback = ref.watch(seekBarFallbackProvider);
-    final wave = ref.watch(waveSeekOptionsProvider);
-    final squiggle = ref.watch(squiggleSeekOptionsProvider);
-    final flat = ref.watch(flatSeekOptionsProvider);
+    final tuning = ref.watch(seekStyleTuningProvider);
     final paint = ref.watch(seekPaintProvider);
     final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
     KFallbackMark? mark(SeekBarStyle kind) {
@@ -113,9 +111,9 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
               value: kind,
               preview: SeekStylePreview(
                 style: kind,
-                wave: wave,
-                squiggle: squiggle,
-                flat: flat,
+                wave: waveOptionsOf(tuning, kind),
+                squiggle: squiggleOptionsOf(tuning, kind),
+                flat: flatOptionsOf(tuning, kind),
                 paint: paint,
                 colors: colors,
                 playing: playing,

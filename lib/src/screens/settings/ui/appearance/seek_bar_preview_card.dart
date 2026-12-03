@@ -46,9 +46,11 @@ class _SeekDemoBarState extends ConsumerState<SeekDemoBar> {
       color: Theme.of(context).colorScheme.onSurfaceVariant,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final wave = ref.watch(waveSeekOptionsProvider);
-    final squiggle = ref.watch(squiggleSeekOptionsProvider);
-    final flat = ref.watch(flatSeekOptionsProvider);
+    final style = widget.style;
+    final tuning = ref.watch(seekStyleTuningProvider);
+    final wave = waveOptionsOf(tuning, style);
+    final squiggle = squiggleOptionsOf(tuning, style);
+    final flat = flatOptionsOf(tuning, style);
     final paint = ref.watch(seekPaintProvider);
     final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
     return ListenableBuilder(

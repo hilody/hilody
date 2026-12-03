@@ -1,0 +1,216 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
+import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/domain/seek_style_tuning.dart';
+import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
+
+import '../../support/memory_settings_store.dart';
+
+const _empty = SeekStyleTuning.empty;
+
+void main() {
+  group('sparse writes', () {
+    test(
+      'a value equal to the origin removes the key, an empty style goes',
+      () {
+        final t = _empty.withValue('bars', 'density', 'loose');
+        expect(t.toJson(), {
+          'bars': {'density': 'loose'},
+        });
+        final back = t.withValue('bars', 'density', 'mid');
+        expect(back, _empty);
+        expect(back.toJson(), isEmpty);
+      },
+    );
+
+    test('per-key reset and style reset go back to the origin', () {
+      final t = _empty
+          .withValue('flat', 'stroke', 'dots')
+          .withValue('flat', 'effect', 'comet');
+      expect(
+        t.withoutKey('flat', 'stroke').flatOptions('flat'),
+        const FlatSeekOptions(effect: FlatEffect.comet),
+      );
+      expect(t.withoutStyle('flat'), _empty);
+      expect(t.withoutStyle('bars'), t);
+    });
+
+    test('styles are independent: a change in bars leaves dots alone', () {
+      final t = _empty
+          .withValue('dots', 'rest', 'outline')
+          .withValue('bars', 'density', 'dense');
+      expect(t.waveOptions('bars').rest, WaveRest.dim);
+      expect(t.waveOptions('bars').density, WaveDensity.dense);
+      expect(t.waveOptions('dots').density, WaveDensity.mid);
+      expect(t.waveOptions('dots').rest, WaveRest.outline);
+      expect(t.withoutStyle('bars').waveOptions('dots').rest, WaveRest.outline);
+    });
+
+    test('unknown id, key or value is never stored', () {
+      expect(_empty.withValue('plugin:x', 'density', 'loose'), _empty);
+      expect(_empty.withValue('bars', 'amplitude', 'low'), _empty);
+      expect(_empty.withValue('bars', 'density', 'huge'), _empty);
+      expect(_empty.withValue('bars', 'stroke', 'dots'), _empty);
+    });
+
+    test('the flat group has stroke, the wave group does not', () {
+      final t = _empty.withValue('flat', 'stroke', 'dashes');
+      expect(t.flatOptions('flat').stroke, FlatStroke.dashes);
+      expect(t.changedKeys('flat', seekOriginOf('flat')!), ['stroke']);
+    });
+  });
+
+  group('normalising against a moved origin', () {
+    final moved = {...seekOriginOf('bars')!, 'density': 'dense'};
+
+    test('a stored value equal to the new origin is no change', () {
+      final t = SeekStyleTuning.fromJson({
+        'bars': {'density': 'dense', 'rest': 'outline'},
+      });
+      expect(t.changedKeys('bars', moved), ['rest']);
+      expect(t.changedKeys('bars', seekOriginOf('bars')!), ['density', 'rest']);
+      // Moved origin: the dense value is the origin, so no reset is offered.
+      expect(
+        SeekStyleTuning.fromJson({
+          'bars': {'density': 'dense'},
+        }).changedKeys('bars', moved),
+        isEmpty,
+      );
+    });
+
+    test('the next write of any key drops the value equal to the origin', () {
+      final t = SeekStyleTuning.fromJson({
+        'bars': {'density': 'dense'},
+      }).withValue('bars', 'rest', 'hidden', origin: moved);
+      expect(t.toJson(), {
+        'bars': {'rest': 'hidden'},
+      });
+    });
+
+    test('withoutKey also normalises the rest of the entry', () {
+      final t = SeekStyleTuning.fromJson({
+        'bars': {'density': 'dense', 'rest': 'hidden'},
+      }).withoutKey('bars', 'rest', origin: moved);
+      expect(t, _empty);
+    });
+  });
+
+  group('codec', () {
+    test('non-map gives empty', () {
+      for (final bad in <Object?>[
+        null,
+        'x',
+        3,
+        [1],
+      ]) {
+        expect(SeekStyleTuning.fromJson(bad), _empty);
+      }
+    });
+
+    test('bad entries are skipped, the others kept', () {
+      final t = SeekStyleTuning.fromJson({
+        'bars': {
+          'density': 'loose',
+          'rest': 7,
+          'bogus': 'x',
+          'feedback': 'zzz',
+        },
+        'dots': 'nope',
+        'ghost': {'density': 'loose'},
+        'plugin:abc': {'density': 'loose'},
+        'flat': {'stroke': 'dots'},
+      });
+      expect(t.toJson(), {
+        'bars': {'density': 'loose'},
+        'flat': {'stroke': 'dots'},
+      });
+    });
+
+    test('equal content is equal whatever the order, hash included', () {
+      final a = SeekStyleTuning.fromJson({
+        'bars': {'density': 'loose', 'rest': 'hidden'},
+        'flat': {'stroke': 'dots'},
+      });
+      final b = SeekStyleTuning.fromJson({
+        'flat': {'stroke': 'dots'},
+        'bars': {'rest': 'hidden', 'density': 'loose'},
+      });
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+      expect(a, isNot(_empty));
+    });
+
+    test('re-decoding what a write produced yields an equal object', () {
+      final t = _empty
+          .withValue('flat', 'stroke', 'dashes')
+          .withValue('bars', 'density', 'loose');
+      final again = seekStyleTuningSetting.decode(
+        seekStyleTuningSetting.encode(t),
+      );
+      expect(again, t);
+      expect(seekStyleTuningSetting.key, 'playback.seek_bar_tuning');
+    });
+  });
+
+  group('provider', () {
+    late ProviderContainer container;
+    late MemorySettingsStore store;
+
+    setUp(() {
+      store = MemorySettingsStore();
+      container = ProviderContainer(
+        overrides: [settingsStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(container.dispose);
+    });
+
+    test('interleaved updates to different styles both survive', () async {
+      final notifier = container.read(seekStyleTuningProvider.notifier);
+      final first = notifier.update(
+        (t) => t.withValue('bars', 'density', 'loose'),
+      );
+      final second = notifier.update(
+        (t) => t.withValue('flat', 'stroke', 'dots'),
+      );
+      await Future.wait([first, second]);
+      final t = container.read(seekStyleTuningProvider);
+      expect(waveOptionsOf(t, SeekBarStyle.bars).density, WaveDensity.loose);
+      expect(flatOptionsOf(t, SeekBarStyle.flat).stroke, FlatStroke.dots);
+      expect(store.read('playback.seek_bar_tuning'), {
+        'bars': {'density': 'loose'},
+        'flat': {'stroke': 'dots'},
+      });
+    });
+
+    test(
+      'the store change event after a write does not notify twice',
+      () async {
+        var notified = 0;
+        container.listen(seekStyleTuningProvider, (_, _) => notified++);
+        await container
+            .read(seekStyleTuningProvider.notifier)
+            .update((t) => t.withValue('flat', 'stroke', 'dots'));
+        await Future<void>.delayed(Duration.zero);
+        expect(notified, 1);
+      },
+    );
+
+    test('a select on one style ignores a change of another', () async {
+      final seen = <WaveSeekOptions>[];
+      container.listen(
+        seekStyleTuningProvider.select(
+          (t) => waveOptionsOf(t, SeekBarStyle.bars),
+        ),
+        (_, next) => seen.add(next),
+      );
+      final notifier = container.read(seekStyleTuningProvider.notifier);
+      await notifier.update((t) => t.withValue('flat', 'stroke', 'dots'));
+      await notifier.update((t) => t.withValue('dots', 'density', 'dense'));
+      expect(seen, isEmpty);
+      await notifier.update((t) => t.withValue('bars', 'density', 'dense'));
+      expect(seen.single.density, WaveDensity.dense);
+    });
+  });
+}

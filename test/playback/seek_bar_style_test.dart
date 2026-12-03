@@ -9,6 +9,7 @@ import 'package:kanaru/src/playback/domain/playback_views.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
 import 'package:kanaru/src/playback/domain/seek_paint.dart';
+import 'package:kanaru/src/playback/domain/seek_style_tuning.dart';
 import 'package:kanaru/src/playback/domain/waveform.dart';
 import 'package:kanaru/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
 import 'package:kanaru/src/playback/state/playback_position_provider.dart';
@@ -71,6 +72,25 @@ Override _startsAt<T>(
   Setting<T> setting,
   T initial,
 ) => provider.overrideWith(() => _Starts<T>(setting, initial));
+
+/// A tuning notifier that starts at [initial] instead of the stored value.
+class _StartsTuning extends SeekStyleTuningNotifier {
+  _StartsTuning(this.initial);
+
+  final SeekStyleTuning initial;
+
+  @override
+  SeekStyleTuning build() => initial;
+}
+
+/// The tuning of style [id] holding [options] (what differs from the origin).
+Override _tuned(String id, Map<String, Object?> options) {
+  var tuning = SeekStyleTuning.empty;
+  for (final e in options.entries) {
+    tuning = tuning.withValue(id, e.key, e.value! as String);
+  }
+  return seekStyleTuningProvider.overrideWith(() => _StartsTuning(tuning));
+}
 
 KWaveformSeekBar _bar(WidgetTester tester) =>
     tester.widget<KWaveformSeekBar>(find.byType(KWaveformSeekBar));
@@ -158,11 +178,7 @@ void main() {
             seekBarStyleSetting,
             SeekBarStyle.squiggle,
           ),
-          _startsAt(
-            squiggleSeekOptionsProvider,
-            squiggleSeekOptionsSetting,
-            options,
-          ),
+          _tuned('squiggle', options.toJson()),
         ],
       );
       await settleIo(tester);
@@ -186,10 +202,9 @@ void main() {
           seekBarFallbackSetting,
           SeekBarFallback.squiggle,
         ),
-        _startsAt(
-          squiggleSeekOptionsProvider,
-          squiggleSeekOptionsSetting,
-          const SquiggleSeekOptions(motion: SquiggleMotion.music),
+        _tuned(
+          'squiggle',
+          const SquiggleSeekOptions(motion: SquiggleMotion.music).toJson(),
         ),
       ],
     );
@@ -213,10 +228,9 @@ void main() {
           seekBarFallbackSetting,
           SeekBarFallback.squiggle,
         ),
-        _startsAt(
-          squiggleSeekOptionsProvider,
-          squiggleSeekOptionsSetting,
-          const SquiggleSeekOptions(motion: SquiggleMotion.music),
+        _tuned(
+          'squiggle',
+          const SquiggleSeekOptions(motion: SquiggleMotion.music).toJson(),
         ),
       ],
     );
@@ -236,13 +250,13 @@ void main() {
       overrides: [
         _fourMinutes,
         _CountingWaveform(status: WaveformStatus.none).override,
-        _startsAt(
-          flatSeekOptionsProvider,
-          flatSeekOptionsSetting,
+        _tuned(
+          'flat',
           const FlatSeekOptions(
             thickness: FlatThickness.thick,
+            stroke: FlatStroke.dots,
             effect: FlatEffect.shine,
-          ),
+          ).toJson(),
         ),
       ],
     );
@@ -250,6 +264,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     final track = tester.widget<KFlatSeekTrack>(find.byType(KFlatSeekTrack));
     expect(track.look.thickness, KFlatThickness.thick);
+    expect(track.look.stroke, KFlatStroke.dots);
     expect(track.look.effect, KFlatEffect.shine);
   });
 
@@ -268,10 +283,9 @@ void main() {
           seekBarStyleSetting,
           SeekBarStyle.squiggle,
         ),
-        _startsAt(
-          squiggleSeekOptionsProvider,
-          squiggleSeekOptionsSetting,
-          const SquiggleSeekOptions(motion: SquiggleMotion.music),
+        _tuned(
+          'squiggle',
+          const SquiggleSeekOptions(motion: SquiggleMotion.music).toJson(),
         ),
       ],
     );
@@ -445,13 +459,12 @@ void main() {
       overrides: [
         _fourMinutes,
         _CountingWaveform(status: WaveformStatus.none).override,
-        _startsAt(
-          waveSeekOptionsProvider,
-          waveSeekOptionsSetting,
+        _tuned(
+          'bars',
           const WaveSeekOptions(
             density: WaveDensity.dense,
             rest: WaveRest.outline,
-          ),
+          ).toJson(),
         ),
       ],
     );

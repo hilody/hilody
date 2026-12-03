@@ -61,37 +61,41 @@ class SeekBarCustomiseSheet extends ConsumerWidget {
   }
 
   _Group _wave(WidgetRef ref, AppLocalizations l10n) {
-    final notifier = ref.read(waveSeekOptionsProvider.notifier);
-    final o = ref.watch(waveSeekOptionsProvider);
+    final o = ref.watch(
+      seekStyleTuningProvider.select((t) => waveOptionsOf(t, style)),
+    );
+    final write = _writer(ref);
     return _Group(
       isDefault: o.isDefault,
-      reset: () => notifier.set(WaveSeekOptions.defaults),
+      reset: _reset(ref),
       rows: [
         _row(l10n.settingsSeekBarRowDensity, o.density, {
           WaveDensity.loose: l10n.settingsSeekBarOptLoose,
           WaveDensity.mid: l10n.settingsSeekBarOptMid,
           WaveDensity.dense: l10n.settingsSeekBarOptDense,
-        }, (v) => notifier.set(o.copyWith(density: v))),
+        }, (v) => write('density', v)),
         _row(l10n.settingsSeekBarRowRest, o.rest, {
           WaveRest.dim: l10n.settingsSeekBarOptDim,
           WaveRest.outline: l10n.settingsSeekBarOptOutline,
           WaveRest.hidden: l10n.settingsSeekBarOptHidden,
-        }, (v) => notifier.set(o.copyWith(rest: v))),
+        }, (v) => write('rest', v)),
         _row(l10n.settingsSeekBarRowFeedback, o.feedback, {
           WaveFeedback.jelly: l10n.settingsSeekBarOptJelly,
           WaveFeedback.lens: l10n.settingsSeekBarOptLens,
           WaveFeedback.off: l10n.settingsSeekBarOptOff,
-        }, (v) => notifier.set(o.copyWith(feedback: v))),
+        }, (v) => write('feedback', v)),
       ],
     );
   }
 
   _Group _squiggle(WidgetRef ref, AppLocalizations l10n) {
-    final notifier = ref.read(squiggleSeekOptionsProvider.notifier);
-    final o = ref.watch(squiggleSeekOptionsProvider);
+    final o = ref.watch(
+      seekStyleTuningProvider.select((t) => squiggleOptionsOf(t, style)),
+    );
+    final write = _writer(ref);
     return _Group(
       isDefault: o.isDefault,
-      reset: () => notifier.set(SquiggleSeekOptions.defaults),
+      reset: _reset(ref),
       // The music motion falls back to drift while a track has no waveform.
       caption: o.motion == SquiggleMotion.music
           ? l10n.settingsSeekBarDriftNote
@@ -101,44 +105,58 @@ class SeekBarCustomiseSheet extends ConsumerWidget {
           SquiggleAmplitude.low: l10n.settingsSeekBarOptLow,
           SquiggleAmplitude.mid: l10n.settingsSeekBarOptMid,
           SquiggleAmplitude.high: l10n.settingsSeekBarOptHigh,
-        }, (v) => notifier.set(o.copyWith(amplitude: v))),
+        }, (v) => write('amplitude', v)),
         _row(l10n.settingsSeekBarRowWavelength, o.wavelength, {
           SquiggleWavelength.short: l10n.settingsSeekBarOptShort,
           SquiggleWavelength.mid: l10n.settingsSeekBarOptMid,
           SquiggleWavelength.long: l10n.settingsSeekBarOptLong,
-        }, (v) => notifier.set(o.copyWith(wavelength: v))),
+        }, (v) => write('wavelength', v)),
         _row(l10n.settingsSeekBarRowMotion, o.motion, {
           SquiggleMotion.drift: l10n.settingsSeekBarOptDrift,
           SquiggleMotion.music: l10n.settingsSeekBarOptMusic,
           SquiggleMotion.still: l10n.settingsSeekBarOptStill,
-        }, (v) => notifier.set(o.copyWith(motion: v))),
-        _thumbRow(l10n, o.thumb, (v) => notifier.set(o.copyWith(thumb: v))),
+        }, (v) => write('motion', v)),
+        _thumbRow(l10n, o.thumb, (v) => write('thumb', v)),
       ],
     );
   }
 
   _Group _flat(WidgetRef ref, AppLocalizations l10n) {
-    final notifier = ref.read(flatSeekOptionsProvider.notifier);
-    final o = ref.watch(flatSeekOptionsProvider);
+    final o = ref.watch(
+      seekStyleTuningProvider.select((t) => flatOptionsOf(t, style)),
+    );
+    final write = _writer(ref);
     return _Group(
       isDefault: o.isDefault,
-      reset: () => notifier.set(FlatSeekOptions.defaults),
+      reset: _reset(ref),
       rows: [
         _row(l10n.settingsSeekBarRowThickness, o.thickness, {
           FlatThickness.thin: l10n.settingsSeekBarOptThin,
           FlatThickness.mid: l10n.settingsSeekBarOptMid,
           FlatThickness.thick: l10n.settingsSeekBarOptThick,
-        }, (v) => notifier.set(o.copyWith(thickness: v))),
-        _thumbRow(l10n, o.thumb, (v) => notifier.set(o.copyWith(thumb: v))),
+        }, (v) => write('thickness', v)),
+        _thumbRow(l10n, o.thumb, (v) => write('thumb', v)),
         _row(l10n.settingsSeekBarRowEffect, o.effect, {
           FlatEffect.off: l10n.settingsSeekBarOptOff,
           FlatEffect.shine: l10n.settingsSeekBarOptShine,
           FlatEffect.comet: l10n.settingsSeekBarOptComet,
           FlatEffect.sparks: l10n.settingsSeekBarOptSparks,
-        }, (v) => notifier.set(o.copyWith(effect: v))),
+        }, (v) => write('effect', v)),
       ],
     );
   }
+
+  /// Writes one option of this style through `update`, so the state is read
+  /// when the write happens.
+  void Function(String key, Enum value) _writer(WidgetRef ref) =>
+      (key, value) => ref
+          .read(seekStyleTuningProvider.notifier)
+          .update((t) => t.withValue(style.name, key, value.name));
+
+  VoidCallback _reset(WidgetRef ref) =>
+      () => ref
+          .read(seekStyleTuningProvider.notifier)
+          .update((t) => t.withoutStyle(style.name));
 
   Widget _thumbRow(
     AppLocalizations l10n,

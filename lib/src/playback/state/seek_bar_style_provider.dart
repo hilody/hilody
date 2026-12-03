@@ -1,7 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../platform/state/settings_providers.dart';
 import '../domain/seek_bar_options.dart';
 import '../domain/seek_bar_style.dart';
 import '../domain/seek_paint.dart';
+import '../domain/seek_style_tuning.dart';
 
 /// Read and write side of the seek bar style.
 final seekBarStyleProvider = settingNotifierProvider(seekBarStyleSetting);
@@ -9,16 +12,35 @@ final seekBarStyleProvider = settingNotifierProvider(seekBarStyleSetting);
 /// The style shown while the chosen one has no waveform to draw.
 final seekBarFallbackProvider = settingNotifierProvider(seekBarFallbackSetting);
 
-/// Options shared by the wave kinds.
-final waveSeekOptionsProvider = settingNotifierProvider(waveSeekOptionsSetting);
+/// Holds the per-style tuning. Writers use [update], which reads the state at
+/// call time, so two quick writes to different styles both survive.
+class SeekStyleTuningNotifier extends SettingNotifier<SeekStyleTuning> {
+  SeekStyleTuningNotifier() : super(seekStyleTuningSetting);
 
-/// Options of the squiggle kind.
-final squiggleSeekOptionsProvider = settingNotifierProvider(
-  squiggleSeekOptionsSetting,
-);
+  Future<void> update(SeekStyleTuning Function(SeekStyleTuning current) edit) =>
+      set(edit(state));
+}
 
-/// Options of the flat bar kind.
-final flatSeekOptionsProvider = settingNotifierProvider(flatSeekOptionsSetting);
+/// What the user changed of each style (only values that differ from its
+/// origin). Watch it through `select` with the helpers below.
+final seekStyleTuningProvider =
+    NotifierProvider<SeekStyleTuningNotifier, SeekStyleTuning>(
+      SeekStyleTuningNotifier.new,
+    );
+
+/// Wave options of [style]; app defaults for a style that is no wave kind.
+WaveSeekOptions waveOptionsOf(SeekStyleTuning tuning, SeekBarStyle style) =>
+    tuning.waveOptions(style.name);
+
+/// Squiggle options of [style] (the squiggle).
+SquiggleSeekOptions squiggleOptionsOf(
+  SeekStyleTuning tuning,
+  SeekBarStyle style,
+) => tuning.squiggleOptions(style.name);
+
+/// Flat options of [style] (the flat bar).
+FlatSeekOptions flatOptionsOf(SeekStyleTuning tuning, SeekBarStyle style) =>
+    tuning.flatOptions(style.name);
 
 /// The Màu section: fill mode and colour boxes shared by the built-in kinds.
 final seekPaintProvider = settingNotifierProvider(seekPaintSetting);
