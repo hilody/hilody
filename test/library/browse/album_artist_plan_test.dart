@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
 import 'package:kanaru/src/library/data/browse/scope_sql.dart';
+import 'package:kanaru/src/library/data/browse/song_ids_query.dart';
+import 'package:kanaru/src/library/domain/browse/list_sort.dart';
+import 'package:kanaru/src/library/domain/browse/sort_order.dart';
 import 'package:kanaru/src/library/domain/browse/song_scope.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 
@@ -94,17 +97,44 @@ void main() {
   });
 
   test('songs of an album artist use the album key index', () async {
-    final scoped = scopedVisibleWhere(SongScope.albumArtist(ArtistKey('a')));
-    final plan = await _plan(db, (
-      sql: 'SELECT t.id FROM tracks t WHERE ${scoped.sql}',
-      vars: scoped.vars,
-    ));
-    expect(plan.first, _albumKeyLookup, reason: '$plan');
-    expect(plan, containsAll(_ownedList), reason: '$plan');
+    const criteria = [
+      SortCriterion.title,
+      SortCriterion.artist,
+      SortCriterion.album,
+      SortCriterion.year,
+      SortCriterion.dateAdded,
+      SortCriterion.playCount,
+      SortCriterion.duration,
+      SortCriterion.trackNumber,
+    ];
+    for (final criterion in criteria) {
+      final q = songIdsQuery(
+        SongScope.albumArtist(ArtistKey('a')),
+        SortOrder.by(criterion),
+        '',
+      );
+      expect(q.sql, contains('ORDER BY'), reason: '$criterion');
+      final plan = await _plan(db, q);
+      expect(plan, contains(_albumKeyLookup), reason: '$criterion $plan');
+      expect(plan, containsAll(_ownedList), reason: '$criterion $plan');
+      expect(
+        plan.any((d) => d.contains('tracks_status')),
+        isFalse,
+        reason: '$criterion $plan',
+      );
+    }
+  });
+
+  test('songIdsQuery keeps the statement text', () {
+    final q = songIdsQuery(
+      const SongScope.all(),
+      SortOrder.by(SortCriterion.dateAdded, descending: true),
+      '',
+    );
     expect(
-      plan.any((d) => d.contains('tracks_status')),
-      isFalse,
-      reason: '$plan',
+      q.sql,
+      "SELECT t.id FROM tracks t WHERE t.status = 'present' "
+      'AND t.dup_hidden = 0 ORDER BY t.added_at DESC, t.title_sort, t.id',
     );
   });
 }
