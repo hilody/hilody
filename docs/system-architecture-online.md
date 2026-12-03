@@ -146,6 +146,19 @@ An audio-only fMP4 HLS stream is served as one progressive body: `ftyp moov sidx
 - **Layout** (`FlatLayout`): `slot_i = (ceil(d_i x sr / 1024) + 2) x (768 x ch + 16) + 4096` (10.0078 s stereo 44.1 kHz = 676 112 B); global `sidx` v0 (reference_ID = track id, timescale = mdhd, one reference per slot, duration = round(EXTINF x timescale), SAP `0x90000000`); Int64 slot starts, `slotAt(offset)` by binary search, `freeHeader(i, segLen)` (slot - segLen at least 8). At most 65 535 segments, slots under 2^31. Nothing is proportional to the virtual size except the prefix sums.
 - A failed check throws `FlatRefusal(kind)` (`invalid`, `unsupportedCodec`, `tooLarge`, `playlistMarker`, `timeline`): log only, no bytes.
 
+### HLS open (`data/proxy/hls/hls_open.dart`, no caller yet)
+
+`openHls(answer, view, ...)` turns a checked `StreamAnswer` into an immutable `HlsFlat` (layout, one absolute URI per slot, origin target, origin host, media sequence; `toString` hides URIs) or a `RemoteFailure` ready to record (null failure = cancelled). Every step takes at most the caller's `left()` (open deadline 41 s) and checks the cancel token between steps.
+
+1. `fetchWhole` (`hls_fetch.dart`) on top of `openFollowing`: closed range `0..cap-1`; accepts a `206` that starts at 0, ends at `total - 1` and has a total within the cap (a cut-short range answer is `bad-answer`), or a `200` whose `content-length` (when sent) is within the cap; any `content-encoding` but identity is `bad-answer`; read in `readBytes` pieces with the per-read stall, the whole fetch within its deadline; more than the cap is `WholeTooLarge`; a non-2xx is `WholeStatus` (to `failureOfStatus`); the handle is closed on every path.
+2. `loadHlsMedia` (`hls_media_load.dart`): playlist (cap 4 MiB), parsed inline up to 64 KiB, else on `Isolate.run` (the closure holds only the bytes and base URI; the result is a sealed `ParseOk | ParseRefused`, nothing throws across isolates; parse ms logged). A master goes through `chooseHlsVariant` and one more fetch (a master behind a master is `invalid`). Every derived URI (segments, init, keys) is judged with `judgeKnownUrl`, once per scheme and authority; a refused one is `blockedHost`.
+3. `checkFlatRules` (`hls_flat_rules.dart`): 1 to 20 000 segments, any key `protected` (until encrypted streams are supported), no `BYTERANGE`, `DISCONTINUITY` or `EXT-X-GAP` (the parser does not model GAP: the loader scans the lexed lines once), one `EXT-X-MAP` without `BYTERANGE` for all segments, every EXTINF in (0, 60 s].
+4. Init: `fetchWhole` (cap 256 KiB), `checkInit`, `FlatLayout.build`. A malformed init refuses, it never crashes.
+
+Refusal mapping (`hls_failure.dart`): every `HlsRefusalKind` and `FlatRefusalKind` is `format-unsupported`, except `blockedHost` (`blocked-host`); a playlist or init over its cap is `format-unsupported`. A SoundCloud mix over about 14 to 16 h is refused by the 4 MiB playlist cap. Logs: `hls refused playlist <kind>` / `hls refused flat <kind>` / `hls parse failed (<type>)`, `hls <step> http-<status>`, `hls open <ms>`, each with the install id only, never a URL, host or header.
+
+New `ProxyLimits` fields: `maxPlaylistBytes`, `maxInitBytes`, `maxSegmentBytes`, `demandBudget`, `segmentsKept`, `segmentStoreBytes`, `segmentFetches`, `maxMoofs`, `tfdtMinTolerance`, `hlsBodyBudget(slots)` (PR3 uses only `maxPlaylistBytes`, which defaults to `hlsMaxPlaylistBytes`, and `maxInitBytes`; the other eight are for the serving PRs).
+
 ## Search UI
 
 Search-only slice (plan U0a, 2026-11-28). The Trực tuyến tab is live (see Root page): the search pages open from the root's 🔍 button and recent searches.

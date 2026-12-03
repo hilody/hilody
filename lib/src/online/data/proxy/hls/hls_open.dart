@@ -1,0 +1,136 @@
+import 'package:logging/logging.dart';
+
+import '../../../../foundation/result.dart';
+import '../../../../plugins/data/net/plugin_http.dart';
+import '../../../../plugins/domain/net/cancel_token.dart';
+import '../../../domain/contract/stream_answer.dart';
+import '../../../domain/hls/hls_models.dart' show HlsInitSection;
+import '../../../domain/hls/hls_refusal.dart';
+import '../install_view.dart';
+import '../proxy_limits.dart';
+import '../upstream_chunk.dart' show UpstreamTarget;
+import '../upstream_fetch.dart' show UpstreamResult;
+import 'flat_layout.dart';
+import 'flat_refusal.dart';
+import 'fmp4_init_check.dart';
+import 'hls_failure.dart';
+import 'hls_fetch.dart';
+import 'hls_flat_rules.dart';
+import 'hls_media_load.dart';
+
+final _log = Logger('online.proxy');
+
+/// An opened HLS stream: everything the serving side needs, immutable (a
+/// refresh replaces it whole). Holds no bytes but the layout header.
+class HlsFlat {
+  HlsFlat({
+    required this.layout,
+    required List<Uri> segmentUris,
+    required this.origin,
+    required this.originHost,
+    required this.mediaSequence,
+  }) : segmentUris = List.unmodifiable(segmentUris);
+
+  final FlatLayout layout;
+
+  /// One absolute URI per layout slot.
+  final List<Uri> segmentUris;
+
+  /// The stream URL and plugin headers the open started from.
+  final UpstreamTarget origin;
+
+  /// The host plugin headers are meant for; other hosts get the allow-list.
+  final String originHost;
+
+  /// `EXT-X-MEDIA-SEQUENCE` of the first segment.
+  final int mediaSequence;
+
+  /// Never prints a URI: they can carry credentials.
+  @override
+  String toString() => 'HlsFlat(${segmentUris.length} segments)';
+}
+
+/// The flat stream or the failure to record (null: cancelled).
+typedef HlsOpenResult = UpstreamResult<HlsFlat>;
+
+/// Opens the HLS stream of [answer] into an [HlsFlat]: playlist chain, flat
+/// rules, init segment, layout. Every step takes at most `left()` and stops
+/// at once when [cancel] fires. Nothing is thrown. The caller has already
+/// judged the raw `answer.url` with `judgeUpstreamUrl` (the `:443` rule);
+/// every URI derived from it is judged here.
+Future<HlsOpenResult> openHls(
+  StreamAnswer answer,
+  InstallView view, {
+  required PluginHttpClient client,
+  required ProxyLimits limits,
+  required DateTime Function() clock,
+  required CancelToken cancel,
+  required Duration Function() left,
+}) async {
+  final site = view.site;
+  final started = Stopwatch()..start();
+  final loaded = await loadHlsMedia(
+    answer,
+    view,
+    client: client,
+    limits: limits,
+    clock: clock,
+    cancel: cancel,
+    left: left,
+  );
+  final LoadedMedia load;
+  switch (loaded) {
+    case Err(:final error):
+      return Err(error);
+    case Ok(:final value):
+      load = value;
+  }
+  final HlsInitSection init;
+  try {
+    init = checkFlatRules(load.media, hasGap: load.hasGap);
+  } on HlsRefusal catch (e) {
+    return Err(failureOfHlsRefusal(e.kind, site));
+  }
+  final budget = left();
+  if (cancel.isCancelled) return const Err(null);
+  if (budget <= Duration.zero) return Err(failureOfHlsTimeout(site));
+  final got = await fetchWhole(
+    init.uri,
+    answer.headers,
+    originHost: answer.url.host,
+    site: site,
+    client: client,
+    limits: limits,
+    cap: limits.maxInitBytes,
+    deadline: budget,
+    cancel: cancel,
+  );
+  if (got is! WholeOk) return Err(failureOfWhole(got, 'init', site, clock));
+  if (cancel.isCancelled) return const Err(null);
+  final segments = load.media.segments;
+  final FlatLayout layout;
+  try {
+    layout = FlatLayout.build(checkInit(got.bytes), [
+      for (final s in segments) s.duration.inMicroseconds,
+    ]);
+  } on FlatRefusal catch (e) {
+    return Err(failureOfFlatRefusal(e.kind, site));
+  } on Object catch (e) {
+    // The init bytes are untrusted: a malformed box must refuse, not crash.
+    _log.warning('hls init check failed (${e.runtimeType})');
+    return Err(failureOfFlatRefusal(FlatRefusalKind.invalid, site));
+  }
+  _log.info(
+    'hls open ${started.elapsedMilliseconds} ms, ${segments.length} segments '
+    '(${site.installId})',
+  );
+  return Ok(
+    HlsFlat(
+      layout: layout,
+      segmentUris: [for (final s in segments) s.uri],
+      origin: UpstreamTarget(answer.url, answer.headers),
+      originHost: answer.url.host,
+      mediaSequence: load.media.mediaSequence,
+    ),
+  );
+}

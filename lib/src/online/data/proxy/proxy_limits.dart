@@ -1,3 +1,5 @@
+import '../../domain/hls/hls_limits.dart' show hlsMaxPlaylistBytes;
+
 /// Every size, time and count the proxy works with. One const object so a
 /// test can pass small values and production keeps the defaults.
 class ProxyLimits {
@@ -22,6 +24,15 @@ class ProxyLimits {
     this.maxConnections = 32,
     this.maxBodies = 6,
     this.maxBodiesPerUrl = 2,
+    this.maxPlaylistBytes = hlsMaxPlaylistBytes,
+    this.maxInitBytes = 256 * 1024,
+    this.maxSegmentBytes = 4 * 1024 * 1024,
+    this.demandBudget = const Duration(seconds: 40),
+    this.segmentsKept = 3,
+    this.segmentStoreBytes = 24 * 1024 * 1024,
+    this.segmentFetches = 3,
+    this.maxMoofs = 64,
+    this.tfdtMinTolerance = const Duration(seconds: 1),
   });
 
   // Sizes.
@@ -60,8 +71,35 @@ class ProxyLimits {
   final int maxBodies;
   final int maxBodiesPerUrl;
 
+  // HLS.
+  final int maxPlaylistBytes;
+  final int maxInitBytes;
+  final int maxSegmentBytes;
+
+  /// One segment demand, retry / refresh / refetch included. Stays under
+  /// mpv's `network-timeout` (45 s).
+  final Duration demandBudget;
+
+  /// Validated segments kept per playthrough, and their total bytes.
+  final int segmentsKept;
+  final int segmentStoreBytes;
+
+  /// Segment fetches in flight at once.
+  final int segmentFetches;
+
+  /// `moof` boxes one segment may hold.
+  final int maxMoofs;
+
+  /// Floor of the `tfdt` tolerance; the check scales it with the segment
+  /// (`max(floor, 1 %, EXTINF / 2)`).
+  final Duration tfdtMinTolerance;
+
   /// Upstream requests one playthrough may make: four per chunk (head,
   /// redirects, one retry) plus a fixed allowance.
   int requestBudget(int total) =>
       4 * ((total + chunkBytes - 1) ~/ chunkBytes) + 8;
+
+  /// Upstream requests one HLS body may make: four per slot of its span plus
+  /// a fixed allowance (per body, like [requestBudget]).
+  int hlsBodyBudget(int slots) => 4 * slots + 16;
 }
