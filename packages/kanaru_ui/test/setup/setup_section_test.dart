@@ -156,6 +156,55 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a wrapped action drops under the title at 200 % by default', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        SetupSection(
+          title: const Text('Cập nhật'),
+          action: Builder(
+            builder: (_) =>
+                TextButton(onPressed: () {}, child: const Text('Tất cả')),
+          ),
+          children: const [Text('row')],
+        ),
+        textScale: 2,
+      ),
+    );
+    final title = tester.getRect(find.text('Cập nhật'));
+    final button = tester.getRect(find.byType(TextButton));
+    expect(button.top, greaterThanOrEqualTo(title.bottom - 1));
+  });
+
+  testWidgets('an icon action stays beside the title at 200 % text', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        SetupSection(
+          title: const Text('Màu'),
+          inlineAction: true,
+          action: KIconButton(
+            icon: KIcons.reset,
+            tooltip: 'Đặt lại',
+            shape: KIconButtonShape.circle,
+            onPressed: () {},
+          ),
+          children: const [Text('row')],
+        ),
+        textScale: 2,
+      ),
+    );
+    final title = tester.getRect(find.text('Màu'));
+    final button = tester.getRect(find.byType(KIconButton));
+    expect(button.left, greaterThan(title.right));
+    expect((button.center.dy - title.center.dy).abs(), lessThan(10));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('SetupCard holds its children in order', (tester) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(

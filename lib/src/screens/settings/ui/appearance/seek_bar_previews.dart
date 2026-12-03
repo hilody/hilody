@@ -127,6 +127,8 @@ class SeekStylePreview extends StatelessWidget {
     this.wave = WaveSeekOptions.defaults,
     this.squiggle = SquiggleSeekOptions.defaults,
     this.flat = FlatSeekOptions.defaults,
+    this.paint = SeekPaint.defaults,
+    this.colors,
     this.playing = false,
   });
 
@@ -134,6 +136,11 @@ class SeekStylePreview extends StatelessWidget {
   final WaveSeekOptions wave;
   final SquiggleSeekOptions squiggle;
   final FlatSeekOptions flat;
+
+  /// The shared Màu section ([paint]) and the colours it gives the painters
+  /// ([colors], from `seekColoursOf`; null while every box follows the app).
+  final SeekPaint paint;
+  final KSeekColors? colors;
   final bool playing;
 
   @override
@@ -152,6 +159,8 @@ class SeekStylePreview extends StatelessWidget {
                 wave: wave,
                 squiggle: squiggle,
                 flat: flat,
+                paint: paint,
+                colors: colors,
                 playing: playing,
               ),
             ),

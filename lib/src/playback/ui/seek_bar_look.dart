@@ -1,5 +1,4 @@
-import 'package:material_ui/material_ui.dart'
-    show Brightness, Color, ColorScheme;
+import 'package:material_ui/material_ui.dart' show Color, ColorScheme;
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../domain/seek_bar_options.dart';
@@ -31,25 +30,34 @@ KSeekColors? seekColoursOf(SeekPaint paint, ColorScheme scheme) {
   final solid = paint.mode == SeekPaintMode.solid;
   if (paint.a is SeekBoxApp && (solid || paint.b is SeekBoxApp)) return null;
   final height = paint.mode == SeekPaintMode.height;
-  final boxA = _boxColour(
-    paint.a,
-    height ? scheme.tertiary : scheme.primary,
-    scheme.brightness,
-  );
+  final boxA = seekBoxColourOf(paint, boxB: false, scheme: scheme);
   if (solid) return KSeekColors(a: boxA, b: boxA);
-  final boxB = _boxColour(
-    paint.b,
-    height ? scheme.primary : scheme.tertiary,
-    scheme.brightness,
-  );
+  final boxB = seekBoxColourOf(paint, boxB: true, scheme: scheme);
   return height ? KSeekColors(a: boxB, b: boxA) : KSeekColors(a: boxA, b: boxB);
 }
 
-Color _boxColour(SeekBoxColour box, Color appRole, Brightness brightness) =>
-    switch (box) {
-      SeekBoxApp() => appRole,
-      SeekBoxCustom(:final argb) => seekToneOf(Color(argb), brightness),
-    };
+/// The app colour of one box of [mode]: the colour the box shows while it
+/// follows the app. Box A is `primary` (Màu, Đầu) except in height mode where
+/// it is `tertiary` (Thấp); box B is the other one.
+Color seekAppColourOf(
+  SeekPaintMode mode, {
+  required bool boxB,
+  required ColorScheme scheme,
+}) {
+  final aIsPrimary = mode != SeekPaintMode.height;
+  return aIsPrimary != boxB ? scheme.primary : scheme.tertiary;
+}
+
+/// The colour box A or B of [paint] is drawn with: its app colour, or the
+/// picked colour toned for the brightness of [scheme].
+Color seekBoxColourOf(
+  SeekPaint paint, {
+  required bool boxB,
+  required ColorScheme scheme,
+}) => switch (boxB ? paint.b : paint.a) {
+  SeekBoxApp() => seekAppColourOf(paint.mode, boxB: boxB, scheme: scheme),
+  SeekBoxCustom(:final argb) => seekToneOf(Color(argb), scheme.brightness),
+};
 
 /// The look of the wave kinds from their stored options and colours.
 KWaveLook waveLookOf(

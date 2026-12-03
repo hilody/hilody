@@ -2,8 +2,12 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:kanaru/src/playback/domain/seek_paint.dart';
+import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/mini_seek_band.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/ui_host.dart';
@@ -61,7 +65,55 @@ Future<TestGesture> _hover(WidgetTester tester) async {
   return mouse;
 }
 
+/// A paint notifier that starts at [initial] instead of the stored value.
+class _PaintStarts extends SettingNotifier<SeekPaint> {
+  _PaintStarts(this.initial) : super(seekPaintSetting);
+
+  final SeekPaint initial;
+
+  @override
+  SeekPaint build() => initial;
+}
+
 void main() {
+  testWidgets('a custom seek bar colour does not reach the mini player', (
+    tester,
+  ) async {
+    final host = await pumpWithPlayer(
+      tester,
+      _player([]),
+      overrides: [
+        seekPaintProvider.overrideWith(
+          () => _PaintStarts(
+            const SeekPaint(
+              mode: SeekPaintMode.gradient,
+              a: SeekBoxCustom(0xFFE53935),
+              b: SeekBoxCustom(0xFF3949AB),
+            ),
+          ),
+        ),
+      ],
+    );
+    await _loaded(tester, host);
+    // The mini player keeps its thin line of the theme colour: no styled
+    // seek bar and no colours from the page.
+    expect(find.byType(KWaveformSeekBar), findsNothing);
+    expect(find.byType(KSquiggleSeekBar), findsNothing);
+    expect(find.byType(KFlatStyledSeekBar), findsNothing);
+    final scheme = Theme.of(tester.element(find.byType(MiniSeekBand)))
+        .colorScheme;
+    final line = tester.widget<Container>(
+      find.descendant(
+        of: find.descendant(
+          of: find.byType(MiniSeekBand),
+          matching: find.byType(ClipRRect),
+        ),
+        matching: find.byType(Container),
+      ),
+    );
+    expect(line.color, scheme.primary.withValues(alpha: 0.24));
+  });
+
   testWidgets('at rest the line is 2 dp on the card edge, no thumb', (
     tester,
   ) async {

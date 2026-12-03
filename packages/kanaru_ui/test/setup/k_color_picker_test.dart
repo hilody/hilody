@@ -353,7 +353,7 @@ void main() {
     tester,
   ) async {
     final o = await _open(tester, size: const Size(1400, 900));
-    // Tab walks tiles, wheel and code field; Enter on a tile picks it.
+    // Tab walks the tiles and the code field (not the wheel); Enter picks a tile.
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);

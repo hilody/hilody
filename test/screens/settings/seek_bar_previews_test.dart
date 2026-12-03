@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/domain/seek_paint.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_previews.dart';
 
 void main() {
@@ -64,6 +66,46 @@ void main() {
           reason: 'covered: $covered, reduced motion: $reduce',
         );
       }
+    });
+  }
+
+  for (final style in SeekBarStyle.values) {
+    testWidgets('the ${style.name} preview draws the colours it is given', (
+      tester,
+    ) async {
+      const colors = KSeekColors(a: Color(0xFFE53935), b: Color(0xFF3949AB));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 300,
+              child: SeekStylePreview(
+                style: style,
+                paint: const SeekPaint(mode: SeekPaintMode.gradient),
+                colors: colors,
+              ),
+            ),
+          ),
+        ),
+      );
+      final got = switch (style) {
+        SeekBarStyle.flat =>
+          tester
+              .widget<KFlatStyledSeekBar>(find.byType(KFlatStyledSeekBar))
+              .look
+              .colors,
+        SeekBarStyle.squiggle =>
+          tester
+              .widget<KSquiggleSeekBar>(find.byType(KSquiggleSeekBar))
+              .look
+              .colors,
+        _ =>
+          tester
+              .widget<KWaveformSeekBar>(find.byType(KWaveformSeekBar))
+              .look
+              .colors,
+      };
+      expect(got, colors);
     });
   }
 

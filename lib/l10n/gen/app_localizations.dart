@@ -4636,6 +4636,204 @@ abstract class AppLocalizations {
   /// **'Reset to default'**
   String get settingsSeekBarReset;
 
+  /// No description provided for @settingsSeekBarColourTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get settingsSeekBarColourTitle;
+
+  /// No description provided for @settingsSeekBarColourHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared by every style, except plugin styles that keep their own colours.'**
+  String get settingsSeekBarColourHint;
+
+  /// No description provided for @settingsSeekBarColourReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset colour: App colour · One colour'**
+  String get settingsSeekBarColourReset;
+
+  /// No description provided for @settingsSeekBarColourResetDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour reset.'**
+  String get settingsSeekBarColourResetDone;
+
+  /// No description provided for @settingsSeekBarColourUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get settingsSeekBarColourUndo;
+
+  /// No description provided for @settingsSeekBarFillTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill style'**
+  String get settingsSeekBarFillTitle;
+
+  /// No description provided for @settingsSeekBarFillSolid.
+  ///
+  /// In en, this message translates to:
+  /// **'One colour'**
+  String get settingsSeekBarFillSolid;
+
+  /// No description provided for @settingsSeekBarFillGradient.
+  ///
+  /// In en, this message translates to:
+  /// **'Gradient'**
+  String get settingsSeekBarFillGradient;
+
+  /// No description provided for @settingsSeekBarFillHeight.
+  ///
+  /// In en, this message translates to:
+  /// **'By height'**
+  String get settingsSeekBarFillHeight;
+
+  /// No description provided for @settingsSeekBarFillHeightDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Low bars take the low colour, tall bars the high colour.'**
+  String get settingsSeekBarFillHeightDesc;
+
+  /// No description provided for @settingsSeekBarFillHeightFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'{style} has no height, so it is filled like Gradient.'**
+  String settingsSeekBarFillHeightFlat(String style);
+
+  /// No description provided for @settingsSeekBarBoxColour.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get settingsSeekBarBoxColour;
+
+  /// No description provided for @settingsSeekBarBoxStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get settingsSeekBarBoxStart;
+
+  /// No description provided for @settingsSeekBarBoxEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get settingsSeekBarBoxEnd;
+
+  /// No description provided for @settingsSeekBarBoxLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get settingsSeekBarBoxLow;
+
+  /// No description provided for @settingsSeekBarBoxHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get settingsSeekBarBoxHigh;
+
+  /// No description provided for @settingsSeekBarDialogColour.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get settingsSeekBarDialogColour;
+
+  /// No description provided for @settingsSeekBarDialogStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start colour'**
+  String get settingsSeekBarDialogStart;
+
+  /// No description provided for @settingsSeekBarDialogEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End colour'**
+  String get settingsSeekBarDialogEnd;
+
+  /// No description provided for @settingsSeekBarDialogLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low colour'**
+  String get settingsSeekBarDialogLow;
+
+  /// No description provided for @settingsSeekBarDialogHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High colour'**
+  String get settingsSeekBarDialogHigh;
+
+  /// No description provided for @settingsSeekBarColourFromApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App colour · From the cover'**
+  String get settingsSeekBarColourFromApp;
+
+  /// No description provided for @settingsSeekBarColourNoteLighter.
+  ///
+  /// In en, this message translates to:
+  /// **'Your colour is made lighter to read clearly on a dark background.'**
+  String get settingsSeekBarColourNoteLighter;
+
+  /// No description provided for @settingsSeekBarColourNoteDarker.
+  ///
+  /// In en, this message translates to:
+  /// **'Your colour is made darker to read clearly on a light background.'**
+  String get settingsSeekBarColourNoteDarker;
+
+  /// No description provided for @settingsSeekBarColourNoteTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Your colour is made darker or lighter by the theme so it stays easy to read.'**
+  String get settingsSeekBarColourNoteTheme;
+
+  /// No description provided for @settingsColourPickerSuggestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions'**
+  String get settingsColourPickerSuggestions;
+
+  /// No description provided for @settingsColourPickerApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App colour'**
+  String get settingsColourPickerApp;
+
+  /// No description provided for @settingsColourPickerCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get settingsColourPickerCover;
+
+  /// No description provided for @settingsColourPickerWheel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hue and shade'**
+  String get settingsColourPickerWheel;
+
+  /// No description provided for @settingsColourPickerCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour code'**
+  String get settingsColourPickerCode;
+
+  /// No description provided for @settingsColourPickerCodeIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'The code is not 6 characters yet: the colour is unchanged.'**
+  String get settingsColourPickerCodeIncomplete;
+
+  /// No description provided for @settingsColourPickerCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get settingsColourPickerCancel;
+
+  /// No description provided for @settingsColourPickerChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose'**
+  String get settingsColourPickerChoose;
+
   /// No description provided for @settingsSeekBarDriftNote.
   ///
   /// In en, this message translates to:
@@ -4647,12 +4845,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Density'**
   String get settingsSeekBarRowDensity;
-
-  /// No description provided for @settingsSeekBarRowPlayed.
-  ///
-  /// In en, this message translates to:
-  /// **'Played colour'**
-  String get settingsSeekBarRowPlayed;
 
   /// No description provided for @settingsSeekBarRowRest.
   ///
@@ -4755,24 +4947,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Thin'**
   String get settingsSeekBarOptThin;
-
-  /// No description provided for @settingsSeekBarOptSingle.
-  ///
-  /// In en, this message translates to:
-  /// **'One colour'**
-  String get settingsSeekBarOptSingle;
-
-  /// No description provided for @settingsSeekBarOptGradient.
-  ///
-  /// In en, this message translates to:
-  /// **'Gradient'**
-  String get settingsSeekBarOptGradient;
-
-  /// No description provided for @settingsSeekBarOptByHeight.
-  ///
-  /// In en, this message translates to:
-  /// **'By height'**
-  String get settingsSeekBarOptByHeight;
 
   /// No description provided for @settingsSeekBarOptDim.
   ///
