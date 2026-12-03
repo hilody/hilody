@@ -43,7 +43,7 @@
   "settingsSeekBarFlat": "Flat bar",
   "settingsSeekBarStyleBarsCaption": "Default, compact and easy to read",
   "settingsSeekBarStyleDotsCaption": "A column of dots like an LED meter",
-  "settingsSeekBarStyleLineCaption": "A continuous wave outline, filled in",
+  "settingsSeekBarStyleLineCaption": "A soft outline rising from a baseline",
   "settingsSeekBarStyleMirrorCaption": "Wave on top, a faint reflection below",
   "settingsSeekBarStyleSquiggleCaption": "A wavy line that drifts while playing, flat when paused",
   "settingsSeekBarFlatCaption": "Every track, no waveform needed",

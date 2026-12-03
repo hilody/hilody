@@ -3102,7 +3102,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarStyleLineCaption =>
-      'A continuous wave outline, filled in';
+      'A soft outline rising from a baseline';
 
   @override
   String get settingsSeekBarStyleMirrorCaption =>
