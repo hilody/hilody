@@ -44,7 +44,9 @@ class KInlineNoticeIconAction {
 /// two text actions and an optional × ([onDismiss]).
 ///
 /// With one action and no ×, the strip of a plain tone keeps its action at the
-/// right of the text (under it from 150 % text scale). With a second action,
+/// end of the first line only when the message on one line plus the action fit
+/// there; otherwise (message would wrap, a title, 150 % text or more) the
+/// action sits on its own row under the text, at the end edge. With a second action,
 /// a × or a [KInlineNoticeTone.warning] / [KInlineNoticeTone.quiet] tone, the
 /// buttons sit in a row under the text (the first is the main one, they wrap
 /// when narrow) and the × is at the top right. The caller removes the strip
@@ -141,7 +143,8 @@ class KInlineNotice extends StatelessWidget {
   /// The clock of [retryAt]; tests pass a fake one.
   final DateTime Function() retryNow;
 
-  /// From this text scale the action moves under the text.
+  /// From this text scale the action always moves under the text; below it the
+  /// row measures whether message and action fit one line.
   static const double _stackScale = 1.5;
 
   bool get _compact =>
@@ -167,7 +170,12 @@ class KInlineNotice extends StatelessWidget {
     final stacked =
         hasAction &&
         !underText &&
-        MediaQuery.textScalerOf(context).scale(14) / 14 >= _stackScale;
+        (title != null ||
+            // A countdown label changes width every second ("Thử lại sau 30
+            // giây" -> "Thử lại"): measuring could flip the row from stacked
+            // to inline mid-count, so it is always stacked.
+            retryAt != null ||
+            MediaQuery.textScalerOf(context).scale(14) / 14 >= _stackScale);
 
     final filled = _filled;
     final background = switch (tone) {
@@ -290,14 +298,14 @@ class KInlineNotice extends StatelessWidget {
       compact: _compact,
     );
 
-    final EdgeInsets padding = _compact
+    final EdgeInsetsGeometry padding = _compact
         ? (tone == KInlineNoticeTone.quiet
               ? const EdgeInsets.symmetric(
                   horizontal: KSpace.x2,
                   vertical: KSpace.x1,
                 )
               : const EdgeInsets.all(KSpace.x3))
-        : EdgeInsets.fromLTRB(
+        : EdgeInsetsDirectional.fromSTEB(
             KSpace.x4,
             KSpace.x1,
             hasAction || onDismiss != null || iconAction != null
