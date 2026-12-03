@@ -32,6 +32,7 @@ Widget _card({
   bool filled = true,
   bool missing = false,
   bool editing = false,
+  String? semanticsNote,
 }) {
   return Align(
     alignment: Alignment.topCenter,
@@ -59,6 +60,7 @@ Widget _card({
       currentLabel: currentLabel,
       selected: selected,
       dimmed: dimmed,
+      semanticsNote: semanticsNote,
       missing: missing,
       editing: editing,
       onTap: onTap,
@@ -1455,6 +1457,36 @@ void main() {
           .getSemantics(find.byType(KMediaCard))
           .getSemanticsData();
       expect(data.hasAction(SemanticsAction.tap), isFalse);
+      handle.dispose();
+    });
+
+    testWidgets('a semantics note is read by screen readers, never drawn', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final handle = tester.ensureSemantics();
+      var taps = 0;
+      Finder noted(String text) => find.descendant(
+        of: find.byType(KMediaCard),
+        matching: find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.hint == text,
+        ),
+      );
+      Widget app({String? note}) =>
+          host(_card(dimmed: true, semanticsNote: note, onTap: () => taps++));
+      await tester.pumpWidget(app(note: 'Nguồn: Audius'));
+      final data = tester
+          .getSemantics(noted('Nguồn: Audius'))
+          .getSemanticsData();
+      // One node: the note is read after the card's own words, and it taps.
+      expect(data.label, contains('Title'));
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+      expect(data.hint, 'Nguồn: Audius');
+      expect(find.text('Nguồn: Audius'), findsNothing);
+      await tester.tap(find.text('Title'));
+      expect(taps, 1);
+      await tester.pumpWidget(app());
+      expect(noted('Nguồn: Audius'), findsNothing);
       handle.dispose();
     });
 
