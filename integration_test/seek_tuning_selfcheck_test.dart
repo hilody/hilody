@@ -493,12 +493,13 @@ void main() {
         final inside = await colourAt(r.topLeft + const Offset(6, 3));
         final left = await colourAt(r.topLeft + const Offset(-5, 24));
         final above = await colourAt(r.topLeft + const Offset(48, -3));
+        final edge = await colourAt(r.topLeft + const Offset(48, 0));
         int gap(List<int> a, List<int> b) =>
             [for (var k = 0; k < 3; k++) (a[k] - b[k]).abs()]
                 .reduce((x, y) => x > y ? x : y);
         debugPrint(
           '$_p picker-edge $prefix #$i rect=$r inside=$inside left=$left '
-          'above=$above gapLeft=${gap(inside, left)} '
+          'above=$above edge=$edge gapEdgeOut=${gap(edge, above)} gapLeft=${gap(inside, left)} '
           'gapAbove=${gap(inside, above)}',
         );
       }
@@ -588,6 +589,13 @@ void main() {
             .isNotEmpty,
         '$tag: no toast after Đặt lại tất cả',
       );
+      final toast = find.text(l10n().settingsSeekBarResetAllDone(name(style)));
+      if (toast.evaluate().isNotEmpty) {
+        debugPrint(
+          '$_p toast $tag rect=${tester.getRect(toast.first)} '
+          'sheet=${tester.getRect(frame.first)}',
+        );
+      }
       await shot('$tag-reset-all-toast');
       drainErrors(tag);
     }
