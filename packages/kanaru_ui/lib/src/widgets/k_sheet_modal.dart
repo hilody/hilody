@@ -46,6 +46,7 @@ Future<T?> showKModalDialog<T>(
   final scheme = Theme.of(context).colorScheme;
   final fade = CurveTween(curve: KMotion.dialogCurve);
   final grow = Tween<double>(begin: 0.96, end: 1).chain(fade);
+  // reuse-ok: kui-raw-dialog: modal surface owner: sheet transition and bottom sheet
   return showGeneralDialog<T>(
     context: context,
     useRootNavigator: useRootNavigator,
@@ -106,6 +107,7 @@ Future<T?> showKModalSheet<T>(
 }) {
   final size = MediaQuery.sizeOf(context);
   final maxHeight = size.height * _sheetMaxHeight;
+  // reuse-ok: kui-raw-dialog: modal surface owner: sheet transition and bottom sheet
   return showModalBottomSheet<T>(
     context: context,
     sheetAnimationStyle: KMotion.routeAnimationStyle(context),

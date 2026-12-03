@@ -25,6 +25,7 @@ class MediaPermissionState {
 
   /// The platform asks for media permissions and audio is not granted, so the
   /// library cannot read music files.
+  // reuse-ok: audio-blocked: the audioBlocked getter itself
   bool get audioBlocked => applies && audio != MediaPermissionStatus.granted;
 
   /// Both granted, or not applicable. [MediaPermissionStatus.limited] is not

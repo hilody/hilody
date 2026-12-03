@@ -51,6 +51,7 @@ String _halfwidth(String text) {
   return out.toString();
 }
 
+// reuse-ok: text-fold: full-width to sort form, not diacritic folding
 String _fold(String text) => sortForm(_halfwidth(text));
 
 /// The title as compared: folded, `&` as `and`, apostrophes dropped, bracketed

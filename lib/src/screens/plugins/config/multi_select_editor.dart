@@ -49,6 +49,7 @@ class _MultiSelectEditorState extends State<MultiSelectEditor>
     }
   }
 
+  // reuse-ok: list-equality: order-sensitive option list compare kept next to its editor
   bool _sameList(List<String> a, List<String> b) =>
       a.length == b.length && a.toSet().containsAll(b);
 

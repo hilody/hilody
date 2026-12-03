@@ -49,6 +49,7 @@ Future<T?> showKSideSheet<T>(
   final reduce = MediaQuery.disableAnimationsOf(context);
   final scheme = Theme.of(context).colorScheme;
   final slide = CurveTween(curve: KMotion.emphasized);
+  // reuse-ok: kui-raw-dialog: modal surface owner: side sheet route
   final result = showGeneralDialog<T>(
     context: context,
     useRootNavigator: useRootNavigator,

@@ -118,6 +118,7 @@ Future<void> _playScoped(
   SortOrder? sort,
 }) async {
   final requests = ref.read(playRequestsProvider.notifier);
+  // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
   final request = requests.begin();
   final read = ref.read(scopeIdsReaderProvider);
   final commands = ref.read(playbackCommandsProvider);
@@ -156,6 +157,7 @@ Future<void> _run(
     showAppSnackBar(root, l10n.libraryNothingToPlay);
     return;
   }
+  // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
   ref.read(playRequestsProvider.notifier).begin();
   final commands = ref.read(playbackCommandsProvider);
   final message = l10n.libraryPlayFailed;

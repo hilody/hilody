@@ -128,6 +128,7 @@ final class ChatTrackList extends ChatBlock {
 const int chatListMaxRows = 8;
 
 /// Row-by-row equality of nested span lists.
+// reuse-ok: list-equality: row-by-row equality of nested span lists; no shared nested comparator
 bool _same(List<List<ChatSpan>> a, List<List<ChatSpan>> b) =>
     a.length == b.length &&
     [for (var i = 0; i < a.length; i++) i].every((i) => listEquals(a[i], b[i]));

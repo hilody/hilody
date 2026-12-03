@@ -137,6 +137,7 @@ class FieldRowView extends StatelessWidget {
 }
 
 /// Whether two lists of rows hold the same texts. Not exported.
+// reuse-ok: list-equality: nested row texts; kanaru_ui has no collection dependency
 bool sameRows(List<List<String>> a, List<List<String>> b) {
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {

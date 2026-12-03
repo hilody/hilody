@@ -189,6 +189,7 @@ class SleepTimerCustomView extends ConsumerWidget {
 String _rulerTick(SleepTimerTexts texts, int minutes) {
   if (minutes < 60) return '$minutes';
   if (minutes % 60 == 0) return texts.l10n.sleepTimerHours(minutes ~/ 60);
+  // reuse-ok: clock-text: ruler tick label (hours:minutes), not a duration clock
   return '${minutes ~/ 60}:${(minutes % 60).toString().padLeft(2, '0')}';
 }
 

@@ -230,6 +230,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   Future<ReplayResult> replayQueue(int messageId) async {
     final id = state.conversationId;
     if (id == null) return ReplayResult.unavailable;
+    // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
     final request = ref.read(playRequestsProvider.notifier).begin();
     try {
       return await replayReplacedQueue(

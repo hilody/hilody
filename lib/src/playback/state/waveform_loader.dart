@@ -125,6 +125,7 @@ class _Session {
 
   /// The decision of what the bar shows first for the current entry; the
   /// jobs wait for it, so a cached waveform is never decoded.
+  // reuse-ok: serial-chain: gate that jobs wait on while a waveform shows, not a job queue
   Future<void> _showing = Future.value();
 
   /// The path of the current entry once resolved, and the entry it is for.

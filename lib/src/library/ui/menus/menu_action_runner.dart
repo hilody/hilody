@@ -151,6 +151,7 @@ class MenuActionRunner {
           return;
         }
         // A newer request than any slow ▶ read still pending.
+        // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
         _container.read(playRequestsProvider.notifier).begin();
         await _guard('starting playback', _l10n.libraryPlayFailed, () {
           return playIds(

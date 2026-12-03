@@ -92,6 +92,7 @@ class NavHistory extends ChangeNotifier {
       for (final m in matches)
         if (m is ShellRouteMatch)
           ...base(m.matches)
+        // reuse-ok: router-top-location: desktop history, the other owner of route matches
         else if (m is RouteMatch && m is! ImperativeRouteMatch)
           m,
     ];
@@ -108,6 +109,7 @@ class NavHistory extends ChangeNotifier {
     final parts = <String>[list.uri.toString()];
     void walk(List<RouteMatchBase> matches) {
       for (final m in matches) {
+        // reuse-ok: router-top-location: desktop history, the other owner of route matches
         if (m is ImperativeRouteMatch) {
           parts.add('${m.pageKey.value}@${m.matches.uri}');
         } else if (m is ShellRouteMatch) {
@@ -126,7 +128,9 @@ class NavHistory extends ChangeNotifier {
   static RouteMatchList _withLiveCompleters(RouteMatchList list) {
     List<RouteMatchBase> fix(List<RouteMatchBase> matches) => [
       for (final m in matches)
+        // reuse-ok: router-top-location: desktop history, the other owner of route matches
         if (m is ImperativeRouteMatch && m.completer.isCompleted)
+          // reuse-ok: router-top-location: desktop history, the other owner of route matches
           ImperativeRouteMatch(
             pageKey: m.pageKey,
             matches: m.matches,

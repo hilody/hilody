@@ -130,6 +130,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   final _events = StreamController<EngineEvent>.broadcast();
   final _playing = StreamController<bool>.broadcast();
   final _subs = <StreamSubscription<Object?>>[];
+  // reuse-ok: serial-chain: engine command chain, kept apart from SerialChain
   Future<void> _chain = Future.value();
   Future<void>? _started;
   bool _disposed = false;
@@ -152,6 +153,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
 
   Future<T?> _run<T>(Future<T> Function() task) {
     final c = Completer<T?>();
+    // reuse-ok: serial-chain: engine command chain, kept apart from SerialChain
     _chain = _chain.then((_) async {
       if (_disposed) {
         c.complete(null);

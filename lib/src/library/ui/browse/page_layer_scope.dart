@@ -177,6 +177,7 @@ class _PageLayerScopeState extends ConsumerState<PageLayerScope> {
     ref.listen(librarySelectionProvider.select((s) => s.expanded), (was, now) {
       if (was == true && !now) _noteOuterClosed();
     });
+    // reuse-ok: page-layer: PageLayerScope, the one page layer scope
     final scope = PopScope(
       canPop: !widget.active,
       onPopInvokedWithResult: (didPop, _) {

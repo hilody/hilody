@@ -118,6 +118,7 @@ class MinDurationNotifier extends Notifier<int> {
     final raw = store.read(minDurationMsSetting.key);
     if (raw != null) {
       try {
+        // reuse-ok: settings-decode: reads the legacy minDurationMs key
         return minDurationMsSetting.decode(raw);
       } on FormatException catch (e) {
         Logger('settings').warning('Bad value for library.min_duration_ms: $e');

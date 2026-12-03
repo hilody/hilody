@@ -60,7 +60,9 @@ ValueProblem? _input(InputField field, Object? value) {
       }
       final min = field.min;
       final max = field.max;
+      // reuse-ok: config-bounds: number min and max: the store rule
       if (min != null && number < min) return ValueProblem.belowMin;
+      // reuse-ok: config-bounds: number min and max: the store rule
       if (max != null && number > max) return ValueProblem.aboveMax;
       return null;
     case InputFormat.url:

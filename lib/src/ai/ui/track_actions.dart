@@ -38,6 +38,7 @@ class _LibraryTrackActions implements ChatTrackActions {
   @override
   Future<void> play(TrackId id) {
     // The tap is the newest play: a slower older one must not replace it.
+    // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
     _ref.read(playRequestsProvider.notifier).begin();
     return playIds(
       _ref.read(playbackCommandsProvider),

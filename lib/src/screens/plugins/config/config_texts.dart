@@ -7,6 +7,7 @@ import '../../../plugins/state/config_form_provider.dart' show ConfigWrite;
 import '../../../plugins/domain/config/config_input_checks.dart';
 
 /// The line under a field for something the user typed that does not fit.
+// reuse-ok: config-field-error: configIssueText definition
 String configIssueText(AppLocalizations l10n, ConfigIssue issue) {
   final n = issue.n;
   // A whole bound reads without ".0".
@@ -59,6 +60,7 @@ String? configFieldError(
   ConfigIssue? issue,
   ConfigWrite? refusal,
 ) {
+  // reuse-ok: config-field-error: configFieldError itself
   if (issue != null) return configIssueText(l10n, issue);
   if (refusal != null) return configRefusalText(l10n, refusal);
   return null;

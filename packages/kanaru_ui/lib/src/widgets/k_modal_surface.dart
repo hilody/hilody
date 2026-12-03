@@ -9,6 +9,7 @@ import 'k_row_edges.dart';
 
 /// 45 % black: the barrier of the desktop dialogs that tint the window and the
 /// scrim painted by the overlay page frames.
+// reuse-ok: kui-scrim-45: kScrim45 itself
 const Color kScrim45 = Color(0x73000000);
 
 /// The one centred dialog card of kanaru_ui: [Dialog] with the large squircle,
@@ -27,6 +28,7 @@ Future<T?> kShowDialogCard<T>(
   Color? barrierColor,
   bool useRootNavigator = true,
 }) {
+  // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
   return showDialog<T>(
     context: context,
     animationStyle: KMotion.routeAnimationStyle(context),
@@ -71,6 +73,7 @@ Future<T?> kShowBottomSheet<T>(
   bool keyboardAware = true,
 }) {
   final windowHeight = MediaQuery.sizeOf(context).height;
+  // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
   return showModalBottomSheet<T>(
     context: context,
     sheetAnimationStyle: KMotion.routeAnimationStyle(context),

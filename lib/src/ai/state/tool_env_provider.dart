@@ -65,6 +65,7 @@ ToolEnv buildToolEnv(Ref ref) {
     playbackWrite: PlaybackWritePortImpl(
       playTracks: (visible, {required contextLabel, startIndex = 0}) {
         // The model's play call is a play request of its own.
+        // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
         ref.read(playRequestsProvider.notifier).begin();
         return ref
             .read(playerControllerProvider)

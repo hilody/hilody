@@ -29,6 +29,7 @@ class SerialChain {
   /// Runs after the queue becomes empty.
   Future<void> Function()? onDrain;
 
+  // reuse-ok: serial-chain: the SerialChain tail itself
   Future<void> _tail = Future.value();
   int _pending = 0;
   bool _closed = false;
@@ -43,6 +44,7 @@ class SerialChain {
     }
     _pending++;
     final result = Completer<T>();
+    // reuse-ok: serial-chain: the SerialChain tail itself
     _tail = _tail.then((_) async {
       final marker = _Running();
       try {

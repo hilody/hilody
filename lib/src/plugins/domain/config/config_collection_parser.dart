@@ -120,6 +120,7 @@ List<ConfigOption> _options(
   if (allowEmpty && value == null) return const [];
   if (value is! List ||
       (value.isEmpty && !allowEmpty) ||
+      // reuse-ok: config-bounds: manifest default bound
       value.length > configMaxItems) {
     invalid(field);
   }

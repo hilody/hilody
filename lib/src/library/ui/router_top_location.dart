@@ -10,5 +10,6 @@ Uri? routerTopLocation(BuildContext context) {
   final config = GoRouter.maybeOf(context)?.routerDelegate.currentConfiguration;
   if (config == null || config.isEmpty) return null;
   final top = config.last;
+  // reuse-ok: router-top-location: routerTopLocation itself
   return top is ImperativeRouteMatch ? top.matches.uri : config.uri;
 }

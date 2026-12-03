@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../domain/playlists/playlist_text_rules.dart';
 
+// reuse-ok: name-field-filter: the shared playlist name field
 final _noControlChars = FilteringTextInputFormatter.deny(
   RegExp(r'[\x00-\x1F\x7F]'),
 );

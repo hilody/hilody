@@ -17,6 +17,7 @@ Future<T?> showKDialog<T>(
   required WidgetBuilder builder,
   double maxWidth = KLayout.dialog,
 }) {
+  // reuse-ok: kui-raw-dialog: modal surface owner: dialog opener
   return showDialog<T>(
     context: context,
     animationStyle: KMotion.routeAnimationStyle(context),

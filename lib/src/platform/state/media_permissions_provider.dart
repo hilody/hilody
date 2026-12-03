@@ -45,6 +45,7 @@ class MediaPermissionStateNotifier extends AsyncNotifier<MediaPermissionState> {
   Future<MediaPermissionState> request() async {
     final port = ref.read(mediaPermissionsProvider);
     var current = state.value ?? await port.status();
+    // reuse-ok: audio-blocked: permission request flow
     if (current.audio != MediaPermissionStatus.granted &&
         current.audio != MediaPermissionStatus.notApplicable) {
       current = await port.requestAudio();

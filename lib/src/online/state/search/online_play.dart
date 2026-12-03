@@ -39,6 +39,7 @@ class OnlinePlayAction {
     int tapped, {
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
   }) async {
+    // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
     final request = requests.begin();
     int count = 0;
     try {
@@ -55,6 +56,7 @@ class OnlinePlayAction {
         // The "playing" mark is a nicety: it never stops the play.
         _log.warning('play mark failed: ${e.runtimeType}');
       }
+      // reuse-ok: play-start: online play action, a working path outside playIds
       await commands.playTracks(
         ids,
         startIndex: window.index,

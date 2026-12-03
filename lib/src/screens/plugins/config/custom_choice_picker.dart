@@ -81,6 +81,7 @@ Future<void> showCustomChoicePicker(
         onPressed: (pickerContext) async {
           if (current.options.length >= configMaxItems) {
             return SelectionActionResult.error(
+              // reuse-ok: config-field-error: cap message of the picker add action, no field line
               configIssueText(
                 l10n,
                 const ConfigIssue(ConfigIssueKind.tooManyItems, configMaxItems),
