@@ -50,11 +50,19 @@ class KIconButton extends StatefulWidget {
     this.autofocus = false,
     this.shape = KIconButtonShape.standard,
     this.badgeCount,
+    this.badgeDot = false,
     this.badgeSemanticLabel,
   }) : assert(
          (icon == null) != (child == null),
          'give exactly one of icon and child',
+       ),
+       assert(
+         !badgeDot || (badgeCount ?? 0) <= 0,
+         'give badgeDot or badgeCount, not both',
        );
+
+  @visibleForTesting
+  static const badgeDotKey = ValueKey('k-icon-button-badge-dot');
 
   @visibleForTesting
   static const ringKey = ValueKey('k-icon-button-ring');
@@ -110,11 +118,17 @@ class KIconButton extends StatefulWidget {
 
   /// Count badge on the top-right of the glyph (an M3 large badge). Null or 0
   /// shows none; above 9 it reads "9+". The count is text, so it grows with
-  /// the text scale.
+  /// the text scale. Given together with [badgeDot], the dot wins in release
+  /// builds (debug builds assert).
   final int? badgeCount;
 
-  /// Said after the label while a badge shows ("3 đang bật" gives "Lọc, 3
-  /// đang bật"); the caller localises it.
+  /// Small dot badge without a number (an M3 small badge): something is on, the
+  /// amount is not told. Not combined with [badgeCount]: in release builds, if both are given the
+  /// dot wins (debug builds assert).
+  final bool badgeDot;
+
+  /// Said after the label while a badge (count or dot) shows ("3 đang bật"
+  /// gives "Lọc, 3 đang bật"); the caller localises it.
   final String? badgeSemanticLabel;
 
   @override
@@ -188,9 +202,9 @@ class _KIconButtonState extends State<KIconButton>
       focused: _ring,
       emphasis: widget.emphasis,
     );
-    final badge = widget.badgeCount ?? 0;
+    final hasBadge = (widget.badgeCount ?? 0) > 0 || widget.badgeDot;
     final base = widget.semanticLabel ?? widget.tooltip;
-    final label = badge > 0 && widget.badgeSemanticLabel != null
+    final label = hasBadge && widget.badgeSemanticLabel != null
         ? '$base, ${widget.badgeSemanticLabel}'
         : base;
     return Semantics(
@@ -258,6 +272,28 @@ class _KIconButtonState extends State<KIconButton>
 
   Widget _withBadge(ColorScheme scheme, Widget face) {
     final count = widget.badgeCount ?? 0;
+    if (widget.badgeDot) {
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          face,
+          PositionedDirectional(
+            top: -KSpace.x1,
+            end: -KSpace.x2,
+            child: ExcludeSemantics(
+              child: DecoratedBox(
+                key: KIconButton.badgeDotKey,
+                decoration: BoxDecoration(
+                  color: scheme.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: const SizedBox.square(dimension: 6),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     if (count <= 0) return face;
     return Stack(
       clipBehavior: Clip.none,

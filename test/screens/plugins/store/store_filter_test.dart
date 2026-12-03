@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/widgets.dart' show Size, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
 import 'package:kanaru/src/plugins/state/store_filter.dart';
@@ -56,10 +56,10 @@ void main() {
         expect(find.text('Author'), findsOneWidget);
         expect(find.text('Repository'), findsOneWidget);
         expect(find.text('Showing 3 plugins'), findsOneWidget);
-        // Clear all is disabled while nothing is chosen.
+        // Reset is disabled while nothing is chosen.
         expect(
           tester
-              .widget<TextButton>(find.widgetWithText(TextButton, 'Clear all'))
+              .widget<TextButton>(find.widgetWithText(TextButton, 'Reset'))
               .onPressed,
           isNull,
         );
@@ -87,7 +87,7 @@ void main() {
         await tester.pump();
         expect(h.container.read(storeFilterProvider).authors, {'ann'});
 
-        await tester.tap(find.text('Clear all'));
+        await tester.tap(find.text('Reset'));
         await tester.pump();
         expect(h.container.read(storeFilterProvider).isEmpty, isTrue);
         expect(find.text('Showing 3 plugins'), findsOneWidget);
@@ -99,20 +99,20 @@ void main() {
     });
   }
 
-  testWidgets('Clear all keeps the search text', (tester) async {
+  testWidgets('Reset keeps the search text', (tester) async {
     final h = await pumpPlugins(tester, _fixture());
     await tester.enterText(find.byType(KFilterField), 'tra');
     await _open(tester);
     await tester.tap(_chip('Translation'));
     await tester.pump();
-    await tester.tap(find.text('Clear all'));
+    await tester.tap(find.text('Reset'));
     await tester.pump();
     final filter = h.container.read(storeFilterProvider);
     expect(filter.query, 'tra');
     expect(filter.kinds, defaultStoreKinds);
   });
 
-  testWidgets('the badge counts every value that differs from the default', (
+  testWidgets('the badge is a dot, never a number, once the filter differs', (
     tester,
   ) async {
     await pumpPlugins(tester, _fixture());
@@ -123,7 +123,10 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(tester.widget<KIconButton>(byIconButton('Filter')).badgeCount, 3);
+    final button = tester.widget<KIconButton>(byIconButton('Filter'));
+    expect(button.badgeDot, isTrue);
+    expect(button.badgeCount, isNull);
+    expect(find.bySemanticsLabel('Filter, differs from default'), findsOne);
   });
 
   testWidgets('the Seek bar chip is off by default and shows the uninstalled '
@@ -160,14 +163,64 @@ void main() {
     );
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
-    expect(tester.widget<KIconButton>(byIconButton('Filter')).badgeCount, 1);
+    expect(tester.widget<KIconButton>(byIconButton('Filter')).badgeDot, isTrue);
 
-    // Clear all goes back to the default, not to nothing selected.
+    // Reset goes back to the default, not to nothing selected.
     await _open(tester);
-    await tester.tap(find.text('Clear all'));
+    await tester.tap(find.text('Reset'));
     await tester.pump();
     expect(h.container.read(storeFilterProvider).kinds, defaultStoreKinds);
     expect(find.text('Showing 1 plugin'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<KIconButton>(byIconButton('Filter')).badgeDot,
+      isFalse,
+    );
+    expect(find.bySemanticsLabel('Filter'), findsOneWidget);
+  });
+
+  testWidgets('unchecking several default kinds shows a dot, no number', (
+    tester,
+  ) async {
+    await pumpPlugins(
+      tester,
+      StoreFixture(
+        items: [
+          itemOf('l', StoreItemState.notInstalled, name: 'Lyr'),
+          itemOf(
+            't',
+            StoreItemState.notInstalled,
+            name: 'Trans',
+            kind: PluginKind.translate,
+          ),
+          itemOf(
+            's',
+            StoreItemState.notInstalled,
+            name: 'Stream',
+            kind: PluginKind.streaming,
+          ),
+        ],
+        repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 3)],
+      ),
+    );
+    expect(
+      tester.widget<KIconButton>(byIconButton('Filter')).badgeDot,
+      isFalse,
+    );
+    await _open(tester);
+    for (final kind in ['Lyrics', 'Translation', 'Music source']) {
+      await tester.tap(_chip(kind));
+    }
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    final button = byIconButton('Filter');
+    expect(tester.widget<KIconButton>(button).badgeDot, isTrue);
+    expect(
+      find.descendant(of: button, matching: find.byType(Text)),
+      findsNothing,
+    );
   });
 
   testWidgets(

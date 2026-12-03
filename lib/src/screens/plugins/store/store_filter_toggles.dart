@@ -11,9 +11,11 @@ extension StoreFilterToggles on StoreFilter {
 
   bool hasState(StoreStateChip chip) => states.contains(chip);
 
-  /// How many values differ from the default filter (a kind group counts
-  /// once): the badge.
-  int get valueCount =>
+  /// Whether the filter differs from the default one: the badge dot and the
+  /// Reset button.
+  bool get differsFromDefault => _differingValues > 0;
+
+  int get _differingValues =>
       StoreKindGroup.values.where(_kindDiffers).length +
       StoreStateChip.values.where(hasState).length +
       languages.length +

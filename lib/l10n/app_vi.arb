@@ -4530,14 +4530,7 @@
   "lyricsTranslateEntryHintDesktop": "Chuột phải hoặc T: bật hoặc tắt bản dịch",
   "pluginsStoreTitle": "Kho plugin",
   "pluginsFilterTooltip": "Lọc",
-  "pluginsFilterActiveLabel": "{count} đang bật",
-  "@pluginsFilterActiveLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "pluginsFilterDiffersLabel": "đang lọc khác mặc định",
   "pluginsMenuTooltip": "Tùy chọn khác",
   "pluginsMenuInstallFile": "Cài từ tệp…",
   "pluginsMenuInstallLink": "Cài từ đường dẫn…",
@@ -4709,7 +4702,7 @@
       }
     }
   },
-  "pluginsFilterClearAll": "Xoá hết",
+  "pluginsFilterClearAll": "Đặt lại",
   "pluginsFilterDone": "Xong",
   "pluginsReposTitle": "Repository",
   "pluginsReposRefreshAll": "Làm mới tất cả",

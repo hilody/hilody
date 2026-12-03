@@ -9357,11 +9357,11 @@ abstract class AppLocalizations {
   /// **'Filter'**
   String get pluginsFilterTooltip;
 
-  /// No description provided for @pluginsFilterActiveLabel.
+  /// No description provided for @pluginsFilterDiffersLabel.
   ///
   /// In en, this message translates to:
-  /// **'{count} on'**
-  String pluginsFilterActiveLabel(int count);
+  /// **'differs from default'**
+  String get pluginsFilterDiffersLabel;
 
   /// No description provided for @pluginsMenuTooltip.
   ///
@@ -9786,7 +9786,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsFilterClearAll.
   ///
   /// In en, this message translates to:
-  /// **'Clear all'**
+  /// **'Reset'**
   String get pluginsFilterClearAll;
 
   /// No description provided for @pluginsFilterDone.

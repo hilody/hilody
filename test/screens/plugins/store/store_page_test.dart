@@ -272,7 +272,7 @@ void main() {
       );
       expect(h.container.read(storeFilterProvider).kinds, defaultStoreKinds);
       final badge = tester.widget<KIconButton>(byIconButton('Filter'));
-      expect(badge.badgeCount, 0);
+      expect(badge.badgeDot, isFalse);
       expect(badge.selected, isFalse);
     });
 
@@ -302,7 +302,10 @@ void main() {
         tester.widget<KFilterField>(find.byType(KFilterField)).controller.text,
         '#seekbar ',
       );
-      expect(tester.widget<KIconButton>(byIconButton('Filter')).badgeCount, 0);
+      expect(
+        tester.widget<KIconButton>(byIconButton('Filter')).badgeDot,
+        isFalse,
+      );
     });
 
     testWidgets('another ?kind= on the open store updates the search', (
@@ -417,7 +420,10 @@ void main() {
         expect(find.text('Lyric one'), findsNothing);
         expect(find.text('Stream one'), findsOneWidget);
         expect(h.container.read(storeFilterProvider).kinds, defaultStoreKinds);
-        expect(h.container.read(storeFilterProvider).valueCount, 0);
+        expect(
+          h.container.read(storeFilterProvider).differsFromDefault,
+          isFalse,
+        );
 
         await tester.enterText(find.byType(KFilterField), '#lyric #music');
         await tester.pump();
