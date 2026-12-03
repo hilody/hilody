@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru_ui/src/widgets/media/wave_style.dart';
 import 'package:kanaru_ui/src/widgets/media/wave_style_painter.dart';
+import 'package:kanaru_ui/src/widgets/media/waveform_painter.dart';
 
 const _size = Size(364, seekBandHeight);
 const _palette = WavePalette(
@@ -57,6 +58,44 @@ Future<int> _alphaAt(
   picture.dispose();
   return alpha!;
 }
+
+/// RGBA bytes (straight alpha, row major) of what [draw] paints on a [size]
+/// canvas at scale 1.
+Future<Uint8List> _render(
+  WidgetTester tester,
+  Size size,
+  void Function(Canvas canvas) draw,
+) async {
+  final recorder = ui.PictureRecorder();
+  draw(Canvas(recorder));
+  final picture = recorder.endRecording();
+  final bytes = await tester.runAsync(() async {
+    final image = await picture.toImage(size.width.ceil(), size.height.ceil());
+    final data = (await image.toByteData())!;
+    image.dispose();
+    return data.buffer.asUint8List();
+  });
+  picture.dispose();
+  return bytes!;
+}
+
+/// The pixel ([x], [y]) of [rgba] as [r, g, b, a], colour channels straight
+/// (the image bytes are premultiplied).
+List<int> _px(Uint8List rgba, int width, int x, int y) {
+  final i = (y * width + x) * 4;
+  final a = rgba[i + 3];
+  int straight(int c) => a == 0 ? 0 : math.min(255, (c * 255 / a).round());
+  return [straight(rgba[i]), straight(rgba[i + 1]), straight(rgba[i + 2]), a];
+}
+
+/// Matches an [r, g, b] reading to [c] within [tolerance] per channel.
+Matcher _nearRgb(Color c, [int tolerance = 30]) => predicate<List<int>>(
+  (p) =>
+      (p[0] - (c.r * 255).round()).abs() <= tolerance &&
+      (p[1] - (c.g * 255).round()).abs() <= tolerance &&
+      (p[2] - (c.b * 255).round()).abs() <= tolerance,
+  'is within $tolerance of $c',
+);
 
 WaveStyle _style(KSeekKind kind, KWaveLook look) =>
     WaveStyle(kind: kind, look: look, palette: _palette);
@@ -147,6 +186,154 @@ void main() {
         expect(await at(size.height.toInt() - 1), 0);
       },
     );
+
+    // Colour of the line kind, read off the drawn pixels (flat curve).
+    Future<Uint8List> lineBytes(WidgetTester tester, KWavePlayed played) {
+      final style = _style(KSeekKind.line, KWaveLook(played: played));
+      final n = waveformBarCount(
+        size.width - 12,
+        barWidth: style.barWidth,
+        barGap: style.barGap,
+      );
+      return _render(
+        tester,
+        size,
+        (canvas) => paintWaveShapes(
+          canvas,
+          style: style,
+          size: size,
+          inset: seekInset,
+          devicePixelRatio: 1,
+          heights: List.filled(n, 30),
+          played: true,
+        ),
+      );
+    }
+
+    testWidgets('line single: the stroke is the primary colour', (
+      tester,
+    ) async {
+      final b = await lineBytes(tester, KWavePlayed.single);
+      final w = size.width.ceil();
+      expect(_px(b, w, 15, onCurve), _nearRgb(_palette.primary));
+      expect(_px(b, w, 105, onCurve), _nearRgb(_palette.primary));
+    });
+
+    testWidgets('line gradient: primary on the left, tertiary on the right', (
+      tester,
+    ) async {
+      final b = await lineBytes(tester, KWavePlayed.gradient);
+      final w = size.width.ceil();
+      expect(_px(b, w, 12, onCurve), _nearRgb(_palette.primary));
+      expect(_px(b, w, 108, onCurve), _nearRgb(_palette.tertiary));
+    });
+
+    testWidgets('line height: tertiary at the baseline, primary at the top', (
+      tester,
+    ) async {
+      final b = await lineBytes(tester, KWavePlayed.height);
+      final w = size.width.ceil();
+      expect(_px(b, w, 60, onCurve), _nearRgb(_palette.primary));
+      // Wash right above the baseline.
+      expect(_px(b, w, 60, base.floor() - 2), _nearRgb(_palette.tertiary));
+    });
+
+    testWidgets('line seam: played left of the edge, rest right of it', (
+      tester,
+    ) async {
+      final style = _style(KSeekKind.line, const KWaveLook());
+      final n = waveformBarCount(
+        size.width - 12,
+        barWidth: style.barWidth,
+        barGap: style.barGap,
+      );
+      final heights = List.filled(n, 30.0);
+      final inner = size.width - 2 * seekInset;
+      final edge = snapToDevicePixel(seekInset + 0.5 * inner, 1).round();
+      final w = size.width.ceil();
+      final both = await _render(
+        tester,
+        size,
+        (canvas) => WaveformBandPainter(
+          progress: 0.5,
+          inset: seekInset,
+          devicePixelRatio: 1,
+          style: style,
+          focusColor: const Color(0xFFFFFFFF),
+          heights: heights,
+        ).paint(canvas, size),
+      );
+      Future<Uint8List> alone(bool played) => _render(
+        tester,
+        size,
+        (canvas) => paintWaveShapes(
+          canvas,
+          style: style,
+          size: size,
+          inset: seekInset,
+          devicePixelRatio: 1,
+          heights: heights,
+          played: played,
+        ),
+      );
+      final playedOnly = await alone(true);
+      final restOnly = await alone(false);
+      for (var y = 0; y < size.height.ceil(); y++) {
+        expect(
+          _px(both, w, edge - 1, y)[3],
+          closeTo(_px(playedOnly, w, edge - 1, y)[3], 1),
+          reason: 'played column, y $y',
+        );
+        expect(
+          _px(both, w, edge, y)[3],
+          closeTo(_px(restOnly, w, edge, y)[3], 1),
+          reason: 'rest column, y $y',
+        );
+      }
+      expect(_px(both, w, edge - 1, onCurve)[3], greaterThan(_a(0.8)));
+      expect(_px(both, w, edge, onCurve)[3], lessThan(_a(0.5)));
+      expect(_px(both, w, edge, onCurve)[3], greaterThan(0));
+      expect(_px(both, w, edge, inWash)[3], greaterThan(0));
+    });
+
+    testWidgets('line then bars: the shared paint is reset', (tester) async {
+      final n = waveformBarCount(size.width - 12, barWidth: 3, barGap: 2);
+      final heights = List.filled(n, 30.0);
+      final line = _style(
+        KSeekKind.line,
+        const KWaveLook(played: KWavePlayed.height),
+      );
+      for (final rest in KWaveRest.values) {
+        if (rest == KWaveRest.hidden) continue;
+        final bars = _style(KSeekKind.bars, KWaveLook(rest: rest));
+        void drawBars(Canvas canvas) => paintWaveShapes(
+          canvas,
+          style: bars,
+          size: size,
+          inset: seekInset,
+          devicePixelRatio: 1,
+          heights: heights,
+          played: false,
+        );
+        final fresh = await _render(tester, size, drawBars);
+        // Draw the line first (its state stays in the shared paint).
+        await _render(
+          tester,
+          size,
+          (canvas) => paintWaveShapes(
+            canvas,
+            style: line,
+            size: size,
+            inset: seekInset,
+            devicePixelRatio: 1,
+            heights: heights,
+            played: true,
+          ),
+        );
+        final after = await _render(tester, size, drawBars);
+        expect(after, fresh, reason: 'bars ${rest.name} after a line');
+      }
+    });
 
     testWidgets('line outline rest: stroke only, interior empty', (
       tester,

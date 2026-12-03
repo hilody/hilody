@@ -44,10 +44,15 @@ const double waveformLineHeadroom = 4;
 /// layer scales it by the same ratio as its stroke.
 const double waveformLineWashAlpha = 0.22;
 
-/// Width of the line's stroke, and the rule just below its baseline (1 dp
-/// tall, [waveformLineRuleOffset] under the baseline, half the layer alpha).
+/// Width of the line's stroke.
 const double waveformLineStroke = 2.2;
+
+/// The rule just below the line's baseline: [waveformLineRuleOffset] under it,
+/// [waveformLineRuleHeight] tall, and [waveformLineRuleAlphaShare] of the
+/// layer's alpha.
 const double waveformLineRuleOffset = 1;
+const double waveformLineRuleHeight = 1;
+const double waveformLineRuleAlphaShare = 0.5;
 
 /// The theme colours the shapes are drawn with.
 class WavePalette {

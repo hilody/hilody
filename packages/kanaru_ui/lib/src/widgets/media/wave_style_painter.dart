@@ -280,13 +280,13 @@ void _paintLine(
         ..close(),
       _paint,
     );
-    setColour(alpha * 0.5);
+    setColour(alpha * waveformLineRuleAlphaShare);
     canvas.drawRect(
       Rect.fromLTRB(
         bounds.left,
         base + waveformLineRuleOffset,
         bounds.right,
-        base + waveformLineRuleOffset + 1,
+        base + waveformLineRuleOffset + waveformLineRuleHeight,
       ),
       _paint,
     );
