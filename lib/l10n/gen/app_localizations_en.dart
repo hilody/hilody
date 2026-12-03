@@ -6352,9 +6352,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsFilterTooltip => 'Filter';
 
   @override
-  String pluginsFilterActiveLabel(int count) {
-    return '$count on';
-  }
+  String get pluginsFilterDiffersLabel => 'differs from default';
 
   @override
   String get pluginsMenuTooltip => 'More options';
@@ -6625,7 +6623,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get pluginsFilterClearAll => 'Clear all';
+  String get pluginsFilterClearAll => 'Reset';
 
   @override
   String get pluginsFilterDone => 'Done';

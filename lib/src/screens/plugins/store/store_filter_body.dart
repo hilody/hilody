@@ -149,9 +149,9 @@ class StoreFilterBody extends ConsumerWidget {
           note: Text(l10n.pluginsFilterShowing(shown)),
           buttons: [
             TextButton(
-              onPressed: filter.valueCount == 0
-                  ? null
-                  : () => edit((f) => f.withoutValues),
+              onPressed: filter.differsFromDefault
+                  ? () => edit((f) => f.withoutValues)
+                  : null,
               child: Text(l10n.pluginsFilterClearAll),
             ),
             FilledButton(

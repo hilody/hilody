@@ -799,6 +799,80 @@ void main() {
       expect(find.byType(Text), findsNothing);
     });
 
+    testWidgets('badgeDot shows a badge without a number', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        host(
+          Center(
+            child: KIconButton(
+              icon: KIcons.filter,
+              tooltip: 'Lọc',
+              badgeDot: true,
+              badgeSemanticLabel: 'đang lọc',
+              onPressed: () {},
+            ),
+          ),
+        ),
+      );
+      expect(find.byKey(KIconButton.badgeDotKey), findsOneWidget);
+      expect(find.byType(Text), findsNothing);
+      expect(find.bySemanticsLabel('Lọc, đang lọc'), findsOneWidget);
+      await tester.pumpWidget(button());
+      expect(find.byKey(KIconButton.badgeDotKey), findsNothing);
+      await tester.pumpWidget(button(count: 3));
+      expect(find.byKey(KIconButton.badgeDotKey), findsNothing);
+      expect(find.text('3'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('badgeDot is drawn in the theme primary colour', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          Center(
+            child: KIconButton(
+              icon: KIcons.filter,
+              tooltip: 'Lọc',
+              badgeDot: true,
+              onPressed: () {},
+            ),
+          ),
+        ),
+      );
+      final box = tester.widget<DecoratedBox>(
+        find.byKey(KIconButton.badgeDotKey),
+      );
+      final primary = Theme.of(tester.element(find.byType(KIconButton)))
+          .colorScheme
+          .primary;
+      expect((box.decoration as BoxDecoration).color, primary);
+      expect(
+        tester.getSize(find.byKey(KIconButton.badgeDotKey)),
+        const Size(6, 6),
+      );
+    });
+
+    testWidgets('badgeDot without a badge phrase keeps the base label', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        host(
+          Center(
+            child: KIconButton(
+              icon: KIcons.filter,
+              tooltip: 'Lọc',
+              badgeDot: true,
+              onPressed: () {},
+            ),
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel('Lọc'), findsOneWidget);
+      handle.dispose();
+    });
+
     testWidgets('semantics add the badge phrase and toggled', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(button(count: 3, selected: true));

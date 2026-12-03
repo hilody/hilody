@@ -113,17 +113,15 @@ class _StorePageState extends ConsumerState<StorePage> {
   }
 
   Widget _filterButton(AppLocalizations l10n, StoreFilter filter) {
-    final count = filter.valueCount;
+    final differs = filter.differsFromDefault;
     return KeyedSubtree(
       key: _filterKey,
       child: KIconButton(
         icon: KIcons.filter,
         tooltip: l10n.pluginsFilterTooltip,
-        selected: count > 0,
-        badgeCount: count,
-        badgeSemanticLabel: count > 0
-            ? l10n.pluginsFilterActiveLabel(count)
-            : null,
+        selected: differs,
+        badgeDot: differs,
+        badgeSemanticLabel: differs ? l10n.pluginsFilterDiffersLabel : null,
         onPressed: () => showStoreFilter(context, _filterKey),
       ),
     );

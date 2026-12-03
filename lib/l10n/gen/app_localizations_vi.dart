@@ -5889,9 +5889,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsFilterTooltip => 'Lọc';
 
   @override
-  String pluginsFilterActiveLabel(int count) {
-    return '$count đang bật';
-  }
+  String get pluginsFilterDiffersLabel => 'đang lọc khác mặc định';
 
   @override
   String get pluginsMenuTooltip => 'Tùy chọn khác';
@@ -6157,7 +6155,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get pluginsFilterClearAll => 'Xoá hết';
+  String get pluginsFilterClearAll => 'Đặt lại';
 
   @override
   String get pluginsFilterDone => 'Xong';

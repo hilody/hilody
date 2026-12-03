@@ -1,14 +1,7 @@
 {
   "pluginsStoreTitle": "Plugin store",
   "pluginsFilterTooltip": "Filter",
-  "pluginsFilterActiveLabel": "{count} on",
-  "@pluginsFilterActiveLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "pluginsFilterDiffersLabel": "differs from default",
   "pluginsMenuTooltip": "More options",
   "pluginsMenuInstallFile": "Install from file…",
   "pluginsMenuInstallLink": "Install from link…",
@@ -180,7 +173,7 @@
       }
     }
   },
-  "pluginsFilterClearAll": "Clear all",
+  "pluginsFilterClearAll": "Reset",
   "pluginsFilterDone": "Done",
   "pluginsReposTitle": "Repositories",
   "pluginsReposRefreshAll": "Refresh all",
