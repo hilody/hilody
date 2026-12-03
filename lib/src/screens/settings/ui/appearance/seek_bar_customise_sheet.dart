@@ -72,11 +72,6 @@ class SeekBarCustomiseSheet extends ConsumerWidget {
           WaveDensity.mid: l10n.settingsSeekBarOptMid,
           WaveDensity.dense: l10n.settingsSeekBarOptDense,
         }, (v) => notifier.set(o.copyWith(density: v))),
-        _row(l10n.settingsSeekBarRowPlayed, o.played, {
-          WavePlayed.single: l10n.settingsSeekBarOptSingle,
-          WavePlayed.gradient: l10n.settingsSeekBarOptGradient,
-          WavePlayed.height: l10n.settingsSeekBarOptByHeight,
-        }, (v) => notifier.set(o.copyWith(played: v))),
         _row(l10n.settingsSeekBarRowRest, o.rest, {
           WaveRest.dim: l10n.settingsSeekBarOptDim,
           WaveRest.outline: l10n.settingsSeekBarOptOutline,
@@ -135,10 +130,6 @@ class SeekBarCustomiseSheet extends ConsumerWidget {
           FlatThickness.thick: l10n.settingsSeekBarOptThick,
         }, (v) => notifier.set(o.copyWith(thickness: v))),
         _thumbRow(l10n, o.thumb, (v) => notifier.set(o.copyWith(thumb: v))),
-        _row(l10n.settingsSeekBarRowPlayed, o.played, {
-          FlatPlayed.single: l10n.settingsSeekBarOptSingle,
-          FlatPlayed.gradient: l10n.settingsSeekBarOptGradient,
-        }, (v) => notifier.set(o.copyWith(played: v))),
         _row(l10n.settingsSeekBarRowEffect, o.effect, {
           FlatEffect.off: l10n.settingsSeekBarOptOff,
           FlatEffect.shine: l10n.settingsSeekBarOptShine,

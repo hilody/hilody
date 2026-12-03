@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'k_seek_band.dart';
 import 'k_seek_gesture_area.dart';
 import 'seek_clock.dart';
+import 'seek_colors.dart';
 import 'seek_look.dart';
 import 'squiggle_painter.dart';
 import 'waveform_bars.dart';
@@ -79,12 +80,14 @@ class _KSquiggleTrackState extends State<KSquiggleTrack>
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final colors = resolveSeekColors(widget.look.colors, scheme);
     return SizedBox.expand(
       child: CustomPaint(
         painter: SquigglePainter(
           progress: widget.state.progress,
           look: widget.look,
-          primary: scheme.primary,
+          primary: colors.a,
+          secondary: colors.b,
           surface: scheme.surface,
           cache: _cache,
           clock: _clock,

@@ -4,6 +4,7 @@ import 'flat_effects_painter.dart';
 import 'flat_geometry.dart';
 import 'k_seek_gesture_area.dart';
 import 'seek_clock.dart';
+import 'seek_colors.dart';
 import 'seek_look.dart';
 import 'seek_thumb_painter.dart';
 
@@ -138,6 +139,7 @@ class _KFlatSeekTrackState extends State<KFlatSeekTrack>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final look = widget.look;
+    final colors = resolveSeekColors(look.colors, scheme);
     final state = widget.state;
     final thickness =
         look.thickness.dp + (state.active ? KFlatSeekTrack.activeGrowth : 0);
@@ -156,8 +158,8 @@ class _KFlatSeekTrackState extends State<KFlatSeekTrack>
               playedProgress: played,
               thickness: animated,
               look: look,
-              primary: scheme.primary,
-              tertiary: scheme.tertiary,
+              primary: colors.a,
+              tertiary: colors.b,
               surface: scheme.surface,
               showThumb: state.seekable,
               cache: _cache,

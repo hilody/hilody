@@ -1,0 +1,118 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../tokens/k_motion.dart';
+import '../tokens/k_shape.dart';
+import '../tokens/k_space.dart';
+import 'k_press_surface.dart';
+
+/// Padding between the track edge and its segments.
+const double kSegmentedTrackPad = KSpace.x1 / 2;
+
+/// M3 disabled content opacity.
+const double _kDisabledOpacity = 0.38;
+
+/// Whether every label fits on one line in an equal share of [width].
+/// Internal to `KSegmented`; not exported.
+bool kSegmentedLabelsFit(
+  BuildContext context,
+  List<String> labels,
+  double width,
+) {
+  final base = Theme.of(context).textTheme.labelLarge;
+  final scaler = MediaQuery.textScalerOf(context);
+  final dir = Directionality.of(context);
+  final share = (width - 2 * kSegmentedTrackPad) / labels.length;
+  for (final label in labels) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        // The chosen weight is the widest one.
+        style: base?.copyWith(fontWeight: FontWeight.w700),
+      ),
+      textDirection: dir,
+      textScaler: scaler,
+      maxLines: 1,
+    )..layout();
+    final needed = painter.width + 2 * KSpace.x2;
+    painter.dispose();
+    if (needed > share) return false;
+  }
+  return true;
+}
+
+/// One segment face of a `KSegmented`. Internal; not exported.
+class KSegmentedPart extends StatelessWidget {
+  const KSegmentedPart({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.focusNode,
+    required this.onTap,
+    required this.minHeight,
+    required this.radius,
+  });
+
+  final String label;
+  final bool selected;
+  final FocusNode focusNode;
+
+  /// Null: the segment is disabled.
+  final VoidCallback? onTap;
+  final double minHeight;
+  final BorderRadius radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fg = selected ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : KMotion.fast;
+    final face = KPressSurface(
+      onPressed: onTap,
+      radius: radius,
+      semanticLabel: label,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      focusNode: focusNode,
+      builder: (context, overlay, _) => AnimatedContainer(
+        duration: duration,
+        curve: KMotion.emphasized,
+        decoration: ShapeDecoration(
+          color: Color.alphaBlend(
+            scheme.onSurface.withValues(alpha: overlay),
+            selected ? scheme.secondaryContainer : const Color(0x00000000),
+          ),
+          shape: KShape.of(radius),
+        ),
+        padding: const EdgeInsets.symmetric(
+          horizontal: KSpace.x2,
+          vertical: KSpace.x1 / 2,
+        ),
+        // heightFactor 1: no stretching to the track's room; the minimum
+        // height centres the label.
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: minHeight - KSpace.x1),
+          child: Center(
+            heightFactor: 1,
+            child: Text(
+              label,
+              // Wraps (up to 3 lines) at large text scales, the segment grows;
+              // never ellipsizes.
+              maxLines: 3,
+              softWrap: true,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: fg,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return onTap == null
+        ? Opacity(opacity: _kDisabledOpacity, child: face)
+        : face;
+  }
+}

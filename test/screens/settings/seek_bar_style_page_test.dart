@@ -3,12 +3,17 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' show IconButton;
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Theme;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/playback/domain/seek_paint.dart';
+import 'package:kanaru/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
+import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_previews.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 
 import '../../support/icon_button_finders.dart';
+import '../../support/memory_settings_store.dart';
 import 'support/settings_host.dart';
 
 /// The preview card labelled [label] that reports itself selected.
@@ -74,7 +79,13 @@ void main() {
         // Bars is chosen first: tapping it again opens its options, so it goes last.
         final order = [..._names.entries.skip(1), _names.entries.first];
         for (final MapEntry(key: stored, value: label) in order) {
+          // The page is a lazy list: items built while scrolling change its
+          // estimated extent, so the first scroll can land short. Scroll
+          // again once the new extent is laid out.
           await tester.ensureVisible(find.text(label));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text(label));
+          await tester.pumpAndSettle();
           await tester.tap(find.text(label));
           await tester.pumpAndSettle();
           expect(h.store.read('playback.seek_bar_style'), stored);
@@ -299,6 +310,54 @@ void main() {
     }
     semantics.dispose();
     expect(order, ['card', 'star', 'action']);
+  });
+
+  testWidgets('a stored custom colour reaches the cards, the preview and '
+      'the sheet preview', (tester) async {
+    final store = MemorySettingsStore();
+    await store.write(
+      'playback.seek_bar_paint',
+      const SeekPaint(
+        mode: SeekPaintMode.gradient,
+        a: SeekBoxCustom(0xFFE53935),
+        b: SeekBoxCustom(0xFF3949AB),
+      ).toJson(),
+    );
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.seekBar,
+      size: const Size(1400, 3200),
+      reduceMotion: true,
+      store: store,
+    );
+    final scheme = Theme.of(tester.element(find.byType(SeekPreviewCard)))
+        .colorScheme;
+    final want = seekColoursOf(
+      const SeekPaint(
+        mode: SeekPaintMode.gradient,
+        a: SeekBoxCustom(0xFFE53935),
+        b: SeekBoxCustom(0xFF3949AB),
+      ),
+      scheme,
+    )!;
+    final cards = tester.widgetList<SeekStylePreview>(
+      find.byType(SeekStylePreview),
+    );
+    expect(cards, hasLength(6));
+    for (final card in cards) {
+      expect(card.colors, want);
+      expect(card.paint.mode, SeekPaintMode.gradient);
+    }
+    KSeekColors? lookOf(Finder within) => tester
+        .widget<KWaveformSeekBar>(
+          find.descendant(of: within, matching: find.byType(KWaveformSeekBar)),
+        )
+        .look
+        .colors;
+    expect(lookOf(find.byType(SeekPreviewCard)), want);
+    await tester.tap(find.text('Customise').first);
+    await tester.pumpAndSettle();
+    expect(lookOf(find.byType(KCustomiseSheetFrame)), want);
   });
 
   testWidgets('desktop content is 760 wide here and 720 on other pages', (

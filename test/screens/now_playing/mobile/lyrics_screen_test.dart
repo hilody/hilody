@@ -17,6 +17,8 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/domain/seek_paint.dart';
+import 'package:kanaru/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
 import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/playback/ui/play_pause_button.dart';
@@ -305,6 +307,31 @@ void main() {
       );
     });
   }
+
+  testWidgets('the footer bar follows the custom seek bar colour', (
+    tester,
+  ) async {
+    final host = await _openScreen(
+      tester,
+      lyrics: LyricsShown(syncedLyrics(40)),
+    );
+    const paint = SeekPaint(
+      mode: SeekPaintMode.gradient,
+      a: SeekBoxCustom(0xFFE53935),
+      b: SeekBoxCustom(0xFF3949AB),
+    );
+    await host.container.read(seekPaintProvider.notifier).set(paint);
+    await _pumpFor(tester);
+    final bar = tester.widget<KWaveformSeekBar>(
+      find.descendant(
+        of: find.byType(LyricsScreen),
+        matching: find.byType(KWaveformSeekBar),
+      ),
+    );
+    final scheme = Theme.of(tester.element(find.byType(LyricsScreen)))
+        .colorScheme;
+    expect(bar.look.colors, seekColoursOf(paint, scheme));
+  });
 
   testWidgets('the footer keeps its 72 band and its place between songs', (
     tester,

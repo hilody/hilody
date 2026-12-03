@@ -55,28 +55,21 @@ void main() {
     ('desktop', const Size(1400, 900)),
   ]) {
     group(name, () {
-      testWidgets('the wave group shows its four rows and writes at once', (
+      testWidgets('the wave group shows its three rows and writes at once', (
         tester,
       ) async {
         final h = await _open(tester, 'Mirror', size: size);
         expect(find.text('Customise · Mirror'), findsOneWidget);
-        for (final row in [
-          'Density',
-          'Played colour',
-          'Unplayed part',
-          'Seek feedback',
-        ]) {
+        for (final row in ['Density', 'Unplayed part', 'Seek feedback']) {
           expect(find.text(row), findsOneWidget);
         }
         await _pick(tester, 'Dense');
-        await _pick(tester, 'By height');
         await _pick(tester, 'Outline');
         await _pick(tester, 'Jelly');
         expect(
           h.container.read(waveSeekOptionsProvider),
           const WaveSeekOptions(
             density: WaveDensity.dense,
-            played: WavePlayed.height,
             rest: WaveRest.outline,
             feedback: WaveFeedback.jelly,
           ),
@@ -114,24 +107,17 @@ void main() {
         tester,
       ) async {
         final h = await _open(tester, 'Flat bar', size: size);
-        for (final row in [
-          'Thickness',
-          'Thumb',
-          'Played colour',
-          'Effect while playing',
-        ]) {
+        for (final row in ['Thickness', 'Thumb', 'Effect while playing']) {
           expect(find.text(row), findsOneWidget);
         }
         await _pick(tester, 'Thin');
         await _pick(tester, 'None');
-        await _pick(tester, 'Gradient');
         await _pick(tester, 'Comet');
         expect(
           h.container.read(flatSeekOptionsProvider),
           const FlatSeekOptions(
             thickness: FlatThickness.thin,
             thumb: SeekThumb.none,
-            played: FlatPlayed.gradient,
             effect: FlatEffect.comet,
           ),
         );

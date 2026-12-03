@@ -9,14 +9,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/playback_views.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/domain/seek_paint.dart';
 import 'package:kanaru/src/playback/domain/waveform.dart';
 import 'package:kanaru/src/playback/state/playback_position_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/playback_scrub_provider.dart';
 import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
 import 'package:kanaru/src/playback/state/waveform_providers.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/playback/ui/playback_time_label.dart';
 import 'package:kanaru/src/playback/ui/playback_waveform_seek_bar.dart';
+import 'package:kanaru/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -178,6 +181,16 @@ String? _spoken(WidgetTester tester) =>
 double _xAt(Rect box, double seconds) =>
     box.left + 6 + (box.width - 12) * seconds / 240;
 
+/// A paint notifier that starts at [initial] instead of the stored value.
+class _PaintStarts extends SettingNotifier<SeekPaint> {
+  _PaintStarts(this.initial) : super(seekPaintSetting);
+
+  final SeekPaint initial;
+
+  @override
+  SeekPaint build() => initial;
+}
+
 void main() {
   // 390 is the phone page, 560 the desktop track column.
   for (final width in [390.0, 560.0]) {
@@ -192,6 +205,31 @@ void main() {
         expect(nowPlayingSeekSlotHeight, 72);
         expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
         expect(tester.getSize(find.byKey(waveformBandKey)).height, 72);
+      });
+
+      testWidgets('a custom seek bar colour reaches the bar in the slot', (
+        tester,
+      ) async {
+        const paint = SeekPaint(
+          mode: SeekPaintMode.gradient,
+          a: SeekBoxCustom(0xFFE53935),
+          b: SeekBoxCustom(0xFF3949AB),
+        );
+        final host = await pumpWithPlayer(
+          tester,
+          const Align(child: NowPlayingSeekSlot()),
+          size: Size(width, 800),
+          overrides: [
+            _fourMinutes,
+            _playing,
+            seekPaintProvider.overrideWith(() => _PaintStarts(paint)),
+          ],
+        );
+        await host.letStreamsArrive(tester);
+        final scheme = Theme.of(tester.element(find.byType(NowPlayingSeekSlot)))
+            .colorScheme;
+        expect(_bar(tester).look.colors, seekColoursOf(paint, scheme));
+        expect(_bar(tester).look.played, KWavePlayed.gradient);
       });
 
       for (final style in SeekBarStyle.values) {

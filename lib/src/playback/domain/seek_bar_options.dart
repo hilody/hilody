@@ -2,8 +2,6 @@ import '../../platform/domain/setting.dart';
 
 enum WaveDensity { loose, mid, dense }
 
-enum WavePlayed { single, gradient, height }
-
 enum WaveRest { dim, outline, hidden }
 
 enum WaveFeedback { jelly, lens, off }
@@ -18,14 +16,12 @@ enum SeekThumb { bar, dot, none }
 
 enum FlatThickness { thin, mid, thick }
 
-enum FlatPlayed { single, gradient }
-
 enum FlatEffect { off, shine, comet, sparks }
 
 /// One field of an options map: the value of [map] under [key] when it names
 /// a member of [values], else [fallback]. A bad field never affects the
 /// others.
-T _field<T extends Enum>(
+T enumFieldOr<T extends Enum>(
   List<T> values,
   Map<String, Object?> map,
   String key,
@@ -49,7 +45,6 @@ Map<String, Object?> _asMap(Object? json) {
 class WaveSeekOptions {
   const WaveSeekOptions({
     this.density = WaveDensity.mid,
-    this.played = WavePlayed.single,
     this.rest = WaveRest.dim,
     this.feedback = WaveFeedback.off,
   });
@@ -57,7 +52,6 @@ class WaveSeekOptions {
   static const defaults = WaveSeekOptions();
 
   final WaveDensity density;
-  final WavePlayed played;
   final WaveRest rest;
   final WaveFeedback feedback;
 
@@ -65,12 +59,10 @@ class WaveSeekOptions {
 
   WaveSeekOptions copyWith({
     WaveDensity? density,
-    WavePlayed? played,
     WaveRest? rest,
     WaveFeedback? feedback,
   }) => WaveSeekOptions(
     density: density ?? this.density,
-    played: played ?? this.played,
     rest: rest ?? this.rest,
     feedback: feedback ?? this.feedback,
   );
@@ -78,16 +70,19 @@ class WaveSeekOptions {
   factory WaveSeekOptions.fromJson(Object? json) {
     final m = _asMap(json);
     return WaveSeekOptions(
-      density: _field(WaveDensity.values, m, 'density', defaults.density),
-      played: _field(WavePlayed.values, m, 'played', defaults.played),
-      rest: _field(WaveRest.values, m, 'rest', defaults.rest),
-      feedback: _field(WaveFeedback.values, m, 'feedback', defaults.feedback),
+      density: enumFieldOr(WaveDensity.values, m, 'density', defaults.density),
+      rest: enumFieldOr(WaveRest.values, m, 'rest', defaults.rest),
+      feedback: enumFieldOr(
+        WaveFeedback.values,
+        m,
+        'feedback',
+        defaults.feedback,
+      ),
     );
   }
 
   Map<String, Object?> toJson() => {
     'density': density.name,
-    'played': played.name,
     'rest': rest.name,
     'feedback': feedback.name,
   };
@@ -96,12 +91,11 @@ class WaveSeekOptions {
   bool operator ==(Object other) =>
       other is WaveSeekOptions &&
       other.density == density &&
-      other.played == played &&
       other.rest == rest &&
       other.feedback == feedback;
 
   @override
-  int get hashCode => Object.hash(density, played, rest, feedback);
+  int get hashCode => Object.hash(density, rest, feedback);
 }
 
 /// Options of the squiggle kind.
@@ -137,20 +131,20 @@ class SquiggleSeekOptions {
   factory SquiggleSeekOptions.fromJson(Object? json) {
     final m = _asMap(json);
     return SquiggleSeekOptions(
-      amplitude: _field(
+      amplitude: enumFieldOr(
         SquiggleAmplitude.values,
         m,
         'amplitude',
         defaults.amplitude,
       ),
-      wavelength: _field(
+      wavelength: enumFieldOr(
         SquiggleWavelength.values,
         m,
         'wavelength',
         defaults.wavelength,
       ),
-      motion: _field(SquiggleMotion.values, m, 'motion', defaults.motion),
-      thumb: _field(SeekThumb.values, m, 'thumb', defaults.thumb),
+      motion: enumFieldOr(SquiggleMotion.values, m, 'motion', defaults.motion),
+      thumb: enumFieldOr(SeekThumb.values, m, 'thumb', defaults.thumb),
     );
   }
 
@@ -178,7 +172,6 @@ class FlatSeekOptions {
   const FlatSeekOptions({
     this.thickness = FlatThickness.mid,
     this.thumb = SeekThumb.bar,
-    this.played = FlatPlayed.single,
     this.effect = FlatEffect.off,
   });
 
@@ -186,7 +179,6 @@ class FlatSeekOptions {
 
   final FlatThickness thickness;
   final SeekThumb thumb;
-  final FlatPlayed played;
   final FlatEffect effect;
 
   bool get isDefault => this == defaults;
@@ -194,34 +186,30 @@ class FlatSeekOptions {
   FlatSeekOptions copyWith({
     FlatThickness? thickness,
     SeekThumb? thumb,
-    FlatPlayed? played,
     FlatEffect? effect,
   }) => FlatSeekOptions(
     thickness: thickness ?? this.thickness,
     thumb: thumb ?? this.thumb,
-    played: played ?? this.played,
     effect: effect ?? this.effect,
   );
 
   factory FlatSeekOptions.fromJson(Object? json) {
     final m = _asMap(json);
     return FlatSeekOptions(
-      thickness: _field(
+      thickness: enumFieldOr(
         FlatThickness.values,
         m,
         'thickness',
         defaults.thickness,
       ),
-      thumb: _field(SeekThumb.values, m, 'thumb', defaults.thumb),
-      played: _field(FlatPlayed.values, m, 'played', defaults.played),
-      effect: _field(FlatEffect.values, m, 'effect', defaults.effect),
+      thumb: enumFieldOr(SeekThumb.values, m, 'thumb', defaults.thumb),
+      effect: enumFieldOr(FlatEffect.values, m, 'effect', defaults.effect),
     );
   }
 
   Map<String, Object?> toJson() => {
     'thickness': thickness.name,
     'thumb': thumb.name,
-    'played': played.name,
     'effect': effect.name,
   };
 
@@ -230,11 +218,10 @@ class FlatSeekOptions {
       other is FlatSeekOptions &&
       other.thickness == thickness &&
       other.thumb == thumb &&
-      other.played == played &&
       other.effect == effect;
 
   @override
-  int get hashCode => Object.hash(thickness, thumb, played, effect);
+  int get hashCode => Object.hash(thickness, thumb, effect);
 }
 
 /// Settings key `playback.seek_bar_wave`.

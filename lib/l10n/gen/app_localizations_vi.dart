@@ -2849,13 +2849,117 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSeekBarReset => 'Đặt lại mặc định';
 
   @override
+  String get settingsSeekBarColourTitle => 'Màu';
+
+  @override
+  String get settingsSeekBarColourHint =>
+      'Dùng chung cho mọi kiểu, trừ kiểu plugin đang giữ màu riêng.';
+
+  @override
+  String get settingsSeekBarColourReset => 'Đặt lại màu: Màu app · Một màu';
+
+  @override
+  String get settingsSeekBarColourResetDone => 'Đã đặt lại màu.';
+
+  @override
+  String get settingsSeekBarColourUndo => 'Hoàn tác';
+
+  @override
+  String get settingsSeekBarFillTitle => 'Kiểu tô';
+
+  @override
+  String get settingsSeekBarFillSolid => 'Một màu';
+
+  @override
+  String get settingsSeekBarFillGradient => 'Chuyển màu';
+
+  @override
+  String get settingsSeekBarFillHeight => 'Theo độ cao';
+
+  @override
+  String get settingsSeekBarFillHeightDesc =>
+      'Vạch thấp mang màu thấp, vạch cao mang màu cao.';
+
+  @override
+  String settingsSeekBarFillHeightFlat(String style) {
+    return '$style không có độ cao nên đang tô như Chuyển màu.';
+  }
+
+  @override
+  String get settingsSeekBarBoxColour => 'Màu';
+
+  @override
+  String get settingsSeekBarBoxStart => 'Đầu';
+
+  @override
+  String get settingsSeekBarBoxEnd => 'Cuối';
+
+  @override
+  String get settingsSeekBarBoxLow => 'Thấp';
+
+  @override
+  String get settingsSeekBarBoxHigh => 'Cao';
+
+  @override
+  String get settingsSeekBarDialogColour => 'Màu';
+
+  @override
+  String get settingsSeekBarDialogStart => 'Màu đầu';
+
+  @override
+  String get settingsSeekBarDialogEnd => 'Màu cuối';
+
+  @override
+  String get settingsSeekBarDialogLow => 'Màu thấp';
+
+  @override
+  String get settingsSeekBarDialogHigh => 'Màu cao';
+
+  @override
+  String get settingsSeekBarColourFromApp => 'Màu app · Theo ảnh bìa';
+
+  @override
+  String get settingsSeekBarColourNoteLighter =>
+      'Màu tự chọn được chỉnh sáng hơn để đọc rõ trên nền tối.';
+
+  @override
+  String get settingsSeekBarColourNoteDarker =>
+      'Màu tự chọn được chỉnh tối hơn để đọc rõ trên nền sáng.';
+
+  @override
+  String get settingsSeekBarColourNoteTheme =>
+      'Màu tự chọn được chỉnh đậm hay nhạt theo theme để luôn dễ đọc.';
+
+  @override
+  String get settingsColourPickerSuggestions => 'Gợi ý';
+
+  @override
+  String get settingsColourPickerApp => 'Màu app';
+
+  @override
+  String get settingsColourPickerCover => 'Bìa';
+
+  @override
+  String get settingsColourPickerWheel => 'Vòng sắc độ và độ đậm nhạt';
+
+  @override
+  String get settingsColourPickerCode => 'Mã màu';
+
+  @override
+  String get settingsColourPickerCodeIncomplete =>
+      'Mã chưa đủ 6 ký tự: màu chưa đổi.';
+
+  @override
+  String get settingsColourPickerCancel => 'Huỷ';
+
+  @override
+  String get settingsColourPickerChoose => 'Chọn';
+
+  @override
   String get settingsSeekBarDriftNote => 'Bài chưa có dạng sóng thì trôi đều.';
 
   @override
   String get settingsSeekBarRowDensity => 'Mật độ';
-
-  @override
-  String get settingsSeekBarRowPlayed => 'Màu phần đã phát';
 
   @override
   String get settingsSeekBarRowRest => 'Phần chưa phát';
@@ -2907,15 +3011,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarOptThin => 'Mảnh';
-
-  @override
-  String get settingsSeekBarOptSingle => 'Một màu';
-
-  @override
-  String get settingsSeekBarOptGradient => 'Chuyển màu';
-
-  @override
-  String get settingsSeekBarOptByHeight => 'Theo độ cao';
 
   @override
   String get settingsSeekBarOptDim => 'Mờ';
