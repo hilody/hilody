@@ -52,9 +52,9 @@ Map<String, String>? seekOriginOf(String id) {
 /// borrows another's values. Immutable; every write normalises the whole entry
 /// of its style against the origin it is given.
 class SeekStyleTuning {
-  const SeekStyleTuning._(this._styles);
+  SeekStyleTuning._(this._styles);
 
-  static const empty = SeekStyleTuning._({});
+  static final empty = SeekStyleTuning._({});
 
   /// Lenient: a non-map gives [empty]; an entry that is no map, an unknown
   /// style, an unknown key or a value that names no member is skipped, the
@@ -154,29 +154,36 @@ class SeekStyleTuning {
     return kept.isEmpty ? null : kept;
   }
 
-  Map<String, Object?> _overlay(String id, Map<String, Object?> origin) => {
-    ...origin,
-    ...?_styles[id],
-  };
+  /// [origin] with the stored values of [id] over it, only when [id] belongs
+  /// to the group [keys] the caller reads (squiggle and flat share `thumb`).
+  Map<String, Object?> _overlay(
+    String id,
+    Map<String, List<String>> keys,
+    Map<String, Object?> origin,
+  ) => identical(seekOptionKeysOf(id), keys)
+      ? {...origin, ...?_styles[id]}
+      : origin;
 
   /// The options of the wave style [id] over [origin] (default: app defaults).
   WaveSeekOptions waveOptions(
     String id, {
     WaveSeekOptions origin = WaveSeekOptions.defaults,
-  }) => WaveSeekOptions.fromJson(_overlay(id, origin.toJson()));
+  }) => WaveSeekOptions.fromJson(_overlay(id, _waveKeys, origin.toJson()));
 
   SquiggleSeekOptions squiggleOptions(
     String id, {
     SquiggleSeekOptions origin = SquiggleSeekOptions.defaults,
-  }) => SquiggleSeekOptions.fromJson(_overlay(id, origin.toJson()));
+  }) => SquiggleSeekOptions.fromJson(
+    _overlay(id, _squiggleKeys, origin.toJson()),
+  );
 
   FlatSeekOptions flatOptions(
     String id, {
     FlatSeekOptions origin = FlatSeekOptions.defaults,
-  }) => FlatSeekOptions.fromJson(_overlay(id, origin.toJson()));
+  }) => FlatSeekOptions.fromJson(_overlay(id, _flatKeys, origin.toJson()));
 
   /// Canonical form: sorted ids, sorted keys.
-  String get _canonical => [
+  late final String _canonical = [
     for (final id in _sortedIds)
       '$id:${(_styles[id]!.entries.map((e) => '${e.key}=${e.value}').toList()..sort()).join(',')}',
   ].join(';');

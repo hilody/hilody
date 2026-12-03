@@ -8,7 +8,7 @@ import 'package:kanaru/src/platform/state/settings_providers.dart';
 
 import '../../support/memory_settings_store.dart';
 
-const _empty = SeekStyleTuning.empty;
+final _empty = SeekStyleTuning.empty;
 
 void main() {
   group('sparse writes', () {
@@ -53,6 +53,17 @@ void main() {
       expect(_empty.withValue('bars', 'amplitude', 'low'), _empty);
       expect(_empty.withValue('bars', 'density', 'huge'), _empty);
       expect(_empty.withValue('bars', 'stroke', 'dots'), _empty);
+    });
+
+    test('a reader overlays only its own group: no thumb leak', () {
+      final t = _empty
+          .withValue('flat', 'thumb', 'none')
+          .withValue('squiggle', 'thumb', 'dot');
+      expect(t.squiggleOptions('flat'), SquiggleSeekOptions.defaults);
+      expect(t.flatOptions('squiggle'), FlatSeekOptions.defaults);
+      expect(t.flatOptions('flat').thumb, SeekThumb.none);
+      expect(t.squiggleOptions('squiggle').thumb, SeekThumb.dot);
+      expect(t.waveOptions('flat'), WaveSeekOptions.defaults);
     });
 
     test('the flat group has stroke, the wave group does not', () {

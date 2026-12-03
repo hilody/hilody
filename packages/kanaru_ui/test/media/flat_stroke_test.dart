@@ -94,6 +94,7 @@ void main() {
       double progress = 0.5,
       double energy = 0,
       double time = 0,
+      double thickness = 4,
     }) async {
       final clock = SeekClock(tester)
         ..configure(target: energy, usesTime: false, instant: true)
@@ -103,7 +104,7 @@ void main() {
         tester,
         FlatSeekPainter(
           progress: progress,
-          thickness: 4,
+          thickness: thickness,
           look: look,
           primary: red,
           tertiary: blue,
@@ -204,6 +205,31 @@ void main() {
           expect(p.alpha(gapX, 12), 0);
         });
       });
+    }
+
+    for (final stroke in [KFlatStroke.dots, KFlatStroke.dashes]) {
+      testWidgets(
+        '${stroke.name} on the thin track keep played elements whole',
+        (tester) async {
+          // Thickness 2: dots are still 3 dp circles, taller than the track.
+          final thin = _layout(stroke, thickness: 2);
+          final el = thin.elements[3];
+          final p = await draw(
+            tester,
+            look: KFlatLook(stroke: stroke, thumb: KSeekThumb.none),
+            thickness: 2,
+            progress: 0.5,
+          );
+          final x = el.center.dx.floor();
+          expect(p.alpha(x, 12), 255);
+          if (stroke == KFlatStroke.dots) {
+            // The 3 dp circle spans y 10.5..13.5: rows 10 and 13 are half
+            // covered, outside the 2 dp track (y 11..13) a clip would cut.
+            expect(p.alpha(x, 10), greaterThan(60));
+            expect(p.alpha(x, 13), greaterThan(60));
+          }
+        },
+      );
     }
 
     testWidgets('solid keeps the single rounded bar', (tester) async {

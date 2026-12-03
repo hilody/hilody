@@ -13,7 +13,8 @@ import 'seek_thumb_painter.dart';
 ///
 /// Reuses its paints, shaders and particle pool: a frame allocates no list,
 /// path or shader (a comet's fade shader changes only while the energy
-/// does). Repaints on the [clock] without a widget rebuild.
+/// does), except while the track grows or the width changes: the dot / dash
+/// pattern is then laid out again. Repaints on the [clock] without a widget rebuild.
 class FlatSeekPainter extends CustomPainter {
   FlatSeekPainter({
     required this.progress,
@@ -84,8 +85,14 @@ class FlatSeekPainter extends CustomPainter {
 
     if (geo.played.width > 0) {
       final played = RRect.fromRectAndRadius(geo.played, r);
+      // A pattern is limited by its own shapes: its played part is clipped at
+      // the position over the whole box height, so a dot taller than the track
+      // (thin track, 3 dp dots) stays whole.
+      final box = pattern == null
+          ? geo.played
+          : Rect.fromLTRB(0, 0, geo.played.right, size.height);
       if (look.effect == KFlatEffect.comet && energy > 0) {
-        _paintComet(canvas, played, geo.played, energy, pattern);
+        _paintComet(canvas, played, box, energy, pattern);
       } else {
         _c.paint
           ..shader = look.played == KFlatPlayed.gradient
@@ -97,7 +104,7 @@ class FlatSeekPainter extends CustomPainter {
         } else {
           canvas
             ..save()
-            ..clipRect(geo.played)
+            ..clipRect(box)
             ..drawPath(pattern, _c.paint)
             ..restore();
         }
@@ -106,7 +113,7 @@ class FlatSeekPainter extends CustomPainter {
       if (look.effect == KFlatEffect.shine &&
           energy > 0 &&
           geo.played.width > 4) {
-        _paintShine(canvas, played, geo, energy, pattern);
+        _paintShine(canvas, played, geo, box, energy, pattern);
       }
     }
     if (look.effect == KFlatEffect.comet && energy > 0) {
@@ -186,6 +193,7 @@ class FlatSeekPainter extends CustomPainter {
     Canvas canvas,
     RRect played,
     FlatGeometry geo,
+    Rect box,
     double energy,
     Path? pattern,
   ) {
@@ -199,13 +207,13 @@ class FlatSeekPainter extends CustomPainter {
       const [0, 0.5, 1],
     );
     canvas.save();
-    _clipPlayed(canvas, played, geo.played, pattern);
+    _clipPlayed(canvas, played, box, pattern);
     canvas.translate(x, 0);
     _c.paint
       ..shader = _c.shine
       ..color = Color.fromRGBO(255, 255, 255, energy);
     canvas.drawRect(
-      Rect.fromLTRB(-_shineHalf, geo.played.top, _shineHalf, geo.played.bottom),
+      Rect.fromLTRB(-_shineHalf, box.top, _shineHalf, box.bottom),
       _c.paint,
     );
     _c.paint.shader = null;
