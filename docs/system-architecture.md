@@ -130,5 +130,8 @@ from `packages/kanaru_ui`. Pages are shell-agnostic and use `KPage` /
 
 ## Toolchain and CI
 
-`flake.nix` pins the toolchain. `.github/workflows/ci.yml` runs the Dart gate
-(`tool/check`) and the Rust checks on every push and pull request.
+`flake.nix` pins the toolchain. `.github/workflows/ci.yml` runs, on every push and
+pull request, parallel jobs: `Static checks` (`tool/check static`), six `App tests`
+shards (`tool/check app-tests I/6`, files split round-robin), `kanaru_ui tests`
+(`tool/check ui-tests`) and `Rust`, plus a `Gate` job that is green only when all of
+them succeeded. `tool/check` with no argument runs the Dart parts in one command.

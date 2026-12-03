@@ -1,20 +1,141 @@
 #!/usr/bin/env bash
-# Full local gate. Run from anywhere inside the nix shell:
-#   tool/check            Dart checks
-#   tool/check --rust     plus tool/check_rust (fmt, unsafe grep, audit, test, clippy)
+# Gate. Run from anywhere inside the nix shell:
+#   tool/check                  static + app tests + kanaru_ui tests (the full local gate)
+#   tool/check --rust           the above, then tool/check_rust (fmt, unsafe grep, audit, test, clippy)
+# Parts, one per CI job:
+#   tool/check static           merge_arb --check, check_reuse, gen-l10n, flutter analyze, dart analyze,
+#                               check_architecture, the architecture_lint package tests
+#   tool/check app-tests [I/N] [-- <flutter test args>]
+#                               gen-l10n, then the app tests (test/**/*_test.dart); with I/N only shard I of N
+#   tool/check ui-tests         packages/kanaru_ui tests
+#
+# Shard contract (owner: plans/261203-2200-ci-test-sharding; CI relies on it):
+#   1. CI selects app tests only through `tool/check app-tests I/N`. I is 1-based (1..N).
+#   2. This script decides which files each shard runs. The list is
+#      `find test -name '*_test.dart' -xtype f | LC_ALL=C sort`; line k (0-based) goes to shard k % N + 1.
+#      For one commit every file lands in exactly one shard, with no clock or randomness.
+#   3. First output line: `shard I/N: k of M files`. Fail closed: M = 0 -> exit 1; k = 0 while M >= N -> exit 1;
+#      an empty shard exits 0 only when M < N. A failing `find` fails the script. Bad arguments -> exit 2.
+#   4. Arguments after `--` go to `flutter test` before the file list (e.g. --experimental-faster-testing, -j 3).
+#      --total-shards / --shard-index are refused (exit 2): they slice test cases inside every suite,
+#      so each shard would still compile all files.
+#   5. A later change may only replace HOW a given file list runs, not which files a shard gets.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-dart run tool/merge_arb.dart --check
-tool/check_reuse
-flutter gen-l10n
-flutter analyze
-dart analyze
-dart run tool/check_architecture.dart
-flutter test
-(cd packages/kanaru_ui && flutter test)
-(cd tool/architecture_lint && dart test)
+usage() {
+  echo "usage: tool/check [--rust | static | app-tests [I/N] [-- <flutter test args>] | ui-tests]" >&2
+  exit 2
+}
 
-if [[ "${1:-}" == "--rust" ]]; then
-  tool/check_rust
-fi
+static_checks() {
+  dart run tool/merge_arb.dart --check
+  tool/check_reuse
+  flutter gen-l10n
+  flutter analyze
+  dart analyze
+  dart run tool/check_architecture.dart
+  (cd tool/architecture_lint && dart test)
+}
+
+# $1 = "" or "I/N", the rest flutter test args. Exits 2 on bad input; the caller runs it before gen-l10n.
+validate_app_args() {
+  local spec=$1
+  shift
+  local a
+  for a in "$@"; do
+    if [[ $a == --total-shards* || $a == --shard-index* ]]; then
+      echo "tool/check: $a is not supported; use I/N" >&2
+      exit 2
+    fi
+  done
+  [[ -z $spec ]] && return 0
+  if ! [[ $spec =~ ^([0-9]+)/([0-9]+)$ ]]; then
+    echo "tool/check: shard must be I/N, got '$spec'" >&2
+    exit 2
+  fi
+  local i=$((10#${BASH_REMATCH[1]})) n=$((10#${BASH_REMATCH[2]}))
+  if ! ((n >= 1 && i >= 1 && i <= n)); then
+    echo "tool/check: shard $i/$n out of range (1 <= I <= N)" >&2
+    exit 2
+  fi
+}
+
+# $1 = "" (all files) or a validated "I/N"; the rest are flutter test args. gen-l10n is done by the caller.
+run_app_tests() {
+  local spec=$1
+  shift
+  if [[ -z $spec ]]; then
+    flutter test "$@"
+    return
+  fi
+  [[ $spec =~ ^([0-9]+)/([0-9]+)$ ]] # validated by validate_app_args
+  local i=$((10#${BASH_REMATCH[1]})) n=$((10#${BASH_REMATCH[2]}))
+  # Separate `local`: keeps the status of find/sort (pipefail) so a failure stops the script.
+  local list
+  list=$(find test -name '*_test.dart' -xtype f | LC_ALL=C sort)
+  local all=()
+  if [[ -n $list ]]; then
+    mapfile -t all <<<"$list"
+  fi
+  if ((${#all[@]} == 0)); then
+    echo "no app test files found" >&2
+    exit 1
+  fi
+  local files=() k
+  for k in "${!all[@]}"; do
+    if ((k % n == i - 1)); then
+      files+=("${all[$k]}")
+    fi
+  done
+  echo "shard $i/$n: ${#files[@]} of ${#all[@]} files"
+  if ((${#files[@]} == 0)); then
+    if ((${#all[@]} >= n)); then
+      echo "empty shard with ${#all[@]} >= $n files" >&2
+      exit 1
+    fi
+    echo "nothing to run"
+    return 0
+  fi
+  flutter test "$@" "${files[@]}"
+}
+
+ui_tests() {
+  (cd packages/kanaru_ui && flutter test)
+}
+
+case "${1:-}" in
+  "" | --rust)
+    (($# <= 1)) || usage
+    static_checks
+    run_app_tests ""
+    ui_tests
+    if [[ "${1:-}" == --rust ]]; then
+      tool/check_rust
+    fi
+    ;;
+  static)
+    (($# == 1)) || usage
+    static_checks
+    ;;
+  app-tests)
+    shift
+    spec=""
+    if (($# > 0)) && [[ $1 != -- ]]; then
+      spec=$1
+      shift
+    fi
+    if (($# > 0)); then
+      [[ $1 == -- ]] || usage
+      shift
+    fi
+    validate_app_args "$spec" "$@"
+    flutter gen-l10n
+    run_app_tests "$spec" "$@"
+    ;;
+  ui-tests)
+    (($# == 1)) || usage
+    ui_tests
+    ;;
+  *) usage ;;
+esac

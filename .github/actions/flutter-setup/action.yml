@@ -1,0 +1,63 @@
+name: Flutter setup
+description: Flutter SDK, workspace pub get and the sqlite3 hook download restore, shared by every Flutter job.
+
+inputs:
+  sqlite3-cache:
+    description: Restore the sqlite3 hook download ('true' or 'false').
+    default: 'true'
+
+outputs:
+  sqlite3-key:
+    description: Exact cache key of the sqlite3 hook download (use it to save).
+    value: ${{ steps.sqlite3-key.outputs.key }}
+  sqlite3-hit:
+    description: "'true' when the exact key was restored; empty when restore is off."
+    value: ${{ steps.sqlite3-cache.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      with:
+        flutter-version: 3.47.4
+        channel: stable
+        cache: true
+        pub-cache-key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+
+    - name: Resolve workspace
+      shell: bash
+      run: flutter pub get
+
+    # The sqlite3 hook downloads libsqlite3 on the first test compile.
+    # Cache only its shared download dir (the hook re-hashes the file on reuse);
+    # never the per-package hook outputs or the whole .dart_tool.
+    - name: Read sqlite3 release tag
+      id: sqlite3-tag
+      shell: bash
+      run: |
+        version=$(awk '/^  sqlite3:$/{f=1} f&&/^    version:/{gsub(/"/,"",$2); print $2; exit}' pubspec.lock)
+        file="${PUB_CACHE:-$HOME/.pub-cache}/hosted/pub.dev/sqlite3-${version}/lib/src/hook/asset_hashes.dart"
+        tag=$(grep -oP "releaseTag = '\K[^']+" "$file" 2>/dev/null || true)
+        if [ -z "$tag" ]; then
+          echo "::warning::sqlite3 release tag not found in $file"
+          tag=unknown
+        fi
+        echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+    - name: sqlite3 cache key
+      id: sqlite3-key
+      shell: bash
+      run: |
+        {
+          echo "key=sqlite3-hook-${{ runner.os }}-${{ steps.sqlite3-tag.outputs.tag }}-${{ hashFiles('pubspec.lock') }}"
+          echo "prefix=sqlite3-hook-${{ runner.os }}-${{ steps.sqlite3-tag.outputs.tag }}-"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Restore sqlite3 hook download
+      id: sqlite3-cache
+      if: inputs.sqlite3-cache == 'true'
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .dart_tool/hooks_runner/shared/sqlite3
+        key: ${{ steps.sqlite3-key.outputs.key }}
+        restore-keys: ${{ steps.sqlite3-key.outputs.prefix }}

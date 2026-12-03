@@ -62,9 +62,13 @@ tool/check          # Dart checks
 tool/check --rust   # plus cargo fmt --check, the `unsafe` grep, cargo test and clippy
 ```
 
-It runs `dart run tool/merge_arb.dart --check`, `flutter gen-l10n`, `flutter analyze`, `dart analyze`, `dart run tool/check_architecture.dart`,
+CI runs the same script one part per job: `tool/check static`, `tool/check app-tests I/N`
+(shard I of N, 1-based; the app tests are split by file), `tool/check ui-tests`.
+`tool/check app-tests 2/6 -- -j 1` passes the args after `--` to `flutter test`.
+
+It runs `dart run tool/merge_arb.dart --check`, `tool/check_reuse`, `flutter gen-l10n`, `flutter analyze`, `dart analyze`, `dart run tool/check_architecture.dart`,
 `flutter test` in the app, in `packages/kanaru_ui` and the gate's own tests in
-`tool/architecture_lint`. Run it before opening a PR; CI runs the same checks.
+`tool/architecture_lint`. Run it before opening a PR; CI runs the same checks, split into parallel jobs.
 
 Why `dart analyze` and not only `flutter analyze`: the architecture rules
 (module DAG, layer rules, layout API rules) are an analyzer plugin configured

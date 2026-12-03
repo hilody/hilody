@@ -13,19 +13,19 @@ permissions:
   contents: read
 
 jobs:
-  dart:
-    name: Dart gate
+  # Each job runs one part of tool/check (the same script as the local gate).
+  static:
+    name: Static checks
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      # Analyze does not compile tests, so the sqlite3 hook download is not needed here.
+      - id: setup
+        uses: ./.github/actions/flutter-setup
         with:
-          flutter-version: 3.47.4
-          channel: stable
-          cache: true
-          pub-cache-key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          sqlite3-cache: 'false'
 
       # The analyzer plugin snapshot lives here; cache it between runs.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -33,49 +33,55 @@ jobs:
           path: ~/.dartServer
           key: dartserver-${{ runner.os }}-${{ hashFiles('pubspec.lock', 'tool/architecture_lint/pubspec.lock') }}
 
-      - name: Resolve workspace
-        run: flutter pub get
-
-      # The sqlite3 build hook downloads libsqlite3 on the first test compile.
-      # Cache only its shared download dir (the hook re-hashes the file on reuse);
-      # never the per-package hook outputs or the whole .dart_tool.
-      - name: Read sqlite3 release tag
-        id: sqlite3-tag
-        run: |
-          version=$(awk '/^  sqlite3:$/{f=1} f&&/^    version:/{gsub(/"/,"",$2); print $2; exit}' pubspec.lock)
-          file="${PUB_CACHE:-$HOME/.pub-cache}/hosted/pub.dev/sqlite3-${version}/lib/src/hook/asset_hashes.dart"
-          tag=$(grep -oP "releaseTag = '\K[^']+" "$file" 2>/dev/null || true)
-          if [ -z "$tag" ]; then
-            echo "::warning::sqlite3 release tag not found in $file"
-            tag=unknown
-          fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-      - name: Restore sqlite3 hook download
-        id: sqlite3-cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: .dart_tool/hooks_runner/shared/sqlite3
-          key: sqlite3-hook-${{ runner.os }}-${{ steps.sqlite3-tag.outputs.tag }}-${{ hashFiles('pubspec.lock') }}
-          restore-keys: sqlite3-hook-${{ runner.os }}-${{ steps.sqlite3-tag.outputs.tag }}-
-
       - name: Resolve architecture lint package
         working-directory: tool/architecture_lint
         run: dart pub get
 
-      # flutter analyze, dart analyze (loads the architecture plugin),
-      # tool/check_architecture.dart, flutter test (app and kanaru_ui) and the
-      # gate's own tests. Same script as the local gate.
-      - name: Gate
-        run: tool/check
+      # merge_arb, check_reuse, gen-l10n, flutter analyze, dart analyze (loads the
+      # architecture plugin), check_architecture.dart and the lint package's own tests.
+      - name: Static checks
+        run: tool/check static
 
-      # Saved even when the gate failed, so a rerun does not download again; only when the library is there.
+  app-tests:
+    name: App tests (${{ matrix.shard }}/${{ strategy.job-total }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      # The only place that sets the shard count: strategy.job-total derives N from this list.
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - id: setup
+        uses: ./.github/actions/flutter-setup
+
+      # tool/check picks this shard's test files (1-based I/N); see its header comment.
+      - name: App tests
+        run: tool/check app-tests ${{ matrix.shard }}/${{ strategy.job-total }}
+
+      # Saved by shard 1 only (no six-way race), even when the tests failed, so a rerun
+      # does not download again; only when the library is there.
       - name: Save sqlite3 hook download
-        if: always() && steps.sqlite3-cache.outputs.cache-hit != 'true' && hashFiles('.dart_tool/hooks_runner/shared/sqlite3/**/libsqlite3.so') != ''
+        if: always() && matrix.shard == 1 && steps.setup.outputs.sqlite3-hit != 'true' && hashFiles('.dart_tool/hooks_runner/shared/sqlite3/**/libsqlite3.so') != ''
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: .dart_tool/hooks_runner/shared/sqlite3
-          key: sqlite3-hook-${{ runner.os }}-${{ steps.sqlite3-tag.outputs.tag }}-${{ hashFiles('pubspec.lock') }}
+          key: ${{ steps.setup.outputs.sqlite3-key }}
+
+  ui-tests:
+    name: kanaru_ui tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - id: setup
+        uses: ./.github/actions/flutter-setup
+
+      - name: kanaru_ui tests
+        run: tool/check ui-tests
 
   rust:
     name: Rust
@@ -128,3 +134,28 @@ jobs:
       # plugin compat test skips itself).
       - name: Rust gate
         run: tool/check_rust
+
+  # The one check to make required. `if: always()` and not `!cancelled()` on purpose:
+  # a skipped or cancelled job counts as passing for a required status check, so with
+  # always() a cancelled or skipped upstream job turns Gate red instead of silently green.
+  # Side effect, accepted: a run superseded by a newer push (cancel-in-progress) or
+  # cancelled by hand leaves a red Gate on that commit; the newest commit carries the
+  # real result. Do not "fix" this with `!cancelled()`.
+  gate:
+    name: Gate
+    needs: [static, app-tests, ui-tests, rust]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job must have succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "needs results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != success ]; then
+              echo "::error::a required job did not succeed ($RESULTS)"
+              exit 1
+            fi
+          done
