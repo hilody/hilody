@@ -10,12 +10,20 @@ final _aliasPattern = RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$');
 /// (`dup_hidden = 1`, see `track_duplicates.dart`). Lifecycle helpers already set `hidden` for
 /// removed sources and disabled mounts, so no source join is needed.
 ///
+/// With [statusIndex] false the status test is written `+status`, so SQLite
+/// cannot pick the `tracks_status` index for it. Use it when another
+/// condition of the query is far more selective (an album key list): the app
+/// never runs `ANALYZE`, and without statistics SQLite scans every visible
+/// track by status instead of looking the albums up.
+///
 /// Throws [ArgumentError] when [alias] is not a plain SQL identifier.
-String visibleTrackWhere(String alias) {
+String visibleTrackWhere(String alias, {bool statusIndex = true}) {
   if (!_aliasPattern.hasMatch(alias)) {
     throw ArgumentError.value(alias, 'alias', 'must be a plain SQL identifier');
   }
-  return "$alias.status = '${TrackStatus.present}' AND $alias.dup_hidden = 0";
+  final plus = statusIndex ? '' : '+';
+  return "$plus$alias.status = '${TrackStatus.present}' "
+      'AND $alias.dup_hidden = 0';
 }
 
 /// SQL condition for songs that can be put in a play queue: not `missing`

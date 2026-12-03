@@ -209,6 +209,21 @@ void main() {
     },
   );
 
+  test('an album-artist tag that splits to nothing falls back to the first '
+      'track artist', () {
+    final b = _build(
+      _ok(
+        const TagFields(
+          title: 'T',
+          album: 'X',
+          artists: ['A feat. B'],
+          albumArtists: ['; ;'],
+        ),
+      ),
+    );
+    expect(b.ownerKeys, ['a']);
+  });
+
   test('a row without genre writes genre as explicit NULL', () {
     final b = _build(_ok(const TagFields(title: 'T')));
     expect(b.row.genre.present, isTrue);

@@ -105,8 +105,7 @@ Future<int> _directCount(AppDatabase db, int sourceId, String dir) async {
 /// The folders that hold the tracks of [scope], each with how many of them
 /// sit directly in it; most files first.
 Future<List<FolderRef>> foldersOf(AppDatabase db, SongScope scope) async {
-  final where = SqlWhere()..add(visibleTrackWhere('t'));
-  addScope(where, scope);
+  final where = scopedVisibleWhere(scope);
   final rows = await db
       .customSelect(
         'SELECT t.source_id, s.uid AS source_uid, s.name AS source_name, '

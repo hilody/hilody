@@ -22,8 +22,7 @@ Future<List<TrackId>> songIds(
   SortOrder sort,
   String filter,
 ) async {
-  final where = SqlWhere()..add(visibleTrackWhere('t'));
-  addScope(where, scope);
+  final where = scopedVisibleWhere(scope);
   _filter(where, filter);
   final joinPlays = sort.contains(SortCriterion.playCount);
   final rows = await db
@@ -44,8 +43,7 @@ Future<List<TrackId>> songIds(
 
 /// Number of visible tracks of [scope] (no filter).
 Future<int> songCount(AppDatabase db, SongScope scope) async {
-  final where = SqlWhere()..add(visibleTrackWhere('t'));
-  addScope(where, scope);
+  final where = scopedVisibleWhere(scope);
   final row = await db
       .customSelect(
         'SELECT COUNT(*) AS n FROM tracks t WHERE ${where.sql}',

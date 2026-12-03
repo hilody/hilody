@@ -81,6 +81,40 @@ void main() {
   );
 
   test(
+    'an owner row on a track without an album does not hide appears-on',
+    () async {
+      await add(
+        '1.flac',
+        artists: ['Mia', 'Zed'],
+        album: 'Duet',
+        albumArtist: 'Zed',
+      );
+      final loose = await add('2.flac', artists: ['Mia']);
+      await db.customStatement(
+        'INSERT INTO track_album_artists (track_id, artist_key, artist_name, '
+        "position) VALUES ($loose, 'mia', 'Mia', 0)",
+      );
+      final r = await artistAlbums(db, ArtistKey('mia'));
+      expect(r.appears.map((a) => a.title), ['Duet']);
+    },
+  );
+
+  test('the owner name ignores owner rows of hidden tracks', () async {
+    await add('1.flac', artists: ['X'], album: 'Duet', albumArtist: 'Ann; Bob');
+    final hidden = await add(
+      '2.flac',
+      artists: ['X'],
+      album: 'Duet',
+      albumArtist: 'Ann; BOB',
+    );
+    await db.customStatement(
+      "UPDATE tracks SET status = 'hidden' WHERE id = $hidden",
+    );
+    // "BOB" sorts before "Bob" in a plain MIN; only the visible spelling counts.
+    expect(await albumArtistName(db, ArtistKey('bob')), 'Bob');
+  });
+
+  test(
     'multi-owner album is in own of both owners, never appears-on',
     () async {
       await add(

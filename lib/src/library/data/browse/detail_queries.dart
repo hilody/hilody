@@ -43,15 +43,16 @@ Future<String?> albumOwnerKey(AppDatabase db, AlbumKey album) async {
   return row?.read<String>('artist_key');
 }
 
-/// Name an owner row spells for [artist] (stored spelling), or null when the
-/// key owns no album.
+/// Name an owner row of a visible track spells for [artist] (stored
+/// spelling), or null when the key owns no album.
 Future<String?> albumArtistName(AppDatabase db, ArtistKey artist) async {
   final row = await db
       .customSelect(
-        'SELECT MIN(artist_name) AS n FROM track_album_artists '
-        'WHERE artist_key = ?',
+        'SELECT MIN(aa.artist_name) AS n FROM track_album_artists aa '
+        'JOIN tracks t ON t.id = aa.track_id '
+        "WHERE aa.artist_key = ? AND ${visibleTrackWhere('t')}",
         variables: [Variable.withString(artist.key)],
-        readsFrom: {db.trackAlbumArtists},
+        readsFrom: {db.tracks, db.trackAlbumArtists},
       )
       .getSingle();
   return row.readNullable<String>('n');
@@ -70,8 +71,7 @@ Future<GroupShelves> groupShelves(AppDatabase db, SongScope scope) async {
 
 /// Track and duration totals of [scope].
 Future<GroupTotals> groupTotals(AppDatabase db, SongScope scope) async {
-  final where = SqlWhere()..add(visibleTrackWhere('t'));
-  addScope(where, scope);
+  final where = scopedVisibleWhere(scope);
   final row = await db
       .customSelect(
         'SELECT COUNT(*) AS tracks, '
