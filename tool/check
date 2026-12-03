@@ -38,8 +38,8 @@ static_checks() {
   (cd tool/architecture_lint && dart test)
 }
 
-# $1 = "" (all files) or "I/N"; the rest are flutter test args. gen-l10n is done by the caller.
-run_app_tests() {
+# $1 = "" or "I/N", the rest flutter test args. Exits 2 on bad input; the caller runs it before gen-l10n.
+validate_app_args() {
   local spec=$1
   shift
   local a
@@ -49,10 +49,7 @@ run_app_tests() {
       exit 2
     fi
   done
-  if [[ -z $spec ]]; then
-    flutter test "$@"
-    return
-  fi
+  [[ -z $spec ]] && return 0
   if ! [[ $spec =~ ^([0-9]+)/([0-9]+)$ ]]; then
     echo "tool/check: shard must be I/N, got '$spec'" >&2
     exit 2
@@ -62,6 +59,18 @@ run_app_tests() {
     echo "tool/check: shard $i/$n out of range (1 <= I <= N)" >&2
     exit 2
   fi
+}
+
+# $1 = "" (all files) or a validated "I/N"; the rest are flutter test args. gen-l10n is done by the caller.
+run_app_tests() {
+  local spec=$1
+  shift
+  if [[ -z $spec ]]; then
+    flutter test "$@"
+    return
+  fi
+  [[ $spec =~ ^([0-9]+)/([0-9]+)$ ]] # validated by validate_app_args
+  local i=$((10#${BASH_REMATCH[1]})) n=$((10#${BASH_REMATCH[2]}))
   # Separate `local`: keeps the status of find/sort (pipefail) so a failure stops the script.
   local list
   list=$(find test -name '*_test.dart' -xtype f | LC_ALL=C sort)
@@ -120,6 +129,7 @@ case "${1:-}" in
       [[ $1 == -- ]] || usage
       shift
     fi
+    validate_app_args "$spec" "$@"
     flutter gen-l10n
     run_app_tests "$spec" "$@"
     ;;
