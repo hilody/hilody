@@ -1,7 +1,10 @@
+import 'package:material_ui/material_ui.dart'
+    show Brightness, Color, ColorScheme;
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../domain/seek_bar_options.dart';
 import '../domain/seek_bar_style.dart';
+import '../domain/seek_paint.dart';
 
 /// The shape the waveform bar draws for [style]; null for the styles that
 /// have a bar of their own (squiggle, flat).
@@ -13,17 +16,56 @@ KSeekKind? seekKindOf(SeekBarStyle style) => switch (style) {
   SeekBarStyle.squiggle || SeekBarStyle.flat => null,
 };
 
-/// The look of the wave kinds from their stored options.
-KWaveLook waveLookOf(WaveSeekOptions options) => KWaveLook(
+/// The colours of the looks, or null when every box in use follows the app
+/// (painters then read the scheme themselves, so the default output is
+/// unchanged).
+///
+/// The app colour of a box depends on the mode: Màu and Đầu are `primary`,
+/// Cuối is `tertiary`; in height mode Thấp (box A) is `tertiary` and Cao
+/// (box B) is `primary`. A picked colour is toned for the scheme's
+/// brightness. The result is in painter slots: [KSeekColors.a] is the
+/// painters' `primary` slot, [KSeekColors.b] the `tertiary` slot, and the
+/// height painter blends `b` (low bars) to `a` (tall bars), so height swaps
+/// the boxes.
+KSeekColors? seekColoursOf(SeekPaint paint, ColorScheme scheme) {
+  final solid = paint.mode == SeekPaintMode.solid;
+  if (paint.a is SeekBoxApp && (solid || paint.b is SeekBoxApp)) return null;
+  final height = paint.mode == SeekPaintMode.height;
+  final boxA = _boxColour(
+    paint.a,
+    height ? scheme.tertiary : scheme.primary,
+    scheme.brightness,
+  );
+  if (solid) return KSeekColors(a: boxA, b: boxA);
+  final boxB = _boxColour(
+    paint.b,
+    height ? scheme.primary : scheme.tertiary,
+    scheme.brightness,
+  );
+  return height ? KSeekColors(a: boxB, b: boxA) : KSeekColors(a: boxA, b: boxB);
+}
+
+Color _boxColour(SeekBoxColour box, Color appRole, Brightness brightness) =>
+    switch (box) {
+      SeekBoxApp() => appRole,
+      SeekBoxCustom(:final argb) => seekToneOf(Color(argb), brightness),
+    };
+
+/// The look of the wave kinds from their stored options and colours.
+KWaveLook waveLookOf(
+  WaveSeekOptions options,
+  SeekPaint paint,
+  KSeekColors? colors,
+) => KWaveLook(
   density: switch (options.density) {
     WaveDensity.loose => KWaveDensity.loose,
     WaveDensity.mid => KWaveDensity.mid,
     WaveDensity.dense => KWaveDensity.dense,
   },
-  played: switch (options.played) {
-    WavePlayed.single => KWavePlayed.single,
-    WavePlayed.gradient => KWavePlayed.gradient,
-    WavePlayed.height => KWavePlayed.height,
+  played: switch (paint.mode) {
+    SeekPaintMode.solid => KWavePlayed.single,
+    SeekPaintMode.gradient => KWavePlayed.gradient,
+    SeekPaintMode.height => KWavePlayed.height,
   },
   rest: switch (options.rest) {
     WaveRest.dim => KWaveRest.dim,
@@ -35,12 +77,15 @@ KWaveLook waveLookOf(WaveSeekOptions options) => KWaveLook(
     WaveFeedback.lens => KSeekFeedback.lens,
     WaveFeedback.off => KSeekFeedback.off,
   },
+  colors: colors,
 );
 
 /// The look of the squiggle from its stored options. As the ★ fallback (no
 /// waveform to follow) `music` motion drifts: [asFallback].
 KSquiggleLook squiggleLookOf(
-  SquiggleSeekOptions options, {
+  SquiggleSeekOptions options,
+  SeekPaint paint,
+  KSeekColors? colors, {
   bool asFallback = false,
 }) => KSquiggleLook(
   amplitude: switch (options.amplitude) {
@@ -60,26 +105,34 @@ KSquiggleLook squiggleLookOf(
     SquiggleMotion.still => KSquiggleMotion.still,
   },
   thumb: _thumbOf(options.thumb),
+  colors: colors,
+  // The squiggle has no height to follow: height draws as a gradient.
+  gradient: paint.mode != SeekPaintMode.solid,
 );
 
-/// The look of the flat bar from its stored options.
-KFlatLook flatLookOf(FlatSeekOptions options) => KFlatLook(
+/// The look of the flat bar from its stored options and colours.
+KFlatLook flatLookOf(
+  FlatSeekOptions options,
+  SeekPaint paint,
+  KSeekColors? colors,
+) => KFlatLook(
   thickness: switch (options.thickness) {
     FlatThickness.thin => KFlatThickness.thin,
     FlatThickness.mid => KFlatThickness.mid,
     FlatThickness.thick => KFlatThickness.thick,
   },
   thumb: _thumbOf(options.thumb),
-  played: switch (options.played) {
-    FlatPlayed.single => KFlatPlayed.single,
-    FlatPlayed.gradient => KFlatPlayed.gradient,
-  },
+  // The flat bar has no height to follow either.
+  played: paint.mode == SeekPaintMode.solid
+      ? KFlatPlayed.single
+      : KFlatPlayed.gradient,
   effect: switch (options.effect) {
     FlatEffect.off => KFlatEffect.off,
     FlatEffect.shine => KFlatEffect.shine,
     FlatEffect.comet => KFlatEffect.comet,
     FlatEffect.sparks => KFlatEffect.sparks,
   },
+  colors: colors,
 );
 
 KSeekThumb _thumbOf(SeekThumb thumb) => switch (thumb) {

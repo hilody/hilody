@@ -346,7 +346,6 @@ void main() {
           waveSeekOptionsProvider,
           waveSeekOptionsSetting,
           const WaveSeekOptions(
-            played: WavePlayed.gradient,
             density: WaveDensity.dense,
             rest: WaveRest.outline,
           ),
