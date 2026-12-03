@@ -41,16 +41,28 @@ class PlayProbe {
         pos() >= atLeast;
   }
 
+  /// Waits for the current entry (not [notEntry]) to have played [atLeast].
+  /// The failure message is built when the wait times out, so it holds the
+  /// position, track and notices at that moment, not at the start.
   Future<void> waitSound(
     Object? notEntry,
     Duration atLeast,
     String what, {
     Duration timeout = const Duration(seconds: 60),
-  }) => h.app.pumpUntil(
-    () => sounding(notEntry, atLeast),
-    what: '$what [pos=${pos()} track=${track()} notices=${notices.length}]',
-    timeout: timeout,
-  );
+  }) async {
+    try {
+      await h.app.pumpUntil(
+        () => sounding(notEntry, atLeast),
+        what: what,
+        timeout: timeout,
+      );
+    } on TestFailure catch (e) {
+      throw TestFailure(
+        '${e.message} [pos=${pos()} track=${track()} '
+        'notices=${notices.map((n) => n.runtimeType).toList()}]',
+      );
+    }
+  }
 
   /// Measures the hand-over from the current entry A to the next one, after
   /// the caller seeked A near its end: A's last observed `time-pos` and its

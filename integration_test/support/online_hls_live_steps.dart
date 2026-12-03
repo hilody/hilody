@@ -8,6 +8,8 @@ import 'package:kanaru/src/online/state/search/online_search_controller.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/state/search/play_queue_cards.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
+import 'package:kanaru/src/playback/domain/repeat_mode.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 
 import 'online_hls_harness.dart';
@@ -137,6 +139,7 @@ Future<void> liveHandOver(
 ) async {
   await playCard(h, probe, install, cards, 0);
   await probe.waitLoaded();
+  await expectShuffleOff(h);
   // The next entry is opened as soon as this one plays; a listener reaches
   // the end minutes later. Wait for that open to settle, then a fixed margin
   // (the time a listener gives it), not for any line the app logs.
@@ -158,4 +161,46 @@ Future<void> liveHandOver(
   );
   h.note('hand-over: $handOver');
   expectGapless(handOver);
+}
+
+/// Plays the queue in the order it was built, as the "next" checks need: the
+/// user's own shuffle and repeat settings (the phone keeps them) would make
+/// the next entry any card. Turns both off through the player's own
+/// controller and returns the function that puts the previous values back
+/// (repeat, its counted plays, shuffle) and flushes the settings file, so a
+/// force-stop right after cannot lose them. Call it in the test body's
+/// `finally`: after a pass the app is unmounted and its controller closed
+/// before any tearDown runs.
+Future<Future<void> Function()> pinPlayOrder(HlsHarness h) async {
+  final controller = h.c.read(playerControllerProvider);
+  // The saved session is the controller's first task: read the user's modes
+  // only after it, not the empty start state.
+  await controller.settled();
+  final before = await controller.queueView.first;
+  await controller.setShuffle(false);
+  await controller.setRepeat(RepeatMode.off);
+  h.note(
+    'play order pinned (was shuffle ${before.shuffled}, '
+    'repeat ${before.repeat.name} x${before.repeatTimes})',
+  );
+  return () async {
+    await controller.setRepeat(before.repeat);
+    if (before.repeatTimes > 0) {
+      await controller.setRepeatTimes(before.repeatTimes);
+    }
+    await controller.setShuffle(before.shuffled);
+    await controller.settled();
+    await h.c.read(settingsStoreProvider).flush();
+  };
+}
+
+/// Fails clearly when the queue is shuffled: "the next entry" would not be
+/// the next card.
+Future<void> expectShuffleOff(HlsHarness h) async {
+  final view = await h.c.read(playerControllerProvider).queueView.first;
+  expect(
+    view.shuffled,
+    isFalse,
+    reason: 'shuffle is on: cards[1] is not the next entry',
+  );
 }

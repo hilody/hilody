@@ -36,6 +36,16 @@ Future<void> hlsLive(WidgetTester tester) async {
     addTearDown(tester.view.reset);
   }
   final h = await HlsHarness.start(tester);
+  final restoreOrder = await pinPlayOrder(h);
+  try {
+    await _liveBody(tester, h);
+  } finally {
+    // Not a tearDown: on a pass the app is unmounted before those run.
+    await restoreOrder();
+  }
+}
+
+Future<void> _liveBody(WidgetTester tester, HlsHarness h) async {
   final c = h.c;
   // The user's own SoundCloud (installed from another repository, or a Free
   // limit of one streaming plugin) is reused, never replaced or removed.
