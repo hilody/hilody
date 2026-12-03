@@ -160,7 +160,7 @@ The consumer side (scan status as shown, folder exclusions, the lists) is in
   inside a root is `insideExisting`; a folder that contains a root is
   `containsExisting`; comparison is by whole path segments after dropping trailing
   slashes (`Live Albums` is not inside `Live`).
-- Versions: `tagsPassVersion` is 2 and `coverPassVersion` is 1
+- Versions: `tagsPassVersion` is 3 and `coverPassVersion` is 1
   (`library/domain/scan/scan_versions.dart`). Bump the first when the tag mapping
   changes, the second when the cover rules change; present rows below it are visited
   again. Version 2 added `extra_tags`: the next scan re-reads the tags of every
@@ -182,7 +182,7 @@ The consumer side (scan status as shown, folder exclusions, the lists) is in
    columns: `uid = trackUid(source.uid, locator)`, `rel_path = locator`, `mtime_ms`,
    `size_bytes`, `revision = '<mtimeMs>:<size>'`, `added_at = updated_at = now`,
    `tags_version = tagsPassVersion`, `keys_version = libraryKeysVersion`,
-   `scan_error = NULL`. `artist` is the raw artist values joined with `; `, `album_artist` and `genre` likewise; `language =
+   `scan_error = NULL`. `artist`, `album_artist` and `composer` are the raw values joined with `; `, `genre` is the split genre names joined with `; `; the child rows `track_artists`, `track_composers`, `track_genres` are written in the same batch; `language =
    languageKey(tag) ?? languageKey(detected)` and `language_detected = 1` only when
    the detection supplied it. A blank title falls back to the file stem. An empty
    album stores `album` and both album keys as NULL. `cover_scan_version` is set to 0
@@ -1087,7 +1087,7 @@ error (filename-only), `.wma` is `Unsupported`.
 `TagFieldsDto` (numbers are `i32`/`i64`; zero audio properties and a zero duration
 are null): `title`, `artists` (every `TrackArtists`/`TrackArtist` value: repeated
 Vorbis `ARTIST`, ID3v2.4 NUL lists; else the plain artist), `album`, `albumArtists`,
-`genres`, `composer`, `year` (first four digits of RecordingDate, Year,
+`genres`, `composers` (every `Composer` value, as artists), `year` (first four digits of RecordingDate, Year,
 ReleaseDate, OriginalReleaseDate: the first one that parses), `trackNo`,
 `trackTotal`, `discNo`, `discTotal`, `titleSort`, `artistSort`, `albumSort`,
 `languageTag`, `detectedLanguage`, `comment`, `durationMs`, `bitrate`, `sampleRate`,

@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show TableUpdateQuery, Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/scan/scan_writer.dart';
@@ -259,7 +259,7 @@ void main() {
             'bad.mp3',
             tagged('Bad'),
           ).built.row.copyWith(languageDetected: const Value(2)),
-          artists: const [],
+          names: const TrackNames({}),
         ),
       );
       final out = await writeBatchSafely(db, folder.sourceId, [good, bad]);
@@ -296,7 +296,7 @@ void main() {
           'a.mp3',
           tagged('A'),
         ).built.row.copyWith(titleSearch: const Value.absent()),
-        artists: const [],
+        names: const TrackNames({}),
       ),
     );
     expect(writeBatchSafely(db, folder.sourceId, [bad]), throwsArgumentError);
@@ -310,12 +310,125 @@ void main() {
           'bad.mp3',
           tagged('Bad'),
         ).built.row.copyWith(languageDetected: const Value(2)),
-        artists: const [],
+        names: const TrackNames({}),
       ),
     );
     final out = await writeBatchSafely(db, folder.sourceId, [bad]);
     expect(out.failed, 1);
     expect(out.systemic, isFalse);
     expect(out.sourceGone, isFalse);
+  });
+
+  group('name lists', () {
+    SnapshotWrite snapNames(String locator, TagFields f) =>
+        _snap(folder, locator, tagged('x', fields: f));
+
+    Future<List<String>> keysOf(String table, String col, int id) async {
+      final rows = await db
+          .customSelect(
+            'SELECT $col AS k FROM $table WHERE track_id = ? ORDER BY position',
+            variables: [Variable.withInt(id)],
+          )
+          .get();
+      return [for (final r in rows) r.read<String>('k')];
+    }
+
+    test('composers and genres are written with the track', () async {
+      await writeBatch(db, folder.sourceId, [
+        snapNames(
+          'a.mp3',
+          const TagFields(
+            title: 'A',
+            composers: ['Calvin Harris', 'Dua Lipa'],
+            genres: ['Rock; Pop'],
+          ),
+        ),
+      ]);
+      final t = await trackAt(db, folder.sourceId, 'a.mp3');
+      expect(await keysOf('track_composers', 'composer_key', t.id), [
+        'calvin harris',
+        'dua lipa',
+      ]);
+      expect(await keysOf('track_genres', 'genre_key', t.id), ['rock', 'pop']);
+      expect(t.composerSearch, 'calvin harris dua lipa');
+    });
+
+    test('a rewrite replaces the old lists', () async {
+      await writeBatch(db, folder.sourceId, [
+        snapNames(
+          'a.mp3',
+          const TagFields(title: 'A', genres: ['Rock'], composers: ['X']),
+        ),
+      ]);
+      await writeBatch(db, folder.sourceId, [
+        snapNames('a.mp3', const TagFields(title: 'A', genres: ['Jazz'])),
+      ]);
+      final t = await trackAt(db, folder.sourceId, 'a.mp3');
+      expect(await keysOf('track_genres', 'genre_key', t.id), ['jazz']);
+      expect(await keysOf('track_composers', 'composer_key', t.id), isEmpty);
+    });
+
+    test('a failing batch leaves no child rows', () async {
+      final bad = SnapshotWrite(
+        BuiltTrack(
+          row: _snap(
+            folder,
+            'bad.mp3',
+            tagged('Bad'),
+          ).built.row.copyWith(languageDetected: const Value(2)),
+          names: const TrackNames({}),
+        ),
+      );
+      await expectLater(
+        writeBatch(db, folder.sourceId, [
+          snapNames('ok.mp3', const TagFields(title: 'O', genres: ['Rock'])),
+          bad,
+        ]),
+        throwsA(anything),
+      );
+      expect(await db.select(db.trackGenres).get(), isEmpty);
+    });
+
+    test('one notification per table for a whole batch', () async {
+      final hits = <String, int>{};
+      final sub = db
+          .tableUpdates(
+            TableUpdateQuery.onAllTables([
+              db.trackArtists,
+              db.trackComposers,
+              db.trackGenres,
+            ]),
+          )
+          .listen((u) {
+            for (final t in u) {
+              hits[t.table] = (hits[t.table] ?? 0) + 1;
+            }
+          });
+      addTearDown(sub.cancel);
+      await pumpEventQueue();
+      await writeBatch(db, folder.sourceId, [
+        for (var i = 0; i < 5; i++)
+          snapNames(
+            'f$i.mp3',
+            TagFields(title: 'T$i', artists: ['A$i'], composers: ['C$i']),
+          ),
+      ]);
+      await pumpEventQueue();
+      expect(hits['track_artists'], 1);
+      expect(hits['track_composers'], 1);
+      expect(hits['track_genres'], 1);
+    });
+
+    test('a row new in the batch gets no DELETE, an old one does', () async {
+      final log = StatementLog();
+      final logged = openLoggedDb(log);
+      addTearDown(logged.close);
+      final f = await addScanFolder(logged);
+      SnapshotWrite one(String l) => _snap(f, l, tagged('x'));
+      await writeBatch(logged, f.sourceId, [one('a.mp3'), one('b.mp3')]);
+      expect(log.updatesMatching('DELETE FROM track_'), 0);
+      await writeBatch(logged, f.sourceId, [one('a.mp3')]);
+      expect(log.updatesMatching('DELETE FROM track_'), 3);
+    });
   });
 }

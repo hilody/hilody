@@ -34,6 +34,10 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
   late final i4.$QueueEntriesTable queueEntries = i4.$QueueEntriesTable(this);
   late final i3.$TrackDetailsTable trackDetails = i3.$TrackDetailsTable(this);
   late final i3.$TrackArtistsTable trackArtists = i3.$TrackArtistsTable(this);
+  late final i3.$TrackComposersTable trackComposers = i3.$TrackComposersTable(
+    this,
+  );
+  late final i3.$TrackGenresTable trackGenres = i3.$TrackGenresTable(this);
   late final i2.$SourceMountsTable sourceMounts = i2.$SourceMountsTable(this);
   late final i2.$ExcludedFoldersTable excludedFolders = i2
       .$ExcludedFoldersTable(this);
@@ -89,6 +93,8 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     i4.queueEntriesShuffle,
     trackDetails,
     trackArtists,
+    trackComposers,
+    trackGenres,
     i3.tracksStatus,
     i3.tracksAddedAt,
     i3.tracksAlbumKey,
@@ -97,6 +103,8 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     i3.tracksGenreKey,
     i3.tracksNameKey,
     i3.trackArtistsTrack,
+    i3.trackComposersTrack,
+    i3.trackGenresTrack,
     sourceMounts,
     excludedFolders,
     i2.sourceMountsRoot,
@@ -265,6 +273,10 @@ class $AppDatabaseManager {
       i3.$$TrackDetailsTableTableManager(_db, _db.trackDetails);
   i3.$$TrackArtistsTableTableManager get trackArtists =>
       i3.$$TrackArtistsTableTableManager(_db, _db.trackArtists);
+  i3.$$TrackComposersTableTableManager get trackComposers =>
+      i3.$$TrackComposersTableTableManager(_db, _db.trackComposers);
+  i3.$$TrackGenresTableTableManager get trackGenres =>
+      i3.$$TrackGenresTableTableManager(_db, _db.trackGenres);
   i2.$$SourceMountsTableTableManager get sourceMounts =>
       i2.$$SourceMountsTableTableManager(_db, _db.sourceMounts);
   i2.$$ExcludedFoldersTableTableManager get excludedFolders =>

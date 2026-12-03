@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/library/data/search/track_search_query.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 
 import 'support/test_db.dart';
@@ -14,7 +15,12 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<int> add(String locator, String titleSort, {String? artist}) => db
+  Future<int> add(
+    String locator,
+    String titleSort, {
+    String? artist,
+    String? composer,
+  }) => db
       .into(db.tracks)
       .insert(
         TracksCompanion.insert(
@@ -25,6 +31,8 @@ void main() {
           title: titleSort,
           titleSearch: Value(titleSort),
           artistSearch: Value(artist),
+          composer: Value(composer),
+          composerSearch: Value(composer),
           addedAt: 1,
           updatedAt: 1,
         ),
@@ -87,6 +95,34 @@ void main() {
     expect(await changes() - before, 1);
     expect(await match('moon'), [id]);
     await integrity();
+  });
+
+  test('a composer is found, and a change reindexes it', () async {
+    final id = await add('a.flac', 'song', composer: 'max martin');
+    expect(await match('martin'), [id]);
+    await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(composerSearch: Value('abel')),
+    );
+    expect(await match('martin'), isEmpty);
+    expect(await match('abel'), [id]);
+    await integrity();
+  });
+
+  test('title and artist matches rank above a composer-only match', () async {
+    final composerOnly = await add('c.flac', 'zzz', composer: 'moon');
+    final artist = await add('a.flac', 'bbb', artist: 'moon');
+    final title = await add('t.flac', 'moon');
+    final rows = await db
+        .customSelect(
+          'SELECT rowid FROM track_search WHERE track_search MATCH ? '
+          'ORDER BY bm25(track_search, $trackSearchWeights)',
+          variables: [Variable.withString(ftsPrefixQuery('moon')!)],
+        )
+        .get();
+    expect(
+      [for (final r in rows) r.read<int>('rowid')],
+      [title, artist, composerOnly],
+    );
   });
 
   test('delete removes the row from the index', () async {

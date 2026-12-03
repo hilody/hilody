@@ -3,7 +3,7 @@ import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 
 /// Writes one track the way the scanner does: through `upsertTrackSnapshot`
-/// and `replaceTrackArtists`, with every stored search, sort and key column
+/// and `writeTrackNames`, with every stored search, sort and key column
 /// derived by the key functions. Returns the track id.
 ///
 /// [artists] are the track artists in tag order; [artist] (the raw tag)
@@ -71,9 +71,19 @@ Future<int> addLibraryTrack(
       updatedAt: addedAt,
     ),
   );
-  await replaceTrackArtists(db, id, [
-    for (final a in artists) (key: groupKey(a), name: a),
-  ]);
+  await db.transaction(
+    () => writeTrackNames(
+      db,
+      id,
+      TrackNames({
+        TrackNameTable.artists: [
+          for (final a in artists) (key: groupKey(a), name: a),
+        ],
+      }),
+      fresh: true,
+    ),
+  );
+  db.notifyUpdates({const TableUpdate('track_artists')});
   if (status != TrackStatus.present) {
     await db.customUpdate(
       'UPDATE tracks SET status = ?, missing_since = ? WHERE id = ?',

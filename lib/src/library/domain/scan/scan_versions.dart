@@ -3,7 +3,9 @@
 /// every present row below it is read again by the next scan.
 ///
 /// 2: `extra_tags` (release date, description) is read from the file.
-const int tagsPassVersion = 2;
+/// 3: every composer value is read, composers and genres are split into
+/// child rows.
+const int tagsPassVersion = 3;
 
 /// Version of the cover pass written to `tracks.cover_scan_version`. Bump it
 /// when the cover rules change (sources, sizes, key): every present row below

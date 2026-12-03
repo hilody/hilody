@@ -1512,7 +1512,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       album: dco_decode_opt_String(arr[2]),
       albumArtists: dco_decode_list_String(arr[3]),
       genres: dco_decode_list_String(arr[4]),
-      composer: dco_decode_opt_String(arr[5]),
+      composers: dco_decode_list_String(arr[5]),
       year: dco_decode_opt_box_autoadd_i_32(arr[6]),
       releaseDate: dco_decode_opt_String(arr[7]),
       trackNo: dco_decode_opt_box_autoadd_i_32(arr[8]),
@@ -2463,7 +2463,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_album = sse_decode_opt_String(deserializer);
     var var_albumArtists = sse_decode_list_String(deserializer);
     var var_genres = sse_decode_list_String(deserializer);
-    var var_composer = sse_decode_opt_String(deserializer);
+    var var_composers = sse_decode_list_String(deserializer);
     var var_year = sse_decode_opt_box_autoadd_i_32(deserializer);
     var var_releaseDate = sse_decode_opt_String(deserializer);
     var var_trackNo = sse_decode_opt_box_autoadd_i_32(deserializer);
@@ -2489,7 +2489,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       album: var_album,
       albumArtists: var_albumArtists,
       genres: var_genres,
-      composer: var_composer,
+      composers: var_composers,
       year: var_year,
       releaseDate: var_releaseDate,
       trackNo: var_trackNo,
@@ -3426,7 +3426,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_String(self.album, serializer);
     sse_encode_list_String(self.albumArtists, serializer);
     sse_encode_list_String(self.genres, serializer);
-    sse_encode_opt_String(self.composer, serializer);
+    sse_encode_list_String(self.composers, serializer);
     sse_encode_opt_box_autoadd_i_32(self.year, serializer);
     sse_encode_opt_String(self.releaseDate, serializer);
     sse_encode_opt_box_autoadd_i_32(self.trackNo, serializer);

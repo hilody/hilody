@@ -33,6 +33,7 @@ const trackSnapshotColumns = {
   'album_search',
   'album_artist_search',
   'genre_search',
+  'composer_search',
   'genre_key',
   'language_detected',
   'album_artist_key',
@@ -95,8 +96,8 @@ final _writable = {
 /// The columns [row] carries, checked for a snapshot upsert (shared by
 /// [upsertTrackSnapshot] and `upsertTrackSnapshots`): only writable columns,
 /// `sourceId` and `locator` present, and the derived forms written together
-/// with their source (`title` + `title_search`, `genre` + `genre_key`, the
-/// album trio). Throws [ArgumentError] otherwise.
+/// with their source (`title` + `title_search`, `genre` + `genre_key`,
+/// `composer` + `composer_search`, the album trio). Throws [ArgumentError] otherwise.
 Map<String, Expression<Object>> snapshotColumnsOf(TracksCompanion row) {
   final cols = row.toColumns(false);
   final bad = cols.keys.where((n) => !_writable.contains(n)).toList();
@@ -115,6 +116,12 @@ Map<String, Expression<Object>> snapshotColumnsOf(TracksCompanion row) {
   if (cols.containsKey('title') != cols.containsKey('title_search')) {
     throw ArgumentError(
       'title and title_search (searchForm(title)) go together in a row',
+    );
+  }
+  if (cols.containsKey('composer') != cols.containsKey('composer_search')) {
+    throw ArgumentError(
+      'composer and composer_search (searchForm of the split names) go '
+      'together in a row',
     );
   }
   if (cols.containsKey('genre') != cols.containsKey('genre_key')) {

@@ -26,7 +26,7 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 | DATA-05 Playlist order | `playlist_entries.sort_key` |
 | DATA-06 Song key | `tracks.song_key` (the online lyrics cache has its own key, see [online_lyrics](#online_lyrics-coded-with-online-lyrics)) |
 | DATA-09 Track details | `track_details` |
-| Artists of a track, play queue, cover colours | `track_artists`, `queue_entries`, `cover_colors` |
+| Artists, composers and genres of a track, play queue, cover colours | `track_artists`, `track_composers`, `track_genres`, `queue_entries`, `cover_colors` |
 | Lyrics choice of the user per track | `track_lyrics_choices`; [track_lyrics_choices](#track_lyrics_choices-coded-with-offline-lyrics) |
 | Kept online lyrics, rejected results, lookup cache | `lyrics_pins`, `lyrics_rejects`, `online_lyrics`; [online lyrics tables](#lyrics_pins-coded-with-online-lyrics) |
 | Lyrics translation cache, translation language per track | `lyrics_translations`, `track_translation_prefs`; [lyrics translation tables](#lyrics_translations-coded-with-lyrics-translation) |
@@ -87,7 +87,7 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 
 - Every foreign key into `tracks` (public and Pro) is `ON DELETE RESTRICT`. No `CASCADE` and no `SET NULL` into `tracks`.
 - `CASCADE` only runs from a parent to a pure child outside `tracks`: playlist to entries, source to mount, source to excluded folders, AI conversation to messages.
-- Owned one-to-one children of a track (`track_details`, `play_stats`, `track_artists`, `track_lyrics_choices`, `lyrics_pins`, `lyrics_rejects` and `track_translation_prefs`) are `RESTRICT` too. The track GC deletes them before the track. Nothing may reference an owned child: the GC throws when a foreign key points at one.
+- Owned one-to-one children of a track (`track_details`, `play_stats`, `track_artists`, `track_composers`, `track_genres`, `track_lyrics_choices`, `lyrics_pins`, `lyrics_rejects` and `track_translation_prefs`) are `RESTRICT` too. The track GC deletes them before the track. Nothing may reference an owned child: the GC throws when a foreign key points at one.
 - Every `*track_id` column has a foreign key into `tracks` and an index whose first column is that column. A single `INTEGER PRIMARY KEY` counts as that index.
 - Every foreign key column is the first column of an index, or the primary key.
 
@@ -135,7 +135,7 @@ The full list is in [Foreign key list](#foreign-key-list).
 1. Refuse to run when `PRAGMA foreign_keys` is 0.
 2. Find every foreign key into `tracks` at run time (`sqlite_master` joined with `pragma_foreign_key_list`). Pro tables are included.
 3. Throw if any of them is not `RESTRICT`.
-4. Ignore the owned-child tables `trackOwnedChildTables` = `{track_details, play_stats, track_artists, track_lyrics_choices, lyrics_pins, lyrics_rejects, track_translation_prefs}` when deciding whether a track is referenced. Delete their rows before the track rows, in the same transaction.
+4. Ignore the owned-child tables `trackOwnedChildTables` = `{track_details, play_stats, track_artists, track_composers, track_genres, track_lyrics_choices, lyrics_pins, lyrics_rejects, track_translation_prefs}` when deciding whether a track is referenced. Delete their rows before the track rows, in the same transaction.
 5. Delete a track only if no other foreign key row points at it (tombstoned rows count), `rating IS NULL AND lyrics_offset_ms = 0`, and one of:
 
    | Status | Condition |
@@ -145,7 +145,7 @@ The full list is in [Foreign key list](#foreign-key-list).
    | `remote` | `updated_at <= now - remoteGraceMs` (24 h). Keeps the now-playing and queued online track. |
 
 6. `present` rows are never deleted.
-7. The helper notifies streams for `tracks`, `track_details`, `play_stats`, `track_artists`, `lyrics_pins`, `lyrics_rejects`, `track_translation_prefs` and `track_search` (the FTS delete trigger writes it), only when rows were deleted. It returns the number of deleted tracks.
+7. The helper notifies streams for `tracks`, `track_details`, `play_stats`, `track_artists`, `track_composers`, `track_genres`, `lyrics_pins`, `lyrics_rejects`, `track_translation_prefs` and `track_search` (the FTS delete trigger writes it), only when rows were deleted. It returns the number of deleted tracks.
 
 Details: the checks and the candidate set are computed once per run (a `TEMP` table inside the transaction, dropped at the end), so the owned-children delete and the track delete use the same ids. A foreign key whose parent column is not named in the schema refers to `tracks.id`. Only the main schema is inspected. A composite foreign key into `tracks` throws like a non-`RESTRICT` one. Tables are addressed as `main.<table>`, so a temp table of the same name cannot hide a reference. A foreign key into an owned child table throws too. A `missing` row with `missing_since IS NULL` is never collected, so the scanner must set `missing_since` when it marks a row missing. Any failure leaves the database unchanged.
 
@@ -228,6 +228,8 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 | `playlist_entries.track_id` | `tracks.id` | RESTRICT | collections (coded) |
 | `saved_items.source_id` | `sources.id` | RESTRICT | collections (coded) |
 | `track_artists.track_id` | `tracks.id` | RESTRICT | library (coded) |
+| `track_composers.track_id` | `tracks.id` | RESTRICT | library (coded) |
+| `track_genres.track_id` | `tracks.id` | RESTRICT | library (coded) |
 | `queue_entries.track_id` | `tracks.id` | RESTRICT | playback (coded) |
 | `custom_covers.item_key` | none | none | library (coded): not a foreign key, see [custom_covers](#custom_covers-coded-in-wave-1) |
 | `plugin_data.install_id` | `plugins.install_id` | RESTRICT | plugins (coded) |
@@ -322,11 +324,11 @@ UNIQUE `(source_id, locator)`: the scanner's natural key, and the conflict targe
 | `title` | TEXT | NOT NULL | | |
 | `title_sort` | TEXT | NOT NULL | `''` | `sortForm(titleSortTag ?? title)` (a TITLESORT tag may replace the title here). |
 | `title_search` | TEXT | NOT NULL | `''` | `searchForm(title)` (never from a TITLESORT tag), indexed by `track_search`. |
-| `artist`, `album`, `album_artist`, `genre`, `composer` | TEXT | NULL | | |
+| `artist`, `album`, `album_artist`, `genre`, `composer` | TEXT | NULL | | Display text. `artist` and `composer` are the raw tag values joined with `; `; `genre` is the split genre names joined with `; `. |
 | `language` | TEXT | NULL | | `languageKey(tag or detected)`: ISO 639-3, lower case. NULL = unknown (shown as "Chưa rõ"). |
 | `album_display_artist` | TEXT | NULL | | |
 | `artist_sort`, `album_sort` | TEXT | NULL | | |
-| `artist_search`, `album_search`, `album_artist_search`, `genre_search` | TEXT | NULL | | Search forms, indexed by `track_search`: `artist_search = searchForm(artists.join(' '))`, `album_search = searchForm(album)`, `album_artist_search = searchForm(albumArtist ?? first non-blank artist)`, `genre_search = searchForm(genre)`. |
+| `artist_search`, `album_search`, `album_artist_search`, `genre_search`, `composer_search` | TEXT | NULL | | Search forms, indexed by `track_search`: `composer_search = searchForm(split composer names joined ' ')`, `artist_search = searchForm(artists.join(' '))`, `album_search = searchForm(album)`, `album_artist_search = searchForm(albumArtist ?? first non-blank artist)`, `genre_search = searchForm(genre)`. |
 | `genre_key` | TEXT | NULL | | `groupKey(genre)`, grouping key of the Genres list (SQLite `lower()` is ASCII-only, so the key is stored). |
 | `album_artist_key`, `album_title_key` | TEXT | NULL | | Album grouping keys, computed by the writer with `albumKeyFor` and written together with `album` (the snapshot upsert rejects a row that sets one without the others). An empty album is stored as NULL in both. |
 | `language_detected` | INTEGER | NOT NULL | `0` | `CHECK (language_detected IN (0,1))`. 1 = `language` was detected from the text, not read from a tag. |
@@ -389,12 +391,13 @@ The UNIQUE `(source_id, locator)` also creates an implicit index.
 #### track_search (FTS5)
 
 - `CREATE VIRTUAL TABLE track_search USING fts5(...)` (needs `modules: [fts5]` in `build.yaml`): external content on `tracks` (`content='tracks'`, `content_rowid='id'`).
-- Indexed columns: `title_search`, `artist_search`, `album_search`, `album_artist_search`, `genre_search`.
+- Indexed columns: `title_search`, `artist_search`, `album_search`, `album_artist_search`, `genre_search`, `composer_search` (last).
+- Ranking: `TrackSearch` orders by `bm25(track_search, 10, 6, 4, 3, 1, 0.5)` (title, artist, album, album artist, genre, composer), so a composer-only match ranks below title, artist and album matches.
 - `tokenize='unicode61 remove_diacritics 0'` (accents are kept), `prefix='1 2 3'`.
 - Triggers:
   - `tracks_search_insert`: AFTER INSERT on `tracks`, adds the row to the index.
   - `tracks_search_delete`: AFTER DELETE on `tracks`, removes the row from the index.
-  - `tracks_search_update`: AFTER UPDATE OF the five indexed columns, `WHEN` any of them `IS NOT` its old value. Its `WHEN` lists every indexed column, so no change to an indexed column is missed.
+  - `tracks_search_update`: AFTER UPDATE OF the six indexed columns, `WHEN` any of them `IS NOT` its old value. Its `WHEN` lists every indexed column, so no change to an indexed column is missed.
 
 ### track_details: Coded in schema v1 foundation, extended in wave 1
 
@@ -422,7 +425,11 @@ Owner: library. File: `tables/library_track_tables.dart`. Sync: derived. Owned c
 | `artist_name` | TEXT | NOT NULL | | Name as tagged. |
 | `position` | INTEGER | NOT NULL | | Order in the tag, from 0 (the "2 artists" chips). |
 
-Primary key `(artist_key, track_id)`; index `track_artists_track` on `(track_id)`. The scanner rewrites a track's rows with `replaceTrackArtists` in the same transaction as its snapshot upsert.
+Primary key `(artist_key, track_id)`; index `track_artists_track` on `(track_id)`. The scanner rewrites a track's rows with `writeTrackNames` in the same transaction as its snapshot upsert.
+
+### track_composers and track_genres
+
+Owner: library. File: `tables/library_track_tables.dart`. Sync: derived. Owned children of `tracks` (join `trackOwnedChildTables`). Same shape as `track_artists`: `track_id` (FK `tracks.id` RESTRICT), `composer_key` / `genre_key` (`groupKey(name)`), `composer_name` / `genre_name`, `position`; primary key `(composer_key, track_id)` / `(genre_key, track_id)`; index `track_composers_track` / `track_genres_track` on `(track_id)`. Composers are split with the user's artist rules; genres only on `;` (`genreSplitRules`). `writeTrackNames` writes the lists of one track in the batch transaction: one multi-row INSERT per list, no DELETE for a row new in the batch, one notify per table per batch.
 
 ### track_lyrics_choices: Coded with offline lyrics
 
@@ -655,7 +662,7 @@ Removing a repository deletes only its row; plugins keep their own `repo_url` an
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | `install_id` | TEXT | PK | | `plugin-` + 32 hex (128 bits): repository install `stableHashHex(['repo', url, slug], 32)`, file and link install `stableHashHex(['file', name, author ?? ''], 32)`. The id is not a trust boundary: an update comes only from the install source of the row. |
-| `kind` | TEXT | NOT NULL | | `CHECK (kind IN ('lyrics', 'translate', 'ai-translate', 'streaming', 'ai-chat', 'seekbar'))`, built from `PluginKindValues.values` (raw strings: `database` imports no plugin code). A test compares that set with the `PluginKind` wire names, so a new kind cannot be added to one and forgotten in the other. A new kind is a table rebuild after the first release; before it the check changes in place (stale dev databases are cleared). |
+| `kind` | TEXT | NOT NULL | | Plugin kind wire name, no CHECK: a kind from a newer app or a sync is stored and reads as no known kind. `PluginKindValues` (raw strings: `database` imports no plugin code) lists the names the app writes; a test compares it with the `PluginKind` wire names. A CHECK would make a later removal a table rebuild (`plugin_data` has a FK into `plugins`). |
 | `name` | TEXT | NOT NULL | | |
 | `author` | TEXT | NULL | | |
 | `version` | INTEGER | NOT NULL | | |

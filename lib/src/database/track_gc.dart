@@ -9,6 +9,8 @@ const trackOwnedChildTables = {
   'track_details',
   'play_stats',
   'track_artists',
+  'track_composers',
+  'track_genres',
   'track_lyrics_choices',
   'lyrics_pins',
   'lyrics_rejects',

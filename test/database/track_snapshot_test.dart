@@ -106,6 +106,27 @@ void main() {
     );
   });
 
+  test('composer and composer_search must be written together', () {
+    final base = TracksCompanion(
+      uid: const Value('u3'),
+      sourceId: Value(local),
+      locator: const Value('c'),
+      relPath: const Value('c'),
+      title: const Value('T'),
+      titleSearch: const Value('t'),
+      addedAt: const Value(1),
+      updatedAt: const Value(1),
+    );
+    expect(
+      upsert(base.copyWith(composer: const Value('C'))),
+      throwsArgumentError,
+    );
+    expect(
+      upsert(base.copyWith(composerSearch: const Value('c'))),
+      throwsArgumentError,
+    );
+  });
+
   test('title_search without title and genre_key without genre throw', () {
     final base = TracksCompanion(
       uid: const Value('u2'),

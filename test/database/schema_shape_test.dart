@@ -92,7 +92,7 @@ void main() {
     final ftsCols = (await rows(
       "SELECT name FROM pragma_table_info('track_search')",
     )).map((r) => r['name']! as String).toList();
-    expect(ftsCols, hasLength(5));
+    expect(ftsCols, hasLength(6));
     final sql =
         (await rows(
               "SELECT sql FROM sqlite_master WHERE name = 'tracks_search_update'",
@@ -138,6 +138,8 @@ void main() {
         'tracks_genre_key',
         'tracks_name_key',
         'track_artists_track',
+        'track_composers_track',
+        'track_genres_track',
         'queue_entries_track',
         'queue_entries_order',
         'queue_entries_shuffle',

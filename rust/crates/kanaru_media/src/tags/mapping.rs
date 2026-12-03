@@ -18,7 +18,7 @@ const MAX_COMMENT_BYTES: usize = 4096;
 /// value is junk and is skipped rather than cut.
 const MAX_RAW_DATE_BYTES: usize = 64;
 
-/// Most values kept in one multi-value field (artists, album artists, genres).
+/// Most values kept in one multi-value field (artists, album artists, genres, composers).
 const MAX_VALUES: usize = 32;
 
 /// Keys that can carry the release year, most specific first.
@@ -47,7 +47,7 @@ pub fn apply_tag(out: &mut TrackTags, tag: &Tag) {
     out.album = capped(tag.album().as_deref(), MAX_TEXT_BYTES);
     out.album_artists = values(tag, ItemKey::AlbumArtist);
     out.genres = values(tag, ItemKey::Genre);
-    out.composer = capped(tag.get_string(ItemKey::Composer), MAX_TEXT_BYTES);
+    out.composers = values(tag, ItemKey::Composer);
     out.year = year(tag);
     out.release_date = release_date(tag, out.year);
     out.track_no = tag.track().and_then(to_i32);
@@ -477,13 +477,14 @@ mod tests {
         push(&mut tag, ItemKey::TrackArtistSortOrder, "Band, The");
         push(&mut tag, ItemKey::AlbumTitleSortOrder, "Album, An");
         push(&mut tag, ItemKey::Composer, "Comp");
+        push(&mut tag, ItemKey::Composer, "Writer");
         let out = mapped(&tag);
         assert_eq!(out.genres, ["Rock", "Pop"]);
         assert_eq!(out.album_artists, ["Band"]);
         assert_eq!(out.title_sort.as_deref(), Some("Song, The"));
         assert_eq!(out.artist_sort.as_deref(), Some("Band, The"));
         assert_eq!(out.album_sort.as_deref(), Some("Album, An"));
-        assert_eq!(out.composer.as_deref(), Some("Comp"));
+        assert_eq!(out.composers, ["Comp", "Writer"]);
     }
 
     #[test]

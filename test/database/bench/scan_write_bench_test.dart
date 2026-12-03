@@ -110,7 +110,7 @@ TagFields _fieldsOf(int i) => TagFields(
   album: 'Album ${i % 8000}',
   albumArtists: ['Artist ${i % 2000}'],
   genres: ['Genre ${i % 50}', 'Genre ${(i + 5) % 50}'],
-  composer: 'Composer ${i % 3000}; Composer ${(i + 11) % 3000}',
+  composers: ['Composer ${i % 3000}', 'Composer ${(i + 11) % 3000}'],
   year: 2000 + i % 25,
   trackNo: i % 20,
   durationMs: 200000,

@@ -43,7 +43,7 @@ pub struct TrackTags {
     pub album: Option<String>,
     pub album_artists: Vec<String>,
     pub genres: Vec<String>,
-    pub composer: Option<String>,
+    pub composers: Vec<String>,
     pub year: Option<i32>,
     /// Most precise raw date (`YYYY`, `YYYY-MM`, `YYYY-MM-DD...`) whose year
     /// is `year`.
