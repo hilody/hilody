@@ -40,7 +40,6 @@ void main() {
       addTearDown(tester.view.reset);
     }
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
 
     final app = await startKanaru(tester);
     final container = app.container;
@@ -259,6 +258,13 @@ void main() {
         debugPrint('SFB-CHECK restored, dot ${dot.evaluate().isNotEmpty}');
       } on Object catch (e) {
         debugPrint('SFB-CHECK restore failed: $e');
+      }
+      // Dispose before the test body ends: the framework checks for a live
+      // handle before addTearDown callbacks run.
+      try {
+        semantics.dispose();
+      } on Object catch (e) {
+        debugPrint('SFB-CHECK semantics dispose failed: $e');
       }
     }
   }, timeout: const Timeout(Duration(minutes: 5)));
