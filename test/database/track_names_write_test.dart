@@ -142,26 +142,93 @@ void main() {
     },
   );
 
-  test('fresh skips the DELETE, not fresh sends one per table', () async {
+  test('fresh skips the DELETE, a changed list sends one per table', () async {
     final log = StatementLog();
     final logged = openLoggedDb(log);
     addTearDown(logged.close);
     final s = await addSource(logged);
     final t = await addTrack(logged, s, locator: 'x');
-    Future<void> run({required bool fresh}) => logged.transaction(
+    Future<void> run(String key, {required bool fresh}) => logged.transaction(
       () => writeTrackNames(
         logged,
         t,
-        const TrackNames({
-          TrackNameTable.artists: [(key: 'a', name: 'A')],
+        TrackNames({
+          for (final table in TrackNameTable.values)
+            table: [(key: key, name: key.toUpperCase())],
         }),
         fresh: fresh,
       ),
     );
-    await run(fresh: true);
+    await run('a', fresh: true);
     expect(log.updatesMatching('DELETE'), 0);
-    await run(fresh: false);
+    await run('b', fresh: false);
     expect(log.updatesMatching('DELETE'), 3);
+  });
+
+  test('unchanged list keeps its rowids', () async {
+    await write(track, [(key: 'a', name: 'A'), (key: 'b', name: 'B')]);
+    final before = await db
+        .customSelect('SELECT rowid AS r FROM track_artists ORDER BY position')
+        .get();
+    await write(track, [(key: 'a', name: 'A'), (key: 'b', name: 'B')]);
+    final after = await db
+        .customSelect('SELECT rowid AS r FROM track_artists ORDER BY position')
+        .get();
+    expect(
+      after.map((r) => r.read<int>('r')),
+      before.map((r) => r.read<int>('r')),
+    );
+  });
+
+  test('a name-only change is rewritten', () async {
+    await write(track, [(key: 'a', name: 'A')]);
+    await write(track, [(key: 'a', name: 'Á')]);
+    expect((await rows()).single.artistName, 'Á');
+  });
+
+  test('an order-only change is rewritten', () async {
+    await write(track, [(key: 'a', name: 'A'), (key: 'b', name: 'B')]);
+    await write(track, [(key: 'b', name: 'B'), (key: 'a', name: 'A')]);
+    final r = await rows();
+    expect(r.map((e) => e.artistKey), ['b', 'a']);
+    expect(r.map((e) => e.position), [0, 1]);
+  });
+
+  test('more than one insert chunk of rows in one batch all land', () async {
+    final t2 = await addTrack(db, src, locator: 'b');
+    List<TrackName> many(String p) => [
+      for (var i = 0; i < 700; i++) (key: '$p$i', name: 'N$i'),
+    ];
+    await db.transaction(
+      () => writeTrackNamesBatch(db, [
+        (
+          trackId: track,
+          names: TrackNames({
+            TrackNameTable.artists: many('a'),
+            TrackNameTable.genres: many('g'),
+          }),
+          fresh: true,
+        ),
+        (
+          trackId: t2,
+          names: TrackNames({TrackNameTable.artists: many('z')}),
+          fresh: true,
+        ),
+      ]),
+    );
+    final a =
+        await (db.select(db.trackArtists)
+              ..where((t) => t.trackId.equals(track))
+              ..orderBy([(t) => OrderingTerm.asc(t.position)]))
+            .get();
+    expect(a, hasLength(700));
+    expect(a.map((e) => e.position), List.generate(700, (i) => i));
+    expect(a.map((e) => e.artistKey), List.generate(700, (i) => 'a$i'));
+    final z = await (db.select(
+      db.trackArtists,
+    )..where((t) => t.trackId.equals(t2))).get();
+    expect(z, hasLength(700));
+    expect(await db.select(db.trackGenres).get(), hasLength(700));
   });
 
   test('no notification is sent by the writer', () async {

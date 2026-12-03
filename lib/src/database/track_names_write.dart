@@ -34,39 +34,15 @@ class TrackNames {
 /// numbered from 0 without gaps. An empty key throws [ArgumentError] (the
 /// database would store a group nobody can open). When [fresh] the track row
 /// was created in this batch, so it has no rows yet and the DELETE is
-/// skipped; otherwise the old rows of every table are replaced.
+/// skipped; otherwise a table whose stored list differs is replaced and one
+/// that is equal keeps its rows. Thin wrapper over [writeTrackNamesBatch].
 Future<void> writeTrackNames(
   DatabaseConnectionUser db,
   int trackId,
   TrackNames names, {
   required bool fresh,
-}) async {
-  for (final table in TrackNameTable.values) {
-    final kept = _dedupe(table, names.lists[table] ?? const []);
-    if (!fresh) {
-      await db.customUpdate(
-        'DELETE FROM ${table.table} WHERE track_id = ?',
-        variables: [Variable.withInt(trackId)],
-      );
-    }
-    for (var i = 0; i < kept.length; i += _chunk) {
-      final end = i + _chunk > kept.length ? kept.length : i + _chunk;
-      await db.customInsert(
-        'INSERT INTO ${table.table} '
-        '(track_id, ${table.keyColumn}, ${table.nameColumn}, position) '
-        'VALUES ${List.filled(end - i, '(?, ?, ?, ?)').join(', ')}',
-        variables: [
-          for (var j = i; j < end; j++) ...[
-            Variable.withInt(trackId),
-            Variable.withString(kept[j].key),
-            Variable.withString(kept[j].name),
-            Variable.withInt(j),
-          ],
-        ],
-      );
-    }
-  }
-}
+}) =>
+    writeTrackNamesBatch(db, [(trackId: trackId, names: names, fresh: fresh)]);
 
 List<TrackName> _dedupe(TrackNameTable table, List<TrackName> list) {
   final seen = <String>{};
