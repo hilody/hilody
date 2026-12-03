@@ -697,6 +697,49 @@ void main() {
       expect(await result, 1, reason: 'the shown row can be chosen again');
     });
 
+    testWidgets('icon rows: the chosen row is selected and carries no mark', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        host(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showSelectionPicker<int>(
+                context,
+                options: const [
+                  SelectionOption<int>(
+                    value: 1,
+                    title: Text('One'),
+                    leading: SizedBox(width: 48, height: 24),
+                  ),
+                  SelectionOption<int>(
+                    value: 2,
+                    title: Text('Two'),
+                    leading: SizedBox(width: 48, height: 24),
+                  ),
+                ],
+                selected: 1,
+                title: const Text('Pick'),
+                presentation: SelectionPickerPresentation.sheet,
+                closeTooltip: 'Đóng',
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(bySemanticsSelected('One'), findsOneWidget);
+      expect(bySemanticsSelected('Two'), findsNothing);
+      for (final state in KCheckState.values) {
+        expect(byCheckState(state), findsNothing, reason: '$state');
+      }
+      handle.dispose();
+    });
+
     testWidgets('the ✕ closes without choosing, on both shells', (
       tester,
     ) async {

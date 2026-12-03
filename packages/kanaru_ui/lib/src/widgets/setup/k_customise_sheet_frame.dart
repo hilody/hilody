@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
-import '../../tokens/k_icon_size.dart';
 import '../../layout/form_factor.dart';
+import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
@@ -18,8 +18,9 @@ const double _rowResetHeight = 32;
 
 /// Content of a customise sheet (bottom or side, see `showKAdaptiveSheet`): a
 /// [title] with a close button, a [preview] slot on the `surface` colour, an
-/// optional [caption] (and a smaller [subline]) under it, the option [children] (usually
-/// [KSegmentedRow]s) and a "reset" button at the end.
+/// optional [caption] (and a smaller [subline], straight under it as the
+/// mockup draws it) under it, the option [children] (usually [KSegmentedRow]s)
+/// and a "reset" button at the end.
 ///
 /// Changes apply as they are made, so there is no confirm button. The reset
 /// button is disabled while nothing differs from the default

@@ -43,7 +43,7 @@ class SeekPreviewDraw {
 /// Follows the current track: nothing playing, or a track whose waveform is
 /// still being decided, draws the sample; a track with a waveform draws it; a
 /// track with a **settled** "no waveform" draws the ★ style when the chosen
-/// style needs one. Only a style that needs a waveform watches it, so the
+/// style is a wave kind. Only a style that needs a waveform watches it, so the
 /// decoder never runs for a flat bar.
 final seekPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>((ref) {
   final chosen = ref.watch(seekBarStyleProvider);
@@ -60,9 +60,13 @@ final seekPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>((ref) {
   return switch (view.status) {
     WaveformStatus.computing => plain,
     WaveformStatus.ready => SeekPreviewDraw(style: chosen, levels: view.levels),
-    WaveformStatus.none => SeekPreviewDraw(
-      style: seekFallbackStyle(ref.watch(seekBarFallbackShownProvider)),
-      fallbackShown: true,
-    ),
+    // Only a wave kind is replaced; the squiggle that follows the music stays
+    // the squiggle and drifts, as the real bar does.
+    WaveformStatus.none when waveSeekBarStyles.contains(chosen) =>
+      SeekPreviewDraw(
+        style: seekFallbackStyle(ref.watch(seekBarFallbackShownProvider)),
+        fallbackShown: true,
+      ),
+    WaveformStatus.none => plain,
   };
 });

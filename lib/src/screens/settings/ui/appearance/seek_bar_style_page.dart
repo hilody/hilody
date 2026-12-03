@@ -11,13 +11,12 @@ import '../../../plugins/plugin_paths.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'seek_bar_colour_section.dart';
-
 import 'seek_bar_fallback_picker.dart';
 import 'seek_bar_preview_card.dart';
 import 'seek_bar_preview_clock.dart';
 import 'seek_bar_previews.dart';
-import 'seek_bar_style_sheet.dart';
 import 'seek_bar_style_labels.dart';
+import 'seek_bar_style_sheet.dart';
 
 export 'seek_bar_style_labels.dart' show seekBarStyleTitle;
 

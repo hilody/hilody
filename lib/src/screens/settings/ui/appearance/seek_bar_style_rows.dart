@@ -134,19 +134,21 @@ class SeekStyleRows {
     String? description,
   }) {
     final changed = _changed.contains(key);
-    final originLabel = labels.entries
-        .where((e) => e.key.name == _origin[key])
-        .map((e) => e.value)
-        .firstOrNull;
+    // The label of the origin value; its raw name if it is not listed.
+    final originLabel =
+        labels.entries
+            .where((e) => e.key.name == _origin[key])
+            .map((e) => e.value)
+            .firstOrNull ??
+        _origin[key] ??
+        '';
     return KSegmentedRow<T>(
       title: title,
       value: value,
       description: description,
       onChanged: (v) => write(key, v),
-      resetLabel: changed && originLabel != null
-          ? l10n.settingsSeekBarRowReset(originLabel)
-          : null,
-      onReset: changed && originLabel != null ? () => reset(key) : null,
+      resetLabel: changed ? l10n.settingsSeekBarRowReset(originLabel) : null,
+      onReset: changed ? () => reset(key) : null,
       segments: [
         for (final e in labels.entries)
           KSegment<T>(value: e.key, label: e.value),

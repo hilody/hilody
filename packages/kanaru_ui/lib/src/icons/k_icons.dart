@@ -108,8 +108,7 @@ abstract final class KIcons {
   static const IconData filter = FluentIcons.filter_24_regular;
   static const IconData close = FluentIcons.dismiss_24_regular;
 
-  /// Fallback mark of a preview card: outline when off, filled when on.
-  static const IconData fallbackStar = FluentIcons.star_24_regular;
+  /// Fallback mark of a preview card (passive, filled).
   static const IconData fallbackStarFilled = FluentIcons.star_24_filled;
 
   /// "Tuỳ chỉnh" action of a preview card.

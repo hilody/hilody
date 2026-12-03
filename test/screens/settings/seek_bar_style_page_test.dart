@@ -695,6 +695,27 @@ void main() {
       expect(find.text('In use: Bars'), findsOneWidget);
     });
 
+    testWidgets('the squiggle that follows the music is never replaced', (
+      tester,
+    ) async {
+      final store = MemorySettingsStore();
+      await store.write('playback.seek_bar_style', SeekBarStyle.squiggle.name);
+      await store.write('playback.seek_bar_tuning', {
+        'squiggle': {'motion': 'music'},
+      });
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+        store: store,
+        overrides: playing(
+          const WaveformView(entryId: 7, status: WaveformStatus.none),
+        ),
+      );
+      expect(drawn(tester), SeekBarStyle.squiggle);
+      expect(noWaveNotice(), findsNothing);
+    });
+
     testWidgets('a style that needs no waveform has no such notice', (
       tester,
     ) async {

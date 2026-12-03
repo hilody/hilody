@@ -1,6 +1,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
@@ -10,6 +11,7 @@ import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 
 import '../../support/icon_button_finders.dart';
+import '../../support/memory_settings_store.dart';
 import 'support/settings_host.dart';
 
 /// The semantics node labelled [label] whose enabled state is [enabled].
@@ -366,6 +368,70 @@ void main() {
     expect(rowReset, greaterThan(order.indexOf('Close')));
     expect(rowReset, lessThan(star));
     semantics.dispose();
+  });
+
+  group('phone-size window: the body scrolls to the footer and the switch', () {
+    // Opened from the footer button of Xem trước, which is on screen at the
+    // top of the page whatever the height.
+    Future<SettingsHarness> openFromFooter(
+      WidgetTester tester,
+      SeekBarStyle style,
+      double textScale,
+    ) async {
+      final store = MemorySettingsStore();
+      await store.write('playback.seek_bar_style', style.name);
+      final h = await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        size: const Size(400, 800),
+        reduceMotion: true,
+        scaffold: true,
+        textScale: textScale,
+        store: store,
+      );
+      await tester.tap(find.text('Customise'));
+      await tester.pumpAndSettle();
+      return h;
+    }
+
+    Finder inSheet(Finder f) =>
+        find.descendant(of: find.byType(KCustomiseSheetFrame), matching: f);
+
+    Future<void> reach(WidgetTester tester, Finder target) =>
+        tester.scrollUntilVisible(
+          target,
+          200,
+          scrollable: inSheet(find.byType(Scrollable)).first,
+        );
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('flat bar at ${scale * 100} % text: reset all is reachable', (
+        tester,
+      ) async {
+        final h = await openFromFooter(tester, SeekBarStyle.flat, scale);
+        await tester.tap(inSheet(find.text('Dots')));
+        await tester.pumpAndSettle();
+        await reach(tester, find.text('Reset all to default'));
+        await tester.tap(find.text('Reset all to default'));
+        await tester.pumpAndSettle();
+        expect(
+          h.container.read(seekStyleTuningProvider),
+          SeekStyleTuning.empty,
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('squiggle at ${scale * 100} % text: the star switch works', (
+        tester,
+      ) async {
+        final h = await openFromFooter(tester, SeekBarStyle.squiggle, scale);
+        await reach(tester, find.text('Fallback style ★'));
+        await tester.tap(find.text('Fallback style ★'));
+        await tester.pumpAndSettle();
+        expect(h.store.read('playback.seek_bar_fallback'), 'squiggle');
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 
   testWidgets('200 % text: the flat sheet has no overflow', (tester) async {
