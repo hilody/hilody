@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
+import '../../../../playback/ui/seek_bar_look.dart' show seekColoursOf;
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
+import 'seek_bar_colour_section.dart';
 import 'seek_bar_customise_sheet.dart';
 import 'seek_bar_preview_card.dart';
 import 'seek_bar_preview_clock.dart';
@@ -68,6 +70,7 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
           hintTitle: title,
           children: [_cards(l10n)],
         ),
+        const SeekBarColourSection(),
       ],
     );
   }
@@ -78,6 +81,8 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
     final wave = ref.watch(waveSeekOptionsProvider);
     final squiggle = ref.watch(squiggleSeekOptionsProvider);
     final flat = ref.watch(flatSeekOptionsProvider);
+    final paint = ref.watch(seekPaintProvider);
+    final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
     KFallbackMark? mark(SeekBarStyle kind) {
       final target = switch (kind) {
         SeekBarStyle.squiggle => SeekBarFallback.squiggle,
@@ -111,6 +116,8 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
                 wave: wave,
                 squiggle: squiggle,
                 flat: flat,
+                paint: paint,
+                colors: colors,
                 playing: playing,
               ),
               title: seekBarStyleTitle(l10n, kind),

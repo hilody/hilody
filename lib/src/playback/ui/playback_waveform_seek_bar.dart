@@ -9,6 +9,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../domain/playback_views.dart';
 import '../domain/seek_bar_options.dart';
 import '../domain/seek_bar_style.dart';
+import '../domain/seek_paint.dart';
 import '../domain/waveform.dart';
 import '../state/playback_position_provider.dart';
 import '../state/playback_providers.dart';
@@ -122,6 +123,8 @@ class _PlaybackWaveformSeekBarState
     final squiggle = ref.watch(squiggleSeekOptionsProvider);
     final wave = ref.watch(waveSeekOptionsProvider);
     final flatOptions = ref.watch(flatSeekOptionsProvider);
+    final paint = ref.watch(seekPaintProvider);
+    final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
     final playing = ref.watch(isPlayingProvider);
     // Not watched when no waveform is needed, so the decoder never starts for
     // a flat bar or a squiggle that does not follow the music.
@@ -155,7 +158,7 @@ class _PlaybackWaveformSeekBarState
         track: trackId,
         position: position,
         duration: duration,
-        look: flatLookOf(flatOptions),
+        look: flatLookOf(flatOptions, paint, colors),
         playing: playing,
         semanticLabel: label,
         semanticValue: value,
@@ -168,7 +171,7 @@ class _PlaybackWaveformSeekBarState
         track: trackId,
         position: position,
         duration: duration,
-        look: squiggleLookOf(squiggle),
+        look: squiggleLookOf(squiggle, paint, colors),
         playing: playing,
         levels: ready ? view.levels : null,
         levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,
@@ -188,7 +191,7 @@ class _PlaybackWaveformSeekBarState
         duration: duration,
         status: status,
         kind: seekKindOf(style)!,
-        look: waveLookOf(wave),
+        look: waveLookOf(wave, paint, colors),
         levels: ready ? view.levels : null,
         levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,
         fallback: _fallbackTrack(
@@ -196,6 +199,8 @@ class _PlaybackWaveformSeekBarState
           playing,
           squiggle,
           flatOptions,
+          paint,
+          colors,
         ),
         semanticLabel: label,
         semanticValue: value,
@@ -215,16 +220,18 @@ class _PlaybackWaveformSeekBarState
     bool playing,
     SquiggleSeekOptions squiggle,
     FlatSeekOptions flat,
+    SeekPaint paint,
+    KSeekColors? colors,
   ) {
     return switch (fallback) {
       SeekBarFallback.squiggle => (context, state) => KSquiggleTrack(
         state: state,
-        look: squiggleLookOf(squiggle, asFallback: true),
+        look: squiggleLookOf(squiggle, paint, colors, asFallback: true),
         playing: playing,
       ),
       SeekBarFallback.flat => (context, state) => KFlatSeekTrack(
         state: state,
-        look: flatLookOf(flat),
+        look: flatLookOf(flat, paint, colors),
         playing: playing,
       ),
     };

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
+import '../../../../playback/ui/seek_bar_look.dart' show seekColoursOf;
 import 'seek_bar_preview_clock.dart';
 import 'seek_bar_previews.dart';
 import '../../../../foundation/format/duration_clock.dart';
@@ -48,6 +49,8 @@ class _SeekDemoBarState extends ConsumerState<SeekDemoBar> {
     final wave = ref.watch(waveSeekOptionsProvider);
     final squiggle = ref.watch(squiggleSeekOptionsProvider);
     final flat = ref.watch(flatSeekOptionsProvider);
+    final paint = ref.watch(seekPaintProvider);
+    final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
     return ListenableBuilder(
       listenable: widget.clock,
       builder: (context, _) {
@@ -66,6 +69,8 @@ class _SeekDemoBarState extends ConsumerState<SeekDemoBar> {
                 wave: wave,
                 squiggle: squiggle,
                 flat: flat,
+                paint: paint,
+                colors: colors,
                 playing: clock.playing,
                 semanticLabel: l10n.playbackSeek,
                 semanticValue: l10n.playbackPositionValue(

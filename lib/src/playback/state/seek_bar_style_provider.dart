@@ -1,6 +1,7 @@
 import '../../platform/state/settings_providers.dart';
 import '../domain/seek_bar_options.dart';
 import '../domain/seek_bar_style.dart';
+import '../domain/seek_paint.dart';
 
 /// Read and write side of the seek bar style.
 final seekBarStyleProvider = settingNotifierProvider(seekBarStyleSetting);
@@ -18,3 +19,6 @@ final squiggleSeekOptionsProvider = settingNotifierProvider(
 
 /// Options of the flat bar kind.
 final flatSeekOptionsProvider = settingNotifierProvider(flatSeekOptionsSetting);
+
+/// The Màu section: fill mode and colour boxes shared by the built-in kinds.
+final seekPaintProvider = settingNotifierProvider(seekPaintSetting);

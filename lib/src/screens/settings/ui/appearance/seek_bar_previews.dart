@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../playback/domain/seek_bar_options.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
+import '../../../../playback/domain/seek_paint.dart';
 import '../../../../playback/ui/seek_bar_look.dart';
 
 /// Where the card preview is drawn: 38 % of the track.
@@ -38,6 +39,8 @@ Widget buildSeekStyleBar({
   WaveSeekOptions wave = WaveSeekOptions.defaults,
   SquiggleSeekOptions squiggle = SquiggleSeekOptions.defaults,
   FlatSeekOptions flat = FlatSeekOptions.defaults,
+  SeekPaint paint = SeekPaint.defaults,
+  KSeekColors? colors,
   bool playing = false,
   String? semanticLabel,
   String? semanticValue,
@@ -55,7 +58,7 @@ Widget buildSeekStyleBar({
       levels: sampleSeekLevels,
       status: KWaveformStatus.ready,
       kind: kind,
-      look: waveLookOf(wave),
+      look: waveLookOf(wave, paint, colors),
       semanticLabel: semanticLabel,
       semanticValue: semanticValue,
       bubbleLabel: bubbleLabel,
@@ -71,7 +74,7 @@ Widget buildSeekStyleBar({
       position: position,
       duration: duration,
       onSeek: onSeek,
-      look: squiggleLookOf(squiggle),
+      look: squiggleLookOf(squiggle, paint, colors),
       playing: playing,
       levels: sampleSeekLevels,
       semanticLabel: semanticLabel,
@@ -89,7 +92,7 @@ Widget buildSeekStyleBar({
       position: position,
       duration: duration,
       onSeek: onSeek,
-      look: flatLookOf(flat),
+      look: flatLookOf(flat, paint, colors),
       playing: playing,
       semanticLabel: semanticLabel,
       semanticValue: semanticValue,
@@ -124,6 +127,8 @@ class SeekStylePreview extends StatelessWidget {
     this.wave = WaveSeekOptions.defaults,
     this.squiggle = SquiggleSeekOptions.defaults,
     this.flat = FlatSeekOptions.defaults,
+    this.paint = SeekPaint.defaults,
+    this.colors,
     this.playing = false,
   });
 
@@ -131,6 +136,11 @@ class SeekStylePreview extends StatelessWidget {
   final WaveSeekOptions wave;
   final SquiggleSeekOptions squiggle;
   final FlatSeekOptions flat;
+
+  /// The shared Màu section ([paint]) and the colours it gives the painters
+  /// ([colors], from `seekColoursOf`; null while every box follows the app).
+  final SeekPaint paint;
+  final KSeekColors? colors;
   final bool playing;
 
   @override
@@ -149,6 +159,8 @@ class SeekStylePreview extends StatelessWidget {
                 wave: wave,
                 squiggle: squiggle,
                 flat: flat,
+                paint: paint,
+                colors: colors,
                 playing: playing,
               ),
             ),

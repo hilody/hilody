@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_motion.dart';
 import 'k_seek_gesture_area.dart';
+import 'seek_colors.dart';
 import 'seek_look.dart';
 import 'wave_style.dart';
 import 'waveform_bars.dart';
@@ -116,12 +117,13 @@ class WaveformBandFrames {
     final fade = phase.fallbackT;
     final grown = phase.kind == WaveformPhaseKind.shown && phase.growT >= 1;
     final steady = grown && fade <= 0 && live != null && live.isNotEmpty;
+    final colors = resolveSeekColors(look.colors, scheme);
     final style = WaveStyle(
       kind: kind,
       look: look,
       palette: WavePalette(
-        primary: scheme.primary,
-        tertiary: scheme.tertiary,
+        primary: colors.a,
+        tertiary: colors.b,
         outline: scheme.outlineVariant,
       ),
     );

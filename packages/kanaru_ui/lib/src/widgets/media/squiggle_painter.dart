@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 
@@ -92,6 +93,26 @@ class SquigglePaintCache {
     ..strokeCap = StrokeCap.round
     ..strokeJoin = StrokeJoin.round;
   final path = Path();
+
+  ui.Shader? _gradient;
+  double _gradientWidth = -1;
+  Color? _gradientA;
+  Color? _gradientB;
+
+  /// The `a -> b` shader across [width]; the same object while the width and
+  /// colours stay equal.
+  ui.Shader gradient(double width, Color a, Color b) {
+    if (_gradient == null ||
+        _gradientWidth != width ||
+        _gradientA != a ||
+        _gradientB != b) {
+      _gradientWidth = width;
+      _gradientA = a;
+      _gradientB = b;
+      _gradient = ui.Gradient.linear(Offset.zero, Offset(width, 0), [a, b]);
+    }
+    return _gradient!;
+  }
 }
 
 /// Paints the squiggle: a wavy played line that drifts while playing and
@@ -104,16 +125,21 @@ class SquigglePainter extends CustomPainter {
     required this.progress,
     required this.look,
     required this.primary,
+    Color? secondary,
     required this.surface,
     required this.cache,
     required this.clock,
     required this.showThumb,
     this.level,
-  }) : super(repaint: clock);
+  }) : secondary = secondary ?? primary,
+       super(repaint: clock);
 
   final double progress;
   final KSquiggleLook look;
   final Color primary;
+
+  /// The far end of the played gradient (see [KSquiggleLook.gradient]).
+  final Color secondary;
   final Color surface;
   final SquigglePaintCache cache;
   final SeekClock clock;
@@ -172,7 +198,11 @@ class SquigglePainter extends CustomPainter {
         if (x >= end) break;
         x = math.min(end, x + _step);
       }
-      cache.stroke.color = primary;
+      cache.stroke
+        ..shader = look.gradient
+            ? cache.gradient(size.width, primary, secondary)
+            : null
+        ..color = primary;
       canvas.drawPath(path, cache.stroke);
     }
 
@@ -194,6 +224,7 @@ class SquigglePainter extends CustomPainter {
       old.progress != progress ||
       old.look != look ||
       old.primary != primary ||
+      old.secondary != secondary ||
       old.surface != surface ||
       old.level != level ||
       old.showThumb != showThumb ||

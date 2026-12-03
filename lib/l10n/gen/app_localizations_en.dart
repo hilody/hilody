@@ -3150,14 +3150,119 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSeekBarReset => 'Reset to default';
 
   @override
+  String get settingsSeekBarColourTitle => 'Colour';
+
+  @override
+  String get settingsSeekBarColourHint =>
+      'Shared by every style, except plugin styles that keep their own colours.';
+
+  @override
+  String get settingsSeekBarColourReset =>
+      'Reset colour: App colour · One colour';
+
+  @override
+  String get settingsSeekBarColourResetDone => 'Colour reset.';
+
+  @override
+  String get settingsSeekBarColourUndo => 'Undo';
+
+  @override
+  String get settingsSeekBarFillTitle => 'Fill style';
+
+  @override
+  String get settingsSeekBarFillSolid => 'One colour';
+
+  @override
+  String get settingsSeekBarFillGradient => 'Gradient';
+
+  @override
+  String get settingsSeekBarFillHeight => 'By height';
+
+  @override
+  String get settingsSeekBarFillHeightDesc =>
+      'Low bars take the low colour, tall bars the high colour.';
+
+  @override
+  String settingsSeekBarFillHeightFlat(String style) {
+    return '$style has no height, so it is filled like Gradient.';
+  }
+
+  @override
+  String get settingsSeekBarBoxColour => 'Colour';
+
+  @override
+  String get settingsSeekBarBoxStart => 'Start';
+
+  @override
+  String get settingsSeekBarBoxEnd => 'End';
+
+  @override
+  String get settingsSeekBarBoxLow => 'Low';
+
+  @override
+  String get settingsSeekBarBoxHigh => 'High';
+
+  @override
+  String get settingsSeekBarDialogColour => 'Colour';
+
+  @override
+  String get settingsSeekBarDialogStart => 'Start colour';
+
+  @override
+  String get settingsSeekBarDialogEnd => 'End colour';
+
+  @override
+  String get settingsSeekBarDialogLow => 'Low colour';
+
+  @override
+  String get settingsSeekBarDialogHigh => 'High colour';
+
+  @override
+  String get settingsSeekBarColourFromApp => 'App colour · From the cover';
+
+  @override
+  String get settingsSeekBarColourNoteLighter =>
+      'Your colour is made lighter to read clearly on a dark background.';
+
+  @override
+  String get settingsSeekBarColourNoteDarker =>
+      'Your colour is made darker to read clearly on a light background.';
+
+  @override
+  String get settingsSeekBarColourNoteTheme =>
+      'Your colour is made darker or lighter by the theme so it stays easy to read.';
+
+  @override
+  String get settingsColourPickerSuggestions => 'Suggestions';
+
+  @override
+  String get settingsColourPickerApp => 'App colour';
+
+  @override
+  String get settingsColourPickerCover => 'Cover';
+
+  @override
+  String get settingsColourPickerWheel => 'Hue and shade';
+
+  @override
+  String get settingsColourPickerCode => 'Colour code';
+
+  @override
+  String get settingsColourPickerCodeIncomplete =>
+      'The code is not 6 characters yet: the colour is unchanged.';
+
+  @override
+  String get settingsColourPickerCancel => 'Cancel';
+
+  @override
+  String get settingsColourPickerChoose => 'Choose';
+
+  @override
   String get settingsSeekBarDriftNote =>
       'A track with no waveform drifts steadily.';
 
   @override
   String get settingsSeekBarRowDensity => 'Density';
-
-  @override
-  String get settingsSeekBarRowPlayed => 'Played colour';
 
   @override
   String get settingsSeekBarRowRest => 'Unplayed part';
@@ -3209,15 +3314,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarOptThin => 'Thin';
-
-  @override
-  String get settingsSeekBarOptSingle => 'One colour';
-
-  @override
-  String get settingsSeekBarOptGradient => 'Gradient';
-
-  @override
-  String get settingsSeekBarOptByHeight => 'By height';
 
   @override
   String get settingsSeekBarOptDim => 'Faded';

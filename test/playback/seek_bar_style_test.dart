@@ -1,13 +1,16 @@
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Theme;
 import 'package:flutter_riverpod/flutter_riverpod.dart' show NotifierProvider;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/playback_views.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/domain/seek_paint.dart';
 import 'package:kanaru/src/playback/domain/waveform.dart';
+import 'package:kanaru/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
 import 'package:kanaru/src/playback/state/playback_position_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
@@ -333,6 +336,104 @@ void main() {
     });
   }
 
+  group('custom colours', () {
+    const custom = SeekPaint(
+      mode: SeekPaintMode.gradient,
+      a: SeekBoxCustom(0xFFE53935),
+      b: SeekBoxCustom(0xFF3949AB),
+    );
+
+    KSeekColors expected(WidgetTester tester) {
+      final scheme = Theme.of(tester.element(find.byType(Align).first))
+          .colorScheme;
+      return seekColoursOf(custom, scheme)!;
+    }
+
+    for (final style in SeekBarStyle.values) {
+      testWidgets('a stored custom colour reaches the ${style.name} bar', (
+        tester,
+      ) async {
+        final host = await pumpWithPlayer(
+          tester,
+          const Align(child: PlaybackWaveformSeekBar()),
+          overrides: [
+            _fourMinutes,
+            _startsAt(seekBarStyleProvider, seekBarStyleSetting, style),
+            _startsAt(seekPaintProvider, seekPaintSetting, custom),
+          ],
+        );
+        await host.letStreamsArrive(tester);
+        final want = expected(tester);
+        final got = switch (style) {
+          SeekBarStyle.flat =>
+            tester
+                .widget<KFlatStyledSeekBar>(find.byType(KFlatStyledSeekBar))
+                .look
+                .colors,
+          SeekBarStyle.squiggle =>
+            tester
+                .widget<KSquiggleSeekBar>(find.byType(KSquiggleSeekBar))
+                .look
+                .colors,
+          _ => _bar(tester).look.colors,
+        };
+        expect(got, want);
+        expect(got!.a, isNot(want.b));
+        if (style != SeekBarStyle.flat && style != SeekBarStyle.squiggle) {
+          expect(_bar(tester).look.played, KWavePlayed.gradient);
+        }
+      });
+    }
+
+    for (final (name, fallback) in [
+      ('squiggle', SeekBarFallback.squiggle),
+      ('flat', SeekBarFallback.flat),
+    ]) {
+      testWidgets('a stored custom colour reaches the $name ★ fallback track', (
+        tester,
+      ) async {
+        final host = await pumpWithPlayer(
+          tester,
+          const Align(child: PlaybackWaveformSeekBar()),
+          overrides: [
+            _fourMinutes,
+            _CountingWaveform(status: WaveformStatus.none).override,
+            _startsAt(
+              seekBarFallbackProvider,
+              seekBarFallbackSetting,
+              fallback,
+            ),
+            _startsAt(seekPaintProvider, seekPaintSetting, custom),
+          ],
+        );
+        await host.letStreamsArrive(tester);
+        await tester.pump(const Duration(milliseconds: 300));
+        final colours = fallback == SeekBarFallback.squiggle
+            ? tester
+                  .widget<KSquiggleTrack>(find.byType(KSquiggleTrack))
+                  .look
+                  .colors
+            : tester
+                  .widget<KFlatSeekTrack>(find.byType(KFlatSeekTrack))
+                  .look
+                  .colors;
+        expect(colours, expected(tester));
+      });
+    }
+
+    testWidgets('the default paint leaves the looks without colours', (
+      tester,
+    ) async {
+      final host = await pumpWithPlayer(
+        tester,
+        const Align(child: PlaybackWaveformSeekBar()),
+        overrides: [_fourMinutes],
+      );
+      await host.letStreamsArrive(tester);
+      expect(_bar(tester).look.colors, isNull);
+    });
+  });
+
   testWidgets('the ★ fallback keeps its own look, not the wave look', (
     tester,
   ) async {
@@ -346,7 +447,6 @@ void main() {
           waveSeekOptionsProvider,
           waveSeekOptionsSetting,
           const WaveSeekOptions(
-            played: WavePlayed.gradient,
             density: WaveDensity.dense,
             rest: WaveRest.outline,
           ),

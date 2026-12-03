@@ -24,7 +24,7 @@ void main() {
       isFalse,
     );
     expect(
-      const FlatSeekOptions().copyWith(played: FlatPlayed.gradient).isDefault,
+      const FlatSeekOptions().copyWith(effect: FlatEffect.shine).isDefault,
       isFalse,
     );
   });
@@ -32,7 +32,6 @@ void main() {
   test('every group round-trips through its setting', () {
     const wave = WaveSeekOptions(
       density: WaveDensity.dense,
-      played: WavePlayed.height,
       rest: WaveRest.outline,
       feedback: WaveFeedback.lens,
     );
@@ -45,7 +44,6 @@ void main() {
     const flat = FlatSeekOptions(
       thickness: FlatThickness.thick,
       thumb: SeekThumb.none,
-      played: FlatPlayed.gradient,
       effect: FlatEffect.comet,
     );
     expect(
@@ -70,12 +68,10 @@ void main() {
   test('a bad or missing field takes its default, others survive', () {
     final o = WaveSeekOptions.fromJson({
       'density': 'dense',
-      'played': 'rainbow',
       'rest': 7,
       'extra': true,
     });
     expect(o.density, WaveDensity.dense);
-    expect(o.played, WavePlayed.single);
     expect(o.rest, WaveRest.dim);
     expect(o.feedback, WaveFeedback.off);
     final s = SquiggleSeekOptions.fromJson({'motion': 'still', 'thumb': null});
@@ -100,5 +96,29 @@ void main() {
         throwsA(isA<FormatException>()),
       );
     }
+  });
+
+  test('a stored map with the old played field decodes the rest', () {
+    final o = WaveSeekOptions.fromJson({
+      'density': 'dense',
+      'played': 'gradient',
+      'rest': 'outline',
+      'feedback': 'jelly',
+    });
+    expect(
+      o,
+      const WaveSeekOptions(
+        density: WaveDensity.dense,
+        rest: WaveRest.outline,
+        feedback: WaveFeedback.jelly,
+      ),
+    );
+    expect(o.toJson().containsKey('played'), isFalse);
+    final f = FlatSeekOptions.fromJson({
+      'played': 'gradient',
+      'effect': 'comet',
+    });
+    expect(f, const FlatSeekOptions(effect: FlatEffect.comet));
+    expect(f.toJson().containsKey('played'), isFalse);
   });
 }

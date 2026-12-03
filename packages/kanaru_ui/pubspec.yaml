@@ -13,6 +13,7 @@ dependencies:
   material_ui: ^1.10.0
   fluentui_system_icons: ^1.1.273
   gap: ^3.1.0
+  flex_color_picker: ^4.0.0
 
 dev_dependencies:
   flutter_test:

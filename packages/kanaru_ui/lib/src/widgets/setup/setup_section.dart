@@ -20,6 +20,7 @@ class SetupSection extends StatelessWidget {
     this.hintTooltip,
     this.hintTitle,
     this.action,
+    this.inlineAction = false,
   }) : assert(
          hint == null || hintTooltip != null,
          'a hint needs the accessible name of its icon',
@@ -39,9 +40,13 @@ class SetupSection extends StatelessWidget {
   /// Heading of the sheet / panel a long [hint] opens in.
   final String? hintTitle;
 
-  /// A text button beside the title (for example "Cập nhật tất cả"). From
-  /// 1.5x text scale it moves under the title.
+  /// A button beside the title (for example "Cập nhật tất cả"). From 1.5x
+  /// text scale it moves under the title, unless [inlineAction] is set.
   final Widget? action;
+
+  /// Keeps [action] beside the title at every text scale (an icon button
+  /// that must not move the heading row).
+  final bool inlineAction;
 
   /// From this text scale [action] drops under the title.
   static const double _stackScale = 1.5;
@@ -55,6 +60,7 @@ class SetupSection extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final stacked =
         action != null &&
+        !inlineAction &&
         MediaQuery.textScalerOf(context).scale(14) / 14 >= _stackScale;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

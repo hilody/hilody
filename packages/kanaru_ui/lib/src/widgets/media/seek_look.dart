@@ -1,3 +1,4 @@
+import 'seek_colors.dart';
 import 'waveform_bars.dart' show waveformMaxExtent;
 
 /// Which shape the waveform seek bar draws.
@@ -70,6 +71,7 @@ class KWaveLook {
     this.played = KWavePlayed.single,
     this.rest = KWaveRest.dim,
     this.feedback = KSeekFeedback.off,
+    this.colors,
   });
 
   final KWaveDensity density;
@@ -77,16 +79,20 @@ class KWaveLook {
   final KWaveRest rest;
   final KSeekFeedback feedback;
 
+  /// Explicit colours; null draws with the theme's.
+  final KSeekColors? colors;
+
   @override
   bool operator ==(Object other) =>
       other is KWaveLook &&
       other.density == density &&
       other.played == played &&
       other.rest == rest &&
-      other.feedback == feedback;
+      other.feedback == feedback &&
+      other.colors == colors;
 
   @override
-  int get hashCode => Object.hash(density, played, rest, feedback);
+  int get hashCode => Object.hash(density, played, rest, feedback, colors);
 }
 
 /// The marker at the playing position of the squiggle and flat bars.
@@ -147,6 +153,8 @@ class KSquiggleLook {
     this.wavelength = KSquiggleWavelength.mid,
     this.motion = KSquiggleMotion.drift,
     this.thumb = KSeekThumb.bar,
+    this.colors,
+    this.gradient = false,
   });
 
   final KSquiggleAmplitude amplitude;
@@ -154,16 +162,25 @@ class KSquiggleLook {
   final KSquiggleMotion motion;
   final KSeekThumb thumb;
 
+  /// Explicit colours; null draws with the theme's.
+  final KSeekColors? colors;
+
+  /// The played line blends from colour A to colour B across the track.
+  final bool gradient;
+
   @override
   bool operator ==(Object other) =>
       other is KSquiggleLook &&
       other.amplitude == amplitude &&
       other.wavelength == wavelength &&
       other.motion == motion &&
-      other.thumb == thumb;
+      other.thumb == thumb &&
+      other.colors == colors &&
+      other.gradient == gradient;
 
   @override
-  int get hashCode => Object.hash(amplitude, wavelength, motion, thumb);
+  int get hashCode =>
+      Object.hash(amplitude, wavelength, motion, thumb, colors, gradient);
 }
 
 /// Thickness of the flat track in dp; it grows by 2 while the bar is active.
@@ -209,6 +226,7 @@ class KFlatLook {
     this.thumb = KSeekThumb.bar,
     this.played = KFlatPlayed.single,
     this.effect = KFlatEffect.off,
+    this.colors,
   });
 
   final KFlatThickness thickness;
@@ -216,14 +234,18 @@ class KFlatLook {
   final KFlatPlayed played;
   final KFlatEffect effect;
 
+  /// Explicit colours; null draws with the theme's.
+  final KSeekColors? colors;
+
   @override
   bool operator ==(Object other) =>
       other is KFlatLook &&
       other.thickness == thickness &&
       other.thumb == thumb &&
       other.played == played &&
-      other.effect == effect;
+      other.effect == effect &&
+      other.colors == colors;
 
   @override
-  int get hashCode => Object.hash(thickness, thumb, played, effect);
+  int get hashCode => Object.hash(thickness, thumb, played, effect, colors);
 }

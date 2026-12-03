@@ -24,6 +24,7 @@ export 'k_seek_gesture_area.dart';
 export 'k_seek_time_bubble.dart';
 export 'k_source_avatar.dart';
 export 'k_waveform_seek_bar.dart';
+export 'seek_colors.dart';
 export 'seek_look.dart';
 export 'waveform_bars.dart';
 // The band painter needs the unexported WaveStyle, so it is internal.
