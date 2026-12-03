@@ -72,6 +72,11 @@ class OpenFlow {
     final outcome = await _outcome(p, call);
     if (outcome == null) {
       if (!call.abandoned) {
+        // The shared open did not finish in time (install id and time only).
+        _log.info(
+          'open deadline passed after ${call.elapsed().inMilliseconds} ms '
+          '(${t.installId})',
+        );
         r.fail(url, call.seq, t.installId, ProxyRefusal.timeout);
       }
       r.leave(p, call);

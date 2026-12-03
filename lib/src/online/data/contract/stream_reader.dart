@@ -7,8 +7,8 @@ import 'output_json.dart';
 
 /// Reads the output of `stream`: `{url, headers?, mimeType, bitrate?,
 /// expiresAtMs?}`. The url and headers are checked first, so a bad url is
-/// invalid whatever the type. A well-formed type this app cannot play (HLS,
-/// ogg, flac) reads as [StreamUnsupported]. Throws [OnlineOutputException]
+/// invalid whatever the type. A well-formed type this app cannot play (ogg,
+/// flac, `video/mp2t`) reads as [StreamUnsupported]. Throws [OnlineOutputException]
 /// for a bad `url`, `headers` or `mimeType`.
 StreamRead readStreamOutput(String json) {
   final data = decodeOutput(json);
@@ -58,8 +58,8 @@ final _wellFormed = RegExp(r'^(audio|video|application)/[a-z0-9!#$&^_.+-]+$');
 const _maxMimeChars = 200;
 final _control = RegExp(r'\p{Cc}', unicode: true);
 
-// Types the player has a demuxer for. Every HLS type and anything else is
-// unsupported for now.
+// Types the player has a demuxer for, plus the HLS playlist types (the proxy
+// flattens those into one fMP4 body). Anything else is unsupported.
 const _containers = {
   'audio/mpeg': StreamContainer.mp3,
   'audio/mp3': StreamContainer.mp3,
@@ -69,6 +69,10 @@ const _containers = {
   'audio/webm': StreamContainer.webm,
   'video/webm': StreamContainer.webm,
   'audio/x-matroska': StreamContainer.webm,
+  'application/vnd.apple.mpegurl': StreamContainer.hls,
+  'application/x-mpegurl': StreamContainer.hls,
+  'audio/mpegurl': StreamContainer.hls,
+  'audio/x-mpegurl': StreamContainer.hls,
 };
 
 Uri _streamUrl(Object? value) {

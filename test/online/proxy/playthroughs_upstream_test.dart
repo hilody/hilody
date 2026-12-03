@@ -50,9 +50,11 @@ void main() {
   });
 
   group('upstream failures', () {
-    test('403 on the first chunk is http-403', () async {
+    test('403 on the first chunk and on the fresh retry is http-403', () async {
       w = await ProxyWorld.start();
-      w.fixture.status(0, 403);
+      w.fixture
+        ..status(0, 403)
+        ..status(1, 403);
       final u = w.url();
       expect(await w.open(u), isNull);
       expectRefused(u, 'http-403');
@@ -183,7 +185,9 @@ void main() {
       'a failed open is discarded and the next call starts afresh',
       () async {
         w = await ProxyWorld.start();
-        w.fixture.status(0, 403);
+        w.fixture
+          ..status(0, 403)
+          ..status(1, 403);
         final u = w.url();
         expect(await w.open(u), isNull);
         expect(w.playthroughs.count, 0);

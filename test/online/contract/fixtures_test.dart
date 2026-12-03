@@ -60,8 +60,8 @@ const _containers = <String, Set<StreamContainer>>{
   'jamendo': {StreamContainer.mp3},
   'youtube': {StreamContainer.webm, StreamContainer.mp4},
   'bilibili': {StreamContainer.mp4},
-  // SoundCloud answers HLS only: the stream test expects StreamUnsupported.
-  'soundcloud': <StreamContainer>{},
+  // SoundCloud answers HLS only.
+  'soundcloud': {StreamContainer.hls},
   'zingmp3-source': {StreamContainer.mp3},
 };
 
@@ -96,16 +96,6 @@ void main() {
 
       test('stream reads as a playable answer on a covered host', () {
         final read = readStreamOutput(_read(slug, 'stream'));
-        if (slug == 'soundcloud') {
-          // The recording shows an HLS playlist (8 of 10 first search hits
-          // were HLS, the rest failed): this app cannot play it yet.
-          expect(read, isA<StreamUnsupported>());
-          expect(
-            (read as StreamUnsupported).mediaType,
-            'application/vnd.apple.mpegurl',
-          );
-          return;
-        }
         expect(read, isA<StreamPlayable>());
         final answer = (read as StreamPlayable).answer;
         expect(_containers[slug], contains(answer.container));

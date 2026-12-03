@@ -8,6 +8,8 @@ import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../../plugins/domain/net/cancel_token.dart';
 import '../../domain/contract/stream_answer.dart';
+import 'hls/hls_open.dart' show HlsFlat;
+import 'hls/hls_segment_store.dart';
 import 'proxy_limits.dart';
 import 'upstream_chunk.dart';
 
@@ -66,6 +68,12 @@ class Playthrough {
   int total = 0;
   StreamAnswer? answer;
   UpstreamTarget? target;
+
+  /// An HLS stream: its flat layout and the segments served from it. Set
+  /// together by the open, for the life of the playthrough; [format] is
+  /// `mov` and [total] the layout's.
+  HlsFlat? hls;
+  SegmentStore? segments;
 
   /// Calls waiting for the shared open, and completed calls not abandoned.
   int waiters = 0;
@@ -145,6 +153,7 @@ class Playthrough {
       cut();
     }
     releaseHead();
+    segments?.dispose();
     _onEnded(this);
   }
 

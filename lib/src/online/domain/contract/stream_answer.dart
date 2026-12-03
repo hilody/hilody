@@ -1,5 +1,5 @@
 /// The container a stream is expected to hold.
-enum StreamContainer { mp3, mp4, webm }
+enum StreamContainer { mp3, mp4, webm, hls }
 
 /// A checked answer of the `stream` script. Never printed with its url or
 /// headers: they can carry credentials.

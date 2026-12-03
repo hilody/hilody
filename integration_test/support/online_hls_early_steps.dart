@@ -1,0 +1,114 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/media/domain/play_context.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
+
+import 'online_hls_fixture.dart';
+import 'online_hls_harness.dart';
+import 'online_hls_probe.dart';
+
+bool _isFresh(Object? input) => input is Map && input['fresh'] == true;
+
+/// A plugin whose cached `stream` answer is a link the origin refuses (403),
+/// as SoundCloud's is after a while: the tapped track must still play, after
+/// exactly one more run of `stream` with `fresh`.
+Future<void> staleCachedAnswer(
+  HlsHarness h,
+  PlayProbe probe,
+  HlsOrigin origin,
+  Map<String, TrackId> ids,
+  Future<void> Function(List<String> locators) play,
+) async {
+  origin.forbidden.add('/st-stale/media.m3u8');
+  h.staleItems.add('st');
+  await play(['st', 't2']);
+  await h.app.pumpUntil(
+    () => probe.track() == ids['st'] && probe.sounding(null, hlsSoundFor),
+    what: 'the tapped track to play [now=${probe.track()}]',
+  );
+  final runs = h.runner.calls
+      .where((c) => c.script == 'stream' && (c.input! as Map)['id'] == 'st')
+      .toList();
+  expect(runs.map((r) => _isFresh(r.input)), [false, true]);
+  expect(origin.hitsOf('/st-stale/media.m3u8'), 1);
+  expect(origin.hitsOf('/st/media.m3u8'), 1);
+  expect(await h.spy.failureOf(h.spy.of('st').last.uri), isNull);
+  h.note(
+    'step 5a: stale cached answer: ${runs.length} stream runs '
+    '(second fresh), the tapped track plays',
+  );
+}
+
+/// How long the tapped track must have played to count as playing.
+const hlsSoundFor = Duration(seconds: 3);
+
+/// A seek sent after the open was released to mpv but before mpv loaded the
+/// file (the load hook ran, no duration yet): mpv would reject it, so the
+/// engine holds it and applies it once the file is open. The proof is that
+/// playback reaches the target and never plays on from 0.
+Future<void> seekBeforeLoad(
+  HlsHarness h,
+  PlayProbe probe,
+  HlsOrigin origin,
+  Map<String, TrackId> ids,
+) async {
+  // Segment 0 is slow, so the file cannot be open when the hook has run.
+  origin.delays['/sk/seg/0.m4s'] = const Duration(milliseconds: 1500);
+  final hooks = h.hooks.length;
+  await h.c
+      .read(playbackCommandsProvider)
+      .playTracks([
+        ids['sk']!,
+        ids['t2']!,
+      ], context: const PlayContext(PlayContextKind.songs))
+      .timeout(const Duration(seconds: 30));
+  await h.app.pumpUntil(
+    () => h.hooks.length > hooks,
+    what: 'mpv to start loading the file',
+    step: const Duration(milliseconds: 5),
+  );
+  expect(
+    await h.number('duration'),
+    isNull,
+    reason: 'mpv had loaded the file before the seek: the step proves nothing',
+  );
+  const target = 70.0;
+  await probe.controller.seek(const Duration(seconds: 70));
+  double? first;
+  await h.app.pumpUntil(
+    () async {
+      final t = await h.number('time-pos');
+      if (t == null || t < 60) return false;
+      first = t;
+      return true;
+    },
+    what: 'the held seek to land near $target s',
+    timeout: const Duration(seconds: 60),
+    step: const Duration(milliseconds: 20),
+  );
+  expect(first, inInclusiveRange(target - 0.1, target + 2));
+  origin.delays.remove('/sk/seg/0.m4s');
+  h.note('step 5b: seek before load landed at $first s');
+}
+
+/// Step 6: no URL, host, proxy token or "Edit lists" line in the app log; the
+/// proxy's 503 count is printed.
+void checkLogHygiene(HlsHarness h) {
+  final bad = [
+    for (final line in h.logs)
+      if (line.contains('https://') ||
+          line.contains('example.test') ||
+          line.contains(h.token) ||
+          line.contains('Edit lists'))
+        line.replaceAll(h.token, '<token>'),
+  ];
+  for (final line in bad.take(20)) {
+    h.note('step 6 offending line: $line');
+  }
+  final refused = h.logs.where((l) => l.contains(' 503')).length;
+  h.note(
+    'step 6: ${h.logs.length} log lines, ${bad.length} with a URL, host, '
+    'token or "Edit lists"; 503 lines: $refused',
+  );
+  expect(bad, isEmpty);
+}

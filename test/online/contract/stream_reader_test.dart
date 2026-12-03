@@ -110,12 +110,22 @@ void main() {
     expect(of(' AUDIO/MPEG '), StreamContainer.mp3);
   });
 
-  test('HLS and other known families are unsupported', () {
+  test('the four HLS playlist types are playable as hls', () {
+    for (final mime in [
+      'application/vnd.apple.mpegurl',
+      'Application/X-MpegURL',
+      'audio/mpegurl; charset=utf-8',
+      'AUDIO/X-MPEGURL',
+    ]) {
+      final r = read(body({'mimeType': mime}));
+      expect(r, isA<StreamPlayable>(), reason: mime);
+      expect((r as StreamPlayable).answer.container, StreamContainer.hls);
+    }
+  });
+
+  test('transport streams and other known families are unsupported', () {
     for (final (mime, type) in [
-      ('application/vnd.apple.mpegurl', 'application/vnd.apple.mpegurl'),
-      ('Application/X-MpegURL', 'application/x-mpegurl'),
-      ('audio/mpegurl; charset=utf-8', 'audio/mpegurl'),
-      ('AUDIO/X-MPEGURL', 'audio/x-mpegurl'),
+      ('video/mp2t', 'video/mp2t'),
       ('audio/ogg', 'audio/ogg'),
       ('audio/flac', 'audio/flac'),
       ('audio/aac', 'audio/aac'),

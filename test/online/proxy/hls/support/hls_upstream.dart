@@ -48,6 +48,10 @@ class HlsUpstream {
   /// Stop writing after this many body bytes and hold the socket.
   int? stallAfter;
 
+  /// Status codes the next requests of a path get, one each, in order; after
+  /// them the path answers as usual (a transient failure that clears).
+  final failures = <String, List<int>>{};
+
   /// Answers for a path wait for these before the head goes out.
   final holds = <String, Completer<void>>{};
   final _answers = <String, ({int code, Map<String, String> headers})>{};
@@ -104,6 +108,11 @@ class HlsUpstream {
     requests.add(FixtureRequest(path, request.headers.value('range'), headers));
     await holds[path]?.future;
     final response = request.response..persistentConnection = false;
+    final queued = failures[path];
+    if (queued != null && queued.isNotEmpty) {
+      response.statusCode = queued.removeAt(0);
+      return response.close();
+    }
     final forced = _answers[path];
     final body = bodies[path];
     if (forced != null || body == null) {

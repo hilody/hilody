@@ -4,6 +4,8 @@ import 'package:logging/logging.dart';
 import 'package:shelf/shelf.dart';
 
 import 'body_pump.dart';
+import 'body_stream.dart';
+import 'hls/hls_body_pump.dart';
 import 'playthroughs.dart';
 import 'proxy_answer.dart';
 import 'proxy_paths.dart';
@@ -84,13 +86,10 @@ class ProxyHandler {
     if (!isGet) return mediaAnswer(status, headers, null);
     // The body counts from here to its end: the next request sees it.
     _bodies++;
-    final pump = BodyPump(
-      hub,
-      p,
-      from: span.start,
-      end: span.end,
-      onClosed: () => _bodies--,
-    );
+    void closed() => _bodies--;
+    final BodyStream pump = p.hls != null
+        ? HlsBodyPump(hub, p, from: span.start, end: span.end, onClosed: closed)
+        : BodyPump(hub, p, from: span.start, end: span.end, onClosed: closed);
     return mediaAnswer(status, headers, pump.stream);
   }
 }
