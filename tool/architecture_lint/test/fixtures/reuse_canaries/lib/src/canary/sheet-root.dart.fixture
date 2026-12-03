@@ -1,0 +1,3 @@
+final rootCanary = Args(
+  useRootNavigator: false,
+);

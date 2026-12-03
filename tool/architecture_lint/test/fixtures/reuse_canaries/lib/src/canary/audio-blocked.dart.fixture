@@ -1,0 +1,1 @@
+final blockedCanary = s.audio != MediaPermissionStatus.granted;

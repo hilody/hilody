@@ -99,6 +99,57 @@ enforced by the gate. This file covers the rest.
   `gap`, `unorm_dart` (pinned), and the Rust crates in `rust/Cargo.toml`
   (`lofty`, `image`, `symphonia`, `blake3`, `material-colors`, `whatlang`, ...).
 
+## Use what exists
+
+Before writing a helper, look here. `tool/check_reuse` (second step of
+`tool/check`, plain bash over `git grep`, about a second) fails when code
+re-implements one of these; its message names the rule and points back to this
+section. `tool/check_reuse --list-rules` lists the rules.
+
+- A hit is excused by a marker on its line or the line directly above:
+  `// reuse-ok: <rule-id>: <reason>`. The reason is required and the reviewer
+  checks it against the table. A marker that excuses nothing (the code moved or
+  went away), names an unknown rule or has no reason fails the gate.
+- A second public top-level function with the name of an existing one (rule
+  `dup-top-level-name`) fails too: reuse the first, or mark every definition.
+- A rule is added in the PR that removes the copies it guards: a row in
+  `tool/check_reuse`, a canary file in
+  `tool/architecture_lint/test/fixtures/reuse_canaries/` (one planted hit per
+  rule; the self-test fails when a pattern stops matching it), and the markers
+  for the legitimate survivors. Patterns are POSIX ERE read by git: `\b`, `\s`,
+  `\w` only outside brackets, `[[:alnum:]_]` inside.
+
+| Need | Use | Where | Rule |
+|---|---|---|---|
+| Equality of lists, sets, maps | `collection` equalities in `domain/`, `listEquals` / `setEquals` / `mapEquals` elsewhere | Flutter foundation, `package:collection` | `list-equality` |
+| Serial async queue | `SerialChain` (`run`, `whenIdle`, `whenSettled`, `close`, `onDrain`); fire and forget is `unawaited(chain.run(...))` | `foundation/async/serial_chain.dart` | `serial-chain` |
+| Duration text | `formatClock(Duration, {roundUp})` | `foundation/format/duration_clock.dart` | `clock-text` |
+| Time of day (always 24 h) | `timeOfDayText(DateTime)` | `foundation/format/time_of_day_text.dart` | `time-of-day` |
+| Text folding | `foldDiacritics`, `asciiLower`; picker filtering through `MultiSelectionFilter` | `foundation/text/text_fold.dart`, `kanaru_ui` `multi_selection_model.dart` | `text-fold` |
+| Path text (no file access) | `normalizeRootPath`, `isPathInside`, `folderKeyOf`, `fileExtensionOf`, `fileStemOf` | `foundation/path/posix_path.dart` | `path-helper` |
+| Lyrics content hash | `lyricsContentHash` | `lyrics/domain/lyrics_content_hash.dart` | |
+| AI built-in texts | `ai_builtin_texts.dart` | `ai/ui/ai_builtin_texts.dart` | |
+| Library tab label | `libraryTabLabel` | `library/ui/browse/library_labels.dart` | |
+| mpv property read | `MpvPropertyRead` (`tryGet`, `tryInt`, `tryDouble`) | `playback/data/mpv_options.dart` | `mpv-property` |
+| Read or write a setting with a fallback | `readSetting` / `writeSetting` | `platform/domain/setting.dart` | `settings-decode` |
+| Is a track playable | `isPlayableTrack`, `PlayableQueue`; SQL `playableTrackWhere` | `media/domain/track_playable.dart`, `database/track_visibility.dart` | `playable-rule` |
+| Add everything to Favorites | `favoriteAllRow` + `addAllToFavoritesAndSay` | `library/ui/menus/` | `favorites-all` |
+| Start playback | `PlayRequests.begin()` then `playIds`; contract in `docs/system-architecture-library.md` | `library/state/play/play_requests.dart` | `play-start`, `play-request` |
+| List filter and Back / Esc layer | `ListFilter`, `PageLayerScope` | `library/ui/browse/` | `page-layer` |
+| Plugin run result to an error | `classifyFault` -> `RunFault`, then a per-feature switch | `plugins/domain/run/run_fault.dart` | `run-fault` |
+| Confirm, destructive confirm | `confirmAction(destructive: ...)`, `KDestructiveButton` | `packages/kanaru_ui` `k_dialog.dart`, `k_destructive_button.dart` | `confirm-dialog`, `destructive-color` |
+| Dialogs and sheets | `showKDialog`, `showKSheet` (root navigator by default) | `packages/kanaru_ui` | `raw-dialog`, `kui-raw-dialog`, `sheet-root`, `kui-scrim-45` |
+| Plugin picture or glyph | `KImageTile` | `packages/kanaru_ui/lib/src/widgets/k_image_tile.dart` | `plugin-image` |
+| Playlist name field | the field of `edit_playlist_fields.dart` | `library/ui/playlists/dialogs/` | `name-field-filter` |
+| Plugin config checks, editor error line | `config_input_checks.dart`, `config_value_rules.dart`; `configFieldError` | `plugins/domain/config/`, `screens/plugins/config/config_texts.dart` | `config-bounds`, `config-field-error` |
+| Close a modal once | `KModalCloseOnce` | `packages/kanaru_ui/lib/src/widgets/k_modal_close_once.dart` | `modal-close-once` |
+| Audio permission blocked | `MediaPermissionState.audioBlocked` | `platform/domain/media_permissions.dart` | `audio-blocked` |
+| Link to a plugin page | `pluginPageLocation(installId, {section})` | `plugins/domain/plugin_page_location.dart` | `plugin-page-location` |
+| Is this page on top | `routerTopLocation` | `library/ui/router_top_location.dart` | `router-top-location` |
+| Open settings at a section | `?section=` + `KReveal` | `packages/kanaru_ui` `setup/k_reveal.dart` | |
+| Empty state, inline notice, detail title, settings section | `KEmpty`, `KInlineNotice`, `KDetailTitle`, `SetupSection` | `packages/kanaru_ui/lib/src/widgets/` | |
+| Test fakes and database | `FakePlaybackCommands`, `MemorySettingsStore`, `openTestDb()` | `test/support/`, `test/database/support/test_db.dart` | |
+
 ## Generated code
 
 Never edit: `*.g.dart`, `*.drift.dart`, `lib/src/rust/`, `lib/l10n/gen/`,
@@ -262,6 +313,7 @@ rebase conflict, take either side and run the two commands again.
 ## Tests
 
 - New logic comes with tests for the main path and the failure cases.
+- `tool/check_reuse` has its own self-test (`tool/architecture_lint/test/check_reuse_test.dart`): a rule without a canary file, or a pattern that no longer matches it, fails `tool/check`.
 - Run the narrowest tests while working, `tool/check --rust` before a PR.
 - Tests of a seed check the real provider type, and a seed is not shipped:
   its owner lane deletes it and tests the real body.

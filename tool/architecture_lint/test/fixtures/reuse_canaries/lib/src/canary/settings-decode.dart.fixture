@@ -1,0 +1,1 @@
+final decodeCanary = setting.decode(raw);

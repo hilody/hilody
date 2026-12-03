@@ -1,0 +1,1 @@
+final errorCanary = configIssueText(l10n, issue);

@@ -1,0 +1,3 @@
+class A {
+  Future<void> _tail = Future.value();
+}
