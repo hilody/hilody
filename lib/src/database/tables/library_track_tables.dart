@@ -35,10 +35,6 @@ abstract final class TrackStatus {
   "WHERE status = 'present'",
 )
 @TableIndex.sql(
-  'CREATE INDEX tracks_genre_key ON tracks (genre_key) '
-  "WHERE status = 'present'",
-)
-@TableIndex.sql(
   'CREATE INDEX tracks_name_key ON tracks (name_key) '
   "WHERE status = 'present'",
 )
@@ -82,10 +78,6 @@ class Tracks extends Table {
 
   /// `searchForm(split composer names joined ' ')`, indexed by `track_search`.
   TextColumn get composerSearch => text().nullable()();
-
-  /// `groupKey(genre)`: grouping key of the Genres list. Stored because
-  /// SQLite `lower()` is ASCII-only.
-  TextColumn get genreKey => text().nullable()();
 
   /// True when `language` was detected from the text, not read from a tag.
   IntColumn get languageDetected => integer()

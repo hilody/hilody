@@ -34,7 +34,6 @@ const trackSnapshotColumns = {
   'album_artist_search',
   'genre_search',
   'composer_search',
-  'genre_key',
   'language_detected',
   'album_artist_key',
   'album_title_key',
@@ -96,7 +95,7 @@ final _writable = {
 /// The columns [row] carries, checked for a snapshot upsert (shared by
 /// [upsertTrackSnapshot] and `upsertTrackSnapshots`): only writable columns,
 /// `sourceId` and `locator` present, and the derived forms written together
-/// with their source (`title` + `title_search`, `genre` + `genre_key`,
+/// with their source (`title` + `title_search`,
 /// `composer` + `composer_search`, the album trio). Throws [ArgumentError]
 /// otherwise.
 Map<String, Expression<Object>> snapshotColumnsOf(TracksCompanion row) {
@@ -125,11 +124,6 @@ Map<String, Expression<Object>> snapshotColumnsOf(TracksCompanion row) {
       'together in a row',
     );
   }
-  if (cols.containsKey('genre') != cols.containsKey('genre_key')) {
-    throw ArgumentError(
-      'genre and genre_key (groupKey(genre)) go together in a row',
-    );
-  }
   final albumCols = [
     cols.containsKey('album'),
     cols.containsKey('album_title_key'),
@@ -149,7 +143,7 @@ Map<String, Expression<Object>> snapshotColumnsOf(TracksCompanion row) {
 /// on the shared connection, also inside its transaction).
 ///
 /// [row] may also carry [trackScanColumns]. `title` and `title_search`
-/// (`searchForm(title)`), `genre` and `genre_key` (`groupKey(genre)`),
+/// (`searchForm(title)`),
 /// `composer` and `composer_search` (`searchForm(composer)`) go together in
 /// the same row, and so do `album`, `album_title_key` and
 /// `album_artist_key` (`albumKeyFor`; both keys null for an empty album),

@@ -621,7 +621,7 @@ to an `Io` error of kind `Other`.
   absent field keeps the stored value; an explicit null writes null.
 - `status` comes from the source kind and the stored row. A new row inside a
   live folder exclusion is inserted `hidden`.
-- `title` and `title_search`, `genre` and `genre_key`, `album` and its keys go
+- `title` and `title_search`, `album` and its keys go
   together, else `ArgumentError` (see [system-architecture-library.md](./system-architecture-library.md#stored-column-rule)).
 
 ## Track lifecycle rules

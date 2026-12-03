@@ -101,7 +101,6 @@ void main() {
       expect(_v(r.albumArtistKey), key.artistKey);
       expect(_v(r.albumTitleKey), key.titleKey);
       expect(_v(r.genre), 'Pop; Rock');
-      expect(_v(r.genreKey), groupKey('Pop; Rock'));
       expect(_v(r.genreSearch), searchForm('Pop; Rock'));
       expect(_v(r.songKey), songKey(title: 'Hà Nội', artists: ['Hà Anh Tuấn']));
       expect(_v(r.artistSort), sortForm('Tuan, Ha Anh'));
@@ -155,12 +154,10 @@ void main() {
     expect(_v(b.row.albumArtistSearch), 'a');
   });
 
-  test('a row without genre writes genre and genre_key as explicit NULL', () {
+  test('a row without genre writes genre as explicit NULL', () {
     final b = _build(_ok(const TagFields(title: 'T')));
     expect(b.row.genre.present, isTrue);
     expect(_v(b.row.genre), isNull);
-    expect(b.row.genreKey.present, isTrue);
-    expect(_v(b.row.genreKey), isNull);
   });
 
   test('a blank title falls back to the file stem', () {
@@ -411,7 +408,6 @@ void main() {
     ]) {
       final cols = _build(_ok(f)).row.toColumns(false);
       expect(cols.containsKey('title'), cols.containsKey('title_search'));
-      expect(cols.containsKey('genre'), cols.containsKey('genre_key'));
       expect(cols.containsKey('album'), cols.containsKey('album_title_key'));
       expect(cols.containsKey('album'), cols.containsKey('album_artist_key'));
     }

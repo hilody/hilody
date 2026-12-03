@@ -119,7 +119,7 @@ The full list is in [Foreign key list](#foreign-key-list).
 - On conflict, `missing_since` is set to `NULL` unless the row is `hidden`.
 - It writes snapshot and scan columns only. `uid`, `added_at` and the user columns are never touched.
 - One statement (`INSERT ... ON CONFLICT (source_id, locator) DO UPDATE ... RETURNING id`); it returns `tracks.id` and notifies `tracks` and `track_search`. Search streams declare `readsFrom` both `tracks` and `track_search`. The source kind is read in the same statement.
-- The companion carries `source_id`, `locator`, `uid`, `title`, `rel_path`, `added_at`, `updated_at` (the insert needs them) and any snapshot or scan fields (`trackSnapshotColumns`, `trackScanColumns`). `title` and `title_search`, `genre` and `genre_key`, and `album` with `album_title_key` and `album_artist_key` go together in the same row (the writer derives them: `title_search = searchForm(title)`, `genre_key = groupKey(genre)`, the album keys with `albumKeyFor`, both NULL for an empty album), else `ArgumentError`. Any column outside identity (except `id`), snapshot, `added_at` and `updated_at` (`status`, `missing_since`, user columns) throws `ArgumentError`. On conflict only the snapshot fields present in the companion are rewritten: an absent field keeps the stored value, an explicit null writes null.
+- The companion carries `source_id`, `locator`, `uid`, `title`, `rel_path`, `added_at`, `updated_at` (the insert needs them) and any snapshot or scan fields (`trackSnapshotColumns`, `trackScanColumns`). `title` and `title_search`, and `album` with `album_title_key` and `album_artist_key` go together in the same row (the writer derives them: `title_search = searchForm(title)`, the album keys with `albumKeyFor`, both NULL for an empty album), else `ArgumentError`. Any column outside identity (except `id`), snapshot, `added_at` and `updated_at` (`status`, `missing_since`, user columns) throws `ArgumentError`. On conflict only the snapshot fields present in the companion are rewritten: an absent field keeps the stored value, an explicit null writes null.
 - Column classification (SQL names, in `track_snapshot.dart`, each `tracks` column in exactly one set; a test enforces it): `trackIdentityColumns` (`id`, `uid`, `source_id`, `locator`), `trackSnapshotColumns` and `trackScanColumns` (rewritten on conflict), `trackUserColumns` (never touched), `trackLifecycleColumns` (`status`, `missing_since`, `added_at`, `updated_at`; derived or set once).
 
 ### Online rows
@@ -329,7 +329,6 @@ UNIQUE `(source_id, locator)`: the scanner's natural key, and the conflict targe
 | `album_display_artist` | TEXT | NULL | | |
 | `artist_sort`, `album_sort` | TEXT | NULL | | |
 | `artist_search`, `album_search`, `album_artist_search`, `genre_search`, `composer_search` | TEXT | NULL | | Search forms, indexed by `track_search`: `composer_search = searchForm(split composer names joined ' ')`, `artist_search = searchForm(artists.join(' '))`, `album_search = searchForm(album)`, `album_artist_search = searchForm(albumArtist ?? first non-blank artist)`, `genre_search = searchForm(genre)`. |
-| `genre_key` | TEXT | NULL | | `groupKey(genre)`, grouping key of the Genres list (SQLite `lower()` is ASCII-only, so the key is stored). |
 | `album_artist_key`, `album_title_key` | TEXT | NULL | | Album grouping keys, computed by the writer with `albumKeyFor` and written together with `album` (the snapshot upsert rejects a row that sets one without the others). An empty album is stored as NULL in both. |
 | `language_detected` | INTEGER | NOT NULL | `0` | `CHECK (language_detected IN (0,1))`. 1 = `language` was detected from the text, not read from a tag. |
 | `cover_key` | TEXT | NULL | | |
@@ -381,7 +380,6 @@ User columns survive every snapshot upsert.
 | `tracks_album_key` | `(album_artist_key, album_title_key)` | |
 | `tracks_language` | `(language)` | |
 | `tracks_cover_version` | `(cover_scan_version) WHERE status = 'present'` | Scanner: rows with an old cover pass. |
-| `tracks_genre_key` | `(genre_key) WHERE status = 'present'` | Genres list. |
 | `tracks_name_key` | `(name_key) WHERE status = 'present'` | Finds names held by two or more present rows in `applyDuplicateHiding`. |
 
 The UNIQUE `(source_id, locator)` also creates an implicit index.
@@ -429,7 +427,7 @@ Primary key `(artist_key, track_id)`; index `track_artists_track` on `(track_id)
 
 ### track_composers and track_genres
 
-Owner: library. File: `tables/library_track_tables.dart`. Sync: derived. Owned children of `tracks` (join `trackOwnedChildTables`). Same shape as `track_artists`: `track_id` (FK `tracks.id` RESTRICT), `composer_key` / `genre_key` (`groupKey(name)`), `composer_name` / `genre_name`, `position`; primary key `(composer_key, track_id)` / `(genre_key, track_id)`; index `track_composers_track` / `track_genres_track` on `(track_id)`. Composers are split with the user's artist rules; genres only on `;` (`genreSplitRules`). `writeTrackNames` writes the lists of one track in the batch transaction: one multi-row INSERT per list, no DELETE for a row new in the batch, one notify per table per batch.
+Owner: library. File: `tables/library_track_tables.dart`. Sync: derived. Owned children of `tracks` (join `trackOwnedChildTables`). Same shape as `track_artists`: `track_id` (FK `tracks.id` RESTRICT), `composer_key` / `genre_key` (`groupKey(name)`), `composer_name` / `genre_name`, `position`; primary key `(composer_key, track_id)` / `(genre_key, track_id)`; index `track_composers_track` / `track_genres_track` on `(track_id)`. `track_genres` is the only source of the genre groups (Genres list, `SongScope.genre`, song info link); `tracks.genre` stays as the display text and `genre_search` for search. Composers are split with the user's artist rules; genres only on `;` (`genreSplitRules`). `writeTrackNames` writes the lists of one track in the batch transaction: one multi-row INSERT per list, no DELETE for a row new in the batch, one notify per table per batch.
 
 ### track_lyrics_choices: Coded with offline lyrics
 

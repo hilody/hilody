@@ -59,7 +59,7 @@ final genreSummariesProvider = StreamProvider.autoDispose<List<GenreSummary>>((
   final db = ref.watch(appDatabaseProvider);
   return throttledQuery(
     db,
-    {db.tracks},
+    {db.tracks, db.trackGenres},
     () => genreSummaries(db),
     interval: ref.watch(browseRefreshIntervalProvider),
     equals: listEquals,

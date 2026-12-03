@@ -107,7 +107,6 @@ BuiltTrack buildTrackRow({
   final genreText = genreNames.isEmpty
       ? null
       : genreNames.map((g) => g.name).join('; ');
-  final genreKey = genreText == null ? null : groupKey(genreText);
   final genre = genreText;
   final rawComposers = [
     for (final c in f?.composers ?? const <String>[]) ?_blank(c),
@@ -159,7 +158,6 @@ BuiltTrack buildTrackRow({
           ? null
           : searchForm(composerNames.map((c) => c.name).join(' ')),
     ),
-    genreKey: Value(genre == null ? null : genreKey),
     languageDetected: Value(!languageFromTag && language != null ? 1 : 0),
     albumArtistKey: Value(albumKey?.artistKey),
     albumTitleKey: Value(albumKey?.titleKey),

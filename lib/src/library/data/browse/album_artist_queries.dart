@@ -67,7 +67,7 @@ Future<List<AlbumSummary>> albumSummaries(
         'GROUP BY t.album_artist_key, t.album_title_key '
         'ORDER BY $order, t.album_artist_key, t.album_title_key',
         variables: where.vars,
-        readsFrom: {db.tracks, db.trackArtists},
+        readsFrom: {db.tracks, db.trackArtists, ...scopeTables(db, scope)},
       )
       .get();
   return [
@@ -88,7 +88,8 @@ Future<List<AlbumSummary>> albumSummaries(
   ];
 }
 
-/// Artists of visible tracks (one row per `track_artists` key) in no
+/// Artists (or, with [role], composers) of visible tracks, one row per
+/// `track_artists` (`track_composers`) key, in no
 /// particular order: the caller orders. [scope] counts only its tracks
 /// (track count, duration). Album count = own albums
 /// (album artist key = artist key). Photo = cover of the newest own album
@@ -96,27 +97,42 @@ Future<List<AlbumSummary>> albumSummaries(
 Future<List<ArtistSummary>> artistSummaries(
   AppDatabase db, {
   SongScope scope = const SongScope.all(),
+  ArtistRole role = ArtistRole.artist,
 }) async {
   final where = SqlWhere()..add(visibleTrackWhere('t'));
   addScope(where, scope);
+  // Fixed identifiers from the enum (never input).
+  final names = switch (role) {
+    ArtistRole.artist => TrackNameTable.artists,
+    ArtistRole.composer => TrackNameTable.composers,
+  };
+  final keyCol = 'ta.${names.keyColumn}';
+  final nameCol = 'ta.${names.nameColumn}';
   final rows = await db
       .customSelect(
-        'SELECT ta.artist_key AS key, MIN(ta.artist_name) AS name, '
+        'SELECT $keyCol AS key, MIN($nameCol) AS name, '
         'COUNT(*) AS tracks, SUM(coalesce(t.duration_ms, 0)) AS duration, '
         '(SELECT COUNT(DISTINCT o.album_title_key) FROM tracks o '
-        'WHERE o.album_artist_key = ta.artist_key '
+        'WHERE o.album_artist_key = $keyCol '
         "AND o.album_title_key IS NOT NULL AND ${visibleTrackWhere('o')}) "
         'AS albums, '
         '(SELECT c.cover_key FROM tracks c '
-        'WHERE c.album_artist_key = ta.artist_key '
+        'WHERE c.album_artist_key = $keyCol '
         'AND c.album_title_key IS NOT NULL AND c.cover_key IS NOT NULL '
         "AND ${visibleTrackWhere('c')} "
         'ORDER BY (c.year IS NULL), c.year DESC, c.album_title_key, c.id '
         'LIMIT 1) AS cover '
-        'FROM track_artists ta JOIN tracks t ON t.id = ta.track_id '
-        'WHERE ${where.sql} GROUP BY ta.artist_key',
+        'FROM ${names.table} ta JOIN tracks t ON t.id = ta.track_id '
+        'WHERE ${where.sql} GROUP BY $keyCol',
         variables: where.vars,
-        readsFrom: {db.tracks, db.trackArtists},
+        readsFrom: {
+          db.tracks,
+          ...scopeTables(db, scope),
+          switch (role) {
+            ArtistRole.artist => db.trackArtists,
+            ArtistRole.composer => db.trackComposers,
+          },
+        },
       )
       .get();
   return [

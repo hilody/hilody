@@ -23,7 +23,7 @@ sealed class AskAiTarget {
 
   const factory AskAiTarget.artist(String key, String label) = AskAiArtist;
 
-  /// A genre ([key] is the stored `genre_key`).
+  /// A genre ([key] is the `track_genres.genre_key`).
   const factory AskAiTarget.genre(String key, String label) = AskAiGenre;
 
   /// A language ([code] is ISO 639-3; null = songs without a language).

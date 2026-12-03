@@ -20,6 +20,8 @@ Future<int> addLibraryTrack(
   String? albumArtist,
   String? albumDisplayArtist,
   String? genre,
+  List<String>? genres,
+  List<String> composers = const [],
   String? language,
   bool languageDetected = false,
   int? year,
@@ -58,7 +60,6 @@ Future<int> addLibraryTrack(
       albumArtistKey: Value(albumKey?.artistKey),
       albumTitleKey: Value(albumKey?.titleKey),
       genre: Value(genre),
-      genreKey: Value(genre == null ? null : groupKey(genre)),
       genreSearch: Value(genre == null ? null : searchForm(genre)),
       language: Value(languageKey(language)),
       languageDetected: Value(languageDetected ? 1 : 0),
@@ -79,12 +80,23 @@ Future<int> addLibraryTrack(
         TrackNameTable.artists: [
           for (final a in artists) (key: groupKey(a), name: a),
         ],
+        TrackNameTable.composers: [
+          for (final c in composers) (key: groupKey(c), name: c),
+        ],
+        TrackNameTable.genres: [
+          for (final g in genres ?? _splitGenre(genre))
+            (key: groupKey(g), name: g),
+        ],
       }),
       // Adding the same file twice replaces its names, as a rescan does.
       fresh: false,
     ),
   );
-  db.notifyUpdates({const TableUpdate('track_artists')});
+  db.notifyUpdates({
+    const TableUpdate('track_artists'),
+    const TableUpdate('track_composers'),
+    const TableUpdate('track_genres'),
+  });
   if (status != TrackStatus.present) {
     await db.customUpdate(
       'UPDATE tracks SET status = ?, missing_since = ? WHERE id = ?',
@@ -98,6 +110,13 @@ Future<int> addLibraryTrack(
   }
   return id;
 }
+
+/// The genres of a `;`-joined [genre] text (one genre when it has no `;`).
+List<String> _splitGenre(String? genre) => [
+  if (genre != null)
+    for (final g in genre.split(';'))
+      if (g.trim().isNotEmpty) g.trim(),
+];
 
 int _playSeq = 0;
 

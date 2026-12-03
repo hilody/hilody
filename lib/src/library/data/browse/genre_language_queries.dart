@@ -1,16 +1,20 @@
 import '../../../database/database.dart';
 import '../../domain/browse/browse_items.dart';
 
-/// Genres of visible tracks, ordered by the stored genre sort key. [key] is
-/// the stored `genre_key` (what `SongScope.genre` takes).
+/// Genres of visible tracks, from `track_genres` (a track in several genres
+/// counts once in each), ordered by key; the caller sorts by name. [key] is
+/// `track_genres.genre_key` (what `SongScope.genre` takes). `CROSS JOIN` pins
+/// the order: `track_genres` is scanned once in key order (no sort, no temp
+/// tree) and each `tracks` row is fetched by rowid.
 Future<List<GenreSummary>> genreSummaries(AppDatabase db) async {
   final rows = await db
       .customSelect(
-        'SELECT t.genre_key AS key, MIN(t.genre) AS name, COUNT(*) AS tracks '
-        "FROM tracks t WHERE ${visibleTrackWhere('t')} "
-        "AND t.genre_key IS NOT NULL AND t.genre_key <> '' "
-        'GROUP BY t.genre_key ORDER BY MIN(t.genre_search), t.genre_key',
-        readsFrom: {db.tracks},
+        'SELECT g.genre_key AS key, MIN(g.genre_name) AS name, '
+        'COUNT(*) AS tracks '
+        'FROM track_genres g CROSS JOIN tracks t ON t.id = g.track_id '
+        "WHERE ${visibleTrackWhere('t')} "
+        'GROUP BY g.genre_key ORDER BY g.genre_key',
+        readsFrom: {db.tracks, db.trackGenres},
       )
       .get();
   return [

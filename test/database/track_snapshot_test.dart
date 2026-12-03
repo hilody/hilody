@@ -52,7 +52,7 @@ void main() {
     expect(all.toSet(), actual.toSet());
   });
 
-  test('title without title_search and genre without genre_key throw', () {
+  test('title without title_search throws', () {
     final noTitleSearch = TracksCompanion(
       uid: const Value('u'),
       sourceId: Value(local),
@@ -63,15 +63,6 @@ void main() {
       updatedAt: const Value(1),
     );
     expect(upsert(noTitleSearch), throwsArgumentError);
-    expect(
-      upsert(
-        noTitleSearch.copyWith(
-          titleSearch: const Value('t'),
-          genre: const Value('Pop'),
-        ),
-      ),
-      throwsArgumentError,
-    );
   });
 
   test('album, album_title_key and album_artist_key go together', () async {
@@ -127,7 +118,7 @@ void main() {
     );
   });
 
-  test('title_search without title and genre_key without genre throw', () {
+  test('title_search without title throws', () {
     final base = TracksCompanion(
       uid: const Value('u2'),
       sourceId: Value(local),
@@ -138,16 +129,6 @@ void main() {
     );
     expect(
       upsert(base.copyWith(titleSearch: const Value('t'))),
-      throwsArgumentError,
-    );
-    expect(
-      upsert(
-        base.copyWith(
-          title: const Value('T'),
-          titleSearch: const Value('t'),
-          genreKey: const Value('pop'),
-        ),
-      ),
       throwsArgumentError,
     );
   });

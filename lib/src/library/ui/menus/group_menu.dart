@@ -17,7 +17,7 @@ import 'menu_origin.dart';
 enum GroupMenuKind { genre, language }
 
 /// Everything the menu of a genre or a language shows, loaded before it
-/// opens. [key] is the stored `genre_key`, or the language code (null = the
+/// opens. [key] is the `track_genres.genre_key`, or the language code (null = the
 /// group without a language).
 class GroupMenuData {
   const GroupMenuData({

@@ -12,7 +12,7 @@ import '../domain/variables/chip_resolver.dart';
 ///
 /// A chip's `ref` is the key text the "Ask AI" entry stored: album and artist
 /// keys are the route-safe `AlbumKey.encode()` / `ArtistKey.encode()` text, a
-/// genre is its stored `genre_key`, a language its ISO 639-3 code (empty for
+/// genre is its `track_genres.genre_key`, a language its ISO 639-3 code (empty for
 /// "no language").
 class ChipScopeAdapter implements ChipScopePort {
   const ChipScopeAdapter({

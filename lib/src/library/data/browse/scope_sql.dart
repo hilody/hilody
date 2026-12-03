@@ -17,6 +17,15 @@ class SqlWhere {
   String get sql => _clauses.join(' AND ');
 }
 
+/// The child tables [addScope] reads for [scope], to list in `readsFrom` and
+/// in the tables a provider watches next to `tracks`.
+Set<TableInfo> scopeTables(AppDatabase db, SongScope scope) => switch (scope) {
+  ArtistSongs() => {db.trackArtists},
+  GenreSongs() => {db.trackGenres},
+  ComposerSongs() => {db.trackComposers},
+  _ => const {},
+};
+
 /// Narrows `tracks t` to [scope]. Needs the alias `t`.
 void addScope(SqlWhere w, SongScope scope) {
   switch (scope) {
@@ -36,7 +45,16 @@ void addScope(SqlWhere w, SongScope scope) {
     case AlbumArtistSongs(:final key):
       w.add('t.album_artist_key = ?', [Variable.withString(key.key)]);
     case GenreSongs(:final genreKey):
-      w.add('t.genre_key = ?', [Variable.withString(genreKey)]);
+      // Driven from the (genre_key, track_id) primary key; a track in
+      // several genres matches each of them.
+      w.add('t.id IN (SELECT track_id FROM track_genres WHERE genre_key = ?)', [
+        Variable.withString(genreKey),
+      ]);
+    case ComposerSongs(:final key):
+      w.add(
+        't.id IN (SELECT track_id FROM track_composers WHERE composer_key = ?)',
+        [Variable.withString(key.key)],
+      );
     case LanguageSongs(:final code):
       if (code == null) {
         w.add('t.language IS NULL');

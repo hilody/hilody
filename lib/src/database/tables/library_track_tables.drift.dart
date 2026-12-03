@@ -38,7 +38,6 @@ typedef $$TracksTableCreateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<String?> albumArtistSearch,
   i0.Value<String?> genreSearch,
   i0.Value<String?> composerSearch,
-  i0.Value<String?> genreKey,
   i0.Value<int> languageDetected,
   i0.Value<String?> albumArtistKey,
   i0.Value<String?> albumTitleKey,
@@ -100,7 +99,6 @@ typedef $$TracksTableUpdateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<String?> albumArtistSearch,
   i0.Value<String?> genreSearch,
   i0.Value<String?> composerSearch,
-  i0.Value<String?> genreKey,
   i0.Value<int> languageDetected,
   i0.Value<String?> albumArtistKey,
   i0.Value<String?> albumTitleKey,
@@ -393,11 +391,6 @@ class $$TracksTableFilterComposer
 
   i0.ColumnFilters<String> get composerSearch => $composableBuilder(
     column: $table.composerSearch,
-    builder: (column) => i0.ColumnFilters(column),
-  );
-
-  i0.ColumnFilters<String> get genreKey => $composableBuilder(
-    column: $table.genreKey,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -834,11 +827,6 @@ class $$TracksTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
-  i0.ColumnOrderings<String> get genreKey => $composableBuilder(
-    column: $table.genreKey,
-    builder: (column) => i0.ColumnOrderings(column),
-  );
-
   i0.ColumnOrderings<int> get languageDetected => $composableBuilder(
     column: $table.languageDetected,
     builder: (column) => i0.ColumnOrderings(column),
@@ -1127,9 +1115,6 @@ class $$TracksTableAnnotationComposer
     column: $table.composerSearch,
     builder: (column) => column,
   );
-
-  i0.GeneratedColumn<String> get genreKey =>
-      $composableBuilder(column: $table.genreKey, builder: (column) => column);
 
   i0.GeneratedColumn<int> get languageDetected => $composableBuilder(
     column: $table.languageDetected,
@@ -1449,7 +1434,6 @@ class $$TracksTableTableManager
                 i0.Value<String?> albumArtistSearch = const i0.Value.absent(),
                 i0.Value<String?> genreSearch = const i0.Value.absent(),
                 i0.Value<String?> composerSearch = const i0.Value.absent(),
-                i0.Value<String?> genreKey = const i0.Value.absent(),
                 i0.Value<int> languageDetected = const i0.Value.absent(),
                 i0.Value<String?> albumArtistKey = const i0.Value.absent(),
                 i0.Value<String?> albumTitleKey = const i0.Value.absent(),
@@ -1510,7 +1494,6 @@ class $$TracksTableTableManager
                 albumArtistSearch: albumArtistSearch,
                 genreSearch: genreSearch,
                 composerSearch: composerSearch,
-                genreKey: genreKey,
                 languageDetected: languageDetected,
                 albumArtistKey: albumArtistKey,
                 albumTitleKey: albumTitleKey,
@@ -1573,7 +1556,6 @@ class $$TracksTableTableManager
                 i0.Value<String?> albumArtistSearch = const i0.Value.absent(),
                 i0.Value<String?> genreSearch = const i0.Value.absent(),
                 i0.Value<String?> composerSearch = const i0.Value.absent(),
-                i0.Value<String?> genreKey = const i0.Value.absent(),
                 i0.Value<int> languageDetected = const i0.Value.absent(),
                 i0.Value<String?> albumArtistKey = const i0.Value.absent(),
                 i0.Value<String?> albumTitleKey = const i0.Value.absent(),
@@ -1634,7 +1616,6 @@ class $$TracksTableTableManager
                 albumArtistSearch: albumArtistSearch,
                 genreSearch: genreSearch,
                 composerSearch: composerSearch,
-                genreKey: genreKey,
                 languageDetected: languageDetected,
                 albumArtistKey: albumArtistKey,
                 albumTitleKey: albumTitleKey,
@@ -3454,17 +3435,6 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         type: i0.DriftSqlType.string,
         requiredDuringInsert: false,
       );
-  static const i0.VerificationMeta _genreKeyMeta = const i0.VerificationMeta(
-    'genreKey',
-  );
-  @override
-  late final i0.GeneratedColumn<String> genreKey = i0.GeneratedColumn<String>(
-    'genre_key',
-    aliasedName,
-    true,
-    type: i0.DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
   static const i0.VerificationMeta _languageDetectedMeta =
       const i0.VerificationMeta('languageDetected');
   @override
@@ -3844,7 +3814,6 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     albumArtistSearch,
     genreSearch,
     composerSearch,
-    genreKey,
     languageDetected,
     albumArtistKey,
     albumTitleKey,
@@ -4086,12 +4055,6 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
           data['composer_search']!,
           _composerSearchMeta,
         ),
-      );
-    }
-    if (data.containsKey('genre_key')) {
-      context.handle(
-        _genreKeyMeta,
-        genreKey.isAcceptableOrUnknown(data['genre_key']!, _genreKeyMeta),
       );
     }
     if (data.containsKey('language_detected')) {
@@ -4442,10 +4405,6 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         i0.DriftSqlType.string,
         data['${effectivePrefix}composer_search'],
       ),
-      genreKey: attachedDatabase.typeMapping.read(
-        i0.DriftSqlType.string,
-        data['${effectivePrefix}genre_key'],
-      ),
       languageDetected: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.int,
         data['${effectivePrefix}language_detected'],
@@ -4616,10 +4575,6 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
   /// `searchForm(split composer names joined ' ')`, indexed by `track_search`.
   final String? composerSearch;
 
-  /// `groupKey(genre)`: grouping key of the Genres list. Stored because
-  /// SQLite `lower()` is ASCII-only.
-  final String? genreKey;
-
   /// True when `language` was detected from the text, not read from a tag.
   final int languageDetected;
   final String? albumArtistKey;
@@ -4704,7 +4659,6 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     this.albumArtistSearch,
     this.genreSearch,
     this.composerSearch,
-    this.genreKey,
     required this.languageDetected,
     this.albumArtistKey,
     this.albumTitleKey,
@@ -4807,9 +4761,6 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     }
     if (!nullToAbsent || composerSearch != null) {
       map['composer_search'] = i0.Variable<String>(composerSearch);
-    }
-    if (!nullToAbsent || genreKey != null) {
-      map['genre_key'] = i0.Variable<String>(genreKey);
     }
     map['language_detected'] = i0.Variable<int>(languageDetected);
     if (!nullToAbsent || albumArtistKey != null) {
@@ -4957,9 +4908,6 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       composerSearch: composerSearch == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(composerSearch),
-      genreKey: genreKey == null && nullToAbsent
-          ? const i0.Value.absent()
-          : i0.Value(genreKey),
       languageDetected: i0.Value(languageDetected),
       albumArtistKey: albumArtistKey == null && nullToAbsent
           ? const i0.Value.absent()
@@ -5074,7 +5022,6 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       ),
       genreSearch: serializer.fromJson<String?>(json['genreSearch']),
       composerSearch: serializer.fromJson<String?>(json['composerSearch']),
-      genreKey: serializer.fromJson<String?>(json['genreKey']),
       languageDetected: serializer.fromJson<int>(json['languageDetected']),
       albumArtistKey: serializer.fromJson<String?>(json['albumArtistKey']),
       albumTitleKey: serializer.fromJson<String?>(json['albumTitleKey']),
@@ -5142,7 +5089,6 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       'albumArtistSearch': serializer.toJson<String?>(albumArtistSearch),
       'genreSearch': serializer.toJson<String?>(genreSearch),
       'composerSearch': serializer.toJson<String?>(composerSearch),
-      'genreKey': serializer.toJson<String?>(genreKey),
       'languageDetected': serializer.toJson<int>(languageDetected),
       'albumArtistKey': serializer.toJson<String?>(albumArtistKey),
       'albumTitleKey': serializer.toJson<String?>(albumTitleKey),
@@ -5206,7 +5152,6 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     i0.Value<String?> albumArtistSearch = const i0.Value.absent(),
     i0.Value<String?> genreSearch = const i0.Value.absent(),
     i0.Value<String?> composerSearch = const i0.Value.absent(),
-    i0.Value<String?> genreKey = const i0.Value.absent(),
     int? languageDetected,
     i0.Value<String?> albumArtistKey = const i0.Value.absent(),
     i0.Value<String?> albumTitleKey = const i0.Value.absent(),
@@ -5273,7 +5218,6 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     composerSearch: composerSearch.present
         ? composerSearch.value
         : this.composerSearch,
-    genreKey: genreKey.present ? genreKey.value : this.genreKey,
     languageDetected: languageDetected ?? this.languageDetected,
     albumArtistKey: albumArtistKey.present
         ? albumArtistKey.value
@@ -5362,7 +5306,6 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       composerSearch: data.composerSearch.present
           ? data.composerSearch.value
           : this.composerSearch,
-      genreKey: data.genreKey.present ? data.genreKey.value : this.genreKey,
       languageDetected: data.languageDetected.present
           ? data.languageDetected.value
           : this.languageDetected,
@@ -5456,7 +5399,6 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           ..write('albumArtistSearch: $albumArtistSearch, ')
           ..write('genreSearch: $genreSearch, ')
           ..write('composerSearch: $composerSearch, ')
-          ..write('genreKey: $genreKey, ')
           ..write('languageDetected: $languageDetected, ')
           ..write('albumArtistKey: $albumArtistKey, ')
           ..write('albumTitleKey: $albumTitleKey, ')
@@ -5522,7 +5464,6 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     albumArtistSearch,
     genreSearch,
     composerSearch,
-    genreKey,
     languageDetected,
     albumArtistKey,
     albumTitleKey,
@@ -5587,7 +5528,6 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           other.albumArtistSearch == this.albumArtistSearch &&
           other.genreSearch == this.genreSearch &&
           other.composerSearch == this.composerSearch &&
-          other.genreKey == this.genreKey &&
           other.languageDetected == this.languageDetected &&
           other.albumArtistKey == this.albumArtistKey &&
           other.albumTitleKey == this.albumTitleKey &&
@@ -5650,7 +5590,6 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
   final i0.Value<String?> albumArtistSearch;
   final i0.Value<String?> genreSearch;
   final i0.Value<String?> composerSearch;
-  final i0.Value<String?> genreKey;
   final i0.Value<int> languageDetected;
   final i0.Value<String?> albumArtistKey;
   final i0.Value<String?> albumTitleKey;
@@ -5711,7 +5650,6 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.albumArtistSearch = const i0.Value.absent(),
     this.genreSearch = const i0.Value.absent(),
     this.composerSearch = const i0.Value.absent(),
-    this.genreKey = const i0.Value.absent(),
     this.languageDetected = const i0.Value.absent(),
     this.albumArtistKey = const i0.Value.absent(),
     this.albumTitleKey = const i0.Value.absent(),
@@ -5773,7 +5711,6 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.albumArtistSearch = const i0.Value.absent(),
     this.genreSearch = const i0.Value.absent(),
     this.composerSearch = const i0.Value.absent(),
-    this.genreKey = const i0.Value.absent(),
     this.languageDetected = const i0.Value.absent(),
     this.albumArtistKey = const i0.Value.absent(),
     this.albumTitleKey = const i0.Value.absent(),
@@ -5841,7 +5778,6 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Expression<String>? albumArtistSearch,
     i0.Expression<String>? genreSearch,
     i0.Expression<String>? composerSearch,
-    i0.Expression<String>? genreKey,
     i0.Expression<int>? languageDetected,
     i0.Expression<String>? albumArtistKey,
     i0.Expression<String>? albumTitleKey,
@@ -5904,7 +5840,6 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       if (albumArtistSearch != null) 'album_artist_search': albumArtistSearch,
       if (genreSearch != null) 'genre_search': genreSearch,
       if (composerSearch != null) 'composer_search': composerSearch,
-      if (genreKey != null) 'genre_key': genreKey,
       if (languageDetected != null) 'language_detected': languageDetected,
       if (albumArtistKey != null) 'album_artist_key': albumArtistKey,
       if (albumTitleKey != null) 'album_title_key': albumTitleKey,
@@ -5969,7 +5904,6 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Value<String?>? albumArtistSearch,
     i0.Value<String?>? genreSearch,
     i0.Value<String?>? composerSearch,
-    i0.Value<String?>? genreKey,
     i0.Value<int>? languageDetected,
     i0.Value<String?>? albumArtistKey,
     i0.Value<String?>? albumTitleKey,
@@ -6031,7 +5965,6 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       albumArtistSearch: albumArtistSearch ?? this.albumArtistSearch,
       genreSearch: genreSearch ?? this.genreSearch,
       composerSearch: composerSearch ?? this.composerSearch,
-      genreKey: genreKey ?? this.genreKey,
       languageDetected: languageDetected ?? this.languageDetected,
       albumArtistKey: albumArtistKey ?? this.albumArtistKey,
       albumTitleKey: albumTitleKey ?? this.albumTitleKey,
@@ -6155,9 +6088,6 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     }
     if (composerSearch.present) {
       map['composer_search'] = i0.Variable<String>(composerSearch.value);
-    }
-    if (genreKey.present) {
-      map['genre_key'] = i0.Variable<String>(genreKey.value);
     }
     if (languageDetected.present) {
       map['language_detected'] = i0.Variable<int>(languageDetected.value);
@@ -6288,7 +6218,6 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
           ..write('albumArtistSearch: $albumArtistSearch, ')
           ..write('genreSearch: $genreSearch, ')
           ..write('composerSearch: $composerSearch, ')
-          ..write('genreKey: $genreKey, ')
           ..write('languageDetected: $languageDetected, ')
           ..write('albumArtistKey: $albumArtistKey, ')
           ..write('albumTitleKey: $albumTitleKey, ')
@@ -6340,10 +6269,6 @@ i0.Index get tracksLanguage => i0.Index(
 i0.Index get tracksCoverVersion => i0.Index(
   'tracks_cover_version',
   'CREATE INDEX tracks_cover_version ON tracks (cover_scan_version) WHERE status = \'present\'',
-);
-i0.Index get tracksGenreKey => i0.Index(
-  'tracks_genre_key',
-  'CREATE INDEX tracks_genre_key ON tracks (genre_key) WHERE status = \'present\'',
 );
 i0.Index get tracksNameKey => i0.Index(
   'tracks_name_key',

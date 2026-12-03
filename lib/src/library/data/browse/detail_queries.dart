@@ -41,7 +41,7 @@ Future<GroupTotals> groupTotals(AppDatabase db, SongScope scope) async {
         'SUM(coalesce(t.duration_ms, 0)) AS duration '
         'FROM tracks t WHERE ${where.sql}',
         variables: where.vars,
-        readsFrom: {db.tracks},
+        readsFrom: {db.tracks, ...scopeTables(db, scope)},
       )
       .getSingle();
   return GroupTotals(

@@ -43,14 +43,13 @@ recompute it, so a writer and a reader cannot disagree.
 | `album_artist_search` | `searchForm(albumArtist ?? first non-blank artist)` |
 | `genre_search` | `searchForm(genre)` |
 | `composer_search` | `searchForm(split composer names joined ' ')` |
-| `genre_key` | `groupKey(genre)` |
 | `album_artist_key`, `album_title_key` | `albumKeyFor`; both NULL for an empty album |
 | `song_key` | `songKey` |
 | `language` | `languageKey(tag or detected)`: ISO 639-3 lower case, NULL = unknown ("Chưa rõ") |
 | `language_detected` | 1 when `language` comes from detection, 0 when read from a tag |
 
 `upsertTrackSnapshot` throws `ArgumentError` when `title` and `title_search`,
-`genre` and `genre_key`, or `album` and its keys do not go together.
+or `album` and its keys do not go together.
 
 ## Track identity and info
 
@@ -855,11 +854,16 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
 `lib/src/library/state/browse/{song_list_providers,collection_providers,track_window,list_prefs_providers}.dart`.
 
 - `SongScope` (value type): `all`, `album(AlbumKey)`, `artist(ArtistKey)`
-  (any `track_artists` row), `genre(genreKey)`, `language(code?)` (null = no
+  (any `track_artists` row), `composer(ArtistKey)` (any `track_composers` row;
+  menus treat it as a plain list), `genre(genreKey)` (any `track_genres` row:
+  a track in two genres is in both), `language(code?)` (null = no
   language), `folder(sourceId, folderKey, direct:)` (a locator range from
   `folderLocatorRange`; `direct` = no further `/`, so `Live` never matches
   `Live Albums`). `addScope` in `scope_sql.dart` turns a scope into `WHERE`
-  clauses on `tracks t`; every value is a bound variable.
+  clauses on `tracks t`; every value is a bound variable. `scopeTables(db,
+  scope)` names the child table a scope reads (`track_artists`, `track_genres`,
+  `track_composers`): every scoped query lists it in `readsFrom` and its
+  provider watches it.
 - `songIds(db, scope, sort, filter)`: ids of visible (`present`) tracks. Sort
   keys: title `title_sort`, artist `artist_search`, album `album_search`, year,
   date added, play count (`LEFT JOIN play_stats`, only for this criterion),
@@ -876,11 +880,14 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
   display artist = `album_display_artist`, else `album_artist`, else the first
   `track_artists` entry of the group's lowest track id; optional `scope`,
   `ownedBy`, `notOwnedBy`, `newestFirst`), `artistSummaries` (one row per
-  `track_artists` key; album count = own albums, photo = cover of the newest
-  own album that has one), `genreSummaries`, `languageSummaries` (null code =
+  `track_artists` key, or per `track_composers` key with `role:
+  ArtistRole.composer`; album count = own albums, photo = cover of the newest
+  own album that has one), `genreSummaries` (from `track_genres`, ordered by key; a track in
+  several genres counts once in each; the list provider sorts by name),
+  `languageSummaries` (null code =
   unknown).
 - Providers: every stream goes through `throttledQuery`. `songIdsProvider`
-  watches `tracks`, `track_artists`, and `play_stats` only when sorted by play
+  watches `tracks`, the scope's child table, and `play_stats` only when sorted by play
   count, so playback does not refresh other lists. `albumSummariesProvider`,
   `artistSummariesProvider`, `genreSummariesProvider`,
   `languageSummariesProvider` watch the tables their query reads. An emission

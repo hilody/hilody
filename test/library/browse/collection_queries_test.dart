@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
 import 'package:kanaru/src/library/data/browse/genre_language_queries.dart';
+import 'package:kanaru/src/library/domain/browse/browse_items.dart';
+import 'package:kanaru/src/library/domain/browse/song_scope.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 
 import '../../database/support/test_db.dart';
@@ -24,6 +26,7 @@ void main() {
     String? albumArtist,
     String? displayArtist,
     String? genre,
+    List<String> composers = const [],
     String? language,
     bool detected = false,
     int? year,
@@ -40,6 +43,7 @@ void main() {
     albumArtist: albumArtist,
     albumDisplayArtist: displayArtist,
     genre: genre,
+    composers: composers,
     language: language,
     languageDetected: detected,
     year: year,
@@ -179,8 +183,61 @@ void main() {
     await add('3.flac', genre: 'Đồng quê');
     await add('4.flac');
     final list = await genreSummaries(db);
-    expect(list.map((g) => g.key), ['đồng quê', 'pop']);
-    expect(list.last.trackCount, 2);
+    // The query orders by key; the list provider sorts by name.
+    expect(list.map((g) => g.key), ['pop', 'đồng quê']);
+    expect(list.first.trackCount, 2);
+  });
+
+  test('genres: a track with two genres counts once in each', () async {
+    await add('1.flac', genre: 'Rock; Pop');
+    await add('2.flac', genre: 'Pop');
+    await add('3.flac', genre: 'Rock', status: TrackStatus.missing);
+    await add('4.flac', genre: 'Rock');
+    final by = {for (final g in await genreSummaries(db)) g.key: g};
+    expect(by['rock']!.trackCount, 2);
+    expect(by['pop']!.trackCount, 2);
+    expect(by['rock']!.name, 'Rock');
+  });
+
+  test('genres: hidden and duplicate-hidden tracks are not counted', () async {
+    final a = await add('1.flac', genre: 'Jazz');
+    await add('2.flac', genre: 'Jazz');
+    await db.customStatement('UPDATE tracks SET dup_hidden = 1 WHERE id = $a');
+    expect((await genreSummaries(db)).single.trackCount, 1);
+  });
+
+  group('composers', () {
+    test('role composer groups track_composers, artists unchanged', () async {
+      await add('1.flac', artists: ['A'], composers: ['Bach', 'Liszt']);
+      await add('2.flac', artists: ['A'], composers: ['Bach']);
+      await add('3.flac', artists: ['B']);
+      final list = await artistSummaries(db, role: ArtistRole.composer);
+      final by = {for (final c in list) c.key: c};
+      expect(by.length, 2);
+      final bach = by[ArtistKey('bach').encode()]!;
+      expect((bach.name, bach.trackCount), ('Bach', 2));
+      expect(by[ArtistKey('liszt').encode()]!.trackCount, 1);
+      expect((await artistSummaries(db)).length, 2);
+    });
+
+    test('scope and hidden tracks narrow the counts', () async {
+      await add('1.flac', artists: ['A'], composers: ['Bach']);
+      await add('2.flac', artists: ['B'], composers: ['Bach']);
+      await add(
+        '3.flac',
+        artists: ['A'],
+        composers: ['Bach'],
+        status: TrackStatus.missing,
+      );
+      final all = await artistSummaries(db, role: ArtistRole.composer);
+      expect(all.single.trackCount, 2);
+      final ofA = await artistSummaries(
+        db,
+        role: ArtistRole.composer,
+        scope: SongScope.artist(ArtistKey('a')),
+      );
+      expect(ofA.single.trackCount, 1);
+    });
   });
 
   test('languages: unknown group has a null code', () async {
