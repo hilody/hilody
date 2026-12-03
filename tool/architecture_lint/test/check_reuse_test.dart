@@ -323,26 +323,41 @@ void main() {
       expect(out(r), contains('[broken-rule] grep failed'));
     });
 
-    test('a grep that exits 1 with a message on stderr fails the gate', () {
-      final text = File(script).readAsStringSync();
+    /// Runs the gate with a stub `git` whose grep says "no hit" (exit 1) after
+    /// writing [stderrText] to stderr.
+    ProcessResult gateWithStubGit(String stderrText) {
       final broken = tempDir();
-      // A stub git whose grep says "no hit" (exit 1) but complains.
       final bin = Directory(p.join(broken.path, 'bin'))..createSync();
       File(p.join(bin.path, 'git'))
-        ..writeAsStringSync('#!/bin/sh\necho oops >&2\nexit 1\n')
+        ..writeAsStringSync("#!/bin/sh\necho \"\$STUB_ERR\" >&2\nexit 1\n")
         ..createSync();
       Process.runSync('chmod', ['+x', p.join(bin.path, 'git')]);
-      expect(text, contains(r'-z $noise'));
-      final r = Process.runSync(
+      return Process.runSync(
         'bash',
         [
           script,
           repo({'lib/a.dart': 'void f() {}\n'}).path,
         ],
-        environment: {'PATH': '${bin.path}:${Platform.environment['PATH']}'},
+        environment: {
+          'PATH': '${bin.path}:${Platform.environment['PATH']}',
+          'STUB_ERR': stderrText,
+        },
       );
+    }
+
+    test('a grep that exits 1 with a message on stderr fails the gate', () {
+      final r = gateWithStubGit('oops');
       expect(r.exitCode, 2, reason: out(r));
       expect(out(r), contains('grep failed (exit 1): oops'));
+    });
+
+    test('only a missing scope folder warning is ignored', () {
+      const warn = "warning: could not open directory 'lib/x/'";
+      final missing = gateWithStubGit('$warn: No such file or directory');
+      expect(missing.exitCode, 0, reason: out(missing));
+      final denied = gateWithStubGit('$warn: Permission denied');
+      expect(denied.exitCode, 2, reason: out(denied));
+      expect(out(denied), contains('Permission denied'));
     });
 
     test('a directory that is not a git repo fails the gate', () {
@@ -390,6 +405,7 @@ const _alternatives = {
   'play-request': 2,
   'config-bounds': 3,
   'text-fold': 2,
+  'test-fake': 5,
 };
 
 ProcessResult _run(String script, List<String> args) =>
