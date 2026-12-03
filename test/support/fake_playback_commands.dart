@@ -30,6 +30,7 @@ final class EnqueueCall extends PlayCall {
 
 /// Records calls and applies the same argument validation as the real
 /// player (an empty list or a bad index throws and records nothing).
+// reuse-ok: test-fake: the shared fake
 class FakePlaybackCommands implements PlaybackCommands {
   final List<PlayCall> calls = [];
 

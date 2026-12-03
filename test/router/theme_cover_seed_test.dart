@@ -26,22 +26,10 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../database/support/test_db.dart';
-import '../support/app_harness.dart' show NoopScanCommands;
+import '../support/fake_scan_commands.dart';
 import '../support/memory_settings_store.dart';
 import '../support/nav_fixture.dart';
-
-class _Paths implements AppPaths {
-  _Paths(Directory root)
-    : dataDir = Directory('${root.path}/data')..createSync(),
-      cacheDir = Directory('${root.path}/cache')..createSync(),
-      configDir = Directory('${root.path}/config')..createSync();
-  @override
-  final Directory dataDir;
-  @override
-  final Directory cacheDir;
-  @override
-  final Directory configDir;
-}
+import '../support/test_app_paths.dart';
 
 class _Welcome implements KanaruExtension {
   const _Welcome();
@@ -96,10 +84,10 @@ Future<ProviderContainer> _pump(
       settingsStoreProvider.overrideWithValue(settings),
       deviceIdProvider.overrideWithValue('test-device'),
       windowCloseGuardProvider.overrideWithValue(const NoopWindowCloseGuard()),
-      appPathsProvider.overrideWithValue(_Paths(root)),
+      appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
       appDatabaseProvider.overrideWithValue(db),
       scanStatusProvider.overrideWith((ref) => Stream.value(const ScanIdle())),
-      libraryScanCommandsProvider.overrideWithValue(NoopScanCommands()),
+      libraryScanCommandsProvider.overrideWithValue(FakeScanCommands()),
       firstRunRequiredProvider.overrideWithValue(firstRun),
       ...overrides,
     ],

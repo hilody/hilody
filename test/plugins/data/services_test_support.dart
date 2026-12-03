@@ -121,27 +121,6 @@ class FakeChecker implements ScriptChecker {
   }
 }
 
-/// A picker that only reads: [reader] gives the result per document.
-class FakePicker implements DocumentPicker {
-  FakePicker(this.reader);
-
-  Future<Result<Uint8List, DocumentError>> Function(
-    PickedDocument doc,
-    int maxBytes,
-  )
-  reader;
-
-  @override
-  Future<Result<Uint8List, DocumentError>> read(
-    PickedDocument doc, {
-    required int maxBytes,
-  }) => reader(doc, maxBytes);
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('${invocation.memberName}');
-}
-
 PickedDocument pickedZip([String name = 'plugin.zip']) =>
     PickedDocument(name: name, handle: '/tmp/$name');
 

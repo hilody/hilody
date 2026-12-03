@@ -22,25 +22,12 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/fake_favorites.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../playlists/support/playlist_fixtures.dart';
 import '../support/ui_harness.dart';
 import 'menu_fakes.dart';
 import 'menu_fixtures.dart';
-
-class _Favorites implements FavoritesController {
-  final List<String> calls = [];
-  Object? failWith;
-
-  @override
-  Future<void> setFavorite(List<TrackId> tracks, bool favorite) async {
-    if (failWith != null) throw failWith!;
-    calls.add('set ${tracks.map((t) => t.value)} $favorite');
-  }
-
-  @override
-  Future<void> toggle(TrackId track) async {}
-}
 
 class _Rig {
   _Rig(
@@ -58,7 +45,7 @@ class _Rig {
   final GoRouter router;
   final FakePlaybackCommands playback;
   final FakeFolderExclusions exclusions;
-  final _Favorites favorites;
+  final FakeFavorites favorites;
   final FakeFileManager files;
 }
 
@@ -69,7 +56,7 @@ Future<_Rig> _pump(
 }) async {
   final playback = FakePlaybackCommands();
   final exclusions = FakeFolderExclusions();
-  final favorites = _Favorites();
+  final favorites = FakeFavorites(set: true);
   final files = FakeFileManager(result: revealError);
   final container = ProviderContainer(
     overrides: [
@@ -163,8 +150,9 @@ void main() {
     await rig.runner.run(
       MenuAction.favorite([TrackId(1), TrackId(2)], on: true),
     );
-    expect(rig.favorites.calls, ['set (1, 2) true']);
-    rig.favorites.failWith = ArgumentError('gone');
+    expect(rig.favorites.calls.single.$1, [TrackId(1), TrackId(2)]);
+    expect(rig.favorites.calls.single.$2, isTrue);
+    rig.favorites.failure = ArgumentError('gone');
     await rig.runner.run(MenuAction.favorite([TrackId(3)], on: true));
     await tester.pump();
     expect(find.text('Could not change favorites'), findsOneWidget);

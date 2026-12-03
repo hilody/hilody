@@ -23,30 +23,9 @@ import 'package:kanaru/src/screens/first_run/state/first_run_gate.dart';
 
 import '../database/support/test_db.dart';
 import 'fake_playback_commands.dart';
+import 'fake_scan_commands.dart';
 import 'memory_settings_store.dart';
-
-/// [AppPaths] rooted in one temporary directory.
-class _TempPaths implements AppPaths {
-  _TempPaths(Directory root)
-    : dataDir = Directory('${root.path}/data')..createSync(),
-      cacheDir = Directory('${root.path}/cache')..createSync(),
-      configDir = Directory('${root.path}/config')..createSync();
-
-  @override
-  final Directory dataDir;
-  @override
-  final Directory cacheDir;
-  @override
-  final Directory configDir;
-}
-
-/// A scanner that records requests and does nothing else.
-class NoopScanCommands implements LibraryScanCommands {
-  int rescans = 0;
-
-  @override
-  Future<void> rescan({bool full = false}) async => rescans++;
-}
+import 'test_app_paths.dart';
 
 /// Pumps [KanaruApp] with every provider that has a replaceable body
 /// (scanner, player, first run) and every platform/database provider pinned
@@ -71,7 +50,7 @@ Future<ProviderContainer> pumpKanaruApp(
   double width = 1280,
   double height = 800,
   SettingsStore? settings,
-  NoopScanCommands? scanner,
+  FakeScanCommands? scanner,
   ScanStatus scan = const ScanIdle(),
   FakePlaybackCommands? playback,
   WindowCloseGuard? windowCloseGuard,
@@ -101,11 +80,11 @@ Future<ProviderContainer> pumpKanaruApp(
       windowCloseGuardProvider.overrideWithValue(
         windowCloseGuard ?? const NoopWindowCloseGuard(),
       ),
-      appPathsProvider.overrideWithValue(_TempPaths(root)),
+      appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
       appDatabaseProvider.overrideWithValue(db),
       scanStatusProvider.overrideWith((ref) => Stream.value(scan)),
       libraryScanCommandsProvider.overrideWithValue(
-        scanner ?? NoopScanCommands(),
+        scanner ?? FakeScanCommands(),
       ),
       playbackCommandsProvider.overrideWithValue(
         playback ?? FakePlaybackCommands(),

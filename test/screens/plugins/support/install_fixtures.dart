@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -20,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../plugins/data/store_test_support.dart';
 import '../../../plugins/domain/plugin_test_support.dart';
+import '../../../support/fake_document_picker.dart';
 import 'plugin_fixtures.dart';
 
 typedef Prepared = Result<HeldPackage, PrepareFailure>;
@@ -140,39 +140,15 @@ class FakeInstallOps implements InstallOps {
   }
 }
 
-/// A picker that returns [doc] (or throws) and reads nothing.
-class FakeZipPicker implements DocumentPicker {
-  FakeZipPicker(this.doc, {this.fails = false});
-
-  final PickedDocument? doc;
-  final bool fails;
-
-  @override
-  Future<PickedDocument?> openDocument(DocumentFilter filter) async {
-    if (fails) {
-      throw const DocumentPickerException(DocumentPickerFailure.failed);
-    }
-    return doc;
-  }
-
-  @override
-  Future<SaveTarget?> createDocument({
-    required String suggestedName,
-    DocumentFilter? filter,
-  }) async => null;
-  @override
-  Future<Result<Uint8List, DocumentError>> read(
-    PickedDocument doc, {
-    required int maxBytes,
-  }) async => const Err(DocumentError.unreadable);
-  @override
-  Future<Result<void, DocumentError>> write(
-    SaveTarget target,
-    Uint8List bytes,
-  ) async => const Err(DocumentError.unwritable);
-  @override
-  Future<void> discard(SaveTarget target) async {}
-}
+/// A picker that returns [doc] (or throws when [fails]) and reads nothing.
+FakeDocumentPicker fakeZipPicker(PickedDocument? doc, {bool fails = false}) =>
+    FakeDocumentPicker()
+      ..onOpen = (_) async {
+        if (fails) {
+          throw const DocumentPickerException(DocumentPickerFailure.failed);
+        }
+        return doc;
+      };
 
 const narrowWindow = Size(400, 900);
 const wideWindow = Size(1400, 1000);

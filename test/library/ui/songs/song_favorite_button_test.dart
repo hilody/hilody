@@ -9,27 +9,13 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/fake_favorites.dart';
+
 const _track = TrackId(7);
-
-/// Records toggles and lets the test decide when each write ends.
-class _Controller implements FavoritesController {
-  final calls = <TrackId>[];
-  Completer<void> write = Completer<void>();
-
-  @override
-  Future<void> toggle(TrackId track) {
-    calls.add(track);
-    return write.future;
-  }
-
-  @override
-  Future<void> setFavorite(List<TrackId> tracks, bool favorite) =>
-      throw UnimplementedError();
-}
 
 Future<StreamController<Set<TrackId>>> _pump(
   WidgetTester tester,
-  _Controller controller, {
+  FakeFavorites controller, {
   ValueNotifier<Key>? keys,
   Size size = const Size(400, 800),
 }) async {
@@ -74,13 +60,13 @@ void main() {
   testWidgets('a press toggles through the controller; tooltip, icon and '
       'toggled state follow the favourite', (tester) async {
     final handle = tester.ensureSemantics();
-    final controller = _Controller();
+    final controller = FakeFavorites(toggle: true)..gate = Completer<void>();
     final ids = await _pump(tester, controller);
     expect(_heart('Add to favorites'), findsOneWidget);
 
     await tester.tap(find.byType(KIconButton));
-    expect(controller.calls, [_track]);
-    controller.write.complete();
+    expect(controller.toggles, [_track]);
+    controller.gate!.complete();
     ids.add({_track});
     await tester.pump();
 
@@ -103,10 +89,10 @@ void main() {
   });
 
   testWidgets('a failed write shows the error snack bar', (tester) async {
-    final controller = _Controller();
+    final controller = FakeFavorites(toggle: true)..gate = Completer<void>();
     await _pump(tester, controller);
     await tester.tap(find.byType(KIconButton));
-    controller.write.completeError(StateError('disk'));
+    controller.gate!.completeError(StateError('disk'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Could not change favorites'), findsOneWidget);
@@ -114,14 +100,14 @@ void main() {
 
   testWidgets('a failure still shows its snack bar when the row was rebuilt '
       'with another key during the write', (tester) async {
-    final controller = _Controller();
+    final controller = FakeFavorites(toggle: true)..gate = Completer<void>();
     final keys = ValueNotifier<Key>(const ValueKey('a'));
     await _pump(tester, controller, keys: keys);
     await tester.tap(find.byType(KIconButton));
     // The row is replaced: its old state is disposed while the write runs.
     keys.value = const ValueKey('b');
     await tester.pump();
-    controller.write.completeError(StateError('disk'));
+    controller.gate!.completeError(StateError('disk'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Could not change favorites'), findsOneWidget);
@@ -130,23 +116,23 @@ void main() {
   testWidgets('a press while a write runs is ignored; the next one works', (
     tester,
   ) async {
-    final controller = _Controller();
+    final controller = FakeFavorites(toggle: true)..gate = Completer<void>();
     await _pump(tester, controller);
     await tester.tap(find.byType(KIconButton));
     await tester.tap(find.byType(KIconButton));
     await tester.tap(find.byType(KIconButton));
-    expect(controller.calls, hasLength(1));
-    controller.write.complete();
+    expect(controller.toggles, hasLength(1));
+    controller.gate!.complete();
     await tester.pump();
-    controller.write = Completer<void>();
+    controller.gate = Completer<void>();
     await tester.tap(find.byType(KIconButton));
-    expect(controller.calls, hasLength(2));
-    controller.write.complete();
+    expect(controller.toggles, hasLength(2));
+    controller.gate!.complete();
   });
 
   testWidgets('a failure after the whole page is gone shows nothing and '
       'throws nothing', (tester) async {
-    final controller = _Controller();
+    final controller = FakeFavorites(toggle: true)..gate = Completer<void>();
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -181,7 +167,7 @@ void main() {
     // The app (and its messenger) is replaced while the write runs.
     show.value = false;
     await tester.pump();
-    controller.write.completeError(StateError('disk'));
+    controller.gate!.completeError(StateError('disk'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(tester.takeException(), isNull);

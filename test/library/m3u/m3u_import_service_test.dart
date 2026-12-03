@@ -68,7 +68,7 @@ void main() {
     expect(r.added, 2);
     expect(r.notInLibrary, 0);
     expect(r.clean, isTrue);
-    expect(env.scans.calls, 0);
+    expect(env.scans.rescans, 0);
     final d = (await env.repo.loadPlaylist(r.playlistUid))!;
     expect(d.entries.map((e) => e.info.id.value), [a, b]);
   });
@@ -106,7 +106,7 @@ void main() {
       M3uProblemKind.outsideFolders,
       M3uProblemKind.unresolved,
     ]);
-    expect(env.scans.calls, 1);
+    expect(env.scans.rescans, 1);
     final row = await (env.db.select(
       env.db.tracks,
     )..where((t) => t.locator.equals('new.mp3'))).getSingle();
@@ -124,7 +124,7 @@ void main() {
     expect(err(r), M3uImportError.nothingFound);
     expect(await env.db.select(env.db.playlists).get(), isEmpty);
     expect(await env.db.select(env.db.tracks).get(), before);
-    expect(env.scans.calls, 0);
+    expect(env.scans.rescans, 0);
   });
 
   test('every line outside the music folders', () async {
@@ -200,7 +200,7 @@ void main() {
       throwsStateError,
     );
     expect(await env.db.select(env.db.playlists).get(), isEmpty);
-    expect(env.scans.calls, 0);
+    expect(env.scans.rescans, 0);
   });
 
   test('read failures are typed', () async {
@@ -310,7 +310,7 @@ void main() {
           .importDocument(env.list('${env.music}/a.mp3\n'), fallbackName: 'x'),
       throwsStateError,
     );
-    expect(env.scans.calls, 0);
+    expect(env.scans.rescans, 0);
   });
 
   test('a failing rescan never fails the import', () async {
@@ -322,7 +322,7 @@ void main() {
     );
     await Future<void>.delayed(Duration.zero);
     expect(r, isA<Ok<M3uImportResult, M3uImportError>>());
-    expect(env.scans.calls, 1);
+    expect(env.scans.rescans, 1);
   });
 
   test('progress: reading, resolving monotonic, end at total', () async {

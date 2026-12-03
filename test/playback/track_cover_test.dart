@@ -4,21 +4,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/media/domain/cover_files.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/playback/state/cover_providers.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
-class _Paths implements AppPaths {
-  _Paths(this.cacheDir);
-  @override
-  final Directory cacheDir;
-  @override
-  Directory get dataDir => cacheDir;
-  @override
-  Directory get configDir => cacheDir;
-}
+import '../support/test_app_paths.dart';
 
 void main() {
   const key = 'ab/0123456789abcdef0123456789abcdef';
@@ -39,7 +30,7 @@ void main() {
 
   Widget app(String? coverKey) => ProviderScope(
     overrides: [
-      appPathsProvider.overrideWithValue(_Paths(cache)),
+      appPathsProvider.overrideWithValue(TestAppPaths.single(cache)),
       coverMissesProvider.overrideWithValue(sink),
     ],
     child: Directionality(

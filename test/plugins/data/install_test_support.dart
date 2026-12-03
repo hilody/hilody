@@ -27,6 +27,7 @@ import 'package:kanaru/src/plugins/domain/net/address_rules.dart';
 import 'package:kanaru/src/plugins/domain/net/fetch_failure.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/fake_document_picker.dart';
 import '../domain/plugin_test_support.dart';
 import '../fixtures/catalog_support.dart';
 import '../fixtures/zip_builders.dart';
@@ -85,7 +86,7 @@ class InstallHarness {
       return zip == null ? failed(FetchFailureKind.network) : served(zip);
     });
     checker = FakeChecker();
-    picker = FakePicker((doc, max) async => Ok(pickedBytes));
+    picker = FakeDocumentPicker()..onRead = (doc, max) async => Ok(pickedBytes);
     logs = PluginRunLog(Directory('${dir.path}-logs'));
     sweeper = PluginSweeper(rows, files, logs: logs);
     final restore = Completer<List<RestoreCandidate>>();
@@ -145,7 +146,7 @@ class InstallHarness {
   late final CatalogCache catalogs;
   late final FakeFetcher fetcher;
   late final FakeChecker checker;
-  late final FakePicker picker;
+  late final FakeDocumentPicker picker;
   late final PluginSweeper sweeper;
   late final PluginWriteQueue queue;
   late final PluginStorageStore storage;

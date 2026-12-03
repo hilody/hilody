@@ -6,33 +6,17 @@ import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/library/data/folder_exclusion_repository.dart';
 import 'package:kanaru/src/library/domain/music_folder.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
 import 'package:kanaru/src/library/state/folder_exclusion_providers.dart';
 import 'package:kanaru/src/library/state/scan_providers.dart';
 import 'package:kanaru/src/platform/domain/storage_volumes.dart';
 
 import '../database/support/test_db.dart';
-
-class _RecordingScanner implements LibraryScanCommands {
-  final List<bool> rescans = [];
-  @override
-  Future<void> rescan({bool full = false}) async => rescans.add(full);
-}
-
-class _HangingScanner implements LibraryScanCommands {
-  @override
-  Future<void> rescan({bool full = false}) => Completer<void>().future;
-}
-
-class _ThrowingScanner implements LibraryScanCommands {
-  @override
-  Future<void> rescan({bool full = false}) async => throw StateError('boom');
-}
+import '../support/fake_scan_commands.dart';
 
 void main() {
   late AppDatabase db;
   late ProviderContainer c;
-  late _RecordingScanner scanner;
+  late FakeScanCommands scanner;
   late MusicFolder folder;
 
   setUp(() async {
@@ -48,7 +32,7 @@ void main() {
       volume: otherVolume,
       name: 'Music',
     );
-    scanner = _RecordingScanner();
+    scanner = FakeScanCommands();
     c = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
@@ -72,24 +56,23 @@ void main() {
       await exclusions.exclude(folder, 'A', displayPath: '/m/A');
       expect(await status(inside), TrackStatus.hidden);
       expect(await status(outside), TrackStatus.present);
-      expect(scanner.rescans, isEmpty);
+      expect(scanner.requests, isEmpty);
 
       await exclusions.include(folder, 'A');
       expect(await status(inside), TrackStatus.missing);
       await pumpEventQueue();
-      expect(scanner.rescans, [false]);
+      expect(scanner.requests, [false]);
     },
   );
 
   test('include does not wait for or fail on the rescan', () async {
-    for (final scan in [_HangingScanner(), _ThrowingScanner()]) {
+    for (final (name, scan) in [
+      ('Hanging', FakeScanCommands()..gate = Completer<void>()),
+      ('Throwing', FakeScanCommands()..failure = StateError('boom')),
+    ]) {
       final exclusions = FolderExclusionRepository(db, scan);
-      final t = await addTrack(
-        db,
-        folder.sourceId,
-        locator: 'H${scan.runtimeType}/x.flac',
-      );
-      final key = 'H${scan.runtimeType}';
+      final t = await addTrack(db, folder.sourceId, locator: 'H$name/x.flac');
+      final key = 'H$name';
       await exclusions.exclude(folder, key, displayPath: '/m/$key');
       await exclusions.include(folder, key).timeout(const Duration(seconds: 5));
       expect(await status(t), TrackStatus.missing);

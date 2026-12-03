@@ -8,19 +8,9 @@ import 'package:kanaru/src/fonts/data/font_storage.dart';
 import 'package:kanaru/src/fonts/domain/app_font.dart';
 import 'package:kanaru/src/fonts/domain/custom_font.dart';
 import 'package:kanaru/src/fonts/domain/font_label.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 
 import 'support/font_bytes.dart';
-
-class _Paths implements AppPaths {
-  _Paths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
+import '../support/test_app_paths.dart';
 
 Uint8List _named(String name) => ttf([(platform: 3, id: 1, text: name)]);
 
@@ -31,7 +21,7 @@ void main() {
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('custom_font_store');
-    final storage = FontStorage(_Paths(tmp));
+    final storage = FontStorage(TestAppPaths.single(tmp));
     store = CustomFontStore(storage);
     custom = storage.customDir;
   });

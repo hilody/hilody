@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +12,6 @@ import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
 import 'package:kanaru/src/online/state/online_playback_providers.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
@@ -29,18 +27,9 @@ import '../../plugins/data/store_test_support.dart';
 import '../../plugins/domain/plugin_test_support.dart';
 import '../../support/memory_settings_store.dart';
 import 'support/proxy_net.dart';
+import '../../support/test_app_paths.dart';
 
 const _url = 'https://repo.example.com/plugins.json';
-
-class _Paths implements AppPaths {
-  _Paths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
 
 /// A Free license: no Pro feature is granted.
 class _Free implements LicenseService {
@@ -69,7 +58,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
-        appPathsProvider.overrideWithValue(_Paths(dir)),
+        appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),
         licenseServiceProvider.overrideWithValue(_Free()),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
       ],

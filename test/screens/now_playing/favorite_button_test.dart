@@ -9,18 +9,11 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
 
 import '../../playback/support/ui_host.dart';
+import '../../support/fake_favorites.dart';
 import '../../support/icon_button_finders.dart';
 
-class _FailingFavorites implements FavoritesController {
-  @override
-  Future<void> setFavorite(List<TrackId> tracks, bool favorite) async =>
-      throw StateError('write failed');
-
-  @override
-  Future<void> toggle(TrackId track) async => throw StateError('write failed');
-}
-
 /// Every toggle waits for [done] of its own, so a test decides when it ends.
+// reuse-ok: test-fake: scenario double: one completer per toggle, so a test ends each write on its own
 class _SlowFavorites implements FavoritesController {
   final calls = <TrackId>[];
   final done = <Completer<void>>[];
@@ -80,7 +73,9 @@ void main() {
       Builder(builder: (_) => const SizedBox()),
       play: false,
       overrides: [
-        favoritesControllerProvider.overrideWithValue(_FailingFavorites()),
+        favoritesControllerProvider.overrideWithValue(
+          FakeFavorites.recording()..failure = StateError('write failed'),
+        ),
       ],
     );
     final id = host.h.tracks.first;

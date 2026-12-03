@@ -8,23 +8,12 @@ import 'package:kanaru/src/library/state/scan/scan_controller.dart';
 import 'package:kanaru/src/library/state/scan/scan_controller_provider.dart';
 import 'package:kanaru/src/library/state/scan/scan_settings.dart';
 import 'package:kanaru/src/library/state/scan_providers.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/memory_settings_store.dart';
-
-class _Paths implements AppPaths {
-  _Paths(this.root);
-  final Directory root;
-  @override
-  Directory get cacheDir => Directory('${root.path}/cache');
-  @override
-  Directory get configDir => Directory('${root.path}/config');
-  @override
-  Directory get dataDir => Directory('${root.path}/data');
-}
+import '../../support/test_app_paths.dart';
 
 void main() {
   late ProviderContainer container;
@@ -39,7 +28,9 @@ void main() {
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
-        appPathsProvider.overrideWithValue(_Paths(dir)),
+        appPathsProvider.overrideWithValue(
+          TestAppPaths.under(dir, create: false),
+        ),
         settingsStoreProvider.overrideWithValue(store),
       ],
     );

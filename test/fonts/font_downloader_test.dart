@@ -14,19 +14,9 @@ import 'package:kanaru/src/plugins/domain/net/address_rules.dart';
 import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
 import 'package:kanaru/src/plugins/domain/net/fetch_failure.dart';
 import 'package:kanaru/src/plugins/domain/net/net_policy.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 
 import '../plugins/fixtures/zip_builders.dart';
-
-class _Paths implements AppPaths {
-  _Paths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
+import '../support/test_app_paths.dart';
 
 /// Serves [bytes] (or [failure]) and remembers what was asked.
 class _FakeFetcher extends HttpFetcher {
@@ -76,7 +66,7 @@ void main() {
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('font_downloader');
-    storage = FontStorage(_Paths(tmp));
+    storage = FontStorage(TestAppPaths.single(tmp));
     loaded = [];
     registrar = FontRegistrar(registrar: (f, _) async => loaded.add(f));
     final zip = buildZip({

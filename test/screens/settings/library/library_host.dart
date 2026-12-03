@@ -11,6 +11,7 @@ import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/fake_scan_commands.dart';
 import '../../first_run/support/first_run_host.dart';
 import '../support/settings_host.dart';
 
@@ -39,7 +40,7 @@ class LibraryHarness {
 }
 
 /// A scanner that tells plain re-scans from full ones.
-class FullCountingScanner extends CountingScanner {
+class FullCountingScanner extends FakeScanCommands {
   int fullRescans = 0;
   int plainRescans = 0;
 

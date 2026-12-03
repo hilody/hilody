@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/library/state/browse/custom_cover_index_providers.dart';
 import 'package:kanaru/src/library/state/custom_cover_providers.dart';
@@ -14,14 +13,7 @@ import 'package:kanaru/src/media/domain/cover_files.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
-class _Paths implements AppPaths {
-  @override
-  final dataDir = Directory('/nonexistent/data');
-  @override
-  final cacheDir = Directory('/nonexistent/cache');
-  @override
-  final configDir = Directory('/nonexistent/config');
-}
+import '../../../support/test_app_paths.dart';
 
 String _key(int i) => '${i.toRadixString(16).padLeft(2, '0')}/${'a' * 32}';
 
@@ -38,7 +30,9 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        appPathsProvider.overrideWithValue(_Paths()),
+        appPathsProvider.overrideWithValue(
+          TestAppPaths.under(Directory('/nonexistent'), create: false),
+        ),
         customCoverIndexProvider.overrideWith(
           (ref, kind) => Stream.value(custom),
         ),

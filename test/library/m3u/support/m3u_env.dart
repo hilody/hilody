@@ -10,7 +10,8 @@ import 'package:kanaru/src/library/domain/playlists/playlist_store.dart';
 import 'package:kanaru/src/platform/domain/document_picker.dart';
 
 import '../../../database/support/test_db.dart';
-import 'm3u_fixtures.dart';
+import '../../../support/fake_document_picker.dart';
+import '../../../support/fake_scan_commands.dart';
 
 /// Resolves links of an existing folder, like the app's `canonicalize`.
 Future<String> realPath(String path) async =>
@@ -27,8 +28,8 @@ class M3uEnv {
   final String tmp;
   final AppDatabase db;
   final int source;
-  final picker = FakePicker();
-  final scans = FakeScans();
+  final picker = FakeDocumentPicker.inMemory();
+  final scans = FakeScanCommands();
   late final repo = PlaylistRepository(db);
 
   String get music => '$tmp/music';

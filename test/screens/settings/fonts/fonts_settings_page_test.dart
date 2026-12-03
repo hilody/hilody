@@ -6,7 +6,6 @@ import 'package:kanaru/src/fonts/data/font_registrar.dart';
 import 'package:kanaru/src/fonts/data/font_storage.dart';
 import 'package:kanaru/src/fonts/domain/app_font.dart';
 import 'package:kanaru/src/fonts/state/font_providers.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru/src/screens/settings/ui/appearance/fonts/font_choice_row.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,16 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 import '../support/settings_host.dart';
-
-class _Paths implements AppPaths {
-  _Paths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
+import '../../../support/test_app_paths.dart';
 
 /// Loads `inter` only when [gate] completes (or fails with [error]); every
 /// other font is ready at once.
@@ -92,7 +82,7 @@ void main() {
     scaffold: true,
     overrides: [
       fontStorageProvider.overrideWithValue(
-        FontStorage(_Paths(Directory.systemTemp)),
+        FontStorage(TestAppPaths.single(Directory.systemTemp)),
       ),
       if (loader != null) fontLoaderProvider.overrideWithValue(loader),
     ],
@@ -172,7 +162,7 @@ void main() {
       store: store,
       overrides: [
         fontStorageProvider.overrideWithValue(
-          FontStorage(_Paths(Directory.systemTemp)),
+          FontStorage(TestAppPaths.single(Directory.systemTemp)),
         ),
       ],
     );
@@ -194,7 +184,7 @@ void main() {
       store: store,
       overrides: [
         fontStorageProvider.overrideWithValue(
-          FontStorage(_Paths(Directory.systemTemp)),
+          FontStorage(TestAppPaths.single(Directory.systemTemp)),
         ),
       ],
     );
@@ -218,7 +208,7 @@ void main() {
       scaffold: true,
       overrides: [
         fontStorageProvider.overrideWithValue(
-          FontStorage(_Paths(Directory.systemTemp)),
+          FontStorage(TestAppPaths.single(Directory.systemTemp)),
         ),
       ],
     );
@@ -238,7 +228,7 @@ void main() {
       scaffold: true,
       overrides: [
         fontStorageProvider.overrideWithValue(
-          FontStorage(_Paths(Directory.systemTemp)),
+          FontStorage(TestAppPaths.single(Directory.systemTemp)),
         ),
       ],
     );

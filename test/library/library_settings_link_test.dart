@@ -13,6 +13,7 @@ import 'package:kanaru/src/library/ui/scan/scan_progress_card.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+// reuse-ok: test-fake: scenario double: also a ScanOrigin, so `is ScanOrigin` checks see it
 class _Commands implements LibraryScanCommands, ScanOrigin {
   @override
   bool get lastFinishWasRequested => true;

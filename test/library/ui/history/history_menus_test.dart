@@ -22,6 +22,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart'
     show BottomSheet, Focus, Icon, Scaffold, Text;
 
+import '../../../support/fake_document_picker.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../history/state/fake_history_store.dart';
@@ -47,23 +48,6 @@ class _CountingStore extends FakeHistoryStore {
     reads++;
     return super.playedTracksNewestFirst();
   }
-}
-
-/// A file dialog that only notes the name it was asked for, then fails.
-class _NamePicker implements DocumentPicker {
-  String? suggestedName;
-
-  @override
-  Future<SaveTarget?> createDocument({
-    required String suggestedName,
-    DocumentFilter? filter,
-  }) async {
-    this.suggestedName = suggestedName;
-    throw const DocumentPickerException(DocumentPickerFailure.unavailable);
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
 MenuSpec _page({
@@ -128,7 +112,10 @@ void main() {
     testWidgets('choosing export reads the songs then asks for the file, '
         'named after the page', (tester) async {
       final store = _CountingStore()..playedTracks = [TrackId(5), TrackId(2)];
-      final picker = _NamePicker();
+      final picker = FakeDocumentPicker()
+        ..onCreate = (_, _) async => throw const DocumentPickerException(
+          DocumentPickerFailure.unavailable,
+        );
       await pumpHistoryPage(
         tester,
         byYear: {

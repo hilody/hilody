@@ -10,7 +10,6 @@ import 'package:kanaru/src/fonts/domain/custom_font.dart';
 import 'package:kanaru/src/fonts/state/custom_fonts.dart';
 import 'package:kanaru/src/fonts/state/font_providers.dart';
 import 'package:kanaru/src/foundation/result.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/domain/document_picker.dart';
 import 'package:kanaru/src/platform/state/document_picker_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
@@ -18,53 +17,10 @@ import 'package:kanaru/src/screens/settings/ui/appearance/fonts/font_choice_row.
 import 'package:material_ui/material_ui.dart';
 
 import '../../../fonts/support/font_bytes.dart';
+import '../../../support/fake_document_picker.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/settings_host.dart';
-
-class _Paths implements AppPaths {
-  _Paths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
-
-/// A picker that returns what the test sets and counts its calls.
-class _Picker implements DocumentPicker {
-  PickedDocument? doc;
-  Result<Uint8List, DocumentError> content = const Err(
-    DocumentError.unreadable,
-  );
-  Object? failure;
-  int opened = 0;
-
-  @override
-  Future<PickedDocument?> openDocument(DocumentFilter filter) async {
-    opened++;
-    final f = failure;
-    if (f != null) throw f;
-    return doc;
-  }
-
-  @override
-  Future<Result<Uint8List, DocumentError>> read(
-    PickedDocument doc, {
-    required int maxBytes,
-  }) async => content;
-
-  @override
-  Future<SaveTarget?> createDocument({
-    required String suggestedName,
-    DocumentFilter? filter,
-  }) async => null;
-  @override
-  Future<Result<void, DocumentError>> write(SaveTarget t, Uint8List b) async =>
-      const Ok(null);
-  @override
-  Future<void> discard(SaveTarget target) async {}
-}
+import '../../../support/test_app_paths.dart';
 
 PickedDocument _doc(String name) =>
     PickedDocument(name: name, handle: '/x/$name', localPath: '/x/$name');
@@ -72,14 +28,29 @@ PickedDocument _doc(String name) =>
 void main() {
   late Directory tmp;
   late FontStorage storage;
-  late _Picker picker;
+  late FakeDocumentPicker picker;
+  // What the picker returns; each test sets what it needs.
+  PickedDocument? doc;
+  Result<Uint8List, DocumentError> content = const Err(
+    DocumentError.unreadable,
+  );
+  Object? failure;
   late List<String> registered;
   late Map<String, Completer<void>> gates;
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('custom_fonts_block');
-    storage = FontStorage(_Paths(tmp));
-    picker = _Picker();
+    storage = FontStorage(TestAppPaths.single(tmp));
+    doc = null;
+    content = const Err(DocumentError.unreadable);
+    failure = null;
+    picker = FakeDocumentPicker()
+      ..onOpen = (_) async {
+        final f = failure;
+        if (f != null) throw f;
+        return doc;
+      }
+      ..onRead = (_, _) async => content;
     registered = [];
     gates = {};
   });
@@ -173,13 +144,13 @@ void main() {
     );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(picker.opened, 0);
+    expect(picker.opens, 0);
   });
 
   testWidgets('cancelling the file dialog changes nothing', (tester) async {
     await pump(tester);
     await importThroughDialog(tester);
-    expect(picker.opened, 1);
+    expect(picker.opens, 1);
     expect(find.byType(SnackBar), findsNothing);
     expect(storage.customDir.existsSync(), isFalse);
   });
@@ -188,9 +159,8 @@ void main() {
     tester,
   ) async {
     final h = await pump(tester);
-    picker
-      ..doc = _doc('Whatever.ttf')
-      ..content = Ok(nunitoBytes());
+    doc = _doc('Whatever.ttf');
+    content = Ok(nunitoBytes());
     await importThroughDialog(tester);
     expect(find.text('Imported “Nunito” · tap to use'), findsOneWidget);
     expect(row('Nunito'), findsOneWidget);
@@ -200,9 +170,8 @@ void main() {
 
   testWidgets('the same file twice is listed once', (tester) async {
     await pump(tester);
-    picker
-      ..doc = _doc('a.ttf')
-      ..content = Ok(nunitoBytes());
+    doc = _doc('a.ttf');
+    content = Ok(nunitoBytes());
     await importThroughDialog(tester);
     await importThroughDialog(tester);
     expect(find.text('Imported “Nunito” · tap to use'), findsOneWidget);
@@ -213,9 +182,8 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    picker
-      ..doc = _doc('big.ttf')
-      ..content = const Err(DocumentError.tooLarge);
+    doc = _doc('big.ttf');
+    content = const Err(DocumentError.tooLarge);
     await importThroughDialog(tester);
     expect(
       find.text('The font file is too large (20 MB at most).'),
@@ -228,9 +196,8 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    picker
-      ..doc = _doc('fake.ttf')
-      ..content = Ok(Uint8List.fromList(List.filled(100, 7)));
+    doc = _doc('fake.ttf');
+    content = Ok(Uint8List.fromList(List.filled(100, 7)));
     await importThroughDialog(tester);
     expect(find.text('This file is not a .ttf or .otf font.'), findsOneWidget);
     expect(storage.customDir.existsSync(), isFalse);
@@ -240,17 +207,15 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    picker
-      ..doc = _doc('a.ttf')
-      ..content = const Err(DocumentError.unreadable);
+    doc = _doc('a.ttf');
+    content = const Err(DocumentError.unreadable);
     await importThroughDialog(tester);
     expect(find.text('This file is not a .ttf or .otf font.'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    picker
-      ..doc = _doc('notes.txt')
-      ..content = Ok(nunitoBytes());
+    doc = _doc('notes.txt');
+    content = Ok(nunitoBytes());
     await importThroughDialog(tester);
     expect(find.text('This file is not a .ttf or .otf font.'), findsOneWidget);
     expect(storage.customDir.existsSync(), isFalse);
@@ -260,9 +225,7 @@ void main() {
     tester,
   ) async {
     await pump(tester);
-    picker.failure = const DocumentPickerException(
-      DocumentPickerFailure.unavailable,
-    );
+    failure = const DocumentPickerException(DocumentPickerFailure.unavailable);
     await importThroughDialog(tester);
     expect(find.text('This file is not a .ttf or .otf font.'), findsOneWidget);
   });

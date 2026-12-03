@@ -3,7 +3,6 @@ import 'package:kanaru/src/playback/ui/queue/queue_header.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
 import 'package:kanaru/src/library/state/favorites_providers.dart';
 import 'package:kanaru/src/library/ui/songs/song_tile.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/screens/now_playing/ui/queue_host.dart';
 import 'package:kanaru/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -11,16 +10,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/ui_host.dart';
 import '../../playback/ui/queue/queue_test_support.dart' show rowExtent;
+import '../../support/fake_favorites.dart';
 import '../../support/icon_button_finders.dart';
-
-class _FailingFavorites implements FavoritesController {
-  @override
-  Future<void> setFavorite(List<TrackId> tracks, bool favorite) async =>
-      throw StateError('write failed');
-
-  @override
-  Future<void> toggle(TrackId track) async => throw StateError('write failed');
-}
 
 Future<void> _toggleHeart(WidgetTester tester, UiHost host) async {
   expect(byIconButton('Remove from favorites'), findsNothing);
@@ -40,7 +31,9 @@ Future<void> _failingToggle(
     QueuePanel(host: hostKind),
     size: size,
     overrides: [
-      favoritesControllerProvider.overrideWithValue(_FailingFavorites()),
+      favoritesControllerProvider.overrideWithValue(
+        FakeFavorites.recording()..failure = StateError('write failed'),
+      ),
     ],
   );
   await host.tap(tester, byIconButton('Add to favorites').first);

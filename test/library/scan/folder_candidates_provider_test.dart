@@ -10,6 +10,7 @@ import 'package:kanaru/src/platform/state/settings_providers.dart';
 
 import '../../database/support/test_db.dart';
 import '../../screens/first_run/support/first_run_host.dart';
+import '../../support/fake_scan_commands.dart';
 import '../../support/memory_settings_store.dart';
 
 void main() {
@@ -24,7 +25,7 @@ void main() {
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-        libraryScanCommandsProvider.overrideWithValue(CountingScanner()),
+        libraryScanCommandsProvider.overrideWithValue(FakeScanCommands()),
         ...platformOverrides(
           catalog: catalog,
           permissions: FakePermissions(

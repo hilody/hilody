@@ -11,7 +11,6 @@ import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_choice_commands.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_reader_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/online_lookup_providers.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/playback/domain/now_playing.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
@@ -32,16 +31,7 @@ import '../../plugins/domain/plugin_test_support.dart';
 import 'fake_local_lyrics_reader.dart';
 import 'fake_plugin_runner.dart';
 import 'online_lookup_rig.dart' show ManualTimer;
-
-class _Paths implements AppPaths {
-  _Paths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
+import '../../support/test_app_paths.dart';
 
 /// A resolver whose answers the test sets; ids without an entry resolve to a
 /// local file `/m/<id>.flac`.
@@ -75,7 +65,9 @@ class LyricsHarness {
         localLyricsReaderProvider.overrideWithValue(reader),
         playableResolverProvider.overrideWithValue(resolver),
         playerPhaseOverride(phase),
-        appPathsProvider.overrideWithValue(_Paths(Directory.systemTemp)),
+        appPathsProvider.overrideWithValue(
+          TestAppPaths.single(Directory.systemTemp),
+        ),
         pluginRunnerProvider.overrideWithValue(runner),
         nowPlayingProvider.overrideWith(
           (ref) => nowPlayingStream ?? _nowPlayingStream(),

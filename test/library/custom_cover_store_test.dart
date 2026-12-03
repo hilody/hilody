@@ -32,6 +32,7 @@ extension on CustomCoverStore {
   }
 }
 
+// reuse-ok: test-fake: scenario double: configDir throws to prove the store never touches config
 class _Paths implements AppPaths {
   _Paths(this.dataDir);
   @override

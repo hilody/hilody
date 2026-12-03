@@ -12,20 +12,10 @@ import 'package:kanaru/src/library/state/covers/cover_dialog_options.dart';
 import 'package:kanaru/src/library/state/custom_cover_providers.dart';
 import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 
 import 'cover_test_support.dart';
-
-class _Paths implements AppPaths {
-  _Paths(this.cacheDir);
-  @override
-  final Directory cacheDir;
-  @override
-  Directory get dataDir => cacheDir;
-  @override
-  Directory get configDir => cacheDir;
-}
+import '../../support/test_app_paths.dart';
 
 AlbumSummary _album(String name, String? cover, {int? year}) => AlbumSummary(
   key: AlbumKey('artist', name).encode(),
@@ -59,7 +49,7 @@ void main() {
   }) async {
     final container = ProviderContainer(
       overrides: [
-        appPathsProvider.overrideWithValue(_Paths(cache)),
+        appPathsProvider.overrideWithValue(TestAppPaths.single(cache)),
         customCoverIndexProvider.overrideWith(
           (ref, kind) => Stream.value({...custom.keys}),
         ),

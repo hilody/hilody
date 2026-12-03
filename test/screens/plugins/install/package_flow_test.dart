@@ -322,7 +322,7 @@ void main() {
           tester,
           ops: ops,
           size: size,
-          onTap: (c) => installFromFile(c, ops, FakeZipPicker(doc)),
+          onTap: (c) => installFromFile(c, ops, fakeZipPicker(doc)),
         );
         expect(ops.prepared, ['file:nhac.zip']);
         expect(find.textContaining('From file nhac.zip'), findsOneWidget);
@@ -337,7 +337,7 @@ void main() {
           ops: ops,
           size: size,
           onTap: (c) =>
-              installFromFile(c, ops, FakeZipPicker(null, fails: true)),
+              installFromFile(c, ops, fakeZipPicker(null, fails: true)),
         );
         expect(find.text('Couldn’t open the file picker.'), findsOneWidget);
         expect(ops.prepared, isEmpty);

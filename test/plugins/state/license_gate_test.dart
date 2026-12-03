@@ -15,11 +15,12 @@ import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/fake_document_picker.dart';
 import '../../support/memory_settings_store.dart';
+import '../../support/test_app_paths.dart';
 import '../data/services_test_support.dart';
 import '../domain/plugin_test_support.dart';
 import '../fixtures/zip_builders.dart';
-import 'state_test_support.dart';
 
 class _License implements LicenseService {
   final _changes = StreamController<void>.broadcast();
@@ -81,7 +82,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
-        appPathsProvider.overrideWithValue(TestPaths(dir)),
+        appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),
         licenseServiceProvider.overrideWithValue(license),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
         scriptCheckerProvider.overrideWithValue(FakeChecker()),
@@ -89,10 +90,9 @@ void main() {
           FakeFetcher((_) async => throw StateError('offline')),
         ),
         documentPickerProvider.overrideWithValue(
-          FakePicker(
-            (doc, _) async =>
+          FakeDocumentPicker()
+            ..onRead = (doc, _) async =>
                 Ok(validZipBytes(doc.name.replaceAll('.zip', ''))),
-          ),
         ),
       ],
     );

@@ -21,13 +21,14 @@ import 'package:kanaru/src/platform/state/file_manager_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/fake_document_picker.dart';
 import '../../support/fake_playback_commands.dart';
+import '../../support/fake_scan_commands.dart';
 import '../ui/playlists/support/playlist_menu_support.dart';
 import '../ui/playlists/support/playlist_ui_harness.dart';
 import '../ui/playlists/support/playlists_page_support.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/m3u_env.dart';
-import 'support/m3u_fixtures.dart';
 import 'support/m3u_flow_harness.dart';
 
 /// The real playlists page over an in-memory database with a music folder,
@@ -44,7 +45,7 @@ class _Page {
 }
 
 Future<_Page> _pumpPage(WidgetTester t) async {
-  final picker = FlowPicker(FakePicker());
+  final picker = FlowPicker(FakeDocumentPicker.inMemory());
   final root = Directory.systemTemp.createTempSync('m3u_e2e');
   addTearDown(() => root.deleteSync(recursive: true));
   final tmp = root.resolveSymbolicLinksSync();
@@ -64,7 +65,7 @@ Future<_Page> _pumpPage(WidgetTester t) async {
           ref.watch(playlistStoreProvider),
           picker,
           realPath,
-          FakeScans(),
+          FakeScanCommands(),
           const ShortTrackRule.off(),
           androidStorage: false,
         ),
