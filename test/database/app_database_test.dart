@@ -118,6 +118,27 @@ void main() {
       );
     });
 
+    test('the guard refuses a file that still has a dropped index', () async {
+      final first = AppDatabase.file(file);
+      await first.customStatement(
+        'CREATE INDEX tracks_song_key ON tracks (title)',
+      );
+      await first.close();
+
+      final second = AppDatabase.file(file);
+      addTearDown(second.close);
+      await expectLater(
+        second.customSelect('SELECT 1').get(),
+        throwsA(
+          guardError.having(
+            (e) => e.toString(),
+            'message',
+            contains('extra index:tracks_song_key'),
+          ),
+        ),
+      );
+    });
+
     test('the guard names a stale trigger on a public table', () async {
       final first = AppDatabase.file(file);
       await first.customStatement(

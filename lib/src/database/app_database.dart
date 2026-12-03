@@ -11,8 +11,9 @@ import 'tables.dart';
 /// Settings every Kanaru database connection needs. Extensions open on
 /// `AppDatabase.openedConnection()`, never on an executor of their own. Pass it
 /// as `NativeDatabase(setup:)` / `createInBackground(setup:)`; [AppDatabase]
-/// runs the per-connection pragmas again when it opens, so a connection
-/// created elsewhere is covered too.
+/// repeats the per-connection pragmas (foreign keys, triggers, limits) when it
+/// opens, but WAL itself comes only from here, so every production connection
+/// must pass it.
 ///
 /// Order matters: `busy_timeout` comes first because switching to WAL needs a
 /// lock another process (a second desktop instance) may hold. WAL with
@@ -119,7 +120,11 @@ class AppDatabase extends $AppDatabase {
       await customStatement('PRAGMA journal_size_limit = 8388608');
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA recursive_triggers = ON');
-      if (!_isReferenceDatabase) {
+      // Pre-release guard: schema v1 changes in place, so a file from an older
+      // build is refused. After the first schema bump migrations take over and
+      // a migrated file no longer matches a fresh schema text for text, so the
+      // guard switches itself off there.
+      if (!_isReferenceDatabase && schemaVersion == 1) {
         await verifyDevSchema(this, openReference: _ReferenceAppDatabase.new);
       }
       // No transaction is in flight at open, so a set switch is stale
