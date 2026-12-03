@@ -18,12 +18,19 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
       .customSelect(
         'SELECT t.source_id, s.uid AS source_uid, s.name AS source_name, '
         't.album, t.album_artist, t.album_display_artist, t.album_artist_key, t.album_title_key, '
+        '(SELECT aa.artist_key FROM track_album_artists aa '
+        'WHERE aa.track_id = t.id ORDER BY aa.position LIMIT 1) AS owner_key, '
         't.locator, m.root AS mount_root, '
         '$trackDirSql AS dir FROM tracks t JOIN sources s ON s.id = t.source_id '
         'LEFT JOIN source_mounts m ON m.source_id = t.source_id '
         'WHERE t.id = ? AND ${visibleTrackWhere('t')}',
         variables: [Variable.withInt(id.value)],
-        readsFrom: {db.tracks, db.sources, db.sourceMounts},
+        readsFrom: {
+          db.tracks,
+          db.sources,
+          db.sourceMounts,
+          db.trackAlbumArtists,
+        },
       )
       .getSingleOrNull();
   if (row == null) return null;
@@ -42,17 +49,18 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
         r.read<String>('artist_name'),
       ),
   ];
-  // The stored key links to rows that carry it; the name shown is the
+  // The link goes to the first owner of the album; the name shown is the
   // display artist when the album has one.
   final albumArtist = row.readNullable<String>('album_artist')?.trim();
   final aKey = row.readNullable<String>('album_artist_key');
+  final ownerKey = row.readNullable<String>('owner_key');
   final albumArtists = [
     if (albumArtist != null &&
         albumArtist.isNotEmpty &&
-        aKey != null &&
-        !artists.any((a) => a.key.key == aKey))
+        ownerKey != null &&
+        !artists.any((a) => a.key.key == ownerKey))
       ArtistRef(
-        ArtistKey(aKey),
+        ArtistKey(ownerKey),
         row.readNullable<String>('album_display_artist') ?? albumArtist,
       ),
   ];

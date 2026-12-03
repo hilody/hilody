@@ -23,8 +23,18 @@ Set<TableInfo> scopeTables(AppDatabase db, SongScope scope) => switch (scope) {
   ArtistSongs() => {db.trackArtists},
   GenreSongs() => {db.trackGenres},
   ComposerSongs() => {db.trackComposers},
+  AlbumArtistSongs() => {db.trackAlbumArtists},
   _ => const {},
 };
+
+/// `(album_artist_key, album_title_key)` pairs of the albums one artist owns:
+/// albums with a visible track that has an owner row of that key. Not
+/// correlated, so SQLite builds the list once from the
+/// `(artist_key, track_id)` primary key. Binds one variable (the artist key).
+String ownedAlbumsSql() =>
+    '(SELECT x.album_artist_key, x.album_title_key '
+    'FROM track_album_artists aa JOIN tracks x ON x.id = aa.track_id '
+    "WHERE aa.artist_key = ? AND ${visibleTrackWhere('x')})";
 
 /// Narrows `tracks t` to [scope]. Needs the alias `t`.
 void addScope(SqlWhere w, SongScope scope) {
@@ -43,7 +53,9 @@ void addScope(SqlWhere w, SongScope scope) {
         [Variable.withString(key.key)],
       );
     case AlbumArtistSongs(:final key):
-      w.add('t.album_artist_key = ?', [Variable.withString(key.key)]);
+      w.add('(t.album_artist_key, t.album_title_key) IN ${ownedAlbumsSql()}', [
+        Variable.withString(key.key),
+      ]);
     case GenreSongs(:final genreKey):
       // Driven from the (genre_key, track_id) primary key; a track in
       // several genres matches each of them.

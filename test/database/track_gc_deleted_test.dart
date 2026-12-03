@@ -151,12 +151,17 @@ void main() {
       [id],
     );
     await db.customStatement(
+      "INSERT INTO track_album_artists (track_id, artist_key, artist_name, position) VALUES (?, 'o', 'O', 0)",
+      [id],
+    );
+    await db.customStatement(
       "INSERT INTO track_genres (track_id, genre_key, genre_name, position) VALUES (?, 'g', 'G', 0)",
       [id],
     );
     expect(await collectOrphanTracks(db, now: _now), 1);
     for (final t in [
       'track_composers',
+      'track_album_artists',
       'track_genres',
       'track_details',
       'play_stats',

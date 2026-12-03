@@ -162,6 +162,7 @@ Future<MenuSpec> albumMenuSpec(
     AlbumMenuData(
       album: album,
       key: key,
+      ownerKey: await albumOwnerKey(db, key),
       // Play takes the songs in the sort the album page shows.
       ids: await songIds(
         db,
@@ -197,7 +198,8 @@ Future<MenuSpec> artistMenuSpec(
     if (albums.own.isEmpty && albums.appears.isEmpty) {
       throw ItemGoneException('artist $encoded');
     }
-    final named = albums.own.firstOrNull?.artist;
+    final named =
+        await albumArtistName(db, key) ?? albums.own.firstOrNull?.artist;
     artist = ArtistSummary(
       key: encoded,
       name: named != null && named.isNotEmpty ? named : key.key,

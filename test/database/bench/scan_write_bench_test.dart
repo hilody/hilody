@@ -2,12 +2,15 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
+import 'package:kanaru/src/library/data/browse/detail_queries.dart';
 import 'package:kanaru/src/library/data/browse/genre_language_queries.dart';
 import 'package:kanaru/src/library/data/scan/scan_writer.dart';
 import 'package:kanaru/src/library/data/scan/track_row_builder.dart';
 import 'package:kanaru/src/library/domain/scan/scan_diff.dart';
 import 'package:kanaru/src/library/domain/scan/scan_folder.dart';
 import 'package:kanaru/src/library/domain/scan/tag_read.dart';
+import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/storage/domain/local_folder_listing.dart';
 
 import '../support/test_db.dart';
@@ -87,11 +90,29 @@ void main() {
         times.add(watch.elapsedMicroseconds);
       }
       times.sort();
+      // Reads that the album-artist table serves: one artist page (own and
+      // appears-on albums) and the Artists list with album counts and photos.
+      Future<double> median(Future<void> Function() run) async {
+        final t = <int>[];
+        for (var n = 0; n < 5; n++) {
+          final watch = Stopwatch()..start();
+          await run();
+          t.add(watch.elapsedMicroseconds);
+        }
+        t.sort();
+        return t[2] / 1000;
+      }
+
+      final pageMs = await median(
+        () async => artistAlbums(db, ArtistKey('artist 5')),
+      );
+      final listMs = await median(() async => artistSummaries(db));
       // ignore: avoid_print
       print(
         'BENCH tracks=$_tracks insert_ms=${insert.inMilliseconds} '
         'reread_ms=${reread.inMilliseconds} '
-        'genres_median_ms=${times[2] / 1000} genres=$genres',
+        'genres_median_ms=${times[2] / 1000} genres=$genres '
+        'artist_albums_median_ms=$pageMs artists_list_median_ms=$listMs',
       );
     },
     skip: enabled ? false : 'set BENCH=1 to run',

@@ -13,8 +13,8 @@ import 'scope_sql.dart';
 /// first `track_artists` entry of the group's lowest track id.
 ///
 /// [scope] counts only its tracks (a genre's albums count the genre's
-/// tracks). [ownedBy] keeps albums whose album artist key is that key,
-/// [notOwnedBy] the others. [featuring] keeps albums that hold a track by
+/// tracks). [ownedBy] keeps albums that artist key owns (a visible track of
+/// the album has a `track_album_artists` row of it), [notOwnedBy] the others. [featuring] keeps albums that hold a track by
 /// that artist key and counts the whole album, not only that artist's share.
 /// [newestFirst] orders by year, newest first (no year last), instead of by
 /// name.
@@ -31,10 +31,16 @@ Future<List<AlbumSummary>> albumSummaries(
     ..add('t.album_artist_key IS NOT NULL AND t.album_title_key IS NOT NULL');
   addScope(where, scope);
   if (ownedBy != null) {
-    where.add('t.album_artist_key = ?', [Variable.withString(ownedBy)]);
+    where.add(
+      '(t.album_artist_key, t.album_title_key) IN ${ownedAlbumsSql()}',
+      [Variable.withString(ownedBy)],
+    );
   }
   if (notOwnedBy != null) {
-    where.add('t.album_artist_key <> ?', [Variable.withString(notOwnedBy)]);
+    where.add(
+      '(t.album_artist_key, t.album_title_key) NOT IN ${ownedAlbumsSql()}',
+      [Variable.withString(notOwnedBy)],
+    );
   }
   if (featuring != null) {
     // Not correlated: SQLite builds the album key list once, from the
@@ -67,7 +73,12 @@ Future<List<AlbumSummary>> albumSummaries(
         'GROUP BY t.album_artist_key, t.album_title_key '
         'ORDER BY $order, t.album_artist_key, t.album_title_key',
         variables: where.vars,
-        readsFrom: {db.tracks, db.trackArtists, ...scopeTables(db, scope)},
+        readsFrom: {
+          db.tracks,
+          db.trackArtists,
+          if (ownedBy != null || notOwnedBy != null) db.trackAlbumArtists,
+          ...scopeTables(db, scope),
+        },
       )
       .get();
   return [
@@ -88,12 +99,12 @@ Future<List<AlbumSummary>> albumSummaries(
   ];
 }
 
-/// Artists (or, with [role], composers) of visible tracks, one row per
-/// `track_artists` (`track_composers`) key, in no
+/// Artists (or, with [role], composers or album owners) of visible tracks, one row per
+/// `track_artists` (`track_composers`, `track_album_artists`) key, in no
 /// particular order: the caller orders. [scope] counts only its tracks
-/// (track count, duration). Album count = own albums
-/// (album artist key = artist key). Photo = cover of the newest own album
-/// that has one; the artist page uses the same rule.
+/// (track count, duration). Album count = own albums (a visible track of
+/// the album has an owner row of the key). Photo = cover of the newest own
+/// album that has one; the artist page uses the same rule.
 Future<List<ArtistSummary>> artistSummaries(
   AppDatabase db, {
   SongScope scope = const SongScope.all(),
@@ -105,6 +116,7 @@ Future<List<ArtistSummary>> artistSummaries(
   final names = switch (role) {
     ArtistRole.artist => TrackNameTable.artists,
     ArtistRole.composer => TrackNameTable.composers,
+    ArtistRole.albumArtist => TrackNameTable.albumArtists,
   };
   final keyCol = 'ta.${names.keyColumn}';
   final nameCol = 'ta.${names.nameColumn}';
@@ -112,12 +124,15 @@ Future<List<ArtistSummary>> artistSummaries(
       .customSelect(
         'SELECT $keyCol AS key, MIN($nameCol) AS name, '
         'COUNT(*) AS tracks, SUM(coalesce(t.duration_ms, 0)) AS duration, '
-        '(SELECT COUNT(DISTINCT o.album_title_key) FROM tracks o '
-        'WHERE o.album_artist_key = $keyCol '
+        '(SELECT COUNT(DISTINCT o.album_artist_key || char(0) || '
+        'o.album_title_key) FROM track_album_artists oa '
+        'CROSS JOIN tracks o ON o.id = oa.track_id '
+        'WHERE oa.artist_key = $keyCol '
         "AND o.album_title_key IS NOT NULL AND ${visibleTrackWhere('o')}) "
         'AS albums, '
-        '(SELECT c.cover_key FROM tracks c '
-        'WHERE c.album_artist_key = $keyCol '
+        '(SELECT c.cover_key FROM track_album_artists ca '
+        'CROSS JOIN tracks c ON c.id = ca.track_id '
+        'WHERE ca.artist_key = $keyCol '
         'AND c.album_title_key IS NOT NULL AND c.cover_key IS NOT NULL '
         "AND ${visibleTrackWhere('c')} "
         'ORDER BY (c.year IS NULL), c.year DESC, c.album_title_key, c.id '
@@ -127,10 +142,12 @@ Future<List<ArtistSummary>> artistSummaries(
         variables: where.vars,
         readsFrom: {
           db.tracks,
+          db.trackAlbumArtists,
           ...scopeTables(db, scope),
           switch (role) {
             ArtistRole.artist => db.trackArtists,
             ArtistRole.composer => db.trackComposers,
+            ArtistRole.albumArtist => db.trackAlbumArtists,
           },
         },
       )

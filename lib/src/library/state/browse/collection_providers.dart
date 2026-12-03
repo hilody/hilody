@@ -39,7 +39,7 @@ final artistSummariesProvider = StreamProvider.autoDispose<List<ArtistSummary>>(
     final db = ref.watch(appDatabaseProvider);
     return throttledQuery(
       db,
-      {db.tracks, db.trackArtists},
+      {db.tracks, db.trackArtists, db.trackAlbumArtists},
       () async {
         final all = await artistSummaries(db);
         return all..sort(

@@ -134,6 +134,7 @@ void main() {
     expect(sql['track_genres'], endsWith('WITHOUT ROWID'));
     expect(sql['track_artists'], isNot(contains('WITHOUT ROWID')));
     expect(sql['track_composers'], isNot(contains('WITHOUT ROWID')));
+    expect(sql['track_album_artists'], isNot(contains('WITHOUT ROWID')));
   });
 
   test('named indexes exist', () async {
@@ -152,6 +153,7 @@ void main() {
         'tracks_visible',
         'track_artists_track',
         'track_composers_track',
+        'track_album_artists_track',
         'track_genres_track',
         'queue_entries_track',
         'queue_entries_order',

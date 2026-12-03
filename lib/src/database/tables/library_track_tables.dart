@@ -236,6 +236,28 @@ class TrackComposers extends Table {
   Set<Column> get primaryKey => {composerKey, trackId};
 }
 
+/// Owners of the track's album (the artists whose pages list the album), in
+/// tag order: the album-artist tag values split with the artist rules, else
+/// the first track artist. Written only for tracks with an album key. Shape
+/// of [TrackArtists]; membership only, album identity stays
+/// `tracks.album_artist_key`. Owned child of `tracks`.
+@DataClassName('TrackAlbumArtist')
+@TableIndex(name: 'track_album_artists_track', columns: {#trackId})
+class TrackAlbumArtists extends Table {
+  IntColumn get trackId =>
+      integer().references(Tracks, #id, onDelete: KeyAction.restrict)();
+
+  /// `groupKey(artist_name)`.
+  TextColumn get artistKey => text()();
+  TextColumn get artistName => text()();
+
+  /// Order of the owner in the tag, from 0.
+  IntColumn get position => integer()();
+
+  @override
+  Set<Column> get primaryKey => {artistKey, trackId};
+}
+
 /// Genres of a track in tag order, split on `;`. Same shape as
 /// [TrackArtists]; owned child of `tracks`.
 @DataClassName('TrackGenre')

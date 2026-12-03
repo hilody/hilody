@@ -37,6 +37,21 @@ void main() {
     }
   }
 
+  Future<void> owners(int id, List<String> keys) async {
+    for (var i = 0; i < keys.length; i++) {
+      await db
+          .into(db.trackAlbumArtists)
+          .insert(
+            TrackAlbumArtistsCompanion.insert(
+              trackId: id,
+              artistKey: keys[i],
+              artistName: keys[i],
+              position: i,
+            ),
+          );
+    }
+  }
+
   Future<void> genres(int id, List<String> names) async {
     for (var i = 0; i < names.length; i++) {
       await db
@@ -89,6 +104,7 @@ void main() {
       ),
     );
     await genres(id, ['Rock']);
+    await owners(id, ['band']);
     await db
         .into(db.trackDetails)
         .insert(
@@ -185,6 +201,7 @@ void main() {
   test('artists keep their position and the album artist stays', () async {
     final id = await addTrack(db, source, locator: 'a.mp3');
     await artists(id, ['Zed', 'Amy', 'Max']);
+    await owners(id, ['k-Zed', 'k-Amy']);
     await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
       const TracksCompanion(
         albumArtist: Value('Zed'),
@@ -195,6 +212,7 @@ void main() {
     expect([for (final a in d.artists) a.name], ['Zed', 'Amy', 'Max']);
     expect(d.artists.first.key, ArtistKey('k-Zed'));
     expect(d.albumArtist, 'Zed');
+    // One link, to the first owner.
     expect(d.albumArtistKey, ArtistKey('k-Zed'));
   });
 

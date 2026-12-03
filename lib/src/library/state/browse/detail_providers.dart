@@ -21,7 +21,7 @@ final artistAlbumsProvider = StreamProvider.family<ArtistAlbums, ArtistKey>((
   final db = ref.watch(appDatabaseProvider);
   return throttledQuery(
     db,
-    {db.tracks, db.trackArtists},
+    {db.tracks, db.trackArtists, db.trackAlbumArtists},
     () => artistAlbums(db, artist),
     interval: ref.watch(browseRefreshIntervalProvider),
   );
@@ -35,7 +35,12 @@ final groupShelvesProvider = StreamProvider.family<GroupShelves, SongScope>((
   final db = ref.watch(appDatabaseProvider);
   return throttledQuery(
     db,
-    {db.tracks, db.trackArtists, ...scopeTables(db, scope)},
+    {
+      db.tracks,
+      db.trackArtists,
+      db.trackAlbumArtists,
+      ...scopeTables(db, scope),
+    },
     () => groupShelves(db, scope),
     interval: ref.watch(browseRefreshIntervalProvider),
   );
@@ -75,15 +80,45 @@ final artistDetailProvider = StreamProvider.family<ArtistSummary?, ArtistKey>((
   key,
 ) {
   final db = ref.watch(appDatabaseProvider);
-  return throttledQuery(db, {db.tracks, db.trackArtists}, () async {
-    final found = await artistSummaries(db, scope: SongScope.artist(key));
-    final encoded = key.encode();
-    for (final a in found) {
-      if (a.key == encoded) return a;
-    }
-    return null;
-  }, interval: ref.watch(browseRefreshIntervalProvider));
+  return throttledQuery(
+    db,
+    {db.tracks, db.trackArtists, db.trackAlbumArtists},
+    () async {
+      final found = await artistSummaries(db, scope: SongScope.artist(key));
+      final encoded = key.encode();
+      for (final a in found) {
+        if (a.key == encoded) return a;
+      }
+      return null;
+    },
+    interval: ref.watch(browseRefreshIntervalProvider),
+  );
 }, isAutoDispose: true);
+
+/// Name an owner row spells for an album artist key; null when it owns none.
+final albumArtistNameProvider = StreamProvider.autoDispose
+    .family<String?, ArtistKey>((ref, key) {
+      final db = ref.watch(appDatabaseProvider);
+      return throttledQuery(
+        db,
+        {db.trackAlbumArtists},
+        () => albumArtistName(db, key),
+        interval: ref.watch(browseRefreshIntervalProvider),
+      );
+    });
+
+/// First owner of an album (the artist its page and menu link to); null when
+/// the album has no owner row.
+final albumOwnerKeyProvider = StreamProvider.autoDispose
+    .family<String?, AlbumKey>((ref, key) {
+      final db = ref.watch(appDatabaseProvider);
+      return throttledQuery(
+        db,
+        {db.tracks, db.trackAlbumArtists},
+        () => albumOwnerKey(db, key),
+        interval: ref.watch(browseRefreshIntervalProvider),
+      );
+    });
 
 /// Name of an artist page: the artist tag name, else (an album artist with
 /// no track of its own) the display artist of its first album, else the key
@@ -93,16 +128,21 @@ final artistNameProvider = Provider.autoDispose
     .family<AsyncValue<String?>, ArtistKey>((ref, key) {
       final detail = ref.watch(artistDetailProvider(key));
       final albums = ref.watch(artistAlbumsProvider(key));
-      final error = detail.error ?? albums.error;
-      if (error != null && !(detail.hasValue && albums.hasValue)) {
+      final owner = ref.watch(albumArtistNameProvider(key));
+      final error = detail.error ?? albums.error ?? owner.error;
+      if (error != null &&
+          !(detail.hasValue && albums.hasValue && owner.hasValue)) {
         return AsyncError(error, StackTrace.current);
       }
-      if (!detail.hasValue || !albums.hasValue) return const AsyncLoading();
+      if (!detail.hasValue || !albums.hasValue || !owner.hasValue) {
+        return const AsyncLoading();
+      }
       final named = detail.value?.name;
       if (named != null) return AsyncData(named);
       final any = albums.value!;
       if (any.own.isEmpty && any.appears.isEmpty) return const AsyncData(null);
-      final display = any.own.isEmpty ? null : any.own.first.artist;
+      final display =
+          owner.value ?? (any.own.isEmpty ? null : any.own.first.artist);
       return AsyncData(
         display != null && display.isNotEmpty ? display : key.key,
       );

@@ -94,12 +94,24 @@ BuiltTrack buildTrackRow({
   final names = [
     for (final a in artistsForRow(rawArtists, rules: splitRules)) a.name,
   ];
-  final albumArtist = _joined(f?.albumArtists ?? const []);
+  final rawAlbumArtists = [
+    for (final a in f?.albumArtists ?? const <String>[]) ?_blank(a),
+  ];
+  final albumArtist = _joined(rawAlbumArtists);
   final albumText = _blank(f?.album);
   final albumKey = albumText == null
       ? null
       : albumKeyFor(album: albumText, albumArtist: albumArtist, artists: names);
   final album = albumKey == null ? null : albumText;
+  // Owners of the album (membership only; the album key above is unchanged):
+  // the album-artist tag split with the artist rules, else the first track
+  // artist. Only tracks that have an album key.
+  final trackArtistNames = artistsForRow(rawArtists, rules: splitRules);
+  final albumOwners = albumKey == null
+      ? const <TrackName>[]
+      : rawAlbumArtists.isNotEmpty
+      ? artistsForRow(rawAlbumArtists, rules: splitRules)
+      : trackArtistNames.take(1).toList();
   // Genres split on `;` only; names without a key are dropped.
   final genreNames = artistsForRow([
     for (final g in f?.genres ?? const <String>[]) ?_blank(g),
@@ -193,7 +205,8 @@ BuiltTrack buildTrackRow({
   return BuiltTrack(
     row: row,
     names: TrackNames({
-      TrackNameTable.artists: artistsForRow(rawArtists, rules: splitRules),
+      TrackNameTable.artists: trackArtistNames,
+      TrackNameTable.albumArtists: albumOwners,
       TrackNameTable.composers: composerNames,
       TrackNameTable.genres: genreNames,
     }),

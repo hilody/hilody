@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
 import 'package:kanaru/src/library/data/browse/detail_queries.dart';
 import 'package:kanaru/src/library/domain/browse/browse_items.dart';
 import 'package:kanaru/src/library/domain/browse/detail_data.dart';
@@ -30,6 +31,7 @@ void main() {
     bool detected = false,
     int? year,
     int? durationMs,
+    List<String>? owners,
   }) => addLibraryTrack(
     db,
     source: src,
@@ -37,6 +39,7 @@ void main() {
     artists: artists,
     album: album,
     albumArtist: albumArtist,
+    owners: owners,
     genre: genre,
     genres: genres,
     language: language,
@@ -74,6 +77,54 @@ void main() {
       final zed = await artistAlbums(db, ArtistKey('zed'));
       expect(zed.own.map((a) => a.title), ['Duet', 'Own of Zed']);
       expect(zed.appears, isEmpty);
+    },
+  );
+
+  test(
+    'multi-owner album is in own of both owners, never appears-on',
+    () async {
+      await add(
+        '1.flac',
+        artists: ['X'],
+        album: 'Duet',
+        albumArtist: 'Ann; Bob',
+      );
+      await add('2.flac', artists: ['Ann'], album: 'Solo');
+      for (final k in ['ann', 'bob']) {
+        final r = await artistAlbums(db, ArtistKey(k));
+        expect(r.own.map((a) => a.title), contains('Duet'), reason: k);
+        expect(r.appears.map((a) => a.title), isNot(contains('Duet')));
+      }
+      expect((await artistAlbums(db, ArtistKey('bob'))).own.length, 1);
+      // No page for the joined fake artist.
+      final fake = await artistAlbums(db, ArtistKey('ann; bob'));
+      expect(fake.own, isEmpty);
+      expect(await albumOwnerKey(db, AlbumKey('ann; bob', 'duet')), 'ann');
+      expect(await albumArtistName(db, ArtistKey('bob')), 'Bob');
+      final counts = {
+        for (final a in await artistSummaries(db, role: ArtistRole.albumArtist))
+          a.key: a.albumCount,
+      };
+      expect(counts[ArtistKey('ann').encode()], 2);
+      expect(counts[ArtistKey('bob').encode()], 1);
+    },
+  );
+
+  test(
+    'mixed one-value and two-value tracks stay one album, own only',
+    () async {
+      // One track spells the owners as one value, another as two.
+      await add('1.flac', album: 'Mix', albumArtist: 'A; B', owners: ['A; B']);
+      await add(
+        '2.flac',
+        album: 'Mix',
+        albumArtist: 'A; B',
+        owners: ['A', 'B'],
+      );
+      final a = await artistAlbums(db, ArtistKey('a'));
+      expect(a.own.map((x) => x.title), ['Mix']);
+      expect(a.appears, isEmpty);
+      expect((await artistAlbums(db, ArtistKey('a; b'))).own.length, 1);
     },
   );
 

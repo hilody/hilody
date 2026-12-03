@@ -1,3 +1,5 @@
+import 'package:drift/drift.dart';
+
 import '../../../database/database.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../domain/browse/detail_data.dart';
@@ -18,6 +20,41 @@ Future<ArtistAlbums> artistAlbums(AppDatabase db, ArtistKey artist) async {
     newestFirst: true,
   );
   return ArtistAlbums(own: own, appears: appears);
+}
+
+/// Key of the first owner of [album]: the owner row with the lowest position
+/// among the album's visible tracks, then the lowest track id. Null when the
+/// album has no owner row (no artist at all).
+Future<String?> albumOwnerKey(AppDatabase db, AlbumKey album) async {
+  final row = await db
+      .customSelect(
+        'SELECT aa.artist_key FROM track_album_artists aa '
+        'JOIN tracks t ON t.id = aa.track_id '
+        'WHERE t.album_artist_key = ? AND t.album_title_key = ? '
+        "AND ${visibleTrackWhere('t')} "
+        'ORDER BY aa.position, t.id LIMIT 1',
+        variables: [
+          Variable.withString(album.artistKey),
+          Variable.withString(album.titleKey),
+        ],
+        readsFrom: {db.tracks, db.trackAlbumArtists},
+      )
+      .getSingleOrNull();
+  return row?.read<String>('artist_key');
+}
+
+/// Name an owner row spells for [artist] (stored spelling), or null when the
+/// key owns no album.
+Future<String?> albumArtistName(AppDatabase db, ArtistKey artist) async {
+  final row = await db
+      .customSelect(
+        'SELECT MIN(artist_name) AS n FROM track_album_artists '
+        'WHERE artist_key = ?',
+        variables: [Variable.withString(artist.key)],
+        readsFrom: {db.trackAlbumArtists},
+      )
+      .getSingle();
+  return row.readNullable<String>('n');
 }
 
 /// Artists and albums inside [scope] (a genre or a language).

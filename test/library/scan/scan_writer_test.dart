@@ -353,6 +353,33 @@ void main() {
       expect(t.composerSearch, 'calvin harris dua lipa');
     });
 
+    test(
+      'album owners are written with the track, only with an album',
+      () async {
+        await writeBatch(db, folder.sourceId, [
+          snapNames(
+            'a.mp3',
+            const TagFields(
+              title: 'A',
+              album: 'X',
+              albumArtists: ['Calvin Harris; Dua Lipa'],
+            ),
+          ),
+          snapNames('b.mp3', const TagFields(title: 'B', albumArtists: ['Q'])),
+        ]);
+        final a = await trackAt(db, folder.sourceId, 'a.mp3');
+        final b = await trackAt(db, folder.sourceId, 'b.mp3');
+        expect(await keysOf('track_album_artists', 'artist_key', a.id), [
+          'calvin harris',
+          'dua lipa',
+        ]);
+        expect(
+          await keysOf('track_album_artists', 'artist_key', b.id),
+          isEmpty,
+        );
+      },
+    );
+
     test('a locator listed twice in one batch writes its lists once', () async {
       await writeBatch(db, folder.sourceId, [
         snapNames(
