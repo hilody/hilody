@@ -79,7 +79,13 @@ void main() {
         // Bars is chosen first: tapping it again opens its options, so it goes last.
         final order = [..._names.entries.skip(1), _names.entries.first];
         for (final MapEntry(key: stored, value: label) in order) {
+          // The page is a lazy list: items built while scrolling change its
+          // estimated extent, so the first scroll can land short. Scroll
+          // again once the new extent is laid out.
           await tester.ensureVisible(find.text(label));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text(label));
+          await tester.pumpAndSettle();
           await tester.tap(find.text(label));
           await tester.pumpAndSettle();
           expect(h.store.read('playback.seek_bar_style'), stored);
