@@ -215,7 +215,7 @@ void main() {
           a: SeekBoxCustom(0xFFE53935),
           b: SeekBoxCustom(0xFF3949AB),
         );
-        final host = await pumpWithPlayer(
+        await pumpWithPlayer(
           tester,
           const Align(child: NowPlayingSeekSlot()),
           size: Size(width, 800),
@@ -225,7 +225,7 @@ void main() {
             seekPaintProvider.overrideWith(() => _PaintStarts(paint)),
           ],
         );
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         final scheme = Theme.of(tester.element(find.byType(NowPlayingSeekSlot)))
             .colorScheme;
         expect(_bar(tester).look.colors, seekColoursOf(paint, scheme));

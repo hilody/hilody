@@ -355,7 +355,7 @@ void main() {
       testWidgets('a stored custom colour reaches the ${style.name} bar', (
         tester,
       ) async {
-        final host = await pumpWithPlayer(
+        await pumpWithPlayer(
           tester,
           const Align(child: PlaybackWaveformSeekBar()),
           overrides: [
@@ -364,7 +364,7 @@ void main() {
             _startsAt(seekPaintProvider, seekPaintSetting, custom),
           ],
         );
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         final want = expected(tester);
         final got = switch (style) {
           SeekBarStyle.flat =>
@@ -394,7 +394,7 @@ void main() {
       testWidgets('a stored custom colour reaches the $name ★ fallback track', (
         tester,
       ) async {
-        final host = await pumpWithPlayer(
+        await pumpWithPlayer(
           tester,
           const Align(child: PlaybackWaveformSeekBar()),
           overrides: [
@@ -408,7 +408,7 @@ void main() {
             _startsAt(seekPaintProvider, seekPaintSetting, custom),
           ],
         );
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
         final colours = fallback == SeekBarFallback.squiggle
             ? tester
@@ -426,12 +426,12 @@ void main() {
     testWidgets('the default paint leaves the looks without colours', (
       tester,
     ) async {
-      final host = await pumpWithPlayer(
+      await pumpWithPlayer(
         tester,
         const Align(child: PlaybackWaveformSeekBar()),
         overrides: [_fourMinutes],
       );
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       expect(_bar(tester).look.colors, isNull);
     });
   });
