@@ -4591,7 +4591,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarStylesTitle.
   ///
   /// In en, this message translates to:
-  /// **'Style'**
+  /// **'Seek bar style'**
   String get settingsSeekBarStylesTitle;
 
   /// No description provided for @settingsSeekBarStylesHint.
@@ -4660,11 +4660,143 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get settingsSeekBarCustomiseClose;
 
-  /// No description provided for @settingsSeekBarReset.
+  /// No description provided for @settingsSeekBarSheetSubline.
   ///
   /// In en, this message translates to:
-  /// **'Reset to default'**
-  String get settingsSeekBarReset;
+  /// **'Built-in style'**
+  String get settingsSeekBarSheetSubline;
+
+  /// No description provided for @settingsSeekBarDescBars.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical bars drawn from the track\'s waveform.'**
+  String get settingsSeekBarDescBars;
+
+  /// No description provided for @settingsSeekBarDescDots.
+  ///
+  /// In en, this message translates to:
+  /// **'Columns of dots drawn from the track\'s waveform.'**
+  String get settingsSeekBarDescDots;
+
+  /// No description provided for @settingsSeekBarDescLine.
+  ///
+  /// In en, this message translates to:
+  /// **'A soft outline drawn from the track\'s waveform.'**
+  String get settingsSeekBarDescLine;
+
+  /// No description provided for @settingsSeekBarDescMirror.
+  ///
+  /// In en, this message translates to:
+  /// **'Bars standing on a baseline, with a reflection below.'**
+  String get settingsSeekBarDescMirror;
+
+  /// No description provided for @settingsSeekBarDescSquiggle.
+  ///
+  /// In en, this message translates to:
+  /// **'A wavy line that follows the track, no waveform needed.'**
+  String get settingsSeekBarDescSquiggle;
+
+  /// No description provided for @settingsSeekBarDescFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'The familiar straight bar, no waveform needed.'**
+  String get settingsSeekBarDescFlat;
+
+  /// No description provided for @settingsSeekBarRowReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to default ({value})'**
+  String settingsSeekBarRowReset(String value);
+
+  /// No description provided for @settingsSeekBarResetAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all to default'**
+  String get settingsSeekBarResetAll;
+
+  /// No description provided for @settingsSeekBarResetAllDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{style} reset to default.'**
+  String settingsSeekBarResetAllDone(String style);
+
+  /// No description provided for @settingsSeekBarFallbackSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback style ★'**
+  String get settingsSeekBarFallbackSwitch;
+
+  /// No description provided for @settingsSeekBarFallbackSwitchOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Used while a track has no waveform. There is always one fallback: turn it on in another style to replace it.'**
+  String get settingsSeekBarFallbackSwitchOn;
+
+  /// No description provided for @settingsSeekBarFallbackSwitchOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this style while a track has no waveform. The style you chose does not change.'**
+  String get settingsSeekBarFallbackSwitchOff;
+
+  /// No description provided for @settingsSeekBarFallbackMoved.
+  ///
+  /// In en, this message translates to:
+  /// **'★ Fallback style: {style}.'**
+  String settingsSeekBarFallbackMoved(String style);
+
+  /// No description provided for @settingsSeekBarRowStroke.
+  ///
+  /// In en, this message translates to:
+  /// **'Stroke'**
+  String get settingsSeekBarRowStroke;
+
+  /// No description provided for @settingsSeekBarOptSolid.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid'**
+  String get settingsSeekBarOptSolid;
+
+  /// No description provided for @settingsSeekBarOptDots.
+  ///
+  /// In en, this message translates to:
+  /// **'Dots'**
+  String get settingsSeekBarOptDots;
+
+  /// No description provided for @settingsSeekBarOptDashes.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashes'**
+  String get settingsSeekBarOptDashes;
+
+  /// No description provided for @settingsSeekBarInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'In use:'**
+  String get settingsSeekBarInUse;
+
+  /// No description provided for @settingsSeekBarTune.
+  ///
+  /// In en, this message translates to:
+  /// **'Customise'**
+  String get settingsSeekBarTune;
+
+  /// No description provided for @settingsSeekBarTuneFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Customise {style}'**
+  String settingsSeekBarTuneFor(String style);
+
+  /// No description provided for @settingsSeekBarNoticeReduceMotion.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce motion is on: effects and moving thumbs stand still, the bar still follows the track.'**
+  String get settingsSeekBarNoticeReduceMotion;
+
+  /// No description provided for @settingsSeekBarNoticeNoWave.
+  ///
+  /// In en, this message translates to:
+  /// **'This track has no waveform yet, so the fallback style ★ {fallback} is shown. {style} will show on a track with a waveform.'**
+  String settingsSeekBarNoticeNoWave(String fallback, String style);
 
   /// No description provided for @settingsSeekBarColourTitle.
   ///

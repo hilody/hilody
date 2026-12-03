@@ -6,7 +6,12 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' show Theme;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:kanaru/src/playback/domain/now_playing.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/domain/waveform.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:kanaru/src/playback/state/waveform_providers.dart';
 import 'package:kanaru/src/playback/domain/seek_paint.dart';
 import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
 import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
@@ -163,9 +168,9 @@ void main() {
       location: SettingsPaths.seekBar,
       reduceMotion: true,
     );
-    expect(find.text('Style'), findsOneWidget);
+    expect(find.text('Seek bar style'), findsOneWidget);
     expect(find.text('From plugins'), findsNothing);
-    expect(byIconButton('About Style'), findsOneWidget);
+    expect(byIconButton('About Seek bar style'), findsOneWidget);
     expect(find.byWidgetPredicate(_isHelpButton), findsOneWidget);
     expect(
       find.text('Tap or drag to try seeking · drag up to cancel'),
@@ -371,7 +376,14 @@ void main() {
           if (c.selected) c.title,
       ];
       expect(chosen(), ['Bars']);
-      expect(find.text('Customise'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(KSeekStyleCard),
+          matching: find.text('Customise'),
+        ),
+        findsNothing,
+        reason: 'the cards carry only the mark; the button is under Xem trước',
+      );
       await tester.tap(find.text('Dots'));
       await tester.pumpAndSettle();
       expect(chosen(), ['Dots']);
@@ -549,6 +561,157 @@ void main() {
     await tester.tap(find.text('Bars'));
     await tester.pumpAndSettle();
     expect(lookOf(find.byType(KCustomiseSheetFrame)), want);
+  });
+
+  group('Xem trước footer and notices', () {
+    List<Override> playing(WaveformView? view) => [
+      nowPlayingProvider.overrideWith(
+        (ref) => Stream.value(const NowPlaying(entryId: 7)),
+      ),
+      if (view != null)
+        waveformProvider.overrideWith((ref) => Stream.value(view)),
+    ];
+
+    Finder noWaveNotice() => find.textContaining('has no waveform yet');
+    Finder motionNotice() => find.textContaining('Reduce motion is on');
+    SeekBarStyle drawn(WidgetTester tester) => tester
+        .widget<SeekDemoBar>(
+          find
+              .descendant(
+                of: find.byType(SeekPreviewCard),
+                matching: find.byType(SeekDemoBar),
+              )
+              .first,
+        )
+        .style;
+
+    testWidgets('names the style in use and its button opens that sheet', (
+      tester,
+    ) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        size: const Size(400, 1500),
+        reduceMotion: true,
+        scaffold: true,
+      );
+      expect(find.text('In use: Bars'), findsOneWidget);
+      expect(find.text('Customise · Bars'), findsNothing);
+      await tester.tap(find.text('Customise'));
+      await tester.pumpAndSettle();
+      expect(find.text('Customise · Bars'), findsOneWidget);
+      await tester.tap(byIconButton('Close'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dots'));
+      await tester.pumpAndSettle();
+      expect(find.text('In use: Dots'), findsOneWidget);
+      await tester.tap(find.text('Customise'));
+      await tester.pumpAndSettle();
+      expect(find.text('Customise · Dots'), findsOneWidget);
+    });
+
+    testWidgets('reduce motion shows its notice', (tester) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+      );
+      expect(motionNotice(), findsOneWidget);
+    });
+
+    testWidgets('nothing playing: the sample, no notice', (tester) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+      );
+      expect(drawn(tester), SeekBarStyle.bars);
+      expect(noWaveNotice(), findsNothing);
+    });
+
+    testWidgets('a track with a waveform: no notice, the chosen style', (
+      tester,
+    ) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+        overrides: playing(
+          WaveformView(
+            entryId: 7,
+            status: WaveformStatus.ready,
+            levels: Uint8List.fromList([1, 2, 3]),
+          ),
+        ),
+      );
+      expect(drawn(tester), SeekBarStyle.bars);
+      expect(noWaveNotice(), findsNothing);
+    });
+
+    for (final (name, view) in const [
+      (
+        'still being computed',
+        WaveformView(entryId: 7, status: WaveformStatus.computing),
+      ),
+      (
+        'of another track',
+        WaveformView(entryId: 3, status: WaveformStatus.none),
+      ),
+    ]) {
+      testWidgets('a waveform $name: no notice, the chosen style', (
+        tester,
+      ) async {
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          reduceMotion: true,
+          overrides: playing(view),
+        );
+        expect(drawn(tester), SeekBarStyle.bars);
+        expect(noWaveNotice(), findsNothing);
+      });
+    }
+
+    testWidgets('a settled "no waveform" draws the ★ style and says so', (
+      tester,
+    ) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+        overrides: playing(
+          const WaveformView(entryId: 7, status: WaveformStatus.none),
+        ),
+      );
+      expect(drawn(tester), SeekBarStyle.flat);
+      expect(
+        find.text(
+          'This track has no waveform yet, so the fallback style ★ Flat bar '
+          'is shown. Bars will show on a track with a waveform.',
+        ),
+        findsOneWidget,
+      );
+      // The footer still names the chosen style.
+      expect(find.text('In use: Bars'), findsOneWidget);
+    });
+
+    testWidgets('a style that needs no waveform has no such notice', (
+      tester,
+    ) async {
+      final store = MemorySettingsStore();
+      await store.write('playback.seek_bar_style', SeekBarStyle.flat.name);
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+        store: store,
+        overrides: playing(
+          const WaveformView(entryId: 7, status: WaveformStatus.none),
+        ),
+      );
+      expect(drawn(tester), SeekBarStyle.flat);
+      expect(noWaveNotice(), findsNothing);
+    });
   });
 
   testWidgets('desktop content is 760 wide here and 720 on other pages', (

@@ -82,9 +82,8 @@ void main() {
     final player = container.read(playerControllerProvider);
 
     final style0 = container.read(seekBarStyleProvider);
-    final wave0 = container.read(waveSeekOptionsProvider);
-    final squiggle0 = container.read(squiggleSeekOptionsProvider);
-    debugPrint('$_p before: $style0 $wave0 $squiggle0');
+    final tuning0 = container.read(seekStyleTuningProvider);
+    debugPrint('$_p before: $style0 ${tuning0.toJson()}');
 
     // What did not hold; the test fails with this list at the end, after the
     // settings are back, so one drift does not hide the others.
@@ -368,8 +367,14 @@ void main() {
       await container.read(seekBarStyleProvider.notifier).set(style);
       if (amplitude != null) {
         await container
-            .read(squiggleSeekOptionsProvider.notifier)
-            .set(squiggle0.copyWith(amplitude: amplitude));
+            .read(seekStyleTuningProvider.notifier)
+            .update(
+              (t) => t.withValue(
+                SeekBarStyle.squiggle.name,
+                'amplitude',
+                amplitude.name,
+              ),
+            );
       }
       await settle();
       if (waveSeekBarStyles.contains(style)) {
@@ -632,12 +637,11 @@ void main() {
       // Put every changed setting back, also when an assertion failed.
       tester.platformDispatcher.clearTextScaleFactorTestValue();
       await container.read(appTextScaleProvider.notifier).set(textScale0);
-      await container.read(squiggleSeekOptionsProvider.notifier).set(squiggle0);
-      await container.read(waveSeekOptionsProvider.notifier).set(wave0);
+      await container.read(seekStyleTuningProvider.notifier).set(tuning0);
       await container.read(seekBarStyleProvider.notifier).set(style0);
       if (playing()) await player.pause();
       await settle();
-      debugPrint('$_p restored: $style0 $wave0 $squiggle0');
+      debugPrint('$_p restored: $style0 ${tuning0.toJson()}');
     }
     expect(problems, isEmpty, reason: problems.join('\n'));
   }, timeout: const Timeout(Duration(minutes: 20)));

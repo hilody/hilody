@@ -11,11 +11,12 @@ import '../../../plugins/plugin_paths.dart';
 import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'seek_bar_colour_section.dart';
-import 'seek_bar_customise_sheet.dart';
+
 import 'seek_bar_fallback_picker.dart';
 import 'seek_bar_preview_card.dart';
 import 'seek_bar_preview_clock.dart';
 import 'seek_bar_previews.dart';
+import 'seek_bar_style_sheet.dart';
 import 'seek_bar_style_labels.dart';
 
 export 'seek_bar_style_labels.dart' show seekBarStyleTitle;
@@ -48,7 +49,7 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
   }
 
   // Focus goes back to whatever opened the sheet (the card).
-  void _customise(SeekBarStyle style) => showSeekBarCustomiseSheet(
+  void _customise(SeekBarStyle style) => showSeekBarStyleSheet(
     context,
     style: style,
     clock: _clock,
@@ -71,7 +72,10 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
         ),
       ],
       children: [
-        SeekPreviewCard(clock: _clock),
+        SeekPreviewCard(
+          clock: _clock,
+          onCustomise: () => _customise(ref.read(seekBarStyleProvider)),
+        ),
         SetupSection(
           card: false,
           title: Text(title),

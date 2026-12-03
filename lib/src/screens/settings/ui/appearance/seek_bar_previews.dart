@@ -29,8 +29,9 @@ final Uint8List sampleSeekLevels = Uint8List.fromList([
 
 /// One seek bar of [style] drawn with the given options, by the same widgets
 /// as the real bar ([KWaveformSeekBar], [KSquiggleSeekBar] or
-/// [KFlatStyledSeekBar]) over [sampleSeekLevels]. The waveform is always
-/// ready, so the ★ fallback never shows here.
+/// [KFlatStyledSeekBar]) over [levels] ([sampleSeekLevels] unless the caller
+/// has the playing track's). The waveform is always ready, so the ★ fallback
+/// track never shows here.
 Widget buildSeekStyleBar({
   required SeekBarStyle style,
   required Duration position,
@@ -42,6 +43,7 @@ Widget buildSeekStyleBar({
   SeekPaint paint = SeekPaint.defaults,
   KSeekColors? colors,
   bool playing = false,
+  Uint8List? levels,
   String? semanticLabel,
   String? semanticValue,
   String Function(Duration at)? bubbleLabel,
@@ -50,12 +52,13 @@ Widget buildSeekStyleBar({
   VoidCallback? onSeekStart,
   VoidCallback? onSeekEnd,
 }) {
+  final shownLevels = levels ?? sampleSeekLevels;
   Widget waveBar(KSeekKind kind) {
     return KWaveformSeekBar(
       position: position,
       duration: duration,
       onSeek: onSeek,
-      levels: sampleSeekLevels,
+      levels: shownLevels,
       status: KWaveformStatus.ready,
       kind: kind,
       look: waveLookOf(wave, paint, colors),
@@ -76,7 +79,7 @@ Widget buildSeekStyleBar({
       onSeek: onSeek,
       look: squiggleLookOf(squiggle, paint, colors),
       playing: playing,
-      levels: sampleSeekLevels,
+      levels: shownLevels,
       semanticLabel: semanticLabel,
       semanticValue: semanticValue,
       bubbleLabel: bubbleLabel,

@@ -2820,7 +2820,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chạm hoặc kéo để thử tua · kéo lên để huỷ';
 
   @override
-  String get settingsSeekBarStylesTitle => 'Kiểu';
+  String get settingsSeekBarStylesTitle => 'Kiểu thanh tua';
 
   @override
   String get settingsSeekBarStylesHint =>
@@ -2865,7 +2865,90 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSeekBarCustomiseClose => 'Đóng';
 
   @override
-  String get settingsSeekBarReset => 'Đặt lại mặc định';
+  String get settingsSeekBarSheetSubline => 'Kiểu có sẵn';
+
+  @override
+  String get settingsSeekBarDescBars => 'Vạch đứng vẽ từ dạng sóng của bài.';
+
+  @override
+  String get settingsSeekBarDescDots => 'Cột chấm vẽ từ dạng sóng của bài.';
+
+  @override
+  String get settingsSeekBarDescLine =>
+      'Đường bao mềm vẽ từ dạng sóng của bài.';
+
+  @override
+  String get settingsSeekBarDescMirror =>
+      'Vạch dựng trên đường nền, có bóng phản chiếu bên dưới.';
+
+  @override
+  String get settingsSeekBarDescSquiggle =>
+      'Sóng lượn chạy theo bài, không cần dạng sóng.';
+
+  @override
+  String get settingsSeekBarDescFlat =>
+      'Thanh thẳng quen thuộc, không cần dạng sóng.';
+
+  @override
+  String settingsSeekBarRowReset(String value) {
+    return 'Về mặc định ($value)';
+  }
+
+  @override
+  String get settingsSeekBarResetAll => 'Đặt lại tất cả về mặc định';
+
+  @override
+  String settingsSeekBarResetAllDone(String style) {
+    return 'Đã đặt lại $style về mặc định.';
+  }
+
+  @override
+  String get settingsSeekBarFallbackSwitch => 'Kiểu dự phòng ★';
+
+  @override
+  String get settingsSeekBarFallbackSwitchOn =>
+      'Đang dùng khi bài chưa có dạng sóng. Luôn cần một kiểu dự phòng: bật ở kiểu khác để thay.';
+
+  @override
+  String get settingsSeekBarFallbackSwitchOff =>
+      'Dùng kiểu này khi bài chưa có dạng sóng. Không đổi kiểu đang chọn.';
+
+  @override
+  String settingsSeekBarFallbackMoved(String style) {
+    return '★ Kiểu dự phòng: $style.';
+  }
+
+  @override
+  String get settingsSeekBarRowStroke => 'Nét';
+
+  @override
+  String get settingsSeekBarOptSolid => 'Liền';
+
+  @override
+  String get settingsSeekBarOptDots => 'Chấm';
+
+  @override
+  String get settingsSeekBarOptDashes => 'Đoạn';
+
+  @override
+  String get settingsSeekBarInUse => 'Đang dùng:';
+
+  @override
+  String get settingsSeekBarTune => 'Tuỳ chỉnh';
+
+  @override
+  String settingsSeekBarTuneFor(String style) {
+    return 'Tuỳ chỉnh $style';
+  }
+
+  @override
+  String get settingsSeekBarNoticeReduceMotion =>
+      'Giảm chuyển động đang bật: hiệu ứng và con trỏ động đứng yên, thanh tua vẫn chạy theo bài.';
+
+  @override
+  String settingsSeekBarNoticeNoWave(String fallback, String style) {
+    return 'Bài này chưa có dạng sóng nên đang hiện kiểu dự phòng ★ $fallback. $style sẽ hiện ở bài có dạng sóng.';
+  }
 
   @override
   String get settingsSeekBarColourTitle => 'Màu';

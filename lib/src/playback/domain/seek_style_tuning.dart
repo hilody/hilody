@@ -54,7 +54,7 @@ Map<String, String>? seekOriginOf(String id) {
 class SeekStyleTuning {
   SeekStyleTuning._(this._styles);
 
-  static final empty = SeekStyleTuning._({});
+  static final empty = SeekStyleTuning._(Map.unmodifiable({}));
 
   /// Lenient: a non-map gives [empty]; an entry that is no map, an unknown
   /// style, an unknown key or a value that names no member is skipped, the

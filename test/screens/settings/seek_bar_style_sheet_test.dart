@@ -25,13 +25,16 @@ SemanticsFinder _button(String label, {required bool enabled}) =>
 Future<SettingsHarness> _open(
   WidgetTester tester,
   String card, {
-  Size size = const Size(400, 900),
+  Size size = const Size(400, 1500),
+  double textScale = 1,
 }) async {
   final h = await pumpSettings(
     tester,
     location: SettingsPaths.seekBar,
     size: size,
     reduceMotion: true,
+    scaffold: true,
+    textScale: textScale,
   );
   // Bars is chosen on first run; a first tap chooses another card, a second
   // tap on the chosen card opens its sheet.
@@ -54,8 +57,8 @@ Future<void> _pick(WidgetTester tester, String label) async {
 
 void main() {
   for (final (name, size) in [
-    ('mobile', const Size(400, 900)),
-    ('desktop', const Size(1400, 900)),
+    ('mobile', const Size(400, 1500)),
+    ('desktop', const Size(1400, 1500)),
   ]) {
     group(name, () {
       testWidgets('the wave group shows its three rows and writes at once', (
@@ -122,7 +125,12 @@ void main() {
         tester,
       ) async {
         final h = await _open(tester, 'Flat bar', size: size);
-        for (final row in ['Thickness', 'Thumb', 'Effect while playing']) {
+        for (final row in [
+          'Thickness',
+          'Stroke',
+          'Thumb',
+          'Effect while playing',
+        ]) {
           expect(find.text(row), findsOneWidget);
         }
         await _pick(tester, 'Thin');
@@ -146,13 +154,13 @@ void main() {
   testWidgets('reset writes the defaults and disables itself', (tester) async {
     final semantics = tester.ensureSemantics();
     final h = await _open(tester, 'Bars');
-    expect(_button('Reset to default', enabled: false), findsOneWidget);
+    expect(_button('Reset all to default', enabled: false), findsOneWidget);
     await _pick(tester, 'Outline');
-    expect(_button('Reset to default', enabled: true), findsOneWidget);
-    await tester.tap(find.text('Reset to default'));
+    expect(_button('Reset all to default', enabled: true), findsOneWidget);
+    await tester.tap(find.text('Reset all to default'));
     await tester.pumpAndSettle();
     expect(h.container.read(seekStyleTuningProvider), SeekStyleTuning.empty);
-    expect(_button('Reset to default', enabled: false), findsOneWidget);
+    expect(_button('Reset all to default', enabled: false), findsOneWidget);
     // Still open: reset asks nothing and closes nothing.
     expect(find.text('Customise · Bars'), findsOneWidget);
     semantics.dispose();
@@ -171,7 +179,7 @@ void main() {
               .withValue('dots', 'density', 'loose'),
         );
     await _pick(tester, 'Dense');
-    await tester.tap(find.text('Reset to default'));
+    await tester.tap(find.text('Reset all to default'));
     await tester.pumpAndSettle();
     final tuning = h.container.read(seekStyleTuningProvider);
     expect(waveOptionsOf(tuning, SeekBarStyle.bars), WaveSeekOptions.defaults);
@@ -188,6 +196,188 @@ void main() {
       WaveDensity.loose,
       reason: 'Chấm keeps its own tuning',
     );
+  });
+
+  group('per-row reset', () {
+    testWidgets('a default style shows no row reset and reset all is off', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _open(tester, 'Bars');
+      expect(find.textContaining('Back to default'), findsNothing);
+      expect(_button('Reset all to default', enabled: false), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('only the changed row shows its reset, and it drops one key', (
+      tester,
+    ) async {
+      final h = await _open(tester, 'Bars');
+      await _pick(tester, 'Dense');
+      await _pick(tester, 'Outline');
+      expect(find.text('Back to default (Medium)'), findsOneWidget);
+      expect(find.text('Back to default (Faded)'), findsOneWidget);
+      expect(find.text('Back to default (Off)'), findsNothing);
+      expect(h.store.read('playback.seek_bar_tuning'), {
+        'bars': {'density': 'dense', 'rest': 'outline'},
+      });
+      await tester.tap(find.text('Back to default (Medium)'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.seek_bar_tuning'), {
+        'bars': {'rest': 'outline'},
+      });
+      expect(find.text('Back to default (Medium)'), findsNothing);
+      expect(find.text('Back to default (Faded)'), findsOneWidget);
+    });
+
+    testWidgets('picking the origin value again removes the reset', (
+      tester,
+    ) async {
+      final h = await _open(tester, 'Bars');
+      await _pick(tester, 'Dense');
+      await _pick(tester, 'Medium');
+      expect(find.textContaining('Back to default'), findsNothing);
+      expect(h.container.read(seekStyleTuningProvider), SeekStyleTuning.empty);
+    });
+
+    testWidgets('the flat bar has a Stroke row with its own reset', (
+      tester,
+    ) async {
+      final h = await _open(tester, 'Flat bar');
+      final sheet = find.byType(KCustomiseSheetFrame);
+      for (final label in ['Solid', 'Dots', 'Dashes']) {
+        expect(
+          find.descendant(of: sheet, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+      await tester.tap(find.descendant(of: sheet, matching: find.text('Dots')));
+      await tester.pumpAndSettle();
+      expect(find.text('Back to default (Solid)'), findsOneWidget);
+      expect(find.textContaining('Back to default'), findsOneWidget);
+      expect(h.store.read('playback.seek_bar_tuning'), {
+        'flat': {'stroke': 'dots'},
+      });
+    });
+
+    testWidgets('only the flat bar has a Stroke row', (tester) async {
+      await _open(tester, 'Squiggle');
+      expect(find.text('Stroke'), findsNothing);
+    });
+  });
+
+  group('reset all', () {
+    testWidgets('removes the entry of the style only and says so', (
+      tester,
+    ) async {
+      final h = await _open(tester, 'Bars');
+      await h.container
+          .read(seekStyleTuningProvider.notifier)
+          .update((t) => t.withValue('dots', 'density', 'loose'));
+      await _pick(tester, 'Dense');
+      await tester.tap(find.text('Reset all to default'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.seek_bar_tuning'), {
+        'dots': {'density': 'loose'},
+      });
+      expect(find.text('Bars reset to default.'), findsOneWidget);
+      expect(find.textContaining('Back to default'), findsNothing);
+    });
+  });
+
+  group('fallback switch', () {
+    testWidgets('the wave styles have none', (tester) async {
+      await _open(tester, 'Bars');
+      expect(find.text('Fallback style ★'), findsNothing);
+    });
+
+    testWidgets('the style that holds the star has it on and locked', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final h = await _open(tester, 'Flat bar');
+      final node = tester.getSemantics(find.text('Fallback style ★').first);
+      expect(
+        find.semantics.byPredicate(
+          (n) =>
+              n.getSemanticsData().label.contains('Fallback style ★') &&
+              n.getSemanticsData().flagsCollection.isEnabled ==
+                  Tristate.isFalse &&
+              n.getSemanticsData().flagsCollection.isToggled == Tristate.isTrue,
+          describeMatch: (_) => 'locked, on',
+        ),
+        findsWidgets,
+        reason: 'node ${node.id}',
+      );
+      await tester.tap(find.text('Fallback style ★'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.seek_bar_fallback'), isNull);
+      semantics.dispose();
+    });
+
+    testWidgets('turning it on in the other style moves the star and says so', (
+      tester,
+    ) async {
+      final h = await _open(tester, 'Squiggle');
+      await tester.ensureVisible(find.text('Fallback style ★'));
+      await tester.tap(find.text('Fallback style ★'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.seek_bar_fallback'), 'squiggle');
+      expect(find.text('★ Fallback style: Squiggle.'), findsOneWidget);
+      // Now it holds the star: locked, and the chosen style is untouched.
+      expect(
+        find.text(
+          'Used while a track has no waveform. There is always one fallback: '
+          'turn it on in another style to replace it.',
+        ),
+        findsOneWidget,
+      );
+      expect(h.store.read('playback.seek_bar_style'), 'squiggle');
+    });
+  });
+
+  testWidgets('keyboard order: close, rows, the star switch, reset all', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await _open(tester, 'Squiggle', size: const Size(1400, 1500));
+    await _pick(tester, 'Still');
+    final focused = find.semantics.byPredicate(
+      (n) => n.getSemanticsData().flagsCollection.isFocused == Tristate.isTrue,
+      describeMatch: (_) => 'focused node',
+    );
+    String label() => focused.evaluate().isEmpty
+        ? ''
+        : focused.evaluate().first.getSemanticsData().label.split('\n').first;
+    final order = <String>[];
+    for (var i = 0; i < 200; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final l = label();
+      if (l.isNotEmpty && (order.isEmpty || order.last != l)) order.add(l);
+      if (l.contains('Reset all')) break;
+    }
+    expect(order.first, 'Close');
+    expect(order.last, contains('Reset all'));
+    final star = order.indexWhere((l) => l.contains('Fallback style'));
+    expect(star, greaterThan(0));
+    expect(star, order.length - 2, reason: 'the switch is just before reset');
+    final rowReset = order.indexWhere((l) => l.contains('Back to default'));
+    expect(rowReset, greaterThan(order.indexOf('Close')));
+    expect(rowReset, lessThan(star));
+    semantics.dispose();
+  });
+
+  testWidgets('200 % text: the flat sheet has no overflow', (tester) async {
+    await _open(tester, 'Flat bar', textScale: 2, size: const Size(400, 4000));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(KCustomiseSheetFrame),
+        matching: find.text('Dots'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Esc closes the sheet', (tester) async {

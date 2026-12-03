@@ -14,7 +14,8 @@ import 'seek_thumb_painter.dart';
 /// Reuses its paints, shaders and particle pool: a frame allocates no list,
 /// path or shader (a comet's fade shader changes only while the energy
 /// does), except while the track grows or the width changes: the dot / dash
-/// pattern is then laid out again. Repaints on the [clock] without a widget rebuild.
+/// pattern is then laid out again. Repaints on the [clock] without a widget
+/// rebuild.
 class FlatSeekPainter extends CustomPainter {
   FlatSeekPainter({
     required this.progress,

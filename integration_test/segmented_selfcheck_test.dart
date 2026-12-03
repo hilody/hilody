@@ -13,7 +13,7 @@ import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_modal.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_customise_sheet.dart';
+import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_style_sheet.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show KSeekStyleCard, KSegmented;
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:path_provider/path_provider.dart'
@@ -220,7 +220,7 @@ void main() {
             await settle();
           }
           await tester.tap(button.first);
-          final sheet = find.byType(SeekBarCustomiseSheet);
+          final sheet = find.byType(SeekBarStyleSheet);
           await app.pumpUntil(
             () => sheet.evaluate().isNotEmpty,
             what: 'seek bar customise sheet',
