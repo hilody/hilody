@@ -45,12 +45,12 @@ const Map<String, String> _letterFolds = {
 };
 final RegExp _letters = RegExp('[đðøłßæœþı]');
 
-/// Reference fold: drop invisible characters, fullwidth to ASCII, NFD, drop
-/// combining marks (U+0300-U+036F), NFC (keeps kana dakuten), lower case,
-/// then the non-decomposing letters (đ ð ø ł ß æ œ þ ı).
 /// Number of [_slowFold] calls; tests read it to prove the fast path is used.
 int debugSlowFoldCalls = 0;
 
+/// Reference fold: drop invisible characters, fullwidth to ASCII, NFD, drop
+/// combining marks (U+0300-U+036F), NFC (keeps kana dakuten), lower case,
+/// then the non-decomposing letters (đ ð ø ł ß æ œ þ ı).
 String _slowFold(String s) {
   debugSlowFoldCalls++;
   final narrow = stripInvisible(s)
