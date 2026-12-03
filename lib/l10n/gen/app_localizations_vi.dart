@@ -2824,18 +2824,37 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarStylesHint =>
-      'Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\n★ trên Lượn hoặc Thanh phẳng: kiểu hiện khi bài chưa có dạng sóng (đang tính, hoặc nguồn không có), với tuỳ chỉnh của kiểu đó. Sóng mọc lên tại chỗ khi có. Chỉ một kiểu có ★.';
+      'Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm lần nữa vào kiểu đang dùng để tuỳ chỉnh riêng kiểu đó.';
 
   @override
-  String settingsSeekBarFallbackUse(String style) {
-    return 'Dùng $style khi bài chưa có dạng sóng';
+  String get settingsSeekBarFallbackMark => 'Kiểu dự phòng';
+
+  @override
+  String settingsSeekBarCardSelectedHint(String style) {
+    return '$style, đang dùng. Chạm để tuỳ chỉnh';
   }
 
   @override
-  String get settingsSeekBarFallbackActive => 'Hiện khi bài chưa có dạng sóng';
+  String get settingsSeekBarStoreTooltip =>
+      'Tìm kiểu thanh tua trong Kho plugin';
 
   @override
-  String get settingsSeekBarCustomise => 'Tuỳ chỉnh';
+  String get settingsSeekBarFallbackRowTitle => 'Khi bài chưa có dạng sóng';
+
+  @override
+  String settingsSeekBarFallbackRowValue(String style) {
+    return 'Dùng ★ $style';
+  }
+
+  @override
+  String get settingsSeekBarFallbackPickerTitle => 'Kiểu dự phòng ★';
+
+  @override
+  String get settingsSeekBarFallbackPickerCaption =>
+      'Khi bài chưa có dạng sóng, kiểu sóng (Vạch, Chấm, Đường, Phản chiếu và plugin dựa trên chúng) được thay bằng kiểu này. Kiểu đang chọn không đổi.';
+
+  @override
+  String get settingsSeekBarFallbackNoWave => 'Không cần dạng sóng';
 
   @override
   String settingsSeekBarCustomiseTitle(String style) {

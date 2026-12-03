@@ -12,6 +12,13 @@ final seekBarStyleProvider = settingNotifierProvider(seekBarStyleSetting);
 /// The style shown while the chosen one has no waveform to draw.
 final seekBarFallbackProvider = settingNotifierProvider(seekBarFallbackSetting);
 
+/// The fallback style that is shown (and marked ★) on the style page. It is
+/// the stored value until a stored style can be unreadable; every write still
+/// compares against [seekBarFallbackProvider], never this one.
+final seekBarFallbackShownProvider = Provider<SeekBarFallback>(
+  (ref) => ref.watch(seekBarFallbackProvider),
+);
+
 /// Holds the per-style tuning. Writers use [update], which reads the state at
 /// call time, so two quick writes to different styles both survive.
 class SeekStyleTuningNotifier extends SettingNotifier<SeekStyleTuning> {

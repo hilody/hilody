@@ -3124,19 +3124,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarStylesHint =>
-      'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\n★ on Squiggle or Flat bar: the style shown while a track has no waveform yet (being computed, or the source has none), with that style\'s options. The wave grows in place when it arrives. Only one style has the ★.';
+      'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again to customise just that style.';
 
   @override
-  String settingsSeekBarFallbackUse(String style) {
-    return 'Use $style while a track has no waveform';
+  String get settingsSeekBarFallbackMark => 'Fallback style';
+
+  @override
+  String settingsSeekBarCardSelectedHint(String style) {
+    return '$style, in use. Tap to customise';
   }
 
   @override
-  String get settingsSeekBarFallbackActive =>
-      'Shown while a track has no waveform';
+  String get settingsSeekBarStoreTooltip =>
+      'Find seek bar styles in the Plugin store';
 
   @override
-  String get settingsSeekBarCustomise => 'Customise';
+  String get settingsSeekBarFallbackRowTitle => 'While a track has no waveform';
+
+  @override
+  String settingsSeekBarFallbackRowValue(String style) {
+    return 'Use ★ $style';
+  }
+
+  @override
+  String get settingsSeekBarFallbackPickerTitle => 'Fallback style ★';
+
+  @override
+  String get settingsSeekBarFallbackPickerCaption =>
+      'While a track has no waveform, wave styles (Bars, Dots, Line, Mirror and plugins built on them) are replaced by this style. The style you chose does not change.';
+
+  @override
+  String get settingsSeekBarFallbackNoWave => 'No waveform needed';
 
   @override
   String settingsSeekBarCustomiseTitle(String style) {

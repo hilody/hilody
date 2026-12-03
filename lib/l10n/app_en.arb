@@ -2197,17 +2197,29 @@
   "settingsSeekBarFlatCaption": "Every track, no waveform needed",
   "settingsSeekBarPreviewHint": "Tap or drag to try seeking · drag up to cancel",
   "settingsSeekBarStylesTitle": "Style",
-  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\n★ on Squiggle or Flat bar: the style shown while a track has no waveform yet (being computed, or the source has none), with that style's options. The wave grows in place when it arrives. Only one style has the ★.",
-  "settingsSeekBarFallbackUse": "Use {style} while a track has no waveform",
-  "@settingsSeekBarFallbackUse": {
+  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again to customise just that style.",
+  "settingsSeekBarFallbackMark": "Fallback style",
+  "settingsSeekBarCardSelectedHint": "{style}, in use. Tap to customise",
+  "@settingsSeekBarCardSelectedHint": {
     "placeholders": {
       "style": {
         "type": "String"
       }
     }
   },
-  "settingsSeekBarFallbackActive": "Shown while a track has no waveform",
-  "settingsSeekBarCustomise": "Customise",
+  "settingsSeekBarStoreTooltip": "Find seek bar styles in the Plugin store",
+  "settingsSeekBarFallbackRowTitle": "While a track has no waveform",
+  "settingsSeekBarFallbackRowValue": "Use ★ {style}",
+  "@settingsSeekBarFallbackRowValue": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarFallbackPickerTitle": "Fallback style ★",
+  "settingsSeekBarFallbackPickerCaption": "While a track has no waveform, wave styles (Bars, Dots, Line, Mirror and plugins built on them) are replaced by this style. The style you chose does not change.",
+  "settingsSeekBarFallbackNoWave": "No waveform needed",
   "settingsSeekBarCustomiseTitle": "Customise · {style}",
   "@settingsSeekBarCustomiseTitle": {
     "placeholders": {

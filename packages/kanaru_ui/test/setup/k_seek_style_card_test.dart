@@ -8,8 +8,8 @@ import '../support/host.dart';
 
 enum _Kind { bars, wave, flat }
 
-/// A group of three cards: wave needs the waveform (no ★), the other two may
-/// be the fallback. The chosen card carries the action.
+/// A group of three cards: the first and last may be the fallback, the
+/// middle one needs the waveform. The chosen card shows the ⚙ mark.
 class _Harness extends StatefulWidget {
   const _Harness({this.initial = _Kind.bars, this.longName = false});
 
@@ -22,29 +22,18 @@ class _Harness extends StatefulWidget {
 
 class _HarnessState extends State<_Harness> {
   late _Kind selected = widget.initial;
-  _Kind fallback = _Kind.flat;
+  final fallback = _Kind.flat;
   final reopened = <_Kind>[];
-  final customised = <_Kind>[];
 
-  KPreviewOption<_Kind> _option(_Kind kind, String title, {bool star = true}) =>
+  KPreviewOption<_Kind> _option(_Kind kind, String title) =>
       KPreviewOption<_Kind>(
         value: kind,
         preview: const SizedBox(height: 40),
         title: title,
-        caption: 'Chú thích $title',
-        fallback: star
-            ? KFallbackMark(
-                active: fallback == kind,
-                tooltip: fallback == kind
-                    ? 'Hiện khi chưa có sóng'
-                    : 'Dùng $title khi chưa có sóng',
-                onActivate: () => setState(() => fallback = kind),
-              )
-            : null,
-        action: KCardAction(
-          label: 'Tuỳ chỉnh',
-          onPressed: () => customised.add(kind),
-        ),
+        caption: 'Mô tả',
+        fallback: fallback == kind,
+        fallbackLabel: 'Kiểu dự phòng',
+        selectedHint: '$title, đang dùng. Chạm để tuỳ chỉnh',
         onReselect: () => reopened.add(kind),
       );
 
@@ -56,7 +45,7 @@ class _HarnessState extends State<_Harness> {
         onChanged: (v) => setState(() => selected = v),
         options: [
           _option(_Kind.bars, widget.longName ? 'Vạch rất dài' * 6 : 'Vạch'),
-          _option(_Kind.wave, 'Dạng sóng', star: false),
+          _option(_Kind.wave, 'Dạng sóng'),
           _option(_Kind.flat, 'Thanh phẳng'),
         ],
       ),
@@ -67,16 +56,14 @@ class _HarnessState extends State<_Harness> {
 _HarnessState _state(WidgetTester tester) =>
     tester.state<_HarnessState>(find.byType(_Harness));
 
-/// What holds primary focus: a card, a star or the action button.
+/// The card that holds primary focus ('' when none does).
 String stop(WidgetTester tester) {
-  final focus = FocusManager.instance.primaryFocus!;
+  final focus = FocusManager.instance.primaryFocus;
   final cards = tester.widgetList<KSeekStyleCard>(find.byType(KSeekStyleCard));
   for (final card in cards) {
     if (card.focusNode == focus) return 'card ${card.title}';
   }
-  final button = focus.context?.findAncestorWidgetOfExactType<KIconButton>();
-  if (button != null) return 'star ${button.tooltip}';
-  return 'action';
+  return 'other';
 }
 
 /// Presses Tab until [wanted] holds focus (at most a few times).
@@ -89,8 +76,21 @@ Future<void> tabTo(WidgetTester tester, String wanted) async {
   fail('Tab never reached "$wanted"');
 }
 
+Finder _inCard(String title, Finder what) => find.descendant(
+  of: find.ancestor(
+    of: find.text(title),
+    matching: find.byType(KSeekStyleCard),
+  ),
+  matching: what,
+);
+
+Finder _star(String title) =>
+    _inCard(title, find.byIcon(KIcons.fallbackStarFilled));
+
+Finder _options(String title) => _inCard(title, find.byIcon(KIcons.customise));
+
 void main() {
-  testWidgets('the card, its star and its action are separate nodes', (
+  testWidgets('semantics: chosen card says how to customise it', (
     tester,
   ) async {
     useWindow(tester, const Size(500, 900));
@@ -98,100 +98,81 @@ void main() {
     await tester.pumpWidget(host(const _Harness()));
     expect(bySemanticsSelected('Vạch'), findsOneWidget);
     expect(bySemanticsSelected('Thanh phẳng'), findsNothing);
-    // The star is its own toggle node, on for the fallback card only.
-    expect(byToggledState('Hiện khi chưa có sóng', on: true), findsOneWidget);
     expect(
-      byToggledState('Dùng Vạch khi chưa có sóng', on: false),
-      findsOneWidget,
+      tester.getSemantics(find.byType(KSeekStyleCard).first),
+      matchesSemantics(
+        label: 'Vạch',
+        hint: 'Vạch, đang dùng. Chạm để tuỳ chỉnh. Mô tả',
+        isSelected: true,
+        hasSelectedState: true,
+        isInMutuallyExclusiveGroup: true,
+        isFocusable: true,
+        hasTapAction: true,
+      ),
     );
-    // The action is a button node of its own, on the chosen card only.
-    expect(find.bySemanticsLabel('Tuỳ chỉnh'), findsOneWidget);
+    // The ★ card says so, and it is no node of its own.
+    expect(
+      tester.getSemantics(find.byType(KSeekStyleCard).last),
+      matchesSemantics(
+        label: 'Thanh phẳng',
+        hint: 'Kiểu dự phòng. Mô tả',
+        hasSelectedState: true,
+        isInMutuallyExclusiveGroup: true,
+        isFocusable: true,
+        hasTapAction: true,
+      ),
+    );
     handle.dispose();
   });
 
-  testWidgets('only eligible cards carry a star', (tester) async {
-    useWindow(tester, const Size(500, 900));
-    await tester.pumpWidget(host(const _Harness()));
-    expect(byIconButton('Dùng Vạch khi chưa có sóng'), findsOneWidget);
-    expect(byIconButton('Hiện khi chưa có sóng'), findsOneWidget);
-    expect(
-      find.byWidgetPredicate((w) => w is KIconButton && w.selected != null),
-      findsNWidgets(2),
-    );
-  });
-
-  testWidgets('toggling a star moves it and never changes the choice', (
+  testWidgets('exactly one ⚙ (chosen card) and one ★, no button inside', (
     tester,
   ) async {
     useWindow(tester, const Size(500, 900));
-    final handle = tester.ensureSemantics();
     await tester.pumpWidget(host(const _Harness()));
-    await tester.tap(byIconButton('Dùng Vạch khi chưa có sóng'));
-    await tester.pump();
-    expect(_state(tester).fallback, _Kind.bars);
-    expect(_state(tester).selected, _Kind.bars);
-    expect(byToggledState('Hiện khi chưa có sóng', on: true), findsOneWidget);
-    expect(bySemanticsSelected('Vạch'), findsOneWidget);
-    handle.dispose();
+    expect(find.byIcon(KIcons.customise), findsOneWidget);
+    expect(_options('Vạch'), findsOneWidget);
+    expect(find.byIcon(KIcons.fallbackStarFilled), findsOneWidget);
+    expect(_star('Thanh phẳng'), findsOneWidget);
+    expect(find.byType(KIconButton), findsNothing);
+    // The ★ sits before the title, the ⚙ after it.
+    expect(
+      tester.getRect(_star('Thanh phẳng')).right,
+      lessThanOrEqualTo(tester.getRect(find.text('Thanh phẳng')).left + 0.5),
+    );
+    expect(
+      tester.getRect(_options('Vạch')).left,
+      greaterThanOrEqualTo(tester.getRect(find.text('Vạch')).right - 0.5),
+    );
   });
 
-  testWidgets('tapping the filled star does nothing', (tester) async {
+  testWidgets('choosing another card moves the ⚙; ★ stays', (tester) async {
     useWindow(tester, const Size(500, 900));
     await tester.pumpWidget(host(const _Harness()));
-    await tester.tap(byIconButton('Hiện khi chưa có sóng'));
+    await tester.tap(find.text('Thanh phẳng'));
     await tester.pump();
-    expect(_state(tester).fallback, _Kind.flat);
-    expect(_state(tester).selected, _Kind.bars);
-    expect(_state(tester).reopened, isEmpty);
+    expect(_state(tester).selected, _Kind.flat);
+    expect(find.byIcon(KIcons.customise), findsOneWidget);
+    expect(_options('Thanh phẳng'), findsOneWidget);
+    expect(_star('Thanh phẳng'), findsOneWidget);
   });
 
-  testWidgets('Tab reaches the star of an unselected card', (tester) async {
+  testWidgets('Tab walks card to card, nothing in between', (tester) async {
     useWindow(tester, const Size(500, 900));
     await tester.pumpWidget(host(const _Harness()));
     final stops = <String>[];
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 3; i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       stops.add(stop(tester));
     }
-    expect(stops, contains('star Hiện khi chưa có sóng'));
+    expect(stops, ['card Vạch', 'card Dạng sóng', 'card Thanh phẳng']);
     expect(_state(tester).selected, _Kind.bars, reason: 'Tab never chooses');
   });
 
-  testWidgets('Tab order: every card, then its star, then its action', (
-    tester,
-  ) async {
-    useWindow(tester, const Size(500, 900));
-    await tester.pumpWidget(host(const _Harness()));
-    final stops = <String>[];
-    for (var i = 0; i < 6; i++) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-      stops.add(stop(tester));
-    }
-    expect(stops, [
-      'card Vạch',
-      'star Dùng Vạch khi chưa có sóng',
-      'action',
-      'card Dạng sóng',
-      'card Thanh phẳng',
-      'star Hiện khi chưa có sóng',
-    ]);
-  });
-
-  testWidgets('arrow keys on the star leave the choice, on the card move it', (
-    tester,
-  ) async {
+  testWidgets('arrow keys on a card move the choice', (tester) async {
     useWindow(tester, const Size(500, 900));
     await tester.pumpWidget(host(const _Harness(initial: _Kind.wave)));
-    // Focus the star of the (unchosen) flat card directly.
-    final flatStar = byIconButton('Hiện khi chưa có sóng');
-    Focus.of(tester.element(flatStar)).requestFocus();
-    await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await tester.pump();
-    expect(_state(tester).selected, _Kind.wave, reason: 'star ignores arrows');
-    // Tab to the chosen card, then the arrow moves the choice.
     await tabTo(tester, 'card Dạng sóng');
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
     await tester.pump();
@@ -202,13 +183,6 @@ void main() {
     useWindow(tester, const Size(500, 900));
     await tester.pumpWidget(host(const _Harness(initial: _Kind.wave)));
     await tabTo(tester, 'card Dạng sóng');
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await tester.pump();
-    expect(_state(tester).selected, _Kind.flat);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await tester.pump();
-    expect(_state(tester).selected, _Kind.wave);
-    // Enter / Space on a card that is already chosen: no choice change.
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(_state(tester).selected, _Kind.wave);
@@ -243,34 +217,6 @@ void main() {
     expect(_state(tester).reopened, isEmpty);
   });
 
-  testWidgets('the action shows on the chosen card only and stretches', (
-    tester,
-  ) async {
-    useWindow(tester, const Size(500, 900));
-    await tester.pumpWidget(host(const _Harness()));
-    expect(find.text('Tuỳ chỉnh'), findsOneWidget);
-    final card = tester.getRect(
-      find.ancestor(
-        of: find.text('Tuỳ chỉnh'),
-        matching: find.byType(KSeekStyleCard),
-      ),
-    );
-    final button = tester.getRect(
-      find.ancestor(
-        of: find.text('Tuỳ chỉnh'),
-        matching: find.byType(AnimatedContainer),
-      ),
-    );
-    expect(button.height, 32);
-    expect(button.width, closeTo(card.width - 2 * 12, 0.5));
-    await tester.tap(find.text('Tuỳ chỉnh'));
-    expect(_state(tester).customised, [_Kind.bars]);
-    await tester.tap(find.text('Thanh phẳng'));
-    await tester.pump();
-    expect(find.text('Tuỳ chỉnh'), findsOneWidget);
-    expect(_state(tester).selected, _Kind.flat);
-  });
-
   testWidgets('re-tapping the chosen card fires the reselect callback', (
     tester,
   ) async {
@@ -282,35 +228,55 @@ void main() {
     expect(_state(tester).selected, _Kind.bars);
   });
 
-  testWidgets('200 % text: one column, star stays at the end of the title', (
+  testWidgets('every card is as tall as the others, with or without marks', (
     tester,
   ) async {
-    useWindow(tester, const Size(400, 900));
-    await tester.pumpWidget(host(const _Harness(longName: true), textScale: 2));
-    await tester.pump();
-    expect(tester.takeException(), isNull);
-    final cards = find.byType(KSeekStyleCard);
-    expect(
-      tester.getTopLeft(cards.at(1)).dx,
-      tester.getTopLeft(cards.at(0)).dx,
-      reason: 'one column',
-    );
-    final card = tester.getRect(cards.first);
-    final star = tester.getRect(
-      find
-          .descendant(
-            of: cards.first,
-            matching: find.byWidgetPredicate(
-              (w) => w is KIconButton && w.selected != null,
-            ),
-          )
-          .first,
-    );
-    final title = tester.getRect(find.text('Vạch rất dài' * 6));
-    expect(star.right, lessThanOrEqualTo(card.right));
-    expect(star.left, greaterThanOrEqualTo(title.right - 0.5));
-    expect(star.top, lessThan(title.top + 40), reason: 'on the first line');
+    useWindow(tester, const Size(500, 900));
+    await tester.pumpWidget(host(const _Harness()));
+    final heights = {
+      for (final c in tester.widgetList(find.byType(KSeekStyleCard)))
+        tester.getSize(find.byWidget(c)).height,
+    };
+    expect(heights, hasLength(1));
   });
+
+  testWidgets(
+    '200 % text, long name: one line with …, marks keep their place',
+    (tester) async {
+      useWindow(tester, const Size(400, 900));
+      await tester.pumpWidget(
+        host(const _Harness(longName: true), textScale: 2),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final cards = find.byType(KSeekStyleCard);
+      expect(
+        tester.getTopLeft(cards.at(1)).dx,
+        tester.getTopLeft(cards.at(0)).dx,
+        reason: 'one column',
+      );
+      final long = find.text('Vạch rất dài' * 6);
+      final title = tester.widget<Text>(long);
+      expect(title.maxLines, 1);
+      expect(title.overflow, TextOverflow.ellipsis);
+      final card = tester.getRect(cards.first);
+      final mark = tester.getRect(_options('Vạch rất dài' * 6));
+      final text = tester.getRect(long);
+      expect(mark.right, lessThanOrEqualTo(card.right));
+      expect(mark.left, greaterThanOrEqualTo(text.right - 0.5));
+      expect(mark.size, const Size.square(seekStyleOptionsSize));
+      expect(
+        mark.center.dy,
+        closeTo(text.center.dy, 1),
+        reason: 'on the title line',
+      );
+      // The ★ of another card keeps its size at 200 % too.
+      expect(
+        tester.getSize(_star('Thanh phẳng')),
+        const Size.square(seekStyleStarSize),
+      );
+    },
+  );
 
   testWidgets('renders in light, dark and with animations off', (tester) async {
     useWindow(tester, const Size(500, 900));

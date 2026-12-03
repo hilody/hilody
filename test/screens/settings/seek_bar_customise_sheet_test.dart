@@ -33,14 +33,15 @@ Future<SettingsHarness> _open(
     size: size,
     reduceMotion: true,
   );
-  // Bars is chosen on first run; tapping a chosen card would open its sheet.
+  // Bars is chosen on first run; a first tap chooses another card, a second
+  // tap on the chosen card opens its sheet.
   if (card != 'Bars') {
     await tester.ensureVisible(find.text(card));
     await tester.tap(find.text(card));
     await tester.pumpAndSettle();
   }
-  await tester.ensureVisible(find.text('Customise'));
-  await tester.tap(find.text('Customise'));
+  await tester.ensureVisible(find.text(card));
+  await tester.tap(find.text(card));
   await tester.pumpAndSettle();
   return h;
 }
@@ -233,7 +234,7 @@ void main() {
     expect(look().density, KWaveDensity.dense);
   });
 
-  testWidgets('focus returns to the button that opened the sheet', (
+  testWidgets('focus returns to the card that opened the sheet', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
@@ -250,18 +251,18 @@ void main() {
     String label() => focused.evaluate().isEmpty
         ? ''
         : focused.evaluate().first.getSemanticsData().label;
-    for (var i = 0; i < 80 && !label().contains('Customise'); i++) {
+    for (var i = 0; i < 80 && !label().startsWith('Bars'); i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
     }
-    expect(label(), contains('Customise'));
+    expect(label(), startsWith('Bars'));
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.text('Customise · Bars'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Customise · Bars'), findsNothing);
-    expect(label(), contains('Customise'));
+    expect(label(), startsWith('Bars'));
     semantics.dispose();
   });
 }

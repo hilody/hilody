@@ -4597,26 +4597,56 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarStylesHint.
   ///
   /// In en, this message translates to:
-  /// **'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\n★ on Squiggle or Flat bar: the style shown while a track has no waveform yet (being computed, or the source has none), with that style\'s options. The wave grows in place when it arrives. Only one style has the ★.'**
+  /// **'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again to customise just that style.'**
   String get settingsSeekBarStylesHint;
 
-  /// No description provided for @settingsSeekBarFallbackUse.
+  /// No description provided for @settingsSeekBarFallbackMark.
   ///
   /// In en, this message translates to:
-  /// **'Use {style} while a track has no waveform'**
-  String settingsSeekBarFallbackUse(String style);
+  /// **'Fallback style'**
+  String get settingsSeekBarFallbackMark;
 
-  /// No description provided for @settingsSeekBarFallbackActive.
+  /// No description provided for @settingsSeekBarCardSelectedHint.
   ///
   /// In en, this message translates to:
-  /// **'Shown while a track has no waveform'**
-  String get settingsSeekBarFallbackActive;
+  /// **'{style}, in use. Tap to customise'**
+  String settingsSeekBarCardSelectedHint(String style);
 
-  /// No description provided for @settingsSeekBarCustomise.
+  /// No description provided for @settingsSeekBarStoreTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Customise'**
-  String get settingsSeekBarCustomise;
+  /// **'Find seek bar styles in the Plugin store'**
+  String get settingsSeekBarStoreTooltip;
+
+  /// No description provided for @settingsSeekBarFallbackRowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'While a track has no waveform'**
+  String get settingsSeekBarFallbackRowTitle;
+
+  /// No description provided for @settingsSeekBarFallbackRowValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Use ★ {style}'**
+  String settingsSeekBarFallbackRowValue(String style);
+
+  /// No description provided for @settingsSeekBarFallbackPickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback style ★'**
+  String get settingsSeekBarFallbackPickerTitle;
+
+  /// No description provided for @settingsSeekBarFallbackPickerCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'While a track has no waveform, wave styles (Bars, Dots, Line, Mirror and plugins built on them) are replaced by this style. The style you chose does not change.'**
+  String get settingsSeekBarFallbackPickerCaption;
+
+  /// No description provided for @settingsSeekBarFallbackNoWave.
+  ///
+  /// In en, this message translates to:
+  /// **'No waveform needed'**
+  String get settingsSeekBarFallbackNoWave;
 
   /// No description provided for @settingsSeekBarCustomiseTitle.
   ///

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'support/finders.dart';
 import 'support/host.dart';
 
 const _options = [
@@ -21,6 +22,7 @@ Widget _opener(
   Alignment align = Alignment.center,
   KAnchorAlign anchorAlign = KAnchorAlign.start,
   SelectionPickerPresentation presentation = SelectionPickerPresentation.auto,
+  String? closeTooltip,
 }) {
   return Align(
     alignment: align,
@@ -38,6 +40,7 @@ Widget _opener(
             anchor: anchor,
             anchorAlign: anchorAlign,
             presentation: presentation,
+            closeTooltip: closeTooltip,
           ),
         ),
         child: const Text('open'),
@@ -651,5 +654,63 @@ void main() {
           .every((r) => r.enabled),
       isTrue,
     );
+  });
+
+  group('sheet presentation', () {
+    Widget sheet(void Function(Future<int?>) onFuture) => _opener(
+      onFuture,
+      presentation: SelectionPickerPresentation.sheet,
+      closeTooltip: 'Đóng',
+    );
+
+    testWidgets('mobile: a bottom sheet that docks to the bottom edge', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      late Future<int?> result;
+      await tester.pumpWidget(host(sheet((f) => result = f)));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final rect = tester.getRect(find.byType(SelectionRow).first);
+      expect(rect.width, 400, reason: 'full width, not a panel');
+      expect(tester.getRect(find.text('Two')).bottom, lessThan(800));
+      expect(tester.getRect(find.text('Pick')).top, greaterThan(400));
+      await tester.tap(find.text('Two'));
+      await tester.pumpAndSettle();
+      expect(await result, 2);
+      expect(find.text('Pick'), findsNothing);
+    });
+
+    testWidgets('desktop: a 400 wide side sheet on the trailing edge', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(1400, 900));
+      late Future<int?> result;
+      await tester.pumpWidget(host(sheet((f) => result = f)));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final row = tester.getRect(find.byType(SelectionRow).first);
+      expect(row.right, lessThanOrEqualTo(1400));
+      expect(row.left, greaterThanOrEqualTo(1000 - 0.5));
+      await tester.tap(find.text('One'));
+      await tester.pumpAndSettle();
+      expect(await result, 1, reason: 'the shown row can be chosen again');
+    });
+
+    testWidgets('the ✕ closes without choosing, on both shells', (
+      tester,
+    ) async {
+      for (final size in const [Size(400, 800), Size(1400, 900)]) {
+        useWindow(tester, size);
+        late Future<int?> result;
+        await tester.pumpWidget(host(sheet((f) => result = f)));
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('Đóng'));
+        await tester.pumpAndSettle();
+        expect(await result, isNull);
+        expect(find.text('Pick'), findsNothing);
+      }
+    });
   });
 }

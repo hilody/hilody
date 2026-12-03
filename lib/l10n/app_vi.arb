@@ -2184,17 +2184,29 @@
   "settingsSeekBarFlatCaption": "Mọi bài, không cần dạng sóng",
   "settingsSeekBarPreviewHint": "Chạm hoặc kéo để thử tua · kéo lên để huỷ",
   "settingsSeekBarStylesTitle": "Kiểu",
-  "settingsSeekBarStylesHint": "Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\n★ trên Lượn hoặc Thanh phẳng: kiểu hiện khi bài chưa có dạng sóng (đang tính, hoặc nguồn không có), với tuỳ chỉnh của kiểu đó. Sóng mọc lên tại chỗ khi có. Chỉ một kiểu có ★.",
-  "settingsSeekBarFallbackUse": "Dùng {style} khi bài chưa có dạng sóng",
-  "@settingsSeekBarFallbackUse": {
+  "settingsSeekBarStylesHint": "Dùng ở Now Playing và màn lời. Mini player và thanh phát nhạc giữ thanh phẳng.\n\nChạm để dùng ngay. Chạm lần nữa vào kiểu đang dùng để tuỳ chỉnh riêng kiểu đó.",
+  "settingsSeekBarFallbackMark": "Kiểu dự phòng",
+  "settingsSeekBarCardSelectedHint": "{style}, đang dùng. Chạm để tuỳ chỉnh",
+  "@settingsSeekBarCardSelectedHint": {
     "placeholders": {
       "style": {
         "type": "String"
       }
     }
   },
-  "settingsSeekBarFallbackActive": "Hiện khi bài chưa có dạng sóng",
-  "settingsSeekBarCustomise": "Tuỳ chỉnh",
+  "settingsSeekBarStoreTooltip": "Tìm kiểu thanh tua trong Kho plugin",
+  "settingsSeekBarFallbackRowTitle": "Khi bài chưa có dạng sóng",
+  "settingsSeekBarFallbackRowValue": "Dùng ★ {style}",
+  "@settingsSeekBarFallbackRowValue": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarFallbackPickerTitle": "Kiểu dự phòng ★",
+  "settingsSeekBarFallbackPickerCaption": "Khi bài chưa có dạng sóng, kiểu sóng (Vạch, Chấm, Đường, Phản chiếu và plugin dựa trên chúng) được thay bằng kiểu này. Kiểu đang chọn không đổi.",
+  "settingsSeekBarFallbackNoWave": "Không cần dạng sóng",
   "settingsSeekBarCustomiseTitle": "Tuỳ chỉnh · {style}",
   "@settingsSeekBarCustomiseTitle": {
     "placeholders": {
