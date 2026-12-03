@@ -11,6 +11,11 @@ import '../../../../playback/ui/seek_bar_look.dart';
 /// Where the card preview is drawn: 38 % of the track.
 const double seekPreviewPosition = 0.38;
 
+/// A style card is this tall and draws the whole seek band, as Now Playing
+/// shows it, scaled down to fit.
+const double seekPreviewHeight = 56;
+const double seekPreviewScale = seekPreviewHeight / seekBandHeight;
+
 const Duration _length = Duration(seconds: 100);
 const int _levelCount = 200;
 
@@ -134,8 +139,8 @@ class SeekStylePreview extends StatelessWidget {
       child: ExcludeFocus(
         child: IgnorePointer(
           child: RepaintBoundary(
-            child: SizedBox(
-              height: seekBandHeight,
+            child: KScaledBand(
+              scale: seekPreviewScale,
               child: buildSeekStyleBar(
                 style: style,
                 position: _length * seekPreviewPosition,

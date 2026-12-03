@@ -28,6 +28,9 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
+
+import '../support/play_strip_checks.dart';
+
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -276,7 +279,7 @@ void main() {
   });
 
   for (final style in SeekBarStyle.values) {
-    testWidgets('the footer is 56 dp in the ${style.name} style', (
+    testWidgets('the footer is 72 dp in the ${style.name} style', (
       tester,
     ) async {
       final host = await _openScreen(
@@ -289,7 +292,7 @@ void main() {
         of: find.byType(LyricsScreen),
         matching: find.byType(NowPlayingSeekSlot),
       );
-      expect(tester.getSize(slot).height, 56);
+      expect(tester.getSize(slot).height, 72);
       final bar = switch (style) {
         SeekBarStyle.squiggle => find.byType(KSquiggleSeekBar),
         SeekBarStyle.flat => find.byType(KFlatStyledSeekBar),
@@ -302,7 +305,7 @@ void main() {
     });
   }
 
-  testWidgets('the footer keeps its 56 band and its place between songs', (
+  testWidgets('the footer keeps its 72 band and its place between songs', (
     tester,
   ) async {
     var known = true;
@@ -329,7 +332,7 @@ void main() {
     Finder inScreen(Finder f) =>
         find.descendant(of: find.byType(LyricsScreen), matching: f);
     final slot = inScreen(find.byType(NowPlayingSeekSlot));
-    expect(tester.getSize(slot).height, 56);
+    expect(tester.getSize(slot).height, 72);
     final seek = tester.getTopLeft(slot);
     final play = tester.getTopLeft(inScreen(find.byType(PlayPauseButton)));
     // A song whose info is not known yet (no title, no artist).
@@ -548,5 +551,13 @@ void main() {
     await _pumpFor(tester);
     final style = tester.widget<Text>(find.text('Plain 0')).style!;
     expect(style.fontSize, closeTo(34 * 0.7, 1e-9));
+  });
+
+  testWidgets('the strip above the play disc plays; the band still seeks', (
+    tester,
+  ) async {
+    final host = await _openScreen(tester);
+    await _loadDuration(tester, host);
+    await checkPlayStrip(tester, host);
   });
 }

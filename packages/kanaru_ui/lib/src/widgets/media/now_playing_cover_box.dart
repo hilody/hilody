@@ -9,7 +9,15 @@ import '../../tokens/k_space.dart';
 /// wide, radius 20, soft shadow. Its geometry lives here because reading the
 /// width to size a layout is allowed only in this package and in `shell/`.
 class NowPlayingCoverBox extends StatelessWidget {
-  const NowPlayingCoverBox({super.key, required this.builder});
+  const NowPlayingCoverBox({
+    super.key,
+    required this.builder,
+    this.heightBudget,
+  });
+
+  /// The cover never shrinks below this to make room (the page scrolls
+  /// instead), unless the width allows less.
+  static const double minSide = 200;
 
   /// Widest cover.
   static const double maxSide = 420;
@@ -21,6 +29,19 @@ class NowPlayingCoverBox extends StatelessWidget {
   static double sideFor(double width) =>
       math.max(0, math.min(maxSide, width - sideMargin));
 
+  /// Side of the cover in a column [width] wide when at most [heightBudget]
+  /// dp of height are left for it: between [minSide] and [sideFor], following
+  /// the budget. A null budget gives [sideFor].
+  static double sideWithin(double width, double? heightBudget) {
+    final cap = sideFor(width);
+    if (heightBudget == null) return cap;
+    return heightBudget.clamp(math.min(minSide, cap), cap).toDouble();
+  }
+
+  /// Height left for the cover, or null for no limit: the cover takes what it
+  /// needs up to its cap.
+  final double? heightBudget;
+
   /// Builds the cover itself at [side] dp (the box adds clipping and shadow).
   final Widget Function(BuildContext context, double side) builder;
 
@@ -28,7 +49,7 @@ class NowPlayingCoverBox extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, box) {
-        final side = sideFor(box.maxWidth);
+        final side = sideWithin(box.maxWidth, heightBudget);
         final scheme = Theme.of(context).colorScheme;
         return Center(
           child: DecoratedBox(

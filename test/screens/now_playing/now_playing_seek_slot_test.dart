@@ -181,34 +181,34 @@ void main() {
   // 390 is the phone page, 560 the desktop track column.
   for (final width in [390.0, 560.0]) {
     group('slot at $width dp', () {
-      testWidgets('holds the waveform bar in the 56 dp band', (tester) async {
+      testWidgets('holds the waveform bar in the 72 dp band', (tester) async {
         final host = await _pump(tester, width);
         await host.letStreamsArrive(tester);
         expect(find.byType(PlaybackWaveformSeekBar), findsOneWidget);
         expect(find.byType(KWaveformSeekBar), findsOneWidget);
         // One source for the slot and the band it holds.
         expect(nowPlayingSeekSlotHeight, seekBandHeight);
-        expect(nowPlayingSeekSlotHeight, 56);
-        expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 56);
-        expect(tester.getSize(find.byKey(waveformBandKey)).height, 56);
+        expect(nowPlayingSeekSlotHeight, 72);
+        expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
+        expect(tester.getSize(find.byKey(waveformBandKey)).height, 72);
       });
 
       for (final style in SeekBarStyle.values) {
-        testWidgets('${style.name} keeps the 56 dp band and its own bar', (
+        testWidgets('${style.name} keeps the 72 dp band and its own bar', (
           tester,
         ) async {
           final host = await _pump(tester, width, waveform: _playing);
           await host.container.read(seekBarStyleProvider.notifier).set(style);
           await host.letStreamsArrive(tester);
           await tester.pump(const Duration(milliseconds: 300));
-          expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 56);
+          expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
           final bar = switch (style) {
             SeekBarStyle.squiggle => find.byType(KSquiggleSeekBar),
             SeekBarStyle.flat => find.byType(KFlatStyledSeekBar),
             _ => find.byType(KWaveformSeekBar),
           };
           expect(bar, findsOneWidget);
-          expect(tester.getSize(bar).height, 56);
+          expect(tester.getSize(bar).height, 72);
           expect(find.byType(KSeekGestureArea), findsOneWidget);
         });
       }
@@ -253,7 +253,7 @@ void main() {
         expect(_bar(tester).status, KWaveformStatus.none);
         expect(_bar(tester).levels, isNull);
         expect(find.byKey(waveformFallbackKey), findsOneWidget);
-        expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 56);
+        expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
       });
 
       testWidgets('computing for the playing entry: dots, no fallback', (

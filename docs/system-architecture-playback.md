@@ -1049,7 +1049,7 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
 - `MobileNowPlaying` (`ui/mobile/`): header (56, 72 from 200 % text; `[⌄]` left, `[ring slot][⋮]` right, the title block
   centred on the full width; the ring slot is always reserved so the title never moves) with a drag-to-close area covering all of
   the space between the side slots (release past 120 dp closes, less
-  springs back; the ring shows while a sleep timer runs), cover, title row (always two lines: an empty artist line keeps its height), `NowPlayingSeekSlot`, controls, button row, lyrics
+  springs back; the ring shows while a sleep timer runs), cover (the only flexible block, inside `NowPlayingScrollPage` of kanaru_ui: the cover gets viewport height - 8 - 24 - `reservedBelow` (title to button row) - 16, clamped to 200..`min(420, width - 64)` by `NowPlayingCoverBox`; at 200 and still too tall the page scrolls), title row (always two lines: an empty artist line keeps its height), `NowPlayingSeekControls` (seek slot over the controls, shared with the lyrics footer: a translucent strip of the band just above the play disc also plays / pauses on a tap; drags and holds still reach the band), controls, button row, lyrics
   card (`LyricsCard`, a button that opens the lyrics screen through `NowPlayingPage`), info card (`TrackInfoCard`: always two one-line rows, ellipsized; `KSkeletonLine`s while the info loads; two empty lines of the same height when the track row is gone or the read failed). Every block has a height fixed per text scale, so nothing moves between songs. It sits on `CoverTintBackground` fed by `playingCoverColorsProvider`; the seed of the playing cover also themes the app (see "Playing cover and app theme").
   It owns a `FlightSource` (cover, text, play, next pieces) for the queue flights.
 - **Lyrics screen** (`ui/mobile/lyrics_screen_route.dart`, `lyrics_screen.dart`, `lyrics_screen_header.dart`): an opaque full-screen
@@ -1135,14 +1135,14 @@ A port of the old app's screen (`~/dev/kanaru/lib/features/player/now_playing/`)
   transport row 52; the text reserve counts two title lines (26 bold), an artist line and an album line under the text scale. The
   reserve is fixed, so a wrapping title or a late album moves nothing; a window too short even for 96 scales the block down
   (`FittedBox`). `DesktopTrackColumn` draws cover (radius 32, shadow), title, artist and album lines (each a link to the library),
-  the 56 dp seek slot, and elapsed | previous, play, next | total.
+  the 72 dp seek slot, and elapsed | previous, play, next | total.
 - **Side pane** (`desktop_side_pane.dart`): only the lyrics, titled like one tab with no other tab; the body is `LyricsBody(surface: tab,
   coverColumnShown: coverColumnShownProvider)`: sizes 28 / 40 with the cover column, 36 / 12 % without, 22 / 24 below a 900 dp pane. The queue is not here: it is the shell's right panel (see UI: widgets and shell). The player bar's Lyrics, cover and
   expand buttons open the screen.
 - **Queue nav item**: a dimmed "Coming soon" on both shells (saved queues, no mockup yet). The live queue is the right panel (desktop;
   top bar or player bar button) and the sheet (mobile; mini player long press, Queue button of Now Playing).
 - **Left out of the port**: the cover-only mode, the narrow tabs layout (it is the mobile page).
-- **Waveform**: `NowPlayingSeekSlot` holds `PlaybackWaveformSeekBar` in a 56 dp slot (`nowPlayingSeekSlotHeight = seekBandHeight`), the same on the mobile page, the desktop track column and the lyrics screen footer (see Waveform).
+- **Waveform**: `NowPlayingSeekSlot` holds `PlaybackWaveformSeekBar` in a 72 dp slot (`nowPlayingSeekSlotHeight = seekBandHeight`), the same on the mobile page, the desktop track column and the lyrics screen footer (see Waveform).
 
 ## Waveform
 
@@ -1155,7 +1155,7 @@ A remote (plugin) entry has no waveform: the loader's `pathOf` is null for anyth
 **Seek bar page** (`screens/settings/ui/appearance/`, no `data/` or `database/` imports; content width `KLayout.settingsWide` = 760 through `SettingsScaffold(maxWidth:)`, every other settings page keeps 720). No caption under the header and no plugin block. Two blocks:
 
 - **Preview** (`seek_bar_preview_card.dart`): `SeekPreviewCard` holds a `SeekDemoBar` (the chosen style at its group's stored options, drawn by `buildSeekStyleBar` in `seek_bar_previews.dart` over a fixed sample waveform that is always ready, so the ★ fallback never shows), the elapsed and total time, a play / pause button and the hint line. Tap, drag, drag-up cancel and the keys seek only the pretend clock; the page never reads `PlayerController` or any real playback provider.
-- **Style** (`SetupSection` with the ⓘ `settingsSeekBarStylesHint`, long form): one `KPreviewCardGroup` card per `SeekBarStyle` (names and captions in `seek_bar_style_labels.dart`; `seekBarStyleTitle` is also used by the Appearance row). Choosing a card writes `seekBarStyleProvider` only (a stored `waveform` still shows Bars without being rewritten). Columns come from the group (`KPreviewCardGroup.columnsFor`: 2 mobile, 3 desktop, 1 from 200 % text). Each card preview (`SeekStylePreview`) is the real renderer at the stored options of its group (so styles compare at the same density and colour) and position 0.38; it has no input and no semantics. Squiggle and Flat bar carry the ★ (`KFallbackMark`): activating it writes `seekBarFallbackProvider` (`squiggle` / `flat`) and never the style; the filled ★ does nothing. The chosen card has a "Customise" button; the button or a second tap on the chosen card opens `SeekBarCustomiseSheet` through `showKAdaptiveSheet` (bottom sheet on the mobile shell, 400 side sheet on desktop, over the whole window).
+- **Style** (`SetupSection` with the ⓘ `settingsSeekBarStylesHint`, long form): one `KPreviewCardGroup` card per `SeekBarStyle` (names and captions in `seek_bar_style_labels.dart`; `seekBarStyleTitle` is also used by the Appearance row). Choosing a card writes `seekBarStyleProvider` only (a stored `waveform` still shows Bars without being rewritten). Columns come from the group (`KPreviewCardGroup.columnsFor`: 2 mobile, 3 desktop, 1 from 200 % text). Each card preview (`SeekStylePreview`) is the real renderer, drawing the whole 72 dp band scaled to a 56 dp card (`KScaledBand`, `seekPreviewHeight`), at the stored options of its group (so styles compare at the same density and colour) and position 0.38; it has no input and no semantics. Squiggle and Flat bar carry the ★ (`KFallbackMark`): activating it writes `seekBarFallbackProvider` (`squiggle` / `flat`) and never the style; the filled ★ does nothing. The chosen card has a "Customise" button; the button or a second tap on the chosen card opens `SeekBarCustomiseSheet` through `showKAdaptiveSheet` (bottom sheet on the mobile shell, 400 side sheet on desktop, over the whole window).
 
 **Customise sheet** (`seek_bar_customise_sheet.dart`, `KCustomiseSheetFrame`): the sheet of the chosen style's group, one `KSegmentedRow` per field. Wave kinds (bars, dots, line, mirror share it) write `playback.seek_bar_wave` (density, played colour, unplayed part, seek feedback); squiggle writes `playback.seek_bar_squiggle` (wave height, wave length, motion, thumb; the note "a track with no waveform drifts steadily" shows only while motion is `music`); flat writes `playback.seek_bar_flat` (thickness, thumb, played colour, effect). Every tap writes the group's provider with `copyWith` at once, and the sheet watches the providers, so its own preview bar (`SeekDemoBar` on the same clock) follows. "Reset to default" writes `*.defaults` of that group only (the other groups keep their values), is disabled while the group is default and asks nothing. Esc, Back, ✕ and the scrim close, and focus returns to what opened the sheet. A disposed clock ignores calls (a sheet may outlive the page for a frame).
 
@@ -1203,8 +1203,8 @@ memory LRU (by cache key, so a changed file misses) survives the views. `status`
 
 **Display** (`packages/kanaru_ui/lib/src/widgets/media/`). `KWaveformSeekBar` has the input of `KSeekBar` (`KSeekGestureArea`: tap,
 drag, left/right 5 s, slider semantics; options `seekOnTap`, `anyDirection` (a pan with the device touch slop) and `horizontalInset` for the
-mini player band, `KSeekState.dragging` / `focused` / `keyboardFocus`; a cancelled touch never seeks). It is a 56 dp band (`seekBandHeight`, `ClipRect` +
-`RepaintBoundary`, effects never change layout); the shapes use the 32 dp in the middle (bars 3 to 32 dp tall; width / gap 4 / 3, 3 / 2 or 2 / 1 by density), with no thumb.
+mini player band, `KSeekState.dragging` / `focused` / `keyboardFocus`; a cancelled touch never seeks). It is a 72 dp band (`seekBandHeight`, `ClipRect` +
+`RepaintBoundary`, effects never change layout); the shapes use the 42 dp wave zone (`waveformMaxExtent`, 15 dp above and below) in the middle (bars 3 to 42 dp tall; width / gap 4 / 3, 3 / 2 or 2 / 1 by density), with no thumb.
 - **Time axis.** `seekInset` = 6 dp at each side. Bars are counted over the inner width and centred in it
   (`off = 6 + (iw - (n * pitch - gap)) / 2`). Input, bars and the fallback share one map: a tap at x seeks to `(x - 6) / (w - 12)`, bar j
   stands for the fractions `(off + j * pitch - 6) / (w - 12)` to `(off + (j + 1) * pitch - 6) / (w - 12)` (the last window ends at the
@@ -1227,11 +1227,11 @@ mini player band, `KSeekState.dragging` / `focused` / `keyboardFocus`; a cancell
   style and `WaveSeekOptions` to them (exhaustive switches; `seekKindOf` is null for squiggle and flat, which have `squiggleLookOf` / `flatLookOf`).
 - **Squiggle, flat look and the ★ fallback** (`k_squiggle_seek_bar.dart`, `k_flat_styled_seek_bar.dart`, `k_seek_band.dart`; looks `KSquiggleLook`, `KFlatLook`
   in `seek_look.dart`). Every style has a *track* (paints from `KSeekState`, look, `playing`; no input, no semantics, no `Focus`) and a *bar* (`KSeekBand`:
-  56 dp band, 6 dp insets, `KSeekGestureArea` with hold, drag-up cancel and `KSeekTimeBubble`, so the bubble works the same in every style, plus the one
+  72 dp band, 6 dp insets, `KSeekGestureArea` with hold, drag-up cancel and `KSeekTimeBubble`, so the bubble works the same in every style, plus the one
   slider semantics node). `KSquiggleTrack` / `KFlatSeekTrack` are what `KWaveformSeekBar.fallback` (`Widget Function(BuildContext, KSeekState)`) builds, so a
   fallback is never a second bar. The app builds the ★ track from `seekBarFallbackProvider` with that style's own options and the theme colours (never the
   wave look's); the app captures `playing` (`isPlayingProvider`) in the fallback builder so the ★ track animates with playback, and a squiggle with `music` motion drifts there.
-  - *Squiggle* (`squiggle_painter.dart`): 4 dp round-cap stroke in `primary`; amplitude 2.5 / 4.5 / 7, wavelength 18 / 28 / 44; the played part waves, the rest is a
+  - *Squiggle* (`squiggle_painter.dart`): 4 dp round-cap stroke in `primary`; amplitude 2.5 / 4.5 / 7 thirty-seconds of the wave zone (3.3 / 5.9 / 9.2 dp), wavelength 18 / 28 / 44; the played part waves, the rest is a
     straight 4 dp line at 24 %, 6 dp gap to the thumb (none: no gap); the wave grows from 0.2 over a quarter wavelength and tapers to 0 over the last half
     wavelength (`squiggleTaper`, `squiggleWaveY`, pure). Motion: `drift` 0.9 cycle / s; `music` scales the height by `0.35 + 1.3 * loudness * (0.85 + 0.15 sin 9t)`
     with the loudness at the position (`squiggleLevelAt`: mean of the contrast-stretched level and the ones 3 steps either side, level index by time over

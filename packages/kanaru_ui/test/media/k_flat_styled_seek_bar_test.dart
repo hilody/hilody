@@ -431,9 +431,9 @@ void main() {
       expect(scrubs.last, isNull);
     });
 
-    testWidgets('band is 56 tall with 6 dp insets', (tester) async {
+    testWidgets('band is 72 tall with 6 dp insets', (tester) async {
       await tester.pumpWidget(host(Center(child: _bar())));
-      expect(tester.getSize(find.byType(KFlatStyledSeekBar)).height, 56);
+      expect(tester.getSize(find.byType(KFlatStyledSeekBar)).height, 72);
       final box = tester.getRect(find.byType(KFlatStyledSeekBar));
       final track = tester.getRect(find.byType(KFlatSeekTrack));
       expect(track.left - box.left, 6);

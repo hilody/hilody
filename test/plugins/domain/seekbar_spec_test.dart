@@ -151,7 +151,7 @@ void main() {
       'thumb tall': (
         block(
           (b) => b['thumb'] = thumb({
-            'size': [16, 57],
+            'size': [16, 73],
           }),
         ),
         'seekbar.thumb.size',
@@ -224,7 +224,7 @@ void main() {
       'emitter size': (
         block(
           (b) => b['emitter'] = emitter({
-            'size': [8, 57],
+            'size': [8, 73],
           }),
         ),
         'seekbar.emitter.size',

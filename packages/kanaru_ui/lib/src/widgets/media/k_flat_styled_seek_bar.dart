@@ -8,7 +8,7 @@ import 'waveform_bars.dart';
 
 /// The flat seek bar of Now Playing and the lyrics screen: [KFlatSeekTrack]
 /// with a [KFlatLook] (thickness, thumb, played colour, play effect) in the
-/// 56 dp band, with the input of every seek bar (tap, drag, keys, hold
+/// 72 dp band, with the input of every seek bar (tap, drag, keys, hold
 /// bubble, drag-up cancel; see [KSeekBand]). It needs no waveform. The time
 /// axis runs over the width minus [seekInset] at each side.
 ///

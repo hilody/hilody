@@ -96,7 +96,7 @@ class _KSquiggleTrackState extends State<KSquiggleTrack>
   }
 }
 
-/// Squiggle seek bar: [KSquiggleTrack] in the 56 dp band with the input of
+/// Squiggle seek bar: [KSquiggleTrack] in the 72 dp band with the input of
 /// every seek bar (tap, drag, keys, hold bubble, drag-up cancel; see
 /// [KSeekBand]). The time axis runs over the width minus [seekInset] at each
 /// side, as the waveform bar's.

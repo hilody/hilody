@@ -1,3 +1,5 @@
+import 'waveform_bars.dart' show waveformMaxExtent;
+
 /// Which shape the waveform seek bar draws.
 enum KSeekKind {
   /// Vertical bars.
@@ -99,15 +101,19 @@ enum KSeekThumb {
   none,
 }
 
-/// How tall the waves of the squiggle are (dp, peak from the centre line).
+/// How tall the waves of the squiggle are: a share of the wave zone
+/// ([waveformMaxExtent]), peak from the centre line.
 enum KSquiggleAmplitude {
-  low(2.5),
-  mid(4.5),
-  high(7);
+  low(2.5 / 32),
+  mid(4.5 / 32),
+  high(7 / 32);
 
-  const KSquiggleAmplitude(this.dp);
+  const KSquiggleAmplitude(this.zoneShare);
 
-  final double dp;
+  final double zoneShare;
+
+  /// Peak height in dp.
+  double get dp => zoneShare * waveformMaxExtent;
 }
 
 /// Length of one wave of the squiggle, in dp.

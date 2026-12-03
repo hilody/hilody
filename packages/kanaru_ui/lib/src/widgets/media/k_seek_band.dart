@@ -27,7 +27,7 @@ KSeekState insetSeekState(KSeekState state, double inset) => KSeekState(
 );
 
 /// The input and chrome of a Now Playing seek bar that has no waveform shapes
-/// (squiggle, flat): the 56 dp band with the 6 dp insets, the gesture area
+/// (squiggle, flat): the 72 dp band with the 6 dp insets, the gesture area
 /// with hold and drag-up cancel, and the time bubble. [track] draws the look
 /// from the state of the inner width, centred and clipped in the band.
 class KSeekBand extends StatelessWidget {

@@ -23,8 +23,8 @@ const ValueKey<String> waveformBandKey = ValueKey('waveform band');
 const ValueKey<String> waveformFallbackKey = ValueKey('waveform fallback');
 
 /// Seek bar that draws the loudness of the track as bars, dots, a line or a
-/// mirror ([kind], looking as [look] says) in a 56 dp band (the shapes use the
-/// 32 dp in the middle), without a thumb: the played part is one colour and the
+/// mirror ([kind], looking as [look] says) in a 72 dp band (the shapes use the
+/// 42 dp in the middle), without a thumb: the played part is one colour and the
 /// rest another, split at the position.
 ///
 /// The touch feedback of [KWaveLook.feedback] (jelly, lens) draws frames only

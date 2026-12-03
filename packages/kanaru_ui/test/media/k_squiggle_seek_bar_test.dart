@@ -124,7 +124,7 @@ void main() {
   });
 
   group('picture', () {
-    const size = Size(200, 56);
+    const size = Size(200, 72);
 
     Future<PaintProbe> draw(
       WidgetTester tester, {
@@ -152,23 +152,28 @@ void main() {
 
     testWidgets('flat line when paused, waves when playing', (tester) async {
       final paused = await draw(tester);
-      // The line is 4 thick around y = 28.
-      expect(paused.alpha(50, 28), 255);
-      expect(paused.alpha(7, 32), 0);
+      // The line is 4 thick around the band's centre, y = 36.
+      expect(paused.alpha(50, 36), 255);
+      expect(paused.alpha(7, 42), 0);
       final playing = await draw(tester, energy: 1);
-      // A quarter wave in, the line is 4.5 below the centre.
-      expect(playing.alpha(7, 32), 255);
-      expect(playing.alpha(7, 28), 0, reason: 'the line left the centre');
+      // A quarter wave in, the line is one mid amplitude (4.5 / 32 of the
+      // 42 dp wave zone, 5.9) below the centre.
+      expect(
+        KSquiggleAmplitude.mid.dp,
+        closeTo(4.5 / 32 * waveformMaxExtent, 1e-9),
+      );
+      expect(playing.alpha(7, 42), 255);
+      expect(playing.alpha(7, 36), 0, reason: 'the line left the centre');
     });
 
     testWidgets('rest line at 24 %, a gap around the thumb', (tester) async {
       final probe = await draw(tester);
-      expect(probe.alpha(150, 28), closeTo(0.24 * 255, 2));
-      expect(probe.red(150, 28), closeTo(0x33, 3));
+      expect(probe.alpha(150, 36), closeTo(0.24 * 255, 2));
+      expect(probe.red(150, 36), closeTo(0x33, 3));
       // Thumb bar at x = 100 (98..102), wave ends at 94 (+2 cap), rest at 106.
-      expect(probe.alpha(100, 28), 255);
-      expect(probe.alpha(104, 28), 0);
-      expect(probe.alpha(100, 19), 255, reason: 'the bar is 20 tall');
+      expect(probe.alpha(100, 36), 255);
+      expect(probe.alpha(104, 36), 0);
+      expect(probe.alpha(100, 27), 255, reason: 'the bar is 20 tall');
     });
 
     testWidgets('no thumb: no gap and no marker', (tester) async {
@@ -176,8 +181,8 @@ void main() {
         tester,
         look: const KSquiggleLook(thumb: KSeekThumb.none),
       );
-      expect(probe.alpha(100, 19), 0);
-      expect(probe.alpha(104, 28), closeTo(0.24 * 255, 2));
+      expect(probe.alpha(100, 27), 0);
+      expect(probe.alpha(104, 36), closeTo(0.24 * 255, 2));
     });
 
     testWidgets('dot thumb: primary centre inside a surface ring', (
@@ -187,10 +192,10 @@ void main() {
         tester,
         look: const KSquiggleLook(thumb: KSeekThumb.dot),
       );
-      expect(probe.red(100, 28), closeTo(0x33, 3));
+      expect(probe.red(100, 36), closeTo(0x33, 3));
       // Between the 6.5 dp dot and the 8 dp ring: the surface colour.
-      expect(probe.red(107, 28), greaterThan(0xB0));
-      expect(probe.alpha(107, 28), greaterThan(200));
+      expect(probe.red(107, 36), greaterThan(0xB0));
+      expect(probe.alpha(107, 36), greaterThan(200));
     });
   });
 
@@ -392,11 +397,11 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('band is 56 tall and the time axis has 6 dp insets', (
+    testWidgets('band is 72 tall and the time axis has 6 dp insets', (
       tester,
     ) async {
       await tester.pumpWidget(host(Center(child: _bar())));
-      expect(tester.getSize(find.byType(KSquiggleSeekBar)).height, 56);
+      expect(tester.getSize(find.byType(KSquiggleSeekBar)).height, 72);
       final box = tester.getRect(find.byType(KSquiggleSeekBar));
       final track = tester.getRect(find.byType(KSquiggleTrack));
       expect(track.left - box.left, 6);

@@ -6,6 +6,9 @@ import '../../../../playback/ui/playback_time_label.dart';
 import '../../../../playback/ui/transport_buttons.dart';
 import '../../../../playback/ui/flight_source.dart';
 
+/// Height of the controls row: the filled play disc.
+const double nowPlayingControlsHeight = 72;
+
 /// `elapsed · Previous · Play/Pause (72) · Next · total` in one row.
 class NowPlayingControls extends StatelessWidget {
   const NowPlayingControls({super.key, required this.flight});
@@ -40,7 +43,7 @@ class NowPlayingControls extends StatelessWidget {
                     filled: true,
                     iconSize: KIconSize.xl,
                     // The 72 dp filled disc is a size of its own, not an icon size.
-                    size: 72,
+                    size: nowPlayingControlsHeight,
                   ),
                 ),
                 FlightPieceHost(
