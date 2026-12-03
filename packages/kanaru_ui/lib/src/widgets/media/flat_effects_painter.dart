@@ -67,29 +67,46 @@ class FlatSeekPainter extends CustomPainter {
         ? 0.0
         : (clock?.energy ?? 0.0);
     final r = Radius.circular(thickness / 2);
+    // Dots / dashes: the same pattern from the bar's start for the rest and
+    // (clipped at the position) for the played part.
+    final pattern = look.stroke == KFlatStroke.solid
+        ? null
+        : _c.patternFor(size.width, thickness, look.stroke, geo.cy).path;
 
     _c.paint
       ..shader = null
       ..color = primary.withValues(alpha: 0.24);
-    canvas.drawRRect(RRect.fromRectAndRadius(geo.track, r), _c.paint);
+    if (pattern == null) {
+      canvas.drawRRect(RRect.fromRectAndRadius(geo.track, r), _c.paint);
+    } else {
+      canvas.drawPath(pattern, _c.paint);
+    }
 
     if (geo.played.width > 0) {
       final played = RRect.fromRectAndRadius(geo.played, r);
       if (look.effect == KFlatEffect.comet && energy > 0) {
-        _paintComet(canvas, played, geo.played, energy);
+        _paintComet(canvas, played, geo.played, energy, pattern);
       } else {
         _c.paint
           ..shader = look.played == KFlatPlayed.gradient
               ? _gradientFor(geo.track.width)
               : null
           ..color = primary;
-        canvas.drawRRect(played, _c.paint);
+        if (pattern == null) {
+          canvas.drawRRect(played, _c.paint);
+        } else {
+          canvas
+            ..save()
+            ..clipRect(geo.played)
+            ..drawPath(pattern, _c.paint)
+            ..restore();
+        }
         _c.paint.shader = null;
       }
       if (look.effect == KFlatEffect.shine &&
           energy > 0 &&
           geo.played.width > 4) {
-        _paintShine(canvas, played, geo, energy);
+        _paintShine(canvas, played, geo, energy, pattern);
       }
     }
     if (look.effect == KFlatEffect.comet && energy > 0) {
@@ -113,6 +130,18 @@ class FlatSeekPainter extends CustomPainter {
     }
   }
 
+  /// Limits drawing to the played part: its rounded bar, or the dots / dashes
+  /// of [pattern] up to the position.
+  void _clipPlayed(Canvas canvas, RRect played, Rect rect, Path? pattern) {
+    if (pattern == null) {
+      canvas.clipRRect(played);
+    } else {
+      canvas
+        ..clipRect(rect)
+        ..clipPath(pattern);
+    }
+  }
+
   ui.Shader _gradientFor(double width) {
     if (_c.gradient == null || _c.gradientWidth != width) {
       _c.gradientWidth = width;
@@ -127,7 +156,13 @@ class FlatSeekPainter extends CustomPainter {
 
   /// The played part fading in from the start: a unit gradient stretched to
   /// the played width.
-  void _paintComet(Canvas canvas, RRect played, Rect rect, double energy) {
+  void _paintComet(
+    Canvas canvas,
+    RRect played,
+    Rect rect,
+    double energy,
+    Path? pattern,
+  ) {
     final level = (energy * 32).round();
     if (_c.comet == null || level != _c.cometLevel) {
       _c.cometLevel = level;
@@ -136,10 +171,9 @@ class FlatSeekPainter extends CustomPainter {
         primary,
       ]);
     }
-    canvas
-      ..save()
-      ..clipRRect(played)
-      ..scale(rect.width, 1);
+    canvas.save();
+    _clipPlayed(canvas, played, rect, pattern);
+    canvas.scale(rect.width, 1);
     _c.paint
       ..color = const Color(0xFF000000)
       ..shader = _c.comet;
@@ -153,6 +187,7 @@ class FlatSeekPainter extends CustomPainter {
     RRect played,
     FlatGeometry geo,
     double energy,
+    Path? pattern,
   ) {
     final time = clock?.time ?? 0;
     final u = (time % _shinePeriod) / _shinePeriod;
@@ -163,10 +198,9 @@ class FlatSeekPainter extends CustomPainter {
       const [Color(0x00FFFFFF), Color(0xA6FFFFFF), Color(0x00FFFFFF)],
       const [0, 0.5, 1],
     );
-    canvas
-      ..save()
-      ..clipRRect(played)
-      ..translate(x, 0);
+    canvas.save();
+    _clipPlayed(canvas, played, geo.played, pattern);
+    canvas.translate(x, 0);
     _c.paint
       ..shader = _c.shine
       ..color = Color.fromRGBO(255, 255, 255, energy);

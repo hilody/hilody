@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 
+import 'flat_stroke_pattern.dart';
+import 'seek_look.dart';
 import 'seek_thumb_painter.dart';
 import 'spark_pool.dart';
 
@@ -66,6 +68,28 @@ class FlatPaintCache {
   ui.Shader? glow;
   Color? _primary;
   Color? _tertiary;
+
+  FlatStrokePattern? _pattern;
+
+  /// The dots / dashes pattern for the given geometry, laid out again only
+  /// when the width, thickness, stroke or centre line changes.
+  FlatStrokePattern patternFor(
+    double width,
+    double thickness,
+    KFlatStroke stroke,
+    double centreY,
+  ) {
+    final cached = _pattern;
+    if (cached != null && cached.matches(width, thickness, stroke, centreY)) {
+      return cached;
+    }
+    return _pattern = FlatStrokePattern.layout(
+      width: width,
+      thickness: thickness,
+      stroke: stroke,
+      centreY: centreY,
+    );
+  }
 
   /// Number of particles alive.
   int get particles => pool.count;
