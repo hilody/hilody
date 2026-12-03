@@ -5,7 +5,6 @@ import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/shell/ui/playback_notice_listener.dart';
-import 'package:kanaru/src/shell/ui/playback_notice_snack_bar.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,15 +20,15 @@ PausedRateLimited _limited({
   retry: retry ?? () {},
 );
 
-/// A hand-moved monotonic clock for the countdown.
+/// A hand-moved wall clock for the countdown.
 class _Clock {
-  Duration t = Duration.zero;
-  Duration call() => t;
+  DateTime t = DateTime.utc(2026, 1, 1);
+  DateTime call() => t;
 }
 
 /// Moves [clock] and the test clock by [d] together.
 Future<void> _advance(WidgetTester tester, _Clock clock, Duration d) async {
-  clock.t += d;
+  clock.t = clock.t.add(d);
   await tester.pump(d);
 }
 
@@ -295,7 +294,7 @@ void main() {
         _limited(remaining: const Duration(seconds: 45)),
         clock: clock,
       );
-      clock.t += const Duration(minutes: 10);
+      clock.t = clock.t.add(const Duration(minutes: 10));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Audius is no longer paused.'), findsOneWidget);
       expect(
@@ -307,21 +306,26 @@ void main() {
     testWidgets('a clock moved backwards never shows more than the start', (
       tester,
     ) async {
-      final clock = _Clock()..t = const Duration(minutes: 5);
+      final clock = _Clock();
       await _show(
         tester,
         _limited(remaining: const Duration(seconds: 30)),
         clock: clock,
       );
-      clock.t -= const Duration(minutes: 2);
+      clock.t = clock.t.subtract(const Duration(minutes: 2));
       await tester.pump(const Duration(seconds: 1));
       expect(find.textContaining('resume in 0:30'), findsOneWidget);
     });
 
-    test('the default countdown clock is the wall clock', () {
-      expect(defaultCountdownClock, same(systemWallNow));
-      final wall = DateTime.now().microsecondsSinceEpoch;
-      expect((wall - systemWallNow().inMicroseconds).abs(), lessThan(5000000));
+    testWidgets('without a test clock the countdown uses the real time', (
+      tester,
+    ) async {
+      await _show(tester, _limited(remaining: const Duration(seconds: 30)));
+      expect(find.textContaining('resume in 0:30'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.widgetWithText(TextButton, 'Retry')),
+        isSemantics(isEnabled: false),
+      );
     });
 
     testWidgets('countdown stays 10 s while counting', (tester) async {
@@ -361,12 +365,12 @@ void main() {
       );
       final retry = find.widgetWithText(TextButton, 'Retry');
       // One tick fires 30 s late: the text must show the real time left.
-      clock.t += const Duration(seconds: 30);
+      clock.t = clock.t.add(const Duration(seconds: 30));
       await tester.pump(const Duration(seconds: 1));
       expect(find.textContaining('resume in 0:15'), findsOneWidget);
       expect(tester.getSemantics(retry), isSemantics(isEnabled: false));
       // Another late tick past the deadline enables the button at once.
-      clock.t += const Duration(seconds: 60);
+      clock.t = clock.t.add(const Duration(seconds: 60));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Audius is no longer paused.'), findsOneWidget);
       expect(tester.getSemantics(retry), isSemantics(isEnabled: true));

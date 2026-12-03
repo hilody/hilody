@@ -17,6 +17,7 @@ export 'src/widgets/anchored_panel_layout.dart' show KAnchorAlign;
 export 'src/widgets/k_anchored_panel.dart'
     show kAnchorRectOf, showKAnchoredPanel;
 export 'src/widgets/app_snack_bar.dart';
+export 'src/widgets/app_snack_bar_countdown.dart' show showCountdownSnackBar;
 export 'src/widgets/collections/collection_widgets.dart';
 export 'src/widgets/form/k_field_rows.dart';
 export 'src/widgets/form/k_number_spec.dart';

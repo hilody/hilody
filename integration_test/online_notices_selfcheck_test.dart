@@ -32,9 +32,10 @@ void main() {
   final vi = AppLocalizationsVi();
   final tag = Platform.isLinux ? 'linux' : 'phone';
 
-  /// A hand-moved monotonic clock for the countdown.
-  var clockTime = Duration.zero;
-  Duration clock() => clockTime;
+  /// A hand-moved wall clock for the countdown.
+  final clockStart = DateTime.utc(2026, 1, 1);
+  var clockTime = clockStart;
+  DateTime clock() => clockTime;
 
   Future<void> shot(WidgetTester tester, String name) async {
     await tester.pump(const Duration(milliseconds: 400));
@@ -103,7 +104,7 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
-    clockTime = Duration.zero;
+    clockTime = clockStart;
     await tester.pumpWidget(
       MaterialApp.router(
         routerConfig: router,
@@ -174,7 +175,7 @@ void main() {
       expect(enabled(tester, vi.playbackNoticeRetry), false);
       await shot(tester, 'ratelimit-counting-${mode(b)}');
 
-      clockTime += const Duration(seconds: 48);
+      clockTime = clockTime.add(const Duration(seconds: 48));
       await tester.pump(const Duration(seconds: 48));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text(vi.playbackNoticePauseEnded('Audius')), findsOneWidget);

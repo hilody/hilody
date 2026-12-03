@@ -11,7 +11,6 @@ import '../../playback/domain/playable.dart';
 import '../../playback/domain/playback_notice.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../screens/plugins/plugin_paths.dart';
-import 'playback_notice_snack_bar.dart';
 import '../../foundation/format/duration_clock.dart';
 
 final _log = Logger('PlaybackNotice');
@@ -78,11 +77,11 @@ class PlaybackNoticeListenerState
 /// Shows [notice] as a snack bar: its words, and its action when it has one.
 /// A rate-limit pause counts down in the bar and stays until the count ends.
 ///
-/// [now] replaces the monotonic clock of the countdown (tests only).
+/// [now] replaces the wall clock of the countdown (tests only).
 void showPlaybackNotice(
   BuildContext context,
   PlaybackNotice notice, {
-  MonotonicNow? now,
+  DateTime Function()? now,
 }) {
   final l10n = AppLocalizations.of(context);
   if (notice case PausedRateLimited()) {
@@ -92,7 +91,7 @@ void showPlaybackNotice(
       remaining: notice.remaining,
       actionLabel: l10n.playbackNoticeRetry,
       onAction: notice.retry,
-      now: now ?? defaultCountdownClock,
+      now: now ?? DateTime.now,
     );
     return;
   }

@@ -1,25 +1,14 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
-/// Clock of the countdown; a test passes its own to move time in big jumps.
-typedef MonotonicNow = Duration Function();
-
-/// Wall-clock time: keeps running while the device sleeps (a Stopwatch does
-/// not on Android).
-Duration systemWallNow() =>
-    Duration(microseconds: DateTime.now().microsecondsSinceEpoch);
-
-/// The clock the countdown uses unless a caller passes its own.
-const MonotonicNow defaultCountdownClock = systemWallNow;
+import 'k_action_card_countdown.dart';
 
 /// Floating snack bar with a sentence that changes every second and an action
-/// that is disabled while [remaining] is above zero. Used by the rate-limit
-/// pause notice: the bar stays until the count ends plus [lingerAfterEnd]
-/// instead of the usual 4 s. The count follows a deadline on the wall
-/// clock, so a delayed timer never leaves the text or the button behind real
-/// time. It replaces the snack bar on screen and never shows a close button or
-/// an icon, like the other notices.
+/// that is disabled while [remaining] is above zero. The bar stays until the
+/// count ends plus [lingerAfterEnd] instead of the usual 4 s. The count
+/// follows a deadline on the wall clock ([now]), so a delayed timer never
+/// leaves the text or the button behind real time. It replaces the snack bar
+/// on screen and never shows a close button or an icon, like the other
+/// snack bars.
 void showCountdownSnackBar(
   BuildContext context, {
   required String Function(Duration remaining) sentence,
@@ -27,7 +16,7 @@ void showCountdownSnackBar(
   required String actionLabel,
   required VoidCallback onAction,
   Duration lingerAfterEnd = const Duration(seconds: 4),
-  MonotonicNow now = defaultCountdownClock,
+  DateTime Function() now = DateTime.now,
 }) {
   final messenger = ScaffoldMessenger.of(context);
   messenger.hideCurrentSnackBar();
@@ -61,7 +50,7 @@ class _CountdownContent extends StatefulWidget {
     required this.now,
   });
 
-  final MonotonicNow now;
+  final DateTime Function() now;
   final String Function(Duration remaining) sentence;
   final Duration remaining;
   final String actionLabel;
@@ -72,40 +61,38 @@ class _CountdownContent extends StatefulWidget {
 }
 
 class _CountdownContentState extends State<_CountdownContent> {
-  static const _tick = Duration(seconds: 1);
   // SnackBar's floating metrics.
   static const _barPadding = 16.0;
   static const _actionMargin = 8.0;
   static const _verticalPadding = 14.0;
   static const _defaultThreshold = 0.25;
-  late final Duration _deadline;
+  late final DateTime _until;
+  late final KCountdownTicker _ticker = KCountdownTicker(_onTick);
   late Duration _remaining = widget.remaining;
-  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    _deadline = widget.now() + widget.remaining;
-    if (_remaining > Duration.zero) {
-      _timer = Timer.periodic(_tick, (_) {
-        if (!mounted) return;
-        setState(() {
-          // A wall clock set backwards never shows more than the first value.
-          final left = _deadline - widget.now();
-          _remaining = left > widget.remaining ? widget.remaining : left;
-          if (_remaining <= Duration.zero) {
-            _remaining = Duration.zero;
-            _timer?.cancel();
-          }
-        });
-      });
-    }
+    final start = widget.now();
+    _until = start.add(widget.remaining);
+    _ticker.schedule(_until, start);
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _ticker.cancel();
     super.dispose();
+  }
+
+  void _onTick() {
+    if (!mounted) return;
+    final now = widget.now();
+    var left = _until.difference(now);
+    // A wall clock set backwards never shows more than the first value.
+    if (left > widget.remaining) left = widget.remaining;
+    if (left < Duration.zero) left = Duration.zero;
+    setState(() => _remaining = left);
+    _ticker.schedule(now.add(left), now);
   }
 
   @override
