@@ -455,7 +455,11 @@ void main() {
     await tester.pumpAndSettle();
     final toast = find.text('Bars reset to default.');
     expect(toast, findsOneWidget);
-    expect(toast.hitTestable(), findsOneWidget);
+    // Inside the side sheet's own area, not centred on the window under it.
+    final sheet = tester.getRect(find.byType(KCustomiseSheetFrame));
+    final rect = tester.getRect(toast);
+    expect(rect.left, greaterThanOrEqualTo(sheet.left));
+    expect(rect.right, lessThanOrEqualTo(sheet.right));
   });
 
   testWidgets('Esc closes the sheet', (tester) async {

@@ -9,9 +9,8 @@ import 'seek_look.dart';
 ///
 /// Dots: circles of diameter = thickness (at least 3 dp), gap 0.8 x diameter
 /// (at least 3 dp). Dashes: rounded dashes of length 2.5 x thickness (at least
-/// 8 dp), gap 1.2 x thickness (at least 4 dp), as high as the track; the
-/// leftover is spread into the gaps so the last dash is whole and ends at the
-/// track's end.
+/// 8 dp), gap 1.2 x thickness (at least 4 dp), as high as the track; the last
+/// dash is cut at the end of the track.
 class FlatStrokePattern {
   FlatStrokePattern._(
     this.width,
@@ -44,31 +43,15 @@ class FlatStrokePattern {
         case KFlatStroke.dashes:
           final length = math.max(8.0, thickness * 2.5);
           final gap = math.max(4.0, thickness * 1.2);
-          // Whole dashes only: the leftover is spread into the gaps so the
-          // last dash ends flush with the track instead of being cut. A track
-          // shorter than two dashes keeps one dash cut to the width.
-          final count = ((width + gap) / (length + gap)).floor();
-          if (count < 2) {
+          for (var x = 0.0; x < width; x += length + gap) {
             elements.add(
               ui.Rect.fromLTWH(
-                0,
+                x,
                 centreY - thickness / 2,
-                math.min(length, width),
+                math.min(length, width - x),
                 thickness,
               ),
             );
-          } else {
-            final step = (width - length) / (count - 1);
-            for (var i = 0; i < count; i++) {
-              elements.add(
-                ui.Rect.fromLTWH(
-                  i * step,
-                  centreY - thickness / 2,
-                  length,
-                  thickness,
-                ),
-              );
-            }
           }
       }
     }

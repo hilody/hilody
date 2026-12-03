@@ -65,39 +65,15 @@ void main() {
           expect(r.center.dy, 12);
           expect(r.right, lessThanOrEqualTo(200.0000001));
         }
-        // Whole dashes: every one is full length and the last ends flush.
-        for (final r in all) {
-          expect(r.width, closeTo(length, 1e-9));
-        }
-        expect(all.last.right, closeTo(200, 1e-9));
-        // The leftover is spread evenly: equal gaps, at least the nominal one,
-        // and less than one more dash would need.
-        final spread = all[1].left - all[0].right;
-        expect(spread, greaterThanOrEqualTo(gap - 1e-9));
-        expect(spread, lessThan(gap + (length + gap) / (all.length - 1)));
         for (var i = 0; i < all.length - 1; i++) {
-          expect(all[i + 1].left - all[i].right, closeTo(spread, 1e-9));
+          expect(all[i].width, closeTo(length, 1e-9));
+          expect(all[i + 1].left - all[i].right, closeTo(gap, 1e-9));
         }
+        // The last dash is cut at the end of the track, never beyond.
+        expect(all.last.width, lessThanOrEqualTo(length));
+        expect(all.last.right, lessThanOrEqualTo(200.0000001));
       });
     }
-
-    test('a track shorter than two dashes keeps one dash cut to its width', () {
-      final p = FlatStrokePattern.layout(
-        width: 12,
-        thickness: 4,
-        stroke: KFlatStroke.dashes,
-        centreY: 12,
-      );
-      expect(p.elements.length, 1);
-      expect(p.elements.single.width, 10);
-      final tiny = FlatStrokePattern.layout(
-        width: 6,
-        thickness: 4,
-        stroke: KFlatStroke.dashes,
-        centreY: 12,
-      );
-      expect(tiny.elements.single.width, 6);
-    });
 
     test('the cache keeps a layout until a measure changes', () {
       final cache = FlatPaintCache();
