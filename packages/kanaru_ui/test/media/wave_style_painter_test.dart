@@ -342,9 +342,27 @@ void main() {
         KSeekKind.line,
         const KWaveLook(played: KWavePlayed.gradient, rest: KWaveRest.outline),
       );
-      Future<int> at(int y) =>
-          _alphaAt(tester, style, played: false, x: 60, y: y, size: size);
-      expect(await at(onCurve), closeTo(_a(0.55), 2));
+      // A flat height that puts the 1.2 dp stroke exactly on one pixel row
+      // (the curve then sits at y 5.5), so the full outline alpha is read.
+      const flat = 30.3;
+      final centred =
+          base -
+          waveLineRise(
+            waveBarHeight(flat, 1, size.height),
+            math.min(waveformMaxExtent, size.height - 24),
+            base,
+          );
+      expect(centred, closeTo(5.5, 0.01));
+      Future<int> at(int y) => _alphaAt(
+        tester,
+        style,
+        played: false,
+        x: 60,
+        y: y,
+        size: size,
+        height: flat,
+      );
+      expect(await at(centred.floor()), closeTo(_a(0.55), 2));
       expect(await at(inWash), 0, reason: 'no wash');
       expect(
         await at((base + waveformLineRuleOffset).floor()),
@@ -443,7 +461,11 @@ void main() {
         from: 40,
       );
       final picture = recorder.endRecording();
-      final row = waveLineBaseline(size.height).floor();
+      final baseY = waveLineBaseline(size.height);
+      final row = baseY.floor();
+      // The 1 dp rule is centred on the baseline: the share of the row it
+      // covers scales the alpha.
+      final cover = (baseY + 0.5) - row;
       final alpha = await tester.runAsync(() async {
         final image = await picture.toImage(120, 57);
         final data = (await image.toByteData())!;
@@ -454,7 +476,7 @@ void main() {
         ];
       });
       picture.dispose();
-      expect(alpha![0], inInclusiveRange(_a(0.8), _a(0.9)));
+      expect(alpha![0], inInclusiveRange(_a(0.8) * cover, _a(0.9) * cover + 2));
       expect(alpha[1], 0, reason: 'not on the centre line');
     });
 

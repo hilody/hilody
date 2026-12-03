@@ -37,8 +37,8 @@ const double waveformLineOutlineStroke = 1.2;
 
 /// The line kind stands on this share of the band height, with its tallest
 /// point [waveformLineHeadroom] below the top.
-const double waveformLineBaseShare = 0.78;
-const double waveformLineHeadroom = 4;
+const double waveformLineBaseShare = 0.88;
+const double waveformLineHeadroom = 3;
 
 /// Opacity of the wash under the line when the layer is fully played; a dimmer
 /// layer scales it by the same ratio as its stroke.
