@@ -2,8 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/material.dart'
-    show FilledButton, Text, TextButton, Widget;
+import 'package:flutter/material.dart' show Text, Widget;
 import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/widgets.dart' show Offset, Size;
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +13,7 @@ import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
 import 'package:kanaru/src/screens/plugins/store/store_filter_body.dart';
 import 'package:kanaru/src/screens/plugins/store/store_page.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show KChip, KIconButton;
+import 'package:material_ui/material_ui.dart' show FilledButton, TextButton;
 import 'package:path_provider/path_provider.dart'
     show getExternalStorageDirectory;
 
