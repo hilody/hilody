@@ -3,13 +3,14 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/rendering.dart' show OffsetLayer;
-import 'package:flutter/widgets.dart' show Offset, Size;
+import 'package:flutter/widgets.dart' show MediaQuery, Offset, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/library/ui/history/history_locations.dart';
 import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:kanaru/src/screens/settings/state/display_settings.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show KInlineNotice, KSpace;
 import 'package:material_ui/material_ui.dart' show TextButton;
 import 'package:path_provider/path_provider.dart'
@@ -102,6 +103,7 @@ void main() {
       }
     }
 
+    final wasTextScale = container.read(appTextScaleProvider);
     final wasRecording = container.read(historyEnabledProvider);
     final notice = find.byType(KInlineNotice);
 
@@ -126,8 +128,9 @@ void main() {
       final contentRight = strip.right - KSpace.x2;
       final inline = action.top < message.bottom;
       final endAligned = (action.right - contentRight).abs() < 2;
+      final scale = MediaQuery.textScalerOf(tester.element(notice)).scale(14);
       debugPrint(
-        'INB-CHECK $state inline=$inline endAligned=$endAligned '
+        'INB-CHECK $state scale=${(scale / 14).toStringAsFixed(2)} inline=$inline endAligned=$endAligned '
         'message=$message action=$action strip=$strip '
         'contentRight=$contentRight',
       );
@@ -175,10 +178,14 @@ void main() {
       });
 
       await step('history-200', () async {
-        tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+        // The app multiplies the system scaler by its own setting and caps at
+        // 2.0, so 200 % is driven through the setting.
+        await container.read(appTextScaleProvider.notifier).set(200);
         await app.pumpUntil(
-          () => notice.evaluate().isNotEmpty,
-          what: 'the notice at text scale 2.0',
+          () =>
+              notice.evaluate().isNotEmpty &&
+              MediaQuery.textScalerOf(tester.element(notice)).scale(14) >= 27,
+          what: 'the notice at 200 % text scale',
         );
         await settle();
         await measure('history-200', mustStack: true);
@@ -186,7 +193,8 @@ void main() {
     } finally {
       // Restore everything; never mask the original failure.
       try {
-        tester.platformDispatcher.clearTextScaleFactorTestValue();
+        await container.read(appTextScaleProvider.notifier).set(wasTextScale);
+        debugPrint('INB-CHECK restored text scale $wasTextScale');
       } on Object catch (e) {
         debugPrint('INB-CHECK restore text scale failed: $e');
       }
