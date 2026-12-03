@@ -121,12 +121,20 @@ void main() {
 
     Future<void> openPanel() async {
       await tester.tap(filterButton.first);
+      await app.pumpUntil(
+        () => body.evaluate().isNotEmpty,
+        what: 'the filter panel to open',
+      );
       await settle();
       expect(body, findsOneWidget, reason: 'the filter panel is open');
     }
 
     Future<void> closePanel() async {
       await tester.tap(doneButton);
+      await app.pumpUntil(
+        () => body.evaluate().isEmpty,
+        what: 'the filter panel to close',
+      );
       await settle();
       expect(body, findsNothing, reason: 'the filter panel is closed');
     }
@@ -136,7 +144,10 @@ void main() {
         of: body,
         matching: find.widgetWithText(KChip, text),
       );
-      expect(chip, findsOneWidget, reason: 'kind chip "$text"');
+      await app.pumpUntil(
+        () => chip.evaluate().length == 1,
+        what: 'kind chip "$text"',
+      );
       await tester.tap(chip);
       await settle();
     }
@@ -148,83 +159,107 @@ void main() {
       await closePanel();
     }
 
+    // Runs one step; on failure takes `fail-<name>` then rethrows the
+    // original error, so the shot shows what was on screen.
+    Future<void> step(String name, Future<void> Function() run) async {
+      try {
+        await run();
+      } on Object {
+        await shot('fail-$name');
+        rethrow;
+      }
+    }
+
     final plain = l10n.pluginsFilterTooltip;
     final differs = '$plain, ${l10n.pluginsFilterDiffersLabel}';
 
     try {
       // 1. default
-      debugPrint(
-        'SFB-CHECK default label "${label()}" dot ${dot.evaluate().isNotEmpty}',
-      );
-      expect(label(), plain);
-      expect(dot, findsNothing);
-      await shot('default');
-
+      await step('1', () async {
+        debugPrint(
+          'SFB-CHECK default label "${label()}" dot ${dot.evaluate().isNotEmpty}',
+        );
+        expect(label(), plain);
+        expect(dot, findsNothing);
+        await shot('default');
+      });
       // 2. panel at the default
-      await openPanel();
-      debugPrint('SFB-CHECK panel-default reset enabled ${resetEnabled()}');
-      expect(find.text(l10n.pluginsFilterClearAll), findsOneWidget);
-      expect(resetEnabled(), isFalse);
-      await shot('panel-default');
-
+      await step('2', () async {
+        await openPanel();
+        debugPrint('SFB-CHECK panel-default reset enabled ${resetEnabled()}');
+        expect(find.text(l10n.pluginsFilterClearAll), findsOneWidget);
+        expect(resetEnabled(), isFalse);
+        await shot('panel-default');
+      });
       // 3. uncheck the three functional kinds
-      await tapKind(l10n.pluginsKindLyrics);
-      await tapKind(l10n.pluginsKindTranslate);
-      await tapKind(l10n.pluginsKindStreaming);
-      debugPrint('SFB-CHECK panel-unchecked3 reset enabled ${resetEnabled()}');
-      expect(resetEnabled(), isTrue);
-      await shot('panel-unchecked3');
-
+      await step('3', () async {
+        await tapKind(l10n.pluginsKindLyrics);
+        await tapKind(l10n.pluginsKindTranslate);
+        await tapKind(l10n.pluginsKindStreaming);
+        debugPrint(
+          'SFB-CHECK panel-unchecked3 reset enabled ${resetEnabled()}',
+        );
+        expect(resetEnabled(), isTrue);
+        await shot('panel-unchecked3');
+      });
       // 4. close: dot, label, no digit
-      await closePanel();
-      final digits = find.descendant(
-        of: filterButton,
-        matching: find.byWidgetPredicate(
-          (Widget w) => w is Text && RegExp(r'\d').hasMatch(w.data ?? ''),
-        ),
-      );
-      debugPrint(
-        'SFB-CHECK badge-dot label "${label()}" dot '
-        '${dot.evaluate().isNotEmpty} digits ${digits.evaluate().length}',
-      );
-      expect(label(), differs);
-      expect(dot, findsOneWidget);
-      expect(digits, findsNothing);
-      await shot('badge-dot');
-
+      await step('4', () async {
+        await closePanel();
+        final digits = find.descendant(
+          of: filterButton,
+          matching: find.byWidgetPredicate(
+            (Widget w) => w is Text && RegExp(r'\d').hasMatch(w.data ?? ''),
+          ),
+        );
+        debugPrint(
+          'SFB-CHECK badge-dot label "${label()}" dot '
+          '${dot.evaluate().isNotEmpty} digits ${digits.evaluate().length}',
+        );
+        expect(label(), differs);
+        expect(dot, findsOneWidget);
+        expect(digits, findsNothing);
+        await shot('badge-dot');
+      });
       // 5. reset from the panel
-      await openPanel();
-      await tester.tap(resetButton);
-      await settle();
-      await closePanel();
-      debugPrint(
-        'SFB-CHECK reset label "${label()}" dot ${dot.evaluate().isNotEmpty}',
-      );
-      expect(dot, findsNothing);
-      expect(label(), plain);
-      await shot('reset');
-
-      // 6. the Thanh tua kind chip alone also lights the dot
-      await openPanel();
-      await tapKind(l10n.pluginsKindSeekbar);
-      await closePanel();
-      debugPrint(
-        'SFB-CHECK seekbar-chip label "${label()}" dot '
-        '${dot.evaluate().isNotEmpty}',
-      );
-      expect(dot, findsOneWidget);
-      expect(label(), differs);
-      await shot('seekbar-chip');
-    } finally {
-      // Back to the default filter, also when an assertion failed.
-      if (body.evaluate().isNotEmpty && doneButton.evaluate().isNotEmpty) {
-        await tester.tap(doneButton);
+      await step('5', () async {
+        await openPanel();
+        await tester.tap(resetButton);
         await settle();
+        await closePanel();
+        debugPrint(
+          'SFB-CHECK reset label "${label()}" dot ${dot.evaluate().isNotEmpty}',
+        );
+        expect(dot, findsNothing);
+        expect(label(), plain);
+        await shot('reset');
+      });
+      // 6. the Thanh tua kind chip alone also lights the dot
+      await step('6', () async {
+        await openPanel();
+        await tapKind(l10n.pluginsKindSeekbar);
+        await closePanel();
+        debugPrint(
+          'SFB-CHECK seekbar-chip label "${label()}" dot '
+          '${dot.evaluate().isNotEmpty}',
+        );
+        expect(dot, findsOneWidget);
+        expect(label(), differs);
+        await shot('seekbar-chip');
+      });
+    } finally {
+      // Back to the default filter, also when a step failed. Never mask the
+      // original failure: a restore error is only logged.
+      try {
+        if (body.evaluate().isNotEmpty && doneButton.evaluate().isNotEmpty) {
+          await closePanel();
+        }
+        if (dot.evaluate().isNotEmpty) {
+          await resetViaPanel();
+        }
+        debugPrint('SFB-CHECK restored, dot ${dot.evaluate().isNotEmpty}');
+      } on Object catch (e) {
+        debugPrint('SFB-CHECK restore failed: $e');
       }
-      if (filterButton.evaluate().isNotEmpty) {
-        await resetViaPanel();
-      }
-      debugPrint('SFB-CHECK restored, dot ${dot.evaluate().isNotEmpty}');
     }
   }, timeout: const Timeout(Duration(minutes: 5)));
 }
