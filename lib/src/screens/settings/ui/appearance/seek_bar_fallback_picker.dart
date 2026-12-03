@@ -36,6 +36,7 @@ Future<void> showSeekBarFallbackPicker(
   final paint = ref.read(seekPaintProvider);
   final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
   final surface = Theme.of(context).colorScheme.surface;
+  final edge = Theme.of(context).colorScheme.outlineVariant;
   SelectionOption<SeekBarFallback> option(SeekBarFallback value) {
     final style = seekFallbackStyle(value);
     return SelectionOption<SeekBarFallback>(
@@ -47,7 +48,13 @@ Future<void> showSeekBarFallbackPicker(
           width: _pickPreviewWidth,
           height: _pickPreviewHeight,
           child: DecoratedBox(
-            decoration: BoxDecoration(color: surface, borderRadius: KRadius.md),
+            decoration: BoxDecoration(
+              color: surface,
+              borderRadius: KRadius.md,
+              // The sheet is `surface` too: the 1 px edge keeps the box
+              // visible in light and dark.
+              border: Border.all(color: edge),
+            ),
             child: ClipRRect(
               borderRadius: KRadius.md,
               child: Center(

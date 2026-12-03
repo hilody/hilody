@@ -289,4 +289,45 @@ void main() {
     await tester.pumpWidget(host(const _Harness(), reduceMotion: true));
     expect(tester.takeException(), isNull);
   });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('cards of a row are as tall as each other whatever the '
+        'caption length (text x$scale)', (tester) async {
+      useWindow(tester, const Size(400, 1200));
+      KPreviewOption<int> option(int v, String caption) => KPreviewOption<int>(
+        value: v,
+        preview: const SizedBox(height: 40),
+        title: 'Kiểu $v',
+        caption: caption,
+        fallbackLabel: 'Kiểu dự phòng',
+        selectedHint: 'Kiểu $v, đang dùng',
+        onReselect: () {},
+      );
+      await tester.pumpWidget(
+        host(
+          SingleChildScrollView(
+            child: KPreviewCardGroup<int>(
+              selected: 0,
+              onChanged: (_) {},
+              options: [
+                option(0, 'Ngắn'),
+                option(
+                  1,
+                  scale == 1 ? 'Mô tả hơi dài hơn thường lệ' : 'Mô tả dài hơn',
+                ),
+                option(2, 'Ngắn'),
+                option(3, 'Ngắn'),
+              ],
+            ),
+          ),
+          textScale: scale,
+        ),
+      );
+      final cards = find.byType(KSeekStyleCard);
+      final first = tester.getSize(cards.at(0)).height;
+      expect(tester.getSize(cards.at(1)).height, first);
+      expect(tester.getSize(cards.at(2)).height, first);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

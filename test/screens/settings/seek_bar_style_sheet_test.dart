@@ -446,6 +446,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('desktop: the toast is drawn over the side sheet, not under it', (
+    tester,
+  ) async {
+    await _open(tester, 'Bars', size: const Size(1400, 1500));
+    await _pick(tester, 'Dense');
+    await tester.tap(find.text('Reset all to default'));
+    await tester.pumpAndSettle();
+    final toast = find.text('Bars reset to default.');
+    expect(toast, findsOneWidget);
+    expect(toast.hitTestable(), findsOneWidget);
+  });
+
   testWidgets('Esc closes the sheet', (tester) async {
     await _open(tester, 'Bars', size: const Size(1400, 900));
     expect(find.text('Customise · Bars'), findsOneWidget);

@@ -41,6 +41,13 @@ class SeekStyleCardBody extends StatelessWidget {
     final captionStyle = text.bodySmall!.copyWith(
       color: scheme.onSurfaceVariant,
     );
+    // Height of two caption lines at the current text scale.
+    // (a laid-out line is a whole number of logical pixels tall).
+    final captionLines =
+        2 *
+        (MediaQuery.textScalerOf(context).scale(captionStyle.fontSize!) *
+                (captionStyle.height ?? 1))
+            .ceilToDouble();
     final column = Padding(
       // The mockup's 10 / 10 / 12 inside its 2 px border: the border here
       // is paint only, so it is part of the padding.
@@ -103,13 +110,19 @@ class SeekStyleCardBody extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: ExcludeSemantics(
-                  child: Text(
-                    caption,
-                    style: captionStyle,
-                    strutStyle: StrutStyle.fromTextStyle(
-                      captionStyle,
-                      forceStrutHeight: true,
+                child: ConstrainedBox(
+                  // Two caption lines are always reserved, so cards of one
+                  // row stay as tall as each other whether their caption
+                  // takes one line or two; a longer one still wraps.
+                  constraints: BoxConstraints(minHeight: captionLines),
+                  child: ExcludeSemantics(
+                    child: Text(
+                      caption,
+                      style: captionStyle,
+                      strutStyle: StrutStyle.fromTextStyle(
+                        captionStyle,
+                        forceStrutHeight: true,
+                      ),
                     ),
                   ),
                 ),

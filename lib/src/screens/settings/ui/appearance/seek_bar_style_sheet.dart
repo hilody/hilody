@@ -54,20 +54,31 @@ class SeekBarStyleSheet extends ConsumerWidget {
           notifier.update((t) => t.withValue(style.name, key, value.name)),
       reset: (key) => notifier.update((t) => t.withoutKey(style.name, key)),
     );
-    return KCustomiseSheetFrame(
-      title: l10n.settingsSeekBarCustomiseTitle(name),
-      closeTooltip: l10n.settingsSeekBarCustomiseClose,
-      onClose: () => Navigator.of(context).maybePop(),
-      preview: SeekDemoBar(clock: clock, style: style),
-      caption: _description(l10n),
-      subline: l10n.settingsSeekBarSheetSubline,
-      resetLabel: l10n.settingsSeekBarResetAll,
-      resetEnabled: rows.isChanged,
-      onReset: () {
-        notifier.update((t) => t.withoutStyle(style.name));
-        showAppSnackBar(context, l10n.settingsSeekBarResetAllDone(name));
-      },
-      children: [...rows.build(), ?_fallbackSwitch(context, ref, l10n, name)],
+    // The frame builds under its own context so a toast goes to the nearest
+    // messenger (the sheet's own on desktop).
+    final frame = Builder(
+      builder: (context) => KCustomiseSheetFrame(
+        title: l10n.settingsSeekBarCustomiseTitle(name),
+        closeTooltip: l10n.settingsSeekBarCustomiseClose,
+        onClose: () => Navigator.of(context).maybePop(),
+        preview: SeekDemoBar(clock: clock, style: style),
+        caption: _description(l10n),
+        subline: l10n.settingsSeekBarSheetSubline,
+        resetLabel: l10n.settingsSeekBarResetAll,
+        resetEnabled: rows.isChanged,
+        onReset: () {
+          notifier.update((t) => t.withoutStyle(style.name));
+          showAppSnackBar(context, l10n.settingsSeekBarResetAllDone(name));
+        },
+        children: [...rows.build(), ?_fallbackSwitch(context, ref, l10n, name)],
+      ),
+    );
+    // The side sheet is a route above the root scaffold, which would draw a
+    // toast under it: it gets a messenger of its own. The bottom sheet sizes
+    // to its content and needs none.
+    if (FormFactor.of(context) != FormFactor.desktop) return frame;
+    return ScaffoldMessenger(
+      child: Scaffold(backgroundColor: Colors.transparent, body: frame),
     );
   }
 
