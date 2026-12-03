@@ -18,6 +18,7 @@ import '../../../../playback/state/track_info_providers.dart';
 import '../../../../playback/ui/track_cover.dart';
 import '../favorite_button.dart';
 import '../now_playing_song_menu.dart';
+import '../now_playing_seek_controls.dart';
 import '../now_playing_seek_slot.dart';
 import 'cover_swiper.dart';
 import 'now_playing_button_row.dart';
@@ -30,6 +31,20 @@ import 'now_playing_text_styles.dart';
 
 /// Pull of the header, in dp, past which letting go closes the page.
 const double nowPlayingCloseDistance = 120;
+
+/// Gaps of the block between the cover and the lyrics card, named once so the
+/// column and the height reserved for the cover read the same numbers.
+const double _titleSeekGap = KSpace.x2;
+const double _controlsButtonsGap = KSpace.x5;
+
+/// Height from the title to the end of the button row.
+double _reservedBelow(BuildContext context) =>
+    _TitleRow.heightFor(context) +
+    _titleSeekGap +
+    nowPlayingSeekSlotHeight +
+    nowPlayingControlsHeight +
+    _controlsButtonsGap +
+    nowPlayingButtonRowHeight;
 
 /// The mobile Now Playing page: header, cover, title, seek, controls, button
 /// row, lyrics card and info card, on the cover's tint. It is one scrolling
@@ -126,36 +141,33 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   ),
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        const SizedBox(height: KSpace.x2),
-                        // Full width: the cover sizes itself from it.
-                        _Cover(flight: widget.flight),
-                        const SizedBox(height: KSpace.x6),
-                        _Padded(
-                          child: Column(
-                            children: [
-                              _TitleRow(
-                                flight: widget.flight,
-                                title: info?.title ?? '',
-                                artist: info?.artist,
-                                trackId: trackId,
-                              ),
-                              const SizedBox(height: KSpace.x2),
-                              const NowPlayingSeekSlot(),
-                              NowPlayingControls(flight: widget.flight),
-                              const SizedBox(height: KSpace.x5),
-                              NowPlayingButtonRow(onQueue: widget.onQueue),
-                              const SizedBox(height: KSpace.x5),
-                              LyricsCard(onOpen: widget.onOpenLyrics),
-                              const SizedBox(height: KSpace.x3),
-                              TrackInfoCard(info: info, loading: infoLoading),
-                              const SizedBox(height: KSpace.x6),
-                            ],
+                  child: NowPlayingScrollPage(
+                    reservedBelow: _reservedBelow(context),
+                    cover: (context, budget) =>
+                        _Cover(flight: widget.flight, heightBudget: budget),
+                    below: _Padded(
+                      child: Column(
+                        children: [
+                          _TitleRow(
+                            flight: widget.flight,
+                            title: info?.title ?? '',
+                            artist: info?.artist,
+                            trackId: trackId,
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: _titleSeekGap),
+                          NowPlayingSeekControls(
+                            discSize: nowPlayingControlsHeight,
+                            controls: NowPlayingControls(flight: widget.flight),
+                          ),
+                          const SizedBox(height: _controlsButtonsGap),
+                          NowPlayingButtonRow(onQueue: widget.onQueue),
+                          const SizedBox(height: KSpace.x5),
+                          LyricsCard(onOpen: widget.onOpenLyrics),
+                          const SizedBox(height: KSpace.x3),
+                          TrackInfoCard(info: info, loading: infoLoading),
+                          const SizedBox(height: KSpace.x6),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -181,9 +193,10 @@ class _Padded extends StatelessWidget {
 }
 
 class _Cover extends ConsumerWidget {
-  const _Cover({required this.flight});
+  const _Cover({required this.flight, required this.heightBudget});
 
   final FlightSource flight;
+  final double heightBudget;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -214,6 +227,7 @@ class _Cover extends ConsumerWidget {
       onPrevious: () => ref.read(playerControllerProvider).previous(),
       onNext: () => ref.read(playerControllerProvider).next(),
       child: NowPlayingCoverBox(
+        heightBudget: heightBudget,
         builder: (context, side) => FlightPieceHost(
           source: flight,
           piece: FlightPiece.cover,
@@ -242,6 +256,20 @@ class _TitleRow extends StatelessWidget {
   final String title;
   final String? artist;
   final TrackId? trackId;
+
+  /// Height of the two reserved lines at the current text scale.
+  static double heightFor(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    return _lineExtent(
+          scaler,
+          coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
+        ) +
+        _lineExtent(
+          scaler,
+          coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
+        );
+  }
 
   @override
   Widget build(BuildContext context) {

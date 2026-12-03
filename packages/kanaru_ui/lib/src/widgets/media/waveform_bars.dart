@@ -2,9 +2,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 /// Height of the seek band (hit area and paint area) of the waveform bar. The
-/// bars live in a 32 dp zone in the middle; the rest is room for the touch
+/// bars live in a 42 dp zone in the middle; the rest is room for the touch
 /// feedback and the focus line.
-const double seekBandHeight = 56;
+const double seekBandHeight = 72;
 
 /// Room kept free at the left and right of the band: the time axis runs over
 /// the width minus twice this.
@@ -18,7 +18,7 @@ const double waveformBarGap = 2;
 /// A bar is never shorter or taller than these, centred in the band. At the
 /// minimum a bar is a dot.
 const double waveformMinExtent = 3;
-const double waveformMaxExtent = 32;
+const double waveformMaxExtent = 42;
 
 /// Percentile of a track's levels that maps to 0 (the quietest tenth).
 const int waveformContrastFloorPercentile = 10;

@@ -288,13 +288,13 @@ void main() {
   });
 
   for (final scale in [1.0, 2.0]) {
-    testWidgets('the 56 seek band stays put without artist and album '
+    testWidgets('the 72 seek band stays put without artist and album '
         '(text ×$scale)', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final host = await _open(tester, tagged: true);
       final slot = find.byType(NowPlayingSeekSlot);
-      expect(tester.getSize(slot).height, 56);
+      expect(tester.getSize(slot).height, 72);
       final cover = tester.getTopLeft(find.byType(TrackCover));
       final seek = tester.getTopLeft(slot);
       final play = tester.getTopLeft(find.byType(PlayPauseButton));
@@ -311,7 +311,7 @@ void main() {
       expect(tester.getTopLeft(find.byType(TrackCover)), cover);
       expect(tester.getTopLeft(slot), seek);
       expect(tester.getTopLeft(find.byType(PlayPauseButton)), play);
-      expect(tester.getSize(slot).height, 56);
+      expect(tester.getSize(slot).height, 72);
     });
   }
 

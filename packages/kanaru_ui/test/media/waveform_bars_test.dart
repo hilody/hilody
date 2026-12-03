@@ -60,9 +60,9 @@ void main() {
       inset: inset,
     );
 
-    test('a bar is at least 3 dp tall and at most 32', () {
+    test('a bar is at least 3 dp tall and at most 42', () {
       expect(waveformMinExtent, 3);
-      expect(waveformMaxExtent, 32);
+      expect(waveformMaxExtent, 42);
     });
 
     test('0 maps to the minimum height, 255 to the maximum', () {

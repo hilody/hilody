@@ -94,7 +94,7 @@ bool _idle(WidgetTester tester) => tester.binding.transientCallbackCount == 0;
 void main() {
   for (final (name, brightness, scale) in hostVariants) {
     for (final status in KWaveformStatus.values) {
-      testWidgets('is 56 dp tall in $name, status ${status.name}', (
+      testWidgets('is 72 dp tall in $name, status ${status.name}', (
         tester,
       ) async {
         await tester.pumpWidget(
@@ -113,7 +113,7 @@ void main() {
           tester.getSize(find.byType(KWaveformSeekBar)).height,
           seekBandHeight,
         );
-        expect(seekBandHeight, 56);
+        expect(seekBandHeight, 72);
       });
     }
   }
@@ -732,7 +732,7 @@ void main() {
       expect(bubble.center.dx, moreOrLessEquals(xAt(box, 65.5), epsilon: 1));
       expect(bubble.bottom, lessThanOrEqualTo(box.top - seekBubbleGap));
       // The band keeps its height: the bubble is in the overlay.
-      expect(tester.getSize(find.byType(KWaveformSeekBar)).height, 56);
+      expect(tester.getSize(find.byType(KWaveformSeekBar)).height, 72);
       await g.up();
       await tester.pump();
       expect(find.text('1:05'), findsNothing);

@@ -344,7 +344,7 @@ void main() {
       );
       // A flat height that puts the 1.2 dp stroke exactly on one pixel row
       // (the curve then sits at y 5.5), so the full outline alpha is read.
-      const flat = 30.3;
+      const flat = 31.25;
       final centred =
           base -
           waveLineRise(
@@ -688,6 +688,41 @@ void main() {
         ),
       );
       expect(WaveformPictures.recordings, before + 3);
+    });
+  });
+
+  group('the 72 dp band', () {
+    test('the wave zone sits in the middle with 15 dp above and below', () {
+      expect(seekBandHeight, 72);
+      expect(waveformMaxExtent, 42);
+      expect((seekBandHeight - waveformMaxExtent) / 2, 15);
+    });
+
+    test('the baselines are shares of the band', () {
+      expect(waveLineBaseline(seekBandHeight), closeTo(0.88 * 72, 1e-9));
+      expect(waveMirrorBaseline(seekBandHeight), closeTo(0.66 * 72, 1e-9));
+      // The reflection stays inside the band.
+      final reflection =
+          waveMirrorBaseline(seekBandHeight) +
+          waveformReflectionOffset +
+          waveformReflectionHeight * waveformMaxExtent;
+      expect(reflection, lessThan(seekBandHeight));
+    });
+
+    test('a feedback-grown bar is clamped to the band minus 2', () {
+      expect(waveBarHeight(42, 1.7, seekBandHeight), 70);
+      expect(waveBarHeight(42, 1, seekBandHeight), 42);
+    });
+
+    test('squiggle amplitudes are shares of the wave zone', () {
+      expect(KSquiggleAmplitude.low.dp, closeTo(2.5 / 32 * 42, 1e-9));
+      expect(KSquiggleAmplitude.mid.dp, closeTo(4.5 / 32 * 42, 1e-9));
+      expect(KSquiggleAmplitude.high.dp, closeTo(7 / 32 * 42, 1e-9));
+      expect(
+        KSquiggleAmplitude.high.dp,
+        lessThan(seekBandHeight / 2 - 4),
+        reason: 'the tallest wave and its 4 dp stroke stay inside the band',
+      );
     });
   });
 }

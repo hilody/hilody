@@ -24,7 +24,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final size = tester.getSize(find.byType(SeekStylePreview));
       expect(size.width, 300);
-      expect(size.height, greaterThan(0));
+      expect(size.height, seekPreviewHeight);
       expect(
         tester.binding.hasScheduledFrame,
         isFalse,

@@ -5,9 +5,14 @@ const seekbarBaselineRange = (min: 0.2, max: 0.9);
 const seekbarDefaultBaseline = 0.5;
 const seekbarGlowRange = (min: 0.0, max: 16.0);
 
-/// Draw box of a thumb or particle, in dp. The seek bar band is 56 high.
+/// Height of the seek bar band in dp. Mirrors `seekBandHeight` of kanaru_ui
+/// (this domain code cannot import it; a test keeps them equal). `baseline`
+/// is a share of it: `translateY = (baseline - 0.5) * seekbarBandHeight`.
+const double seekbarBandHeight = 72;
+
+/// Draw box of a thumb or particle, in dp: at most the band high.
 const seekbarSizeWidthRange = (min: 4.0, max: 64.0);
-const seekbarSizeHeightRange = (min: 4.0, max: 56.0);
+const seekbarSizeHeightRange = (min: 4.0, max: seekbarBandHeight);
 const seekbarAnchorRange = (min: 0.0, max: 1.0);
 const seekbarDefaultAnchor = [0.5, 0.5];
 

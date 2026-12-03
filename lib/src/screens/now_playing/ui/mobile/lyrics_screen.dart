@@ -14,7 +14,7 @@ import '../../../../playback/ui/play_pause_button.dart';
 import '../../../../playback/ui/playback_time_label.dart';
 import '../../../../playback/ui/spring_to_rest.dart';
 import '../../../../playback/ui/transport_buttons.dart';
-import '../now_playing_seek_slot.dart';
+import '../now_playing_seek_controls.dart';
 import 'lyrics_screen_header.dart';
 import 'lyrics_screen_route.dart';
 
@@ -146,45 +146,42 @@ class _Footer extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Padding(
       padding: EdgeInsets.fromLTRB(KSpace.x6, KSpace.x2, KSpace.x6, KSpace.x4),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          NowPlayingSeekSlot(),
-          Row(
-            children: [
-              SizedBox(
-                width: KSpace.x9,
-                child: PlaybackTimeLabel(
-                  textAlign: TextAlign.start,
-                  followScrub: true,
+      child: NowPlayingSeekControls(
+        discSize: 64,
+        controls: Row(
+          children: [
+            SizedBox(
+              width: KSpace.x9,
+              child: PlaybackTimeLabel(
+                textAlign: TextAlign.start,
+                followScrub: true,
+              ),
+            ),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: KSpace.x3,
+                  children: [
+                    PreviousButton(iconSize: KIconSize.lg),
+                    PlayPauseButton(
+                      filled: true,
+                      iconSize: KIconSize.lg,
+                      // The 64 dp filled disc is a size of its own.
+                      size: 64,
+                    ),
+                    NextButton(iconSize: KIconSize.lg),
+                  ],
                 ),
               ),
-              Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: KSpace.x3,
-                    children: [
-                      PreviousButton(iconSize: KIconSize.lg),
-                      PlayPauseButton(
-                        filled: true,
-                        iconSize: KIconSize.lg,
-                        // The 64 dp filled disc is a size of its own.
-                        size: 64,
-                      ),
-                      NextButton(iconSize: KIconSize.lg),
-                    ],
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: KSpace.x9,
-                child: PlaybackTimeLabel(total: true, textAlign: TextAlign.end),
-              ),
-            ],
-          ),
-        ],
+            ),
+            SizedBox(
+              width: KSpace.x9,
+              child: PlaybackTimeLabel(total: true, textAlign: TextAlign.end),
+            ),
+          ],
+        ),
       ),
     );
   }

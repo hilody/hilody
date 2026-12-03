@@ -29,6 +29,7 @@ import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../playback/support/ui_host.dart';
 import '../../../support/icon_button_finders.dart';
+import '../support/play_strip_checks.dart';
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -386,7 +387,7 @@ void main() {
       );
       expect(cover.width, NowPlayingCoverBox.sideFor(width));
       expect(cover.height, cover.width);
-      expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 56);
+      expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
       expect(
         tester.getSize(find.byType(NowPlayingButtonRow)).height,
         nowPlayingButtonRowHeight,
@@ -452,7 +453,7 @@ void main() {
           expect(album, shape == _full ? findsOneWidget : findsNothing);
           expect(positions(tester), full, reason: name);
         }
-        expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 56);
+        expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
       });
     }
   });
@@ -877,5 +878,75 @@ void main() {
     await _release(tester, host, g);
     expect(_seeks(host), isEmpty);
     expect(shown(), '0:00');
+  });
+
+  Size coverOf(WidgetTester tester) => tester.getSize(
+    find
+        .descendant(
+          of: find.byType(NowPlayingCoverBox),
+          matching: find.byType(SizedBox),
+        )
+        .first,
+  );
+
+  group('short screen', () {
+    testWidgets('360 x 640, text x1: the cover follows the formula', (
+      tester,
+    ) async {
+      await _open(tester, size: const Size(360, 640));
+      final viewport = tester.getSize(find.byType(NowPlayingScrollPage)).height;
+      // Measured from the real layout: title top to the button row's bottom.
+      final reserved =
+          tester.getRect(find.byType(NowPlayingButtonRow)).bottom -
+          tester.getRect(find.text('T0')).top;
+      final budget = viewport - 8 - 24 - reserved - 16;
+      final expected = budget.clamp(200.0, NowPlayingCoverBox.sideFor(360));
+      expect(coverOf(tester).width, closeTo(expected, 1.5));
+      expect(coverOf(tester).width, lessThan(NowPlayingCoverBox.sideFor(360)));
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
+      expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
+      expect(
+        tester.getRect(find.byType(NowPlayingButtonRow)).bottom,
+        lessThanOrEqualTo(640),
+      );
+    });
+
+    testWidgets('a screen too short for the smallest cover scrolls', (
+      tester,
+    ) async {
+      await _open(tester, size: const Size(360, 520), textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(coverOf(tester).width, NowPlayingCoverBox.minSide);
+      expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
+      expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
+      expect(
+        tester.getSize(find.byType(NowPlayingButtonRow)).height,
+        nowPlayingButtonRowHeight,
+      );
+      final before = tester.getTopLeft(find.byType(NowPlayingSeekSlot)).dy;
+      await tester.drag(
+        find.byType(NowPlayingScrollPage),
+        const Offset(0, -120),
+      );
+      await tester.pump();
+      expect(
+        tester.getTopLeft(find.byType(NowPlayingSeekSlot)).dy,
+        lessThan(before),
+      );
+    });
+
+    testWidgets('a tall screen keeps the cover at its cap', (tester) async {
+      await _open(tester, size: const Size(390, 900));
+      expect(coverOf(tester).width, NowPlayingCoverBox.sideFor(390));
+    });
+  });
+
+  testWidgets('the strip above the play disc plays; the band still seeks', (
+    tester,
+  ) async {
+    final host = await _open(tester);
+    await _loadDuration(tester, host);
+    await checkPlayStrip(tester, host);
   });
 }

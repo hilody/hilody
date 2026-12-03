@@ -57,7 +57,7 @@ void main() {
                 ),
               ).thumb!
               as SpriteThumb;
-      expect((t.width, t.height), (4, 56));
+      expect((t.width, t.height), (4, 72));
       expect((t.anchorX, t.anchorY), (0, 1));
       expect((t.frames, t.fps, t.paused), (64, 1, 63));
     });
