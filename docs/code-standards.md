@@ -177,7 +177,7 @@ Workflow:
 2. `dart run tool/merge_arb.dart` (writes `lib/l10n/app_<locale>.arb`).
 3. `flutter gen-l10n` (writes `lib/l10n/gen/`).
 
-`tool/check` runs `merge_arb --check` and `flutter gen-l10n`, so a stale merge
+`tool/check` (its `static` part) runs `merge_arb --check` and `flutter gen-l10n`, so a stale merge
 fails the gate. The merge fails on a duplicate key, a key outside its part's
 prefix, a key missing in one locale, or an unknown part file.
 

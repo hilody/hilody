@@ -13,7 +13,8 @@ tool/check --rust
 
 It runs `flutter analyze`, `dart analyze` (with the architecture plugin),
 `dart run tool/check_architecture.dart`, all Dart test suites, `cargo test` and
-`cargo clippy`. CI runs the same checks plus `clippy -D warnings`.
+`cargo clippy`. CI runs the same checks plus `clippy -D warnings`, as parallel jobs
+(`tool/check static`, `tool/check app-tests I/N`, `tool/check ui-tests`).
 
 - Add tests for new logic (main path and failures).
 - Architecture violations are errors and cannot be silenced with `// ignore:`.
