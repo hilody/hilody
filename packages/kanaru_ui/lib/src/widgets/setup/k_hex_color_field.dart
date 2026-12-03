@@ -162,6 +162,15 @@ class _KHexColorFieldState extends State<KHexColorField> {
       fontFamilyFallback: KFont.monoFallback,
       color: scheme.onSurface,
     );
+    // From 1.5x text the label sits above the code, so the code gets the
+    // whole width of the dialog.
+    final stacked = MediaQuery.textScalerOf(context).scale(14) / 14 >= 1.5;
+    final label = ExcludeSemantics(
+      child: Text(
+        widget.label,
+        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -176,49 +185,51 @@ class _KHexColorFieldState extends State<KHexColorField> {
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  ExcludeSemantics(
-                    child: Text(
-                      widget.label,
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: KSpace.x2),
-                  ExcludeSemantics(child: Text('#', style: mono)),
-                  Expanded(
-                    child: Semantics(
-                      label: widget.label,
-                      textField: true,
-                      child: TextField(
-                        controller: _controller,
-                        focusNode: _focus,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        keyboardType: TextInputType.visiblePassword,
-                        textInputAction: TextInputAction.done,
-                        inputFormatters: [_hexDigitsFormatter],
-                        onChanged: _onText,
-                        onSubmitted: (_) => _submit(),
-                        style: mono,
-                        decoration: const InputDecoration.collapsed(
-                          hintText: null,
+                  if (stacked) ...[const SizedBox(height: KSpace.x2), label],
+                  Row(
+                    children: [
+                      if (!stacked) ...[
+                        label,
+                        const SizedBox(width: KSpace.x2),
+                      ],
+                      ExcludeSemantics(child: Text('#', style: mono)),
+                      Expanded(
+                        child: Semantics(
+                          label: widget.label,
+                          textField: true,
+                          child: TextField(
+                            controller: _controller,
+                            focusNode: _focus,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            keyboardType: TextInputType.visiblePassword,
+                            textInputAction: TextInputAction.done,
+                            inputFormatters: [_hexDigitsFormatter],
+                            onChanged: _onText,
+                            onSubmitted: (_) => _submit(),
+                            style: mono,
+                            decoration: const InputDecoration.collapsed(
+                              hintText: null,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: KSpace.x2),
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: widget.dot,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: scheme.onSurface.withValues(alpha: 0.15),
+                      const SizedBox(width: KSpace.x2),
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: widget.dot,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: scheme.onSurface.withValues(alpha: 0.15),
+                          ),
+                        ),
+                        child: const SizedBox.square(dimension: KSpace.x6),
                       ),
-                    ),
-                    child: const SizedBox.square(dimension: KSpace.x6),
+                    ],
                   ),
                 ],
               ),

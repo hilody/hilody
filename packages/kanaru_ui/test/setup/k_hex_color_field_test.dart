@@ -48,6 +48,23 @@ void main() {
   TextField input(WidgetTester tester) =>
       tester.widget<TextField>(find.byType(TextField));
 
+  testWidgets('the whole code fits at 200 % text on a 360 wide phone', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(360, 640));
+    await tester.pumpWidget(host(field(const Color(0xFF7B2CBF)), textScale: 2));
+    final width = tester.getSize(find.byType(TextField)).width;
+    final style = input(tester).style!;
+    final painter = TextPainter(
+      text: TextSpan(text: '7B2CBF', style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: const TextScaler.linear(2),
+    )..layout();
+    expect(painter.width, lessThanOrEqualTo(width));
+    painter.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
   Future<void> type(WidgetTester tester, String text) async {
     await tester.enterText(find.byType(TextField), text);
     await tester.pump();

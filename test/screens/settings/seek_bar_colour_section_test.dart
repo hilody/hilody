@@ -203,6 +203,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('two boxes in a row are equally tall when one line wraps', (
+      tester,
+    ) async {
+      // Box A is a short code, box B the longer app source line.
+      await _pumpSection(
+        tester,
+        stored: {_key: _paint('gradient', a: '#E53935')},
+        textScale: 1.5,
+      );
+      final first = tester.getSize(find.byType(KColorField).first);
+      final second = tester.getSize(find.byType(KColorField).last);
+      expect(first.height, second.height);
+    });
+
     testWidgets('side by side below 200 % text', (tester) async {
       await _pumpSection(tester, stored: {_key: _paint('gradient')});
       final first = tester.getRect(find.byType(KColorField).first);

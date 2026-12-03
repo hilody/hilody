@@ -58,21 +58,26 @@ class SeekBarColourBoxes extends StatelessWidget {
         children: [field(boxes[0]), const KGap(KSpace.x2), field(boxes[1])],
       );
     } else {
-      row = Row(
-        children: [
-          Expanded(child: field(boxes[0])),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
-            child: ExcludeSemantics(
-              child: Icon(
-                KIcons.arrowForward,
-                size: KIconSize.sm,
-                color: scheme.onSurfaceVariant,
+      row = IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: field(boxes[0])),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+              child: Center(
+                child: ExcludeSemantics(
+                  child: Icon(
+                    KIcons.arrowForward,
+                    size: KIconSize.sm,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ),
             ),
-          ),
-          Expanded(child: field(boxes[1])),
-        ],
+            Expanded(child: field(boxes[1])),
+          ],
+        ),
       );
     }
     return Column(
