@@ -395,17 +395,12 @@ void main() {
       ]);
       final s0 = await trackAt(db, folder.sourceId, 's.mp3');
       final c0 = await trackAt(db, folder.sourceId, 'c.mp3');
-      Future<List<int>> rowids(int id) async => [
-        for (final r
-            in await db
-                .customSelect(
-                  'SELECT rowid AS r FROM track_genres WHERE track_id = ?',
-                  variables: [Variable.withInt(id)],
-                )
-                .get())
-          r.read<int>('r'),
-      ];
-      final before = await rowids(s0.id);
+      // A rewrite of an unchanged list would insert its rows again.
+      await db.customStatement('CREATE TABLE touched (track_id INTEGER)');
+      await db.customStatement(
+        'CREATE TRIGGER touch AFTER INSERT ON track_genres '
+        'BEGIN INSERT INTO touched VALUES (new.track_id); END',
+      );
       await writeBatch(db, folder.sourceId, [
         snapNames('s.mp3', same),
         snapNames(
@@ -417,7 +412,13 @@ void main() {
           ),
         ),
       ]);
-      expect(await rowids(s0.id), before);
+      final touched = await db
+          .customSelect(
+            'SELECT COUNT(*) AS c FROM touched WHERE track_id = ?',
+            variables: [Variable.withInt(s0.id)],
+          )
+          .getSingle();
+      expect(touched.read<int>('c'), 0);
       expect(await keysOf('track_genres', 'genre_key', s0.id), ['rock']);
       expect(await keysOf('track_composers', 'composer_key', s0.id), ['x']);
       expect(await keysOf('track_genres', 'genre_key', c0.id), ['jazz', 'pop']);

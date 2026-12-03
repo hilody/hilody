@@ -2164,7 +2164,6 @@ typedef $$TrackArtistsTableCreateCompanionBuilder =
       required String artistKey,
       required String artistName,
       required int position,
-      i0.Value<int> rowid,
     });
 typedef $$TrackArtistsTableUpdateCompanionBuilder =
     i1.TrackArtistsCompanion Function({
@@ -2172,7 +2171,6 @@ typedef $$TrackArtistsTableUpdateCompanionBuilder =
       i0.Value<String> artistKey,
       i0.Value<String> artistName,
       i0.Value<int> position,
-      i0.Value<int> rowid,
     });
 
 final class $$TrackArtistsTableReferences
@@ -2386,13 +2384,11 @@ class $$TrackArtistsTableTableManager
                 i0.Value<String> artistKey = const i0.Value.absent(),
                 i0.Value<String> artistName = const i0.Value.absent(),
                 i0.Value<int> position = const i0.Value.absent(),
-                i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.TrackArtistsCompanion(
                 trackId: trackId,
                 artistKey: artistKey,
                 artistName: artistName,
                 position: position,
-                rowid: rowid,
               ),
           createCompanionCallback:
               ({
@@ -2400,13 +2396,11 @@ class $$TrackArtistsTableTableManager
                 required String artistKey,
                 required String artistName,
                 required int position,
-                i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.TrackArtistsCompanion.insert(
                 trackId: trackId,
                 artistKey: artistKey,
                 artistName: artistName,
                 position: position,
-                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -2479,7 +2473,6 @@ typedef $$TrackComposersTableCreateCompanionBuilder =
       required String composerKey,
       required String composerName,
       required int position,
-      i0.Value<int> rowid,
     });
 typedef $$TrackComposersTableUpdateCompanionBuilder =
     i1.TrackComposersCompanion Function({
@@ -2487,7 +2480,6 @@ typedef $$TrackComposersTableUpdateCompanionBuilder =
       i0.Value<String> composerKey,
       i0.Value<String> composerName,
       i0.Value<int> position,
-      i0.Value<int> rowid,
     });
 
 final class $$TrackComposersTableReferences
@@ -2707,13 +2699,11 @@ class $$TrackComposersTableTableManager
                 i0.Value<String> composerKey = const i0.Value.absent(),
                 i0.Value<String> composerName = const i0.Value.absent(),
                 i0.Value<int> position = const i0.Value.absent(),
-                i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.TrackComposersCompanion(
                 trackId: trackId,
                 composerKey: composerKey,
                 composerName: composerName,
                 position: position,
-                rowid: rowid,
               ),
           createCompanionCallback:
               ({
@@ -2721,13 +2711,11 @@ class $$TrackComposersTableTableManager
                 required String composerKey,
                 required String composerName,
                 required int position,
-                i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.TrackComposersCompanion.insert(
                 trackId: trackId,
                 composerKey: composerKey,
                 composerName: composerName,
                 position: position,
-                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -2800,7 +2788,6 @@ typedef $$TrackGenresTableCreateCompanionBuilder =
       required String genreKey,
       required String genreName,
       required int position,
-      i0.Value<int> rowid,
     });
 typedef $$TrackGenresTableUpdateCompanionBuilder =
     i1.TrackGenresCompanion Function({
@@ -2808,7 +2795,6 @@ typedef $$TrackGenresTableUpdateCompanionBuilder =
       i0.Value<String> genreKey,
       i0.Value<String> genreName,
       i0.Value<int> position,
-      i0.Value<int> rowid,
     });
 
 final class $$TrackGenresTableReferences
@@ -3020,13 +3006,11 @@ class $$TrackGenresTableTableManager
                 i0.Value<String> genreKey = const i0.Value.absent(),
                 i0.Value<String> genreName = const i0.Value.absent(),
                 i0.Value<int> position = const i0.Value.absent(),
-                i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.TrackGenresCompanion(
                 trackId: trackId,
                 genreKey: genreKey,
                 genreName: genreName,
                 position: position,
-                rowid: rowid,
               ),
           createCompanionCallback:
               ({
@@ -3034,13 +3018,11 @@ class $$TrackGenresTableTableManager
                 required String genreKey,
                 required String genreName,
                 required int position,
-                i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.TrackGenresCompanion.insert(
                 trackId: trackId,
                 genreKey: genreKey,
                 genreName: genreName,
                 position: position,
-                rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -6274,6 +6256,10 @@ i0.Index get tracksNameKey => i0.Index(
   'tracks_name_key',
   'CREATE INDEX tracks_name_key ON tracks (name_key) WHERE status = \'present\'',
 );
+i0.Index get tracksVisible => i0.Index(
+  'tracks_visible',
+  'CREATE INDEX tracks_visible ON tracks (id) WHERE status = \'present\' AND dup_hidden = 0',
+);
 
 class $TrackDetailsTable extends i2.TrackDetails
     with i0.TableInfo<$TrackDetailsTable, i1.TrackDetail> {
@@ -6847,6 +6833,9 @@ class $TrackArtistsTable extends i2.TrackArtists
   $TrackArtistsTable createAlias(String alias) {
     return $TrackArtistsTable(attachedDatabase, alias);
   }
+
+  @override
+  bool get withoutRowId => true;
 }
 
 class TrackArtist extends i0.DataClass
@@ -6957,20 +6946,17 @@ class TrackArtistsCompanion extends i0.UpdateCompanion<i1.TrackArtist> {
   final i0.Value<String> artistKey;
   final i0.Value<String> artistName;
   final i0.Value<int> position;
-  final i0.Value<int> rowid;
   const TrackArtistsCompanion({
     this.trackId = const i0.Value.absent(),
     this.artistKey = const i0.Value.absent(),
     this.artistName = const i0.Value.absent(),
     this.position = const i0.Value.absent(),
-    this.rowid = const i0.Value.absent(),
   });
   TrackArtistsCompanion.insert({
     required int trackId,
     required String artistKey,
     required String artistName,
     required int position,
-    this.rowid = const i0.Value.absent(),
   }) : trackId = i0.Value(trackId),
        artistKey = i0.Value(artistKey),
        artistName = i0.Value(artistName),
@@ -6980,14 +6966,12 @@ class TrackArtistsCompanion extends i0.UpdateCompanion<i1.TrackArtist> {
     i0.Expression<String>? artistKey,
     i0.Expression<String>? artistName,
     i0.Expression<int>? position,
-    i0.Expression<int>? rowid,
   }) {
     return i0.RawValuesInsertable({
       if (trackId != null) 'track_id': trackId,
       if (artistKey != null) 'artist_key': artistKey,
       if (artistName != null) 'artist_name': artistName,
       if (position != null) 'position': position,
-      if (rowid != null) 'rowid': rowid,
     });
   }
 
@@ -6996,14 +6980,12 @@ class TrackArtistsCompanion extends i0.UpdateCompanion<i1.TrackArtist> {
     i0.Value<String>? artistKey,
     i0.Value<String>? artistName,
     i0.Value<int>? position,
-    i0.Value<int>? rowid,
   }) {
     return i1.TrackArtistsCompanion(
       trackId: trackId ?? this.trackId,
       artistKey: artistKey ?? this.artistKey,
       artistName: artistName ?? this.artistName,
       position: position ?? this.position,
-      rowid: rowid ?? this.rowid,
     );
   }
 
@@ -7022,9 +7004,6 @@ class TrackArtistsCompanion extends i0.UpdateCompanion<i1.TrackArtist> {
     if (position.present) {
       map['position'] = i0.Variable<int>(position.value);
     }
-    if (rowid.present) {
-      map['rowid'] = i0.Variable<int>(rowid.value);
-    }
     return map;
   }
 
@@ -7034,8 +7013,7 @@ class TrackArtistsCompanion extends i0.UpdateCompanion<i1.TrackArtist> {
           ..write('trackId: $trackId, ')
           ..write('artistKey: $artistKey, ')
           ..write('artistName: $artistName, ')
-          ..write('position: $position, ')
-          ..write('rowid: $rowid')
+          ..write('position: $position')
           ..write(')'))
         .toString();
   }
@@ -7189,6 +7167,9 @@ class $TrackComposersTable extends i2.TrackComposers
   $TrackComposersTable createAlias(String alias) {
     return $TrackComposersTable(attachedDatabase, alias);
   }
+
+  @override
+  bool get withoutRowId => true;
 }
 
 class TrackComposer extends i0.DataClass
@@ -7301,20 +7282,17 @@ class TrackComposersCompanion extends i0.UpdateCompanion<i1.TrackComposer> {
   final i0.Value<String> composerKey;
   final i0.Value<String> composerName;
   final i0.Value<int> position;
-  final i0.Value<int> rowid;
   const TrackComposersCompanion({
     this.trackId = const i0.Value.absent(),
     this.composerKey = const i0.Value.absent(),
     this.composerName = const i0.Value.absent(),
     this.position = const i0.Value.absent(),
-    this.rowid = const i0.Value.absent(),
   });
   TrackComposersCompanion.insert({
     required int trackId,
     required String composerKey,
     required String composerName,
     required int position,
-    this.rowid = const i0.Value.absent(),
   }) : trackId = i0.Value(trackId),
        composerKey = i0.Value(composerKey),
        composerName = i0.Value(composerName),
@@ -7324,14 +7302,12 @@ class TrackComposersCompanion extends i0.UpdateCompanion<i1.TrackComposer> {
     i0.Expression<String>? composerKey,
     i0.Expression<String>? composerName,
     i0.Expression<int>? position,
-    i0.Expression<int>? rowid,
   }) {
     return i0.RawValuesInsertable({
       if (trackId != null) 'track_id': trackId,
       if (composerKey != null) 'composer_key': composerKey,
       if (composerName != null) 'composer_name': composerName,
       if (position != null) 'position': position,
-      if (rowid != null) 'rowid': rowid,
     });
   }
 
@@ -7340,14 +7316,12 @@ class TrackComposersCompanion extends i0.UpdateCompanion<i1.TrackComposer> {
     i0.Value<String>? composerKey,
     i0.Value<String>? composerName,
     i0.Value<int>? position,
-    i0.Value<int>? rowid,
   }) {
     return i1.TrackComposersCompanion(
       trackId: trackId ?? this.trackId,
       composerKey: composerKey ?? this.composerKey,
       composerName: composerName ?? this.composerName,
       position: position ?? this.position,
-      rowid: rowid ?? this.rowid,
     );
   }
 
@@ -7366,9 +7340,6 @@ class TrackComposersCompanion extends i0.UpdateCompanion<i1.TrackComposer> {
     if (position.present) {
       map['position'] = i0.Variable<int>(position.value);
     }
-    if (rowid.present) {
-      map['rowid'] = i0.Variable<int>(rowid.value);
-    }
     return map;
   }
 
@@ -7378,8 +7349,7 @@ class TrackComposersCompanion extends i0.UpdateCompanion<i1.TrackComposer> {
           ..write('trackId: $trackId, ')
           ..write('composerKey: $composerKey, ')
           ..write('composerName: $composerName, ')
-          ..write('position: $position, ')
-          ..write('rowid: $rowid')
+          ..write('position: $position')
           ..write(')'))
         .toString();
   }
@@ -7526,6 +7496,9 @@ class $TrackGenresTable extends i2.TrackGenres
   $TrackGenresTable createAlias(String alias) {
     return $TrackGenresTable(attachedDatabase, alias);
   }
+
+  @override
+  bool get withoutRowId => true;
 }
 
 class TrackGenre extends i0.DataClass implements i0.Insertable<i1.TrackGenre> {
@@ -7633,20 +7606,17 @@ class TrackGenresCompanion extends i0.UpdateCompanion<i1.TrackGenre> {
   final i0.Value<String> genreKey;
   final i0.Value<String> genreName;
   final i0.Value<int> position;
-  final i0.Value<int> rowid;
   const TrackGenresCompanion({
     this.trackId = const i0.Value.absent(),
     this.genreKey = const i0.Value.absent(),
     this.genreName = const i0.Value.absent(),
     this.position = const i0.Value.absent(),
-    this.rowid = const i0.Value.absent(),
   });
   TrackGenresCompanion.insert({
     required int trackId,
     required String genreKey,
     required String genreName,
     required int position,
-    this.rowid = const i0.Value.absent(),
   }) : trackId = i0.Value(trackId),
        genreKey = i0.Value(genreKey),
        genreName = i0.Value(genreName),
@@ -7656,14 +7626,12 @@ class TrackGenresCompanion extends i0.UpdateCompanion<i1.TrackGenre> {
     i0.Expression<String>? genreKey,
     i0.Expression<String>? genreName,
     i0.Expression<int>? position,
-    i0.Expression<int>? rowid,
   }) {
     return i0.RawValuesInsertable({
       if (trackId != null) 'track_id': trackId,
       if (genreKey != null) 'genre_key': genreKey,
       if (genreName != null) 'genre_name': genreName,
       if (position != null) 'position': position,
-      if (rowid != null) 'rowid': rowid,
     });
   }
 
@@ -7672,14 +7640,12 @@ class TrackGenresCompanion extends i0.UpdateCompanion<i1.TrackGenre> {
     i0.Value<String>? genreKey,
     i0.Value<String>? genreName,
     i0.Value<int>? position,
-    i0.Value<int>? rowid,
   }) {
     return i1.TrackGenresCompanion(
       trackId: trackId ?? this.trackId,
       genreKey: genreKey ?? this.genreKey,
       genreName: genreName ?? this.genreName,
       position: position ?? this.position,
-      rowid: rowid ?? this.rowid,
     );
   }
 
@@ -7698,9 +7664,6 @@ class TrackGenresCompanion extends i0.UpdateCompanion<i1.TrackGenre> {
     if (position.present) {
       map['position'] = i0.Variable<int>(position.value);
     }
-    if (rowid.present) {
-      map['rowid'] = i0.Variable<int>(rowid.value);
-    }
     return map;
   }
 
@@ -7710,8 +7673,7 @@ class TrackGenresCompanion extends i0.UpdateCompanion<i1.TrackGenre> {
           ..write('trackId: $trackId, ')
           ..write('genreKey: $genreKey, ')
           ..write('genreName: $genreName, ')
-          ..write('position: $position, ')
-          ..write('rowid: $rowid')
+          ..write('position: $position')
           ..write(')'))
         .toString();
   }

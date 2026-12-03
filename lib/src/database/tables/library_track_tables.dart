@@ -38,6 +38,12 @@ abstract final class TrackStatus {
   'CREATE INDEX tracks_name_key ON tracks (name_key) '
   "WHERE status = 'present'",
 )
+// Covers the visibility probe of the Genres list: one tiny b-tree answers
+// "is this track visible" without reading the wide `tracks` row.
+@TableIndex.sql(
+  'CREATE INDEX tracks_visible ON tracks (id) '
+  "WHERE status = 'present' AND dup_hidden = 0",
+)
 class Tracks extends Table {
   // Identity
   IntColumn get id => integer().autoIncrement()();
@@ -209,6 +215,11 @@ class TrackArtists extends Table {
 
   @override
   Set<Column> get primaryKey => {artistKey, trackId};
+
+  /// The key-ordered primary key carries the name, so a group scan reads
+  /// one b-tree and needs no row lookup.
+  @override
+  bool get withoutRowId => true;
 }
 
 /// Composers of a track in tag order. Same shape as [TrackArtists]; owned
@@ -228,6 +239,11 @@ class TrackComposers extends Table {
 
   @override
   Set<Column> get primaryKey => {composerKey, trackId};
+
+  /// The key-ordered primary key carries the name, so a group scan reads
+  /// one b-tree and needs no row lookup.
+  @override
+  bool get withoutRowId => true;
 }
 
 /// Genres of a track in tag order, split on `;`. Same shape as
@@ -247,4 +263,9 @@ class TrackGenres extends Table {
 
   @override
   Set<Column> get primaryKey => {genreKey, trackId};
+
+  /// The key-ordered primary key carries the name, so a group scan reads
+  /// one b-tree and needs no row lookup.
+  @override
+  bool get withoutRowId => true;
 }

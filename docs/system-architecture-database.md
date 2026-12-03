@@ -381,6 +381,7 @@ User columns survive every snapshot upsert.
 | `tracks_language` | `(language)` | |
 | `tracks_cover_version` | `(cover_scan_version) WHERE status = 'present'` | Scanner: rows with an old cover pass. |
 | `tracks_name_key` | `(name_key) WHERE status = 'present'` | Finds names held by two or more present rows in `applyDuplicateHiding`. |
+| `tracks_visible` | `(id) WHERE status = 'present' AND dup_hidden = 0` | Covering probe of the Genres list: visibility of a track without reading its row. |
 
 The UNIQUE `(source_id, locator)` also creates an implicit index.
 
@@ -427,7 +428,7 @@ Primary key `(artist_key, track_id)`; index `track_artists_track` on `(track_id)
 
 ### track_composers and track_genres
 
-Owner: library. File: `tables/library_track_tables.dart`. Sync: derived. Owned children of `tracks` (join `trackOwnedChildTables`). Same shape as `track_artists`: `track_id` (FK `tracks.id` RESTRICT), `composer_key` / `genre_key` (`groupKey(name)`), `composer_name` / `genre_name`, `position`; primary key `(composer_key, track_id)` / `(genre_key, track_id)`; index `track_composers_track` / `track_genres_track` on `(track_id)`. `track_genres` is the only source of the genre groups (Genres list, `SongScope.genre`, song info link); `tracks.genre` stays as the display text and `genre_search` for search. Composers are split with the user's artist rules; genres only on `;` (`genreSplitRules`). `writeTrackNames` writes the lists of one track in the batch transaction: one multi-row INSERT per list, no DELETE for a row new in the batch, one notify per table per batch.
+Owner: library. File: `tables/library_track_tables.dart`. Sync: derived. Owned children of `tracks` (join `trackOwnedChildTables`). Same shape as `track_artists`: `track_id` (FK `tracks.id` RESTRICT), `composer_key` / `genre_key` (`groupKey(name)`), `composer_name` / `genre_name`, `position`; primary key `(composer_key, track_id)` / `(genre_key, track_id)` (all three child tables are `WITHOUT ROWID`, so a key-ordered group scan reads the name from the primary key b-tree with no row lookup); index `track_composers_track` / `track_genres_track` on `(track_id)`. `track_genres` is the only source of the genre groups (Genres list, `SongScope.genre`, song info link); `tracks.genre` stays as the display text and `genre_search` for search. Composers are split with the user's artist rules; genres only on `;` (`genreSplitRules`). `writeTrackNames` writes the lists of one track in the batch transaction: one multi-row INSERT per list, no DELETE for a row new in the batch, one notify per table per batch.
 
 ### track_lyrics_choices: Coded with offline lyrics
 

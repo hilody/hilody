@@ -25,6 +25,7 @@ void main() {
     String? album,
     String? albumArtist,
     String? genre,
+    List<String>? genres,
     String? language,
     bool detected = false,
     int? year,
@@ -37,6 +38,7 @@ void main() {
     album: album,
     albumArtist: albumArtist,
     genre: genre,
+    genres: genres,
     language: language,
     languageDetected: detected,
     year: year,
@@ -106,6 +108,15 @@ void main() {
     final unknown = await add('4.flac');
     expect(unknown, greaterThan(0));
     expect((await groupTotals(db, const SongScope.language(null))).tracks, 1);
+  });
+
+  test('a multi-genre track counts once in a genre scope', () async {
+    await add('1.flac', genres: ['Rock', 'Pop'], durationMs: 100);
+    await add('2.flac', genres: ['Pop'], durationMs: 50);
+    final rock = await groupTotals(db, const SongScope.genre('rock'));
+    expect((rock.tracks, rock.durationMs), (1, 100));
+    final pop = await groupTotals(db, const SongScope.genre('pop'));
+    expect((pop.tracks, pop.durationMs), (2, 150));
   });
 
   test('GroupShelves compares both lists by element', () {

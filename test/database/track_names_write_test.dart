@@ -165,19 +165,17 @@ void main() {
     expect(log.updatesMatching('DELETE'), 3);
   });
 
-  test('unchanged list keeps its rowids', () async {
+  test('unchanged list sends no INSERT', () async {
     await write(track, [(key: 'a', name: 'A'), (key: 'b', name: 'B')]);
-    final before = await db
-        .customSelect('SELECT rowid AS r FROM track_artists ORDER BY position')
-        .get();
-    await write(track, [(key: 'a', name: 'A'), (key: 'b', name: 'B')]);
-    final after = await db
-        .customSelect('SELECT rowid AS r FROM track_artists ORDER BY position')
-        .get();
-    expect(
-      after.map((r) => r.read<int>('r')),
-      before.map((r) => r.read<int>('r')),
+    await db.customStatement('CREATE TABLE touched (n INTEGER)');
+    await db.customStatement(
+      'CREATE TRIGGER touch AFTER INSERT ON track_artists '
+      'BEGIN INSERT INTO touched VALUES (1); END',
     );
+    await write(track, [(key: 'a', name: 'A'), (key: 'b', name: 'B')]);
+    final n = await db.customSelect('SELECT COUNT(*) AS c FROM touched').get();
+    expect(n.single.read<int>('c'), 0);
+    expect((await rows()).map((r) => r.artistKey), ['a', 'b']);
   });
 
   test('a name-only change is rewritten', () async {

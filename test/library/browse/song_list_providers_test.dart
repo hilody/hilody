@@ -422,14 +422,14 @@ void main() {
         source: src,
         locator: '1.flac',
         artists: ['Đen'],
-        genre: 'Rap',
+        genre: 'Zouk',
       );
       await addLibraryTrack(
         db,
         source: src,
         locator: '2.flac',
         artists: ['Abe', 'Đen'],
-        genre: 'Pop',
+        genre: 'Élan',
       );
       final artists = collect(artistSummariesProvider);
       final genres = collect(genreSummariesProvider);
@@ -449,14 +449,14 @@ void main() {
       );
       expect(
         c.read(genreListProvider(byName)).requireValue.map((g) => g.name),
-        ['Pop', 'Rap'],
+        ['Élan', 'Zouk'],
       );
       expect(
         c
-            .read(genreListProvider((sort: byName.sort, filter: 'ra')))
+            .read(genreListProvider((sort: byName.sort, filter: 'zo')))
             .requireValue
             .single,
-        isA<GenreSummary>().having((g) => g.name, 'name', 'Rap'),
+        isA<GenreSummary>().having((g) => g.name, 'name', 'Zouk'),
       );
     });
   });

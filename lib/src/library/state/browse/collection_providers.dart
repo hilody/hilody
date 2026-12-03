@@ -52,7 +52,7 @@ final artistSummariesProvider = StreamProvider.autoDispose<List<ArtistSummary>>(
   },
 );
 
-/// Genres, name order.
+/// Genres, key order (`genreListProvider` sorts by name).
 final genreSummariesProvider = StreamProvider.autoDispose<List<GenreSummary>>((
   ref,
 ) {
@@ -161,10 +161,14 @@ final genreListProvider = Provider.autoDispose
           .watch(genreSummariesProvider)
           .mapKeepingValue(
             (all) => arrangeByName(
+              // The query is in key order; arrangeByName wants name order.
               [
                 for (final g in all)
                   if (match(g.name)) g,
-              ],
+              ]..sort((a, b) {
+                final c = sortKeyOf(a.name).compareTo(sortKeyOf(b.name));
+                return c != 0 ? c : a.key.compareTo(b.key);
+              }),
               key.sort,
               (g) => sortKeyOf(g.name),
               (spec) =>

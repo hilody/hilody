@@ -119,6 +119,7 @@ void main() {
       'tracks_language',
       'tracks_name_key',
       'tracks_status',
+      'tracks_visible',
     ]);
   });
 
@@ -135,6 +136,7 @@ void main() {
         'tracks_language',
         'tracks_cover_version',
         'tracks_name_key',
+        'tracks_visible',
         'track_artists_track',
         'track_composers_track',
         'track_genres_track',
