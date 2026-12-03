@@ -58,6 +58,7 @@ sheet-root @@ useRootNavigator:\s*false @@ modal on a tab navigator: sheets and 
 kui-raw-dialog @@ \b(showDialog|showModalBottomSheet|showGeneralDialog)\s*(<[^>]*>)?\( @@ raw Material dialog or sheet in kanaru_ui: only the modal surface owners call it @@ packages/kanaru_ui/lib/
 kui-scrim-45 @@ Color\(0x73000000\) @@ scrim colour copy: use kScrim45 (kanaru_ui k_modal_surface.dart) @@ packages/kanaru_ui/lib/
 test-fake @@ implements[^{]*\b(AppPaths|LibraryScanCommands|DocumentPicker|PlaybackCommands|FavoritesController)\b @@ test double of a cross-area interface: use the shared fake in test/support/ (TestAppPaths, FakeScanCommands, FakeDocumentPicker, FakePlaybackCommands, FakeFavorites), or mark a scenario double that does more @@ test/
+test-settle-def @@ ^\s*(static\s+)?Future<\w+>\s+_?(settleIo|pumpUntil|until|untilAsync|flushIo|letStreamsArrive|eventually|waitUntil)\s*\( @@ async settle / until helper copy in a test: use settleIo / pumpUntil / until (test/support/async_settle.dart), or mark a helper that must wait differently with the reason @@ test/
 # rules end
 RULES
 )

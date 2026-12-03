@@ -119,6 +119,9 @@ section. `tool/check_reuse --list-rules` lists the rules.
   for the legitimate survivors. A scenario double in `test/` that does more than
   the shared fake (an extra interface, scripted dialogs, call times) stays with
   `// reuse-ok: test-fake: <what it does more>` above its class.
+  A test helper that must wait differently (real file I/O with no state to poll,
+  a bounded microtask poll) keeps its name with
+  `// reuse-ok: test-settle-def: <why the toolkit does not fit>`.
   Patterns are POSIX ERE read by git: `\b`, `\s`, `\w` only outside
   brackets, `[[:alnum:]_]` inside.
 
@@ -156,6 +159,10 @@ section. `tool/check_reuse --list-rules` lists the rules.
 | Test double of `DocumentPicker` | `FakeDocumentPicker` (strict: a member without a handler records in `unexpectedCalls`, throws, and fails the test at tear-down; `.inMemory()` for read / write / discard) | `test/support/fake_document_picker.dart` | `test-fake` |
 | Test double of `FavoritesController` | `FakeFavorites(set:, toggle:)` / `.recording()` (strict like the picker; `failure`, `gate`) | `test/support/fake_favorites.dart` | `test-fake` |
 | Test double of `PlaybackCommands` | `FakePlaybackCommands` | `test/support/fake_playback_commands.dart` | `test-fake` |
+| Let async work finish in a widget test (in-memory drift streams / microtasks only) | `settleIo(t, rounds:, step:, andSettle:)`; never for file, isolate, socket or stopwatch work | `test/support/async_settle.dart` | `test-settle-def` |
+| Wait for a visible / provider state in a widget test | `pumpUntil(t, done, what:)` real-work mode (moves no fake time; real `timeout`); `step:` + `maxFake:` only for work on the fake clock | `test/support/async_settle.dart` | `test-settle-def` |
+| Wait for a condition in a pure Dart test (real I/O, isolates, timers) | `until(done, what:, timeout:)`; inside `testWidgets` pass `tester:` | `test/support/async_settle.dart` | `test-settle-def` |
+| Flush microtasks only | `pumpEventQueue(times: N)` (no helper) | `flutter_test` | |
 | Test settings store and database | `MemorySettingsStore`, `openTestDb()` | `test/support/`, `test/database/support/test_db.dart` | |
 
 ## Generated code
