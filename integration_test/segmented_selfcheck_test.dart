@@ -100,13 +100,22 @@ void main() {
     }
 
     Future<void> setScale(int percent) async {
-      await container.read(appTextScaleProvider.notifier).set(percent);
+      final big = percent >= 200;
+      if (big) {
+        // The app setting snaps 200 to 150 and a system-only change does not
+        // re-notify MediaQuery, so change both: 1.4 x 1.5 = 2.1, capped at 2.0.
+        tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+        await container.read(appTextScaleProvider.notifier).set(150);
+      } else {
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+        await container.read(appTextScaleProvider.notifier).set(percent);
+      }
       final anchor = find.byType(Scaffold);
       await app.pumpUntil(() {
         if (anchor.evaluate().isEmpty) return false;
         final scaled = MediaQuery.textScalerOf(anchor.evaluate().first)
             .scale(14);
-        return percent >= 200 ? scaled >= 27 : scaled < 20;
+        return big ? scaled >= 27.9 : scaled < 20;
       }, what: 'text scale $percent %');
       await settle();
     }
@@ -223,6 +232,7 @@ void main() {
       }
     } finally {
       try {
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
         await container.read(appTextScaleProvider.notifier).set(originalScale);
         await settle();
         debugPrint('SEG-CHECK restored text scale $originalScale');
