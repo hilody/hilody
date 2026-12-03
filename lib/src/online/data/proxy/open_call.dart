@@ -8,7 +8,8 @@ import 'proxy_limits.dart';
 /// engine abandoned it.
 class OpenCall {
   OpenCall(this.seq, Future<void> abandoned, this._clock, ProxyLimits limits)
-    : _endsAt = _clock.now().add(limits.openDeadline) {
+    : _startedAt = _clock.now(),
+      _endsAt = _clock.now().add(limits.openDeadline) {
     _timer = _clock.timer(limits.openDeadline, () {
       expired = true;
       _expired.complete();
@@ -18,6 +19,7 @@ class OpenCall {
 
   final int seq;
   final OpenClock _clock;
+  final DateTime _startedAt;
   final DateTime _endsAt;
   late final Timer _timer;
   final _gone = Completer<void>();
@@ -31,6 +33,9 @@ class OpenCall {
 
   /// Counted in `Playthrough.refs`; set by the owner with its release.
   void Function()? onAbandoned;
+
+  /// Time since the call began.
+  Duration elapsed() => _clock.now().difference(_startedAt);
 
   /// Time left of the open deadline.
   Duration left() => _endsAt.difference(_clock.now());

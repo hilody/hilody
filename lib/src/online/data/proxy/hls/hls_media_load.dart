@@ -136,7 +136,10 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
       deadline: budget,
       cancel: cancel,
     );
-    if (got is! WholeOk) return Err(failureOfWhole(got, name, site, clock));
+    if (got is! WholeOk) {
+      final took = timer.elapsed;
+      return Err(failureOfWhole(got, name, site, clock, took: took));
+    }
     final outcome = await parseHlsBodyOffThread(got.bytes, got.finalUrl);
     if (cancel.isCancelled) return const Err(null);
     if (outcome is! ParseOk) {

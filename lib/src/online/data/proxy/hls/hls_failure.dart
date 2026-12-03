@@ -36,13 +36,14 @@ RemoteFailure failureOfFlatRefusal(FlatRefusalKind kind, UpstreamSite site) {
 
 /// The failure to record for a fetch that did not return bytes, or null when
 /// the caller cancelled. [step] (`playlist`, `media`, `init`) only names the
-/// log line. Must not be called with a [WholeOk].
+/// log line; [took] is how long the step ran. Must not be called with a [WholeOk].
 RemoteFailure? failureOfWhole(
   WholeResult result,
   String step,
   UpstreamSite site,
-  DateTime Function() clock,
-) {
+  DateTime Function() clock, {
+  Duration? took,
+}) {
   switch (result) {
     case WholeStatus(:final status, :final retryAfter):
       _log.info('hls $step http-$status (${site.installId})');
@@ -61,6 +62,16 @@ RemoteFailure? failureOfWhole(
         sourceName: site.sourceName,
       );
     case WholeFailed(:final failure):
+      // Kind, code and time only (about 0 ms: lookup or refusal; seconds:
+      // connect timeout): never a URL or host. A cancel is no failure.
+      if (failure != null) {
+        _log.info(
+          'hls $step failed ${failure.kind.name}'
+          '${failure.code == null ? '' : ' ${failure.code}'}'
+          '${took == null ? '' : ' after ${took.inMilliseconds} ms'} '
+          '(${site.installId})',
+        );
+      }
       return failure;
     case WholeOk():
       throw StateError('no failure in a successful fetch');

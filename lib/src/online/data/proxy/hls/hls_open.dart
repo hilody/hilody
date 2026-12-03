@@ -107,7 +107,11 @@ Future<HlsOpenResult> openHls(
     deadline: budget,
     cancel: cancel,
   );
-  if (got is! WholeOk) return Err(failureOfWhole(got, 'init', site, clock));
+  if (got is! WholeOk) {
+    return Err(
+      failureOfWhole(got, 'init', site, clock, took: initTimer.elapsed),
+    );
+  }
   logHlsTiming('init', initTimer.elapsedMilliseconds);
   if (cancel.isCancelled) return const Err(null);
   final segments = load.media.segments;
