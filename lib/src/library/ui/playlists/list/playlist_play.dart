@@ -29,6 +29,7 @@ Future<void> playPlaylist(
   PlaylistSummary summary,
 ) async {
   final requests = ref.read(playRequestsProvider.notifier);
+  // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
   final request = requests.begin();
   final store = ref.read(playlistStoreProvider);
   final commands = ref.read(playbackCommandsProvider);

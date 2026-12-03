@@ -35,6 +35,7 @@ class WalkRequest {
   final bool respectNomedia;
 }
 
+// reuse-ok: path-helper: walk keys are relative to the scan root, not absolute paths
 bool _isSameOrInside(String ancestor, String path) =>
     path == ancestor || path.startsWith('$ancestor/');
 
@@ -80,6 +81,7 @@ AudioListing walkAudioTree(WalkRequest request) {
   bool emptyMeansUnmounted(String dir) =>
       request.mountPoints.contains(dir) ||
       request.removableMediaPrefixes.any(
+        // reuse-ok: path-helper: walk keys are relative to the scan root, not absolute paths
         (prefix) => _isSameOrInside(prefix, dir),
       );
 

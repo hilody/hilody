@@ -1,0 +1,2 @@
+Future<int?> _readCanary() async => null;
+final mpvCanary = _readInt('volume');

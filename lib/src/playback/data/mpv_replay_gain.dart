@@ -32,6 +32,7 @@ class MpvReplayGain {
   final bool Function() isDisposed;
 
   ReplayGainOptions _sent = ReplayGainOptions.engineDefault;
+  // reuse-ok: serial-chain: ReplayGain queue kept off the engine chain on purpose
   Future<void> _queue = Future.value();
 
   /// The options set last, successfully.

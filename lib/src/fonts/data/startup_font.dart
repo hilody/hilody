@@ -48,6 +48,7 @@ Future<String> prepareStartupFont({
     var stored = defaultFontId;
     if (raw != null) {
       try {
+        // reuse-ok: settings-decode: compares the raw stored value
         stored = fontSetting.decode(raw);
       } on FormatException catch (e) {
         _log.warning('Stored font is invalid, using the default: $e');

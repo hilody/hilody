@@ -114,9 +114,11 @@ ConfigCheck _numberCheck(InputField field, num number, bool whole) {
   if (valueProblem(field, number) == null) return ConfigCheck.value(number);
   final min = field.min;
   final max = field.max;
+  // reuse-ok: config-bounds: picks which bound the message names
   if (min != null && number < min) {
     return ConfigCheck.bad(ConfigIssue(ConfigIssueKind.belowMin, min));
   }
+  // reuse-ok: config-bounds: picks which bound the message names
   if (max != null && number > max) {
     return ConfigCheck.bad(ConfigIssue(ConfigIssueKind.aboveMax, max));
   }
@@ -208,6 +210,7 @@ MapCheck checkMap(MapField field, List<(String, String)> rows) {
   }
   final max = configItemCap(field.maxItems);
   ConfigIssue? issue;
+  // reuse-ok: config-bounds: map row count check
   if (rows.length > max) {
     issue = ConfigIssue(ConfigIssueKind.tooManyItems, max);
   } else if (rows.isEmpty && field.required) {

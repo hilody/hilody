@@ -38,6 +38,7 @@ Future<void> playIds(
   Random? random,
 }) async {
   if (ids.isEmpty) return;
+  // reuse-ok: play-start: playIds, the one place that starts playback after begin()
   await commands.playTracks(
     ids,
     startIndex: shuffle ? (random ?? Random()).nextInt(ids.length) : startIndex,

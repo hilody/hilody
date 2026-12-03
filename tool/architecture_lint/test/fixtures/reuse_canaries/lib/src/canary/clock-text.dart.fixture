@@ -1,0 +1,3 @@
+final clockSeconds = (total % 60).toString().padLeft(2, '0');
+final clockHour = now.hour.toString().padLeft(2, '0');
+final clockName = countdownText(total);

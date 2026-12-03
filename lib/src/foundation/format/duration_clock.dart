@@ -9,6 +9,7 @@ String formatClock(Duration d, {bool roundUp = false}) {
   final total = roundUp ? (ms + 999) ~/ 1000 : ms ~/ 1000;
   final h = total ~/ 3600;
   final m = (total % 3600) ~/ 60;
+  // reuse-ok: clock-text: formatClock itself
   final ss = (total % 60).toString().padLeft(2, '0');
   return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$ss' : '$m:$ss';
 }

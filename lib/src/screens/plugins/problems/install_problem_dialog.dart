@@ -14,6 +14,7 @@ Future<bool> showInstallProblem(
   BuildContext context,
   InstallProblem problem,
 ) async {
+  // reuse-ok: confirm-dialog: problem notice with a retry choice
   final result = await showKDialog<bool>(
     context,
     builder: (_) => switch (problem.kind) {

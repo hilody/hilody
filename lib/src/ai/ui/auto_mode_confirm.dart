@@ -38,6 +38,7 @@ Future<bool> confirmAutoMode(
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
   final askNotifier = ref.read(aiAutoAskProvider.notifier);
+  // reuse-ok: confirm-dialog: has a "don't ask again" choice, not a plain confirm
   final again = await showKDialog<bool>(
     context,
     builder: (_) => _AutoModeDialog(

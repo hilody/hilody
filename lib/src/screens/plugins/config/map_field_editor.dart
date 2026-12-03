@@ -83,6 +83,7 @@ class _MapFieldEditorState extends State<MapFieldEditor>
           rowErrors: {
             for (final e
                 in (check?.rowIssues ?? const <int, ConfigIssue>{}).entries)
+              // reuse-ok: config-field-error: per-row issues; the field line uses configFieldError
               e.key: configIssueText(l10n, e.value),
           },
         ),

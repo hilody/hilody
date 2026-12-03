@@ -6,6 +6,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 dart run tool/merge_arb.dart --check
+tool/check_reuse
 flutter gen-l10n
 flutter analyze
 dart analyze

@@ -127,6 +127,7 @@ class PluginRunLog {
   /// tests do.
   Future<void> whenIdle([String? installId]) async {
     if (installId != null) {
+      // reuse-ok: serial-chain: one queue per plugin install id
       await (_tails[installId] ?? Future<void>.value());
       return;
     }
@@ -134,12 +135,15 @@ class PluginRunLog {
   }
 
   Future<void> _enqueue(String id, Future<void> Function() job) {
+    // reuse-ok: serial-chain: one queue per plugin install id
     final previous = _tails[id] ?? Future<void>.value();
     final done = previous.then((_) => job()).catchError((Object e) {
       _reportFailure(e);
     });
+    // reuse-ok: serial-chain: one queue per plugin install id
     _tails[id] = done;
     return done.whenComplete(() {
+      // reuse-ok: serial-chain: one queue per plugin install id
       if (identical(_tails[id], done)) _tails.remove(id);
     });
   }

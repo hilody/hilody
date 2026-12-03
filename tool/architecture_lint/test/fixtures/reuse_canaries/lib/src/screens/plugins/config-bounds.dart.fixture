@@ -1,0 +1,3 @@
+bool boundsNumber() => number < max;
+bool boundsLength() => length > min;
+bool boundsItems() => count > configMaxItems;

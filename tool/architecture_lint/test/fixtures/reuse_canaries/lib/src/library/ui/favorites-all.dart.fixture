@@ -1,0 +1,1 @@
+final favCanary = favoriteTrackIdsProvider.future;

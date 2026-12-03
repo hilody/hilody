@@ -1,0 +1,289 @@
+#!/usr/bin/env bash
+# Reuse gate: blocks code that re-implements a helper the app already has.
+# One rule = one regex over a scope (`rule table` below). A hit fails unless
+# the hit line, or the line directly above it, holds
+#   // reuse-ok: <rule-id>: <reason>
+# naming that rule, with a reason. A marker that excuses nothing, names an
+# unknown rule or has no reason fails too. The table of helpers to use is
+# `## Use what exists` in docs/code-standards.md.
+#
+#   tool/check_reuse [root]       check the git tree at root (default: repo root)
+#   tool/check_reuse --list-rules       rule ids, one per line
+#   tool/check_reuse --list-patterns    "id<TAB>pattern" per rule
+#   tool/check_reuse --list-scopes      "id<TAB>scope pathspecs" per rule
+#
+# Fail closed: `git grep` exit 1 means "no hit"; exit >= 2 (bad pattern, not a
+# repo) fails the gate. Patterns are POSIX ERE read by git (glibc): GNU \b \s \w
+# work outside bracket expressions only; inside brackets use [[:alnum:]_] and
+# friends. The self-test (tool/architecture_lint/test/check_reuse_test.dart)
+# plants one hit per rule, so a broken pattern fails CI.
+set -euo pipefail
+# Byte-wise regex matching: much faster in glibc, and the patterns are ASCII.
+export LC_ALL=C
+
+DUP_ID='dup-top-level-name'
+DUP_MESSAGE='a public top-level function with this name is defined in another file; reuse it or add a marker on every definition'
+
+# One rule per line: id @@ ERE @@ message @@ scope [--except scope...].
+# Scopes are pathspecs relative to the repo root. Comment lines and generated
+# files never count as hits.
+RULES_TABLE=$(
+  cat <<'RULES'
+list-equality @@ bool _?[a-zA-Z]*(same|Same|[eE]qual)[A-Za-z]*\s*(<[^>]*>)?\(\s*(List|Set|Map|Iterable)<  @@ collection comparator: use `collection` equalities in domain/, listEquals / setEquals / mapEquals elsewhere @@ lib/ packages/kanaru_ui/lib/
+serial-chain @@ Future<void>\??\s+_[a-zA-Z]+ = Future\.value\(\)|_[a-zA-Z]+ = _[a-zA-Z]+\.then\(|_tails\[ @@ home-made serial async queue: use SerialChain (foundation/async/serial_chain.dart) @@ lib/
+clock-text @@ % 60\)\.toString\(\)\.padLeft\(2|\.(hour|minute|second)\.toString\(\)\.padLeft\(2|\b(countdownText|formatInfoDuration|formatTrackLength|lyricsClock)\(  @@ duration text by hand: use formatClock (foundation/format/duration_clock.dart) @@ lib/ packages/kanaru_ui/lib/
+time-of-day @@ DateFormat(\.Hm\(|\(['"]HH:mm['"]\))|alwaysUse24HourFormat|\b(formatTimeOfDay|chatClock)\(|formatClock\(context @@ time of day by hand: use timeOfDayText (foundation/format/time_of_day_text.dart) @@ lib/ packages/kanaru_ui/lib/
+text-fold @@ String _fold[[:alnum:]_]*\(|foldForMatch\( @@ text folding copy: use foldDiacritics / asciiLower (foundation/text/text_fold.dart) @@ lib/ packages/kanaru_ui/lib/
+path-helper @@ \b(isSameOrInside|isSameOrInsideRoot|_sameOrInside|_isSameOrInside|trimTrailingSlashes|_dirOf|_parentOf|_parentKey|_extensionOf|fileStem|stemOf)\b|^\s*(static\s+)?(bool|String) _?(normalizeRootPath|isPathInside|folderKeyOf|fileExtensionOf|fileStemOf)\( @@ path text helper copy: use foundation/path/posix_path.dart @@ lib/ packages/kanaru_ui/lib/
+mpv-property @@ Future<(String|int|double)\?>\s+_(read|try)[A-Za-z]*\(|\b_(try|readInt|readString|readDouble)\( @@ mpv property read copy: use MpvPropertyRead (playback/data/mpv_options.dart) @@ lib/src/playback/
+settings-decode @@ [sS]etting\.decode\(raw\) @@ setting decode by hand: use readSetting / writeSetting (platform/domain/setting.dart) @@ lib/
+playable-rule @@ TrackAvailability\.present @@ playable rule copy: use isPlayableTrack / PlayableQueue (media/domain/track_playable.dart) @@ lib/src/library/ui/ lib/src/screens/ lib/src/ai/ui/
+favorites-all @@ favoriteTrackIdsProvider\.future @@ add-all-to-Favorites copy: use favoriteAllRow + addAllToFavoritesAndSay (library/ui/menus/) @@ lib/src/library/ui/
+play-start @@ \.playTracks\( @@ new play path: start with PlayRequests.begin() and playIds (library/state/play/play_requests.dart) @@ lib/ --except lib/src/playback/
+play-request @@ [rR]equests[A-Za-z_]*\.begin\(\)|playRequestsProvider\.notifier\)\.begin\(\) @@ new play path: follow the contract in docs/system-architecture-library.md (number in the synchronous part, isNewest right before playTracks), add its `// reuse-ok: play-request: <reason>` marker in the same PR, the reviewer checks the contract @@ lib/
+run-fault @@ FetchFailureKind\. @@ plugin run result classifier copy: use classifyFault -> RunFault (plugins/domain/run/run_fault.dart) @@ lib/src/lyrics/ lib/src/online/ lib/src/ai/
+page-layer @@ PopScope\( @@ page Back/Esc layer copy: use PageLayerScope + ListFilter (library/ui/browse/) @@ lib/src/library/ui/browse/ lib/src/library/ui/detail/
+confirm-dialog @@ showKDialog<bool\??>\( @@ confirm dialog copy: use confirmAction (kanaru_ui k_dialog.dart) @@ lib/
+destructive-color @@ backgroundColor:\s*(scheme|colorScheme|Theme\.of\(context\)\.colorScheme)\.error\b @@ destructive fill copy: use KDestructiveButton or confirmAction(destructive: ...) @@ lib/
+name-field-filter @@ FilteringTextInputFormatter\.deny\( @@ playlist name field copy: use the field of edit_playlist_fields.dart @@ lib/src/library/ui/
+plugin-image @@ Image\.memory\( @@ plugin picture copy: use KImageTile (kanaru_ui k_image_tile.dart) @@ lib/
+config-bounds @@ number [<>] (min|max)|length [<>] (min|max)|[<>] configMaxItems @@ plugin config bound check copy: use plugins/domain/config/config_input_checks.dart and config_value_rules.dart @@ lib/src/screens/plugins/ lib/src/plugins/domain/config/
+config-field-error @@ configIssueText\( @@ editor error line copy: use configFieldError (screens/plugins/config/config_texts.dart) @@ lib/
+modal-close-once @@ \b_closeWhenCurrent\b @@ modal close-once copy: use KModalCloseOnce (kanaru_ui k_modal_close_once.dart) @@ lib/
+audio-blocked @@ audio != MediaPermissionStatus\.granted @@ audio permission test copy: use MediaPermissionState.audioBlocked @@ lib/
+plugin-page-location @@ settings/plugins/p/ @@ plugin page link by hand: use pluginPageLocation (plugins/domain/plugin_page_location.dart) @@ lib/
+router-top-location @@ ImperativeRouteMatch @@ page-on-top test copy: use routerTopLocation (library/ui/router_top_location.dart) @@ lib/
+raw-dialog @@ \b(showDialog|showModalBottomSheet|showGeneralDialog)\s*(<[^>]*>)?\( @@ raw Material dialog or sheet: use showKDialog / showKSheet / confirmAction @@ lib/
+sheet-root @@ useRootNavigator:\s*false @@ modal on a tab navigator: sheets and dialogs use the root navigator; a stay-in-tab opener needs a marker with the reason @@ lib/ packages/kanaru_ui/lib/
+kui-raw-dialog @@ \b(showDialog|showModalBottomSheet|showGeneralDialog)\s*(<[^>]*>)?\( @@ raw Material dialog or sheet in kanaru_ui: only the modal surface owners call it @@ packages/kanaru_ui/lib/
+kui-scrim-45 @@ Color\(0x73000000\) @@ scrim colour copy: use kScrim45 (kanaru_ui k_modal_surface.dart) @@ packages/kanaru_ui/lib/
+# rules end
+RULES
+)
+
+IDS=() RES=() MSGS=() SCOPES=()
+while IFS= read -r line; do
+  [[ -z $line || $line == \#* ]] && continue
+  sep=' @@ '
+  f=()
+  rest=$line
+  while [[ $rest == *"$sep"* ]]; do
+    f+=("${rest%%"$sep"*}")
+    rest=${rest#*"$sep"}
+  done
+  f+=("$rest")
+  if ((${#f[@]} != 4)); then
+    echo "check_reuse: malformed rule line: $line" >&2
+    exit 2
+  fi
+  IDS+=("${f[0]}")
+  pat=${f[1]}
+  RES+=("${pat%"${pat##*[![:space:]]}"}")
+  MSGS+=("${f[2]}")
+  SCOPES+=("${f[3]}")
+done <<<"$RULES_TABLE"
+
+case "${1:-}" in
+--list-rules)
+  printf '%s\n' "${IDS[@]}" "$DUP_ID"
+  exit 0
+  ;;
+--list-patterns)
+  for i in "${!IDS[@]}"; do printf '%s\t%s\n' "${IDS[i]}" "${RES[i]}"; done
+  exit 0
+  ;;
+--list-scopes)
+  for i in "${!IDS[@]}"; do printf '%s\t%s\n' "${IDS[i]}" "${SCOPES[i]}"; done
+  exit 0
+  ;;
+esac
+
+cd "${1:-$(dirname "$0")/..}"
+
+EXCLUDES=(
+  ':(exclude)*.g.dart' ':(exclude)*.drift.dart' ':(exclude)*.freezed.dart'
+  ':(exclude)lib/src/rust' ':(exclude)lib/l10n/gen'
+)
+HELP='(docs/code-standards.md › Use what exists)'
+FAIL=0
+HITS=''
+
+TMP=$(mktemp -d)
+# Stop greps still running (an early exit) before the folder goes; a failed rm
+# in the trap must not change the exit code.
+trap 'kill $(jobs -p) 2>/dev/null || true; wait 2>/dev/null || true; command rm -rf "$TMP" 2>/dev/null || true' EXIT
+
+# start_grep <key> <ERE> <pathspec>...: runs git grep in the background; the
+# result is read with collect <key> <id>. Greps run side by side (eight at a
+# time) to keep the gate fast.
+start_grep() {
+  local key=$1 re=$2
+  shift 2
+  while (($(jobs -rp | wc -l) >= 8)); do wait -n || true; done
+  (
+    rc=0
+    # Open both files first: a failed redirect must not read as "no hit".
+    if ! : >"$TMP/$key.out" 2>"$TMP/$key.err"; then
+      rc=70
+    else
+      git grep --untracked -nE -e "$re" -- "$@" >"$TMP/$key.out" 2>"$TMP/$key.err" || rc=$?
+    fi
+    # Atomic: the reader never sees a half-written code.
+    { echo "$rc" >"$TMP/$key.rc.tmp" && mv "$TMP/$key.rc.tmp" "$TMP/$key.rc"; } 2>/dev/null
+  ) &
+}
+
+# collect <key> <id>: sets HITS (path:line:text lines). Only exit 0, or exit 1
+# with nothing on stderr ("no hit"), passes; a missing code or a lost job fails
+# the gate.
+collect() {
+  local key=$1 id=$2 rc
+  while [[ ! -f $TMP/$key.rc ]]; do
+    if ! wait -n 2>/dev/null && [[ ! -f $TMP/$key.rc ]] && (($(jobs -rp | wc -l) == 0)); then
+      echo "[$id] grep lost: no result and no job left" >&2
+      exit 2
+    fi
+  done
+  rc=$(<"$TMP/$key.rc")
+  # A scope folder missing from a small tree makes git warn; the real repo is
+  # covered by the scope self-test (--list-scopes), so that warning is not a fault.
+  local noise
+  noise=$(grep -v '^warning: could not open directory' "$TMP/$key.err" || true)
+  if ! [[ $rc == 0 || ($rc == 1 && -z $noise) ]]; then
+    echo "[$id] grep failed (exit ${rc:-none}): $(<"$TMP/$key.err")" >&2
+    exit 2
+  fi
+  HITS=$(<"$TMP/$key.out")
+}
+
+# Scopes of every rule (without --except), the places markers may live.
+marker_scopes=()
+for s in "${SCOPES[@]}"; do
+  read -ra toks <<<"$s"
+  for t in "${toks[@]}"; do
+    [[ $t == --except ]] && break
+    [[ " ${marker_scopes[*]:-} " == *" $t "* ]] || marker_scopes+=("$t")
+  done
+done
+
+known=" ${IDS[*]} $DUP_ID "
+declare -A MARK USED
+
+# Collect markers, validating each one.
+# Start every grep now, read the results below.
+start_grep marker '// reuse-ok:' "${marker_scopes[@]}" "${EXCLUDES[@]}"
+for i in "${!IDS[@]}"; do
+  read -ra toks <<<"${SCOPES[i]}"
+  specs=()
+  excepting=0
+  for t in "${toks[@]}"; do
+    if [[ $t == --except ]]; then
+      excepting=1
+    elif ((excepting)); then
+      specs+=(":(exclude)$t")
+    else
+      specs+=("$t")
+    fi
+  done
+  start_grep "$i" "${RES[i]}" "${specs[@]}" "${EXCLUDES[@]}"
+done
+dup_re='^[A-Za-z][A-Za-z0-9_<>?, ]* ([a-z][A-Za-z0-9]*)\('
+start_grep dup "$dup_re" lib/ packages/kanaru_ui/lib/ "${EXCLUDES[@]}"
+
+collect marker marker
+marker_re='// reuse-ok: ([a-z0-9-]+): *(.*)$'
+while IFS= read -r line; do
+  [[ -z $line ]] && continue
+  f=${line%%:*}
+  rest=${line#*:}
+  n=${rest%%:*}
+  text=${rest#*:}
+  if [[ $text =~ $marker_re ]]; then
+    mid=${BASH_REMATCH[1]}
+    reason=${BASH_REMATCH[2]//[[:space:]]/}
+    if [[ $known != *" $mid "* ]]; then
+      echo "$f:$n: [$mid] marker names an unknown rule $HELP"
+      FAIL=1
+    elif [[ -z $reason ]]; then
+      echo "$f:$n: [$mid] marker has no reason $HELP"
+      FAIL=1
+    else
+      MARK["$f:$n"]=$mid
+    fi
+  else
+    echo "$f:$n: [marker] malformed, expected '// reuse-ok: <rule-id>: <reason>' $HELP"
+    FAIL=1
+  fi
+done <<<"$HITS"
+
+# excused <id> <file> <line>: true when a marker of the rule sits on the line
+# or the line above; records the marker as used.
+excused() {
+  local k
+  for k in "$2:$3" "$2:$(($3 - 1))"; do
+    if [[ ${MARK[$k]:-} == "$1" ]]; then
+      USED["$k"]=1
+      return 0
+    fi
+  done
+  return 1
+}
+
+for i in "${!IDS[@]}"; do
+  id=${IDS[i]}
+  collect "$i" "$id"
+  while IFS= read -r line; do
+    [[ -z $line ]] && continue
+    f=${line%%:*}
+    rest=${line#*:}
+    n=${rest%%:*}
+    text=${rest#*:}
+    [[ $text =~ ^[[:space:]]*// ]] && continue
+    if ! excused "$id" "$f" "$n"; then
+      echo "$f:$n: [$id] ${MSGS[i]} $HELP"
+      FAIL=1
+    fi
+  done <<<"$HITS"
+done
+
+# Public top-level functions defined in more than one file.
+skip_re='^(import|export|part|library|return|else|await|throw|case|new)\b'
+collect dup "$DUP_ID"
+declare -A DEFS FILES
+while IFS= read -r line; do
+  [[ -z $line ]] && continue
+  f=${line%%:*}
+  rest=${line#*:}
+  n=${rest%%:*}
+  text=${rest#*:}
+  [[ $text =~ $skip_re ]] && continue
+  [[ $text =~ $dup_re ]] || continue
+  name=${BASH_REMATCH[1]}
+  DEFS["$name"]+="$f:$n"$'\n'
+  [[ ${FILES[$name]:-} == *"|$f|"* ]] || FILES["$name"]+="|$f|"
+done <<<"$HITS"
+for name in "${!DEFS[@]}"; do
+  files=${FILES[$name]}
+  pipes=${files//[^|]/}
+  ((${#pipes} > 2)) || continue # each file adds two pipes: one file, no duplicate
+  while IFS=: read -r f n; do
+    [[ -z $f ]] && continue
+    if ! excused "$DUP_ID" "$f" "$n"; then
+      echo "$f:$n: [$DUP_ID] $name: $DUP_MESSAGE $HELP"
+      FAIL=1
+    fi
+  done <<<"${DEFS[$name]}"
+done
+
+# A marker that excused nothing is stale.
+for k in "${!MARK[@]}"; do
+  if [[ -z ${USED[$k]:-} ]]; then
+    echo "${k%:*}:${k##*:}: [${MARK[$k]}] stale marker: no hit of this rule on this line or the next $HELP"
+    FAIL=1
+  fi
+done
+
+if ((FAIL)); then
+  exit 1
+fi
+echo "reuse OK ($((${#IDS[@]} + 1)) rules)"

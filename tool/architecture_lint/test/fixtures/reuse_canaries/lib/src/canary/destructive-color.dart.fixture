@@ -1,0 +1,3 @@
+final styleCanary = Style(
+  backgroundColor: scheme.error,
+);

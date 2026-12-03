@@ -38,6 +38,7 @@ class _AddChoiceDialogState extends State<_AddChoiceDialog> {
 
   /// Keeps a box within its limit (a paste past it is cut).
   void _limit(TextEditingController box, int max) {
+    // reuse-ok: config-bounds: paste trimmer, not a field check
     if (box.text.runes.length > max) {
       final cut = String.fromCharCodes(box.text.runes.take(max));
       box.value = TextEditingValue(

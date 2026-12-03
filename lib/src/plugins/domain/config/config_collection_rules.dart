@@ -20,6 +20,7 @@ ValueProblem? countProblem(
 
 /// The most items a list or table may hold: [max] held to [configMaxItems].
 int configItemCap(int? max) =>
+    // reuse-ok: config-bounds: configItemCap
     max == null || max > configMaxItems ? configMaxItems : max;
 
 /// The text between `://` and the first `/`, `?` or `#`, or null without

@@ -40,6 +40,7 @@ ListenRule readListenRule(SettingsStore store) {
   final raw = store.read(listenRuleSetting.key);
   if (raw == null) return listenRuleSetting.defaultValue;
   try {
+    // reuse-ok: settings-decode: logs a bad stored value once before the fallback
     return listenRuleSetting.decode(raw);
   } on Object catch (e) {
     if (_warnedListenRule != raw) {

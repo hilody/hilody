@@ -68,6 +68,7 @@ class HistoryActions {
   /// cannot play. False when there is nothing to play or the read failed;
   /// true when a newer play started during the reads and this one dropped.
   Future<bool> playAllHistory({bool shuffle = false, String? label}) async {
+    // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
     final request = _ref.read(playRequestsProvider.notifier).begin();
     try {
       final ids = await _ref
@@ -126,6 +127,7 @@ class HistoryActions {
   }) async {
     // A caller that read before playing passes the number it took at the
     // start; the others take theirs here, in the synchronous step that plays.
+    // reuse-ok: play-request: begin only: a newer play supersedes older pending requests; this path plays without its own isNewest check
     if (request == null) _ref.read(playRequestsProvider.notifier).begin();
     try {
       await playIds(

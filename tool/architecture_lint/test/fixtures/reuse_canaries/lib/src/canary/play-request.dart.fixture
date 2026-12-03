@@ -1,0 +1,2 @@
+final ticketCanary = playRequests.begin();
+final ticketProvider = ref.read(playRequestsProvider.notifier).begin();

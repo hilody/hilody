@@ -43,6 +43,7 @@ T readSetting<T>(SettingsStore store, Setting<T> setting) {
   final raw = store.read(setting.key);
   if (raw == null) return setting.defaultValue;
   try {
+    // reuse-ok: settings-decode: readSetting itself
     return setting.decode(raw);
   } on Object catch (e) {
     _log.warning('bad value for ${setting.key}, using the default: $e');

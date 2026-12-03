@@ -18,6 +18,7 @@ Future<bool> showM3uImportReport(
   BuildContext context,
   M3uImportResult result,
 ) async {
+  // reuse-ok: confirm-dialog: import report, not a confirm
   final open = await showKDialog<bool>(
     context,
     builder: (_) => M3uImportReportDialog(result: result),

@@ -50,6 +50,7 @@ class _PermissionsSectionState extends ConsumerState<PermissionsSection> {
 
   /// Why the permission is still missing, or null when nothing is.
   String? _denial(AppLocalizations l10n, MediaPermissionState s) {
+    // reuse-ok: audio-blocked: permission row tests audio alone
     if (s.audio != MediaPermissionStatus.granted) {
       return s.audio == MediaPermissionStatus.permanentlyDenied
           ? null

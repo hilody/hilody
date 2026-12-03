@@ -21,6 +21,7 @@ Future<T?> showKAnchoredPanel<T>(
   KAnchorAlign align = KAnchorAlign.start,
   bool insetRows = true,
 }) {
+  // reuse-ok: kui-raw-dialog: modal surface owner: anchored panel route
   return showDialog<T>(
     context: context,
     animationStyle: KMotion.routeAnimationStyle(context),
