@@ -116,8 +116,11 @@ section. `tool/check_reuse --list-rules` lists the rules.
   `tool/check_reuse`, a canary file in
   `tool/architecture_lint/test/fixtures/reuse_canaries/` (one planted hit per
   rule; the self-test fails when a pattern stops matching it), and the markers
-  for the legitimate survivors. Patterns are POSIX ERE read by git: `\b`, `\s`,
-  `\w` only outside brackets, `[[:alnum:]_]` inside.
+  for the legitimate survivors. A scenario double in `test/` that does more than
+  the shared fake (an extra interface, scripted dialogs, call times) stays with
+  `// reuse-ok: test-fake: <what it does more>` above its class.
+  Patterns are POSIX ERE read by git: `\b`, `\s`, `\w` only outside
+  brackets, `[[:alnum:]_]` inside.
 
 | Need | Use | Where | Rule |
 |---|---|---|---|
@@ -148,7 +151,12 @@ section. `tool/check_reuse --list-rules` lists the rules.
 | Is this page on top | `routerTopLocation` | `library/ui/router_top_location.dart` | `router-top-location` |
 | Open settings at a section | `?section=` + `KReveal` | `packages/kanaru_ui` `setup/k_reveal.dart` | |
 | Empty state, inline notice, detail title, settings section | `KEmpty`, `KInlineNotice`, `KDetailTitle`, `SetupSection` | `packages/kanaru_ui/lib/src/widgets/` | |
-| Test fakes and database | `FakePlaybackCommands`, `MemorySettingsStore`, `openTestDb()` | `test/support/`, `test/database/support/test_db.dart` | |
+| Test double of `AppPaths` | `TestAppPaths.under(root)` (data, cache, config under `root`; `create: false` for a root that must not exist), `TestAppPaths.single(dir)` | `test/support/test_app_paths.dart` | `test-fake` |
+| Test double of `LibraryScanCommands` | `FakeScanCommands` (`requests`, `rescans`, `failure`, `gate`) | `test/support/fake_scan_commands.dart` | `test-fake` |
+| Test double of `DocumentPicker` | `FakeDocumentPicker` (strict: a member without a handler records in `unexpectedCalls`, throws, and fails the test at tear-down; `.inMemory()` for read / write / discard) | `test/support/fake_document_picker.dart` | `test-fake` |
+| Test double of `FavoritesController` | `FakeFavorites(set:, toggle:)` / `.recording()` (strict like the picker; `failure`, `gate`) | `test/support/fake_favorites.dart` | `test-fake` |
+| Test double of `PlaybackCommands` | `FakePlaybackCommands` | `test/support/fake_playback_commands.dart` | `test-fake` |
+| Test settings store and database | `MemorySettingsStore`, `openTestDb()` | `test/support/`, `test/database/support/test_db.dart` | |
 
 ## Generated code
 

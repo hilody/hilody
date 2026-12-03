@@ -3,17 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/fonts/data/font_storage.dart';
 import 'package:kanaru/src/fonts/domain/app_font.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 
-class _Paths implements AppPaths {
-  _Paths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
+import '../support/test_app_paths.dart';
 
 void main() {
   late Directory tmp;
@@ -21,7 +12,7 @@ void main() {
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('font_storage');
-    storage = FontStorage(_Paths(tmp));
+    storage = FontStorage(TestAppPaths.single(tmp));
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 

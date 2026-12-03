@@ -17,7 +17,6 @@ import 'package:kanaru/src/library/state/scan_providers.dart';
 import 'package:kanaru/src/library/ui/browse/library_routes.dart';
 import 'package:kanaru/src/library/ui/songs/song_tile.dart';
 import 'package:kanaru/src/platform/domain/storage_volumes.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/playback/domain/now_playing.dart';
@@ -29,23 +28,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../database/support/test_db.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/memory_settings_store.dart';
+import '../../../support/test_app_paths.dart';
 
 /// Reload interval of the lists in these tests (the app waits 1 s).
 const testRefresh = Duration(milliseconds: 100);
-
-class _TempPaths implements AppPaths {
-  _TempPaths(Directory root)
-    : dataDir = Directory('${root.path}/data')..createSync(),
-      cacheDir = Directory('${root.path}/cache')..createSync(),
-      configDir = Directory('${root.path}/config')..createSync();
-
-  @override
-  final Directory dataDir;
-  @override
-  final Directory cacheDir;
-  @override
-  final Directory configDir;
-}
 
 /// The library routes in a router of their own (no app shell), with a test
 /// database, a recording player and short reload intervals.
@@ -195,7 +181,7 @@ Future<LibraryHarness> pumpLibrary(
       settingsStoreProvider.overrideWithValue(
         settings ?? MemorySettingsStore(),
       ),
-      appPathsProvider.overrideWithValue(_TempPaths(root)),
+      appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
       playbackCommandsProvider.overrideWithValue(player),
       nowPlayingProvider.overrideWith((ref) => nowFeed.stream),
       scanStatusProvider.overrideWith((ref) => Stream.value(scan)),

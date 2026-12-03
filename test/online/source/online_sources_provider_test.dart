@@ -12,7 +12,6 @@ import 'package:kanaru/src/extension/state/extension_providers.dart';
 import 'package:kanaru/src/online/domain/source/source_list.dart';
 import 'package:kanaru/src/online/state/source/online_source_prefs_provider.dart';
 import 'package:kanaru/src/online/state/source/online_sources_provider.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/domain/settings_store.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
@@ -31,18 +30,9 @@ import '../../plugins/data/services_test_support.dart' show tempDir;
 import '../../plugins/data/store_test_support.dart';
 import '../../plugins/domain/plugin_test_support.dart';
 import '../../support/memory_settings_store.dart';
+import '../../support/test_app_paths.dart';
 
 const _url = 'https://repo.example.com/plugins.json';
-
-class _Paths implements AppPaths {
-  _Paths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
 
 class _License implements LicenseService {
   final _changes = StreamController<void>.broadcast();
@@ -87,7 +77,7 @@ class _Setup {
   ProviderContainer _container() => ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
-      appPathsProvider.overrideWithValue(_Paths(dir)),
+      appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),
       licenseServiceProvider.overrideWithValue(license),
       settingsStoreProvider.overrideWithValue(store),
       pluginActivityProvider.overrideWith((ref) => activity.stream),

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/document_picker_provider.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
@@ -12,18 +11,10 @@ import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/fake_document_picker.dart';
 import '../../support/memory_settings_store.dart';
+import '../../support/test_app_paths.dart';
 import '../data/services_test_support.dart';
-
-class TestPaths implements AppPaths {
-  TestPaths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
 
 /// A container over an in-memory database; [unlocked] is the Pro state.
 class StateHarness {
@@ -34,9 +25,10 @@ class StateHarness {
       overrides: [
         settingsStoreProvider.overrideWithValue(settings),
         appDatabaseProvider.overrideWithValue(db),
-        appPathsProvider.overrideWithValue(TestPaths(dir)),
+        appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),
         documentPickerProvider.overrideWithValue(
-          FakePicker((_, _) async => throw StateError('unused')),
+          FakeDocumentPicker()
+            ..onRead = (_, _) async => throw StateError('unused'),
         ),
         scriptCheckerProvider.overrideWithValue(FakeChecker()),
         pluginFetcherProvider.overrideWithValue(

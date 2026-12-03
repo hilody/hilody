@@ -24,6 +24,7 @@ class _Store extends MemorySettingsStore {
   }
 }
 
+// reuse-ok: test-fake: scenario double: records the settings value at request time
 class _Scan implements LibraryScanCommands {
   _Scan(this.store);
 

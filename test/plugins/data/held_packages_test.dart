@@ -27,6 +27,7 @@ import 'package:kanaru/src/plugins/domain/net/fetch_failure.dart';
 import 'package:kanaru/src/plugins/domain/net/net_policy.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/fake_document_picker.dart';
 import '../domain/plugin_test_support.dart';
 import '../fixtures/catalog_support.dart';
 import '../fixtures/zip_builders.dart';
@@ -42,7 +43,7 @@ void main() {
   late CatalogCache catalogs;
   late FakeFetcher fetcher;
   late FakeChecker checker;
-  late FakePicker picker;
+  late FakeDocumentPicker picker;
   late HeldPackages held;
   late HeldTokenStore tokens;
   var now = DateTime(2026);
@@ -119,7 +120,7 @@ void main() {
     zip = validZip();
     fetcher = FakeFetcher((_) async => served(zip));
     checker = FakeChecker();
-    picker = FakePicker((doc, max) async => Ok(zip));
+    picker = FakeDocumentPicker()..onRead = (doc, max) async => Ok(zip);
     tokens = HeldTokenStore(clock: () => now);
     refreshHook = null;
     held = build();
@@ -139,7 +140,7 @@ void main() {
 
     test('asks the picker for at most 5 MiB + 1 and refuses more', () async {
       var asked = 0;
-      picker.reader = (doc, max) async {
+      picker.onRead = (doc, max) async {
         asked = max;
         return Ok(Uint8List(5 * 1024 * 1024 + 1));
       };
@@ -150,20 +151,20 @@ void main() {
     });
 
     test('a picker error is a typed failure', () async {
-      picker.reader = (_, _) async => const Err(DocumentError.unreadable);
+      picker.onRead = (_, _) async => const Err(DocumentError.unreadable);
       final failure = await refused(held.prepareFromFile(pickedZip()));
       expect((failure as FileUnreadable).error, DocumentError.unreadable);
     });
 
     test('a picker that throws is a typed failure', () async {
-      picker.reader = (_, _) async => throw StateError('provider');
+      picker.onRead = (_, _) async => throw StateError('provider');
       final failure = await refused(held.prepareFromFile(pickedZip()));
       expect((failure as FileUnreadable).error, DocumentError.unreadable);
     });
 
     test('a name that is not .zip is refused before reading', () async {
       var read = false;
-      picker.reader = (_, _) async {
+      picker.onRead = (_, _) async {
         read = true;
         return Ok(zip);
       };
@@ -174,7 +175,7 @@ void main() {
 
     test('a slow provider times out and its late answer is dropped', () async {
       final late = Completer<Result<Uint8List, DocumentError>>();
-      picker.reader = (_, _) => late.future;
+      picker.onRead = (_, _) => late.future;
       final failure = await refused(held.prepareFromFile(pickedZip()));
       expect(failure, isA<FileTimedOut>());
       late.complete(Ok(zip));
@@ -184,7 +185,7 @@ void main() {
 
     test('a late failure of the provider does not escape', () async {
       final late = Completer<Result<Uint8List, DocumentError>>();
-      picker.reader = (_, _) => late.future;
+      picker.onRead = (_, _) => late.future;
       await refused(held.prepareFromFile(pickedZip()));
       late.completeError(StateError('late'));
       await Future<void>.delayed(const Duration(milliseconds: 10));

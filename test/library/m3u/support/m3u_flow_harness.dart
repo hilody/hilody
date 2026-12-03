@@ -22,17 +22,18 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:kanaru/src/library/ui/m3u/m3u_import_progress_card.dart';
 
+import '../../../support/fake_document_picker.dart';
 import 'm3u_env.dart';
-import 'm3u_fixtures.dart';
 
 /// The picker the flows see: dialogs are scripted ([onOpen], [onCreate]),
-/// reads / writes / discards go to the env's [FakePicker] (so tests assert on
+/// reads / writes / discards go to the env's [FakeDocumentPicker] (so tests assert on
 /// `env.picker`). A write also lands in the target's file when it has a
 /// local path, like the Linux picker.
+// reuse-ok: test-fake: scenario double: scripted dialogs, cancel by default
 class FlowPicker implements DocumentPicker {
   FlowPicker(this.inner);
 
-  final FakePicker inner;
+  final FakeDocumentPicker inner;
 
   Future<PickedDocument?> Function() onOpen = () async => null;
   Future<SaveTarget?> Function(String suggestedName) onCreate = (_) async =>

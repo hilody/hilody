@@ -11,7 +11,6 @@ import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
 import 'package:kanaru/src/library/state/custom_cover_providers.dart';
 import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/domain/settings_store.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
@@ -22,19 +21,7 @@ import '../../../../support/fake_cover_importer.dart';
 import '../../../../support/memory_settings_store.dart';
 import '../../../playlists/support/playlist_fixtures.dart';
 import 'test_store.dart';
-
-class _Paths implements AppPaths {
-  _Paths(Directory root)
-    : dataDir = Directory('${root.path}/data')..createSync(),
-      cacheDir = Directory('${root.path}/cache')..createSync(),
-      configDir = Directory('${root.path}/config')..createSync();
-  @override
-  final Directory dataDir;
-  @override
-  final Directory cacheDir;
-  @override
-  final Directory configDir;
-}
+import '../../../../support/test_app_paths.dart';
 
 /// Waits (real time, bounded) until [condition] holds, pumping between polls:
 /// for results of real database work that fake time cannot advance.
@@ -100,7 +87,7 @@ class PlaylistUiHarness {
         settingsStoreProvider.overrideWithValue(
           settings ?? MemorySettingsStore(),
         ),
-        appPathsProvider.overrideWithValue(_Paths(root)),
+        appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
         coverImporterProvider.overrideWithValue(FakeCoverImporter()),
         // Covers are not kept loaded after their tile goes: no 5 s timer.
         customCoverKeepAliveProvider.overrideWithValue(Duration.zero),

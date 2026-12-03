@@ -24,7 +24,7 @@ import '../../playback/support/controller_harness.dart';
 import '../../playback/support/sleep_timer_harness.dart'
     show sleepTickerOverride;
 import '../../playback/support/ui_host.dart';
-import '../../support/app_harness.dart';
+import '../../support/fake_scan_commands.dart';
 import '../../support/player_phase_override.dart';
 
 /// A [DesktopShell] on a real controller (in-memory database, fake engine),
@@ -121,7 +121,7 @@ Future<DesktopHost> pumpDesktopShell(
       appDatabaseProvider.overrideWithValue(h.db),
       settingsStoreProvider.overrideWithValue(h.settings),
       scanStatusProvider.overrideWith((ref) => Stream.value(const ScanIdle())),
-      libraryScanCommandsProvider.overrideWithValue(NoopScanCommands()),
+      libraryScanCommandsProvider.overrideWithValue(FakeScanCommands()),
       ...chatUiOverrides(session: chat),
       chatHostProvider.overrideWith((ref) => ChatHostShell(ref, () => router)),
       ...overrides,

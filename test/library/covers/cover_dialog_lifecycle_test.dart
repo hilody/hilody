@@ -18,7 +18,6 @@ import 'package:kanaru/src/library/ui/covers/cover_dialog.dart';
 import 'package:kanaru/src/library/ui/menus/menu_model.dart';
 import 'package:kanaru/src/library/ui/menus/open_menu.dart';
 import 'package:kanaru/src/library/ui/playlists/menu/playlist_menu_rows.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/file_manager_provider.dart';
 import 'package:kanaru/src/platform/state/image_file_picker_provider.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
@@ -29,19 +28,7 @@ import '../../support/icon_button_finders.dart';
 import '../ui/menus/menu_fakes.dart';
 import '../ui/menus/menu_pump.dart';
 import 'cover_test_support.dart';
-
-class _Paths implements AppPaths {
-  _Paths(Directory root)
-    : dataDir = Directory('${root.path}/data')..createSync(),
-      cacheDir = Directory('${root.path}/cache')..createSync(),
-      configDir = Directory('${root.path}/config')..createSync();
-  @override
-  final Directory dataDir;
-  @override
-  final Directory cacheDir;
-  @override
-  final Directory configDir;
-}
+import '../../support/test_app_paths.dart';
 
 /// Counts builds and disposals of the dialog's controller and options.
 base class _Lifecycle extends ProviderObserver {
@@ -125,7 +112,7 @@ void main() {
         overrides: [
           musicFoldersProvider.overrideWith((ref) => Stream.value(const [])),
           fileManagerProvider.overrideWithValue(FakeFileManager()),
-          appPathsProvider.overrideWithValue(_Paths(dir)),
+          appPathsProvider.overrideWithValue(TestAppPaths.under(dir)),
           customCoverControllerProvider.overrideWithValue(cover),
           imageFilePickerProvider.overrideWithValue(picker),
           playlistDetailProvider.overrideWith((ref, uid) async* {

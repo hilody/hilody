@@ -23,6 +23,7 @@ class _Play {
   final PlayContext context;
 }
 
+// reuse-ok: test-fake: scenario double: call times by Stopwatch, failWith thrown before recording
 class _FakeCommands implements PlaybackCommands {
   final plays = <_Play>[];
   final times = <int>[];

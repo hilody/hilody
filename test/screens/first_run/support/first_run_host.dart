@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
 import 'package:kanaru/src/library/state/folder_exclusion_providers.dart';
 import 'package:kanaru/src/library/state/music_folders_providers.dart';
 import 'package:kanaru/src/library/state/scan/music_folder_editor.dart';
@@ -27,6 +26,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/fake_scan_commands.dart';
 import '../../../support/memory_settings_store.dart';
 
 /// A catalog the test scripts.
@@ -135,19 +135,6 @@ class FakeVolumes implements StorageVolumes {
   StorageVolume volumeOf(String path) => volumeForPath(volumes, path);
 }
 
-class CountingScanner implements LibraryScanCommands {
-  int rescans = 0;
-
-  /// When set, a request does not complete until it does.
-  Completer<void>? gate;
-
-  @override
-  Future<void> rescan({bool full = false}) async {
-    rescans++;
-    await gate?.future;
-  }
-}
-
 /// Everything a first-run test touches.
 class FirstRunHarness {
   FirstRunHarness({
@@ -164,7 +151,7 @@ class FirstRunHarness {
   final FakeCatalog catalog;
   final MediaPermissions permissions;
   final MemorySettingsStore settings;
-  final CountingScanner scanner;
+  final FakeScanCommands scanner;
 
   FakePermissions get fake => permissions as FakePermissions;
 
@@ -239,7 +226,7 @@ Future<FirstRunHarness> pumpFirstRun(
                 : const MediaPermissionState.notApplicable()),
       );
   final store = settings ?? MemorySettingsStore();
-  final scanner = CountingScanner();
+  final scanner = FakeScanCommands();
   final container = ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(db),

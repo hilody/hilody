@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 final _t0 = DateTime(2026, 11, 10, 12);
 
+// reuse-ok: test-fake: scenario double: also a ScanOrigin, so `is ScanOrigin` checks see it
 class _Commands implements LibraryScanCommands, ScanOrigin {
   _Commands(this.lastFinishWasRequested);
 

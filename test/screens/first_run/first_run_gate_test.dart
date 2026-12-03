@@ -11,6 +11,7 @@ import 'package:kanaru/src/screens/first_run/ui/first_run_page.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../support/app_harness.dart';
+import '../../support/fake_scan_commands.dart';
 import '../../support/memory_settings_store.dart';
 import 'support/first_run_host.dart';
 
@@ -47,7 +48,7 @@ void main() {
     expect(c.read(firstRunRequiredProvider), isTrue);
     await completeSetup(
       setupDone: c.read(setupDoneProvider.notifier),
-      scan: NoopScanCommands(),
+      scan: FakeScanCommands(),
       store: store,
     );
     await c.pump();
@@ -56,12 +57,12 @@ void main() {
 
   group('with the real router', () {
     late _CountingStore store;
-    late NoopScanCommands scanner;
+    late FakeScanCommands scanner;
     late ProviderContainer container;
 
     Future<void> pump(WidgetTester tester) async {
       store = _CountingStore();
-      scanner = NoopScanCommands();
+      scanner = FakeScanCommands();
       final catalog = FakeCatalog()..suggestion = '/home/u/Music';
       container = await pumpKanaruApp(
         tester,

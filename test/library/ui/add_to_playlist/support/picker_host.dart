@@ -6,18 +6,10 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/library/state/browse/custom_cover_index_providers.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
-class _Paths implements AppPaths {
-  @override
-  final dataDir = Directory('/nonexistent/data');
-  @override
-  final cacheDir = Directory('/nonexistent/cache');
-  @override
-  final configDir = Directory('/nonexistent/config');
-}
+import '../../../../support/test_app_paths.dart';
 
 const phone = Size(360, 640);
 const desktop = Size(1280, 800);
@@ -44,7 +36,9 @@ Future<void> pumpOpener(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        appPathsProvider.overrideWithValue(_Paths()),
+        appPathsProvider.overrideWithValue(
+          TestAppPaths.under(Directory('/nonexistent'), create: false),
+        ),
         customCoverIndexProvider.overrideWith(
           (ref, kind) => Stream.value(const <String>{}),
         ),

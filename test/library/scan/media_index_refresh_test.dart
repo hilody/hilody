@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/library/data/scan/music_folder_writer.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
 import 'package:kanaru/src/library/state/scan/folder_candidates_provider.dart';
 import 'package:kanaru/src/library/state/scan/media_index_refresh.dart';
 import 'package:kanaru/src/library/state/scan_providers.dart';
@@ -16,6 +15,7 @@ import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/platform/state/storage_volumes_provider.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/fake_scan_commands.dart';
 import '../../support/memory_settings_store.dart';
 
 class _Catalog implements LocalAudioCatalog {
@@ -79,16 +79,10 @@ class _Volumes implements StorageVolumes {
   StorageVolume volumeOf(String path) => otherVolume;
 }
 
-class _Scanner implements LibraryScanCommands {
-  int rescans = 0;
-  @override
-  Future<void> rescan({bool full = false}) async => rescans++;
-}
-
 void main() {
   late AppDatabase db;
   late _Catalog catalog;
-  late _Scanner scanner;
+  late FakeScanCommands scanner;
   late ProviderContainer container;
 
   ProviderContainer make() => ProviderContainer(
@@ -105,7 +99,7 @@ void main() {
     db = openTestDb();
     addTearDown(db.close);
     catalog = _Catalog();
-    scanner = _Scanner();
+    scanner = FakeScanCommands();
     container = make();
     addTearDown(container.dispose);
   });

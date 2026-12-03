@@ -1,0 +1,5 @@
+class A implements AppPaths {}
+class B implements LibraryScanCommands, ScanOrigin {}
+class C implements DocumentPicker {}
+class D implements PlaybackCommands {}
+class E implements FavoritesController {}

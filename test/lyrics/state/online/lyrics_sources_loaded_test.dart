@@ -7,7 +7,6 @@ import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/database/tables.dart' show PluginRow;
 import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
@@ -17,15 +16,7 @@ import '../../../database/support/test_db.dart';
 import '../../../plugins/data/store_test_support.dart';
 import '../../../plugins/domain/plugin_test_support.dart';
 import '../../../support/memory_settings_store.dart';
-
-class _Paths implements AppPaths {
-  @override
-  Directory get dataDir => Directory.systemTemp;
-  @override
-  Directory get cacheDir => Directory.systemTemp;
-  @override
-  Directory get configDir => Directory.systemTemp;
-}
+import '../../../support/test_app_paths.dart';
 
 /// What the overridden config status of every plugin answers.
 class _Gate extends Notifier<AsyncValue<PluginConfigStatus?>> {
@@ -48,7 +39,9 @@ void main() {
     final real = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
-        appPathsProvider.overrideWithValue(_Paths()),
+        appPathsProvider.overrideWithValue(
+          TestAppPaths.single(Directory.systemTemp),
+        ),
         settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
       ],
     );

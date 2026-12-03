@@ -7,7 +7,6 @@ import 'package:kanaru/src/database/track_duplicates.dart';
 import 'package:kanaru/src/library/data/folder_exclusion_repository.dart';
 import 'package:kanaru/src/library/data/scan/scan_folders.dart';
 import 'package:kanaru/src/library/domain/music_folder.dart';
-import 'package:kanaru/src/library/domain/scan_status.dart';
 import 'package:kanaru/src/library/state/scan/duplicate_hiding.dart';
 import 'package:kanaru/src/library/state/scan/music_folder_editor.dart';
 import 'package:kanaru/src/library/state/scan/music_folder_editor_defaults.dart';
@@ -17,6 +16,7 @@ import 'package:kanaru/src/platform/domain/media_permissions.dart';
 import 'package:kanaru/src/platform/domain/storage_volumes.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/fake_scan_commands.dart';
 import 'support/pipeline_fixtures.dart';
 
 class _Catalog implements LocalAudioCatalog {
@@ -81,12 +81,6 @@ class _Volumes implements StorageVolumes {
       : otherVolume;
 }
 
-class _Scanner implements LibraryScanCommands {
-  int rescans = 0;
-  @override
-  Future<void> rescan({bool full = false}) async => rescans++;
-}
-
 AudioFolderSummary _f(String path, int n) =>
     AudioFolderSummary(path: path, audioCount: n);
 
@@ -112,7 +106,7 @@ void main() {
       catalog: catalog,
       permissions: permissions,
       volumes: _Volumes(),
-      exclusions: FolderExclusionRepository(db, _Scanner()),
+      exclusions: FolderExclusionRepository(db, FakeScanCommands()),
       defaultsApplied: () => applied,
       markDefaultsApplied: () async => applied = true,
       onChanged: () => changes++,
@@ -210,7 +204,7 @@ void main() {
         catalog: catalog,
         permissions: permissions,
         volumes: _Volumes(),
-        exclusions: FolderExclusionRepository(broken, _Scanner()),
+        exclusions: FolderExclusionRepository(broken, FakeScanCommands()),
         defaultsApplied: () => false,
         markDefaultsApplied: () async {},
         onChanged: () => changes++,
@@ -413,7 +407,7 @@ void main() {
         catalog: catalog,
         permissions: permissions,
         volumes: _Volumes(),
-        exclusions: FolderExclusionRepository(db, _Scanner()),
+        exclusions: FolderExclusionRepository(db, FakeScanCommands()),
         defaultsApplied: () => applied,
         markDefaultsApplied: () async => applied = true,
         onChanged: () => flagAtFirstWrite = applied,

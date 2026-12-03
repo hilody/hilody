@@ -10,7 +10,6 @@ import 'package:kanaru/src/fonts/domain/font_catalog.dart';
 import 'package:kanaru/src/fonts/state/font_downloads.dart';
 import 'package:kanaru/src/fonts/state/font_providers.dart';
 import 'package:kanaru/src/fonts/state/installed_catalog_fonts.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/plugins/data/net/fetcher.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru/src/screens/settings/ui/appearance/fonts/font_choice_row.dart';
@@ -18,16 +17,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/settings_host.dart';
-
-class _Paths implements AppPaths {
-  _Paths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
+import '../../../support/test_app_paths.dart';
 
 /// Finishes (or fails) a download when the test says so, then leaves the font
 /// on disk like the real one.
@@ -71,7 +61,7 @@ void main() {
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('catalog_block');
-    storage = FontStorage(_Paths(tmp));
+    storage = FontStorage(TestAppPaths.single(tmp));
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 

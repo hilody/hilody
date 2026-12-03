@@ -15,21 +15,10 @@ import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/fake_favorites.dart';
 import '../../../support/memory_settings_store.dart';
 import '../menus/menu_fakes.dart';
 import '../menus/menu_fixtures.dart';
-
-/// Records favorite writes.
-class FakeFavorites implements FavoritesController {
-  final calls = <(List<TrackId>, bool)>[];
-
-  @override
-  Future<void> setFavorite(List<TrackId> tracks, bool favorite) async =>
-      calls.add((tracks, favorite));
-
-  @override
-  Future<void> toggle(TrackId track) async {}
-}
 
 /// The info route over a plain app: details, favorites and the settings are
 /// fed by the test.
@@ -38,7 +27,7 @@ class InfoHarness {
 
   final details = StreamController<SongDetails?>();
   final favoriteIds = StreamController<Set<TrackId>>();
-  final favorites = FakeFavorites();
+  final favorites = FakeFavorites(set: true);
   final settings = MemorySettingsStore();
   final fileManager = FakeFileManager();
   final registry = ExtensionRegistry();

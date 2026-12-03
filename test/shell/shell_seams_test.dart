@@ -9,6 +9,7 @@ import 'package:kanaru/kanaru.dart';
 import 'package:kanaru/src/extension/state/extension_providers.dart';
 import 'package:kanaru/src/library/domain/scan_status.dart';
 
+import '../support/fake_scan_commands.dart';
 import '../support/icon_button_finders.dart';
 
 import 'package:kanaru/src/playback/domain/now_playing.dart';
@@ -48,7 +49,7 @@ Future<void> _pump(
   double width, {
   List<KanaruExtension> extra = const [],
   SettingsStore? store,
-  NoopScanCommands? scanner,
+  FakeScanCommands? scanner,
   ScanStatus scan = const ScanIdle(),
 }) async {
   await pumpKanaruApp(
@@ -326,7 +327,7 @@ void main() {
 
   group('top bar', () {
     testWidgets('Rescan calls the scanner', (tester) async {
-      final scanner = NoopScanCommands();
+      final scanner = FakeScanCommands();
       await _pump(tester, 1280, scanner: scanner);
       await tester.tap(_byTooltip('Rescan library'));
       await tester.pump();
@@ -334,7 +335,7 @@ void main() {
     });
 
     testWidgets('Rescan is disabled while a scan runs', (tester) async {
-      final scanner = NoopScanCommands();
+      final scanner = FakeScanCommands();
       await _pump(
         tester,
         1280,

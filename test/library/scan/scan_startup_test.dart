@@ -6,17 +6,15 @@ import 'package:kanaru/src/library/state/scan/scan_capabilities.dart';
 import 'package:kanaru/src/library/state/scan/scan_startup.dart';
 import 'package:kanaru/src/library/state/scan_providers.dart';
 
+import '../../support/fake_scan_commands.dart';
+
+// reuse-ok: test-fake: scenario double: also ScanStartupWork, counts the startup hook
 class _Scanner implements LibraryScanCommands, ScanStartupWork {
   int startups = 0;
 
   @override
   void ensureStartupWork() => startups++;
 
-  @override
-  Future<void> rescan({bool full = false}) async {}
-}
-
-class _PlainScanner implements LibraryScanCommands {
   @override
   Future<void> rescan({bool full = false}) async {}
 }
@@ -45,7 +43,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         coverLeftoversSweepProvider.overrideWithValue(() async => sweeps++),
-        libraryScanCommandsProvider.overrideWithValue(_PlainScanner()),
+        libraryScanCommandsProvider.overrideWithValue(FakeScanCommands()),
       ],
     );
     addTearDown(container.dispose);

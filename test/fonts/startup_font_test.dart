@@ -6,20 +6,10 @@ import 'package:kanaru/src/fonts/data/font_registrar.dart';
 import 'package:kanaru/src/fonts/data/font_storage.dart';
 import 'package:kanaru/src/fonts/data/startup_font.dart';
 import 'package:kanaru/src/fonts/domain/app_font.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 
 import '../support/memory_settings_store.dart';
 import 'support/font_bytes.dart';
-
-class _Paths implements AppPaths {
-  _Paths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
+import '../support/test_app_paths.dart';
 
 class _ThrowingStore extends MemorySettingsStore {
   bool failWrites = false;
@@ -33,7 +23,7 @@ class _ThrowingStore extends MemorySettingsStore {
 
 void main() {
   late Directory tmp;
-  late _Paths paths;
+  late TestAppPaths paths;
   late MemorySettingsStore settings;
   late List<String> loaded;
   late FontRegistrar registrar;
@@ -54,7 +44,7 @@ void main() {
 
   setUp(() {
     tmp = Directory.systemTemp.createTempSync('startup_font');
-    paths = _Paths(tmp);
+    paths = TestAppPaths.single(tmp);
     settings = MemorySettingsStore();
     loaded = [];
     registrar = FontRegistrar(registrar: (f, _) async => loaded.add(f));

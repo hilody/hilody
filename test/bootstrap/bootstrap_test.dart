@@ -7,16 +7,11 @@ import 'package:kanaru/kanaru.dart';
 import 'package:kanaru/kanaru_bootstrap.dart';
 import 'package:kanaru/src/platform/domain/settings_store.dart';
 
-/// Three distinct folders, so a test can tell which one a hook got. Nothing
-/// here touches them on disk.
-class _Paths implements AppPaths {
-  @override
-  final Directory dataDir = Directory('/kanaru-test/data');
-  @override
-  final Directory cacheDir = Directory('/kanaru-test/cache');
-  @override
-  final Directory configDir = Directory('/kanaru-test/config');
-}
+import '../support/test_app_paths.dart';
+
+/// Paths that do not exist: bootstrap must not touch the disk here.
+TestAppPaths _paths() =>
+    TestAppPaths.under(Directory('/kanaru-test'), create: false);
 
 class _Store implements SettingsStore {
   @override
@@ -79,7 +74,7 @@ void main() {
       },
       createPaths: () async {
         log.add('paths');
-        return _Paths();
+        return _paths();
       },
       openSettings: (_) async {
         log.add('settings');
@@ -113,7 +108,7 @@ void main() {
   });
 
   test('every startup hook gets the app folders and the device id', () async {
-    final paths = _Paths();
+    final paths = _paths();
     final seen = <StartupContext>[];
     final log = <String>[];
     final result = await bootstrap(
@@ -152,7 +147,7 @@ void main() {
       bootstrap(
         extensions: [_Ext(log, hook: (_) async => throw StateError('boom'))],
         loadNative: () async => 'v',
-        createPaths: () async => _Paths(),
+        createPaths: () async => _paths(),
         openSettings: _settings,
         loadDeviceId: _deviceId,
         openDatabase: (_) {
@@ -173,7 +168,7 @@ void main() {
         loadNative: () async => throw StateError('no lib'),
         createPaths: () async {
           log.add('paths');
-          return _Paths();
+          return _paths();
         },
         openSettings: _settings,
         loadDeviceId: _deviceId,
@@ -198,7 +193,7 @@ void main() {
           bootstrap(
             extensions: const [],
             loadNative: () async => 'v',
-            createPaths: () async => _Paths(),
+            createPaths: () async => _paths(),
             openSettings: failing == 'settings'
                 ? (_) async => throw StateError('x')
                 : _settings,

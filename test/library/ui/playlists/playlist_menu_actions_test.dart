@@ -17,7 +17,7 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/platform/state/document_picker_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../m3u/support/m3u_fixtures.dart' show FakePicker;
+import '../../../support/fake_document_picker.dart';
 import '../../m3u/support/m3u_flow_harness.dart' show FlowPicker;
 import 'support/playlist_menu_support.dart';
 import 'support/playlist_ui_harness.dart';
@@ -495,7 +495,7 @@ void main() {
 
     uiTest('both M3U rows start the export (the save dialog opens)', (t) async {
       // The user cancels the dialog: nothing is written, no notice shows.
-      final picker = FlowPicker(FakePicker());
+      final picker = FlowPicker(FakeDocumentPicker.inMemory());
       final h = await PlaylistUiHarness.pump(
         t,
         overrides: [documentPickerProvider.overrideWithValue(picker)],

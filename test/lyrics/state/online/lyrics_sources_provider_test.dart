@@ -8,7 +8,6 @@ import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:kanaru/src/lyrics/domain/online/source_prefs.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
 import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
@@ -19,16 +18,7 @@ import '../../../database/support/test_db.dart';
 import '../../../plugins/data/store_test_support.dart';
 import '../../../plugins/domain/plugin_test_support.dart';
 import '../../../support/memory_settings_store.dart';
-
-class _Paths implements AppPaths {
-  _Paths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
+import '../../../support/test_app_paths.dart';
 
 Map<String, Object?> _lyricsManifest(
   String name, {
@@ -51,7 +41,9 @@ void main() {
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
-        appPathsProvider.overrideWithValue(_Paths(Directory.systemTemp)),
+        appPathsProvider.overrideWithValue(
+          TestAppPaths.single(Directory.systemTemp),
+        ),
         settingsStoreProvider.overrideWithValue(settings),
       ],
     );

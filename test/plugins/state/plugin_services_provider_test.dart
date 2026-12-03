@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
-import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/document_picker_provider.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/plugins/data/install/sweep_and_restore.dart';
@@ -15,18 +14,10 @@ import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
 import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/fake_document_picker.dart';
+import '../../support/test_app_paths.dart';
 import '../data/services_test_support.dart';
 import '../data/store_test_support.dart';
-
-class _Paths implements AppPaths {
-  _Paths(this.dataDir);
-  @override
-  final Directory dataDir;
-  @override
-  Directory get cacheDir => dataDir;
-  @override
-  Directory get configDir => dataDir;
-}
 
 void main() {
   late AppDatabase db;
@@ -39,9 +30,10 @@ void main() {
     container = ProviderContainer(
       overrides: [
         appDatabaseProvider.overrideWithValue(db),
-        appPathsProvider.overrideWithValue(_Paths(dir)),
+        appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),
         documentPickerProvider.overrideWithValue(
-          FakePicker((_, _) async => throw StateError('unused')),
+          FakeDocumentPicker()
+            ..onRead = (_, _) async => throw StateError('unused'),
         ),
         scriptCheckerProvider.overrideWithValue(FakeChecker()),
         pluginFetcherProvider.overrideWithValue(

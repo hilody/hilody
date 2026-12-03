@@ -57,6 +57,7 @@ raw-dialog @@ \b(showDialog|showModalBottomSheet|showGeneralDialog)\s*(<[^>]*>)?
 sheet-root @@ useRootNavigator:\s*false @@ modal on a tab navigator: sheets and dialogs use the root navigator; a stay-in-tab opener needs a marker with the reason @@ lib/ packages/kanaru_ui/lib/
 kui-raw-dialog @@ \b(showDialog|showModalBottomSheet|showGeneralDialog)\s*(<[^>]*>)?\( @@ raw Material dialog or sheet in kanaru_ui: only the modal surface owners call it @@ packages/kanaru_ui/lib/
 kui-scrim-45 @@ Color\(0x73000000\) @@ scrim colour copy: use kScrim45 (kanaru_ui k_modal_surface.dart) @@ packages/kanaru_ui/lib/
+test-fake @@ implements[^{]*\b(AppPaths|LibraryScanCommands|DocumentPicker|PlaybackCommands|FavoritesController)\b @@ test double of a cross-area interface: use the shared fake in test/support/ (TestAppPaths, FakeScanCommands, FakeDocumentPicker, FakePlaybackCommands, FakeFavorites), or mark a scenario double that does more @@ test/
 # rules end
 RULES
 )
@@ -147,10 +148,11 @@ collect() {
   rc=$(<"$TMP/$key.rc")
   # A scope folder missing from a small tree makes git warn; the real repo is
   # covered by the scope self-test (--list-scopes), so that warning is not a fault.
+  # Any other reason (Permission denied, ...) stays a failure.
   local noise
-  noise=$(grep -v '^warning: could not open directory' "$TMP/$key.err" || true)
+  noise=$(grep -vE "^warning: could not open directory '.*': No such file or directory$" "$TMP/$key.err" || true)
   if ! [[ $rc == 0 || ($rc == 1 && -z $noise) ]]; then
-    echo "[$id] grep failed (exit ${rc:-none}): $(<"$TMP/$key.err")" >&2
+    echo "[$id] grep failed (exit $rc): $(<"$TMP/$key.err")" >&2
     exit 2
   fi
   HITS=$(<"$TMP/$key.out")

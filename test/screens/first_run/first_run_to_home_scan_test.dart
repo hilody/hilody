@@ -31,20 +31,7 @@ import '../../database/support/test_db.dart';
 import '../../support/fake_playback_commands.dart';
 import '../../support/memory_settings_store.dart';
 import 'support/first_run_host.dart';
-
-class _Paths implements AppPaths {
-  _Paths(Directory root)
-    : dataDir = Directory('${root.path}/data')..createSync(),
-      cacheDir = Directory('${root.path}/cache')..createSync(),
-      configDir = Directory('${root.path}/config')..createSync();
-
-  @override
-  final Directory dataDir;
-  @override
-  final Directory cacheDir;
-  @override
-  final Directory configDir;
-}
+import '../../support/test_app_paths.dart';
 
 /// First run → Home with the real wiring: the real gate and router, the real
 /// scan controller and status stream, the real `libraryScanCommandsProvider`.
@@ -97,7 +84,7 @@ void main() {
         windowCloseGuardProvider.overrideWithValue(
           const NoopWindowCloseGuard(),
         ),
-        appPathsProvider.overrideWithValue(_Paths(root)),
+        appPathsProvider.overrideWithValue(TestAppPaths.under(root)),
         appDatabaseProvider.overrideWithValue(db),
         playbackCommandsProvider.overrideWithValue(FakePlaybackCommands()),
         nowPlayingProvider.overrideWith((ref) => Stream.value(NowPlaying.none)),
@@ -114,10 +101,7 @@ void main() {
     addTearDown(container.dispose);
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const KanaruApp(),
-      ),
+      UncontrolledProviderScope(container: container, child: const KanaruApp()),
     );
     await tester.pumpAndSettle();
     expect(find.byType(FirstRunPage), findsOneWidget);
