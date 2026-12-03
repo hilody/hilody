@@ -123,6 +123,19 @@ void main() {
     ]);
   });
 
+  test('only track_genres is WITHOUT ROWID', () async {
+    final sql = {
+      for (final r in await rows(
+        "SELECT name, sql FROM sqlite_master WHERE name LIKE 'track\\_%' "
+        "ESCAPE '\\' AND type = 'table'",
+      ))
+        r['name']! as String: (r['sql']! as String).toUpperCase(),
+    };
+    expect(sql['track_genres'], endsWith('WITHOUT ROWID'));
+    expect(sql['track_artists'], isNot(contains('WITHOUT ROWID')));
+    expect(sql['track_composers'], isNot(contains('WITHOUT ROWID')));
+  });
+
   test('named indexes exist', () async {
     expect(
       await names('index'),

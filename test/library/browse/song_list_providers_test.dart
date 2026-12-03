@@ -416,6 +416,30 @@ void main() {
       );
     });
 
+    test('genres sort by code point, not UTF-16 unit', () async {
+      // U+FF2A (fullwidth J) is below U+1F3B5 as a code point, above it as
+      // a UTF-16 unit (surrogate 0xD83C).
+      await addLibraryTrack(
+        db,
+        source: src,
+        locator: '1.flac',
+        genre: '\u{1F3B5} Lo-fi',
+      );
+      await addLibraryTrack(
+        db,
+        source: src,
+        locator: '2.flac',
+        genre: '\uFF2A-Pop',
+      );
+      final genres = collect(genreSummariesProvider);
+      await until(() => genres.isNotEmpty && genres.last.length == 2);
+      final byName = (sort: SortOrder.by(SortCriterion.title), filter: '');
+      expect(
+        c.read(genreListProvider(byName)).requireValue.map((g) => g.name),
+        ['\uFF2A-Pop', '\u{1F3B5} Lo-fi'],
+      );
+    });
+
     test('artists and genres', () async {
       await addLibraryTrack(
         db,

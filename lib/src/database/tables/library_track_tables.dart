@@ -215,11 +215,6 @@ class TrackArtists extends Table {
 
   @override
   Set<Column> get primaryKey => {artistKey, trackId};
-
-  /// The key-ordered primary key carries the name, so a group scan reads
-  /// one b-tree and needs no row lookup.
-  @override
-  bool get withoutRowId => true;
 }
 
 /// Composers of a track in tag order. Same shape as [TrackArtists]; owned
@@ -239,11 +234,6 @@ class TrackComposers extends Table {
 
   @override
   Set<Column> get primaryKey => {composerKey, trackId};
-
-  /// The key-ordered primary key carries the name, so a group scan reads
-  /// one b-tree and needs no row lookup.
-  @override
-  bool get withoutRowId => true;
 }
 
 /// Genres of a track in tag order, split on `;`. Same shape as

@@ -22,7 +22,7 @@ void main() {
         isFalse,
         reason: '$plan',
       );
-      expect(plan.first, startsWith('SCAN g'), reason: '$plan');
+      expect(plan.first, 'SCAN g', reason: '$plan');
       expect(plan.where((d) => d.startsWith('SCAN')), hasLength(1));
       expect(
         plan.any((d) => d.contains('TEMP B-TREE')),

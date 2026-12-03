@@ -52,7 +52,7 @@ final artistSummariesProvider = StreamProvider.autoDispose<List<ArtistSummary>>(
   },
 );
 
-/// Genres, key order (`genreListProvider` sorts by name).
+/// Genres, name order (folded once per distinct name, not per reload).
 final genreSummariesProvider = StreamProvider.autoDispose<List<GenreSummary>>((
   ref,
 ) {
@@ -60,7 +60,12 @@ final genreSummariesProvider = StreamProvider.autoDispose<List<GenreSummary>>((
   return throttledQuery(
     db,
     {db.tracks, db.trackGenres},
-    () => genreSummaries(db),
+    () async {
+      final all = await genreSummaries(db);
+      return all..sort(
+        (a, b) => _byName(sortKeyOf(a.name), sortKeyOf(b.name), a.key, b.key),
+      );
+    },
     interval: ref.watch(browseRefreshIntervalProvider),
     equals: listEquals,
   );
@@ -161,14 +166,10 @@ final genreListProvider = Provider.autoDispose
           .watch(genreSummariesProvider)
           .mapKeepingValue(
             (all) => arrangeByName(
-              // The query is in key order; arrangeByName wants name order.
               [
                 for (final g in all)
                   if (match(g.name)) g,
-              ]..sort((a, b) {
-                final c = sortKeyOf(a.name).compareTo(sortKeyOf(b.name));
-                return c != 0 ? c : a.key.compareTo(b.key);
-              }),
+              ],
               key.sort,
               (g) => sortKeyOf(g.name),
               (spec) =>
@@ -245,7 +246,8 @@ int _cmpNullable<V extends Comparable<Object>>(V? a, V? b, bool desc) {
   return desc ? -c : c;
 }
 
-/// Code point order, as the SQL-ordered lists (albums, genres) have it.
+/// Code point order (as the SQL `ORDER BY` of the album list has it), with
+/// the group key as tie-break.
 int _byName(String a, String b, String tieA, String tieB) {
   final c = compareCodePoints(a, b);
   return c != 0 ? c : compareCodePoints(tieA, tieB);
