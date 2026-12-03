@@ -178,13 +178,14 @@ void main() {
       });
 
       await step('history-200', () async {
-        // The app multiplies the system scaler by its own setting and caps at
-        // 2.0, so 200 % is driven through the setting.
-        await container.read(appTextScaleProvider.notifier).set(200);
+        // The app setting snaps 200 to 150 and a system-only change does not
+        // re-notify MediaQuery, so change both: 1.4 x 1.5 = 2.1, capped at 2.0.
+        tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+        await container.read(appTextScaleProvider.notifier).set(150);
         await app.pumpUntil(
           () =>
               notice.evaluate().isNotEmpty &&
-              MediaQuery.textScalerOf(tester.element(notice)).scale(14) >= 27,
+              MediaQuery.textScalerOf(tester.element(notice)).scale(14) >= 27.9,
           what: 'the notice at 200 % text scale',
         );
         await settle();
@@ -193,6 +194,7 @@ void main() {
     } finally {
       // Restore everything; never mask the original failure.
       try {
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
         await container.read(appTextScaleProvider.notifier).set(wasTextScale);
         debugPrint('INB-CHECK restored text scale $wasTextScale');
       } on Object catch (e) {
