@@ -23,6 +23,7 @@ import 'package:kanaru/src/playback/ui/playback_waveform_seek_bar.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import 'support/ui_host.dart';
+import '../support/seek_bar_finders.dart';
 
 import '../support/async_settle.dart';
 
@@ -93,13 +94,6 @@ Override _tuned(String id, Map<String, Object?> options) {
   return seekStyleTuningProvider.overrideWith(() => _StartsTuning(tuning));
 }
 
-KWaveformSeekBar _bar(WidgetTester tester) =>
-    tester.widget<KWaveformSeekBar>(find.byType(KWaveformSeekBar));
-
-/// The painter-less state of the squiggle track the fallback built.
-KSquiggleTrack _squiggleTrack(WidgetTester tester) =>
-    tester.widget<KSquiggleTrack>(find.byType(KSquiggleTrack));
-
 void main() {
   testWidgets('waveform style listens to the waveform and draws its levels', (
     tester,
@@ -112,7 +106,7 @@ void main() {
     );
     await settleIo(tester);
     expect(waveform.started, 1);
-    expect(_bar(tester).levels, isNotNull);
+    expect(waveBar(tester).levels, isNotNull);
   });
 
   testWidgets('mounted flat from the start, the waveform is never started', (
@@ -162,7 +156,7 @@ void main() {
       await settleIo(tester);
       await tester.pump();
       expect(waveform.started, before + 1);
-      expect(_bar(tester).levels, isNotNull);
+      expect(waveBar(tester).levels, isNotNull);
     },
   );
 
@@ -246,9 +240,9 @@ void main() {
     await settleIo(tester);
     await tester.pump(const Duration(milliseconds: 300));
     expect(waveform.started, 1, reason: 'only the wave kind decodes');
-    expect(_bar(tester).status, KWaveformStatus.none);
-    expect(_squiggleTrack(tester).look.motion, KSquiggleMotion.drift);
-    expect(_squiggleTrack(tester).level, isNull);
+    expect(waveBar(tester).status, KWaveformStatus.none);
+    expect(fallbackSquiggle(tester).look.motion, KSquiggleMotion.drift);
+    expect(fallbackSquiggle(tester).level, isNull);
     expect(find.byType(KSeekGestureArea), findsOneWidget);
   });
 
@@ -271,7 +265,7 @@ void main() {
     );
     await settleIo(tester);
     await tester.pump(const Duration(milliseconds: 300));
-    final track = tester.widget<KFlatSeekTrack>(find.byType(KFlatSeekTrack));
+    final track = fallbackFlat(tester);
     expect(track.look.thickness, KFlatThickness.thick);
     expect(track.look.stroke, KFlatStroke.dots);
     expect(track.look.effect, KFlatEffect.shine);
@@ -300,7 +294,7 @@ void main() {
     );
     await settleIo(tester);
     await tester.pump(const Duration(milliseconds: 300));
-    final bar = tester.widget<KSquiggleSeekBar>(find.byType(KSquiggleSeekBar));
+    final bar = squiggleBar(tester);
     expect(bar.look.motion, KSquiggleMotion.music);
     expect(bar.levels, _levels);
     expect(find.byType(KWaveformSeekBar), findsNothing);
@@ -324,12 +318,8 @@ void main() {
       );
       await settleIo(tester);
       bool playing() => style == SeekBarStyle.flat
-          ? tester
-                .widget<KFlatStyledSeekBar>(find.byType(KFlatStyledSeekBar))
-                .playing
-          : tester
-                .widget<KSquiggleSeekBar>(find.byType(KSquiggleSeekBar))
-                .playing;
+          ? flatBar(tester).playing
+          : squiggleBar(tester).playing;
       expect(playing(), isTrue);
       await host.run(tester, host.h.c.pause);
       await settleIo(tester);
@@ -360,8 +350,8 @@ void main() {
       await settleIo(tester);
       await tester.pump(const Duration(milliseconds: 300));
       bool playing() => fallback == SeekBarFallback.squiggle
-          ? tester.widget<KSquiggleTrack>(find.byType(KSquiggleTrack)).playing
-          : tester.widget<KFlatSeekTrack>(find.byType(KFlatSeekTrack)).playing;
+          ? fallbackSquiggle(tester).playing
+          : fallbackFlat(tester).playing;
       expect(playing(), isTrue);
       await host.run(tester, host.h.c.pause);
       await settleIo(tester);
@@ -402,22 +392,14 @@ void main() {
         await settleIo(tester);
         final want = expected(tester);
         final got = switch (style) {
-          SeekBarStyle.flat =>
-            tester
-                .widget<KFlatStyledSeekBar>(find.byType(KFlatStyledSeekBar))
-                .look
-                .colors,
-          SeekBarStyle.squiggle =>
-            tester
-                .widget<KSquiggleSeekBar>(find.byType(KSquiggleSeekBar))
-                .look
-                .colors,
-          _ => _bar(tester).look.colors,
+          SeekBarStyle.flat => flatBar(tester).look.colors,
+          SeekBarStyle.squiggle => squiggleBar(tester).look.colors,
+          _ => waveBar(tester).look.colors,
         };
         expect(got, want);
         expect(got!.a, isNot(want.b));
         if (style != SeekBarStyle.flat && style != SeekBarStyle.squiggle) {
-          expect(_bar(tester).look.played, KWavePlayed.gradient);
+          expect(waveBar(tester).look.played, KWavePlayed.gradient);
         }
       });
     }
@@ -467,7 +449,7 @@ void main() {
         overrides: [_fourMinutes],
       );
       await settleIo(tester);
-      expect(_bar(tester).look.colors, isNull);
+      expect(waveBar(tester).look.colors, isNull);
     });
   });
 
@@ -491,10 +473,7 @@ void main() {
     );
     await settleIo(tester);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(
-      tester.widget<KFlatSeekTrack>(find.byType(KFlatSeekTrack)).look,
-      const KFlatLook(),
-    );
+    expect(fallbackFlat(tester).look, const KFlatLook());
   });
 
   test('stored names decode, garbage falls back, reading writes nothing', () {

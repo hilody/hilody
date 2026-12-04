@@ -27,6 +27,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/ui_host.dart';
 import '../../support/async_settle.dart';
+import '../../support/seek_bar_finders.dart';
 
 final _levels = Uint8List.fromList(List.generate(120, (i) => (i * 7) % 256));
 
@@ -81,9 +82,6 @@ Future<UiHost> _pump(WidgetTester tester, double width, {Override? waveform}) =>
 
 /// What the slot hands to the bar; how the bar draws it is tested in
 /// kanaru_ui.
-KWaveformSeekBar _bar(WidgetTester tester) =>
-    tester.widget<KWaveformSeekBar>(find.byType(KWaveformSeekBar));
-
 const _followKey = ValueKey('follows the scrub');
 const _plainKey = ValueKey('ignores the scrub');
 const _totalKey = ValueKey('total');
@@ -229,8 +227,8 @@ void main() {
         await settleIo(tester);
         final scheme = Theme.of(tester.element(find.byType(NowPlayingSeekSlot)))
             .colorScheme;
-        expect(_bar(tester).look.colors, seekColoursOf(paint, scheme));
-        expect(_bar(tester).look.played, KWavePlayed.gradient);
+        expect(waveBar(tester).look.colors, seekColoursOf(paint, scheme));
+        expect(waveBar(tester).look.played, KWavePlayed.gradient);
       });
 
       for (final style in SeekBarStyle.values) {
@@ -261,8 +259,8 @@ void main() {
         await _pump(tester, width);
         await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
-        expect(_bar(tester).status, KWaveformStatus.unknown);
-        expect(_bar(tester).levels, isNull);
+        expect(waveBar(tester).status, KWaveformStatus.unknown);
+        expect(waveBar(tester).levels, isNull);
         // The band layer stays (dots), no fallback seek bar.
         expect(find.byKey(waveformBandKey), findsOneWidget);
         expect(find.byKey(waveformFallbackKey), findsNothing);
@@ -272,8 +270,8 @@ void main() {
         await _pump(tester, width, waveform: _playing);
         await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
-        expect(_bar(tester).status, KWaveformStatus.ready);
-        expect(_bar(tester).levels, _levels);
+        expect(waveBar(tester).status, KWaveformStatus.ready);
+        expect(waveBar(tester).levels, _levels);
         expect(find.byKey(waveformBandKey), findsOneWidget);
         expect(find.byKey(waveformFallbackKey), findsNothing);
         expect(
@@ -292,8 +290,8 @@ void main() {
         );
         await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
-        expect(_bar(tester).status, KWaveformStatus.none);
-        expect(_bar(tester).levels, isNull);
+        expect(waveBar(tester).status, KWaveformStatus.none);
+        expect(waveBar(tester).levels, isNull);
         expect(find.byKey(waveformFallbackKey), findsOneWidget);
         expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
       });
@@ -308,7 +306,7 @@ void main() {
         );
         await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
-        expect(_bar(tester).status, KWaveformStatus.computing);
+        expect(waveBar(tester).status, KWaveformStatus.computing);
         expect(find.byKey(waveformBandKey), findsOneWidget);
         expect(find.byKey(waveformFallbackKey), findsNothing);
       });
@@ -316,8 +314,11 @@ void main() {
       testWidgets('passes the time bubble and the cancel text', (tester) async {
         await _pump(tester, width, waveform: _playing);
         await settleIo(tester);
-        expect(_bar(tester).bubbleLabel!(const Duration(seconds: 65)), '1:05');
-        expect(_bar(tester).cancelLabel, 'Release to cancel');
+        expect(
+          waveBar(tester).bubbleLabel!(const Duration(seconds: 65)),
+          '1:05',
+        );
+        expect(waveBar(tester).cancelLabel, 'Release to cancel');
       });
 
       testWidgets('a drag shows the finger time in the following label and '
@@ -513,8 +514,8 @@ void main() {
         await _pump(tester, width, waveform: _stale);
         await settleIo(tester);
         await tester.pump(const Duration(milliseconds: 300));
-        expect(_bar(tester).levels, isNull);
-        expect(_bar(tester).status, KWaveformStatus.unknown);
+        expect(waveBar(tester).levels, isNull);
+        expect(waveBar(tester).status, KWaveformStatus.unknown);
         expect(find.byKey(waveformFallbackKey), findsNothing);
       });
 

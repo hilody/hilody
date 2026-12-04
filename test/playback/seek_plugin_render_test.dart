@@ -450,6 +450,29 @@ void main() {
         rig.spy.live..sort(),
         [sampleId('neon'), sampleId('snail')]..sort(),
       );
+      // Paint order: the ★ sits in the main layer's underlay, the first child
+      // of its stack, so everything the main overlay draws lands above it.
+      final main = skinLayers.first;
+      final star = skinLayers.last;
+      final underlay = find.descendant(
+        of: main,
+        matching: find.byKey(waveformFallbackKey),
+      );
+      expect(underlay, findsOneWidget);
+      expect(find.descendant(of: underlay, matching: star), findsOneWidget);
+      final stack = find
+          .descendant(of: main, matching: find.byType(Stack))
+          .first;
+      final children = tester.widget<Stack>(stack).children;
+      expect(children.length, greaterThan(1));
+      expect(
+        find.descendant(of: find.byWidget(children.first), matching: star),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: find.byWidget(children.last), matching: star),
+        findsNothing,
+      );
     });
 
     testWidgets('a flat main never decodes the ★ skin', (tester) async {
