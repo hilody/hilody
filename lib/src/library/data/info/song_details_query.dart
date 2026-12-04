@@ -20,7 +20,10 @@ const _detailsSql =
     'SELECT t.*, td.comment, td.extra_tags, td.lrc_locator, '
     's.uid AS source_uid, s.name AS source_name, m.root AS mount_root, '
     '$trackDirSql AS dir, ps.play_count, ps.skip_count, ps.first_played_at, '
-    'ps.last_played_at FROM tracks t '
+    'ps.last_played_at, '
+    '(SELECT g.genre_key FROM track_genres g WHERE g.track_id = t.id '
+    'ORDER BY g.position LIMIT 1) AS first_genre_key '
+    'FROM tracks t '
     'JOIN sources s ON s.id = t.source_id '
     'LEFT JOIN source_mounts m ON m.source_id = t.source_id '
     'LEFT JOIN track_details td ON td.track_id = t.id '
@@ -42,6 +45,7 @@ Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
           db.sourceMounts,
           db.trackDetails,
           db.trackArtists,
+          db.trackGenres,
           db.playStats,
         },
       )
@@ -93,7 +97,7 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
     albumArtistDisplay:
         r.readNullable<String>('album_display_artist') ?? albumArtist,
     genre: r.readNullable<String>('genre'),
-    genreKey: r.readNullable<String>('genre_key'),
+    genreKey: r.readNullable<String>('first_genre_key'),
     composer: r.readNullable<String>('composer'),
     year: r.readNullable<int>('year'),
     releaseDate: extra.releaseDate == null

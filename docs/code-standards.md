@@ -231,7 +231,7 @@ rebase conflict, take either side and run the two commands again.
   differs. From the first release on, bump it and add a migration step.
 - Every foreign key into `tracks` is `ON DELETE RESTRICT`, written explicitly
   (never the default `NO ACTION`). Owned child rows (`track_details`,
-  `play_stats`, `track_artists`) are deleted by the track GC; nothing references
+  `play_stats`, `track_artists`, `track_composers`, `track_genres`) are deleted by the track GC; nothing references
   an owned child.
 - Never `INSERT OR REPLACE` on `tracks` or `play_log`; use `ON CONFLICT`
   (`upsertTrackSnapshot`, `insertOrRevive`).

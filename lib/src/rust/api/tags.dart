@@ -25,7 +25,7 @@ class TagFieldsDto {
   final String? album;
   final List<String> albumArtists;
   final List<String> genres;
-  final String? composer;
+  final List<String> composers;
   final int? year;
   final String? releaseDate;
   final int? trackNo;
@@ -56,7 +56,7 @@ class TagFieldsDto {
     this.album,
     required this.albumArtists,
     required this.genres,
-    this.composer,
+    required this.composers,
     this.year,
     this.releaseDate,
     this.trackNo,
@@ -85,7 +85,7 @@ class TagFieldsDto {
       album.hashCode ^
       albumArtists.hashCode ^
       genres.hashCode ^
-      composer.hashCode ^
+      composers.hashCode ^
       year.hashCode ^
       releaseDate.hashCode ^
       trackNo.hashCode ^
@@ -116,7 +116,7 @@ class TagFieldsDto {
           album == other.album &&
           albumArtists == other.albumArtists &&
           genres == other.genres &&
-          composer == other.composer &&
+          composers == other.composers &&
           year == other.year &&
           releaseDate == other.releaseDate &&
           trackNo == other.trackNo &&

@@ -33,7 +33,7 @@ const trackSnapshotColumns = {
   'album_search',
   'album_artist_search',
   'genre_search',
-  'genre_key',
+  'composer_search',
   'language_detected',
   'album_artist_key',
   'album_title_key',
@@ -95,8 +95,9 @@ final _writable = {
 /// The columns [row] carries, checked for a snapshot upsert (shared by
 /// [upsertTrackSnapshot] and `upsertTrackSnapshots`): only writable columns,
 /// `sourceId` and `locator` present, and the derived forms written together
-/// with their source (`title` + `title_search`, `genre` + `genre_key`, the
-/// album trio). Throws [ArgumentError] otherwise.
+/// with their source (`title` + `title_search`,
+/// `composer` + `composer_search`, the album trio). Throws [ArgumentError]
+/// otherwise.
 Map<String, Expression<Object>> snapshotColumnsOf(TracksCompanion row) {
   final cols = row.toColumns(false);
   final bad = cols.keys.where((n) => !_writable.contains(n)).toList();
@@ -117,9 +118,10 @@ Map<String, Expression<Object>> snapshotColumnsOf(TracksCompanion row) {
       'title and title_search (searchForm(title)) go together in a row',
     );
   }
-  if (cols.containsKey('genre') != cols.containsKey('genre_key')) {
+  if (cols.containsKey('composer') != cols.containsKey('composer_search')) {
     throw ArgumentError(
-      'genre and genre_key (groupKey(genre)) go together in a row',
+      'composer and composer_search (searchForm of the split names) go '
+      'together in a row',
     );
   }
   final albumCols = [
@@ -141,8 +143,9 @@ Map<String, Expression<Object>> snapshotColumnsOf(TracksCompanion row) {
 /// on the shared connection, also inside its transaction).
 ///
 /// [row] may also carry [trackScanColumns]. `title` and `title_search`
-/// (`searchForm(title)`), `genre` and `genre_key` (`groupKey(genre)`) go
-/// together in the same row, and so do `album`, `album_title_key` and
+/// (`searchForm(title)`),
+/// `composer` and `composer_search` (`searchForm(composer)`) go together in
+/// the same row, and so do `album`, `album_title_key` and
 /// `album_artist_key` (`albumKeyFor`; both keys null for an empty album),
 /// else [ArgumentError].
 ///

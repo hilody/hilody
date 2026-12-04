@@ -4,6 +4,7 @@ import '../../../database/state/database_providers.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../data/browse/album_artist_queries.dart';
 import '../../data/browse/detail_queries.dart';
+import '../../data/browse/scope_sql.dart';
 import '../../data/browse/throttled_query.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/detail_data.dart';
@@ -34,7 +35,7 @@ final groupShelvesProvider = StreamProvider.family<GroupShelves, SongScope>((
   final db = ref.watch(appDatabaseProvider);
   return throttledQuery(
     db,
-    {db.tracks, db.trackArtists},
+    {db.tracks, db.trackArtists, ...scopeTables(db, scope)},
     () => groupShelves(db, scope),
     interval: ref.watch(browseRefreshIntervalProvider),
   );
@@ -48,7 +49,7 @@ final groupTotalsProvider = StreamProvider.family<GroupTotals, SongScope>((
   final db = ref.watch(appDatabaseProvider);
   return throttledQuery(
     db,
-    {db.tracks, db.trackArtists},
+    {db.tracks, ...scopeTables(db, scope)},
     () => groupTotals(db, scope),
     interval: ref.watch(browseRefreshIntervalProvider),
   );

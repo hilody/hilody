@@ -49,7 +49,6 @@ TracksCompanion _row(
         : const Value.absent(),
     year: pick() ? Value(1990 + rnd.nextInt(30)) : const Value.absent(),
     genre: all ? const Value('Pop') : const Value.absent(),
-    genreKey: all ? const Value('pop') : const Value.absent(),
     addedAt: Value(at),
     updatedAt: Value(at),
   );

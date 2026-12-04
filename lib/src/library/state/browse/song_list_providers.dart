@@ -5,6 +5,7 @@ import '../../../database/state/database_providers.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../playback/data/track_info_rows.dart';
+import '../../data/browse/scope_sql.dart';
 import '../../data/browse/song_ids_query.dart';
 import '../../data/browse/throttled_query.dart';
 import '../../domain/browse/list_sort.dart';
@@ -46,7 +47,7 @@ final songIdsProvider = StreamProvider.family<List<TrackId>, SongListKey>((
     db,
     {
       db.tracks,
-      db.trackArtists,
+      ...scopeTables(db, key.scope),
       if (key.sort.contains(SortCriterion.playCount)) db.playStats,
     },
     () => songIds(db, key.scope, key.sort, key.filter),
@@ -76,7 +77,7 @@ final songCountProvider = StreamProvider.family<int, SongScope>((ref, scope) {
   final db = ref.watch(appDatabaseProvider);
   return throttledQuery(
     db,
-    {db.tracks, db.trackArtists},
+    {db.tracks, ...scopeTables(db, scope)},
     () => songCount(db, scope),
     interval: ref.watch(browseRefreshIntervalProvider),
   );

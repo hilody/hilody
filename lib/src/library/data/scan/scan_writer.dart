@@ -1,4 +1,4 @@
-import 'package:drift/drift.dart' show Value, Variable;
+import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
@@ -12,7 +12,7 @@ sealed class WriteItem {
   const WriteItem();
 }
 
-/// Insert or refresh one track: snapshot, artists and `track_details`.
+/// Insert or refresh one track: snapshot, name lists and `track_details`.
 final class SnapshotWrite extends WriteItem {
   const SnapshotWrite(this.built);
   final BuiltTrack built;
@@ -51,6 +51,13 @@ Future<bool> isSourceLive(AppDatabase db, int sourceId) async {
   return rows.isNotEmpty;
 }
 
+Future<int> _maxTrackId(AppDatabase db) async {
+  final row = await db
+      .customSelect('SELECT MAX(id) AS m FROM tracks', readsFrom: {db.tracks})
+      .getSingle();
+  return row.readNullable<int>('m') ?? 0;
+}
+
 Future<void> _writeDetails(AppDatabase db, int trackId, DetailsPatch patch) =>
     upsertTrackDetails(
       db,
@@ -80,17 +87,30 @@ Future<WriteOutcome> writeBatch(
       return const WriteOutcome(sourceGone: true);
     }
     final ids = <int>[];
+    final nameWrites = <TrackNamesEntry>[];
+    // Ids are never reused, so a row above the batch's highest id is new and
+    // has no child rows to delete.
+    final maxBefore = await _maxTrackId(db);
     for (final item in items) {
       switch (item) {
         case SnapshotWrite(:final built):
           final id = await upsertTrackSnapshot(db, db.tracks, built.row);
-          await replaceTrackArtists(db, id, built.artists);
+          // A locator listed twice in one batch upserts the same id again:
+          // its rows exist by then.
+          final fresh = id > maxBefore && !ids.contains(id);
+          nameWrites.add((trackId: id, names: built.names, fresh: fresh));
           final details = built.details;
           if (details != null) await _writeDetails(db, id, details);
           ids.add(id);
         case LrcWrite(:final trackId, :final details):
           await _writeDetails(db, trackId, details);
       }
+    }
+    await writeTrackNamesBatch(db, nameWrites);
+    if (ids.isNotEmpty) {
+      db.notifyUpdates({
+        for (final t in TrackNameTable.values) TableUpdate(t.table),
+      });
     }
     return WriteOutcome(snapshotIds: ids);
   });

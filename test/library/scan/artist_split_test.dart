@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/domain/scan/artist_split.dart';
-import 'package:kanaru/src/library/domain/scan/read_rules.dart';
+import 'package:kanaru/src/library/domain/scan/artist_split_rules.dart';
 
 void main() {
   List<String> split(String v) => splitArtists([v]);
@@ -204,5 +204,11 @@ void main() {
       show(ArtistSplitRules(separators: const [], keepWhole: const []), 'A; B'),
       'A; B',
     );
+  });
+
+  test('genreSplitRules splits on ; only', () {
+    final r = ArtistSplitRules.genreSplitRules;
+    expect(splitArtists(['Rock; Pop'], rules: r), ['Rock', 'Pop']);
+    expect(splitArtists(['R&B/Soul feat X'], rules: r), ['R&B/Soul feat X']);
   });
 }

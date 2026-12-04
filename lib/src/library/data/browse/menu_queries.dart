@@ -106,7 +106,7 @@ Future<List<FolderRef>> foldersOf(AppDatabase db, SongScope scope) async {
         'FROM tracks t JOIN sources s ON s.id = t.source_id '
         'WHERE ${where.sql} GROUP BY t.source_id, dir',
         variables: where.vars,
-        readsFrom: {db.tracks, db.trackArtists, db.sources},
+        readsFrom: {db.tracks, ...scopeTables(db, scope), db.sources},
       )
       .get();
   final out = [

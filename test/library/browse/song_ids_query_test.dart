@@ -34,6 +34,7 @@ void main() {
     int? discNo,
     String status = TrackStatus.present,
     String? albumArtist,
+    List<String> composers = const [],
   }) => addLibraryTrack(
     db,
     source: src,
@@ -50,6 +51,7 @@ void main() {
     trackNo: trackNo,
     discNo: discNo,
     status: status,
+    composers: composers,
   );
 
   Future<List<int>> ids(
@@ -285,6 +287,25 @@ void main() {
   });
 
   group('scopes', () {
+    test('a two-genre track is in both genres; composer scope', () async {
+      final both = await add(
+        '1.flac',
+        genre: 'Rock; Pop',
+        composers: ['Bach'],
+        trackNo: 1,
+      );
+      final pop = await add('2.flac', genre: 'Pop', trackNo: 2);
+      final order = asc(SortCriterion.trackNumber);
+      expect(await ids(const SongScope.genre('rock'), order), [both]);
+      expect(await ids(const SongScope.genre('pop'), order), [both, pop]);
+      expect(await ids(SongScope.composer(ArtistKey('bach')), order), [both]);
+      expect(
+        await ids(SongScope.composer(ArtistKey('nobody')), order),
+        isEmpty,
+      );
+      expect(await songCount(db, SongScope.composer(ArtistKey('bach'))), 1);
+    });
+
     test('album, artist, genre, language', () async {
       final a1 = await add(
         '1.flac',

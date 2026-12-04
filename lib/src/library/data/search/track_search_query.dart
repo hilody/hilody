@@ -8,6 +8,11 @@ import '../../domain/search/track_hit.dart';
 import '../../domain/search/track_search.dart';
 import 'track_lookup_query.dart';
 
+/// bm25 weight of each `track_search` column, in column order: title, artist,
+/// album, album artist, genre, composer. A higher weight ranks a match in
+/// that column first, so a composer-only match comes last.
+const String trackSearchWeights = '10.0, 6.0, 4.0, 3.0, 1.0, 0.5';
+
 /// [TrackSearch] over the `track_search` FTS5 table.
 class TrackSearchQuery implements TrackSearch {
   TrackSearchQuery(this._db);
@@ -38,7 +43,8 @@ class TrackSearchQuery implements TrackSearch {
       final rows = await _db
           .customSelect(
             'SELECT t.id, t.title, t.artist, t.album, t.year $from '
-            'ORDER BY track_search.rank, t.title_sort, t.id LIMIT ? OFFSET ?',
+            'ORDER BY bm25(track_search, $trackSearchWeights), t.title_sort, t.id '
+            'LIMIT ? OFFSET ?',
             variables: [
               Variable.withString(match),
               Variable.withInt(limit.clamp(1, trackSearchMaxLimit)),

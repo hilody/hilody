@@ -42,14 +42,14 @@ recompute it, so a writer and a reader cannot disagree.
 | `album_search` | `searchForm(album)` |
 | `album_artist_search` | `searchForm(albumArtist ?? first non-blank artist)` |
 | `genre_search` | `searchForm(genre)` |
-| `genre_key` | `groupKey(genre)` |
+| `composer_search` | `searchForm(split composer names joined ' ')` |
 | `album_artist_key`, `album_title_key` | `albumKeyFor`; both NULL for an empty album |
 | `song_key` | `songKey` |
 | `language` | `languageKey(tag or detected)`: ISO 639-3 lower case, NULL = unknown ("Chưa rõ") |
 | `language_detected` | 1 when `language` comes from detection, 0 when read from a tag |
 
 `upsertTrackSnapshot` throws `ArgumentError` when `title` and `title_search`,
-`genre` and `genre_key`, or `album` and its keys do not go together.
+or `album` and its keys do not go together.
 
 ## Track identity and info
 
@@ -854,11 +854,16 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
 `lib/src/library/state/browse/{song_list_providers,collection_providers,track_window,list_prefs_providers}.dart`.
 
 - `SongScope` (value type): `all`, `album(AlbumKey)`, `artist(ArtistKey)`
-  (any `track_artists` row), `genre(genreKey)`, `language(code?)` (null = no
+  (any `track_artists` row), `composer(ArtistKey)` (any `track_composers` row;
+  menus treat it as a plain list), `genre(genreKey)` (any `track_genres` row:
+  a track in two genres is in both), `language(code?)` (null = no
   language), `folder(sourceId, folderKey, direct:)` (a locator range from
   `folderLocatorRange`; `direct` = no further `/`, so `Live` never matches
   `Live Albums`). `addScope` in `scope_sql.dart` turns a scope into `WHERE`
-  clauses on `tracks t`; every value is a bound variable.
+  clauses on `tracks t`; every value is a bound variable. `scopeTables(db,
+  scope)` names the child table a scope reads (`track_artists`, `track_genres`,
+  `track_composers`): every scoped query lists it in `readsFrom` and its
+  provider watches it.
 - `songIds(db, scope, sort, filter)`: ids of visible (`present`) tracks. Sort
   keys: title `title_sort`, artist `artist_search`, album `album_search`, year,
   date added, play count (`LEFT JOIN play_stats`, only for this criterion),
@@ -875,11 +880,14 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
   display artist = `album_display_artist`, else `album_artist`, else the first
   `track_artists` entry of the group's lowest track id; optional `scope`,
   `ownedBy`, `notOwnedBy`, `newestFirst`), `artistSummaries` (one row per
-  `track_artists` key; album count = own albums, photo = cover of the newest
-  own album that has one), `genreSummaries`, `languageSummaries` (null code =
+  `track_artists` key, or per `track_composers` key with `role:
+  ArtistRole.composer`; album count = own albums, photo = cover of the newest
+  own album that has one), `genreSummaries` (from `track_genres`, ordered by key; a track in
+  several genres counts once in each; the list provider sorts by name),
+  `languageSummaries` (null code =
   unknown).
 - Providers: every stream goes through `throttledQuery`. `songIdsProvider`
-  watches `tracks`, `track_artists`, and `play_stats` only when sorted by play
+  watches `tracks`, the scope's child table, and `play_stats` only when sorted by play
   count, so playback does not refresh other lists. `albumSummariesProvider`,
   `artistSummariesProvider`, `genreSummariesProvider`,
   `languageSummariesProvider` watch the tables their query reads. An emission
@@ -959,7 +967,7 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
 
 Two read APIs in `library/domain/search/`, implemented in `library/data/search/` and exposed by `library/state/track_search_provider.dart` (`trackSearchProvider`, `trackLookupProvider`). Both return `TrackHit {id, title, artist, album, year}`, not `TrackSnapshot`, and both use `visibleTrackWhere` (present, not duplicate-hidden; missing, hidden and remote rows never show).
 
-- `TrackSearch.searchTracks(query, {offset, limit})` is the shared search backend (AI tools now, the search screen later). It matches `ftsPrefixQuery(searchForm(query))` against `track_search`, best rank first, ties by `title_sort` then id. The query is cut to its first 16 words and 200 characters (an AND of thousands of prefix terms would block the single connection). Accents, case and spacing are folded like the indexed columns (`dung` finds `Đừng`). Count and page are read in one transaction. `limit` is clamped to 1..50, a negative `offset` is 0, `total` counts all matches. A blank query or one with no word gives an empty result without touching SQL. FTS operators are plain text (quoted by `ftsPrefixQuery`).
+- `TrackSearch.searchTracks(query, {offset, limit})` is the shared search backend (AI tools now, the search screen later). It matches `ftsPrefixQuery(searchForm(query))` against `track_search`, best `bm25(track_search, 10, 6, 4, 3, 1, 0.5)` first (title, artist, album, album artist, genre, composer: a composer-only match ranks last), ties by `title_sort` then id. The query is cut to its first 16 words and 200 characters (an AND of thousands of prefix terms would block the single connection). Accents, case and spacing are folded like the indexed columns (`dung` finds `Đừng`). Count and page are read in one transaction. `limit` is clamped to 1..50, a negative `offset` is 0, `total` counts all matches. A blank query or one with no word gives an empty result without touching SQL. FTS operators are plain text (quoted by `ftsPrefixQuery`).
 - `TrackLookup.visibleOf(ids)` splits ids into `visible` (input order, each track once) and `absent` (hidden, missing, remote, dup-hidden or unknown ids, input order, once). Reads in chunks of 900 ids. Every tool, chip and variable that takes a track id goes through it before reaching a store or the player.
 
 ## Search history

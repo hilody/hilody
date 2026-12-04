@@ -32,7 +32,11 @@ Future<List<TrackId>> songIds(
         '${joinPlays ? 'LEFT JOIN play_stats ps ON ps.track_id = t.id ' : ''}'
         'WHERE ${where.sql} ORDER BY ${_orderBy(sort)}',
         variables: where.vars,
-        readsFrom: {db.tracks, db.trackArtists, if (joinPlays) db.playStats},
+        readsFrom: {
+          db.tracks,
+          ...scopeTables(db, scope),
+          if (joinPlays) db.playStats,
+        },
       )
       .get();
   return [for (final r in rows) TrackId(r.read<int>('id'))];
@@ -46,7 +50,7 @@ Future<int> songCount(AppDatabase db, SongScope scope) async {
       .customSelect(
         'SELECT COUNT(*) AS n FROM tracks t WHERE ${where.sql}',
         variables: where.vars,
-        readsFrom: {db.tracks, db.trackArtists},
+        readsFrom: {db.tracks, ...scopeTables(db, scope)},
       )
       .getSingle();
   return row.read<int>('n');

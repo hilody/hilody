@@ -67,6 +67,12 @@ class ArtistSplitRules {
     keepWhole: defaultArtistKeepWhole,
   );
 
+  /// Genre tags: split on `;` only (`/` and `feat` are part of a genre name).
+  static final ArtistSplitRules genreSplitRules = ArtistSplitRules(
+    separators: const [';'],
+    keepWhole: const [],
+  );
+
   final RegExp? _symbols;
   final RegExp? _words;
   final List<RegExp> _keep;

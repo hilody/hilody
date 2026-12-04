@@ -1825,7 +1825,6 @@ class $PluginsTable extends i2.Plugins
     'kind',
     aliasedName,
     false,
-    check: () => kind.isIn(i2.PluginKindValues.values),
     type: i0.DriftSqlType.string,
     requiredDuringInsert: true,
   );
@@ -2255,6 +2254,9 @@ class $PluginsTable extends i2.Plugins
 
 class PluginRow extends i0.DataClass implements i0.Insertable<i1.PluginRow> {
   final String installId;
+
+  /// Wire name of the plugin kind. No CHECK: a kind from a newer app or a
+  /// sync is stored and reads as no known kind.
   final String kind;
   final String name;
   final String? author;

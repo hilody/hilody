@@ -10,6 +10,7 @@ typedef $TrackSearchCreateCompanionBuilder = i1.TrackSearchCompanion Function({
   required String albumSearch,
   required String albumArtistSearch,
   required String genreSearch,
+  required String composerSearch,
   i0.Value<int> rowid,
 });
 typedef $TrackSearchUpdateCompanionBuilder = i1.TrackSearchCompanion Function({
@@ -18,6 +19,7 @@ typedef $TrackSearchUpdateCompanionBuilder = i1.TrackSearchCompanion Function({
   i0.Value<String> albumSearch,
   i0.Value<String> albumArtistSearch,
   i0.Value<String> genreSearch,
+  i0.Value<String> composerSearch,
   i0.Value<int> rowid,
 });
 
@@ -52,6 +54,11 @@ class $TrackSearchFilterComposer
 
   i0.ColumnFilters<String> get genreSearch => $composableBuilder(
     column: $table.genreSearch,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get composerSearch => $composableBuilder(
+    column: $table.composerSearch,
     builder: (column) => i0.ColumnFilters(column),
   );
 }
@@ -89,6 +96,11 @@ class $TrackSearchOrderingComposer
     column: $table.genreSearch,
     builder: (column) => i0.ColumnOrderings(column),
   );
+
+  i0.ColumnOrderings<String> get composerSearch => $composableBuilder(
+    column: $table.composerSearch,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
 }
 
 class $TrackSearchAnnotationComposer
@@ -122,6 +134,11 @@ class $TrackSearchAnnotationComposer
 
   i0.GeneratedColumn<String> get genreSearch => $composableBuilder(
     column: $table.genreSearch,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get composerSearch => $composableBuilder(
+    column: $table.composerSearch,
     builder: (column) => column,
   );
 }
@@ -166,6 +183,7 @@ class $TrackSearchTableManager
                 i0.Value<String> albumSearch = const i0.Value.absent(),
                 i0.Value<String> albumArtistSearch = const i0.Value.absent(),
                 i0.Value<String> genreSearch = const i0.Value.absent(),
+                i0.Value<String> composerSearch = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.TrackSearchCompanion(
                 titleSearch: titleSearch,
@@ -173,6 +191,7 @@ class $TrackSearchTableManager
                 albumSearch: albumSearch,
                 albumArtistSearch: albumArtistSearch,
                 genreSearch: genreSearch,
+                composerSearch: composerSearch,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -182,6 +201,7 @@ class $TrackSearchTableManager
                 required String albumSearch,
                 required String albumArtistSearch,
                 required String genreSearch,
+                required String composerSearch,
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.TrackSearchCompanion.insert(
                 titleSearch: titleSearch,
@@ -189,6 +209,7 @@ class $TrackSearchTableManager
                 albumSearch: albumSearch,
                 albumArtistSearch: albumArtistSearch,
                 genreSearch: genreSearch,
+                composerSearch: composerSearch,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -296,6 +317,17 @@ class TrackSearch extends i0.Table
         requiredDuringInsert: true,
         $customConstraints: '',
       );
+  static const i0.VerificationMeta _composerSearchMeta =
+      const i0.VerificationMeta('composerSearch');
+  late final i0.GeneratedColumn<String> composerSearch =
+      i0.GeneratedColumn<String>(
+        'composer_search',
+        aliasedName,
+        false,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: true,
+        $customConstraints: '',
+      );
   @override
   List<i0.GeneratedColumn> get $columns => [
     titleSearch,
@@ -303,6 +335,7 @@ class TrackSearch extends i0.Table
     albumSearch,
     albumArtistSearch,
     genreSearch,
+    composerSearch,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -371,6 +404,17 @@ class TrackSearch extends i0.Table
     } else if (isInserting) {
       context.missing(_genreSearchMeta);
     }
+    if (data.containsKey('composer_search')) {
+      context.handle(
+        _composerSearchMeta,
+        composerSearch.isAcceptableOrUnknown(
+          data['composer_search']!,
+          _composerSearchMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_composerSearchMeta);
+    }
     return context;
   }
 
@@ -400,6 +444,10 @@ class TrackSearch extends i0.Table
         i0.DriftSqlType.string,
         data['${effectivePrefix}genre_search'],
       )!,
+      composerSearch: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}composer_search'],
+      )!,
     );
   }
 
@@ -412,7 +460,7 @@ class TrackSearch extends i0.Table
   bool get dontWriteConstraints => true;
   @override
   String get moduleAndArgs =>
-      'fts5(title_search, artist_search, album_search, album_artist_search, genre_search, content=\'tracks\', content_rowid=\'id\', tokenize=\'unicode61 remove_diacritics 0\', prefix=\'1 2 3\')';
+      'fts5(title_search, artist_search, album_search, album_artist_search, genre_search, composer_search, content=\'tracks\', content_rowid=\'id\', tokenize=\'unicode61 remove_diacritics 0\', prefix=\'1 2 3\')';
 }
 
 class TrackSearchData extends i0.DataClass
@@ -422,12 +470,14 @@ class TrackSearchData extends i0.DataClass
   final String albumSearch;
   final String albumArtistSearch;
   final String genreSearch;
+  final String composerSearch;
   const TrackSearchData({
     required this.titleSearch,
     required this.artistSearch,
     required this.albumSearch,
     required this.albumArtistSearch,
     required this.genreSearch,
+    required this.composerSearch,
   });
   @override
   Map<String, i0.Expression> toColumns(bool nullToAbsent) {
@@ -437,6 +487,7 @@ class TrackSearchData extends i0.DataClass
     map['album_search'] = i0.Variable<String>(albumSearch);
     map['album_artist_search'] = i0.Variable<String>(albumArtistSearch);
     map['genre_search'] = i0.Variable<String>(genreSearch);
+    map['composer_search'] = i0.Variable<String>(composerSearch);
     return map;
   }
 
@@ -447,6 +498,7 @@ class TrackSearchData extends i0.DataClass
       albumSearch: i0.Value(albumSearch),
       albumArtistSearch: i0.Value(albumArtistSearch),
       genreSearch: i0.Value(genreSearch),
+      composerSearch: i0.Value(composerSearch),
     );
   }
 
@@ -463,6 +515,7 @@ class TrackSearchData extends i0.DataClass
         json['album_artist_search'],
       ),
       genreSearch: serializer.fromJson<String>(json['genre_search']),
+      composerSearch: serializer.fromJson<String>(json['composer_search']),
     );
   }
   @override
@@ -474,6 +527,7 @@ class TrackSearchData extends i0.DataClass
       'album_search': serializer.toJson<String>(albumSearch),
       'album_artist_search': serializer.toJson<String>(albumArtistSearch),
       'genre_search': serializer.toJson<String>(genreSearch),
+      'composer_search': serializer.toJson<String>(composerSearch),
     };
   }
 
@@ -483,12 +537,14 @@ class TrackSearchData extends i0.DataClass
     String? albumSearch,
     String? albumArtistSearch,
     String? genreSearch,
+    String? composerSearch,
   }) => i1.TrackSearchData(
     titleSearch: titleSearch ?? this.titleSearch,
     artistSearch: artistSearch ?? this.artistSearch,
     albumSearch: albumSearch ?? this.albumSearch,
     albumArtistSearch: albumArtistSearch ?? this.albumArtistSearch,
     genreSearch: genreSearch ?? this.genreSearch,
+    composerSearch: composerSearch ?? this.composerSearch,
   );
   TrackSearchData copyWithCompanion(i1.TrackSearchCompanion data) {
     return TrackSearchData(
@@ -507,6 +563,9 @@ class TrackSearchData extends i0.DataClass
       genreSearch: data.genreSearch.present
           ? data.genreSearch.value
           : this.genreSearch,
+      composerSearch: data.composerSearch.present
+          ? data.composerSearch.value
+          : this.composerSearch,
     );
   }
 
@@ -517,7 +576,8 @@ class TrackSearchData extends i0.DataClass
           ..write('artistSearch: $artistSearch, ')
           ..write('albumSearch: $albumSearch, ')
           ..write('albumArtistSearch: $albumArtistSearch, ')
-          ..write('genreSearch: $genreSearch')
+          ..write('genreSearch: $genreSearch, ')
+          ..write('composerSearch: $composerSearch')
           ..write(')'))
         .toString();
   }
@@ -529,6 +589,7 @@ class TrackSearchData extends i0.DataClass
     albumSearch,
     albumArtistSearch,
     genreSearch,
+    composerSearch,
   );
   @override
   bool operator ==(Object other) =>
@@ -538,7 +599,8 @@ class TrackSearchData extends i0.DataClass
           other.artistSearch == this.artistSearch &&
           other.albumSearch == this.albumSearch &&
           other.albumArtistSearch == this.albumArtistSearch &&
-          other.genreSearch == this.genreSearch);
+          other.genreSearch == this.genreSearch &&
+          other.composerSearch == this.composerSearch);
 }
 
 class TrackSearchCompanion extends i0.UpdateCompanion<i1.TrackSearchData> {
@@ -547,6 +609,7 @@ class TrackSearchCompanion extends i0.UpdateCompanion<i1.TrackSearchData> {
   final i0.Value<String> albumSearch;
   final i0.Value<String> albumArtistSearch;
   final i0.Value<String> genreSearch;
+  final i0.Value<String> composerSearch;
   final i0.Value<int> rowid;
   const TrackSearchCompanion({
     this.titleSearch = const i0.Value.absent(),
@@ -554,6 +617,7 @@ class TrackSearchCompanion extends i0.UpdateCompanion<i1.TrackSearchData> {
     this.albumSearch = const i0.Value.absent(),
     this.albumArtistSearch = const i0.Value.absent(),
     this.genreSearch = const i0.Value.absent(),
+    this.composerSearch = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   });
   TrackSearchCompanion.insert({
@@ -562,18 +626,21 @@ class TrackSearchCompanion extends i0.UpdateCompanion<i1.TrackSearchData> {
     required String albumSearch,
     required String albumArtistSearch,
     required String genreSearch,
+    required String composerSearch,
     this.rowid = const i0.Value.absent(),
   }) : titleSearch = i0.Value(titleSearch),
        artistSearch = i0.Value(artistSearch),
        albumSearch = i0.Value(albumSearch),
        albumArtistSearch = i0.Value(albumArtistSearch),
-       genreSearch = i0.Value(genreSearch);
+       genreSearch = i0.Value(genreSearch),
+       composerSearch = i0.Value(composerSearch);
   static i0.Insertable<i1.TrackSearchData> custom({
     i0.Expression<String>? titleSearch,
     i0.Expression<String>? artistSearch,
     i0.Expression<String>? albumSearch,
     i0.Expression<String>? albumArtistSearch,
     i0.Expression<String>? genreSearch,
+    i0.Expression<String>? composerSearch,
     i0.Expression<int>? rowid,
   }) {
     return i0.RawValuesInsertable({
@@ -582,6 +649,7 @@ class TrackSearchCompanion extends i0.UpdateCompanion<i1.TrackSearchData> {
       if (albumSearch != null) 'album_search': albumSearch,
       if (albumArtistSearch != null) 'album_artist_search': albumArtistSearch,
       if (genreSearch != null) 'genre_search': genreSearch,
+      if (composerSearch != null) 'composer_search': composerSearch,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -592,6 +660,7 @@ class TrackSearchCompanion extends i0.UpdateCompanion<i1.TrackSearchData> {
     i0.Value<String>? albumSearch,
     i0.Value<String>? albumArtistSearch,
     i0.Value<String>? genreSearch,
+    i0.Value<String>? composerSearch,
     i0.Value<int>? rowid,
   }) {
     return i1.TrackSearchCompanion(
@@ -600,6 +669,7 @@ class TrackSearchCompanion extends i0.UpdateCompanion<i1.TrackSearchData> {
       albumSearch: albumSearch ?? this.albumSearch,
       albumArtistSearch: albumArtistSearch ?? this.albumArtistSearch,
       genreSearch: genreSearch ?? this.genreSearch,
+      composerSearch: composerSearch ?? this.composerSearch,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -622,6 +692,9 @@ class TrackSearchCompanion extends i0.UpdateCompanion<i1.TrackSearchData> {
     if (genreSearch.present) {
       map['genre_search'] = i0.Variable<String>(genreSearch.value);
     }
+    if (composerSearch.present) {
+      map['composer_search'] = i0.Variable<String>(composerSearch.value);
+    }
     if (rowid.present) {
       map['rowid'] = i0.Variable<int>(rowid.value);
     }
@@ -636,6 +709,7 @@ class TrackSearchCompanion extends i0.UpdateCompanion<i1.TrackSearchData> {
           ..write('albumSearch: $albumSearch, ')
           ..write('albumArtistSearch: $albumArtistSearch, ')
           ..write('genreSearch: $genreSearch, ')
+          ..write('composerSearch: $composerSearch, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -643,14 +717,14 @@ class TrackSearchCompanion extends i0.UpdateCompanion<i1.TrackSearchData> {
 }
 
 i0.Trigger get tracksSearchInsert => i0.Trigger(
-  'CREATE TRIGGER tracks_search_insert AFTER INSERT ON tracks BEGIN INSERT INTO track_search ("rowid", title_search, artist_search, album_search, album_artist_search, genre_search) VALUES (new.id, new.title_search, new.artist_search, new.album_search, new.album_artist_search, new.genre_search);END',
+  'CREATE TRIGGER tracks_search_insert AFTER INSERT ON tracks BEGIN INSERT INTO track_search ("rowid", title_search, artist_search, album_search, album_artist_search, genre_search, composer_search) VALUES (new.id, new.title_search, new.artist_search, new.album_search, new.album_artist_search, new.genre_search, new.composer_search);END',
   'tracks_search_insert',
 );
 i0.Trigger get tracksSearchDelete => i0.Trigger(
-  'CREATE TRIGGER tracks_search_delete AFTER DELETE ON tracks BEGIN INSERT INTO track_search (track_search, "rowid", title_search, artist_search, album_search, album_artist_search, genre_search) VALUES (\'delete\', old.id, old.title_search, old.artist_search, old.album_search, old.album_artist_search, old.genre_search);END',
+  'CREATE TRIGGER tracks_search_delete AFTER DELETE ON tracks BEGIN INSERT INTO track_search (track_search, "rowid", title_search, artist_search, album_search, album_artist_search, genre_search, composer_search) VALUES (\'delete\', old.id, old.title_search, old.artist_search, old.album_search, old.album_artist_search, old.genre_search, old.composer_search);END',
   'tracks_search_delete',
 );
 i0.Trigger get tracksSearchUpdate => i0.Trigger(
-  'CREATE TRIGGER tracks_search_update AFTER UPDATE OF title_search, artist_search, album_search, album_artist_search, genre_search ON tracks WHEN old.title_search IS NOT new.title_search OR old.artist_search IS NOT new.artist_search OR old.album_search IS NOT new.album_search OR old.album_artist_search IS NOT new.album_artist_search OR old.genre_search IS NOT new.genre_search BEGIN INSERT INTO track_search (track_search, "rowid", title_search, artist_search, album_search, album_artist_search, genre_search) VALUES (\'delete\', old.id, old.title_search, old.artist_search, old.album_search, old.album_artist_search, old.genre_search);INSERT INTO track_search ("rowid", title_search, artist_search, album_search, album_artist_search, genre_search) VALUES (new.id, new.title_search, new.artist_search, new.album_search, new.album_artist_search, new.genre_search);END',
+  'CREATE TRIGGER tracks_search_update AFTER UPDATE OF title_search, artist_search, album_search, album_artist_search, genre_search, composer_search ON tracks WHEN old.title_search IS NOT new.title_search OR old.artist_search IS NOT new.artist_search OR old.album_search IS NOT new.album_search OR old.album_artist_search IS NOT new.album_artist_search OR old.genre_search IS NOT new.genre_search OR old.composer_search IS NOT new.composer_search BEGIN INSERT INTO track_search (track_search, "rowid", title_search, artist_search, album_search, album_artist_search, genre_search, composer_search) VALUES (\'delete\', old.id, old.title_search, old.artist_search, old.album_search, old.album_artist_search, old.genre_search, old.composer_search);INSERT INTO track_search ("rowid", title_search, artist_search, album_search, album_artist_search, genre_search, composer_search) VALUES (new.id, new.title_search, new.artist_search, new.album_search, new.album_artist_search, new.genre_search, new.composer_search);END',
   'tracks_search_update',
 );

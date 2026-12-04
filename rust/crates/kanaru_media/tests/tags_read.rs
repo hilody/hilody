@@ -96,6 +96,8 @@ fn flac_with_repeated_vorbis_fields() {
             (ItemKey::AlbumArtist, "Band"),
             (ItemKey::Genre, "Rock"),
             (ItemKey::Genre, "Pop"),
+            (ItemKey::Composer, "C1"),
+            (ItemKey::Composer, "C2"),
             (ItemKey::Year, "1999"),
             (ItemKey::Language, "eng"),
             (ItemKey::Comment, "hello"),
@@ -107,6 +109,7 @@ fn flac_with_repeated_vorbis_fields() {
     assert_eq!(tags.artists, ["A", "B"]);
     assert_eq!(tags.album_artists, ["Band"]);
     assert_eq!(tags.genres, ["Rock", "Pop"]);
+    assert_eq!(tags.composers, ["C1", "C2"]);
     assert_eq!(tags.year, Some(1999));
     assert_eq!(tags.comment.as_deref(), Some("hello"));
     assert_eq!(tags.bit_depth, Some(16));
@@ -133,6 +136,15 @@ fn mp3_with_id3v24_artist_list() {
     assert_eq!(tags.codec.as_deref(), Some("MP3"));
     assert_eq!(tags.artists, ["First", "Second"]);
     assert_eq!(tags.sample_rate, Some(44_100));
+}
+
+#[test]
+fn mp3_with_id3v24_nul_separated_composers() {
+    let dir = TempDir::new();
+    let frames = vec![text(4, "TIT2", "Song"), text(4, "TCOM", "A\0B")];
+    let bytes = with_tag("mp3", &versioned_id3v2_tag(4, &frames));
+    let tags = read_bytes(&dir, "song.mp3", &bytes, true);
+    assert_eq!(tags.composers, ["A", "B"]);
 }
 
 #[test]

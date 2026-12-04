@@ -47,6 +47,11 @@ BuiltTrack _build(
 
 T _v<T>(Value<T> v) => v.value;
 
+extension on BuiltTrack {
+  List<({String key, String name})> get artistList =>
+      names.lists[TrackNameTable.artists]!;
+}
+
 void main() {
   test(
     'stored-column rule: every derived column comes from the key functions',
@@ -59,7 +64,7 @@ void main() {
             album: 'Album Tên',
             albumArtists: ['Various'],
             genres: ['Pop', 'Rock'],
-            composer: 'Nhạc sĩ',
+            composers: ['Nhạc sĩ'],
             titleSort: 'Ha Noi',
             artistSort: 'Tuan, Ha Anh',
             albumSort: 'Album Ten',
@@ -96,7 +101,6 @@ void main() {
       expect(_v(r.albumArtistKey), key.artistKey);
       expect(_v(r.albumTitleKey), key.titleKey);
       expect(_v(r.genre), 'Pop; Rock');
-      expect(_v(r.genreKey), groupKey('Pop; Rock'));
       expect(_v(r.genreSearch), searchForm('Pop; Rock'));
       expect(_v(r.songKey), songKey(title: 'Hà Nội', artists: ['Hà Anh Tuấn']));
       expect(_v(r.artistSort), sortForm('Tuan, Ha Anh'));
@@ -108,8 +112,11 @@ void main() {
       expect(_v(r.trackNo), 1);
       expect(_v(r.discTotal), 2);
       expect(_v(r.scanError), isNull);
-      expect([for (final a in b.artists) a.name], ['Hà Anh Tuấn', 'Đen Vâu']);
-      expect(b.artists.first.key, groupKey('Hà Anh Tuấn'));
+      expect(
+        [for (final a in b.artistList) a.name],
+        ['Hà Anh Tuấn', 'Đen Vâu'],
+      );
+      expect(b.artistList.first.key, groupKey('Hà Anh Tuấn'));
     },
   );
 
@@ -147,12 +154,10 @@ void main() {
     expect(_v(b.row.albumArtistSearch), 'a');
   });
 
-  test('a row without genre writes genre and genre_key as explicit NULL', () {
+  test('a row without genre writes genre as explicit NULL', () {
     final b = _build(_ok(const TagFields(title: 'T')));
     expect(b.row.genre.present, isTrue);
     expect(_v(b.row.genre), isNull);
-    expect(b.row.genreKey.present, isTrue);
-    expect(_v(b.row.genreKey), isNull);
   });
 
   test('a blank title falls back to the file stem', () {
@@ -215,10 +220,10 @@ void main() {
       _ok(const TagFields(title: 'T', artists: ['A, B'], album: 'X')),
       readRules: LibraryReadRules(separators: [',']),
     );
-    expect(b.artists.map((a) => a.name), ['A', 'B']);
+    expect(b.artistList.map((a) => a.name), ['A', 'B']);
     expect(_v(b.row.albumArtistKey), isNotNull);
     final plain = _build(_ok(const TagFields(title: 'T', artists: ['A, B'])));
-    expect(plain.artists.map((a) => a.name), ['A, B']);
+    expect(plain.artistList.map((a) => a.name), ['A, B']);
   });
 
   group('cover_scan_version', () {
@@ -268,7 +273,7 @@ void main() {
         expect(_v(r.sizeBytes), 123);
         expect(_v(r.revision), '456:123');
         expect(_v(r.artist), isNull);
-        expect(b.artists, isEmpty);
+        expect(b.artistList, isEmpty);
       },
     );
 
@@ -403,9 +408,54 @@ void main() {
     ]) {
       final cols = _build(_ok(f)).row.toColumns(false);
       expect(cols.containsKey('title'), cols.containsKey('title_search'));
-      expect(cols.containsKey('genre'), cols.containsKey('genre_key'));
       expect(cols.containsKey('album'), cols.containsKey('album_title_key'));
       expect(cols.containsKey('album'), cols.containsKey('album_artist_key'));
     }
+  });
+
+  test('composers are split by the artist rules, display keeps raw values', () {
+    final b = _build(
+      _ok(const TagFields(title: 'T', composers: ['A; B', 'C', 'a'])),
+    );
+    expect(_v(b.row.composer), 'A; B; C; a');
+    expect(_v(b.row.composerSearch), searchForm('A B C'));
+    final list = b.names.lists[TrackNameTable.composers]!;
+    expect(list.map((c) => c.name), ['A', 'B', 'C']);
+    expect(list.map((c) => c.key), ['a', 'b', 'c']);
+  });
+
+  test('genres split on ; only and the display text is the split names', () {
+    final b = _build(
+      _ok(
+        const TagFields(title: 'T', genres: ['Rock; Pop', 'pop', 'R&B/Soul']),
+      ),
+    );
+    expect(_v(b.row.genre), 'Rock; Pop; R&B/Soul');
+    expect(b.names.lists[TrackNameTable.genres]!.map((g) => g.name), [
+      'Rock',
+      'Pop',
+      'R&B/Soul',
+    ]);
+  });
+
+  test('a genre of separators and blanks gives no row', () {
+    final b = _build(_ok(const TagFields(title: 'T', genres: [' ; ;'])));
+    expect(b.names.lists[TrackNameTable.genres], isEmpty);
+    expect(_v(b.row.genre), isNull);
+  });
+
+  test('a genre of an invisible character never aborts the row', () {
+    // Invisible characters are not stripped from keys yet: the value is a
+    // group of its own, written like any other name.
+    final b = _build(_ok(const TagFields(title: 'T', genres: ['\u200b'])));
+    expect(b.names.lists[TrackNameTable.genres], hasLength(1));
+  });
+
+  test('no composer and no genre give no rows and null columns', () {
+    final b = _build(_ok(const TagFields(title: 'T')));
+    expect(b.names.lists[TrackNameTable.composers], isEmpty);
+    expect(b.names.lists[TrackNameTable.genres], isEmpty);
+    expect(_v(b.row.composer), isNull);
+    expect(_v(b.row.composerSearch), isNull);
   });
 }

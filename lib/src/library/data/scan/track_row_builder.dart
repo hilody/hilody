@@ -35,10 +35,12 @@ class DetailsPatch {
 
 /// One track row ready for the writer.
 class BuiltTrack {
-  const BuiltTrack({required this.row, required this.artists, this.details});
+  const BuiltTrack({required this.row, required this.names, this.details});
 
   final TracksCompanion row;
-  final List<({String key, String name})> artists;
+
+  /// Artists, composers and genres of the track, for the child tables.
+  final TrackNames names;
 
   /// Null leaves `track_details` alone.
   final DetailsPatch? details;
@@ -98,9 +100,18 @@ BuiltTrack buildTrackRow({
       ? null
       : albumKeyFor(album: albumText, albumArtist: albumArtist, artists: names);
   final album = albumKey == null ? null : albumText;
-  final genreText = _joined(f?.genres ?? const []);
-  final genreKey = genreText == null ? null : groupKey(genreText);
-  final genre = genreKey == null || genreKey.isEmpty ? null : genreText;
+  // Genres split on `;` only; names without a key are dropped.
+  final genreNames = artistsForRow([
+    for (final g in f?.genres ?? const <String>[]) ?_blank(g),
+  ], rules: ArtistSplitRules.genreSplitRules);
+  final genreText = genreNames.isEmpty
+      ? null
+      : genreNames.map((g) => g.name).join('; ');
+  final genre = genreText;
+  final rawComposers = [
+    for (final c in f?.composers ?? const <String>[]) ?_blank(c),
+  ];
+  final composerNames = artistsForRow(rawComposers, rules: splitRules);
   final albumArtistForSearch =
       albumArtist ?? (names.isEmpty ? null : names.first);
   final tagLanguage = languageKey(f?.languageTag);
@@ -132,7 +143,7 @@ BuiltTrack buildTrackRow({
     album: Value(album),
     albumArtist: Value(albumArtist),
     genre: Value(genre),
-    composer: Value(_blank(f?.composer)),
+    composer: Value(rawComposers.isEmpty ? null : rawComposers.join('; ')),
     language: Value(language),
     artistSort: Value(_sortOrNull(f?.artistSort)),
     albumSort: Value(_sortOrNull(f?.albumSort)),
@@ -142,7 +153,11 @@ BuiltTrack buildTrackRow({
       albumArtistForSearch == null ? null : searchForm(albumArtistForSearch),
     ),
     genreSearch: Value(genre == null ? null : searchForm(genre)),
-    genreKey: Value(genre == null ? null : genreKey),
+    composerSearch: Value(
+      composerNames.isEmpty
+          ? null
+          : searchForm(composerNames.map((c) => c.name).join(' ')),
+    ),
     languageDetected: Value(!languageFromTag && language != null ? 1 : 0),
     albumArtistKey: Value(albumKey?.artistKey),
     albumTitleKey: Value(albumKey?.titleKey),
@@ -177,7 +192,11 @@ BuiltTrack buildTrackRow({
       (stored?.hasDetails ?? false);
   return BuiltTrack(
     row: row,
-    artists: artistsForRow(rawArtists, rules: splitRules),
+    names: TrackNames({
+      TrackNameTable.artists: artistsForRow(rawArtists, rules: splitRules),
+      TrackNameTable.composers: composerNames,
+      TrackNameTable.genres: genreNames,
+    }),
     details: writeDetails
         ? DetailsPatch(
             comment: Value(comment),
