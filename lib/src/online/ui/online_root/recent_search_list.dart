@@ -107,8 +107,9 @@ final _log = Logger('online.history');
 void _logWriteFailed(Object e) =>
     _log.warning('recent searches not saved: ${e.runtimeType}');
 
-/// Title left, "Clear all" right, one row of at least 48 dp. The title takes
-/// the free width and ellipsizes; the button keeps its label.
+/// Title left, "Clear all" right, one row of at least 48 dp. Both share the
+/// width when it is short (200 % text on 320 dp): the title ellipsizes and
+/// the button label wraps to a second line, so nothing overflows.
 class _Heading extends StatelessWidget {
   const _Heading(
     this.text, {
@@ -132,8 +133,9 @@ class _Heading extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
+            Flexible(
               child: Semantics(
                 header: true,
                 child: Text(
@@ -145,10 +147,12 @@ class _Heading extends StatelessWidget {
                 ),
               ),
             ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: scheme.error),
-              onPressed: onClearAll,
-              child: Text(clearLabel),
+            Flexible(
+              child: TextButton(
+                style: TextButton.styleFrom(foregroundColor: scheme.error),
+                onPressed: onClearAll,
+                child: Text(clearLabel, textAlign: TextAlign.center),
+              ),
             ),
           ],
         ),
