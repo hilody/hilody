@@ -8,12 +8,11 @@ import 'attempt.dart';
 import 'playthrough.dart';
 import 'playthroughs.dart';
 import 'proxy_refusal.dart';
+import 'recover_action.dart';
 import 'silence_deadline.dart';
 import 'stream_refresh.dart';
 
 final _log = Logger('online.proxy');
-
-enum _Do { retry, forbidden, sizeChanged, cut }
 
 /// What a body does after a failed try: reconnect at the byte it has reached
 /// (capped backoff, until the silence deadline), reopen after a refresh, or
@@ -84,6 +83,22 @@ class PumpRecover {
     return false;
   }
 
+  /// The refreshed answer is another file: this playthrough serves no more
+  /// (the next open sniffs the new variant), but the track is not bad.
+  bool _retire() {
+    final failure = _plain(RemoteFailureKind.busy, codeSizeChanged);
+    p.dead = failure;
+    return fail(failure, dead: false);
+  }
+
+  /// Another body ended this stream: say so for this one too, and leave a
+  /// record when none is left.
+  bool _over() {
+    final d = p.dead;
+    if (d != null && !p.ended) cut(d, record: hub.memory.of(p.url) == null);
+    return false;
+  }
+
   RemoteFailure _plain(RemoteFailureKind kind, String code) => plainFailure(
     kind,
     p.installId,
@@ -91,40 +106,22 @@ class PumpRecover {
     code,
   );
 
-  _Do _classify(Setback s) {
-    final f = s.failure;
-    final code = f.code ?? '';
-    if (s.transient || f.kind == RemoteFailureKind.offline) return _Do.retry;
-    if (f.kind == RemoteFailureKind.busy &&
-        (code == codeTimeout || code == codeStall)) {
-      return _Do.retry;
-    }
-    if (f.kind == RemoteFailureKind.track) {
-      if (code.startsWith('http-5')) return _Do.retry;
-      if (code == codeHttp(403) || code == codeHttp(410)) return _Do.forbidden;
-      if (code == codeSizeChanged) return _Do.sizeChanged;
-    }
-    return _Do.cut;
-  }
-
   Future<bool> _after(Setback s) async {
     if (gone()) return false;
     if (s.spent) {
       final last = _lastTransient;
       return last != null ? fail(last, dead: false) : fail(s.failure);
     }
-    switch (_classify(s)) {
-      case _Do.retry:
+    switch (classifySetback(s)) {
+      case RecoverAction.retry:
         return _retry(s);
-      case _Do.forbidden:
+      case RecoverAction.forbidden:
         return _forbidden(s);
-      case _Do.sizeChanged:
+      case RecoverAction.sizeChanged:
         // A refreshed answer may be another variant: busy, the engine
         // reloads at the position. Without a refresh the file is wrong.
-        return p.answerGen > 1
-            ? fail(_plain(RemoteFailureKind.busy, codeSizeChanged), dead: false)
-            : fail(s.failure);
-      case _Do.cut:
+        return p.answerGen > 1 ? _retire() : fail(s.failure);
+      case RecoverAction.cut:
         return fail(s.failure);
     }
   }
@@ -181,11 +178,11 @@ class PumpRecover {
       case RefreshFailed(:final failure):
         return fail(failure);
       case RefreshAbandoned():
-        return false;
+        return _over();
       case RefreshRefused(:final why):
         switch (why) {
           case RefreshRefusal.ended:
-            return false;
+            return _over();
           case RefreshRefusal.noTime:
             return fail(
               _plain(RemoteFailureKind.busy, codeTimeout),

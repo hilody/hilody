@@ -32,6 +32,27 @@ void main() {
     );
   });
 
+  test('owners add up: the last one to release starts the lifetime', () {
+    final a = Object();
+    final b = Object();
+    memory
+      ..hold('u', a)
+      ..hold('u', b)
+      ..record('u', _f(RemoteFailureKind.busy), seq: 1)
+      ..release('u', b);
+    clock.time = clock.time.add(const Duration(hours: 1));
+    expect(memory.of('u'), isNotNull);
+    expect(memory.heldCount, 1);
+    memory
+      ..release('u', Object()) // not an owner: ignored
+      ..release('u', a);
+    expect(memory.heldCount, 0);
+    clock.time = clock.time.add(const Duration(minutes: 1));
+    expect(memory.of('u'), isNotNull);
+    clock.time = clock.time.add(const Duration(minutes: 2));
+    expect(memory.of('u'), isNull);
+  });
+
   test('records and reads back', () {
     final f = _f(RemoteFailureKind.track);
     memory.record('u', f, seq: 1);

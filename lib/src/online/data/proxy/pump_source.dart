@@ -88,8 +88,15 @@ class PumpSource {
   /// open goes on at once with the current answer.
   void _refreshEarly() {
     final refresh = _p.refresh;
+    final answer = _p.answer;
     final now = _hub.clock.now();
-    if (refresh == null || !earlyDue(_p.validUntil, now)) return;
+    // An answer past its expiry is renewed by the 403 it will get, urgent.
+    if (refresh == null ||
+        answer == null ||
+        expired(answer, now) ||
+        !earlyDue(_p.validUntil, now)) {
+      return;
+    }
     final limits = _hub.limits;
     unawaited(
       refresh
@@ -128,20 +135,21 @@ class PumpSource {
     }
     if (!servable) {
       // Recorded already by the check, unless nothing was found wrong.
-      final known = _hub.memory.of(_p.url) ?? _p.dead;
+      final recorded = _hub.memory.of(_p.url);
+      final known = recorded ?? _p.dead;
       cut(
         known ?? refusal(ProxyRefusal.gateUnavailable),
-        record: known == null,
+        record: recorded == null,
       );
       return over;
     }
+    _refreshEarly();
     final view = _hub.installs.view(_p.installId);
     final answer = _p.answer;
     if (view == null || answer == null) {
       cut(refusal(ProxyRefusal.sourceRemoved));
       return over;
     }
-    _refreshEarly();
     final gen = _p.answerGen;
     final origin = UpstreamTarget(answer.url, answer.headers);
     final result = await openChunk(

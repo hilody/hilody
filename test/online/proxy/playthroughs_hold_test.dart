@@ -104,6 +104,25 @@ void main() {
     expect(w.memory.heldCount, 1);
   });
 
+  test('an older call still counted keeps the record after a newer one '
+      'is abandoned', () async {
+    final u = w.url();
+    final first = await engineOpens(u);
+    w.playthroughs.endAll();
+    final second = await engineOpens(u);
+    cut(u, ProxyRefusal.timeout);
+    await abandon(second);
+    later(const Duration(minutes: 20));
+    expect(w.failureOf(u), isNotNull);
+    expect(w.memory.heldCount, 1);
+    await abandon(first);
+    expect(w.memory.heldCount, 0);
+    later(const Duration(seconds: 119));
+    expect(w.failureOf(u), isNotNull);
+    later(const Duration(seconds: 2));
+    expect(w.failureOf(u), isNull);
+  });
+
   test('a later successful open clears an older cut', () async {
     final u = w.url();
     final first = await engineOpens(u);

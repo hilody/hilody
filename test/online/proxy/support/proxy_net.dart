@@ -43,9 +43,15 @@ class SocketTracker extends RecordingDialer {
   /// While true every dial fails like an unreachable network.
   bool refuseConnect = false;
 
+  /// Dials refused so far.
+  int refused = 0;
+
   @override
   Future<ConnectionTask<Socket>> call(InternetAddress address, int port) async {
-    if (refuseConnect) throw const SocketException('network unreachable');
+    if (refuseConnect) {
+      refused++;
+      throw const SocketException('network unreachable');
+    }
     final task = await super.call(address, port);
     final socket = task.socket.then((s) {
       openSockets++;

@@ -180,7 +180,9 @@ abstract class BodyStream with BodyPace {
       unawaited(_out.close());
       // The last byte of the file went out: an older cut is not the end of
       // the track any more.
-      if (end >= p.total - 1) hub.memory.clearCut(p.url, p.seq);
+      if (end >= p.total - 1 && p.dead == null) {
+        hub.memory.clearCut(p.url, p.seq);
+      }
     } on Object catch (e) {
       _log.warning('body failed (${e.runtimeType})');
       cut(src.refusal(ProxyRefusal.badAnswer));

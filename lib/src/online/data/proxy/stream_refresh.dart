@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:logging/logging.dart';
 
 import '../../../playback/data/remote_open_coordinator.dart' show OpenClock;
+import '../../../playback/domain/remote_playback.dart' show RemoteFailure;
 import '../../../plugins/data/run/run_cancel.dart';
-import '../../domain/contract/stream_answer.dart';
 import '../run/streaming_run_client.dart';
 import 'answer_validity.dart';
 import 'install_view.dart';
@@ -14,25 +14,10 @@ import 'proxy_refusal.dart';
 import 'refresh_result.dart';
 import 'stream_resolve.dart';
 
+export 'refresh_adopt.dart';
 export 'refresh_result.dart';
 
 final _log = Logger('online.proxy');
-
-/// The progressive adopt: the new answer's url is followed from the origin
-/// at the next chunk (the splice guard checks the total there).
-RefreshAdopt adoptProgressive(Playthrough p, String sourceName) =>
-    (answer, deadline) async {
-      if (answer.container == StreamContainer.hls) {
-        return failureOfRefusal(
-          ProxyRefusal.badAnswer,
-          installId: p.installId,
-          sourceName: sourceName,
-        );
-      }
-      p.answer = answer;
-      p.target = null;
-      return null;
-    };
 
 /// Re-resolves the stream of one playthrough with `fresh`. Single flight:
 /// callers during a run share it, each bounded by its own deadline. Every
@@ -57,6 +42,7 @@ class StreamRefresh {
 
   Future<RefreshResult>? _flight;
   RefreshCause? _flightCause;
+  RunCancel? _flightRun;
   int _reactive = 0;
   int _earlyGen = -1;
 
@@ -71,37 +57,45 @@ class StreamRefresh {
     }
     final flight = _flight;
     if (flight != null) {
-      final joinedEarly = _flightCause == RefreshCause.early;
-      final shared = await _bounded(flight, deadline);
-      // An early run that failed does not answer a 403: ask again, urgent.
-      if (cause == RefreshCause.forbidden &&
-          joinedEarly &&
-          shared is RefreshFailed) {
-        return refresh(cause, deadline: deadline);
+      // A 403 never waits in the queue of a background run: that run is
+      // dropped and the 403 starts its own, urgent one.
+      if (cause != RefreshCause.forbidden ||
+          _flightCause != RefreshCause.early) {
+        return _bounded(flight, deadline);
       }
-      return shared;
+      _flightRun?.cancel();
+      _flight = null;
+      _flightCause = null;
+      _flightRun = null;
     }
+    // Refusals first: a refusal spends nothing.
     if (cause == RefreshCause.early) {
       if (_earlyGen == _p.answerGen) {
         return const RefreshRefused(RefreshRefusal.earlyDone);
       }
-      _earlyGen = _p.answerGen;
-    } else {
-      if (_reactive >= _limits.refreshCap) {
-        return const RefreshRefused(RefreshRefusal.capSpent);
-      }
-      _reactive++;
+    } else if (_reactive >= _limits.refreshCap) {
+      return const RefreshRefused(RefreshRefusal.capSpent);
     }
-    final left = deadline.difference(_clock.now());
-    if (left < _limits.refreshReserve) {
+    if (deadline.difference(_clock.now()) < _limits.refreshReserve) {
       return const RefreshRefused(RefreshRefusal.noTime);
     }
-    final started = _run(cause, deadline).whenComplete(() {
+    if (cause == RefreshCause.early) {
+      _earlyGen = _p.answerGen;
+    } else {
+      _reactive++;
+    }
+    final run = RunCancel();
+    late final Future<RefreshResult> started;
+    started = _run(cause, deadline, run).whenComplete(() {
+      // A run dropped for a newer one must not clear the newer one.
+      if (!identical(_flight, started)) return;
       _flight = null;
       _flightCause = null;
+      _flightRun = null;
     });
     _flight = started;
     _flightCause = cause;
+    _flightRun = run;
     return _bounded(started, deadline);
   }
 
@@ -118,16 +112,31 @@ class StreamRefresh {
         out.complete(const RefreshRefused(RefreshRefusal.noTime));
       }
     });
-    shared.then((r) {
-      timer.cancel();
-      if (!out.isCompleted) out.complete(r);
-    });
+    shared.then(
+      (r) {
+        timer.cancel();
+        if (!out.isCompleted) out.complete(r);
+      },
+      onError: (Object _) {
+        timer.cancel();
+        if (!out.isCompleted) out.complete(RefreshFailed(_gateDown()));
+      },
+    );
     return out.future;
   }
 
-  Future<RefreshResult> _run(RefreshCause cause, DateTime deadline) async {
+  RemoteFailure _gateDown() => failureOfRefusal(
+    ProxyRefusal.gateUnavailable,
+    installId: _p.installId,
+    sourceName: _installs.nameOf(_p.installId) ?? '',
+  );
+
+  Future<RefreshResult> _run(
+    RefreshCause cause,
+    DateTime deadline,
+    RunCancel run,
+  ) async {
     final p = _p;
-    final run = RunCancel();
     final unlink = p.token.listen(run.cancel);
     try {
       final view = _installs.view(p.installId);
@@ -165,6 +174,8 @@ class StreamRefresh {
         case ResolveFailed(:final failure):
           return RefreshFailed(failure);
         case ResolvedStream(:final answer):
+          // A run dropped for a newer one never swaps its answer in.
+          if (run.isCancelled) return const RefreshAbandoned();
           final failure = await _adopt(answer, deadline);
           if (p.ended || p.dead != null || p.token.isCancelled) {
             return const RefreshAbandoned();
@@ -176,13 +187,7 @@ class StreamRefresh {
       }
     } on Object catch (e) {
       _log.warning('A stream refresh threw (${e.runtimeType})');
-      return RefreshFailed(
-        failureOfRefusal(
-          ProxyRefusal.gateUnavailable,
-          installId: p.installId,
-          sourceName: _installs.nameOf(p.installId) ?? '',
-        ),
-      );
+      return RefreshFailed(_gateDown());
     } finally {
       unlink();
     }

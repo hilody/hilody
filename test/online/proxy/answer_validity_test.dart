@@ -13,6 +13,21 @@ StreamAnswer _answer(DateTime? expiresAt) => StreamAnswer(
 );
 
 void main() {
+  group('expired', () {
+    test('only an expiry that is not after now counts', () {
+      expect(expired(_answer(null), _now), isFalse);
+      expect(
+        expired(_answer(_now.add(const Duration(seconds: 1))), _now),
+        isFalse,
+      );
+      expect(expired(_answer(_now), _now), isTrue);
+      expect(
+        expired(_answer(_now.subtract(const Duration(minutes: 5))), _now),
+        isTrue,
+      );
+    });
+  });
+
   group('validUntil', () {
     test('is the expiry minus the margin', () {
       final until = validUntil(

@@ -68,7 +68,8 @@ void main() {
       final u = await pr.opened();
       pr.w.dialer.refuseConnect = true;
       final done = pr.drain(pr.pumpOf(u));
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      // The network is back after a few refused dials, whatever the time.
+      await until(() => pr.w.dialer.refused >= 3);
       pr.w.dialer.refuseConnect = false;
       expectServed(await done);
       expectNoRecord(u);
@@ -101,12 +102,15 @@ void main() {
       expectNoRecord(u);
     });
 
-    test('5xx until the deadline is the track failure http-503', () async {
+    test('a 5xx on every try ends as the track failure http-503', () async {
       final u = await pr.opened();
       pr.w.fixture.failStatus(503);
+      final before = pr.w.fixture.requests.length;
       final got = await pr.drain(pr.pumpOf(u));
       expect(got.cut, isTrue);
       pr.expectCut(u, code: 'http-503', kind: RemoteFailureKind.track);
+      // It retried, within the request budget.
+      expect(pr.w.fixture.requests.length - before, greaterThan(1));
     });
 
     test('the record exists before the response ends short', () async {

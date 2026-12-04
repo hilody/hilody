@@ -37,21 +37,23 @@ class FailureMemory {
   // Insertion order = age; a rewrite moves the key to the end.
   final Map<String, _Entry> _entries = {};
 
-  // url -> the owner that counts it. Apart from the entries: a hold can
+  // url -> the owners that count it. Apart from the entries: a hold can
   // exist before any record does.
-  final Map<String, Object> _holders = {};
+  final Map<String, Set<Object>> _holders = {};
 
   /// Held URLs (for tests).
   int get heldCount => _holders.length;
 
-  /// Keeps the record of [url] alive while [owner] counts it. A newer owner
-  /// takes the hold over.
-  void hold(String url, Object owner) => _holders[url] = owner;
+  /// Keeps the record of [url] alive while [owner] counts it. Owners add up:
+  /// the hold lasts until the last one lets go.
+  void hold(String url, Object owner) =>
+      (_holders[url] ??= Set<Object>.identity()).add(owner);
 
-  /// Lets go of [url] when [owner] still holds it; the record's TTL starts
-  /// now. A release by an old owner is ignored.
+  /// Lets [owner] go of [url]. When it was the last owner the record's TTL
+  /// starts now; a release by one that holds nothing is ignored.
   void release(String url, Object owner) {
-    if (!identical(_holders[url], owner)) return;
+    final owners = _holders[url];
+    if (owners == null || !owners.remove(owner) || owners.isNotEmpty) return;
     _holders.remove(url);
     _entries[url]?.at = clock.now();
   }

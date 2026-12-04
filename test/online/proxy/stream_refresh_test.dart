@@ -244,30 +244,55 @@ void main() {
       expect(await b, isA<Refreshed>());
     });
 
-    test(
-      'a forbidden joiner of a failed early run asks once, urgent',
-      () async {
-        final early = refresh.refresh(
-          RefreshCause.early,
-          deadline: inSeconds(40),
-        );
-        await settle();
-        final forbidden = refresh.refresh(
-          RefreshCause.forbidden,
-          deadline: inSeconds(40),
-        );
-        await settle();
-        client.calls[0].result.complete(
-          const OnlineFailed(OnlineFailure(OnlineFailureKind.network)),
-        );
-        expect(await early, isA<RefreshFailed>());
-        await settle();
-        expect(client.calls, hasLength(2));
-        expect(client.calls[1].urgent, isTrue);
-        client.calls[1].result.complete(_answer());
-        expect(await forbidden, isA<Refreshed>());
-      },
-    );
+    test('a 403 never waits for a background run: it is dropped', () async {
+      final early = refresh.refresh(
+        RefreshCause.early,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      final forbidden = refresh.refresh(
+        RefreshCause.forbidden,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      // The 403 started its own urgent run at once; the early one is cut.
+      expect(client.calls, hasLength(2));
+      expect(client.calls[0].urgent, isFalse);
+      expect(client.calls[0].cancel!.isCancelled, isTrue);
+      expect(client.calls[1].urgent, isTrue);
+      expect(await early, isA<RefreshAbandoned>());
+      client.calls[1].result.complete(_answer());
+      expect(await forbidden, isA<Refreshed>());
+      expect(p.answerGen, 2);
+      expect(adoptDeadlines, hasLength(1));
+      // The dropped run left the flight to the newer one: a joiner of the
+      // urgent run still shares it.
+      expect(clock.pendingTimers, 0);
+    });
+
+    test('an early answer that lands after the drop is not adopted', () async {
+      final early = refresh.refresh(
+        RefreshCause.early,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      final forbidden = refresh.refresh(
+        RefreshCause.forbidden,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      final joiner = refresh.refresh(
+        RefreshCause.forbidden,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      expect(client.calls, hasLength(2));
+      client.calls[1].result.complete(_answer());
+      expect(await forbidden, isA<Refreshed>());
+      expect(await joiner, isA<Refreshed>());
+      expect(await early, isA<RefreshAbandoned>());
+      expect(adoptDeadlines, hasLength(1));
+    });
   });
 
   group('caps and refusals', () {
@@ -288,6 +313,42 @@ void main() {
       expect((r as RefreshRefused).why, RefreshRefusal.capSpent);
       expect(client.calls, hasLength(3));
     });
+
+    test(
+      'a noTime refusal spends neither the cap nor the early slot',
+      () async {
+        for (var i = 0; i < 4; i++) {
+          final r = await refresh.refresh(
+            RefreshCause.forbidden,
+            deadline: inSeconds(7),
+          );
+          expect((r as RefreshRefused).why, RefreshRefusal.noTime);
+        }
+        final e = await refresh.refresh(
+          RefreshCause.early,
+          deadline: inSeconds(7),
+        );
+        expect((e as RefreshRefused).why, RefreshRefusal.noTime);
+        expect(client.calls, isEmpty);
+        // The whole cap and the early run are still there.
+        final early = refresh.refresh(
+          RefreshCause.early,
+          deadline: inSeconds(40),
+        );
+        await settle();
+        client.calls.last.result.complete(_answer());
+        expect(await early, isA<Refreshed>());
+        for (var i = 0; i < 3; i++) {
+          final r = refresh.refresh(
+            RefreshCause.forbidden,
+            deadline: inSeconds(40),
+          );
+          await settle();
+          client.calls.last.result.complete(_answer());
+          expect(await r, isA<Refreshed>());
+        }
+      },
+    );
 
     test('less than the reserve left is noTime and runs nothing', () async {
       final r = await refresh.refresh(

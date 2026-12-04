@@ -78,8 +78,9 @@ class Playthrough {
   /// Until when the answer is good, margin included; null = unknown.
   DateTime? validUntil;
 
-  /// Set once a track-level failure ended the stream: no more upstream
-  /// requests.
+  /// Set once the stream serves no more: no more upstream requests, and the
+  /// next open begins a new playthrough. The failure's kind says whether the
+  /// track is bad (a track failure) or only this stream is retired (busy).
   RemoteFailure? dead;
 
   /// Re-resolves the answer; null for a playthrough not opened yet.

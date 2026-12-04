@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/data/proxy/playthroughs.dart';
+import 'package:kanaru/src/online/data/proxy/stream_refresh.dart';
+import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
 import '../../playback/support/manual_open_clock.dart';
@@ -15,6 +17,23 @@ import 'support/sniff_bytes.dart';
 
 /// An expired link mid-track: one fresh resolve per incident, then the body
 /// goes on from the byte it had reached.
+/// Passes every refresh through and notes its cause.
+class _Spy implements StreamRefresh {
+  _Spy(this.inner);
+
+  final StreamRefresh inner;
+  final causes = <RefreshCause>[];
+
+  @override
+  Future<RefreshResult> refresh(
+    RefreshCause cause, {
+    required DateTime deadline,
+  }) {
+    causes.add(cause);
+    return inner.refresh(cause, deadline: deadline);
+  }
+}
+
 void main() {
   final pr = PumpHarness();
   final logs = RigLogs();
@@ -33,7 +52,11 @@ void main() {
     Set<String> accepted = const {'sig=2'},
     ManualOpenClock? clock,
   }) async {
-    await pr.start(data: mp3Stream(size), clock: clock ?? ManualOpenClock());
+    await pr.start(
+      data: mp3Stream(size),
+      limits: manualLimits,
+      clock: clock ?? ManualOpenClock(),
+    );
     pr.w.scriptStream(url: sig(1));
     final u = await pr.opened();
     pr.w.scriptStream(url: sig(2));
@@ -131,7 +154,7 @@ void main() {
 
     Future<Uri> expiring() async {
       clock = ManualOpenClock();
-      await pr.start(data: mp3Stream(size), clock: clock);
+      await pr.start(data: mp3Stream(size), limits: manualLimits, clock: clock);
       final soon = clock.now().add(const Duration(minutes: 2, seconds: 30));
       pr.w.runner.answer(
         pr.w.installId,
@@ -187,6 +210,94 @@ void main() {
       expect(pr.w.failureOf(u), isNull);
       expect(pr.w.cuts, isEmpty);
     });
+  });
+
+  test(
+    'an expired link at resume is renewed by its 403, urgent only',
+    () async {
+      final clock = ManualOpenClock();
+      await pr.start(data: mp3Stream(size), limits: manualLimits, clock: clock);
+      final soon = clock.now().add(const Duration(minutes: 5));
+      pr.w.runner.answer(
+        pr.w.installId,
+        'stream',
+        RunOk(
+          jsonEncode({
+            'url': sig(1),
+            'mimeType': 'audio/mpeg',
+            'expiresAtMs': soon.millisecondsSinceEpoch,
+          }),
+        ),
+      );
+      final u = await pr.opened();
+      pr.w.scriptStream(url: sig(2));
+      pr.w.fixture.forbidUnless((r) => r.query, {'sig=2'});
+      // A long pause: the link is long past its expiry when playing goes on.
+      clock.advance(const Duration(minutes: 20));
+      final p = pr.w.playthroughs.lookup(pr.w.key(u))!;
+      final spy = _Spy(p.refresh!);
+      p.refresh = spy;
+      final got = await pr.drain(pr.pumpOf(u));
+      expect(got.cut, isFalse);
+      expect(sha256.convert(got.bytes), sha256.convert(pr.body));
+      expect(spy.causes, [RefreshCause.forbidden]);
+      expect(streamRuns(), 2);
+    },
+  );
+
+  test(
+    'a size change after a refresh retires the stream; reopen plays',
+    () async {
+      final u = await opened();
+      // Request 1 is the open's head; 2 is the 403; 3 asks the new link and
+      // finds another file.
+      pr.w.fixture.claimTotal(3, 99999);
+      final got = await pr.drain(pr.pumpOf(u));
+      expect(got.cut, isTrue);
+      final old = pr.w.playthroughs.lookup(pr.w.key(u))!;
+      final f = pr.w.failureOf(u)!;
+      expect(f.code, 'size-changed');
+      // Busy: the track is not marked bad, the stream is retired.
+      expect(f.kind, RemoteFailureKind.busy);
+      expect(old.dead, same(f));
+
+      // The reload opens a new stream that sniffs the new link and plays.
+      expect(await pr.w.open(u), isNotNull);
+      expect(pr.w.failureOf(u), isNull);
+      final fresh = pr.w.playthroughs.lookup(pr.w.key(u))!;
+      expect(identical(fresh, old), isFalse);
+      final again = await pr.drain(pr.pumpOf(u, from: 7777, end: 11776));
+      expect(again.cut, isFalse);
+      expect(again.bytes, pr.body.sublist(7777, 11777));
+    },
+  );
+
+  test('a body that reads to the end does not erase a dead record', () async {
+    await pr.start(
+      data: mp3Stream(size),
+      limits: manualLimits,
+      clock: ManualOpenClock(),
+    );
+    final u = await pr.opened();
+    final hold = Completer<void>();
+    pr.w.fixture
+      ..holdHead = hold
+      ..holdWhere = ((r) => r.range?.startsWith('bytes=19000-') ?? false);
+    final tail = pr.drain(pr.pumpOf(u, from: 19000, end: size - 1));
+    await until(
+      () => pr.w.fixture.requests.any(
+        (r) => r.range?.startsWith('bytes=19000-') ?? false,
+      ),
+    );
+    // Another body finds another file with no refresh made: dead.
+    pr.w.fixture.claimTotal(pr.w.fixture.requests.length + 1, 99999);
+    final head = await pr.drain(pr.pumpOf(u));
+    expect(head.cut, isTrue);
+    final p = pr.w.playthroughs.lookup(pr.w.key(u))!;
+    expect(p.dead?.kind, RemoteFailureKind.track);
+    hold.complete();
+    await tail;
+    expect(pr.w.failureOf(u)?.code, 'size-changed');
   });
 
   test('the playthrough ending during a refresh records nothing', () async {

@@ -123,6 +123,14 @@ void main() {
     return result!;
   }
 
+  /// The body was cut when the silence deadline passed, not before.
+  void expectCutAtDeadline() {
+    const step = Duration(milliseconds: 250);
+    final took = w.manual.now().difference(start);
+    expect(took, greaterThanOrEqualTo(w.limits.demandBudget - step));
+    expect(took, lessThanOrEqualTo(w.limits.demandBudget + step));
+  }
+
   Future<Attempt> Function() script(List<Attempt> steps) =>
       () async => steps.isEmpty ? const AttemptDone() : steps.removeAt(0);
 
@@ -162,12 +170,7 @@ void main() {
       final ok = await drive(() async => setback(offline()));
       expect(ok, isFalse);
       expect(cuts.single.kind, RemoteFailureKind.offline);
-      expect(
-        w.manual.now().difference(start),
-        lessThanOrEqualTo(
-          w.limits.demandBudget + const Duration(milliseconds: 250),
-        ),
-      );
+      expectCutAtDeadline();
       expect(p.dead, isNull);
     });
 
@@ -180,12 +183,7 @@ void main() {
         );
         expect(ok, isFalse);
         expect(cuts.single.code, 'stall');
-        expect(
-          w.manual.now().difference(start),
-          lessThanOrEqualTo(
-            w.limits.demandBudget + const Duration(milliseconds: 250),
-          ),
-        );
+        expectCutAtDeadline();
       },
     );
 
@@ -327,6 +325,14 @@ void main() {
       expect(await drive(script([setback(http(403))])), isFalse);
       expect(cuts, isEmpty);
     });
+
+    test('a stream another body killed is cut for this body too', () async {
+      final dead = http(403);
+      p.dead = dead;
+      p.refresh = _FakeRefresh(p, [const RefreshRefused(RefreshRefusal.ended)]);
+      expect(await drive(script([setback(http(403))])), isFalse);
+      expect(cuts, [same(dead)]);
+    });
   });
 
   group('size changed', () {
@@ -339,14 +345,15 @@ void main() {
       expect(p.dead, isNotNull);
     });
 
-    test('after a refresh it is busy, not dead', () async {
+    test('after a refresh it is busy and retires the stream', () async {
       p.answerGen = 2;
       await drive(
         script([setback(w.playthroughs.refusalOf(p, changed), gen: 2)]),
       );
       expect(cuts.single.kind, RemoteFailureKind.busy);
       expect(cuts.single.code, 'size-changed');
-      expect(p.dead, isNull);
+      // Retired, so the next open begins a new stream; the track is not bad.
+      expect(p.dead, same(cuts.single));
     });
   });
 

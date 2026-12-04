@@ -19,8 +19,9 @@ const pumpLimits = ProxyLimits(
   stall: Duration(milliseconds: 200),
   headKeep: Duration(milliseconds: 300),
   gateReuse: Duration.zero,
-  // A short silence deadline and backoff keep the failure tests quick.
-  demandBudget: Duration(seconds: 1),
+  // Long enough that a loaded machine never reaches it: the failure tests
+  // end on the request budget or the record, not on the clock.
+  demandBudget: Duration(seconds: 5),
   refreshReserve: Duration(milliseconds: 50),
   reconnectDelay: Duration(milliseconds: 5),
   reconnectDelayCap: Duration(milliseconds: 20),
@@ -37,7 +38,26 @@ const stallLimits = ProxyLimits(
   stall: Duration(milliseconds: 30),
   headKeep: Duration(milliseconds: 300),
   gateReuse: Duration.zero,
-  demandBudget: Duration(seconds: 1),
+  demandBudget: Duration(seconds: 5),
+  refreshReserve: Duration(milliseconds: 50),
+  reconnectDelay: Duration(milliseconds: 5),
+  reconnectDelayCap: Duration(milliseconds: 20),
+);
+
+/// For the tests that run on a `ManualOpenClock`: the clock stands still, so
+/// every wait that still uses real time (the chunk head, a read) is far
+/// longer than any test, and no backoff is ever needed.
+const manualLimits = ProxyLimits(
+  chunkBytes: 4096,
+  readBytes: 1024,
+  markerScan: 1024,
+  maxTagBytes: 2048,
+  minChunkProgress: 1024,
+  stall: Duration(seconds: 15),
+  chunkHeadDeadline: Duration(seconds: 15),
+  headKeep: Duration(milliseconds: 300),
+  gateReuse: Duration.zero,
+  demandBudget: Duration(seconds: 40),
   refreshReserve: Duration(milliseconds: 50),
   reconnectDelay: Duration(milliseconds: 5),
   reconnectDelayCap: Duration(milliseconds: 20),

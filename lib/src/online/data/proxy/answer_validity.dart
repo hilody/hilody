@@ -14,3 +14,10 @@ DateTime? validUntil(StreamAnswer answer, DateTime now, Duration margin) {
 /// background now. Unknown (null) is never due.
 bool earlyDue(DateTime? until, DateTime now) =>
     until != null && !until.isAfter(now);
+
+/// Whether [answer] is past its expiry already: a request with it is
+/// refused, so only the forbidden path may renew it.
+bool expired(StreamAnswer answer, DateTime now) {
+  final expiry = answer.expiresAt;
+  return expiry != null && !expiry.isAfter(now);
+}
