@@ -46,6 +46,8 @@ void main() {
       'number_huge': LottieProblem.number,
       'unknown_shape_key': LottieProblem.key,
       'easing_y_100': LottieProblem.easing,
+      'easing_no_t': LottieProblem.easing,
+      'easing_with_ty': LottieProblem.easing,
       'easing_65_unique': LottieProblem.easing,
       'dup_ty_rp': LottieProblem.key,
       'parent_cycle': LottieProblem.parentCycle,

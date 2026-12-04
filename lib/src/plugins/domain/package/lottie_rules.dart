@@ -264,10 +264,25 @@ String? _walk(Object? root) {
           !value.keys.every(_keyframeKeys.contains)) {
         return LottieProblem.key;
       }
-      if (value.containsKey('t') && !value.containsKey('ty')) {
-        if (!_easingOk(value['i'], value['o'], easings)) {
-          return LottieProblem.easing;
+      // The package reads `i` / `o` from every map of an animated `k` list
+      // (a missing `t` is frame 0, an unknown `ty` is ignored), so each of
+      // them is a keyframe whatever keys it has; and any map whose `i` or `o`
+      // is a map has easing handles (path vertices use lists there).
+      final k = value['k'];
+      if (k is List) {
+        for (final frame in k) {
+          if (frame is! Map) continue;
+          if (!_easingOk(frame['i'], frame['o'], easings)) {
+            return LottieProblem.easing;
+          }
+          if (!frame.keys.every(_keyframeKeys.contains)) {
+            return LottieProblem.key;
+          }
         }
+      }
+      if ((_isHandle(value['i']) || _isHandle(value['o'])) &&
+          !_easingOk(value['i'], value['o'], easings)) {
+        return LottieProblem.easing;
       }
       for (final e in value.entries) {
         final problem = visit(e.value, depth + 1);
@@ -300,6 +315,12 @@ bool _easingOk(Object? i, Object? o, Set<String> seen) {
   seen.add('${jsonEncode(i)}|${jsonEncode(o)}');
   return seen.length <= lottieMaxEasings;
 }
+
+/// An easing handle: a map whose `x` or `y` is a number or a list (a
+/// transform's `o` is an opacity property, and an `x` string is an
+/// expression the walk refuses on its own).
+bool _isHandle(Object? v) =>
+    v is Map && [v['x'], v['y']].any((a) => a is num || a is List);
 
 bool _numIn(Object? v, num lo, num hi) => v is num && v >= lo && v <= hi;
 
