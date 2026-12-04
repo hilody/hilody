@@ -22,7 +22,9 @@ const _detailsSql =
     '$trackDirSql AS dir, ps.play_count, ps.skip_count, ps.first_played_at, '
     'ps.last_played_at, '
     '(SELECT g.genre_key FROM track_genres g WHERE g.track_id = t.id '
-    'ORDER BY g.position LIMIT 1) AS first_genre_key '
+    'ORDER BY g.position LIMIT 1) AS first_genre_key, '
+    '(SELECT aa.artist_key FROM track_album_artists aa '
+    'WHERE aa.track_id = t.id ORDER BY aa.position LIMIT 1) AS owner_key '
     'FROM tracks t '
     'JOIN sources s ON s.id = t.source_id '
     'LEFT JOIN source_mounts m ON m.source_id = t.source_id '
@@ -46,6 +48,7 @@ Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
           db.trackDetails,
           db.trackArtists,
           db.trackGenres,
+          db.trackAlbumArtists,
           db.playStats,
         },
       )
@@ -79,6 +82,7 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
   final sourceName = r.read<String>('source_name');
   final extra = decodeExtraTags(r.readNullable<String>('extra_tags'));
   final artistKey = r.readNullable<String>('album_artist_key');
+  final ownerKey = r.readNullable<String>('owner_key');
   final titleKey = r.readNullable<String>('album_title_key');
   final albumArtist = r.readNullable<String>('album_artist');
   return SongDetails(
@@ -91,9 +95,9 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
         ? null
         : AlbumKey(artistKey, titleKey),
     albumArtist: albumArtist,
-    albumArtistKey: artistKey == null || (albumArtist?.trim().isEmpty ?? true)
+    albumArtistKey: ownerKey == null || (albumArtist?.trim().isEmpty ?? true)
         ? null
-        : ArtistKey(artistKey),
+        : ArtistKey(ownerKey),
     albumArtistDisplay:
         r.readNullable<String>('album_display_artist') ?? albumArtist,
     genre: r.readNullable<String>('genre'),

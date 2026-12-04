@@ -162,7 +162,7 @@ void main() {
     await run('a', fresh: true);
     expect(log.updatesMatching('DELETE'), 0);
     await run('b', fresh: false);
-    expect(log.updatesMatching('DELETE'), 3);
+    expect(log.updatesMatching('DELETE'), 4);
   });
 
   test('unchanged list sends no INSERT', () async {

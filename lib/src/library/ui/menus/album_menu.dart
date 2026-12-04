@@ -21,12 +21,16 @@ class AlbumMenuData {
   const AlbumMenuData({
     required this.album,
     required this.key,
+    this.ownerKey,
     required this.ids,
     required this.folders,
   });
 
   final AlbumSummary album;
   final AlbumKey key;
+
+  /// First owner of the album (the artist "Go to artist" opens); null = none.
+  final String? ownerKey;
 
   /// The album's tracks in track order.
   final List<TrackId> ids;
@@ -41,11 +45,11 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
   final own = origin is OwnOrigin;
   final pages = <String, MenuPageSpec>{};
 
-  // An album has one album-artist key (`tracks.album_artist_key`), so the
-  // artist row has no target or one. It stays on that artist's page too (old
-  // app: "always show all artists").
+  // The artist row links to the first owner of the album (no target when it
+  // has none). It stays on that artist's page too (old app: "always show all
+  // artists"). Several owners: multi-link UI later.
   final artistName = album.artist;
-  final artistKey = data.key.artistKey;
+  final artistKey = data.ownerKey ?? '';
   final MenuItemSpec artistRow = artistKey.isEmpty
       ? MenuItemSpec(
           MenuItemId.goArtist,

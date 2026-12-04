@@ -46,7 +46,7 @@ class AlbumSummary {
 }
 
 /// Which name list of a track an artist summary groups over.
-enum ArtistRole { artist, composer }
+enum ArtistRole { artist, composer, albumArtist }
 
 /// One artist of the Artists list. [key] is the encoded `ArtistKey`.
 class ArtistSummary {

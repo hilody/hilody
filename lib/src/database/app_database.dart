@@ -45,6 +45,7 @@ void configureConnection(CommonDatabase db) {
     TrackDetails,
     TrackArtists,
     TrackComposers,
+    TrackAlbumArtists,
     TrackGenres,
     CoverColors,
     CustomCovers,

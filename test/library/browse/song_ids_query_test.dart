@@ -335,6 +335,37 @@ void main() {
       expect(await ids(const SongScope.language(null), order), [a2, other]);
     });
 
+    test('album artist scope: a two-owner album is in both owners scopes, '
+        'the joined key has none', () async {
+      final t1 = await add(
+        '1.flac',
+        artists: ['Cat'],
+        album: 'Duet',
+        albumArtist: 'Ann; Bob',
+        trackNo: 1,
+      );
+      final t2 = await add(
+        '2.flac',
+        artists: ['Cat'],
+        album: 'Duet',
+        albumArtist: 'Ann; Bob',
+        trackNo: 2,
+      );
+      await add('3.flac', artists: ['Zed'], album: 'Else', trackNo: 1);
+      final order = asc(SortCriterion.trackNumber);
+      for (final k in ['ann', 'bob']) {
+        expect(await ids(SongScope.albumArtist(ArtistKey(k)), order), [
+          t1,
+          t2,
+        ], reason: k);
+        expect(await songCount(db, SongScope.albumArtist(ArtistKey(k))), 2);
+      }
+      expect(
+        await ids(SongScope.albumArtist(ArtistKey('ann; bob')), order),
+        isEmpty,
+      );
+    });
+
     test('folder: direct vs deep, siblings with a shared prefix', () async {
       final live1 = await add('Live/1.flac');
       final live2 = await add('Live/sub/2.flac');

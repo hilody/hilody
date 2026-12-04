@@ -26,7 +26,7 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 | DATA-05 Playlist order | `playlist_entries.sort_key` |
 | DATA-06 Song key | `tracks.song_key` (the online lyrics cache has its own key, see [online_lyrics](#online_lyrics-coded-with-online-lyrics)) |
 | DATA-09 Track details | `track_details` |
-| Artists, composers and genres of a track, play queue, cover colours | `track_artists`, `track_composers`, `track_genres`, `queue_entries`, `cover_colors` |
+| Artists, composers, album owners and genres of a track, play queue, cover colours | `track_artists`, `track_composers`, `track_album_artists`, `track_genres`, `queue_entries`, `cover_colors` |
 | Lyrics choice of the user per track | `track_lyrics_choices`; [track_lyrics_choices](#track_lyrics_choices-coded-with-offline-lyrics) |
 | Kept online lyrics, rejected results, lookup cache | `lyrics_pins`, `lyrics_rejects`, `online_lyrics`; [online lyrics tables](#lyrics_pins-coded-with-online-lyrics) |
 | Lyrics translation cache, translation language per track | `lyrics_translations`, `track_translation_prefs`; [lyrics translation tables](#lyrics_translations-coded-with-lyrics-translation) |
@@ -87,7 +87,7 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 
 - Every foreign key into `tracks` (public and Pro) is `ON DELETE RESTRICT`. No `CASCADE` and no `SET NULL` into `tracks`.
 - `CASCADE` only runs from a parent to a pure child outside `tracks`: playlist to entries, source to mount, source to excluded folders, AI conversation to messages.
-- Owned one-to-one children of a track (`track_details`, `play_stats`, `track_artists`, `track_composers`, `track_genres`, `track_lyrics_choices`, `lyrics_pins`, `lyrics_rejects` and `track_translation_prefs`) are `RESTRICT` too. The track GC deletes them before the track. Nothing may reference an owned child: the GC throws when a foreign key points at one.
+- Owned one-to-one children of a track (`track_details`, `play_stats`, `track_artists`, `track_composers`, `track_album_artists`, `track_genres`, `track_lyrics_choices`, `lyrics_pins`, `lyrics_rejects` and `track_translation_prefs`) are `RESTRICT` too. The track GC deletes them before the track. Nothing may reference an owned child: the GC throws when a foreign key points at one.
 - Every `*track_id` column has a foreign key into `tracks` and an index whose first column is that column. A single `INTEGER PRIMARY KEY` counts as that index.
 - Every foreign key column is the first column of an index, or the primary key.
 
@@ -135,7 +135,7 @@ The full list is in [Foreign key list](#foreign-key-list).
 1. Refuse to run when `PRAGMA foreign_keys` is 0.
 2. Find every foreign key into `tracks` at run time (`sqlite_master` joined with `pragma_foreign_key_list`). Pro tables are included.
 3. Throw if any of them is not `RESTRICT`.
-4. Ignore the owned-child tables `trackOwnedChildTables` = `{track_details, play_stats, track_artists, track_composers, track_genres, track_lyrics_choices, lyrics_pins, lyrics_rejects, track_translation_prefs}` when deciding whether a track is referenced. Delete their rows before the track rows, in the same transaction.
+4. Ignore the owned-child tables `trackOwnedChildTables` = `{track_details, play_stats, track_artists, track_composers, track_album_artists, track_genres, track_lyrics_choices, lyrics_pins, lyrics_rejects, track_translation_prefs}` when deciding whether a track is referenced. Delete their rows before the track rows, in the same transaction.
 5. Delete a track only if no other foreign key row points at it (tombstoned rows count), `rating IS NULL AND lyrics_offset_ms = 0`, and one of:
 
    | Status | Condition |
@@ -145,7 +145,7 @@ The full list is in [Foreign key list](#foreign-key-list).
    | `remote` | `updated_at <= now - remoteGraceMs` (24 h). Keeps the now-playing and queued online track. |
 
 6. `present` rows are never deleted.
-7. The helper notifies streams for `tracks`, `track_details`, `play_stats`, `track_artists`, `track_composers`, `track_genres`, `lyrics_pins`, `lyrics_rejects`, `track_translation_prefs` and `track_search` (the FTS delete trigger writes it), only when rows were deleted. It returns the number of deleted tracks.
+7. The helper notifies streams for `tracks`, `track_details`, `play_stats`, `track_artists`, `track_composers`, `track_album_artists`, `track_genres`, `lyrics_pins`, `lyrics_rejects`, `track_translation_prefs` and `track_search` (the FTS delete trigger writes it), only when rows were deleted. It returns the number of deleted tracks.
 
 Details: the checks and the candidate set are computed once per run (a `TEMP` table inside the transaction, dropped at the end), so the owned-children delete and the track delete use the same ids. A foreign key whose parent column is not named in the schema refers to `tracks.id`. Only the main schema is inspected. A composite foreign key into `tracks` throws like a non-`RESTRICT` one. Tables are addressed as `main.<table>`, so a temp table of the same name cannot hide a reference. A foreign key into an owned child table throws too. A `missing` row with `missing_since IS NULL` is never collected, so the scanner must set `missing_since` when it marks a row missing. Any failure leaves the database unchanged.
 
@@ -154,6 +154,7 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 ### Library reads and search
 
 - Library views read `status = 'present' AND dup_hidden = 0` only. The SQL form is `visibleTrackWhere(alias)`, the typed form is `isVisibleTrack(tracks)`. Both must agree (a test checks it).
+- `visibleTrackWhere(alias, statusIndex: false)` writes the status test as `+status`, so SQLite cannot choose the `tracks_status` index. Use it when another condition is far more selective, as in the owner-filtered album queries (an album key list): the app never runs `ANALYZE`, and without statistics SQLite would scan every visible track by status instead of looking the albums up. The rows returned are the same as the default form (a test checks it). Default is `true`; leave it unless a plan test shows the status index wins wrongly.
 - Duplicate hiding: `applyDuplicateHiding(db, enabled:, rules:)` (`track_duplicates.dart`, not exported by `database.dart`; import the file) runs in one transaction. When enabled it sets `dup_hidden = 1` on every present row ranked below the first of its `name_key` (written with the row by the scanner; rows with a NULL key never merge); when disabled it shows every hidden row again. Only rows whose value changes are written, and `tracks` streams are notified only when at least one row changed. Ranking: lossless first (`codec`, or the extension of `rel_path` when the codec is NULL), higher `bitrate` (NULL last), music folder listed first (`source_mounts.root`, then source id, as the scan lists folders), lower `id`. Only `present` rows take part. Nothing is deleted or marked missing. The lossless sets come from the library layer because `database` cannot import it. Favorites follows the rule (user decision): its list, count, duration and auto cover (`loadDetail`, `summarySql` in `playlist_reads.dart`) skip rows with `dup_hidden = 1`, so a favourited hidden copy leaves Favorites while the switch is on and returns when it is off; the shown copy is listed only if it is itself favourited. The heart state (`FavoritesRepository.watchIds`), writes and regular playlists are unchanged and still include hidden copies.
 - History, playlists and Pro views show any referenced row through its snapshot. Whether it can be played comes from the playback resolver, not from `status`.
 - Search: the MATCH input goes only through `ftsPrefixQuery(input)`. It splits on whitespace, wraps each token in double quotes (inner `"` doubled) and appends `*`. Example: `ab "cd` becomes `"ab"* """cd"*`. Empty input means no MATCH clause.
@@ -229,6 +230,7 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 | `saved_items.source_id` | `sources.id` | RESTRICT | collections (coded) |
 | `track_artists.track_id` | `tracks.id` | RESTRICT | library (coded) |
 | `track_composers.track_id` | `tracks.id` | RESTRICT | library (coded) |
+| `track_album_artists.track_id` | `tracks.id` | RESTRICT | library (coded) |
 | `track_genres.track_id` | `tracks.id` | RESTRICT | library (coded) |
 | `queue_entries.track_id` | `tracks.id` | RESTRICT | playback (coded) |
 | `custom_covers.item_key` | none | none | library (coded): not a foreign key, see [custom_covers](#custom_covers-coded-in-wave-1) |
@@ -425,6 +427,10 @@ Owner: library. File: `tables/library_track_tables.dart`. Sync: derived. Owned c
 | `position` | INTEGER | NOT NULL | | Order in the tag, from 0 (the "2 artists" chips). |
 
 Primary key `(artist_key, track_id)`; index `track_artists_track` on `(track_id)`. The scanner rewrites a track's rows with `writeTrackNames` in the same transaction as its snapshot upsert.
+
+### track_album_artists
+
+Owner: library. File: `tables/library_track_tables.dart`. Sync: derived. Owned child of `tracks` (join `trackOwnedChildTables`), `track_artists` shape (rowid table): `track_id` (FK `tracks.id` RESTRICT), `artist_key` / `artist_name`, `position`; primary key `(artist_key, track_id)`; index `track_album_artists_track` on `(track_id)`. Rows = the owners of the track's album: the album-artist tag values split with the user's artist rules, else the first split track artist; written only for tracks that have an album key. When the album-artist tag splits into nothing, the owner is the first split track artist; a track whose split is also empty gets no owner row. Album queries skip rows whose `album_artist_key` or `album_title_key` is NULL (the `NOT IN` pair filter would otherwise match nothing), so such tracks are never owned albums. **Membership only:** album identity stays `tracks.album_artist_key` + `album_title_key` (raw joined tag text, independent of the split rules), so a rule edit changes owner rows and never an album key. An album belongs to artist X when a visible track of it (same album key) has an owner row X (`ownedAlbumsSql`, a non-correlated `IN` list); the album is then listed once, in X's own albums, never also under "appears on". Written by `writeTrackNames` (`TrackNameTable.albumArtists`) with the other lists.
 
 ### track_composers and track_genres
 

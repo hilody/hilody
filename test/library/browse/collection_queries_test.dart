@@ -169,12 +169,56 @@ void main() {
       expect(by['Zed']!.coverKey, 'duet');
     });
 
+    test(
+      'a single-owner album keeps its key and counts for its artist',
+      () async {
+        await add(
+          '1.flac',
+          artists: ['Mia'],
+          album: 'Solo',
+          albumArtist: 'Mia',
+        );
+        await add(
+          '2.flac',
+          artists: ['Mia'],
+          album: 'Solo',
+          albumArtist: 'Mia',
+        );
+        final album = (await albumSummaries(db)).single;
+        expect(album.key, AlbumKey('mia', 'solo').encode());
+        expect(album.trackCount, 2);
+        final owners = await artistSummaries(db, role: ArtistRole.albumArtist);
+        expect(owners.single.key, ArtistKey('mia').encode());
+        expect(owners.single.albumCount, 1);
+        expect(owners.single.trackCount, 2);
+      },
+    );
+
     test('an artist without own albums has none and no photo', () async {
       await add('1.flac', artists: ['Solo'], cover: 'x');
       final solo = (await artistSummaries(db)).single;
       expect(solo.albumCount, 0);
       expect(solo.coverKey, isNull);
     });
+  });
+
+  test('a multi-owner album is listed once with all its tracks', () async {
+    await add(
+      '1.flac',
+      artists: ['Cat'],
+      album: 'Duet',
+      albumArtist: 'Ann; Bob',
+    );
+    await add(
+      '2.flac',
+      artists: ['Cat'],
+      album: 'Duet',
+      albumArtist: 'Ann; Bob',
+    );
+    final albums = await albumSummaries(db);
+    expect(albums, hasLength(1));
+    expect(albums.single.trackCount, 2);
+    expect(albums.single.key, AlbumKey('ann; bob', 'duet').encode());
   });
 
   test('genres: grouped by key, tracks without genre absent', () async {

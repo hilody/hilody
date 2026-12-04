@@ -1,5 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/library/domain/scan/artist_split.dart';
+import 'package:kanaru/src/library/domain/scan/read_rules.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 
 /// Writes one track the way the scanner does: through `upsertTrackSnapshot`
@@ -18,6 +20,7 @@ Future<int> addLibraryTrack(
   String? artist,
   String? album,
   String? albumArtist,
+  List<String>? owners,
   String? albumDisplayArtist,
   String? genre,
   List<String>? genres,
@@ -80,6 +83,11 @@ Future<int> addLibraryTrack(
         TrackNameTable.artists: [
           for (final a in artists) (key: groupKey(a), name: a),
         ],
+        TrackNameTable.albumArtists: [
+          if (albumKey != null)
+            for (final o in owners ?? _owners(albumArtist, artists))
+              (key: groupKey(o), name: o),
+        ],
         TrackNameTable.composers: [
           for (final c in composers) (key: groupKey(c), name: c),
         ],
@@ -95,6 +103,7 @@ Future<int> addLibraryTrack(
   db.notifyUpdates({
     const TableUpdate('track_artists'),
     const TableUpdate('track_composers'),
+    const TableUpdate('track_album_artists'),
     const TableUpdate('track_genres'),
   });
   if (status != TrackStatus.present) {
@@ -109,6 +118,21 @@ Future<int> addLibraryTrack(
     );
   }
   return id;
+}
+
+/// Owners of an album as the scanner writes them: the album artist split
+/// with the default artist rules, else the first track artist. [owners] of
+/// the caller overrides it.
+List<String> _owners(String? albumArtist, List<String> artists) {
+  final split = [
+    if (albumArtist != null)
+      for (final o in artistsForRow([
+        albumArtist,
+      ], rules: LibraryReadRules.defaults.artistSplit))
+        o.name,
+  ];
+  if (split.isNotEmpty) return split;
+  return artists.take(1).toList();
 }
 
 /// The genres of a `;`-joined [genre] text (one genre when it has no `;`).

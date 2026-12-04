@@ -48,6 +48,10 @@ BuiltTrack _build(
 T _v<T>(Value<T> v) => v.value;
 
 extension on BuiltTrack {
+  List<String> get ownerKeys => [
+    for (final o in names.lists[TrackNameTable.albumArtists]!) o.key,
+  ];
+
   List<({String key, String name})> get artistList =>
       names.lists[TrackNameTable.artists]!;
 }
@@ -152,6 +156,72 @@ void main() {
     );
     expect(_v(b.row.albumArtistKey), 'a');
     expect(_v(b.row.albumArtistSearch), 'a');
+  });
+
+  test('album owners: split album-artist tag, key of the raw text', () {
+    final b = _build(
+      _ok(
+        const TagFields(
+          title: 'T',
+          album: 'X',
+          artists: ['Q'],
+          albumArtists: ['Calvin Harris; Dua Lipa'],
+        ),
+      ),
+    );
+    expect(b.ownerKeys, ['calvin harris', 'dua lipa']);
+    expect(
+      _v(b.row.albumArtistKey),
+      albumKeyFor(
+        album: 'X',
+        albumArtist: 'Calvin Harris; Dua Lipa',
+        artists: ['Q'],
+      )!.artistKey,
+    );
+  });
+
+  test('a separator rule edit changes owners, never the album key', () {
+    const f = TagFields(title: 'T', album: 'X', albumArtists: ['A & B']);
+    final plain = _build(_ok(f));
+    final split = _build(
+      _ok(f),
+      readRules: LibraryReadRules(
+        separators: [...defaultArtistSeparators, '&'],
+      ),
+    );
+    expect(plain.ownerKeys, ['a & b']);
+    expect(split.ownerKeys, ['a', 'b']);
+    expect(_v(split.row.albumArtistKey), _v(plain.row.albumArtistKey));
+    expect(_v(split.row.albumTitleKey), _v(plain.row.albumTitleKey));
+  });
+
+  test(
+    'album owners: first track artist without the tag, none without album',
+    () {
+      final noTag = _build(
+        _ok(const TagFields(title: 'T', album: 'X', artists: ['A feat. B'])),
+      );
+      expect(noTag.ownerKeys, ['a']);
+      final noAlbum = _build(
+        _ok(const TagFields(title: 'T', artists: ['A'], albumArtists: ['A'])),
+      );
+      expect(noAlbum.ownerKeys, isEmpty);
+    },
+  );
+
+  test('an album-artist tag that splits to nothing falls back to the first '
+      'track artist', () {
+    final b = _build(
+      _ok(
+        const TagFields(
+          title: 'T',
+          album: 'X',
+          artists: ['A feat. B'],
+          albumArtists: ['; ;'],
+        ),
+      ),
+    );
+    expect(b.ownerKeys, ['a']);
   });
 
   test('a row without genre writes genre as explicit NULL', () {

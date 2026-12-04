@@ -22,30 +22,43 @@ Future<List<TrackId>> songIds(
   SortOrder sort,
   String filter,
 ) async {
-  final where = SqlWhere()..add(visibleTrackWhere('t'));
-  addScope(where, scope);
-  _filter(where, filter);
-  final joinPlays = sort.contains(SortCriterion.playCount);
+  final q = songIdsQuery(scope, sort, filter);
   final rows = await db
       .customSelect(
-        'SELECT t.id FROM tracks t '
-        '${joinPlays ? 'LEFT JOIN play_stats ps ON ps.track_id = t.id ' : ''}'
-        'WHERE ${where.sql} ORDER BY ${_orderBy(sort)}',
-        variables: where.vars,
+        q.sql,
+        variables: q.vars,
         readsFrom: {
           db.tracks,
           ...scopeTables(db, scope),
-          if (joinPlays) db.playStats,
+          if (sort.contains(SortCriterion.playCount)) db.playStats,
         },
       )
       .get();
   return [for (final r in rows) TrackId(r.read<int>('id'))];
 }
 
+/// The exact statement [songIds] runs, with its bound variables. Public so a
+/// plan test checks the real SQL (ORDER BY included) for every sort.
+({String sql, List<Variable> vars}) songIdsQuery(
+  SongScope scope,
+  SortOrder sort,
+  String filter,
+) {
+  final where = scopedVisibleWhere(scope);
+  _filter(where, filter);
+  final joinPlays = sort.contains(SortCriterion.playCount);
+  return (
+    sql:
+        'SELECT t.id FROM tracks t '
+        '${joinPlays ? 'LEFT JOIN play_stats ps ON ps.track_id = t.id ' : ''}'
+        'WHERE ${where.sql} ORDER BY ${_orderBy(sort)}',
+    vars: where.vars,
+  );
+}
+
 /// Number of visible tracks of [scope] (no filter).
 Future<int> songCount(AppDatabase db, SongScope scope) async {
-  final where = SqlWhere()..add(visibleTrackWhere('t'));
-  addScope(where, scope);
+  final where = scopedVisibleWhere(scope);
   final row = await db
       .customSelect(
         'SELECT COUNT(*) AS n FROM tracks t WHERE ${where.sql}',

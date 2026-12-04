@@ -182,7 +182,7 @@ The consumer side (scan status as shown, folder exclusions, the lists) is in
    columns: `uid = trackUid(source.uid, locator)`, `rel_path = locator`, `mtime_ms`,
    `size_bytes`, `revision = '<mtimeMs>:<size>'`, `added_at = updated_at = now`,
    `tags_version = tagsPassVersion`, `keys_version = libraryKeysVersion`,
-   `scan_error = NULL`. `artist`, `album_artist` and `composer` are the raw values joined with `; `, `genre` is the split genre names joined with `; `; the child rows `track_artists`, `track_composers`, `track_genres` are written in the same batch; `language =
+   `scan_error = NULL`. `artist`, `album_artist` and `composer` are the raw values joined with `; `, `genre` is the split genre names joined with `; `; the child rows `track_artists`, `track_composers`, `track_album_artists` (album owners: the album-artist tag split with the artist rules, else the first track artist; only with an album), `track_genres` are written in the same batch; `language =
    languageKey(tag) ?? languageKey(detected)` and `language_detected = 1` only when
    the detection supplied it. A blank title falls back to the file stem. An empty
    album stores `album` and both album keys as NULL. `cover_scan_version` is set to 0

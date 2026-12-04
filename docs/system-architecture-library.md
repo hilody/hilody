@@ -43,7 +43,7 @@ recompute it, so a writer and a reader cannot disagree.
 | `album_artist_search` | `searchForm(albumArtist ?? first non-blank artist)` |
 | `genre_search` | `searchForm(genre)` |
 | `composer_search` | `searchForm(split composer names joined ' ')` |
-| `album_artist_key`, `album_title_key` | `albumKeyFor`; both NULL for an empty album |
+| `album_artist_key`, `album_title_key` | `albumKeyFor`; both NULL for an empty album. Album identity only, from the raw joined tag text: split rules never change it. Which artists own the album = `track_album_artists` rows |
 | `song_key` | `songKey` |
 | `language` | `languageKey(tag or detected)`: ISO 639-3 lower case, NULL = unknown ("Chưa rõ") |
 | `language_detected` | 1 when `language` comes from detection, 0 when read from a tag |
@@ -855,14 +855,16 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
 
 - `SongScope` (value type): `all`, `album(AlbumKey)`, `artist(ArtistKey)`
   (any `track_artists` row), `composer(ArtistKey)` (any `track_composers` row;
-  menus treat it as a plain list), `genre(genreKey)` (any `track_genres` row:
+  menus treat it as a plain list), `albumArtist(ArtistKey)` (a track of an
+  album the artist owns: any visible track of the album has a
+  `track_album_artists` row of the key), `genre(genreKey)` (any `track_genres` row:
   a track in two genres is in both), `language(code?)` (null = no
   language), `folder(sourceId, folderKey, direct:)` (a locator range from
   `folderLocatorRange`; `direct` = no further `/`, so `Live` never matches
   `Live Albums`). `addScope` in `scope_sql.dart` turns a scope into `WHERE`
   clauses on `tracks t`; every value is a bound variable. `scopeTables(db,
   scope)` names the child table a scope reads (`track_artists`, `track_genres`,
-  `track_composers`): every scoped query lists it in `readsFrom` and its
+  `track_composers`, `track_album_artists`): every scoped query lists it in `readsFrom` and its
   provider watches it.
 - `songIds(db, scope, sort, filter)`: ids of visible (`present`) tracks. Sort
   keys: title `title_sort`, artist `artist_search`, album `album_search`, year,
@@ -879,10 +881,12 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
   artist key and title key; albums without an album tag are not listed;
   display artist = `album_display_artist`, else `album_artist`, else the first
   `track_artists` entry of the group's lowest track id; optional `scope`,
-  `ownedBy`, `notOwnedBy`, `newestFirst`), `artistSummaries` (one row per
-  `track_artists` key, or per `track_composers` key with `role:
-  ArtistRole.composer`; album count = own albums, photo = cover of the newest
-  own album that has one), `genreSummaries` (from `track_genres`, ordered by key; a track in
+  `ownedBy`, `notOwnedBy`, `newestFirst`; owned = a visible track of the album
+  has an owner row of the key, so a two-owner album is in `own` of both and
+  never in "appears on"), `artistSummaries` (one row per
+  `track_artists` key, or per `track_composers` / `track_album_artists` key
+  with `role: ArtistRole.composer` / `albumArtist`; album count = distinct
+  owned albums, photo = cover of the newest owned album that has one), `genreSummaries` (from `track_genres`, ordered by key; a track in
   several genres counts once in each; the list provider sorts by name),
   `languageSummaries` (null code =
   unknown).
@@ -1552,8 +1556,8 @@ routes in `ui/browse/library_routes.dart`.
   first) and Appears on (`KShelfBlock`, collapsible), then the songs. A shelf with no item and the songs
   part of an artist with no `track_artists` row are left out. Play and shuffle
   of such an album-artist-only page play `SongScope.albumArtist(key)` (tracks
-  whose stored album artist key is the artist's); `ArtistSongs` is not widened. Name:
-  `artistNameProvider` (tag name, else the display artist of its first album).
+  of the albums the artist owns); `ArtistSongs` is not widened. Name:
+  `artistNameProvider` (tag name, else the owner's own spelling `albumArtistName`, else the display artist of its first album). The album page, the album menu and the song menu / info row link to the first owner (`albumOwnerKey`: lowest owner position, then lowest track id); several owners get several links later.
 - Genre / language: `KColorBanner` (colour from the name, the name as the
   headline, one line `N songs · length`; the unknown language adds a first
   line "No language tag"), artist block and album block (`KShelfBlock`) from two items up,

@@ -103,6 +103,36 @@ void main() {
     expect(await typed(), {'present.flac'});
   });
 
+  test('the statusIndex: false form keeps the same rows', () async {
+    await addTrack(
+      db,
+      local,
+      locator: 'hidden.flac',
+      status: TrackStatus.hidden,
+    );
+    await addTrack(db, local, locator: 'dup.flac');
+    await db.customStatement(
+      "UPDATE tracks SET dup_hidden = 1 WHERE locator = 'dup.flac'",
+    );
+    Future<Set<String>> plain(bool statusIndex) async => {
+      for (final r
+          in await db
+              .customSelect(
+                'SELECT t.locator FROM tracks t WHERE '
+                "${visibleTrackWhere('t', statusIndex: statusIndex)}",
+              )
+              .get())
+        r.read<String>('locator'),
+    };
+    final withIndex = await plain(true);
+    expect(await plain(false), withIndex);
+    expect(withIndex, await typed());
+    expect(withIndex, isNot(contains('hidden.flac')));
+    expect(withIndex, isNot(contains('missing.flac')));
+    expect(withIndex, isNot(contains('dup.flac')));
+    expect(visibleTrackWhere('t', statusIndex: false), startsWith('+t.status'));
+  });
+
   test('SQL and typed forms return the same rows', () async {
     expect(await sql(), await typed());
     await removeSource(db, removed, 2000);

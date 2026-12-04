@@ -8,6 +8,7 @@ const _chunk = 500;
 enum TrackNameTable {
   artists('track_artists', 'artist_key', 'artist_name'),
   composers('track_composers', 'composer_key', 'composer_name'),
+  albumArtists('track_album_artists', 'artist_key', 'artist_name'),
   genres('track_genres', 'genre_key', 'genre_name');
 
   const TrackNameTable(this.table, this.keyColumn, this.nameColumn);
