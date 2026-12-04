@@ -15429,6 +15429,18 @@ abstract class AppLocalizations {
   /// **'{source} did not answer for this tab. The other tabs still work.'**
   String onlineTabFailedMessage(String source);
 
+  /// No description provided for @onlineTabRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t refresh “{tab}”.'**
+  String onlineTabRefreshFailed(String tab);
+
+  /// No description provided for @onlineNextPageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the next page.'**
+  String get onlineNextPageFailed;
+
   /// No description provided for @onlineSectionFailedTitle.
   ///
   /// In en, this message translates to:

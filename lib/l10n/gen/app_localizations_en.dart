@@ -10470,6 +10470,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String onlineTabRefreshFailed(String tab) {
+    return 'Couldn’t refresh “$tab”.';
+  }
+
+  @override
+  String get onlineNextPageFailed => 'Couldn’t load the next page.';
+
+  @override
   String onlineSectionFailedTitle(String section) {
     return 'Couldn’t load “$section”.';
   }

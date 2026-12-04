@@ -74,6 +74,7 @@ void main() {
     );
     expect(find.byType(OnlineSongRow), findsNWidgets(3));
     expect(find.text('Thử lại'), findsOneWidget);
+    expect(find.text('Không làm mới được “Trending”.'), findsOneWidget);
   });
 
   testWidgets('a 429 on reload says the content is from before', (

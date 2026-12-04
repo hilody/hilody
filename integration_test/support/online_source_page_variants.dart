@@ -6,6 +6,7 @@ import '../../test/online/ui/online_ui_support.dart' show iconButton;
 import 'online_source_page_data.dart';
 import 'online_source_page_fixture.dart';
 import 'online_source_page_shots.dart';
+import 'online_source_page_variants_tabs.dart';
 
 Finder get _search => iconButton(KIcons.search);
 
@@ -126,4 +127,6 @@ Future<void> sourcePageVariants(
   expect(find.text('Tìm gần đây'), findsOneWidget);
   expect(find.text('Xoá tất cả'), findsOneWidget);
   await snap('search-only-recent');
+
+  await sourcePageTabVariants(tester, shell, b, open);
 }

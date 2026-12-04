@@ -72,6 +72,11 @@ void main() {
       ),
     );
     expect(find.text('2'), findsOneWidget);
+    final cover = tester.getRect(find.byType(KCover));
+    final badge = tester.getRect(find.byType(KCoverNumberBadge));
+    expect(cover.bottomRight.dx - badge.right, lessThan(KSpace.x2));
+    expect(cover.bottomRight.dy - badge.bottom, lessThan(KSpace.x2));
+    expect(badge.top, greaterThan(cover.center.dy));
   });
 
   testWidgets('a row without a rank has no badge', (tester) async {

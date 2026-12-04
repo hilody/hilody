@@ -30,6 +30,7 @@ class OnlineFailureBand extends ConsumerWidget {
     this.hasContent = false,
     this.onRetry,
     this.compact = false,
+    this.compactMessage,
   });
 
   /// The needs-config strip of a source whose required fields [fieldTitles]
@@ -63,6 +64,11 @@ class OnlineFailureBand extends ConsumerWidget {
   /// The retry of the failed load; null for the strips that have none.
   final VoidCallback? onRetry;
   final bool compact;
+
+  /// The one line of a compact strip for any failure but a pause, with the
+  /// error icon and [Thử lại] ("Không làm mới được …"). Null keeps the
+  /// failure's own title.
+  final String? compactMessage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -110,7 +116,12 @@ class OnlineFailureBand extends ConsumerWidget {
     }
 
     final needsConfig = style == OnlineFailureStyle.needsConfig;
-    final invalid = style == OnlineFailureStyle.invalid;
+    final custom =
+        compact &&
+        compactMessage != null &&
+        !needsConfig &&
+        style != OnlineFailureStyle.rateLimited;
+    final invalid = style == OnlineFailureStyle.invalid && !custom;
     final onRetry = this.onRetry;
     final String? actionLabel = needsConfig
         ? null
@@ -126,9 +137,9 @@ class OnlineFailureBand extends ConsumerWidget {
         : onRetry;
     return KInlineNotice(
       tone: KInlineNoticeTone.error,
-      icon: icon,
+      icon: custom ? onlineErrorIcon : icon,
       title: compact ? null : title,
-      message: compact ? title : (message ?? ''),
+      message: custom ? compactMessage! : (compact ? title : (message ?? '')),
       actionLabel: actionLabel,
       onAction: onAction,
       iconAction: needsConfig

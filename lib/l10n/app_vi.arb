@@ -8193,6 +8193,15 @@
       }
     }
   },
+  "onlineTabRefreshFailed": "Không làm mới được “{tab}”.",
+  "@onlineTabRefreshFailed": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineNextPageFailed": "Không tải được trang tiếp theo.",
   "onlineSectionFailedTitle": "Không tải được “{section}”.",
   "@onlineSectionFailedTitle": {
     "placeholders": {

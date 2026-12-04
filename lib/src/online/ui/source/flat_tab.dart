@@ -125,6 +125,7 @@ class FlatTabFooter extends StatelessWidget {
         padding: const EdgeInsets.all(KSpace.x4),
         child: OnlineFailureBand(
           compact: true,
+          compactMessage: l10n.onlineNextPageFailed,
           failure: paging.failure,
           retryAt: paging.retryAt,
           span: paging.span,

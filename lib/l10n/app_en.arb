@@ -8333,6 +8333,15 @@
       }
     }
   },
+  "onlineTabRefreshFailed": "Couldn’t refresh “{tab}”.",
+  "@onlineTabRefreshFailed": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineNextPageFailed": "Couldn’t load the next page.",
   "onlineSectionFailedTitle": "Couldn’t load “{section}”.",
   "@onlineSectionFailedTitle": {
     "placeholders": {

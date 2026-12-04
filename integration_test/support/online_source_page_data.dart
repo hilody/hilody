@@ -63,6 +63,23 @@ final homeTabsJson = jsonEncode([
   {'title': 'Podcast', 'script': 'tab4'},
 ]);
 
+/// `home` with ten tabs of long English titles, all served by `tab1`.
+final manyTabsJson = jsonEncode([
+  for (final t in const [
+    'Trending Worldwide',
+    'Top Charts This Week',
+    'New Releases Friday',
+    'Editors’ Picks',
+    'Chill and Relax Mix',
+    'Workout Energy Boost',
+    'Throwback Classics',
+    'Indie Discoveries',
+    'Podcasts and Talks',
+    'Live Sessions Archive',
+  ])
+    {'title': t, 'script': 'tab1'},
+]);
+
 /// A source whose `home` is one page (no tab bar).
 final homePageJson = jsonEncode({
   'sections': [

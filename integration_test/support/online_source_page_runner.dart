@@ -43,6 +43,12 @@ enum PageVariant {
 
   /// `home` is one page: no tab bar.
   singlePage,
+
+  /// `home` lists ten tabs with long titles: the bar overflows.
+  manyTabs,
+
+  /// `home` answers with data the page cannot read.
+  homeInvalid,
 }
 
 const _latency = Duration(milliseconds: 80);
@@ -76,7 +82,12 @@ FakePluginRunner scriptedRunner(PageVariant v, Completer<void>? lazyGate) {
           ) ??
           whole(PageVariant.offline, RunErrorKind.network) ??
           whole(PageVariant.serverDown, RunErrorKind.server) ??
-          RunOk(v == PageVariant.singlePage ? homePageJson : homeTabsJson),
+          whole(PageVariant.homeInvalid, RunErrorKind.invalidResponse) ??
+          RunOk(switch (v) {
+            PageVariant.singlePage => homePageJson,
+            PageVariant.manyTabs => manyTabsJson,
+            _ => homeTabsJson,
+          }),
     ),
   );
   final tab1 = RunOk(sectionsTabJson);

@@ -9730,6 +9730,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String onlineTabRefreshFailed(String tab) {
+    return 'Không làm mới được “$tab”.';
+  }
+
+  @override
+  String get onlineNextPageFailed => 'Không tải được trang tiếp theo.';
+
+  @override
   String onlineSectionFailedTitle(String section) {
     return 'Không tải được “$section”.';
   }

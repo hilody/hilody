@@ -186,6 +186,7 @@ class _TabPageState extends ConsumerState<TabPage> {
               refresh,
               installId: installId,
               sourceName: widget.sourceName,
+              tabTitle: entry.title ?? l10n.onlineDiscoverTab,
               onRetry: _retry,
             ),
           if (body.isEmpty)

@@ -92,6 +92,7 @@ void main() {
       ),
     );
     expect(find.byType(OnlineSongRow), findsNWidgets(3));
+    expect(find.text('Không tải được trang tiếp theo.'), findsOneWidget);
     await tester.tap(find.text('Thử lại'));
     expect(page.retries, 1);
   });

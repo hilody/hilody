@@ -61,8 +61,8 @@ class OnlineSongRow extends ConsumerWidget {
       children: [
         cover,
         PositionedDirectional(
-          top: KSpace.x1,
-          start: KSpace.x1,
+          bottom: KSpace.x1,
+          end: KSpace.x1,
           child: KCoverNumberBadge(number: rank, top: rank <= 3),
         ),
       ],
