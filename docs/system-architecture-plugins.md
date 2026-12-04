@@ -95,13 +95,16 @@ images, no code runs and nothing is fetched.
 The block is read by `seekbar_spec_read.dart` (`track`, `thumb`, `emitter`)
 with `seekbar_track_read.dart`, `seekbar_part_read.dart` and
 `seekbar_field_read.dart`; the model is `seekbar_spec.dart` (`SeekbarSpec`,
-`WaveTrack`, `SpriteThumb`, `LottieThumb`). Sizes and `baseline` are relative
+`WaveTrack`, `SpriteThumb`, `LottieThumb`). A flat track also takes
+`track.stroke` (`solid` default, `dots`, `dashes`; strict at install: any other
+value is `InvalidManifest('seekbar.track.stroke')`, lenient at load: solid). Sizes and `baseline` are relative
 to the 72 dp seek band (`seekbarBandHeight` in `seekbar_limits.dart`, equal to
 kanaru_ui's `seekBandHeight`, a test keeps them in step): a thumb or particle
 is at most 72 dp tall, `translateY = (baseline - 0.5) * bandHeight`. Authors: the "Seekbar plugins"
 section of the `kanaru-plugins` README. Use in settings: `plugin:<installId>`
 values, read by `playback/state/seek_plugin_use_provider.dart` (chosen and
-fallback). The plugin page and install screen show the static facts
+fallback) and resolved by `resolvedSeekStyleProvider` (see the playback
+document, Seek bar plugin styles). The plugin page and install screen show the static facts
 (`screens/plugins/common/seekbar_facts.dart`,
 `install/seekbar_facts_block.dart`).
 

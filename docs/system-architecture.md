@@ -36,6 +36,7 @@ main.dart
 - [system-architecture-plugins.md](./system-architecture-plugins.md): plugin package, catalog and install rules, network seams (address rules, pinned fetcher), backup rules.
 - [system-architecture-fonts.md](./system-architecture-fonts.md): font setting, catalog and custom fonts, data layout `dataDir/fonts`, startup resolution.
 - [system-architecture-online.md](./system-architecture-online.md): online sources: streaming plugin contract, run client, plugin source rows and online track writer.
+- Seek bar plugins: `playback` imports `plugins` (`architecture.yaml`: `playback: [media, platform, database, plugins]`). `playback/state` reads the installed plugin list and its alerts from `plugins/state`, `playback/domain` reads the `seekbar` spec from `plugins/domain/package`. The reverse never happens: `plugins` knows nothing of playback; the `seekbar` spec is a plain value type. Details: [system-architecture-playback.md](./system-architecture-playback.md) section Seek bar plugin styles.
 - AI chat (added by the AI chat engine, UI and settings work): `system-architecture-ai.md`, `system-architecture-ai-ui.md`, `system-architecture-ai-settings.md`. The `ai` module sits above `lyrics`, `library`, `playback` and `plugins` and below `screens` (`architecture.yaml`); tables are in the database document.
 - [plugin-host-api.md](./plugin-host-api.md): what a plugin script sees (globals, errors, limits, streaming runs, what is absent).
 

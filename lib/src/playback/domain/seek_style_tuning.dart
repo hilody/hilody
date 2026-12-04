@@ -1,6 +1,7 @@
 import '../../platform/domain/setting.dart';
 import 'seek_bar_options.dart';
 import 'seek_bar_style.dart';
+import 'seek_style_choice.dart';
 
 /// Option keys of each base group and the value names each key accepts.
 final Map<String, List<String>> _waveKeys = {
@@ -21,11 +22,28 @@ final Map<String, List<String>> _flatKeys = {
   'effect': _names(FlatEffect.values),
 };
 
+/// A plugin style keeps its values under `plugin:<installId>`. Which keys
+/// apply depends on the base of the plugin, which the tuning does not know, so
+/// the entry may hold the keys of every group (they never clash: `thumb` has
+/// one value set) plus the plugin-only `colour`. Readers and writers pass the
+/// group of the plugin's base; keys of another group are ignored on read and
+/// dropped on the next write.
+final Map<String, List<String>> _pluginKeys = {
+  ..._waveKeys,
+  ..._squiggleKeys,
+  ..._flatKeys,
+  'colour': ['plugin', 'mine'],
+};
+
 List<String> _names(List<Enum> values) => [for (final v in values) v.name];
+
+/// Whether [id] names a plugin style (`plugin:<installId>`, id shape checked).
+bool isPluginTuningId(String id) => seekPluginIdOf(id) != null;
 
 /// The option keys (with their valid value names) of the style [id], or null
 /// when [id] is no style this build knows.
 Map<String, List<String>>? seekOptionKeysOf(String id) {
+  if (isPluginTuningId(id)) return _pluginKeys;
   for (final s in SeekBarStyle.values) {
     if (s.name != id) continue;
     if (waveSeekBarStyles.contains(s)) return _waveKeys;
@@ -35,8 +53,10 @@ Map<String, List<String>>? seekOptionKeysOf(String id) {
 }
 
 /// The values a built-in style starts from (app defaults), as value names, or
-/// null for an unknown id.
+/// null for an unknown id. A plugin style has no app default: its origin is
+/// `pluginOrigin(spec).values`, passed by the caller.
 Map<String, String>? seekOriginOf(String id) {
+  if (isPluginTuningId(id)) return null;
   final keys = seekOptionKeysOf(id);
   if (keys == null) return null;
   final json = keys == _waveKeys
@@ -89,27 +109,34 @@ class SeekStyleTuning {
 
   /// The keys of [id] that differ from [origin], sorted. Reads the normalised
   /// view, so a stored value equal to a moved origin does not count.
-  List<String> changedKeys(String id, Map<String, String> origin) {
-    final entry = _normalised(id, _styles[id], origin);
+  List<String> changedKeys(
+    String id,
+    Map<String, String> origin, {
+    Set<String> locked = const {},
+  }) {
+    final entry = _normalised(id, _styles[id], origin, locked);
     return (entry?.keys.toList() ?? <String>[])..sort();
   }
 
   /// [id] with [key] set to [value] (a value equal to the origin removes the
   /// key). Unknown id, key or value changes nothing but still drops stale
-  /// parts of that entry.
+  /// parts of that entry. A plugin id needs its [origin]; its [locked] keys
+  /// are never stored.
   SeekStyleTuning withValue(
     String id,
     String key,
     String value, {
     Map<String, String>? origin,
-  }) => _write(id, origin, (entry) => entry[key] = value);
+    Set<String> locked = const {},
+  }) => _write(id, origin, locked, (entry) => entry[key] = value);
 
   /// [id] without [key] (back to the origin value for it).
   SeekStyleTuning withoutKey(
     String id,
     String key, {
     Map<String, String>? origin,
-  }) => _write(id, origin, (entry) => entry.remove(key));
+    Set<String> locked = const {},
+  }) => _write(id, origin, locked, (entry) => entry.remove(key));
 
   /// [id] back to its origin.
   SeekStyleTuning withoutStyle(String id) {
@@ -120,13 +147,14 @@ class SeekStyleTuning {
   SeekStyleTuning _write(
     String id,
     Map<String, String>? origin,
+    Set<String> locked,
     void Function(Map<String, String> entry) edit,
   ) {
     final base = origin ?? seekOriginOf(id);
     if (base == null) return this;
     final entry = Map<String, String>.of(_styles[id] ?? const {});
     edit(entry);
-    final next = _normalised(id, entry, base);
+    final next = _normalised(id, entry, base, locked);
     final styles = Map.of(_styles);
     if (next == null) {
       styles.remove(id);
@@ -136,19 +164,25 @@ class SeekStyleTuning {
     return SeekStyleTuning._(styles);
   }
 
-  /// [entry] without keys outside the group, invalid values and values equal
-  /// to [origin]; null when nothing is left.
+  /// [entry] without keys outside the group, invalid values, [locked] keys
+  /// and values equal to [origin]; null when nothing is left. For a plugin
+  /// style the group is the keys of [origin] (its base, plus `colour` when the
+  /// plugin has own colours).
   static Map<String, String>? _normalised(
     String id,
     Map<String, String>? entry,
     Map<String, String> origin,
+    Set<String> locked,
   ) {
     final keys = seekOptionKeysOf(id);
     if (keys == null || entry == null) return null;
+    final plugin = isPluginTuningId(id);
     final kept = <String, String>{
       for (final e in entry.entries)
         if ((keys[e.key]?.contains(e.value) ?? false) &&
-            origin[e.key] != e.value)
+            origin[e.key] != e.value &&
+            !locked.contains(e.key) &&
+            (!plugin || origin.containsKey(e.key)))
           e.key: e.value,
     };
     return kept.isEmpty ? null : kept;
@@ -156,31 +190,59 @@ class SeekStyleTuning {
 
   /// [origin] with the stored values of [id] over it, only when [id] belongs
   /// to the group [keys] the caller reads (squiggle and flat share `thumb`).
+  /// A plugin entry may hold keys of other groups and `colour`: only the keys
+  /// of [keys] count, and never a [locked] one.
   Map<String, Object?> _overlay(
     String id,
     Map<String, List<String>> keys,
     Map<String, Object?> origin,
-  ) => identical(seekOptionKeysOf(id), keys)
-      ? {...origin, ...?_styles[id]}
-      : origin;
+    Set<String> locked,
+  ) {
+    final stored = _styles[id];
+    if (stored == null) return origin;
+    if (!isPluginTuningId(id) && !identical(seekOptionKeysOf(id), keys)) {
+      return origin;
+    }
+    return {
+      ...origin,
+      for (final e in stored.entries)
+        if (keys.containsKey(e.key) && !locked.contains(e.key)) e.key: e.value,
+    };
+  }
+
+  /// The stored `colour` of the plugin style [id] (`plugin` | `mine`); null
+  /// when the user set none. Only meaningful for a plugin with own colours:
+  /// callers pass [hasOwnColours] so the value is dropped for the others.
+  String? colourOf(String id, {required bool ownColours}) {
+    if (!ownColours || !isPluginTuningId(id)) return null;
+    final entry = _styles[id];
+    return entry == null ? null : entry['colour'];
+  }
 
   /// The options of the wave style [id] over [origin] (default: app defaults).
   WaveSeekOptions waveOptions(
     String id, {
     WaveSeekOptions origin = WaveSeekOptions.defaults,
-  }) => WaveSeekOptions.fromJson(_overlay(id, _waveKeys, origin.toJson()));
+    Set<String> locked = const {},
+  }) => WaveSeekOptions.fromJson(
+    _overlay(id, _waveKeys, origin.toJson(), locked),
+  );
 
   SquiggleSeekOptions squiggleOptions(
     String id, {
     SquiggleSeekOptions origin = SquiggleSeekOptions.defaults,
+    Set<String> locked = const {},
   }) => SquiggleSeekOptions.fromJson(
-    _overlay(id, _squiggleKeys, origin.toJson()),
+    _overlay(id, _squiggleKeys, origin.toJson(), locked),
   );
 
   FlatSeekOptions flatOptions(
     String id, {
     FlatSeekOptions origin = FlatSeekOptions.defaults,
-  }) => FlatSeekOptions.fromJson(_overlay(id, _flatKeys, origin.toJson()));
+    Set<String> locked = const {},
+  }) => FlatSeekOptions.fromJson(
+    _overlay(id, _flatKeys, origin.toJson(), locked),
+  );
 
   /// Canonical form: sorted ids, sorted keys.
   late final String _canonical = [

@@ -1,0 +1,95 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
+
+import '../../plugins/data/store/plugin_row_types.dart';
+import '../../plugins/domain/package/plugin_kind.dart';
+import '../../plugins/state/alerts_provider.dart';
+import '../../plugins/state/plugin_store_providers.dart';
+import '../domain/plugin_seek_style.dart';
+import '../domain/seek_style_resolver.dart';
+import 'seek_bar_style_provider.dart';
+
+final _log = Logger('seek_styles');
+
+/// Every installed seek bar plugin, readable or not. Loading while the
+/// installed plugins or their alerts load for the first time; an error when
+/// the plugin list cannot be read. Later reloads of the alerts (a new plugin
+/// installed) keep the last list instead of going back to loading, so Now
+/// Playing does not hold its band again.
+///
+/// A plugin is unreadable when its manifest no longer parses, or the app's
+/// own broken-plugin detection (`pluginAlertsProvider`) flags it (broken,
+/// package folder missing, reinstall from file): one detection, not a second
+/// one here. If the alerts themselves cannot be computed (another plugin's
+/// config failed to load) the plugins are judged by their manifest alone.
+final installedSeekStylesProvider =
+    NotifierProvider<
+      InstalledSeekStylesNotifier,
+      AsyncValue<InstalledSeekStyles>
+    >(InstalledSeekStylesNotifier.new);
+
+class InstalledSeekStylesNotifier
+    extends Notifier<AsyncValue<InstalledSeekStyles>> {
+  InstalledSeekStyles? _last;
+
+  @override
+  AsyncValue<InstalledSeekStyles> build() {
+    final live = ref.watch(installedPluginsProvider);
+    if (live.hasError) return AsyncError(live.error!, live.stackTrace!);
+    if (!live.hasValue) return const AsyncLoading();
+    final alerts = ref.watch(pluginAlertsProvider);
+    if (!alerts.hasValue && !alerts.hasError) {
+      final last = _last;
+      return last == null ? const AsyncLoading() : AsyncData(last);
+    }
+    final rows = ref.watch(pluginRowsProvider);
+    final styles = <InstalledSeekStyle>[];
+    for (final row in live.requireValue) {
+      if (row.pluginKind != PluginKind.seekbar) continue;
+      final manifest = rows.manifestOf(row);
+      final spec = manifest?.seekbar;
+      final flagged = alerts.value?.of(row.installId) ?? const {};
+      final reason = spec == null || flagged.contains(PluginAlert.broken)
+          ? UnreadableReason.broken
+          : flagged.contains(PluginAlert.packageMissing)
+          ? UnreadableReason.packageMissing
+          : flagged.contains(PluginAlert.reinstallFromFile)
+          ? UnreadableReason.reinstallFromFile
+          : null;
+      if (reason != null) {
+        _log.info('A seek bar plugin cannot be drawn: ${reason.name}');
+      }
+      styles.add(
+        InstalledSeekStyle(
+          installId: row.installId,
+          packageDir: row.packageDir,
+          name: row.name,
+          author: row.author,
+          description: manifest?.description ?? '',
+          revision: row.updatedAt,
+          spec: spec,
+          unreadable: reason,
+        ),
+      );
+    }
+    return AsyncData(_last = InstalledSeekStyles(styles));
+  }
+}
+
+/// The stored style and ★ resolved against the installed plugins: the one
+/// source for Now Playing, the style page and the Giao diện label. Compared
+/// by value, so it notifies only when something drawn or shown changes.
+final resolvedSeekStyleProvider = Provider<ResolvedSeekStyles>((ref) {
+  final installed = ref.watch(installedSeekStylesProvider);
+  return resolveSeekStyle(
+    ref.watch(seekStyleChoiceProvider),
+    ref.watch(seekFallbackChoiceProvider),
+    // An error (the plugin list cannot be read) counts as no plugins: a
+    // stored plugin is then drawn as Vạch; loading stays pending.
+    installed.hasError
+        ? const {}
+        : installed.hasValue
+        ? installed.requireValue.byId
+        : null,
+  );
+});
