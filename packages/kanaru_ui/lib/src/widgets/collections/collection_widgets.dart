@@ -24,3 +24,4 @@ export 'k_detail_line.dart' show KDetailLine;
 export 'k_layered_menu.dart';
 export 'k_scroll_ink_surface.dart';
 export 'k_selection_panel.dart';
+export 'k_secondary_tab_bar.dart';
