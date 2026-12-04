@@ -78,7 +78,7 @@ void main() {
     addTearDown(c.dispose);
     requests = c.read(playRequestsProvider.notifier);
     action = OnlinePlayAction(
-      writer: OnlineTrackWriter(db, rows, configOf(db, rows)),
+      writer: OnlineTrackWriter(db, rows, configOf(db, rows), storageOf(db)),
       requests: requests,
       commands: commands,
     );

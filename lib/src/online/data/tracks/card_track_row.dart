@@ -9,7 +9,8 @@ import '../../domain/contract/online_card.dart';
 /// The snapshot row of a track card. `locator` and `rel_path` are the
 /// plugin's id as it came (no format is derived from it). Optional fields
 /// are left absent when the card has none, so a later write never erases
-/// what an earlier one stored. Never sets codec, status or user columns, and
+/// what an earlier one stored; [webUrl] is decided by the caller (absent,
+/// null to clear, or the link). Never sets codec, status or user columns, and
 /// no artist rows are written.
 ///
 /// Throws [ArgumentError] for a card that is not a track or whose id looks
@@ -19,6 +20,7 @@ TracksCompanion cardTrackRow(
   required int sourceId,
   required String sourceUid,
   required String? coverUrl,
+  required Value<String?> webUrl,
   required int now,
 }) {
   if (card.kind != OnlineCardKind.track) {
@@ -57,6 +59,7 @@ TracksCompanion cardTrackRow(
         : Value(key?.artistKey),
     durationMs: Value.absentIfNull(card.duration?.inMilliseconds),
     coverUrl: Value.absentIfNull(coverUrl),
+    webUrl: webUrl,
     addedAt: now,
     updatedAt: now,
   );

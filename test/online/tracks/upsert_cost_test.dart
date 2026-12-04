@@ -29,7 +29,7 @@ Future<int> medianUpsertMs(AppDatabase db, {bool mixed = false}) async {
   final rows = PluginRows(db);
   final id = testInstallId();
   await installStreaming(rows);
-  final writer = OnlineTrackWriter(db, rows, configOf(db, rows));
+  final writer = OnlineTrackWriter(db, rows, configOf(db, rows), storageOf(db));
   // Opens the database and warms the statement cache outside the timing.
   await writer.upsertCards(id, [track('warm-up')]);
   final times = <int>[];

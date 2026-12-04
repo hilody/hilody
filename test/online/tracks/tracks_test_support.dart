@@ -4,6 +4,8 @@ import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_config_store.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
+import 'package:kanaru/src/plugins/data/store/plugin_storage_store.dart';
+import 'package:kanaru/src/plugins/data/install/write_queue.dart';
 import 'package:kanaru/src/plugins/domain/install/install_id.dart';
 
 import '../../plugins/data/store_test_support.dart';
@@ -55,6 +57,7 @@ OnlineCard track(
   CardRef? album,
   Duration? duration,
   String? artworkUrl,
+  String? webUrl,
   OnlineCardKind kind = OnlineCardKind.track,
 }) => OnlineCard(
   kind: kind,
@@ -64,6 +67,7 @@ OnlineCard track(
   album: album,
   duration: duration,
   artworkUrl: artworkUrl,
+  webUrl: webUrl,
 );
 
 /// Everything the database holds that the writer may touch.
@@ -82,3 +86,13 @@ Future<({int sources, int tracks, int playlists})> counts(
 
 PluginConfigStore configOf(AppDatabase db, PluginRows rows) =>
     PluginConfigStore(db, rows);
+
+PluginStorageStore storageOf(AppDatabase db) =>
+    PluginStorageStore(db, PluginWriteQueue(firstJob: () async {}));
+
+/// Sets the storage map [json] of the installed plugin [installId].
+Future<void> putStorage(AppDatabase db, String installId, String json) =>
+    db.customStatement(
+      'UPDATE plugin_data SET storage_json = ? WHERE install_id = ?',
+      [json, installId],
+    );

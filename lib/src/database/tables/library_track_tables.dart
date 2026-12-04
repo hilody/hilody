@@ -95,6 +95,10 @@ class Tracks extends Table {
   TextColumn get albumTitleKey => text().nullable()();
   TextColumn get coverKey => text().nullable()();
   TextColumn get coverUrl => text().nullable()();
+
+  /// The song page link of an online track (a plugin card's `webUrl`),
+  /// stored under the same rule as `cover_url`; null for local rows.
+  TextColumn get webUrl => text().nullable()();
   IntColumn get trackNo => integer().nullable()();
   IntColumn get trackTotal => integer().nullable()();
   IntColumn get discNo => integer().nullable()();

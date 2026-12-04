@@ -1,9 +1,14 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' show Value;
+
 import '../../../database/app_database.dart';
 import '../../../database/track_snapshot_batch.dart';
 import '../../../library/data/playlists/playlist_repository.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../plugins/data/store/plugin_config_store.dart';
 import '../../../plugins/data/store/plugin_rows.dart';
+import '../../../plugins/data/store/plugin_storage_store.dart';
 import '../../../plugins/domain/logs/log_redaction.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../domain/contract/online_card.dart';
@@ -47,13 +52,15 @@ class OnlineTrackWriter {
   OnlineTrackWriter(
     this._db,
     this._plugins,
-    this._config, {
+    this._config,
+    this._storage, {
     int Function()? now,
   }) : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
 
   final AppDatabase _db;
   final PluginRows _plugins;
   final PluginConfigStore _config;
+  final PluginStorageStore _storage;
   final int Function() _now;
 
   /// Creates or refreshes the track rows of [cards] (1 to
@@ -114,10 +121,12 @@ class OnlineTrackWriter {
     }
     final data = await _config.read(installId);
     final hosts = manifest.hosts.toSet();
-    final configValues = userEnteredStrings(
-      manifest.config,
-      data.values,
-    ).toList();
+    // Settings the user typed plus what the plugin keeps in its storage:
+    // neither may end up in a stored link.
+    final configValues = [
+      ...userEnteredStrings(manifest.config, data.values),
+      ..._storageStrings((await _storage.read(installId)).json),
+    ];
     final stamp = now ?? _now();
     return _db.transaction(() async {
       // The plugin may have been removed, reinstalled or updated since the
@@ -144,6 +153,7 @@ class OnlineTrackWriter {
                 manifestHosts: hosts,
                 configValues: configValues,
               ),
+              webUrl: _webUrlValue(card.webUrl, hosts, configValues),
               now: stamp,
             ),
         ]))
@@ -151,5 +161,36 @@ class OnlineTrackWriter {
       ];
       return finish(_db, ids, stamp);
     });
+  }
+
+  /// A card with a link the rule keeps stores it; a card with a link the rule
+  /// refuses writes null (clears a stale stored link); a card without one
+  /// leaves the stored value alone.
+  Value<String?> _webUrlValue(
+    String? link,
+    Set<String> hosts,
+    List<String> configValues,
+  ) {
+    if (link == null) return const Value.absent();
+    return Value(
+      persistableCoverUrl(
+        link,
+        manifestHosts: hosts,
+        configValues: configValues,
+      ),
+    );
+  }
+}
+
+/// The string values of the plugin's stored storage map (top-level keys
+/// left out); nothing for text that is empty or not a JSON object.
+List<String> _storageStrings(String json) {
+  if (json.isEmpty) return const [];
+  try {
+    final decoded = jsonDecode(json);
+    if (decoded is! Map<String, Object?>) return const [];
+    return userEnteredStrings(const [], decoded).toList();
+  } on FormatException {
+    return const [];
   }
 }

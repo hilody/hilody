@@ -39,7 +39,13 @@ void main() {
     clock = 1000;
     db = openTestDb();
     rows = PluginRows(db, clock: () => clock);
-    writer = OnlineTrackWriter(db, rows, configOf(db, rows), now: () => clock);
+    writer = OnlineTrackWriter(
+      db,
+      rows,
+      configOf(db, rows),
+      storageOf(db),
+      now: () => clock,
+    );
   });
   tearDown(() => db.close());
 
@@ -248,11 +254,87 @@ void main() {
     });
   });
 
+  group('song link', () {
+    test('a safe link is stored; a refused one clears a stored link', () async {
+      await installStreaming(rows);
+      final ok = await writer.upsertCards(id, [
+        track('a1', webUrl: 'https://cdn.example.com/song/1'),
+      ]);
+      expect(
+        (await trackRow(ok.single.value))['web_url'],
+        'https://cdn.example.com/song/1',
+      );
+      await writer.upsertCards(id, [
+        track('a1', webUrl: 'https://cdn.example.com/song/1?token=abc'),
+      ]);
+      expect((await trackRow(ok.single.value))['web_url'], isNull);
+    });
+
+    test('an unlisted host is refused', () async {
+      await installStreaming(rows);
+      final ids = await writer.upsertCards(id, [
+        track('a1', webUrl: 'https://evil.example.org/song/1'),
+      ]);
+      expect((await trackRow(ids.single.value))['web_url'], isNull);
+    });
+
+    test('a card without a link keeps the stored one', () async {
+      await installStreaming(rows);
+      final ids = await writer.upsertCards(id, [
+        track('a1', webUrl: 'https://cdn.example.com/song/1'),
+      ]);
+      await writer.upsertCards(id, [track('a1', title: 'Renamed')]);
+      expect(
+        (await trackRow(ids.single.value))['web_url'],
+        'https://cdn.example.com/song/1',
+      );
+    });
+
+    test('a storage value in either link refuses it', () async {
+      await installStreaming(rows);
+      await putStorage(db, id, '{"session":"sess-9f3a77c1"}');
+      final ids = await writer.upsertCards(id, [
+        track(
+          'a1',
+          artworkUrl: 'https://cdn.example.com/x.jpg?k=sess-9f3a77c1',
+          webUrl: 'https://cdn.example.com/s/sess-9f3a77c1/page',
+        ),
+        track('b2', webUrl: 'https://cdn.example.com/song/2'),
+      ]);
+      final first = await trackRow(ids[0].value);
+      expect(first['cover_url'], isNull);
+      expect(first['web_url'], isNull);
+      expect(
+        (await trackRow(ids[1].value))['web_url'],
+        'https://cdn.example.com/song/2',
+      );
+    });
+
+    test('saveAsNewPlaylist stores it', () async {
+      await installStreaming(rows);
+      await writer.saveAsNewPlaylist(
+        id,
+        name: 'Mix',
+        cards: [track('a1', webUrl: 'https://cdn.example.com/song/1')],
+      );
+      final row = await db
+          .customSelect("SELECT web_url FROM tracks WHERE locator = 'a1'")
+          .getSingle();
+      expect(row.read<String>('web_url'), 'https://cdn.example.com/song/1');
+    });
+  });
+
   group('plugin changed while the write starts', () {
     late _RacingConfig racing;
     setUp(() {
       racing = _RacingConfig(db, rows);
-      writer = OnlineTrackWriter(db, rows, racing, now: () => clock);
+      writer = OnlineTrackWriter(
+        db,
+        rows,
+        racing,
+        storageOf(db),
+        now: () => clock,
+      );
     });
 
     test('removed: refused, nothing written', () async {
