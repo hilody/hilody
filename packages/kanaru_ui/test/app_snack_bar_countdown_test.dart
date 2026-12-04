@@ -91,6 +91,51 @@ void main() {
     expect(calls, 0);
   });
 
+  testWidgets('the action label uses the same style as the plain bar action', (
+    tester,
+  ) async {
+    FontWeight? weightOf(String label) {
+      final rich = tester.widget<RichText>(
+        find.descendant(
+          of: find.widgetWithText(TextButton, label),
+          matching: find.byType(RichText),
+        ),
+      );
+      return rich.text.style?.fontWeight;
+    }
+
+    final clock = _Clock();
+    await _open(tester, clock);
+    final countdown = weightOf('Retry');
+
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showAppSnackBar(
+              context,
+              'plain',
+              actionLabel: 'Undo',
+              onAction: () {},
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('go'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final plain = weightOf('Undo');
+
+    final expected = Theme.of(tester.element(find.text('go')))
+        .textTheme
+        .labelLarge
+        ?.fontWeight;
+    expect(plain, expected);
+    expect(countdown, plain);
+  });
+
   testWidgets('the action calls back once and hides the bar', (tester) async {
     var calls = 0;
     final clock = _Clock();
