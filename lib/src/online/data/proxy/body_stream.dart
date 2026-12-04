@@ -1,10 +1,10 @@
 import 'dart:async';
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
 
 import '../../../playback/domain/remote_playback.dart';
+import 'body_pace.dart';
 import 'playthrough.dart';
 import 'playthroughs.dart';
 import 'proxy_refusal.dart';
@@ -27,7 +27,7 @@ final _log = Logger('online.proxy');
 /// [src] belongs to every body: its token is the body's cancel token (linked
 /// to the playthrough's, cancelled by [stop]) and it makes the refusals.
 /// Only [BodyPump] opens chunks through it.
-abstract class BodyStream {
+abstract class BodyStream with BodyPace {
   BodyStream(
     this.hub,
     this.p, {
@@ -48,13 +48,11 @@ abstract class BodyStream {
         _guard.cancel();
         unawaited(_run());
       },
-      onPause: () => _paused = true,
-      onResume: () {
-        _paused = false;
-        _wake();
-      },
+      onPause: paused,
+      onResume: resumed,
       onCancel: stop,
     );
+    startPace();
     _unlink = p.token.listen(src.token.cancel);
     _untrack = p.trackBody(_aborted);
     // A response that never listens would hold its place for ever.
@@ -64,6 +62,7 @@ abstract class BodyStream {
     });
   }
 
+  @override
   final Playthroughs hub;
   final Playthrough p;
 
@@ -78,16 +77,15 @@ abstract class BodyStream {
   late final void Function() _unlink;
   late final void Function() _untrack;
   late final Timer _guard;
-  Completer<void>? _waiter;
 
   int _pos;
 
   /// The next byte offset to send.
   int get pos => _pos;
-  bool _paused = false;
   bool _stopped = false;
 
   /// Whether the body is over (stopped by any path).
+  @override
   bool get stopped => _stopped;
 
   Stream<List<int>> get stream => _out.stream;
@@ -99,23 +97,17 @@ abstract class BodyStream {
   /// Whether [serve] reached the end of the body.
   bool get whole;
 
-  void _wake() {
-    final w = _waiter;
-    _waiter = null;
-    w?.complete();
-  }
-
-  Future<void> waitResumed() async {
-    while (_paused && !_stopped) {
-      await (_waiter = Completer<void>()).future;
-    }
+  @override
+  void emit(Uint8List piece) {
+    _out.add(piece);
+    _pos += piece.length;
   }
 
   /// Ends the work. Owner-initiated, so a read error that follows is ignored.
   void stop() {
     if (_stopped) return;
     _stopped = true;
-    _wake();
+    wake();
     src.abort();
     _guard.cancel();
     _unlink();
@@ -169,27 +161,12 @@ abstract class BodyStream {
       stop();
       if (!done) return endShort();
       unawaited(_out.close());
+      // The last byte of the file went out: an older cut is not the end of
+      // the track any more.
+      if (end >= p.total - 1) hub.memory.clearCut(p.url, p.seq);
     } on Object catch (e) {
       _log.warning('body failed (${e.runtimeType})');
       cut(src.refusal(ProxyRefusal.badAnswer));
-    }
-  }
-
-  /// Sends [bytes], a piece at a time, as fast as the client reads.
-  Future<void> send(Uint8List bytes) async {
-    final read = hub.limits.readBytes;
-    for (var at = 0; at < bytes.length; at += read) {
-      await waitResumed();
-      if (_stopped) return;
-      final piece = Uint8List.sublistView(
-        bytes,
-        at,
-        math.min(at + read, bytes.length),
-      );
-      _out.add(piece);
-      _pos += piece.length;
-      // Lets the client's pause arrive before the next piece.
-      await Future<void>.delayed(Duration.zero);
     }
   }
 }

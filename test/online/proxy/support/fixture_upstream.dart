@@ -58,6 +58,11 @@ class FixtureUpstream {
   /// When set, [holdHead] holds only the requests this accepts.
   bool Function(FixtureRequest request)? holdWhere;
 
+  /// The request with index [index] reports [total] as the size of the
+  /// file in its `Content-Range`, with a real body.
+  void claimTotal(int index, int total) => _claimedTotals[index] = total;
+
+  final _claimedTotals = <int, int>{};
   final _statuses = <int, ({int code, Map<String, String> headers})>{};
   final _redirects = <String, ({String to, int code})>{};
 
@@ -117,10 +122,14 @@ class FixtureUpstream {
       response.headers.set('location', redirect.to);
       return response.close();
     }
-    return _body(response, range);
+    return _body(response, range, _claimedTotals[index]);
   }
 
-  Future<void> _body(HttpResponse response, String? rangeHeader) async {
+  Future<void> _body(
+    HttpResponse response,
+    String? rangeHeader, [
+    int? claimedTotal,
+  ]) async {
     final asked = RangeRequest.parse(rangeHeader);
     var start = 0;
     var end = body.length - 1;
@@ -136,7 +145,10 @@ class FixtureUpstream {
       start = span.start;
       end = tinyRanges ? span.start : span.end;
       response.statusCode = 206;
-      response.headers.set('content-range', 'bytes $start-$end/${body.length}');
+      response.headers.set(
+        'content-range',
+        'bytes $start-$end/${claimedTotal ?? body.length}',
+      );
     }
     var slice = Uint8List.sublistView(body, start, end + 1);
     final shortTo = shortBodyBytes;

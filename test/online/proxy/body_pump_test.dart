@@ -77,7 +77,7 @@ void main() {
         final got = await pr.drain(pr.pumpOf(u));
         expect(got.cut, isTrue);
         expect(got.bytes, isEmpty);
-        pr.expectCut(u, code: 'bad-answer', at: 0);
+        pr.expectCut(u, code: 'head-changed', at: 0);
       },
     );
   });
@@ -108,13 +108,11 @@ void main() {
       final u = await pr.opened();
       final h = pr.headOf(u);
       final bad = h + 4096;
-      pr.w.fixture.status(2, 206, {
-        'content-range': 'bytes $bad-${bad + 4095}/99999',
-      });
+      pr.w.fixture.claimTotal(2, 99999);
       final got = await pr.drain(pr.pumpOf(u));
       expect(got.cut, isTrue);
       expect(got.bytes, pr.body.sublist(0, bad));
-      pr.expectCut(u, code: 'bad-answer', at: got.bytes.length);
+      pr.expectCut(u, code: 'size-changed', at: got.bytes.length);
     });
 
     test('a 403 on a chunk is http-403', () async {
@@ -128,12 +126,12 @@ void main() {
       pr.expectCut(u, code: 'http-403', at: got.bytes.length);
     });
 
-    test('a stall is a busy timeout', () async {
+    test('a stall is a busy stall', () async {
       final u = await pr.opened();
       pr.w.fixture.stallAfter = 100;
       final got = await pr.drain(pr.pumpOf(u));
       expect(got.cut, isTrue);
-      pr.expectCut(u, code: 'timeout', kind: RemoteFailureKind.busy);
+      pr.expectCut(u, code: 'stall', kind: RemoteFailureKind.busy);
       expect(got.bytes.length, greaterThanOrEqualTo(pr.headOf(u)));
       expect(pr.w.cuts.single.offset, got.bytes.length);
     });

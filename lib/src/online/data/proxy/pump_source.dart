@@ -110,7 +110,7 @@ class PumpSource {
         if (o.total != _p.total) {
           // The splice guard: another file would corrupt the body.
           unawaited(o.handle.close());
-          cut(refusal(ProxyRefusal.badAnswer));
+          cut(refusal(ProxyRefusal.sizeChanged));
           return null;
         }
         _p.target = o.target;
@@ -153,7 +153,7 @@ class PumpSource {
           return -1;
         case Ok(:final value):
           if (value.isIdle) {
-            cut(refusal(ProxyRefusal.timeout));
+            cut(refusal(ProxyRefusal.stall));
             return -1;
           }
           if (value.done) return got;
@@ -188,7 +188,7 @@ class PumpSource {
     }
     final bytes = all.takeBytes();
     if (_p.headMatches(bytes)) return bytes;
-    cut(refusal(ProxyRefusal.badAnswer));
+    cut(refusal(ProxyRefusal.headChanged));
     return null;
   }
 }

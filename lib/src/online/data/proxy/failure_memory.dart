@@ -8,13 +8,17 @@ class _Entry {
 
   final RemoteFailure failure;
   final int seq;
-  final DateTime at;
+
+  /// Restarted when the holder lets go.
+  DateTime at;
 }
 
 /// The last failure of each proxy URL, in memory, for `failureOf`.
 ///
 /// Entries expire after [ProxyLimits.failureTtl] and the oldest goes when
-/// [ProxyLimits.failureCap] is reached. Each open episode has a [seq]: a
+/// [ProxyLimits.failureCap] is reached. A URL the engine still counts is
+/// *held*: its entry never expires and is never evicted until the holder
+/// lets go (then the TTL runs from that moment). Each open episode has a [seq]: a
 /// removed or locked source is never replaced by a milder record of the
 /// same episode, and a success clears only what is older than its episode.
 class FailureMemory {
@@ -33,6 +37,25 @@ class FailureMemory {
   // Insertion order = age; a rewrite moves the key to the end.
   final Map<String, _Entry> _entries = {};
 
+  // url -> the owner that counts it. Apart from the entries: a hold can
+  // exist before any record does.
+  final Map<String, Object> _holders = {};
+
+  /// Held URLs (for tests).
+  int get heldCount => _holders.length;
+
+  /// Keeps the record of [url] alive while [owner] counts it. A newer owner
+  /// takes the hold over.
+  void hold(String url, Object owner) => _holders[url] = owner;
+
+  /// Lets go of [url] when [owner] still holds it; the record's TTL starts
+  /// now. A release by an old owner is ignored.
+  void release(String url, Object owner) {
+    if (!identical(_holders[url], owner)) return;
+    _holders.remove(url);
+    _entries[url]?.at = clock.now();
+  }
+
   void record(String url, RemoteFailure failure, {required int seq}) {
     final old = _entries[url];
     if (old != null) {
@@ -41,7 +64,10 @@ class FailureMemory {
       _entries.remove(url);
     }
     while (_entries.length >= limits.failureCap) {
-      _entries.remove(_entries.keys.first);
+      // Held records stay: the bound is the number of counted URLs.
+      final victim = _entries.keys.where((k) => !_holders.containsKey(k));
+      if (victim.isEmpty) break;
+      _entries.remove(victim.first);
     }
     _entries[url] = _Entry(failure, seq, clock.now());
   }
@@ -49,7 +75,8 @@ class FailureMemory {
   RemoteFailure? of(String url) {
     final entry = _entries[url];
     if (entry == null) return null;
-    if (clock.now().difference(entry.at) >= limits.failureTtl) {
+    if (!_holders.containsKey(url) &&
+        clock.now().difference(entry.at) >= limits.failureTtl) {
       _entries.remove(url);
       return null;
     }
@@ -61,6 +88,16 @@ class FailureMemory {
   void clearBefore(String url, int seq) {
     final entry = _entries[url];
     if (entry != null && entry.seq < seq) _entries.remove(url);
+  }
+
+  /// Drops the record of [url] when its episode is [seq] or older and a
+  /// body has since served the last byte of the file. A removed or locked
+  /// source stays.
+  void clearCut(String url, int seq) {
+    final entry = _entries[url];
+    if (entry != null && entry.seq <= seq && !_final(entry.failure)) {
+      _entries.remove(url);
+    }
   }
 
   static bool _final(RemoteFailure f) =>
