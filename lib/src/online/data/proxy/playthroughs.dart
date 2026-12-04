@@ -19,6 +19,8 @@ import 'proxy_refusal.dart';
 import 'open_flow.dart';
 import 'proxy_token.dart';
 
+part 'playthrough_checks.dart';
+
 final _log = Logger('online.proxy');
 
 /// The registry behind `openOptionsFor`: one [Playthrough] per URL. It shares
@@ -82,6 +84,7 @@ class Playthroughs {
     );
     p.seq = c.seq;
     _live[url] = p;
+    memory.hold(url, p);
     if (_live.length > 16) _log.warning('Many playthroughs');
     unawaited(_work(p, view, c.left));
     return p;
@@ -98,6 +101,7 @@ class Playthroughs {
         p,
         view,
         runs: runs,
+        installs: installs,
         http: http,
         limits: limits,
         clock: clock,
@@ -111,7 +115,10 @@ class Playthroughs {
     }
     if (!p.opened.isCompleted) p.opened.complete(out);
     // A failed open is discarded at once: the next call starts afresh.
-    if (out is OpenFailed) p.end();
+    if (out is OpenFailed) {
+      p.end();
+      _settle(p);
+    }
   }
 
   /// A call leaves the shared open. The last one cancels the work; a
@@ -122,6 +129,7 @@ class Playthroughs {
       p.waiters--;
     }
     if (p.waiters == 0 && p.refs == 0) p.end();
+    _settle(p);
   }
 
   void release(Playthrough p, OpenCall call) {
@@ -129,71 +137,23 @@ class Playthroughs {
     call.onAbandoned = null;
     p.refs--;
     if (p.refs == 0 && p.waiters == 0) p.end();
+    _settle(p);
   }
 
-  /// Whether the GET or chunk of [url] may be served now. A lock, a drop or
-  /// an unknown gate is recorded before it answers no.
-  Future<bool> servableNow(String url) async {
-    final p = _live[url];
-    if (p == null || p.ended || p.refs <= 0) return false;
-    final answer = await gate.locked(p.installId);
-    if (p.ended) return false;
-    final view = installs.view(p.installId);
-    if (view == null || view.installedAt != p.gen) {
-      fail(url, p.seq, p.installId, ProxyRefusal.sourceRemoved);
-      return false;
-    }
-    final why = gateRefusal(answer);
-    if (why != null) {
-      fail(url, p.seq, p.installId, why);
-      return false;
-    }
-    return true;
-  }
-
-  /// An install was removed or reinstalled: its playthroughs end.
-  void dropInstall(String installId) =>
-      _endWhere((p) => p.installId == installId, ProxyRefusal.sourceRemoved);
-
-  /// The server died: every playthrough ends, busy; the next open is afresh.
-  void endAll() => _endWhere((_) => true, ProxyRefusal.serverDown);
-
-  void _endWhere(bool Function(Playthrough) test, ProxyRefusal why) {
-    for (final p in _live.values.where(test).toList()) {
-      fail(p.url, p.seq, p.installId, why);
-      p.end();
-    }
+  /// The one place a hold on a failure record is released: nobody counts
+  /// [p] any more (every call left or was abandoned by the engine), so the
+  /// record starts its normal lifetime. A drop or a dead server never gets
+  /// here by itself while the engine still counts the URL. [force] is the
+  /// registry closing.
+  void _settle(Playthrough p, {bool force = false}) {
+    if (force || (p.refs <= 0 && p.waiters <= 0)) memory.release(p.url, p);
   }
 
   void close() {
     _closed = true;
-    _live.values.toList().forEach((p) => p.end());
-  }
-
-  InstallView? view(ProxyTarget t) {
-    final view = installs.view(t.installId);
-    return view != null && view.installedAt == t.gen ? view : null;
-  }
-
-  RemoteOpenOptions? removed(String url, OpenCall call, ProxyTarget t) =>
-      fail(url, call.seq, t.installId, ProxyRefusal.sourceRemoved);
-
-  /// Records the failure and returns null.
-  RemoteOpenOptions? fail(
-    String url,
-    int seq,
-    String installId,
-    ProxyRefusal why,
-  ) {
-    memory.record(
-      url,
-      failureOfRefusal(
-        why,
-        installId: installId,
-        sourceName: installs.nameOf(installId) ?? '',
-      ),
-      seq: seq,
-    );
-    return null;
+    for (final p in _live.values.toList()) {
+      p.end();
+      _settle(p, force: true);
+    }
   }
 }

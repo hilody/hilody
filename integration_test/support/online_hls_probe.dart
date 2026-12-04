@@ -68,32 +68,45 @@ class PlayProbe {
   /// the caller seeked A near its end: A's last observed `time-pos` and its
   /// [duration] (read by the caller before the seek: after it the property may
   /// already be B's or unset), then the wall time from that last observation
-  /// to B's first moving `time-pos`. Polls every 20 ms. See [HandOver] for
-  /// what that wall time holds besides the hand-over itself.
+  /// to B's first moving `time-pos` (also kept: that position,
+  /// [HandOver.bFirst]). Polls every 20 ms. See [HandOver] for what that wall
+  /// time holds besides the hand-over itself.
   Future<HandOver> measureHandOver({required double duration}) async {
     final a = entry();
     final clock = Stopwatch()..start();
     var aLast = 0.0;
     var aLastAt = 0;
     int? bAt;
+    var bFirst = 0.0;
     await h.app.pumpUntil(
       () async {
+        // Stamped before the read: A's position is at most this old, so the
+        // read's own latency never shortens the measured gap.
+        final at = clock.elapsedMilliseconds;
         final tp = await h.number('time-pos');
         if (entry() == a) {
           if (tp != null) {
             aLast = tp;
-            aLastAt = clock.elapsedMilliseconds;
+            aLastAt = at;
           }
           return false;
         }
-        if (tp != null && tp > 0.05) bAt = clock.elapsedMilliseconds;
+        if (tp != null && tp > 0.05) {
+          bAt = clock.elapsedMilliseconds;
+          bFirst = tp;
+        }
         return bAt != null;
       },
       what: 'the next entry to move after the hand-over',
       timeout: const Duration(seconds: 90),
       step: const Duration(milliseconds: 20),
     );
-    return HandOver(aLast: aLast, aDuration: duration, gapMs: bAt! - aLastAt);
+    return HandOver(
+      aLast: aLast,
+      aDuration: duration,
+      gapMs: bAt! - aLastAt,
+      bFirst: bFirst,
+    );
   }
 
   /// Waits until mpv has loaded the current entry and is playing it: a
