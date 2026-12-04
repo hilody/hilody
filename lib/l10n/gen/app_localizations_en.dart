@@ -8473,6 +8473,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String pluginsSkUseGone(String name) {
+    return '$name is no longer installed';
+  }
+
+  @override
+  String pluginsSkUseFailed(String name) {
+    return 'Couldn’t choose $name';
+  }
+
+  @override
   String get fontsBuiltInTitle => 'Built in';
 
   @override

@@ -12585,6 +12585,18 @@ abstract class AppLocalizations {
   /// **'{package} · no flags'**
   String pluginsSkFactsSummary(String package);
 
+  /// No description provided for @pluginsSkUseGone.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is no longer installed'**
+  String pluginsSkUseGone(String name);
+
+  /// No description provided for @pluginsSkUseFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t choose {name}'**
+  String pluginsSkUseFailed(String name);
+
   /// Title of the block of fonts shipped with the app.
   ///
   /// In en, this message translates to:

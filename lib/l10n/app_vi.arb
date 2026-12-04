@@ -6247,6 +6247,22 @@
       }
     }
   },
+  "pluginsSkUseGone": "{name} không còn được cài",
+  "@pluginsSkUseGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsSkUseFailed": "Không chọn được {name}",
+  "@pluginsSkUseFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "fontsBuiltInTitle": "Có sẵn",
   "fontsBuiltInHint": "Chữ Hán, Hàn, Nhật và emoji luôn dùng phông của hệ thống.",
   "fontsDefaultSuffix": " · mặc định",

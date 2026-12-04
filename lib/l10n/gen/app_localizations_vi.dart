@@ -7919,6 +7919,16 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String pluginsSkUseGone(String name) {
+    return '$name không còn được cài';
+  }
+
+  @override
+  String pluginsSkUseFailed(String name) {
+    return 'Không chọn được $name';
+  }
+
+  @override
   String get fontsBuiltInTitle => 'Có sẵn';
 
   @override
