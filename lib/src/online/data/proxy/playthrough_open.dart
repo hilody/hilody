@@ -1,20 +1,18 @@
-import 'dart:typed_data';
-
 import '../../../foundation/result.dart';
 import '../../../playback/data/remote_open_coordinator.dart' show OpenClock;
 import '../../../plugins/data/net/plugin_http.dart';
-import '../../../plugins/data/net/plugin_http_stream.dart';
 import '../../domain/contract/stream_answer.dart' show StreamContainer;
 import '../run/streaming_run_client.dart';
 import 'hls/hls_play_open.dart';
 import 'hls/hls_timing.dart';
 import 'install_view.dart';
-import 'media_sniff.dart';
+import 'answer_validity.dart';
 import 'open_retry.dart';
 import 'playthrough.dart';
 import 'proxy_limits.dart';
 import 'proxy_refusal.dart';
-import 'remote_failure_map.dart';
+import 'playthrough_sniff.dart';
+import 'stream_refresh.dart';
 import 'stream_resolve.dart';
 import 'upstream_chunk.dart';
 
@@ -29,6 +27,7 @@ Future<OpenOutcome> openPlaythrough(
   Playthrough p,
   InstallView view, {
   required StreamingRunClient runs,
+  required InstallLookup installs,
   required PluginHttpClient http,
   required ProxyLimits limits,
   required OpenClock clock,
@@ -42,6 +41,7 @@ Future<OpenOutcome> openPlaythrough(
       p,
       view,
       runs: runs,
+      installs: installs,
       http: http,
       limits: limits,
       clock: clock,
@@ -55,6 +55,7 @@ Future<OpenOutcome> _openOnce(
   Playthrough p,
   InstallView view, {
   required StreamingRunClient runs,
+  required InstallLookup installs,
   required PluginHttpClient http,
   required ProxyLimits limits,
   required OpenClock clock,
@@ -122,69 +123,25 @@ Future<OpenOutcome> _openOnce(
   }
   try {
     if (p.token.isCancelled) return _cancelled;
-    return await _sniff(p, view, open, limits, left);
+    final out = await sniffPlaythrough(p, view, open, limits, left);
+    if (out is OpenDone) {
+      p.answerGen = 1;
+      p.validUntil = validUntil(
+        stream.answer,
+        clock.now(),
+        limits.expiryMargin,
+      );
+      p.refresh = StreamRefresh(
+        p,
+        runs: runs,
+        installs: installs,
+        clock: clock,
+        limits: limits,
+        adopt: adoptProgressive(p, view.name),
+      );
+    }
+    return out;
   } finally {
     await open.handle.close();
-  }
-}
-
-Future<OpenOutcome> _sniff(
-  Playthrough p,
-  InstallView view,
-  ChunkOpen open,
-  ProxyLimits limits,
-  Duration Function() left,
-) async {
-  OpenFailed refused(ProxyRefusal why) => OpenFailed(
-    failureOfRefusal(why, installId: view.installId, sourceName: view.name),
-  );
-  final builder = BytesBuilder();
-  // A tag plus padding and one frame is the most a decision may need.
-  final cap = limits.maxTagBytes + 2 * limits.markerScan;
-  while (true) {
-    final remaining = left();
-    if (remaining <= Duration.zero) return refused(ProxyRefusal.timeout);
-    final read = await open.handle.read(
-      maxBytes: limits.readBytes,
-      wait: remaining < limits.stall ? remaining : limits.stall,
-    );
-    // Our own cancel closes the handle: that is no network failure.
-    if (p.token.isCancelled || p.closing) return _cancelled;
-    final PluginStreamRead value;
-    switch (read) {
-      case Err(:final error):
-        return OpenFailed(
-          failureOfHttp(
-            error,
-            installId: view.installId,
-            sourceName: view.name,
-          ),
-        );
-      case Ok(value: final v):
-        value = v;
-    }
-    if (value.isIdle) return refused(ProxyRefusal.timeout);
-    builder.add(value.bytes);
-    final bytes = builder.toBytes();
-    // A body that ended early is decided on what it held.
-    final decision = sniffMedia(
-      bytes,
-      total: value.done ? bytes.length : open.total,
-      limits: limits,
-    );
-    switch (decision) {
-      case SniffFormat(:final format):
-        p.format = format;
-        p.total = open.total;
-        p.target = open.target;
-        p.setHead(bytes);
-        return const OpenDone();
-      case SniffRefused():
-        return refused(ProxyRefusal.formatUnsupported);
-      case SniffNeedMore():
-        if (value.done || bytes.length > cap) {
-          return refused(ProxyRefusal.formatUnsupported);
-        }
-    }
   }
 }

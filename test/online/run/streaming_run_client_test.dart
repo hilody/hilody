@@ -232,6 +232,24 @@ void main() {
   });
 
   group('stream queue wait', () {
+    testWidgets('maxWait replaces the default wait', (tester) async {
+      runner.blockUntilCancelled(id, 'stream');
+      final running = RunCancel();
+      final blocker = client.stream(id, 'a', cancel: running);
+      await tester.pump();
+      OnlineResult<StreamRead>? result;
+      final stream = client
+          .stream(id, 'x', maxWait: const Duration(seconds: 12))
+          .then((r) => result = r);
+      await tester.pump(const Duration(seconds: 6));
+      expect(result, isNull);
+      await tester.pump(const Duration(seconds: 7));
+      await stream;
+      expect(failed(result!).kind, OnlineFailureKind.busy);
+      running.cancel();
+      await blocker;
+    });
+
     testWidgets('behind a running stream: busy after 5 s, never run', (
       tester,
     ) async {

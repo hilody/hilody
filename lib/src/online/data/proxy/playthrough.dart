@@ -11,6 +11,7 @@ import '../../domain/contract/stream_answer.dart';
 import 'hls/hls_open.dart' show HlsFlat;
 import 'hls/hls_segment_store.dart';
 import 'proxy_limits.dart';
+import 'stream_refresh.dart';
 import 'upstream_chunk.dart';
 
 /// How the shared open of a playthrough ended.
@@ -68,6 +69,21 @@ class Playthrough {
   int total = 0;
   StreamAnswer? answer;
   UpstreamTarget? target;
+
+  /// Which answer [answer] / [target] come from: 1 after the open, +1 on
+  /// every adopted refresh. A chunk open remembers it, so a 403 on an older
+  /// answer is told from one on the current answer.
+  int answerGen = 0;
+
+  /// Until when the answer is good, margin included; null = unknown.
+  DateTime? validUntil;
+
+  /// Set once a track-level failure ended the stream: no more upstream
+  /// requests.
+  RemoteFailure? dead;
+
+  /// Re-resolves the answer; null for a playthrough not opened yet.
+  StreamRefresh? refresh;
 
   /// An HLS stream: its flat layout and the segments served from it. Set
   /// together by the open, for the life of the playthrough; [format] is

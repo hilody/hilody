@@ -33,6 +33,9 @@ class ProxyLimits {
     this.segmentFetches = 3,
     this.maxMoofs = 64,
     this.tfdtMinTolerance = const Duration(seconds: 1),
+    this.expiryMargin = const Duration(minutes: 2),
+    this.refreshCap = 3,
+    this.refreshReserve = const Duration(seconds: 8),
   });
 
   // Sizes.
@@ -93,6 +96,17 @@ class ProxyLimits {
   /// Floor of the `tfdt` tolerance; the check scales it with the segment
   /// (`max(floor, 1 %, EXTINF / 2)`).
   final Duration tfdtMinTolerance;
+
+  // Refresh.
+  /// An answer that expires within this is treated as unknown, and one that
+  /// is about to is refreshed in the background.
+  final Duration expiryMargin;
+
+  /// Reactive refreshes (after a 403 / 410) one playthrough may spend.
+  final int refreshCap;
+
+  /// Time a refresh needs at least; less left is `noTime`.
+  final Duration refreshReserve;
 
   /// Upstream requests one playthrough may make: four per chunk (head,
   /// redirects, one retry) plus a fixed allowance.

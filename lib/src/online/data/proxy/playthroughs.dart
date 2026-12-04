@@ -101,6 +101,7 @@ class Playthroughs {
         p,
         view,
         runs: runs,
+        installs: installs,
         http: http,
         limits: limits,
         clock: clock,
