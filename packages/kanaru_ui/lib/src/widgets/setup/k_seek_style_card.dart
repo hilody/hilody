@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../tokens/k_shape.dart';
 import '../k_focus_ring.dart';
 import 'k_seek_style_card_body.dart';
-import 'k_seek_style_card_parts.dart';
 
-export 'k_seek_style_card_parts.dart' show KCardAction, KFallbackMark;
+export 'k_seek_style_card_parts.dart'
+    show seekStyleOptionsSize, seekStyleStarSize;
 
 /// Distance of the keyboard ring from the card edge, on top of its 2 px.
 const double _ringOffset = 2;
@@ -13,15 +13,15 @@ const double _ringOffset = 2;
 /// One choice card: a [preview] picture in a lighter well, a [title] and a
 /// one-line [caption].
 ///
-/// The chosen card ([selected]) has a 2 px `primary` border and a tick badge
-/// in its top-right corner. [fallback] adds a
-/// ★ at the end of the title line, [action] a full-width button row on the
-/// chosen card only.
+/// The chosen card ([selected]) has a 2 px `primary` border, a tick badge in
+/// its top-right corner and a ⚙ mark at the end of its title line. [fallback]
+/// puts a passive ★ before the title. Both marks are pictures, never buttons:
+/// the whole card is the one button and nothing inside it takes focus. The
+/// title is one line with an ellipsis at every text scale.
 ///
-/// Semantics: the card is one container node (selected, in a mutually
-/// exclusive group, tap action); the ★ and the action are their own button
-/// nodes. The keyboard ring and the group's arrow keys follow the card node
-/// itself holding primary focus, never the ★ or the action inside it.
+/// Semantics: one container node (selected, in a mutually exclusive group, tap
+/// action). Its hint joins [selectedHint] (while [selected]), [fallbackLabel]
+/// (while [fallback]) and [caption], in that order.
 class KSeekStyleCard extends StatefulWidget {
   const KSeekStyleCard({
     super.key,
@@ -31,9 +31,13 @@ class KSeekStyleCard extends StatefulWidget {
     required this.selected,
     required this.onTap,
     this.focusNode,
-    this.fallback,
-    this.action,
-  });
+    this.fallback = false,
+    this.fallbackLabel,
+    this.selectedHint,
+  }) : assert(
+         !fallback || fallbackLabel != null,
+         'a ★ needs the words a screen reader says for it',
+       );
 
   final Widget preview;
   final String title;
@@ -46,11 +50,14 @@ class KSeekStyleCard extends StatefulWidget {
   /// Focus of the card itself (a group keeps one per card for arrow keys).
   final FocusNode? focusNode;
 
-  /// Null: this card cannot be the fallback, no ★.
-  final KFallbackMark? fallback;
+  /// This card is the style shown while a track has no waveform.
+  final bool fallback;
 
-  /// Shown only while [selected].
-  final KCardAction? action;
+  /// Spoken for the ★ ("Kiểu dự phòng"). Needed with [fallback].
+  final String? fallbackLabel;
+
+  /// Spoken while [selected] ("{kiểu}, đang dùng. Chạm để tuỳ chỉnh").
+  final String? selectedHint;
 
   @override
   State<KSeekStyleCard> createState() => _KSeekStyleCardState();
@@ -86,7 +93,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
     super.dispose();
   }
 
-  // Fires when primary focus moves between the card and the ★ / action in it.
+  // Fires when primary focus enters or leaves the card (the ring follows it).
   void _onFocus() {
     if (mounted) setState(() {});
   }
@@ -96,8 +103,6 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
     final scheme = Theme.of(context).colorScheme;
     final selected = widget.selected;
     final overlay = _pressed ? 0.10 : (_hovered ? 0.08 : 0.0);
-    final action = widget.action;
-    final fallback = widget.fallback;
     return Semantics(
       container: true,
       selected: selected,
@@ -105,10 +110,14 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
       focusable: true,
       focused: _node.hasPrimaryFocus,
       label: widget.title,
-      hint: widget.caption,
+      hint: [
+        if (selected && widget.selectedHint != null) widget.selectedHint!,
+        if (widget.fallback) widget.fallbackLabel!,
+        widget.caption,
+      ].join('. '),
       onTap: widget.onTap,
-      // The ring is a sibling, not a wrapper: it appears and disappears as
-      // focus moves into the ★ or action, which must not rebuild them.
+      // The ring is a sibling, not a wrapper: it appears and disappears with
+      // focus without rebuilding the card body.
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -125,8 +134,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                   },
                 ),
               },
-              // One traversal unit per card: Tab walks card, ★, action before
-              // it moves to the next card.
+              // One traversal unit per card: Tab walks card to card.
               child: FocusTraversalGroup(
                 child: Focus(
                   focusNode: _node,
@@ -157,8 +165,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                         title: widget.title,
                         caption: widget.caption,
                         selected: selected,
-                        fallback: fallback,
-                        action: action,
+                        fallback: widget.fallback,
                       ),
                     ),
                   ),

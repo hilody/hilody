@@ -146,8 +146,23 @@ void main() {
       "INSERT INTO track_translation_prefs (track_id, target_lang, updated_at) VALUES (?, 'vi', 1)",
       [id],
     );
+    await db.customStatement(
+      "INSERT INTO track_composers (track_id, composer_key, composer_name, position) VALUES (?, 'c', 'C', 0)",
+      [id],
+    );
+    await db.customStatement(
+      "INSERT INTO track_album_artists (track_id, artist_key, artist_name, position) VALUES (?, 'o', 'O', 0)",
+      [id],
+    );
+    await db.customStatement(
+      "INSERT INTO track_genres (track_id, genre_key, genre_name, position) VALUES (?, 'g', 'G', 0)",
+      [id],
+    );
     expect(await collectOrphanTracks(db, now: _now), 1);
     for (final t in [
+      'track_composers',
+      'track_album_artists',
+      'track_genres',
       'track_details',
       'play_stats',
       'track_lyrics_choices',

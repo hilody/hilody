@@ -1,9 +1,11 @@
 import 'package:drift/drift.dart';
 import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/library/domain/scan/artist_split.dart';
+import 'package:kanaru/src/library/domain/scan/read_rules.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 
 /// Writes one track the way the scanner does: through `upsertTrackSnapshot`
-/// and `replaceTrackArtists`, with every stored search, sort and key column
+/// and `writeTrackNames`, with every stored search, sort and key column
 /// derived by the key functions. Returns the track id.
 ///
 /// [artists] are the track artists in tag order; [artist] (the raw tag)
@@ -18,8 +20,11 @@ Future<int> addLibraryTrack(
   String? artist,
   String? album,
   String? albumArtist,
+  List<String>? owners,
   String? albumDisplayArtist,
   String? genre,
+  List<String>? genres,
+  List<String> composers = const [],
   String? language,
   bool languageDetected = false,
   int? year,
@@ -58,7 +63,6 @@ Future<int> addLibraryTrack(
       albumArtistKey: Value(albumKey?.artistKey),
       albumTitleKey: Value(albumKey?.titleKey),
       genre: Value(genre),
-      genreKey: Value(genre == null ? null : groupKey(genre)),
       genreSearch: Value(genre == null ? null : searchForm(genre)),
       language: Value(languageKey(language)),
       languageDetected: Value(languageDetected ? 1 : 0),
@@ -71,9 +75,37 @@ Future<int> addLibraryTrack(
       updatedAt: addedAt,
     ),
   );
-  await replaceTrackArtists(db, id, [
-    for (final a in artists) (key: groupKey(a), name: a),
-  ]);
+  await db.transaction(
+    () => writeTrackNames(
+      db,
+      id,
+      TrackNames({
+        TrackNameTable.artists: [
+          for (final a in artists) (key: groupKey(a), name: a),
+        ],
+        TrackNameTable.albumArtists: [
+          if (albumKey != null)
+            for (final o in owners ?? _owners(albumArtist, artists))
+              (key: groupKey(o), name: o),
+        ],
+        TrackNameTable.composers: [
+          for (final c in composers) (key: groupKey(c), name: c),
+        ],
+        TrackNameTable.genres: [
+          for (final g in genres ?? _splitGenre(genre))
+            (key: groupKey(g), name: g),
+        ],
+      }),
+      // Adding the same file twice replaces its names, as a rescan does.
+      fresh: false,
+    ),
+  );
+  db.notifyUpdates({
+    const TableUpdate('track_artists'),
+    const TableUpdate('track_composers'),
+    const TableUpdate('track_album_artists'),
+    const TableUpdate('track_genres'),
+  });
   if (status != TrackStatus.present) {
     await db.customUpdate(
       'UPDATE tracks SET status = ?, missing_since = ? WHERE id = ?',
@@ -87,6 +119,28 @@ Future<int> addLibraryTrack(
   }
   return id;
 }
+
+/// Owners of an album as the scanner writes them: the album artist split
+/// with the default artist rules, else the first track artist. [owners] of
+/// the caller overrides it.
+List<String> _owners(String? albumArtist, List<String> artists) {
+  final split = [
+    if (albumArtist != null)
+      for (final o in artistsForRow([
+        albumArtist,
+      ], rules: LibraryReadRules.defaults.artistSplit))
+        o.name,
+  ];
+  if (split.isNotEmpty) return split;
+  return artists.take(1).toList();
+}
+
+/// The genres of a `;`-joined [genre] text (one genre when it has no `;`).
+List<String> _splitGenre(String? genre) => [
+  if (genre != null)
+    for (final g in genre.split(';'))
+      if (g.trim().isNotEmpty) g.trim(),
+];
 
 int _playSeq = 0;
 

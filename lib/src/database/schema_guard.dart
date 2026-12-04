@@ -35,8 +35,9 @@ Future<String> databaseFilePath(DatabaseConnectionUser db) async {
   return rows.isEmpty ? '' : (rows.first.read<String?>('file') ?? '');
 }
 
-/// Development guard: fails when the database file was created by an older
-/// build of schema v1, which keeps `schemaVersion` at 1 while tables change.
+/// Pre-release guard (runs in every build while `schemaVersion` is 1): fails
+/// when the database file was created by an older build of schema v1, which
+/// keeps `schemaVersion` at 1 while tables change.
 ///
 /// Compares every table, index and trigger of the reference schema (a fresh
 /// in-memory database from [openReference]) with [db]. Tables that only [db]
@@ -73,7 +74,8 @@ Future<void> verifyDevSchema(
   if (differing.isEmpty) return;
   throw StateError(
     'kanaru.db was created by an older build of schema v1; delete it '
-    '(dev builds only): $path. Differing schema objects: ${differing.join(', ')}',
+    '(kanaru.db, kanaru.db-wal and kanaru.db-shm together): $path. '
+    'Differing schema objects: ${differing.join(', ')}',
   );
 }
 

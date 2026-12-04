@@ -18,6 +18,9 @@ enum FlatThickness { thin, mid, thick }
 
 enum FlatEffect { off, shine, comet, sparks }
 
+/// How the flat bar's track is drawn: one line, round dots or rounded dashes.
+enum FlatStroke { solid, dots, dashes }
+
 /// One field of an options map: the value of [map] under [key] when it names
 /// a member of [values], else [fallback]. A bad field never affects the
 /// others.
@@ -171,6 +174,7 @@ class SquiggleSeekOptions {
 class FlatSeekOptions {
   const FlatSeekOptions({
     this.thickness = FlatThickness.mid,
+    this.stroke = FlatStroke.solid,
     this.thumb = SeekThumb.bar,
     this.effect = FlatEffect.off,
   });
@@ -178,6 +182,7 @@ class FlatSeekOptions {
   static const defaults = FlatSeekOptions();
 
   final FlatThickness thickness;
+  final FlatStroke stroke;
   final SeekThumb thumb;
   final FlatEffect effect;
 
@@ -185,10 +190,12 @@ class FlatSeekOptions {
 
   FlatSeekOptions copyWith({
     FlatThickness? thickness,
+    FlatStroke? stroke,
     SeekThumb? thumb,
     FlatEffect? effect,
   }) => FlatSeekOptions(
     thickness: thickness ?? this.thickness,
+    stroke: stroke ?? this.stroke,
     thumb: thumb ?? this.thumb,
     effect: effect ?? this.effect,
   );
@@ -202,6 +209,7 @@ class FlatSeekOptions {
         'thickness',
         defaults.thickness,
       ),
+      stroke: enumFieldOr(FlatStroke.values, m, 'stroke', defaults.stroke),
       thumb: enumFieldOr(SeekThumb.values, m, 'thumb', defaults.thumb),
       effect: enumFieldOr(FlatEffect.values, m, 'effect', defaults.effect),
     );
@@ -209,6 +217,7 @@ class FlatSeekOptions {
 
   Map<String, Object?> toJson() => {
     'thickness': thickness.name,
+    'stroke': stroke.name,
     'thumb': thumb.name,
     'effect': effect.name,
   };
@@ -217,33 +226,10 @@ class FlatSeekOptions {
   bool operator ==(Object other) =>
       other is FlatSeekOptions &&
       other.thickness == thickness &&
+      other.stroke == stroke &&
       other.thumb == thumb &&
       other.effect == effect;
 
   @override
-  int get hashCode => Object.hash(thickness, thumb, effect);
+  int get hashCode => Object.hash(thickness, stroke, thumb, effect);
 }
-
-/// Settings key `playback.seek_bar_wave`.
-final Setting<WaveSeekOptions> waveSeekOptionsSetting = Setting(
-  'playback.seek_bar_wave',
-  WaveSeekOptions.defaults,
-  decode: WaveSeekOptions.fromJson,
-  encode: (v) => v.toJson(),
-);
-
-/// Settings key `playback.seek_bar_squiggle`.
-final Setting<SquiggleSeekOptions> squiggleSeekOptionsSetting = Setting(
-  'playback.seek_bar_squiggle',
-  SquiggleSeekOptions.defaults,
-  decode: SquiggleSeekOptions.fromJson,
-  encode: (v) => v.toJson(),
-);
-
-/// Settings key `playback.seek_bar_flat`.
-final Setting<FlatSeekOptions> flatSeekOptionsSetting = Setting(
-  'playback.seek_bar_flat',
-  FlatSeekOptions.defaults,
-  decode: FlatSeekOptions.fromJson,
-  encode: (v) => v.toJson(),
-);

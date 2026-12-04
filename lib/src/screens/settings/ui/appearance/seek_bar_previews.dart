@@ -29,8 +29,9 @@ final Uint8List sampleSeekLevels = Uint8List.fromList([
 
 /// One seek bar of [style] drawn with the given options, by the same widgets
 /// as the real bar ([KWaveformSeekBar], [KSquiggleSeekBar] or
-/// [KFlatStyledSeekBar]) over [sampleSeekLevels]. The waveform is always
-/// ready, so the ★ fallback never shows here.
+/// [KFlatStyledSeekBar]) over [levels] ([sampleSeekLevels] unless the caller
+/// has the playing track's). The waveform is always ready, so the ★ fallback
+/// track never shows here.
 Widget buildSeekStyleBar({
   required SeekBarStyle style,
   required Duration position,
@@ -42,6 +43,7 @@ Widget buildSeekStyleBar({
   SeekPaint paint = SeekPaint.defaults,
   KSeekColors? colors,
   bool playing = false,
+  Uint8List? levels,
   String? semanticLabel,
   String? semanticValue,
   String Function(Duration at)? bubbleLabel,
@@ -50,12 +52,13 @@ Widget buildSeekStyleBar({
   VoidCallback? onSeekStart,
   VoidCallback? onSeekEnd,
 }) {
+  final shownLevels = levels ?? sampleSeekLevels;
   Widget waveBar(KSeekKind kind) {
     return KWaveformSeekBar(
       position: position,
       duration: duration,
       onSeek: onSeek,
-      levels: sampleSeekLevels,
+      levels: shownLevels,
       status: KWaveformStatus.ready,
       kind: kind,
       look: waveLookOf(wave, paint, colors),
@@ -76,7 +79,7 @@ Widget buildSeekStyleBar({
       onSeek: onSeek,
       look: squiggleLookOf(squiggle, paint, colors),
       playing: playing,
-      levels: sampleSeekLevels,
+      levels: shownLevels,
       semanticLabel: semanticLabel,
       semanticValue: semanticValue,
       bubbleLabel: bubbleLabel,
@@ -117,9 +120,10 @@ Widget buildSeekStyleBar({
 /// A picture of one seek bar style on a style card, drawn at the options of
 /// its group so styles compare at the same density and colour. It takes no
 /// input and has no semantics. It schedules no frames of its own while
-/// [playing] is false; while true the squiggle drifts and the flat effect runs
-/// through the bar's own animation (still under reduced motion or a covered
-/// page).
+/// [playing] is false or [animate] is false (a card that is not the chosen
+/// one draws its still frame); while both are true the squiggle drifts and the
+/// flat effect runs through the bar's own animation (still under reduced
+/// motion or a covered page).
 class SeekStylePreview extends StatelessWidget {
   const SeekStylePreview({
     super.key,
@@ -130,6 +134,8 @@ class SeekStylePreview extends StatelessWidget {
     this.paint = SeekPaint.defaults,
     this.colors,
     this.playing = false,
+    this.animate = true,
+    this.scale = seekPreviewScale,
   });
 
   final SeekBarStyle style;
@@ -143,6 +149,12 @@ class SeekStylePreview extends StatelessWidget {
   final KSeekColors? colors;
   final bool playing;
 
+  /// False draws the still frame whatever [playing] says.
+  final bool animate;
+
+  /// Scale of the 72 dp band (the card's, unless a row asks for a smaller one).
+  final double scale;
+
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
@@ -150,7 +162,7 @@ class SeekStylePreview extends StatelessWidget {
         child: IgnorePointer(
           child: RepaintBoundary(
             child: KScaledBand(
-              scale: seekPreviewScale,
+              scale: scale,
               child: buildSeekStyleBar(
                 style: style,
                 position: _length * seekPreviewPosition,
@@ -161,7 +173,7 @@ class SeekStylePreview extends StatelessWidget {
                 flat: flat,
                 paint: paint,
                 colors: colors,
-                playing: playing,
+                playing: playing && animate,
               ),
             ),
           ),

@@ -82,6 +82,26 @@ void main() {
       expect((await trackLinks(db, TrackId(inside)))!.albumArtists, isEmpty);
     });
 
+    test('album artist link is the first owner, hidden when that owner is a '
+        'track artist', () async {
+      final other = await add(
+        '1.flac',
+        artists: ['Cat'],
+        album: 'Duet',
+        albumArtist: 'Ann; Bob',
+      );
+      final first = await add(
+        '2.flac',
+        artists: ['Ann'],
+        album: 'Duet',
+        albumArtist: 'Ann; Bob',
+      );
+      final link = (await trackLinks(db, TrackId(other)))!.albumArtists;
+      expect(link.single.key, ArtistKey('ann'));
+      expect(link.single.name, 'Ann; Bob');
+      expect((await trackLinks(db, TrackId(first)))!.albumArtists, isEmpty);
+    });
+
     test('no album, root folder takes the source name', () async {
       final id = await add('loose.flac', artists: ['A']);
       final l = (await trackLinks(db, TrackId(id)))!;

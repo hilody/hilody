@@ -9,6 +9,8 @@ import '../tokens/k_space.dart';
 import 'anchored_panel_layout.dart';
 import 'k_anchored_panel.dart';
 import 'k_gap.dart';
+import 'k_icon_button.dart';
+import 'k_side_sheet.dart';
 import 'k_modal_surface.dart';
 import 'k_sheet.dart';
 import 'picker_footer.dart';
@@ -105,6 +107,11 @@ enum SelectionPickerPresentation {
   /// A dropdown panel under the anchor on both shells (dense 40 dp rows, as
   /// the sort dropdown). Without a laid-out anchor it falls back to [auto].
   anchored,
+
+  /// The options sheet of the app ([showKAdaptiveSheet]): a bottom sheet with
+  /// a grip (82 % high at most) on the mobile shell, a 400 wide side sheet on
+  /// the desktop shell; the anchor is ignored. Pair it with `closeTooltip`.
+  sheet,
 }
 
 /// Single-choice picker. Mobile: sheet ([showKSheet]), unless [presentation]
@@ -115,6 +122,9 @@ enum SelectionPickerPresentation {
 /// opened from a Settings or first-run row).
 ///
 /// [header] sits above the options and stays put while they scroll.
+/// [closeTooltip] adds a ✕ at the end of the title line that closes the picker
+/// without choosing (for the `sheet` presentation); [returnFocus] gets focus
+/// after a `sheet` picker closes.
 /// With [confirmLabel] and [cancelLabel] a tap only selects the row and the
 /// footer [cancelLabel] / [confirmLabel] closes it; without them a tap chooses
 /// and closes. Give both or neither: with only one, release builds stay in
@@ -145,6 +155,8 @@ Future<T?> showSelectionPicker<T>(
   String? cancelLabel,
   SelectionPickerPresentation presentation = SelectionPickerPresentation.auto,
   KAnchorAlign anchorAlign = KAnchorAlign.start,
+  String? closeTooltip,
+  FocusNode? returnFocus,
 }) {
   assert(
     (confirmLabel == null) == (cancelLabel == null),
@@ -165,8 +177,17 @@ Future<T?> showSelectionPicker<T>(
     errorText: errorText,
     confirmLabel: confirmLabel,
     cancelLabel: cancelLabel,
+    closeTooltip: closeTooltip,
     compact: compact,
   );
+
+  if (presentation == SelectionPickerPresentation.sheet) {
+    return showKAdaptiveSheet<T>(
+      context,
+      builder: body,
+      returnFocus: returnFocus,
+    );
+  }
 
   final centred = presentation == SelectionPickerPresentation.dialog;
   final box = centred ? null : anchor?.currentContext?.findRenderObject();
@@ -209,6 +230,7 @@ class _PickerBody<T> extends StatefulWidget {
     required this.errorText,
     required this.confirmLabel,
     required this.cancelLabel,
+    required this.closeTooltip,
     required this.compact,
   });
 
@@ -224,6 +246,9 @@ class _PickerBody<T> extends StatefulWidget {
   final String? errorText;
   final String? confirmLabel;
   final String? cancelLabel;
+
+  /// Tooltip of the ✕ after the title; null: no ✕.
+  final String? closeTooltip;
 
   /// Anchored desktop panel: dense rows, `titleSmall`, no gaps (the sort
   /// dropdown's size). Sheets and dialogs keep the 48 dp rows.
@@ -376,13 +401,26 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
               KSpace.x6,
               KSpace.x2,
             ),
-            child: DefaultTextStyle.merge(
-              style:
-                  (widget.compact
-                          ? textTheme.titleSmall
-                          : textTheme.titleMedium)
-                      ?.copyWith(fontWeight: FontWeight.w700),
-              child: widget.title!,
+            child: Row(
+              children: [
+                Expanded(
+                  child: DefaultTextStyle.merge(
+                    style:
+                        (widget.compact
+                                ? textTheme.titleSmall
+                                : textTheme.titleMedium)
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                    child: widget.title!,
+                  ),
+                ),
+                if (widget.closeTooltip != null)
+                  KIconButton(
+                    icon: KIcons.close,
+                    tooltip: widget.closeTooltip!,
+                    padding: const EdgeInsets.all(KSpace.x2),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+              ],
             ),
           ),
         if (widget.header != null)

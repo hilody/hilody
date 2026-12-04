@@ -39,7 +39,7 @@ final artistSummariesProvider = StreamProvider.autoDispose<List<ArtistSummary>>(
     final db = ref.watch(appDatabaseProvider);
     return throttledQuery(
       db,
-      {db.tracks, db.trackArtists},
+      {db.tracks, db.trackArtists, db.trackAlbumArtists},
       () async {
         final all = await artistSummaries(db);
         return all..sort(
@@ -52,15 +52,20 @@ final artistSummariesProvider = StreamProvider.autoDispose<List<ArtistSummary>>(
   },
 );
 
-/// Genres, name order.
+/// Genres, name order (folded once per distinct name, not per reload).
 final genreSummariesProvider = StreamProvider.autoDispose<List<GenreSummary>>((
   ref,
 ) {
   final db = ref.watch(appDatabaseProvider);
   return throttledQuery(
     db,
-    {db.tracks},
-    () => genreSummaries(db),
+    {db.tracks, db.trackGenres},
+    () async {
+      final all = await genreSummaries(db);
+      return all..sort(
+        (a, b) => _byName(sortKeyOf(a.name), sortKeyOf(b.name), a.key, b.key),
+      );
+    },
     interval: ref.watch(browseRefreshIntervalProvider),
     equals: listEquals,
   );
@@ -241,7 +246,8 @@ int _cmpNullable<V extends Comparable<Object>>(V? a, V? b, bool desc) {
   return desc ? -c : c;
 }
 
-/// Code point order, as the SQL-ordered lists (albums, genres) have it.
+/// Code point order (as the SQL `ORDER BY` of the album list has it), with
+/// the group key as tie-break.
 int _byName(String a, String b, String tieA, String tieB) {
   final c = compareCodePoints(a, b);
   return c != 0 ? c : compareCodePoints(tieA, tieB);

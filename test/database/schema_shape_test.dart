@@ -92,7 +92,7 @@ void main() {
     final ftsCols = (await rows(
       "SELECT name FROM pragma_table_info('track_search')",
     )).map((r) => r['name']! as String).toList();
-    expect(ftsCols, hasLength(5));
+    expect(ftsCols, hasLength(6));
     final sql =
         (await rows(
               "SELECT sql FROM sqlite_master WHERE name = 'tracks_search_update'",
@@ -104,26 +104,57 @@ void main() {
     }
   });
 
+  test('tracks has exactly its coded indexes', () async {
+    final onTracks = [
+      for (final r in await rows(
+        "SELECT name FROM sqlite_master WHERE type = 'index' "
+        "AND tbl_name = 'tracks' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+      ))
+        r['name']! as String,
+    ]..sort();
+    expect(onTracks, [
+      'tracks_added_at',
+      'tracks_album_key',
+      'tracks_cover_version',
+      'tracks_language',
+      'tracks_name_key',
+      'tracks_status',
+      'tracks_visible',
+    ]);
+  });
+
+  test('only track_genres is WITHOUT ROWID', () async {
+    final sql = {
+      for (final r in await rows(
+        "SELECT name, sql FROM sqlite_master WHERE name LIKE 'track\\_%' "
+        "ESCAPE '\\' AND type = 'table'",
+      ))
+        r['name']! as String: (r['sql']! as String).toUpperCase(),
+    };
+    expect(sql['track_genres'], endsWith('WITHOUT ROWID'));
+    expect(sql['track_artists'], isNot(contains('WITHOUT ROWID')));
+    expect(sql['track_composers'], isNot(contains('WITHOUT ROWID')));
+    expect(sql['track_album_artists'], isNot(contains('WITHOUT ROWID')));
+  });
+
   test('named indexes exist', () async {
     expect(
       await names('index'),
       containsAll({
         'source_mounts_root',
         'excluded_folders_source',
-        'tracks_present_title',
         'tracks_status',
         'lyrics_translations_lookup',
         'tracks_added_at',
         'tracks_album_key',
-        'tracks_song_key',
-        'tracks_rel_path',
         'tracks_language',
-        'tracks_tags_version',
-        'tracks_keys_version',
         'tracks_cover_version',
-        'tracks_genre_key',
         'tracks_name_key',
+        'tracks_visible',
         'track_artists_track',
+        'track_composers_track',
+        'track_album_artists_track',
+        'track_genres_track',
         'queue_entries_track',
         'queue_entries_order',
         'queue_entries_shuffle',

@@ -43,27 +43,37 @@ void main() {
     );
     const flat = FlatSeekOptions(
       thickness: FlatThickness.thick,
+      stroke: FlatStroke.dashes,
       thumb: SeekThumb.none,
       effect: FlatEffect.comet,
     );
-    expect(
-      waveSeekOptionsSetting.decode(waveSeekOptionsSetting.encode(wave)),
-      wave,
-    );
-    expect(
-      squiggleSeekOptionsSetting.decode(
-        squiggleSeekOptionsSetting.encode(squiggle),
-      ),
-      squiggle,
-    );
-    expect(
-      flatSeekOptionsSetting.decode(flatSeekOptionsSetting.encode(flat)),
-      flat,
-    );
-    expect(waveSeekOptionsSetting.key, 'playback.seek_bar_wave');
-    expect(squiggleSeekOptionsSetting.key, 'playback.seek_bar_squiggle');
-    expect(flatSeekOptionsSetting.key, 'playback.seek_bar_flat');
+    expect(WaveSeekOptions.fromJson(wave.toJson()), wave);
+    expect(SquiggleSeekOptions.fromJson(squiggle.toJson()), squiggle);
+    expect(FlatSeekOptions.fromJson(flat.toJson()), flat);
   });
+
+  test(
+    'flat stroke defaults to solid, reaches copyWith, JSON and equality',
+    () {
+      expect(FlatSeekOptions.defaults.stroke, FlatStroke.solid);
+      final dots = const FlatSeekOptions().copyWith(stroke: FlatStroke.dots);
+      expect(dots.isDefault, isFalse);
+      expect(dots, const FlatSeekOptions(stroke: FlatStroke.dots));
+      expect(
+        dots.hashCode,
+        const FlatSeekOptions(stroke: FlatStroke.dots).hashCode,
+      );
+      expect(dots.toJson()['stroke'], 'dots');
+      expect(
+        FlatSeekOptions.fromJson({'stroke': 'dashes'}).stroke,
+        FlatStroke.dashes,
+      );
+      expect(
+        FlatSeekOptions.fromJson({'stroke': 'wavy'}).stroke,
+        FlatStroke.solid,
+      );
+    },
+  );
 
   test('a bad or missing field takes its default, others survive', () {
     final o = WaveSeekOptions.fromJson({
@@ -92,7 +102,7 @@ void main() {
       [1],
     ]) {
       expect(
-        () => waveSeekOptionsSetting.decode(bad),
+        () => WaveSeekOptions.fromJson(bad),
         throwsA(isA<FormatException>()),
       );
     }

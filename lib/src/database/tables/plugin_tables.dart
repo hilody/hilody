@@ -24,9 +24,10 @@ abstract final class PluginAddressClassValues {
 }
 
 /// Values of `plugins.kind`: the wire names of the plugin kinds. Raw strings:
-/// the database layer knows no plugin types. The column has a CHECK on this
-/// set. A test compares it with the wire names of `PluginKind`, so the two
-/// cannot drift apart.
+/// the database layer knows no plugin types. The column has no CHECK (removing
+/// it later would rebuild `plugins`, which `plugin_data` references). A test
+/// compares this set with the wire names of `PluginKind`, so the two cannot
+/// drift apart.
 abstract final class PluginKindValues {
   static const values = {
     'lyrics',
@@ -87,11 +88,9 @@ class PluginRepos extends Table {
 class Plugins extends Table {
   TextColumn get installId => text()();
 
-  TextColumn get kind =>
-      text()
-      // A drift column check refers to its own column.
-      // ignore: recursive_getters
-      .check(kind.isIn(PluginKindValues.values))();
+  /// Wire name of the plugin kind. No CHECK: a kind from a newer app or a
+  /// sync is stored and reads as no known kind.
+  TextColumn get kind => text()();
   TextColumn get name => text()();
   TextColumn get author => text().nullable()();
   IntColumn get version => integer()();

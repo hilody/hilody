@@ -26,7 +26,7 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 | DATA-05 Playlist order | `playlist_entries.sort_key` |
 | DATA-06 Song key | `tracks.song_key` (the online lyrics cache has its own key, see [online_lyrics](#online_lyrics-coded-with-online-lyrics)) |
 | DATA-09 Track details | `track_details` |
-| Artists of a track, play queue, cover colours | `track_artists`, `queue_entries`, `cover_colors` |
+| Artists, composers, album owners and genres of a track, play queue, cover colours | `track_artists`, `track_composers`, `track_album_artists`, `track_genres`, `queue_entries`, `cover_colors` |
 | Lyrics choice of the user per track | `track_lyrics_choices`; [track_lyrics_choices](#track_lyrics_choices-coded-with-offline-lyrics) |
 | Kept online lyrics, rejected results, lookup cache | `lyrics_pins`, `lyrics_rejects`, `online_lyrics`; [online lyrics tables](#lyrics_pins-coded-with-online-lyrics) |
 | Lyrics translation cache, translation language per track | `lyrics_translations`, `track_translation_prefs`; [lyrics translation tables](#lyrics_translations-coded-with-lyrics-translation) |
@@ -42,8 +42,8 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 - Times are epoch milliseconds, `INTEGER`.
 - Booleans are `INTEGER NOT NULL CHECK (x IN (0, 1))`.
 - `CHECK` is used only on fixed sets: track status, rating range, booleans, `custom_covers.kind` (adding a kind after the first release is a table rebuild). Open-ended kinds (`sources.kind`, `playlists.kind`, `saved_items.kind`) are validated by Dart constants, so adding a kind needs no table rebuild.
-- `foreign_keys = ON` and `recursive_triggers = ON` on every connection, set by `configureConnection` in `setup:` (runs inside the database isolate, so it must stay a top-level function; register any future custom SQL function or collation there too) and again in `beforeOpen`.
-- `AppDatabase.file` uses `NativeDatabase.createInBackground`: SQLite runs on its own isolate. `await appDb.openedConnection()` opens the database and returns the connection extension databases open on (`ProDatabase.connect(await appDb.openedConnection())`); bootstrap hands startup hooks that result. This is enforced in code because the remote executor runs the migration of the last database that touched it: an extension that queried before `AppDatabase` opened would run its own create step. `sharedConnection` is the raw getter, valid only after open. Extension databases, watch streams and transactions behave as on an in-memory database (`test/database/background_isolate_test.dart`). `beforeOpen` and the schema guard run on the calling isolate; their errors and SQLite's reach callers as `DriftRemoteException` (nested for `beforeOpen`). For a SQLite error, `remoteCause` is the `SqliteException` itself (one level), unwrapped by one helper; for `beforeOpen` and guard errors rely only on `toString()` (the original message, so the startup error screen shows the same text). The connection must stay single (no `readPool`): TEMP tables and transactions are per connection. Journal mode is SQLite's default (rollback journal, no WAL), so every commit is durable when it returns and nothing flushes or closes the database on exit.
+- Pragmas on every connection, set by `configureConnection` in `setup:`, in this order: `busy_timeout = 5000` (first, because switching to WAL needs a lock another process may hold), `journal_mode = WAL`, `synchronous = NORMAL`, `journal_size_limit = 8388608` (the `-wal` shrinks back to 8 MiB after a big transaction), `foreign_keys = ON`, `recursive_triggers = ON`. `configureConnection` runs inside the database isolate, so it must stay a top-level function; register any future custom SQL function or collation there too. `beforeOpen` repeats the per-connection pragmas.
+- `AppDatabase.file` uses `NativeDatabase.createInBackground`: SQLite runs on its own isolate. `await appDb.openedConnection()` opens the database and returns the connection extension databases open on (`ProDatabase.connect(await appDb.openedConnection())`); bootstrap hands startup hooks that result. This is enforced in code because the remote executor runs the migration of the last database that touched it: an extension that queried before `AppDatabase` opened would run its own create step. `sharedConnection` is the raw getter, valid only after open. Extension databases, watch streams and transactions behave as on an in-memory database (`test/database/background_isolate_test.dart`). `beforeOpen` and the schema guard run on the calling isolate; their errors and SQLite's reach callers as `DriftRemoteException` (nested for `beforeOpen`). For a SQLite error, `remoteCause` is the `SqliteException` itself (one level), unwrapped by one helper; for `beforeOpen` and guard errors rely only on `toString()` (the original message, so the startup error screen shows the same text). The connection must stay single (no `readPool`): TEMP tables and transactions are per connection. WAL with `synchronous = NORMAL` (set unconditionally) makes a commit a log append instead of two fsyncs (about 12 ms to 0.05 ms for one row). Trade-off: after a power loss or OS crash the last commits may be lost (the file stays consistent); an app crash or kill loses nothing, so nothing needs to flush or close the database on exit. `journal_mode` is persistent in the file and only set in `configureConnection`. `-wal` and `-shm` live next to `kanaru.db`, are recovered on the next open after a kill, and must be deleted together with it (deleting only `kanaru.db` leaves a stale log). Any future backup copies through SQLite (`VACUUM INTO`), never the bare file. In-memory databases report `journal_mode = memory`.
 - The device id is stored in no table. It comes from `dataDir/device_id` (`FileDeviceId`), exposed as `deviceIdProvider`. `play_log.device_id` records it per row; the column is plain text and the database does not check it.
 
 ### uid
@@ -87,7 +87,7 @@ Overview of the database and its place in the app: [ARCHITECTURE.md](../ARCHITEC
 
 - Every foreign key into `tracks` (public and Pro) is `ON DELETE RESTRICT`. No `CASCADE` and no `SET NULL` into `tracks`.
 - `CASCADE` only runs from a parent to a pure child outside `tracks`: playlist to entries, source to mount, source to excluded folders, AI conversation to messages.
-- Owned one-to-one children of a track (`track_details`, `play_stats`, `track_artists`, `track_lyrics_choices`, `lyrics_pins`, `lyrics_rejects` and `track_translation_prefs`) are `RESTRICT` too. The track GC deletes them before the track. Nothing may reference an owned child: the GC throws when a foreign key points at one.
+- Owned one-to-one children of a track (`track_details`, `play_stats`, `track_artists`, `track_composers`, `track_album_artists`, `track_genres`, `track_lyrics_choices`, `lyrics_pins`, `lyrics_rejects` and `track_translation_prefs`) are `RESTRICT` too. The track GC deletes them before the track. Nothing may reference an owned child: the GC throws when a foreign key points at one.
 - Every `*track_id` column has a foreign key into `tracks` and an index whose first column is that column. A single `INTEGER PRIMARY KEY` counts as that index.
 - Every foreign key column is the first column of an index, or the primary key.
 
@@ -119,7 +119,7 @@ The full list is in [Foreign key list](#foreign-key-list).
 - On conflict, `missing_since` is set to `NULL` unless the row is `hidden`.
 - It writes snapshot and scan columns only. `uid`, `added_at` and the user columns are never touched.
 - One statement (`INSERT ... ON CONFLICT (source_id, locator) DO UPDATE ... RETURNING id`); it returns `tracks.id` and notifies `tracks` and `track_search`. Search streams declare `readsFrom` both `tracks` and `track_search`. The source kind is read in the same statement.
-- The companion carries `source_id`, `locator`, `uid`, `title`, `rel_path`, `added_at`, `updated_at` (the insert needs them) and any snapshot or scan fields (`trackSnapshotColumns`, `trackScanColumns`). `title` and `title_search`, `genre` and `genre_key`, and `album` with `album_title_key` and `album_artist_key` go together in the same row (the writer derives them: `title_search = searchForm(title)`, `genre_key = groupKey(genre)`, the album keys with `albumKeyFor`, both NULL for an empty album), else `ArgumentError`. Any column outside identity (except `id`), snapshot, `added_at` and `updated_at` (`status`, `missing_since`, user columns) throws `ArgumentError`. On conflict only the snapshot fields present in the companion are rewritten: an absent field keeps the stored value, an explicit null writes null.
+- The companion carries `source_id`, `locator`, `uid`, `title`, `rel_path`, `added_at`, `updated_at` (the insert needs them) and any snapshot or scan fields (`trackSnapshotColumns`, `trackScanColumns`). `title` and `title_search`, and `album` with `album_title_key` and `album_artist_key` go together in the same row (the writer derives them: `title_search = searchForm(title)`, the album keys with `albumKeyFor`, both NULL for an empty album), else `ArgumentError`. Any column outside identity (except `id`), snapshot, `added_at` and `updated_at` (`status`, `missing_since`, user columns) throws `ArgumentError`. On conflict only the snapshot fields present in the companion are rewritten: an absent field keeps the stored value, an explicit null writes null.
 - Column classification (SQL names, in `track_snapshot.dart`, each `tracks` column in exactly one set; a test enforces it): `trackIdentityColumns` (`id`, `uid`, `source_id`, `locator`), `trackSnapshotColumns` and `trackScanColumns` (rewritten on conflict), `trackUserColumns` (never touched), `trackLifecycleColumns` (`status`, `missing_since`, `added_at`, `updated_at`; derived or set once).
 
 ### Online rows
@@ -135,7 +135,7 @@ The full list is in [Foreign key list](#foreign-key-list).
 1. Refuse to run when `PRAGMA foreign_keys` is 0.
 2. Find every foreign key into `tracks` at run time (`sqlite_master` joined with `pragma_foreign_key_list`). Pro tables are included.
 3. Throw if any of them is not `RESTRICT`.
-4. Ignore the owned-child tables `trackOwnedChildTables` = `{track_details, play_stats, track_artists, track_lyrics_choices, lyrics_pins, lyrics_rejects, track_translation_prefs}` when deciding whether a track is referenced. Delete their rows before the track rows, in the same transaction.
+4. Ignore the owned-child tables `trackOwnedChildTables` = `{track_details, play_stats, track_artists, track_composers, track_album_artists, track_genres, track_lyrics_choices, lyrics_pins, lyrics_rejects, track_translation_prefs}` when deciding whether a track is referenced. Delete their rows before the track rows, in the same transaction.
 5. Delete a track only if no other foreign key row points at it (tombstoned rows count), `rating IS NULL AND lyrics_offset_ms = 0`, and one of:
 
    | Status | Condition |
@@ -145,7 +145,7 @@ The full list is in [Foreign key list](#foreign-key-list).
    | `remote` | `updated_at <= now - remoteGraceMs` (24 h). Keeps the now-playing and queued online track. |
 
 6. `present` rows are never deleted.
-7. The helper notifies streams for `tracks`, `track_details`, `play_stats`, `track_artists`, `lyrics_pins`, `lyrics_rejects`, `track_translation_prefs` and `track_search` (the FTS delete trigger writes it), only when rows were deleted. It returns the number of deleted tracks.
+7. The helper notifies streams for `tracks`, `track_details`, `play_stats`, `track_artists`, `track_composers`, `track_album_artists`, `track_genres`, `lyrics_pins`, `lyrics_rejects`, `track_translation_prefs` and `track_search` (the FTS delete trigger writes it), only when rows were deleted. It returns the number of deleted tracks.
 
 Details: the checks and the candidate set are computed once per run (a `TEMP` table inside the transaction, dropped at the end), so the owned-children delete and the track delete use the same ids. A foreign key whose parent column is not named in the schema refers to `tracks.id`. Only the main schema is inspected. A composite foreign key into `tracks` throws like a non-`RESTRICT` one. Tables are addressed as `main.<table>`, so a temp table of the same name cannot hide a reference. A foreign key into an owned child table throws too. A `missing` row with `missing_since IS NULL` is never collected, so the scanner must set `missing_since` when it marks a row missing. Any failure leaves the database unchanged.
 
@@ -154,6 +154,7 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 ### Library reads and search
 
 - Library views read `status = 'present' AND dup_hidden = 0` only. The SQL form is `visibleTrackWhere(alias)`, the typed form is `isVisibleTrack(tracks)`. Both must agree (a test checks it).
+- `visibleTrackWhere(alias, statusIndex: false)` writes the status test as `+status`, so SQLite cannot choose the `tracks_status` index. Use it when another condition is far more selective, as in the owner-filtered album queries (an album key list): the app never runs `ANALYZE`, and without statistics SQLite would scan every visible track by status instead of looking the albums up. The rows returned are the same as the default form (a test checks it). Default is `true`; leave it unless a plan test shows the status index wins wrongly.
 - Duplicate hiding: `applyDuplicateHiding(db, enabled:, rules:)` (`track_duplicates.dart`, not exported by `database.dart`; import the file) runs in one transaction. When enabled it sets `dup_hidden = 1` on every present row ranked below the first of its `name_key` (written with the row by the scanner; rows with a NULL key never merge); when disabled it shows every hidden row again. Only rows whose value changes are written, and `tracks` streams are notified only when at least one row changed. Ranking: lossless first (`codec`, or the extension of `rel_path` when the codec is NULL), higher `bitrate` (NULL last), music folder listed first (`source_mounts.root`, then source id, as the scan lists folders), lower `id`. Only `present` rows take part. Nothing is deleted or marked missing. The lossless sets come from the library layer because `database` cannot import it. Favorites follows the rule (user decision): its list, count, duration and auto cover (`loadDetail`, `summarySql` in `playlist_reads.dart`) skip rows with `dup_hidden = 1`, so a favourited hidden copy leaves Favorites while the switch is on and returns when it is off; the shown copy is listed only if it is itself favourited. The heart state (`FavoritesRepository.watchIds`), writes and regular playlists are unchanged and still include hidden copies.
 - History, playlists and Pro views show any referenced row through its snapshot. Whether it can be played comes from the playback resolver, not from `status`.
 - Search: the MATCH input goes only through `ftsPrefixQuery(input)`. It splits on whitespace, wraps each token in double quotes (inner `"` doubled) and appends `*`. Example: `ab "cd` becomes `"ab"* """cd"*`. Empty input means no MATCH clause.
@@ -210,7 +211,7 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 
 ### Schema version
 
-- `schemaVersion` stays 1 until the first release. Developer databases from before this schema are deleted. A debug-only guard (`schema_guard.dart`) compares every table, index and trigger of a fresh in-memory `AppDatabase` with the file, ignoring in-memory databases, FTS5 shadow tables and objects only the file has (extension tables share the file). On a difference it fails with a message to delete the file that names the differing objects.
+- `schemaVersion` stays 1 until the first release. Developer databases from before this schema are deleted. A pre-release guard (`schema_guard.dart`, runs in every build until the first release) compares every table, index and trigger of a fresh in-memory `AppDatabase` with the file, ignoring in-memory databases, FTS5 shadow tables and objects only the file has (extension tables share the file). On a difference it fails with a message to delete `kanaru.db`, `kanaru.db-wal` and `kanaru.db-shm` together that names the differing objects.
 
 ## Foreign key list
 
@@ -228,6 +229,9 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 | `playlist_entries.track_id` | `tracks.id` | RESTRICT | collections (coded) |
 | `saved_items.source_id` | `sources.id` | RESTRICT | collections (coded) |
 | `track_artists.track_id` | `tracks.id` | RESTRICT | library (coded) |
+| `track_composers.track_id` | `tracks.id` | RESTRICT | library (coded) |
+| `track_album_artists.track_id` | `tracks.id` | RESTRICT | library (coded) |
+| `track_genres.track_id` | `tracks.id` | RESTRICT | library (coded) |
 | `queue_entries.track_id` | `tracks.id` | RESTRICT | playback (coded) |
 | `custom_covers.item_key` | none | none | library (coded): not a foreign key, see [custom_covers](#custom_covers-coded-in-wave-1) |
 | `plugin_data.install_id` | `plugins.install_id` | RESTRICT | plugins (coded) |
@@ -322,12 +326,11 @@ UNIQUE `(source_id, locator)`: the scanner's natural key, and the conflict targe
 | `title` | TEXT | NOT NULL | | |
 | `title_sort` | TEXT | NOT NULL | `''` | `sortForm(titleSortTag ?? title)` (a TITLESORT tag may replace the title here). |
 | `title_search` | TEXT | NOT NULL | `''` | `searchForm(title)` (never from a TITLESORT tag), indexed by `track_search`. |
-| `artist`, `album`, `album_artist`, `genre`, `composer` | TEXT | NULL | | |
+| `artist`, `album`, `album_artist`, `genre`, `composer` | TEXT | NULL | | Display text. `artist` and `composer` are the raw tag values joined with `; `; `genre` is the split genre names joined with `; `. |
 | `language` | TEXT | NULL | | `languageKey(tag or detected)`: ISO 639-3, lower case. NULL = unknown (shown as "Chưa rõ"). |
 | `album_display_artist` | TEXT | NULL | | |
 | `artist_sort`, `album_sort` | TEXT | NULL | | |
-| `artist_search`, `album_search`, `album_artist_search`, `genre_search` | TEXT | NULL | | Search forms, indexed by `track_search`: `artist_search = searchForm(artists.join(' '))`, `album_search = searchForm(album)`, `album_artist_search = searchForm(albumArtist ?? first non-blank artist)`, `genre_search = searchForm(genre)`. |
-| `genre_key` | TEXT | NULL | | `groupKey(genre)`, grouping key of the Genres list (SQLite `lower()` is ASCII-only, so the key is stored). |
+| `artist_search`, `album_search`, `album_artist_search`, `genre_search`, `composer_search` | TEXT | NULL | | Search forms, indexed by `track_search`: `composer_search = searchForm(split composer names joined ' ')`, `artist_search = searchForm(artists.join(' '))`, `album_search = searchForm(album)`, `album_artist_search = searchForm(albumArtist ?? first non-blank artist)`, `genre_search = searchForm(genre)`. |
 | `album_artist_key`, `album_title_key` | TEXT | NULL | | Album grouping keys, computed by the writer with `albumKeyFor` and written together with `album` (the snapshot upsert rejects a row that sets one without the others). An empty album is stored as NULL in both. |
 | `language_detected` | INTEGER | NOT NULL | `0` | `CHECK (language_detected IN (0,1))`. 1 = `language` was detected from the text, not read from a tag. |
 | `cover_key` | TEXT | NULL | | |
@@ -346,7 +349,8 @@ UNIQUE `(source_id, locator)`: the scanner's natural key, and the conflict targe
 | `keys_version` | INTEGER | NOT NULL | `0` | Version of the key, sort and search derivation. |
 | `cover_scan_version` | INTEGER | NOT NULL | `0` | Cover pass version. |
 | `lyrics_version` | INTEGER | NOT NULL | `0` | Reserved for the lyrics module; 0 = no lyrics tokens in `lyrics_search`. |
-| `scan_error` | TEXT | NULL | | Error kind of the last failed pass (a native error kind name); NULL = ok. |
+| `scan_error` | TEXT | NULL | | Error kind of the last failed tag pass (a native error kind name); NULL = ok. The song info notice reads this one. |
+| `cover_error` | TEXT | NULL | | Error kind of the last failed cover pass; NULL = ok. Kept apart so a cover timeout never reads as unreadable tags. |
 
 The snapshot upsert rewrites the scan columns its companion carries, like snapshot columns.
 
@@ -374,18 +378,13 @@ User columns survive every snapshot upsert.
 
 | Name | Columns | Notes |
 |---|---|---|
-| `tracks_present_title` | `(title_sort, id) WHERE status = 'present'` | Library list. |
 | `tracks_status` | `(status, source_id)` | Also serves the GC per status. |
 | `tracks_added_at` | `(added_at)` | |
 | `tracks_album_key` | `(album_artist_key, album_title_key)` | |
-| `tracks_song_key` | `(song_key)` | |
-| `tracks_rel_path` | `(source_id, rel_path)` | Folder tree. |
 | `tracks_language` | `(language)` | |
-| `tracks_tags_version` | `(tags_version) WHERE status = 'present'` | Scanner: rows with an old tag pass. |
-| `tracks_keys_version` | `(keys_version) WHERE status = 'present'` | Scanner: rows with old keys. |
 | `tracks_cover_version` | `(cover_scan_version) WHERE status = 'present'` | Scanner: rows with an old cover pass. |
-| `tracks_genre_key` | `(genre_key) WHERE status = 'present'` | Genres list. |
 | `tracks_name_key` | `(name_key) WHERE status = 'present'` | Finds names held by two or more present rows in `applyDuplicateHiding`. |
+| `tracks_visible` | `(id) WHERE status = 'present' AND dup_hidden = 0` | Covering probe of the Genres list: visibility of a track without reading its row. |
 
 The UNIQUE `(source_id, locator)` also creates an implicit index.
 
@@ -394,12 +393,13 @@ The UNIQUE `(source_id, locator)` also creates an implicit index.
 #### track_search (FTS5)
 
 - `CREATE VIRTUAL TABLE track_search USING fts5(...)` (needs `modules: [fts5]` in `build.yaml`): external content on `tracks` (`content='tracks'`, `content_rowid='id'`).
-- Indexed columns: `title_search`, `artist_search`, `album_search`, `album_artist_search`, `genre_search`.
+- Indexed columns: `title_search`, `artist_search`, `album_search`, `album_artist_search`, `genre_search`, `composer_search` (last).
+- Ranking: `TrackSearch` orders by `bm25(track_search, 10, 6, 4, 3, 1, 0.5)` (title, artist, album, album artist, genre, composer), so a composer-only match ranks below title, artist and album matches.
 - `tokenize='unicode61 remove_diacritics 0'` (accents are kept), `prefix='1 2 3'`.
 - Triggers:
   - `tracks_search_insert`: AFTER INSERT on `tracks`, adds the row to the index.
   - `tracks_search_delete`: AFTER DELETE on `tracks`, removes the row from the index.
-  - `tracks_search_update`: AFTER UPDATE OF the five indexed columns, `WHEN` any of them `IS NOT` its old value. Its `WHEN` lists every indexed column, so no change to an indexed column is missed.
+  - `tracks_search_update`: AFTER UPDATE OF the six indexed columns, `WHEN` any of them `IS NOT` its old value. Its `WHEN` lists every indexed column, so no change to an indexed column is missed.
 
 ### track_details: Coded in schema v1 foundation, extended in wave 1
 
@@ -427,7 +427,15 @@ Owner: library. File: `tables/library_track_tables.dart`. Sync: derived. Owned c
 | `artist_name` | TEXT | NOT NULL | | Name as tagged. |
 | `position` | INTEGER | NOT NULL | | Order in the tag, from 0 (the "2 artists" chips). |
 
-Primary key `(artist_key, track_id)`; index `track_artists_track` on `(track_id)`. The scanner rewrites a track's rows with `replaceTrackArtists` in the same transaction as its snapshot upsert.
+Primary key `(artist_key, track_id)`; index `track_artists_track` on `(track_id)`. The scanner rewrites a track's rows with `writeTrackNames` in the same transaction as its snapshot upsert.
+
+### track_album_artists
+
+Owner: library. File: `tables/library_track_tables.dart`. Sync: derived. Owned child of `tracks` (join `trackOwnedChildTables`), `track_artists` shape (rowid table): `track_id` (FK `tracks.id` RESTRICT), `artist_key` / `artist_name`, `position`; primary key `(artist_key, track_id)`; index `track_album_artists_track` on `(track_id)`. Rows = the owners of the track's album: the album-artist tag values split with the user's artist rules, else the first split track artist; written only for tracks that have an album key. When the album-artist tag splits into nothing, the owner is the first split track artist; a track whose split is also empty gets no owner row. Album queries skip rows whose `album_artist_key` or `album_title_key` is NULL (the `NOT IN` pair filter would otherwise match nothing), so such tracks are never owned albums. **Membership only:** album identity stays `tracks.album_artist_key` + `album_title_key` (raw joined tag text, independent of the split rules), so a rule edit changes owner rows and never an album key. An album belongs to artist X when a visible track of it (same album key) has an owner row X (`ownedAlbumsSql`, a non-correlated `IN` list); the album is then listed once, in X's own albums, never also under "appears on". Written by `writeTrackNames` (`TrackNameTable.albumArtists`) with the other lists.
+
+### track_composers and track_genres
+
+Owner: library. File: `tables/library_track_tables.dart`. Sync: derived. Owned children of `tracks` (join `trackOwnedChildTables`). Same shape as `track_artists`: `track_id` (FK `tracks.id` RESTRICT), `composer_key` / `genre_key` (`groupKey(name)`), `composer_name` / `genre_name`, `position`; primary key `(composer_key, track_id)` / `(genre_key, track_id)` (`track_genres` is `WITHOUT ROWID`, so the key-ordered Genres scan reads the name from the primary key b-tree with no row lookup; `track_artists` / `track_composers` keep a rowid, which is faster for their joins); index `track_composers_track` / `track_genres_track` on `(track_id)`. `track_genres` is the only source of the genre groups (Genres list, `SongScope.genre`, song info link); `tracks.genre` stays as the display text and `genre_search` for search. Composers are split with the user's artist rules; genres only on `;` (`genreSplitRules`). `writeTrackNames` writes the lists of one track in the batch transaction: one multi-row INSERT per list, no DELETE for a row new in the batch, one notify per table per batch.
 
 ### track_lyrics_choices: Coded with offline lyrics
 
@@ -441,7 +449,7 @@ Owner: lyrics (the table file `tables/lyrics_tables.dart` is in `database/`, whi
 
 No other indexes (the primary key is the lookup). The lyrics module writes it through `lyrics/data/lyrics_choice_store.dart` (`setLyricsOff` and `setLyricsFile` upsert, `clearLyricsChoice` deletes) and reads it with the facts query that joins `tracks`, `track_details` and this table.
 
-The schema is still v1 and changed in place. The schema guard runs only in debug builds, so a release build over an older dev database opens without this table and the GC run then fails (and is only logged): clear dev data after updating (phone: `pm clear`, Linux: isolated XDG dirs).
+The schema is still v1 and changed in place. The schema guard runs in every build, so an older dev database is refused at startup, until the first release, whatever the build mode: clear dev data after updating, deleting `kanaru.db`, `kanaru.db-wal` and `kanaru.db-shm` together (phone: `pm clear`, Linux: isolated XDG dirs).
 
 ### cover_colors: Coded in wave 1
 
@@ -660,7 +668,7 @@ Removing a repository deletes only its row; plugins keep their own `repo_url` an
 | Column | Type | Null | Default | Notes |
 |---|---|---|---|---|
 | `install_id` | TEXT | PK | | `plugin-` + 32 hex (128 bits): repository install `stableHashHex(['repo', url, slug], 32)`, file and link install `stableHashHex(['file', name, author ?? ''], 32)`. The id is not a trust boundary: an update comes only from the install source of the row. |
-| `kind` | TEXT | NOT NULL | | `CHECK (kind IN ('lyrics', 'translate', 'ai-translate', 'streaming', 'ai-chat', 'seekbar'))`, built from `PluginKindValues.values` (raw strings: `database` imports no plugin code). A test compares that set with the `PluginKind` wire names, so a new kind cannot be added to one and forgotten in the other. A new kind is a table rebuild after the first release; before it the check changes in place (stale dev databases are cleared). |
+| `kind` | TEXT | NOT NULL | | Plugin kind wire name, no CHECK: a kind from a newer app or a sync is stored and reads as no known kind. `PluginKindValues` (raw strings: `database` imports no plugin code) lists the names the app writes; a test compares it with the `PluginKind` wire names. A CHECK would make a later removal a table rebuild (`plugin_data` has a FK into `plugins`). |
 | `name` | TEXT | NOT NULL | | |
 | `author` | TEXT | NULL | | |
 | `version` | INTEGER | NOT NULL | | |
@@ -692,7 +700,7 @@ The storage is kept when the plugin is updated or repaired (the row is not touch
 
 **Tombstone.** A plugin row is never deleted. Remove, in one transaction, deletes the `plugin_data` row, sets `removed_at` and clears `package_dir`; the package folder is deleted after the commit (a failure is left to the sweep). Installing the same id again revives the row: `removed_at` cleared, new source and package columns, new consented hosts, `installed_at` = now, an empty `plugin_data` row. `PluginRows.installOrRevive` leaves a live row alone. `lyrics_source_prefs` of the first spec is not a table of this group: source order and enabled flags belong to the modules that consume plugins.
 
-The schema is still v1 and changed in place; the schema guard runs only in debug builds, so a release build over an older dev database opens without these tables. Clear dev data after updating (phone: `pm clear`, Linux: isolated XDG dirs).
+The schema is still v1 and changed in place; the schema guard runs in every build, so an older dev database is refused at startup. Until the first release this holds in every build mode: delete `kanaru.db`, `kanaru.db-wal` and `kanaru.db-shm` together (phone: `pm clear`, Linux: isolated XDG dirs).
 
 ### ai: Coded with the AI chat foundation
 

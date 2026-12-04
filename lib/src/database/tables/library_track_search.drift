@@ -4,32 +4,33 @@ import 'library_track_tables.dart';
 -- index stores no text of its own). Accents are kept; prefixes of 1-3
 -- characters are indexed.
 CREATE VIRTUAL TABLE track_search USING fts5(
-  title_search, artist_search, album_search, album_artist_search, genre_search,
+  title_search, artist_search, album_search, album_artist_search, genre_search, composer_search,
   content='tracks', content_rowid='id',
   tokenize='unicode61 remove_diacritics 0', prefix='1 2 3'
 );
 
 CREATE TRIGGER tracks_search_insert AFTER INSERT ON tracks BEGIN
-  INSERT INTO track_search (rowid, title_search, artist_search, album_search, album_artist_search, genre_search)
-  VALUES (new.id, new.title_search, new.artist_search, new.album_search, new.album_artist_search, new.genre_search);
+  INSERT INTO track_search (rowid, title_search, artist_search, album_search, album_artist_search, genre_search, composer_search)
+  VALUES (new.id, new.title_search, new.artist_search, new.album_search, new.album_artist_search, new.genre_search, new.composer_search);
 END;
 
 CREATE TRIGGER tracks_search_delete AFTER DELETE ON tracks BEGIN
-  INSERT INTO track_search (track_search, rowid, title_search, artist_search, album_search, album_artist_search, genre_search)
-  VALUES ('delete', old.id, old.title_search, old.artist_search, old.album_search, old.album_artist_search, old.genre_search);
+  INSERT INTO track_search (track_search, rowid, title_search, artist_search, album_search, album_artist_search, genre_search, composer_search)
+  VALUES ('delete', old.id, old.title_search, old.artist_search, old.album_search, old.album_artist_search, old.genre_search, old.composer_search);
 END;
 
 -- The WHEN lists every indexed column: an upsert that rewrites all columns,
 -- or a rescan that changes only `revision`, must not rewrite the index.
-CREATE TRIGGER tracks_search_update AFTER UPDATE OF title_search, artist_search, album_search, album_artist_search, genre_search ON tracks
+CREATE TRIGGER tracks_search_update AFTER UPDATE OF title_search, artist_search, album_search, album_artist_search, genre_search, composer_search ON tracks
 WHEN old.title_search IS NOT new.title_search
   OR old.artist_search IS NOT new.artist_search
   OR old.album_search IS NOT new.album_search
   OR old.album_artist_search IS NOT new.album_artist_search
   OR old.genre_search IS NOT new.genre_search
+  OR old.composer_search IS NOT new.composer_search
 BEGIN
-  INSERT INTO track_search (track_search, rowid, title_search, artist_search, album_search, album_artist_search, genre_search)
-  VALUES ('delete', old.id, old.title_search, old.artist_search, old.album_search, old.album_artist_search, old.genre_search);
-  INSERT INTO track_search (rowid, title_search, artist_search, album_search, album_artist_search, genre_search)
-  VALUES (new.id, new.title_search, new.artist_search, new.album_search, new.album_artist_search, new.genre_search);
+  INSERT INTO track_search (track_search, rowid, title_search, artist_search, album_search, album_artist_search, genre_search, composer_search)
+  VALUES ('delete', old.id, old.title_search, old.artist_search, old.album_search, old.album_artist_search, old.genre_search, old.composer_search);
+  INSERT INTO track_search (rowid, title_search, artist_search, album_search, album_artist_search, genre_search, composer_search)
+  VALUES (new.id, new.title_search, new.artist_search, new.album_search, new.album_artist_search, new.genre_search, new.composer_search);
 END;

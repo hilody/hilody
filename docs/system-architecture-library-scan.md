@@ -160,7 +160,7 @@ The consumer side (scan status as shown, folder exclusions, the lists) is in
   inside a root is `insideExisting`; a folder that contains a root is
   `containsExisting`; comparison is by whole path segments after dropping trailing
   slashes (`Live Albums` is not inside `Live`).
-- Versions: `tagsPassVersion` is 2 and `coverPassVersion` is 1
+- Versions: `tagsPassVersion` is 3 and `coverPassVersion` is 1
   (`library/domain/scan/scan_versions.dart`). Bump the first when the tag mapping
   changes, the second when the cover rules change; present rows below it are visited
   again. Version 2 added `extra_tags`: the next scan re-reads the tags of every
@@ -182,7 +182,7 @@ The consumer side (scan status as shown, folder exclusions, the lists) is in
    columns: `uid = trackUid(source.uid, locator)`, `rel_path = locator`, `mtime_ms`,
    `size_bytes`, `revision = '<mtimeMs>:<size>'`, `added_at = updated_at = now`,
    `tags_version = tagsPassVersion`, `keys_version = libraryKeysVersion`,
-   `scan_error = NULL`. `artist` is the raw artist values joined with `; `, `album_artist` and `genre` likewise; `language =
+   `scan_error = NULL` (a changed file also resets `cover_scan_version` and `cover_error`). `artist`, `album_artist` and `composer` are the raw values joined with `; `, `genre` is the split genre names joined with `; `; the child rows `track_artists`, `track_composers`, `track_album_artists` (album owners: the album-artist tag split with the artist rules, else the first track artist; only with an album), `track_genres` are written in the same batch; `language =
    languageKey(tag) ?? languageKey(detected)` and `language_detected = 1` only when
    the detection supplied it. A blank title falls back to the file stem. An empty
    album stores `album` and both album keys as NULL. `cover_scan_version` is set to 0
@@ -389,12 +389,12 @@ its `cover.jpg` without any lock between workers.
    coverPassVersion`, ordered by source and locator, minus the session skip set.
    Batches of 32 tracks, one Rust call each with a 60 s timeout (own `stuck` flag with
    `pendingNative`). Progress `(done, total)` after each batch.
-3. Per result: `Found` stores `cover_key` and the version and clears `scan_error`;
+3. Per result: `Found` stores `cover_key` and the version and clears `cover_error`;
    the reported `thumb_rel`/`full_rel` must equal `coverRelativePath(key, ...)`, else
-   the result is a transient failure (`scan_error = coverLayout`). `NoCover` clears
+   the result is a transient failure (`cover_error = coverLayout`). `NoCover` clears
    `cover_key` and bumps the version, except without sidecars (Android without the
    images permission), where key and version stay so a sidecar cover arrives later.
-   A transient failure records `scan_error` and keeps key and version. A permanent
+   A transient failure records `cover_error` and keeps key and version. A permanent
    failure (the audio file itself is unreadable) clears the key and bumps the
    version. An error writing under the cache folder (`detail` starts with `cover
    cache`; the literal is `CACHE_DETAIL_PREFIX` in `kanaru_bridge/src/api/covers.rs`,
@@ -565,12 +565,13 @@ to the snapshot columns:
 | `keys_version` | Version of the key, sort and search derivation (`libraryKeysVersion`) |
 | `cover_scan_version` | Cover pass version |
 | `lyrics_version` | Reserved for the lyrics module; 0 means no lyrics tokens |
-| `scan_error` | Error kind of the last failed pass; NULL means ok |
+| `scan_error` | Error kind of the last failed tag pass; NULL means ok |
+| `cover_error` | Error kind of the last failed cover pass; NULL means ok |
 
-Indexes: `tracks_tags_version`, `tracks_keys_version`, `tracks_cover_version`.
+Index: `tracks_cover_version`. Version checks for tags and keys run in Dart from `storedRowsOf`, so those versions have no index.
 
 **Rule.** A pass writes its version only on success or on a permanent error.
-On a transient error it writes `scan_error` and leaves the version alone, so the
+On a transient error it writes its error column (`scan_error` for tags, `cover_error` for covers) and leaves the version alone, so the
 file is tried again on the next scan.
 
 Errors from Rust (`rust/crates/`):
@@ -621,7 +622,7 @@ to an `Io` error of kind `Other`.
   absent field keeps the stored value; an explicit null writes null.
 - `status` comes from the source kind and the stored row. A new row inside a
   live folder exclusion is inserted `hidden`.
-- `title` and `title_search`, `genre` and `genre_key`, `album` and its keys go
+- `title` and `title_search`, `album` and its keys go
   together, else `ArgumentError` (see [system-architecture-library.md](./system-architecture-library.md#stored-column-rule)).
 
 ## Track lifecycle rules
@@ -1040,8 +1041,8 @@ to the old one stops matching; restoring the separators restores it).
 - **A failed scan is invisible.** `ScanFailed` is published, but Home and the library
   pages draw nothing for it, so a user who revokes the audio permission sees the
   library stop updating without a message.
-- **One `scan_error` column** serves the tag pass and the cover pass: a found cover
-  clears a permanent tag error, and the passes can overwrite each other's errors.
+- **Two error columns**: `scan_error` is the tag pass only, `cover_error` the cover
+  pass only, so neither overwrites or clears the other's error.
 - **Startup work shares the controller's loop.** Garbage collection and the custom
   cover cleanup run inside it, so they never overlap a scan, and neither can fail one.
 
@@ -1087,7 +1088,7 @@ error (filename-only), `.wma` is `Unsupported`.
 `TagFieldsDto` (numbers are `i32`/`i64`; zero audio properties and a zero duration
 are null): `title`, `artists` (every `TrackArtists`/`TrackArtist` value: repeated
 Vorbis `ARTIST`, ID3v2.4 NUL lists; else the plain artist), `album`, `albumArtists`,
-`genres`, `composer`, `year` (first four digits of RecordingDate, Year,
+`genres`, `composers` (every `Composer` value, as artists), `year` (first four digits of RecordingDate, Year,
 ReleaseDate, OriginalReleaseDate: the first one that parses), `trackNo`,
 `trackTotal`, `discNo`, `discTotal`, `titleSort`, `artistSort`, `albumSort`,
 `languageTag`, `detectedLanguage`, `comment`, `durationMs`, `bitrate`, `sampleRate`,

@@ -1,17 +1,25 @@
 import '../../../database/database.dart';
 import '../../domain/browse/browse_items.dart';
 
-/// Genres of visible tracks, ordered by the stored genre sort key. [key] is
-/// the stored `genre_key` (what `SongScope.genre` takes).
+/// SQL of [genreSummaries]; shared with the plan test.
+///
+/// `CROSS JOIN` pins the order: `track_genres` (WITHOUT ROWID, primary key
+/// `(genre_key, track_id)` holding the name) is scanned once in key order, so
+/// no sort or temp tree is needed, and visibility is probed in the partial
+/// covering index `tracks_visible`, so no `tracks` row is read.
+final String genreSummariesSql =
+    'SELECT g.genre_key AS key, MIN(g.genre_name) AS name, '
+    'COUNT(*) AS tracks '
+    'FROM track_genres g CROSS JOIN tracks t ON t.id = g.track_id '
+    "WHERE ${visibleTrackWhere('t')} "
+    'GROUP BY g.genre_key ORDER BY g.genre_key';
+
+/// Genres of visible tracks, from `track_genres` (a track in several genres
+/// counts once in each), ordered by key; the caller sorts by name. [key] is
+/// `track_genres.genre_key` (what `SongScope.genre` takes).
 Future<List<GenreSummary>> genreSummaries(AppDatabase db) async {
   final rows = await db
-      .customSelect(
-        'SELECT t.genre_key AS key, MIN(t.genre) AS name, COUNT(*) AS tracks '
-        "FROM tracks t WHERE ${visibleTrackWhere('t')} "
-        "AND t.genre_key IS NOT NULL AND t.genre_key <> '' "
-        'GROUP BY t.genre_key ORDER BY MIN(t.genre_search), t.genre_key',
-        readsFrom: {db.tracks},
-      )
+      .customSelect(genreSummariesSql, readsFrom: {db.tracks, db.trackGenres})
       .get();
   return [
     for (final r in rows)

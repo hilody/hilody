@@ -118,7 +118,7 @@ Future<void> openArtistMenu(
   viaKeyboard: viaKeyboard,
 );
 
-/// [genreKey] is the stored `genre_key`, [name] the genre as written.
+/// [genreKey] is the `track_genres.genre_key`, [name] the genre as written.
 Future<void> openGenreMenu(
   BuildContext context, {
   required String genreKey,

@@ -33,7 +33,7 @@ class RustTagReader implements TagReader {
               album: f.album,
               albumArtists: f.albumArtists,
               genres: f.genres,
-              composer: f.composer,
+              composers: f.composers,
               year: f.year,
               releaseDate: f.releaseDate,
               trackNo: f.trackNo,

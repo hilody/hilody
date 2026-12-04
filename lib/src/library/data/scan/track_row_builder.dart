@@ -13,6 +13,7 @@ import '../../domain/scan/scan_versions.dart';
 import '../../domain/scan/tag_read.dart';
 import '../../domain/tags/extra_tags.dart';
 import '../../../foundation/path/posix_path.dart';
+import '../../../foundation/text/text_fold.dart' show stripInvisible;
 
 /// What to write to `track_details` for a track.
 class DetailsPatch {
@@ -35,10 +36,12 @@ class DetailsPatch {
 
 /// One track row ready for the writer.
 class BuiltTrack {
-  const BuiltTrack({required this.row, required this.artists, this.details});
+  const BuiltTrack({required this.row, required this.names, this.details});
 
   final TracksCompanion row;
-  final List<({String key, String name})> artists;
+
+  /// Artists, composers and genres of the track, for the child tables.
+  final TrackNames names;
 
   /// Null leaves `track_details` alone.
   final DetailsPatch? details;
@@ -46,7 +49,8 @@ class BuiltTrack {
 
 String? _blank(String? s) {
   final t = s?.trim();
-  return t == null || t.isEmpty ? null : t;
+  // Invisible-only text (zero-width space etc.) counts as no value.
+  return t == null || stripInvisible(t).trim().isEmpty ? null : t;
 }
 
 String? _joined(List<String> values) {
@@ -89,18 +93,39 @@ BuiltTrack buildTrackRow({
   final rawArtists = [
     for (final a in f?.artists ?? const <String>[]) ?_blank(a),
   ];
-  final names = [
-    for (final a in artistsForRow(rawArtists, rules: splitRules)) a.name,
+  final trackArtistNames = artistsForRow(rawArtists, rules: splitRules);
+  final names = [for (final a in trackArtistNames) a.name];
+  final rawAlbumArtists = [
+    for (final a in f?.albumArtists ?? const <String>[]) ?_blank(a),
   ];
-  final albumArtist = _joined(f?.albumArtists ?? const []);
+  final albumArtist = _joined(rawAlbumArtists);
   final albumText = _blank(f?.album);
   final albumKey = albumText == null
       ? null
       : albumKeyFor(album: albumText, albumArtist: albumArtist, artists: names);
   final album = albumKey == null ? null : albumText;
-  final genreText = _joined(f?.genres ?? const []);
-  final genreKey = genreText == null ? null : groupKey(genreText);
-  final genre = genreKey == null || genreKey.isEmpty ? null : genreText;
+  // Owners of the album (membership only; the album key above is unchanged):
+  // the album-artist tag split with the artist rules, else (also when the
+  // tag splits to nothing) the first track artist. Only tracks that have an
+  // album key.
+  final taggedOwners = artistsForRow(rawAlbumArtists, rules: splitRules);
+  final albumOwners = albumKey == null
+      ? const <TrackName>[]
+      : taggedOwners.isNotEmpty
+      ? taggedOwners
+      : trackArtistNames.take(1).toList();
+  // Genres split on `;` only; names without a key are dropped.
+  final genreNames = artistsForRow([
+    for (final g in f?.genres ?? const <String>[]) ?_blank(g),
+  ], rules: ArtistSplitRules.genreSplitRules);
+  final genreText = genreNames.isEmpty
+      ? null
+      : genreNames.map((g) => g.name).join('; ');
+  final genre = genreText;
+  final rawComposers = [
+    for (final c in f?.composers ?? const <String>[]) ?_blank(c),
+  ];
+  final composerNames = artistsForRow(rawComposers, rules: splitRules);
   final albumArtistForSearch =
       albumArtist ?? (names.isEmpty ? null : names.first);
   final tagLanguage = languageKey(f?.languageTag);
@@ -132,7 +157,7 @@ BuiltTrack buildTrackRow({
     album: Value(album),
     albumArtist: Value(albumArtist),
     genre: Value(genre),
-    composer: Value(_blank(f?.composer)),
+    composer: Value(rawComposers.isEmpty ? null : rawComposers.join('; ')),
     language: Value(language),
     artistSort: Value(_sortOrNull(f?.artistSort)),
     albumSort: Value(_sortOrNull(f?.albumSort)),
@@ -142,7 +167,11 @@ BuiltTrack buildTrackRow({
       albumArtistForSearch == null ? null : searchForm(albumArtistForSearch),
     ),
     genreSearch: Value(genre == null ? null : searchForm(genre)),
-    genreKey: Value(genre == null ? null : genreKey),
+    composerSearch: Value(
+      composerNames.isEmpty
+          ? null
+          : searchForm(composerNames.map((c) => c.name).join(' ')),
+    ),
     languageDetected: Value(!languageFromTag && language != null ? 1 : 0),
     albumArtistKey: Value(albumKey?.artistKey),
     albumTitleKey: Value(albumKey?.titleKey),
@@ -161,6 +190,7 @@ BuiltTrack buildTrackRow({
     keysVersion: const Value(libraryKeysVersion),
     scanError: Value(error?.kind),
     coverScanVersion: resetCovers ? const Value(0) : const Value.absent(),
+    coverError: resetCovers ? const Value(null) : const Value.absent(),
     addedAt: Value(now),
     updatedAt: Value(now),
   );
@@ -177,7 +207,12 @@ BuiltTrack buildTrackRow({
       (stored?.hasDetails ?? false);
   return BuiltTrack(
     row: row,
-    artists: artistsForRow(rawArtists, rules: splitRules),
+    names: TrackNames({
+      TrackNameTable.artists: trackArtistNames,
+      TrackNameTable.albumArtists: albumOwners,
+      TrackNameTable.composers: composerNames,
+      TrackNameTable.genres: genreNames,
+    }),
     details: writeDetails
         ? DetailsPatch(
             comment: Value(comment),

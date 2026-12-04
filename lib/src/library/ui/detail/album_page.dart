@@ -75,7 +75,11 @@ class AlbumPage extends ConsumerWidget {
               radius: radius,
             ),
             title: album.title,
-            line2: _artistLine(context, key, album),
+            line2: _artistLine(
+              context,
+              ref.watch(albumOwnerKeyProvider(key)).value,
+              album,
+            ),
             line3: [
               l10n.librarySongCount(album.trackCount),
               formatTotalDuration(l10n, album.durationMs),
@@ -99,11 +103,12 @@ class AlbumPage extends ConsumerWidget {
     );
   }
 
-  /// Second line: the album artist (a link when the album has an artist key)
+  /// Second line: the album artist (a link to the first owner when the album
+  /// has one)
   /// and the year; null when the album has neither.
   KDetailLine? _artistLine(
     BuildContext context,
-    AlbumKey key,
+    String? ownerKey,
     AlbumSummary album,
   ) {
     final name = album.artist;
@@ -113,11 +118,11 @@ class AlbumPage extends ConsumerWidget {
     }
     return KDetailLine(
       text: name,
-      onTap: key.artistKey.isEmpty
+      onTap: ownerKey == null || ownerKey.isEmpty
           ? null
           : () => openLibraryPage(
               context,
-              LibraryLocations.artist(ArtistKey(key.artistKey)),
+              LibraryLocations.artist(ArtistKey(ownerKey)),
             ),
       trailing: year?.toString(),
     );

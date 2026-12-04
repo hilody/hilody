@@ -180,6 +180,12 @@ void main() {
           t.name,
         );
       }
+      for (final k in FlatStroke.values) {
+        expect(
+          flatLookOf(FlatSeekOptions(stroke: k), _appPaint, null).stroke.name,
+          k.name,
+        );
+      }
       for (final t in SeekThumb.values) {
         expect(
           flatLookOf(FlatSeekOptions(thumb: t), _appPaint, null).thumb.name,

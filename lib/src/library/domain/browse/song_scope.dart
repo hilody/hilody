@@ -19,7 +19,10 @@ sealed class SongScope {
   /// play such a page; it never replaces [SongScope.artist].
   const factory SongScope.albumArtist(ArtistKey key) = AlbumArtistSongs;
 
-  /// Tracks of one genre ([genreKey] is the stored `genre_key`).
+  /// Tracks with a `track_composers` row of [key] (same key space as artists).
+  const factory SongScope.composer(ArtistKey key) = ComposerSongs;
+
+  /// Tracks of one genre ([genreKey] is a `track_genres.genre_key`).
   const factory SongScope.genre(String genreKey) = GenreSongs;
 
   /// Tracks of one ISO 639-3 language; null = tracks without a language.
@@ -65,6 +68,17 @@ class ArtistSongs extends SongScope {
 
   @override
   int get hashCode => Object.hash('artist', key);
+}
+
+class ComposerSongs extends SongScope {
+  const ComposerSongs(this.key);
+  final ArtistKey key;
+
+  @override
+  bool operator ==(Object other) => other is ComposerSongs && other.key == key;
+
+  @override
+  int get hashCode => Object.hash('composer', key);
 }
 
 class AlbumArtistSongs extends SongScope {

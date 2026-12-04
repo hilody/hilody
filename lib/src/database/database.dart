@@ -18,6 +18,6 @@ export 'track_lifecycle.dart';
 export 'track_snapshot.dart';
 export 'track_gc.dart';
 export 'track_visibility.dart';
-export 'track_artists_write.dart';
+export 'track_names_write.dart';
 export 'track_details_write.dart';
 export 'track_missing.dart';

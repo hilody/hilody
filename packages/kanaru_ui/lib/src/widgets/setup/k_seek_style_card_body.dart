@@ -11,9 +11,9 @@ import 'k_seek_style_card_parts.dart';
 const double _wellGap = 6;
 
 /// What a [KSeekStyleCard] shows inside its frame: the preview well, the title
-/// line with the optional ★, the caption line and, on the chosen card, the
-/// tick badge in the top-right corner and the action row. Excludes the text from semantics: the card
-/// node carries the label.
+/// line ([★] title [⚙]: one line, ellipsis, the marks keep their place), the
+/// caption line and, on the chosen card, the tick badge in the top-right
+/// corner. Excludes the text from semantics: the card node carries the label.
 class SeekStyleCardBody extends StatelessWidget {
   const SeekStyleCardBody({
     super.key,
@@ -22,23 +22,32 @@ class SeekStyleCardBody extends StatelessWidget {
     required this.caption,
     required this.selected,
     required this.fallback,
-    required this.action,
   });
 
   final Widget preview;
   final String title;
   final String caption;
   final bool selected;
-  final KFallbackMark? fallback;
-  final KCardAction? action;
+  final bool fallback;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final animate = !MediaQuery.disableAnimationsOf(context);
-    final fallback = this.fallback;
-    final action = this.action;
+    final titleStyle = text.bodyLarge!.copyWith(
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+    );
+    final captionStyle = text.bodySmall!.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    // Height of two caption lines at the current text scale.
+    // (a laid-out line is a whole number of logical pixels tall).
+    final captionLines =
+        2 *
+        (MediaQuery.textScalerOf(context).scale(captionStyle.fontSize!) *
+                (captionStyle.height ?? 1))
+            .ceilToDouble();
     final column = Padding(
       // The mockup's 10 / 10 / 12 inside its 2 px border: the border here
       // is paint only, so it is part of the padding.
@@ -65,53 +74,64 @@ class SeekStyleCardBody extends StatelessWidget {
             ),
           ),
           const KGap(_wellGap),
-          // Every title line is as tall as the ★ box, so cards with and
-          // without a ★ stay the same height.
+          // Every title line is the same height, so cards with and without
+          // marks stay equal.
           ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: fallbackStarBox),
+            constraints: const BoxConstraints(
+              minHeight: seekStyleTitleLineHeight,
+            ),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (fallback) const SeekStyleFallbackStar(),
                 Expanded(
                   child: ExcludeSemantics(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: KSpace.x1),
                       child: Text(
                         title,
-                        style: text.bodyLarge?.copyWith(
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w600,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: titleStyle,
+                        // A fixed line height: stacked Vietnamese marks never
+                        // make one card taller than the others.
+                        strutStyle: StrutStyle.fromTextStyle(
+                          titleStyle,
+                          forceStrutHeight: true,
                         ),
                       ),
                     ),
                   ),
                 ),
-                if (fallback != null) FallbackStarButton(mark: fallback),
+                if (selected) const SeekStyleOptionsMark(),
               ],
             ),
           ),
           Row(
             children: [
               Expanded(
-                child: ExcludeSemantics(
-                  child: Text(
-                    caption,
-                    style: text.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                child: ConstrainedBox(
+                  // Two caption lines are always reserved, so cards of one
+                  // row stay as tall as each other whether their caption
+                  // takes one line or two; a longer one is clamped to two lines
+                  // with an ellipsis so no card grows taller.
+                  constraints: BoxConstraints(minHeight: captionLines),
+                  child: ExcludeSemantics(
+                    child: Text(
+                      caption,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: captionStyle,
+                      strutStyle: StrutStyle.fromTextStyle(
+                        captionStyle,
+                        forceStrutHeight: true,
+                      ),
                     ),
                   ),
                 ),
               ),
             ],
           ),
-          if (selected && action != null) ...[
-            const KGap(KSpace.x2),
-            SizedBox(
-              width: double.infinity,
-              child: CardActionButton(action: action),
-            ),
-          ],
         ],
       ),
     );

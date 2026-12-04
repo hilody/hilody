@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_repo_rows.dart';
+import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 import 'package:kanaru/src/plugins/domain/net/address_rules.dart';
 
 import 'support/test_db.dart';
@@ -96,15 +97,18 @@ void main() {
       );
     });
 
-    test('unknown origin and kind are refused', () async {
+    test('an unknown origin is refused', () async {
       await expectLater(
         _insertPlugin(db, {'origin': 'zip'}),
         throwsConstraint('CHECK'),
       );
-      await expectLater(
-        _insertPlugin(db, {'kind': 'source'}),
-        throwsConstraint('CHECK'),
-      );
+    });
+
+    test('an unknown kind is stored and reads as no kind', () async {
+      await _insertPlugin(db, {'kind': 'source'});
+      final row = await db.select(db.plugins).getSingle();
+      expect(row.kind, 'source');
+      expect(row.pluginKind, isNull);
     });
 
     test('every kind of the app is accepted', () async {

@@ -120,9 +120,35 @@ class _PlaybackWaveformSeekBarState
     final shown = scrubbed != null ? Duration(seconds: scrubbed) : position;
     final entry = ref.watch(nowPlayingProvider.select((n) => n.value?.entryId));
     final style = ref.watch(seekBarStyleProvider);
-    final squiggle = ref.watch(squiggleSeekOptionsProvider);
-    final wave = ref.watch(waveSeekOptionsProvider);
-    final flatOptions = ref.watch(flatSeekOptionsProvider);
+    final fallbackStyle = ref.watch(seekBarFallbackProvider);
+    // Each style reads only its own tuning, and only when it is drawn (chosen
+    // or as the ★ stand-in), so another style's change never rebuilds this.
+    final isWave = waveSeekBarStyles.contains(style);
+    final squiggleStyle =
+        style == SeekBarStyle.squiggle ||
+        (isWave && fallbackStyle == SeekBarFallback.squiggle);
+    final flatStyle =
+        style == SeekBarStyle.flat ||
+        (isWave && fallbackStyle == SeekBarFallback.flat);
+    final wave = ref.watch(
+      seekStyleTuningProvider.select(
+        (t) => isWave ? waveOptionsOf(t, style) : WaveSeekOptions.defaults,
+      ),
+    );
+    final squiggle = ref.watch(
+      seekStyleTuningProvider.select(
+        (t) => squiggleStyle
+            ? squiggleOptionsOf(t, SeekBarStyle.squiggle)
+            : SquiggleSeekOptions.defaults,
+      ),
+    );
+    final flatOptions = ref.watch(
+      seekStyleTuningProvider.select(
+        (t) => flatStyle
+            ? flatOptionsOf(t, SeekBarStyle.flat)
+            : FlatSeekOptions.defaults,
+      ),
+    );
     final paint = ref.watch(seekPaintProvider);
     final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
     final playing = ref.watch(isPlayingProvider);
@@ -195,7 +221,7 @@ class _PlaybackWaveformSeekBarState
         levels: ready ? view.levels : null,
         levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,
         fallback: _fallbackTrack(
-          ref.watch(seekBarFallbackProvider),
+          fallbackStyle,
           playing,
           squiggle,
           flatOptions,

@@ -2,21 +2,33 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:sqlite3/common.dart' show CommonDatabase;
 
 import 'app_database.drift.dart';
 import 'schema_guard.dart';
 import 'tables.dart';
 
-/// Per-connection settings every Kanaru database connection needs: foreign
-/// keys enforced and triggers firing recursively. Extensions open on
+/// Settings every Kanaru database connection needs. Extensions open on
 /// `AppDatabase.openedConnection()`, never on an executor of their own. Pass it
 /// as `NativeDatabase(setup:)` / `createInBackground(setup:)`; [AppDatabase]
-/// runs the same pragmas again when it opens, so a connection created
-/// elsewhere is covered too.
+/// repeats the per-connection pragmas (foreign keys, triggers, limits) when it
+/// opens, but WAL itself comes only from here, so every production connection
+/// must pass it.
+///
+/// Order matters: `busy_timeout` comes first because switching to WAL needs a
+/// lock another process (a second desktop instance) may hold. WAL with
+/// `synchronous = NORMAL` makes a commit cost a log append instead of two
+/// fsyncs. Trade-off: after a power loss or OS crash the last commits may be
+/// lost (the file stays consistent); an app crash or kill loses nothing.
+/// `journal_mode` is persistent in the file and reports `memory` for in-memory
+/// databases. `journal_size_limit` shrinks the `-wal` file back to 8 MiB after
+/// a big transaction.
 void configureConnection(CommonDatabase db) {
   db
+    ..execute('PRAGMA busy_timeout = 5000')
+    ..execute('PRAGMA journal_mode = WAL')
+    ..execute('PRAGMA synchronous = NORMAL')
+    ..execute('PRAGMA journal_size_limit = 8388608')
     ..execute('PRAGMA foreign_keys = ON')
     ..execute('PRAGMA recursive_triggers = ON');
 }
@@ -32,6 +44,9 @@ void configureConnection(CommonDatabase db) {
     Tracks,
     TrackDetails,
     TrackArtists,
+    TrackComposers,
+    TrackAlbumArtists,
+    TrackGenres,
     CoverColors,
     CustomCovers,
     PlayLog,
@@ -101,9 +116,18 @@ class AppDatabase extends $AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
     beforeOpen: (details) async {
+      // `journal_mode` is a property of the file, set once by
+      // [configureConnection]; only per-connection pragmas repeat here.
+      await customStatement('PRAGMA busy_timeout = 5000');
+      await customStatement('PRAGMA synchronous = NORMAL');
+      await customStatement('PRAGMA journal_size_limit = 8388608');
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA recursive_triggers = ON');
-      if (kDebugMode && !_isReferenceDatabase) {
+      // Pre-release guard: schema v1 changes in place, so a file from an older
+      // build is refused. After the first schema bump migrations take over and
+      // a migrated file no longer matches a fresh schema text for text, so the
+      // guard switches itself off there.
+      if (!_isReferenceDatabase && schemaVersion == 1) {
         await verifyDevSchema(this, openReference: _ReferenceAppDatabase.new);
       }
       // No transaction is in flight at open, so a set switch is stale

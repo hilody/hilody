@@ -37,6 +37,36 @@ void main() {
     }
   }
 
+  Future<void> owners(int id, List<String> keys) async {
+    for (var i = 0; i < keys.length; i++) {
+      await db
+          .into(db.trackAlbumArtists)
+          .insert(
+            TrackAlbumArtistsCompanion.insert(
+              trackId: id,
+              artistKey: keys[i],
+              artistName: keys[i],
+              position: i,
+            ),
+          );
+    }
+  }
+
+  Future<void> genres(int id, List<String> names) async {
+    for (var i = 0; i < names.length; i++) {
+      await db
+          .into(db.trackGenres)
+          .insert(
+            TrackGenresCompanion.insert(
+              trackId: id,
+              genreKey: names[i].toLowerCase(),
+              genreName: names[i],
+              position: i,
+            ),
+          );
+    }
+  }
+
   test('a present track gives every field', () async {
     final id = await addTrack(
       db,
@@ -53,7 +83,6 @@ void main() {
         albumTitleKey: Value('album'),
         albumDisplayArtist: Value('The Band'),
         genre: Value('Rock'),
-        genreKey: Value('rock'),
         composer: Value('Me'),
         language: Value('vi'),
         languageDetected: Value(1),
@@ -74,6 +103,8 @@ void main() {
         scanError: Value('bad frame'),
       ),
     );
+    await genres(id, ['Rock']);
+    await owners(id, ['band']);
     await db
         .into(db.trackDetails)
         .insert(
@@ -170,6 +201,7 @@ void main() {
   test('artists keep their position and the album artist stays', () async {
     final id = await addTrack(db, source, locator: 'a.mp3');
     await artists(id, ['Zed', 'Amy', 'Max']);
+    await owners(id, ['k-Zed', 'k-Amy']);
     await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
       const TracksCompanion(
         albumArtist: Value('Zed'),
@@ -180,7 +212,34 @@ void main() {
     expect([for (final a in d.artists) a.name], ['Zed', 'Amy', 'Max']);
     expect(d.artists.first.key, ArtistKey('k-Zed'));
     expect(d.albumArtist, 'Zed');
+    // One link, to the first owner.
     expect(d.albumArtistKey, ArtistKey('k-Zed'));
+  });
+
+  test('genre text stays whole, the link key is the first genre', () async {
+    final id = await addTrack(db, source, locator: 'a.mp3');
+    await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(genre: Value('Rock; Pop')),
+    );
+    await genres(id, ['Rock', 'Pop']);
+    final d = (await read(id))!;
+    expect((d.genre, d.genreKey), ('Rock; Pop', 'rock'));
+  });
+
+  test('a change only in track_genres re-emits the details', () async {
+    final id = await addTrack(db, source, locator: 'a.mp3');
+    await genres(id, ['Rock']);
+    final seen = <String?>[];
+    final sub = watchSongDetails(db, TrackId(id)).listen((d) {
+      seen.add(d?.genreKey);
+    });
+    addTearDown(sub.cancel);
+    await pumpEventQueue();
+    await db.customStatement('DELETE FROM track_genres');
+    await genres(id, ['Jazz']);
+    await pumpEventQueue(times: 50);
+    expect(seen.first, 'rock');
+    expect(seen.last, 'jazz');
   });
 
   test('a cue suffix is stripped from the path and the format', () async {

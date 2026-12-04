@@ -37,7 +37,7 @@ typedef $$TracksTableCreateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<String?> albumSearch,
   i0.Value<String?> albumArtistSearch,
   i0.Value<String?> genreSearch,
-  i0.Value<String?> genreKey,
+  i0.Value<String?> composerSearch,
   i0.Value<int> languageDetected,
   i0.Value<String?> albumArtistKey,
   i0.Value<String?> albumTitleKey,
@@ -59,6 +59,7 @@ typedef $$TracksTableCreateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<int> coverScanVersion,
   i0.Value<int> lyricsVersion,
   i0.Value<String?> scanError,
+  i0.Value<String?> coverError,
   i0.Value<String?> nameKey,
   i0.Value<int> dupHidden,
   i0.Value<int?> rating,
@@ -98,7 +99,7 @@ typedef $$TracksTableUpdateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<String?> albumSearch,
   i0.Value<String?> albumArtistSearch,
   i0.Value<String?> genreSearch,
-  i0.Value<String?> genreKey,
+  i0.Value<String?> composerSearch,
   i0.Value<int> languageDetected,
   i0.Value<String?> albumArtistKey,
   i0.Value<String?> albumTitleKey,
@@ -120,6 +121,7 @@ typedef $$TracksTableUpdateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<int> coverScanVersion,
   i0.Value<int> lyricsVersion,
   i0.Value<String?> scanError,
+  i0.Value<String?> coverError,
   i0.Value<String?> nameKey,
   i0.Value<int> dupHidden,
   i0.Value<int?> rating,
@@ -198,6 +200,80 @@ final class $$TracksTableReferences
         .filter((f) => f.trackId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_trackArtistsRefsTable($_db));
+    return i0.ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static i0.MultiTypedResultKey<i1.$TrackComposersTable, List<i1.TrackComposer>>
+  _trackComposersRefsTable(i0.GeneratedDatabase db) =>
+      i0.MultiTypedResultKey.fromTable(
+        i5.ReadDatabaseContainer(db)
+            .resultSet<i1.$TrackComposersTable>('track_composers'),
+        aliasName: 'tracks__id__track_composers__track_id',
+      );
+
+  i1.$$TrackComposersTableProcessedTableManager get trackComposersRefs {
+    final manager = i1
+        .$$TrackComposersTableTableManager(
+          $_db,
+          i5.ReadDatabaseContainer($_db)
+              .resultSet<i1.$TrackComposersTable>('track_composers'),
+        )
+        .filter((f) => f.trackId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_trackComposersRefsTable($_db));
+    return i0.ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static i0.MultiTypedResultKey<
+    i1.$TrackAlbumArtistsTable,
+    List<i1.TrackAlbumArtist>
+  >
+  _trackAlbumArtistsRefsTable(i0.GeneratedDatabase db) =>
+      i0.MultiTypedResultKey.fromTable(
+        i5.ReadDatabaseContainer(db)
+            .resultSet<i1.$TrackAlbumArtistsTable>('track_album_artists'),
+        aliasName: 'tracks__id__track_album_artists__track_id',
+      );
+
+  i1.$$TrackAlbumArtistsTableProcessedTableManager get trackAlbumArtistsRefs {
+    final manager = i1
+        .$$TrackAlbumArtistsTableTableManager(
+          $_db,
+          i5.ReadDatabaseContainer($_db)
+              .resultSet<i1.$TrackAlbumArtistsTable>('track_album_artists'),
+        )
+        .filter((f) => f.trackId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _trackAlbumArtistsRefsTable($_db),
+    );
+    return i0.ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static i0.MultiTypedResultKey<i1.$TrackGenresTable, List<i1.TrackGenre>>
+  _trackGenresRefsTable(i0.GeneratedDatabase db) =>
+      i0.MultiTypedResultKey.fromTable(
+        i5.ReadDatabaseContainer(db)
+            .resultSet<i1.$TrackGenresTable>('track_genres'),
+        aliasName: 'tracks__id__track_genres__track_id',
+      );
+
+  i1.$$TrackGenresTableProcessedTableManager get trackGenresRefs {
+    final manager = i1
+        .$$TrackGenresTableTableManager(
+          $_db,
+          i5.ReadDatabaseContainer($_db)
+              .resultSet<i1.$TrackGenresTable>('track_genres'),
+        )
+        .filter((f) => f.trackId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_trackGenresRefsTable($_db));
     return i0.ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -343,8 +419,8 @@ class $$TracksTableFilterComposer
     builder: (column) => i0.ColumnFilters(column),
   );
 
-  i0.ColumnFilters<String> get genreKey => $composableBuilder(
-    column: $table.genreKey,
+  i0.ColumnFilters<String> get composerSearch => $composableBuilder(
+    column: $table.composerSearch,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -450,6 +526,11 @@ class $$TracksTableFilterComposer
 
   i0.ColumnFilters<String> get scanError => $composableBuilder(
     column: $table.scanError,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get coverError => $composableBuilder(
+    column: $table.coverError,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -573,6 +654,87 @@ class $$TracksTableFilterComposer
             $db: $db,
             $table: i5.ReadDatabaseContainer($db)
                 .resultSet<i1.$TrackArtistsTable>('track_artists'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  i0.Expression<bool> trackComposersRefs(
+    i0.Expression<bool> Function(i1.$$TrackComposersTableFilterComposer f) f,
+  ) {
+    final i1.$$TrackComposersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TrackComposersTable>('track_composers'),
+      getReferencedColumn: (t) => t.trackId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TrackComposersTableFilterComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TrackComposersTable>('track_composers'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  i0.Expression<bool> trackAlbumArtistsRefs(
+    i0.Expression<bool> Function(i1.$$TrackAlbumArtistsTableFilterComposer f) f,
+  ) {
+    final i1.$$TrackAlbumArtistsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TrackAlbumArtistsTable>('track_album_artists'),
+      getReferencedColumn: (t) => t.trackId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TrackAlbumArtistsTableFilterComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TrackAlbumArtistsTable>('track_album_artists'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  i0.Expression<bool> trackGenresRefs(
+    i0.Expression<bool> Function(i1.$$TrackGenresTableFilterComposer f) f,
+  ) {
+    final i1.$$TrackGenresTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TrackGenresTable>('track_genres'),
+      getReferencedColumn: (t) => t.trackId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TrackGenresTableFilterComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TrackGenresTable>('track_genres'),
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -722,8 +884,8 @@ class $$TracksTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
-  i0.ColumnOrderings<String> get genreKey => $composableBuilder(
-    column: $table.genreKey,
+  i0.ColumnOrderings<String> get composerSearch => $composableBuilder(
+    column: $table.composerSearch,
     builder: (column) => i0.ColumnOrderings(column),
   );
 
@@ -829,6 +991,11 @@ class $$TracksTableOrderingComposer
 
   i0.ColumnOrderings<String> get scanError => $composableBuilder(
     column: $table.scanError,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get coverError => $composableBuilder(
+    column: $table.coverError,
     builder: (column) => i0.ColumnOrderings(column),
   );
 
@@ -1011,8 +1178,10 @@ class $$TracksTableAnnotationComposer
     builder: (column) => column,
   );
 
-  i0.GeneratedColumn<String> get genreKey =>
-      $composableBuilder(column: $table.genreKey, builder: (column) => column);
+  i0.GeneratedColumn<String> get composerSearch => $composableBuilder(
+    column: $table.composerSearch,
+    builder: (column) => column,
+  );
 
   i0.GeneratedColumn<int> get languageDetected => $composableBuilder(
     column: $table.languageDetected,
@@ -1096,6 +1265,11 @@ class $$TracksTableAnnotationComposer
 
   i0.GeneratedColumn<String> get scanError =>
       $composableBuilder(column: $table.scanError, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get coverError => $composableBuilder(
+    column: $table.coverError,
+    builder: (column) => column,
+  );
 
   i0.GeneratedColumn<String> get nameKey =>
       $composableBuilder(column: $table.nameKey, builder: (column) => column);
@@ -1213,6 +1387,91 @@ class $$TracksTableAnnotationComposer
     );
     return f(composer);
   }
+
+  i0.Expression<T> trackComposersRefs<T extends Object>(
+    i0.Expression<T> Function(i1.$$TrackComposersTableAnnotationComposer a) f,
+  ) {
+    final i1.$$TrackComposersTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: i5.ReadDatabaseContainer($db)
+              .resultSet<i1.$TrackComposersTable>('track_composers'),
+          getReferencedColumn: (t) => t.trackId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => i1.$$TrackComposersTableAnnotationComposer(
+                $db: $db,
+                $table: i5.ReadDatabaseContainer($db)
+                    .resultSet<i1.$TrackComposersTable>('track_composers'),
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  i0.Expression<T> trackAlbumArtistsRefs<T extends Object>(
+    i0.Expression<T> Function(i1.$$TrackAlbumArtistsTableAnnotationComposer a)
+    f,
+  ) {
+    final i1.$$TrackAlbumArtistsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: i5.ReadDatabaseContainer($db)
+              .resultSet<i1.$TrackAlbumArtistsTable>('track_album_artists'),
+          getReferencedColumn: (t) => t.trackId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => i1.$$TrackAlbumArtistsTableAnnotationComposer(
+                $db: $db,
+                $table: i5.ReadDatabaseContainer(
+                  $db,
+                ).resultSet<i1.$TrackAlbumArtistsTable>('track_album_artists'),
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
+  i0.Expression<T> trackGenresRefs<T extends Object>(
+    i0.Expression<T> Function(i1.$$TrackGenresTableAnnotationComposer a) f,
+  ) {
+    final i1.$$TrackGenresTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TrackGenresTable>('track_genres'),
+      getReferencedColumn: (t) => t.trackId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TrackGenresTableAnnotationComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TrackGenresTable>('track_genres'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$TracksTableTableManager
@@ -1232,6 +1491,9 @@ class $$TracksTableTableManager
             bool sourceId,
             bool trackDetailsRefs,
             bool trackArtistsRefs,
+            bool trackComposersRefs,
+            bool trackAlbumArtistsRefs,
+            bool trackGenresRefs,
           })
         > {
   $$TracksTableTableManager(i0.GeneratedDatabase db, i1.$TracksTable table)
@@ -1274,7 +1536,7 @@ class $$TracksTableTableManager
                 i0.Value<String?> albumSearch = const i0.Value.absent(),
                 i0.Value<String?> albumArtistSearch = const i0.Value.absent(),
                 i0.Value<String?> genreSearch = const i0.Value.absent(),
-                i0.Value<String?> genreKey = const i0.Value.absent(),
+                i0.Value<String?> composerSearch = const i0.Value.absent(),
                 i0.Value<int> languageDetected = const i0.Value.absent(),
                 i0.Value<String?> albumArtistKey = const i0.Value.absent(),
                 i0.Value<String?> albumTitleKey = const i0.Value.absent(),
@@ -1296,6 +1558,7 @@ class $$TracksTableTableManager
                 i0.Value<int> coverScanVersion = const i0.Value.absent(),
                 i0.Value<int> lyricsVersion = const i0.Value.absent(),
                 i0.Value<String?> scanError = const i0.Value.absent(),
+                i0.Value<String?> coverError = const i0.Value.absent(),
                 i0.Value<String?> nameKey = const i0.Value.absent(),
                 i0.Value<int> dupHidden = const i0.Value.absent(),
                 i0.Value<int?> rating = const i0.Value.absent(),
@@ -1334,7 +1597,7 @@ class $$TracksTableTableManager
                 albumSearch: albumSearch,
                 albumArtistSearch: albumArtistSearch,
                 genreSearch: genreSearch,
-                genreKey: genreKey,
+                composerSearch: composerSearch,
                 languageDetected: languageDetected,
                 albumArtistKey: albumArtistKey,
                 albumTitleKey: albumTitleKey,
@@ -1356,6 +1619,7 @@ class $$TracksTableTableManager
                 coverScanVersion: coverScanVersion,
                 lyricsVersion: lyricsVersion,
                 scanError: scanError,
+                coverError: coverError,
                 nameKey: nameKey,
                 dupHidden: dupHidden,
                 rating: rating,
@@ -1396,7 +1660,7 @@ class $$TracksTableTableManager
                 i0.Value<String?> albumSearch = const i0.Value.absent(),
                 i0.Value<String?> albumArtistSearch = const i0.Value.absent(),
                 i0.Value<String?> genreSearch = const i0.Value.absent(),
-                i0.Value<String?> genreKey = const i0.Value.absent(),
+                i0.Value<String?> composerSearch = const i0.Value.absent(),
                 i0.Value<int> languageDetected = const i0.Value.absent(),
                 i0.Value<String?> albumArtistKey = const i0.Value.absent(),
                 i0.Value<String?> albumTitleKey = const i0.Value.absent(),
@@ -1418,6 +1682,7 @@ class $$TracksTableTableManager
                 i0.Value<int> coverScanVersion = const i0.Value.absent(),
                 i0.Value<int> lyricsVersion = const i0.Value.absent(),
                 i0.Value<String?> scanError = const i0.Value.absent(),
+                i0.Value<String?> coverError = const i0.Value.absent(),
                 i0.Value<String?> nameKey = const i0.Value.absent(),
                 i0.Value<int> dupHidden = const i0.Value.absent(),
                 i0.Value<int?> rating = const i0.Value.absent(),
@@ -1456,7 +1721,7 @@ class $$TracksTableTableManager
                 albumSearch: albumSearch,
                 albumArtistSearch: albumArtistSearch,
                 genreSearch: genreSearch,
-                genreKey: genreKey,
+                composerSearch: composerSearch,
                 languageDetected: languageDetected,
                 albumArtistKey: albumArtistKey,
                 albumTitleKey: albumTitleKey,
@@ -1478,6 +1743,7 @@ class $$TracksTableTableManager
                 coverScanVersion: coverScanVersion,
                 lyricsVersion: lyricsVersion,
                 scanError: scanError,
+                coverError: coverError,
                 nameKey: nameKey,
                 dupHidden: dupHidden,
                 rating: rating,
@@ -1502,6 +1768,9 @@ class $$TracksTableTableManager
                 sourceId = false,
                 trackDetailsRefs = false,
                 trackArtistsRefs = false,
+                trackComposersRefs = false,
+                trackAlbumArtistsRefs = false,
+                trackGenresRefs = false,
               }) {
                 return i0.PrefetchHooks(
                   db: db,
@@ -1512,6 +1781,18 @@ class $$TracksTableTableManager
                     if (trackArtistsRefs)
                       i5.ReadDatabaseContainer(db)
                           .resultSet<i1.$TrackArtistsTable>('track_artists'),
+                    if (trackComposersRefs)
+                      i5.ReadDatabaseContainer(
+                        db,
+                      ).resultSet<i1.$TrackComposersTable>('track_composers'),
+                    if (trackAlbumArtistsRefs)
+                      i5.ReadDatabaseContainer(db)
+                          .resultSet<i1.$TrackAlbumArtistsTable>(
+                            'track_album_artists',
+                          ),
+                    if (trackGenresRefs)
+                      i5.ReadDatabaseContainer(db)
+                          .resultSet<i1.$TrackGenresTable>('track_genres'),
                   ],
                   addJoins:
                       <
@@ -1579,6 +1860,57 @@ class $$TracksTableTableManager
                           referencedColumn: 'track_id',
                           typedResults: items,
                         ),
+                      if (trackComposersRefs)
+                        await i0.$_getPrefetchedDataByColumns<
+                          i1.Track,
+                          i1.$TracksTable,
+                          i1.TrackComposer,
+                          i1.$TrackComposersTable
+                        >(
+                          currentTable: table,
+                          referencedTable: i1.$$TracksTableReferences
+                              ._trackComposersRefsTable(db),
+                          managerFromTypedResult: (p0) => i1
+                              .$$TracksTableReferences(db, table, p0)
+                              .trackComposersRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'track_id',
+                          typedResults: items,
+                        ),
+                      if (trackAlbumArtistsRefs)
+                        await i0.$_getPrefetchedDataByColumns<
+                          i1.Track,
+                          i1.$TracksTable,
+                          i1.TrackAlbumArtist,
+                          i1.$TrackAlbumArtistsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: i1.$$TracksTableReferences
+                              ._trackAlbumArtistsRefsTable(db),
+                          managerFromTypedResult: (p0) => i1
+                              .$$TracksTableReferences(db, table, p0)
+                              .trackAlbumArtistsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'track_id',
+                          typedResults: items,
+                        ),
+                      if (trackGenresRefs)
+                        await i0.$_getPrefetchedDataByColumns<
+                          i1.Track,
+                          i1.$TracksTable,
+                          i1.TrackGenre,
+                          i1.$TrackGenresTable
+                        >(
+                          currentTable: table,
+                          referencedTable: i1.$$TracksTableReferences
+                              ._trackGenresRefsTable(db),
+                          managerFromTypedResult: (p0) => i1
+                              .$$TracksTableReferences(db, table, p0)
+                              .trackGenresRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'track_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -1603,6 +1935,9 @@ typedef $$TracksTableProcessedTableManager =
         bool sourceId,
         bool trackDetailsRefs,
         bool trackArtistsRefs,
+        bool trackComposersRefs,
+        bool trackAlbumArtistsRefs,
+        bool trackGenresRefs,
       })
     >;
 typedef $$TrackDetailsTableCreateCompanionBuilder =
@@ -2269,9 +2604,961 @@ typedef $$TrackArtistsTableProcessedTableManager =
       i1.TrackArtist,
       i0.PrefetchHooks Function({bool trackId})
     >;
-i0.Index get tracksPresentTitle => i0.Index(
-  'tracks_present_title',
-  'CREATE INDEX tracks_present_title ON tracks (title_sort, id) WHERE status = \'present\'',
+typedef $$TrackComposersTableCreateCompanionBuilder =
+    i1.TrackComposersCompanion Function({
+      required int trackId,
+      required String composerKey,
+      required String composerName,
+      required int position,
+      i0.Value<int> rowid,
+    });
+typedef $$TrackComposersTableUpdateCompanionBuilder =
+    i1.TrackComposersCompanion Function({
+      i0.Value<int> trackId,
+      i0.Value<String> composerKey,
+      i0.Value<String> composerName,
+      i0.Value<int> position,
+      i0.Value<int> rowid,
+    });
+
+final class $$TrackComposersTableReferences
+    extends
+        i0.BaseReferences<
+          i0.GeneratedDatabase,
+          i1.$TrackComposersTable,
+          i1.TrackComposer
+        > {
+  $$TrackComposersTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static i1.$TracksTable _trackIdTable(i0.GeneratedDatabase db) =>
+      i5.ReadDatabaseContainer(db)
+          .resultSet<i1.$TracksTable>('tracks')
+          .createAlias('track_composers__track_id__tracks__id');
+
+  i1.$$TracksTableProcessedTableManager get trackId {
+    final $_column = $_itemColumn<int>('track_id')!;
+
+    final manager = i1
+        .$$TracksTableTableManager(
+          $_db,
+          i5.ReadDatabaseContainer($_db).resultSet<i1.$TracksTable>('tracks'),
+        )
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_trackIdTable($_db));
+    if (item == null) return manager;
+    return i0.ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$TrackComposersTableFilterComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$TrackComposersTable> {
+  $$TrackComposersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnFilters<String> get composerKey => $composableBuilder(
+    column: $table.composerKey,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get composerName => $composableBuilder(
+    column: $table.composerName,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i1.$$TracksTableFilterComposer get trackId {
+    final i1.$$TracksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TracksTable>('tracks'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TracksTableFilterComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TracksTable>('tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TrackComposersTableOrderingComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$TrackComposersTable> {
+  $$TrackComposersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnOrderings<String> get composerKey => $composableBuilder(
+    column: $table.composerKey,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get composerName => $composableBuilder(
+    column: $table.composerName,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i1.$$TracksTableOrderingComposer get trackId {
+    final i1.$$TracksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TracksTable>('tracks'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TracksTableOrderingComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TracksTable>('tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TrackComposersTableAnnotationComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$TrackComposersTable> {
+  $$TrackComposersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.GeneratedColumn<String> get composerKey => $composableBuilder(
+    column: $table.composerKey,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get composerName => $composableBuilder(
+    column: $table.composerName,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  i1.$$TracksTableAnnotationComposer get trackId {
+    final i1.$$TracksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TracksTable>('tracks'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TracksTableAnnotationComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TracksTable>('tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TrackComposersTableTableManager
+    extends
+        i0.RootTableManager<
+          i0.GeneratedDatabase,
+          i1.$TrackComposersTable,
+          i1.TrackComposer,
+          i1.$$TrackComposersTableFilterComposer,
+          i1.$$TrackComposersTableOrderingComposer,
+          i1.$$TrackComposersTableAnnotationComposer,
+          $$TrackComposersTableCreateCompanionBuilder,
+          $$TrackComposersTableUpdateCompanionBuilder,
+          (i1.TrackComposer, i1.$$TrackComposersTableReferences),
+          i1.TrackComposer,
+          i0.PrefetchHooks Function({bool trackId})
+        > {
+  $$TrackComposersTableTableManager(
+    i0.GeneratedDatabase db,
+    i1.$TrackComposersTable table,
+  ) : super(
+        i0.TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              i1.$$TrackComposersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              i1.$$TrackComposersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => i1
+              .$$TrackComposersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                i0.Value<int> trackId = const i0.Value.absent(),
+                i0.Value<String> composerKey = const i0.Value.absent(),
+                i0.Value<String> composerName = const i0.Value.absent(),
+                i0.Value<int> position = const i0.Value.absent(),
+                i0.Value<int> rowid = const i0.Value.absent(),
+              }) => i1.TrackComposersCompanion(
+                trackId: trackId,
+                composerKey: composerKey,
+                composerName: composerName,
+                position: position,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int trackId,
+                required String composerKey,
+                required String composerName,
+                required int position,
+                i0.Value<int> rowid = const i0.Value.absent(),
+              }) => i1.TrackComposersCompanion.insert(
+                trackId: trackId,
+                composerKey: composerKey,
+                composerName: composerName,
+                position: position,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<i1.$TrackComposersTable, i1.TrackComposer>(table),
+                  i1.$$TrackComposersTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({trackId = false}) {
+            return i0.PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends i0.TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (trackId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.trackId,
+                        referencedTable: i1.$$TrackComposersTableReferences
+                            ._trackIdTable(db),
+                        referencedColumn: i1.$$TrackComposersTableReferences
+                            ._trackIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TrackComposersTableProcessedTableManager =
+    i0.ProcessedTableManager<
+      i0.GeneratedDatabase,
+      i1.$TrackComposersTable,
+      i1.TrackComposer,
+      i1.$$TrackComposersTableFilterComposer,
+      i1.$$TrackComposersTableOrderingComposer,
+      i1.$$TrackComposersTableAnnotationComposer,
+      $$TrackComposersTableCreateCompanionBuilder,
+      $$TrackComposersTableUpdateCompanionBuilder,
+      (i1.TrackComposer, i1.$$TrackComposersTableReferences),
+      i1.TrackComposer,
+      i0.PrefetchHooks Function({bool trackId})
+    >;
+typedef $$TrackAlbumArtistsTableCreateCompanionBuilder =
+    i1.TrackAlbumArtistsCompanion Function({
+      required int trackId,
+      required String artistKey,
+      required String artistName,
+      required int position,
+      i0.Value<int> rowid,
+    });
+typedef $$TrackAlbumArtistsTableUpdateCompanionBuilder =
+    i1.TrackAlbumArtistsCompanion Function({
+      i0.Value<int> trackId,
+      i0.Value<String> artistKey,
+      i0.Value<String> artistName,
+      i0.Value<int> position,
+      i0.Value<int> rowid,
+    });
+
+final class $$TrackAlbumArtistsTableReferences
+    extends
+        i0.BaseReferences<
+          i0.GeneratedDatabase,
+          i1.$TrackAlbumArtistsTable,
+          i1.TrackAlbumArtist
+        > {
+  $$TrackAlbumArtistsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static i1.$TracksTable _trackIdTable(i0.GeneratedDatabase db) =>
+      i5.ReadDatabaseContainer(db)
+          .resultSet<i1.$TracksTable>('tracks')
+          .createAlias('track_album_artists__track_id__tracks__id');
+
+  i1.$$TracksTableProcessedTableManager get trackId {
+    final $_column = $_itemColumn<int>('track_id')!;
+
+    final manager = i1
+        .$$TracksTableTableManager(
+          $_db,
+          i5.ReadDatabaseContainer($_db).resultSet<i1.$TracksTable>('tracks'),
+        )
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_trackIdTable($_db));
+    if (item == null) return manager;
+    return i0.ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$TrackAlbumArtistsTableFilterComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$TrackAlbumArtistsTable> {
+  $$TrackAlbumArtistsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnFilters<String> get artistKey => $composableBuilder(
+    column: $table.artistKey,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get artistName => $composableBuilder(
+    column: $table.artistName,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i1.$$TracksTableFilterComposer get trackId {
+    final i1.$$TracksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TracksTable>('tracks'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TracksTableFilterComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TracksTable>('tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TrackAlbumArtistsTableOrderingComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$TrackAlbumArtistsTable> {
+  $$TrackAlbumArtistsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnOrderings<String> get artistKey => $composableBuilder(
+    column: $table.artistKey,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get artistName => $composableBuilder(
+    column: $table.artistName,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i1.$$TracksTableOrderingComposer get trackId {
+    final i1.$$TracksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TracksTable>('tracks'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TracksTableOrderingComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TracksTable>('tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TrackAlbumArtistsTableAnnotationComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$TrackAlbumArtistsTable> {
+  $$TrackAlbumArtistsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.GeneratedColumn<String> get artistKey =>
+      $composableBuilder(column: $table.artistKey, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get artistName => $composableBuilder(
+    column: $table.artistName,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  i1.$$TracksTableAnnotationComposer get trackId {
+    final i1.$$TracksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TracksTable>('tracks'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TracksTableAnnotationComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TracksTable>('tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TrackAlbumArtistsTableTableManager
+    extends
+        i0.RootTableManager<
+          i0.GeneratedDatabase,
+          i1.$TrackAlbumArtistsTable,
+          i1.TrackAlbumArtist,
+          i1.$$TrackAlbumArtistsTableFilterComposer,
+          i1.$$TrackAlbumArtistsTableOrderingComposer,
+          i1.$$TrackAlbumArtistsTableAnnotationComposer,
+          $$TrackAlbumArtistsTableCreateCompanionBuilder,
+          $$TrackAlbumArtistsTableUpdateCompanionBuilder,
+          (i1.TrackAlbumArtist, i1.$$TrackAlbumArtistsTableReferences),
+          i1.TrackAlbumArtist,
+          i0.PrefetchHooks Function({bool trackId})
+        > {
+  $$TrackAlbumArtistsTableTableManager(
+    i0.GeneratedDatabase db,
+    i1.$TrackAlbumArtistsTable table,
+  ) : super(
+        i0.TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              i1.$$TrackAlbumArtistsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => i1
+              .$$TrackAlbumArtistsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              i1.$$TrackAlbumArtistsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                i0.Value<int> trackId = const i0.Value.absent(),
+                i0.Value<String> artistKey = const i0.Value.absent(),
+                i0.Value<String> artistName = const i0.Value.absent(),
+                i0.Value<int> position = const i0.Value.absent(),
+                i0.Value<int> rowid = const i0.Value.absent(),
+              }) => i1.TrackAlbumArtistsCompanion(
+                trackId: trackId,
+                artistKey: artistKey,
+                artistName: artistName,
+                position: position,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int trackId,
+                required String artistKey,
+                required String artistName,
+                required int position,
+                i0.Value<int> rowid = const i0.Value.absent(),
+              }) => i1.TrackAlbumArtistsCompanion.insert(
+                trackId: trackId,
+                artistKey: artistKey,
+                artistName: artistName,
+                position: position,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<i1.$TrackAlbumArtistsTable, i1.TrackAlbumArtist>(
+                    table,
+                  ),
+                  i1.$$TrackAlbumArtistsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({trackId = false}) {
+            return i0.PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends i0.TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (trackId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.trackId,
+                        referencedTable: i1.$$TrackAlbumArtistsTableReferences
+                            ._trackIdTable(db),
+                        referencedColumn: i1.$$TrackAlbumArtistsTableReferences
+                            ._trackIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TrackAlbumArtistsTableProcessedTableManager =
+    i0.ProcessedTableManager<
+      i0.GeneratedDatabase,
+      i1.$TrackAlbumArtistsTable,
+      i1.TrackAlbumArtist,
+      i1.$$TrackAlbumArtistsTableFilterComposer,
+      i1.$$TrackAlbumArtistsTableOrderingComposer,
+      i1.$$TrackAlbumArtistsTableAnnotationComposer,
+      $$TrackAlbumArtistsTableCreateCompanionBuilder,
+      $$TrackAlbumArtistsTableUpdateCompanionBuilder,
+      (i1.TrackAlbumArtist, i1.$$TrackAlbumArtistsTableReferences),
+      i1.TrackAlbumArtist,
+      i0.PrefetchHooks Function({bool trackId})
+    >;
+typedef $$TrackGenresTableCreateCompanionBuilder =
+    i1.TrackGenresCompanion Function({
+      required int trackId,
+      required String genreKey,
+      required String genreName,
+      required int position,
+    });
+typedef $$TrackGenresTableUpdateCompanionBuilder =
+    i1.TrackGenresCompanion Function({
+      i0.Value<int> trackId,
+      i0.Value<String> genreKey,
+      i0.Value<String> genreName,
+      i0.Value<int> position,
+    });
+
+final class $$TrackGenresTableReferences
+    extends
+        i0.BaseReferences<
+          i0.GeneratedDatabase,
+          i1.$TrackGenresTable,
+          i1.TrackGenre
+        > {
+  $$TrackGenresTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static i1.$TracksTable _trackIdTable(i0.GeneratedDatabase db) =>
+      i5.ReadDatabaseContainer(db)
+          .resultSet<i1.$TracksTable>('tracks')
+          .createAlias('track_genres__track_id__tracks__id');
+
+  i1.$$TracksTableProcessedTableManager get trackId {
+    final $_column = $_itemColumn<int>('track_id')!;
+
+    final manager = i1
+        .$$TracksTableTableManager(
+          $_db,
+          i5.ReadDatabaseContainer($_db).resultSet<i1.$TracksTable>('tracks'),
+        )
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_trackIdTable($_db));
+    if (item == null) return manager;
+    return i0.ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$TrackGenresTableFilterComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$TrackGenresTable> {
+  $$TrackGenresTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnFilters<String> get genreKey => $composableBuilder(
+    column: $table.genreKey,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get genreName => $composableBuilder(
+    column: $table.genreName,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i1.$$TracksTableFilterComposer get trackId {
+    final i1.$$TracksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TracksTable>('tracks'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TracksTableFilterComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TracksTable>('tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TrackGenresTableOrderingComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$TrackGenresTable> {
+  $$TrackGenresTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnOrderings<String> get genreKey => $composableBuilder(
+    column: $table.genreKey,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get genreName => $composableBuilder(
+    column: $table.genreName,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i1.$$TracksTableOrderingComposer get trackId {
+    final i1.$$TracksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TracksTable>('tracks'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TracksTableOrderingComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TracksTable>('tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TrackGenresTableAnnotationComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$TrackGenresTable> {
+  $$TrackGenresTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.GeneratedColumn<String> get genreKey =>
+      $composableBuilder(column: $table.genreKey, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get genreName =>
+      $composableBuilder(column: $table.genreName, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  i1.$$TracksTableAnnotationComposer get trackId {
+    final i1.$$TracksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$TracksTable>('tracks'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$TracksTableAnnotationComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$TracksTable>('tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$TrackGenresTableTableManager
+    extends
+        i0.RootTableManager<
+          i0.GeneratedDatabase,
+          i1.$TrackGenresTable,
+          i1.TrackGenre,
+          i1.$$TrackGenresTableFilterComposer,
+          i1.$$TrackGenresTableOrderingComposer,
+          i1.$$TrackGenresTableAnnotationComposer,
+          $$TrackGenresTableCreateCompanionBuilder,
+          $$TrackGenresTableUpdateCompanionBuilder,
+          (i1.TrackGenre, i1.$$TrackGenresTableReferences),
+          i1.TrackGenre,
+          i0.PrefetchHooks Function({bool trackId})
+        > {
+  $$TrackGenresTableTableManager(
+    i0.GeneratedDatabase db,
+    i1.$TrackGenresTable table,
+  ) : super(
+        i0.TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              i1.$$TrackGenresTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              i1.$$TrackGenresTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              i1.$$TrackGenresTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                i0.Value<int> trackId = const i0.Value.absent(),
+                i0.Value<String> genreKey = const i0.Value.absent(),
+                i0.Value<String> genreName = const i0.Value.absent(),
+                i0.Value<int> position = const i0.Value.absent(),
+              }) => i1.TrackGenresCompanion(
+                trackId: trackId,
+                genreKey: genreKey,
+                genreName: genreName,
+                position: position,
+              ),
+          createCompanionCallback:
+              ({
+                required int trackId,
+                required String genreKey,
+                required String genreName,
+                required int position,
+              }) => i1.TrackGenresCompanion.insert(
+                trackId: trackId,
+                genreKey: genreKey,
+                genreName: genreName,
+                position: position,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<i1.$TrackGenresTable, i1.TrackGenre>(table),
+                  i1.$$TrackGenresTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({trackId = false}) {
+            return i0.PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends i0.TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (trackId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.trackId,
+                        referencedTable: i1.$$TrackGenresTableReferences
+                            ._trackIdTable(db),
+                        referencedColumn: i1.$$TrackGenresTableReferences
+                            ._trackIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$TrackGenresTableProcessedTableManager =
+    i0.ProcessedTableManager<
+      i0.GeneratedDatabase,
+      i1.$TrackGenresTable,
+      i1.TrackGenre,
+      i1.$$TrackGenresTableFilterComposer,
+      i1.$$TrackGenresTableOrderingComposer,
+      i1.$$TrackGenresTableAnnotationComposer,
+      $$TrackGenresTableCreateCompanionBuilder,
+      $$TrackGenresTableUpdateCompanionBuilder,
+      (i1.TrackGenre, i1.$$TrackGenresTableReferences),
+      i1.TrackGenre,
+      i0.PrefetchHooks Function({bool trackId})
+    >;
+i0.Index get tracksStatus => i0.Index(
+  'tracks_status',
+  'CREATE INDEX tracks_status ON tracks (status, source_id)',
 );
 
 class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
@@ -2586,17 +3873,17 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         type: i0.DriftSqlType.string,
         requiredDuringInsert: false,
       );
-  static const i0.VerificationMeta _genreKeyMeta = const i0.VerificationMeta(
-    'genreKey',
-  );
+  static const i0.VerificationMeta _composerSearchMeta =
+      const i0.VerificationMeta('composerSearch');
   @override
-  late final i0.GeneratedColumn<String> genreKey = i0.GeneratedColumn<String>(
-    'genre_key',
-    aliasedName,
-    true,
-    type: i0.DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
+  late final i0.GeneratedColumn<String> composerSearch =
+      i0.GeneratedColumn<String>(
+        'composer_search',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const i0.VerificationMeta _languageDetectedMeta =
       const i0.VerificationMeta('languageDetected');
   @override
@@ -2831,6 +4118,17 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     type: i0.DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const i0.VerificationMeta _coverErrorMeta = const i0.VerificationMeta(
+    'coverError',
+  );
+  @override
+  late final i0.GeneratedColumn<String> coverError = i0.GeneratedColumn<String>(
+    'cover_error',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const i0.VerificationMeta _nameKeyMeta = const i0.VerificationMeta(
     'nameKey',
   );
@@ -2975,7 +4273,7 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     albumSearch,
     albumArtistSearch,
     genreSearch,
-    genreKey,
+    composerSearch,
     languageDetected,
     albumArtistKey,
     albumTitleKey,
@@ -2997,6 +4295,7 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     coverScanVersion,
     lyricsVersion,
     scanError,
+    coverError,
     nameKey,
     dupHidden,
     rating,
@@ -3210,10 +4509,13 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         ),
       );
     }
-    if (data.containsKey('genre_key')) {
+    if (data.containsKey('composer_search')) {
       context.handle(
-        _genreKeyMeta,
-        genreKey.isAcceptableOrUnknown(data['genre_key']!, _genreKeyMeta),
+        _composerSearchMeta,
+        composerSearch.isAcceptableOrUnknown(
+          data['composer_search']!,
+          _composerSearchMeta,
+        ),
       );
     }
     if (data.containsKey('language_detected')) {
@@ -3361,6 +4663,12 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
       context.handle(
         _scanErrorMeta,
         scanError.isAcceptableOrUnknown(data['scan_error']!, _scanErrorMeta),
+      );
+    }
+    if (data.containsKey('cover_error')) {
+      context.handle(
+        _coverErrorMeta,
+        coverError.isAcceptableOrUnknown(data['cover_error']!, _coverErrorMeta),
       );
     }
     if (data.containsKey('name_key')) {
@@ -3560,9 +4868,9 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         i0.DriftSqlType.string,
         data['${effectivePrefix}genre_search'],
       ),
-      genreKey: attachedDatabase.typeMapping.read(
+      composerSearch: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.string,
-        data['${effectivePrefix}genre_key'],
+        data['${effectivePrefix}composer_search'],
       ),
       languageDetected: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.int,
@@ -3648,6 +4956,10 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         i0.DriftSqlType.string,
         data['${effectivePrefix}scan_error'],
       ),
+      coverError: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}cover_error'],
+      ),
       nameKey: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.string,
         data['${effectivePrefix}name_key'],
@@ -3731,9 +5043,8 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
   final String? albumArtistSearch;
   final String? genreSearch;
 
-  /// `groupKey(genre)`: grouping key of the Genres list. Stored because
-  /// SQLite `lower()` is ASCII-only.
-  final String? genreKey;
+  /// `searchForm(split composer names joined ' ')`, indexed by `track_search`.
+  final String? composerSearch;
 
   /// True when `language` was detected from the text, not read from a tag.
   final int languageDetected;
@@ -3768,8 +5079,12 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
   /// Reserved for the lyrics module; 0 = no lyrics tokens.
   final int lyricsVersion;
 
-  /// Error kind of the last failed pass; NULL = ok.
+  /// Error kind of the last failed tag pass; NULL = ok.
   final String? scanError;
+
+  /// Error kind of the last failed cover pass; NULL = ok. Apart from
+  /// `scan_error` so a cover timeout never reads as "tags unreadable".
+  final String? coverError;
 
   /// `groupKey` of the file name without folder and extension, written with
   /// the row by the scanner on every read; NULL = never merges, '' for an
@@ -3818,7 +5133,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     this.albumSearch,
     this.albumArtistSearch,
     this.genreSearch,
-    this.genreKey,
+    this.composerSearch,
     required this.languageDetected,
     this.albumArtistKey,
     this.albumTitleKey,
@@ -3840,6 +5155,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     required this.coverScanVersion,
     required this.lyricsVersion,
     this.scanError,
+    this.coverError,
     this.nameKey,
     required this.dupHidden,
     this.rating,
@@ -3919,8 +5235,8 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     if (!nullToAbsent || genreSearch != null) {
       map['genre_search'] = i0.Variable<String>(genreSearch);
     }
-    if (!nullToAbsent || genreKey != null) {
-      map['genre_key'] = i0.Variable<String>(genreKey);
+    if (!nullToAbsent || composerSearch != null) {
+      map['composer_search'] = i0.Variable<String>(composerSearch);
     }
     map['language_detected'] = i0.Variable<int>(languageDetected);
     if (!nullToAbsent || albumArtistKey != null) {
@@ -3974,6 +5290,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     map['lyrics_version'] = i0.Variable<int>(lyricsVersion);
     if (!nullToAbsent || scanError != null) {
       map['scan_error'] = i0.Variable<String>(scanError);
+    }
+    if (!nullToAbsent || coverError != null) {
+      map['cover_error'] = i0.Variable<String>(coverError);
     }
     if (!nullToAbsent || nameKey != null) {
       map['name_key'] = i0.Variable<String>(nameKey);
@@ -4065,9 +5384,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       genreSearch: genreSearch == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(genreSearch),
-      genreKey: genreKey == null && nullToAbsent
+      composerSearch: composerSearch == null && nullToAbsent
           ? const i0.Value.absent()
-          : i0.Value(genreKey),
+          : i0.Value(composerSearch),
       languageDetected: i0.Value(languageDetected),
       albumArtistKey: albumArtistKey == null && nullToAbsent
           ? const i0.Value.absent()
@@ -4121,6 +5440,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       scanError: scanError == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(scanError),
+      coverError: coverError == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(coverError),
       nameKey: nameKey == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(nameKey),
@@ -4181,7 +5503,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
         json['albumArtistSearch'],
       ),
       genreSearch: serializer.fromJson<String?>(json['genreSearch']),
-      genreKey: serializer.fromJson<String?>(json['genreKey']),
+      composerSearch: serializer.fromJson<String?>(json['composerSearch']),
       languageDetected: serializer.fromJson<int>(json['languageDetected']),
       albumArtistKey: serializer.fromJson<String?>(json['albumArtistKey']),
       albumTitleKey: serializer.fromJson<String?>(json['albumTitleKey']),
@@ -4203,6 +5525,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       coverScanVersion: serializer.fromJson<int>(json['coverScanVersion']),
       lyricsVersion: serializer.fromJson<int>(json['lyricsVersion']),
       scanError: serializer.fromJson<String?>(json['scanError']),
+      coverError: serializer.fromJson<String?>(json['coverError']),
       nameKey: serializer.fromJson<String?>(json['nameKey']),
       dupHidden: serializer.fromJson<int>(json['dupHidden']),
       rating: serializer.fromJson<int?>(json['rating']),
@@ -4248,7 +5571,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       'albumSearch': serializer.toJson<String?>(albumSearch),
       'albumArtistSearch': serializer.toJson<String?>(albumArtistSearch),
       'genreSearch': serializer.toJson<String?>(genreSearch),
-      'genreKey': serializer.toJson<String?>(genreKey),
+      'composerSearch': serializer.toJson<String?>(composerSearch),
       'languageDetected': serializer.toJson<int>(languageDetected),
       'albumArtistKey': serializer.toJson<String?>(albumArtistKey),
       'albumTitleKey': serializer.toJson<String?>(albumTitleKey),
@@ -4270,6 +5593,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       'coverScanVersion': serializer.toJson<int>(coverScanVersion),
       'lyricsVersion': serializer.toJson<int>(lyricsVersion),
       'scanError': serializer.toJson<String?>(scanError),
+      'coverError': serializer.toJson<String?>(coverError),
       'nameKey': serializer.toJson<String?>(nameKey),
       'dupHidden': serializer.toJson<int>(dupHidden),
       'rating': serializer.toJson<int?>(rating),
@@ -4311,7 +5635,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     i0.Value<String?> albumSearch = const i0.Value.absent(),
     i0.Value<String?> albumArtistSearch = const i0.Value.absent(),
     i0.Value<String?> genreSearch = const i0.Value.absent(),
-    i0.Value<String?> genreKey = const i0.Value.absent(),
+    i0.Value<String?> composerSearch = const i0.Value.absent(),
     int? languageDetected,
     i0.Value<String?> albumArtistKey = const i0.Value.absent(),
     i0.Value<String?> albumTitleKey = const i0.Value.absent(),
@@ -4333,6 +5657,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     int? coverScanVersion,
     int? lyricsVersion,
     i0.Value<String?> scanError = const i0.Value.absent(),
+    i0.Value<String?> coverError = const i0.Value.absent(),
     i0.Value<String?> nameKey = const i0.Value.absent(),
     int? dupHidden,
     i0.Value<int?> rating = const i0.Value.absent(),
@@ -4375,7 +5700,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
         ? albumArtistSearch.value
         : this.albumArtistSearch,
     genreSearch: genreSearch.present ? genreSearch.value : this.genreSearch,
-    genreKey: genreKey.present ? genreKey.value : this.genreKey,
+    composerSearch: composerSearch.present
+        ? composerSearch.value
+        : this.composerSearch,
     languageDetected: languageDetected ?? this.languageDetected,
     albumArtistKey: albumArtistKey.present
         ? albumArtistKey.value
@@ -4401,6 +5728,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     coverScanVersion: coverScanVersion ?? this.coverScanVersion,
     lyricsVersion: lyricsVersion ?? this.lyricsVersion,
     scanError: scanError.present ? scanError.value : this.scanError,
+    coverError: coverError.present ? coverError.value : this.coverError,
     nameKey: nameKey.present ? nameKey.value : this.nameKey,
     dupHidden: dupHidden ?? this.dupHidden,
     rating: rating.present ? rating.value : this.rating,
@@ -4461,7 +5789,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       genreSearch: data.genreSearch.present
           ? data.genreSearch.value
           : this.genreSearch,
-      genreKey: data.genreKey.present ? data.genreKey.value : this.genreKey,
+      composerSearch: data.composerSearch.present
+          ? data.composerSearch.value
+          : this.composerSearch,
       languageDetected: data.languageDetected.present
           ? data.languageDetected.value
           : this.languageDetected,
@@ -4503,6 +5833,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           ? data.lyricsVersion.value
           : this.lyricsVersion,
       scanError: data.scanError.present ? data.scanError.value : this.scanError,
+      coverError: data.coverError.present
+          ? data.coverError.value
+          : this.coverError,
       nameKey: data.nameKey.present ? data.nameKey.value : this.nameKey,
       dupHidden: data.dupHidden.present ? data.dupHidden.value : this.dupHidden,
       rating: data.rating.present ? data.rating.value : this.rating,
@@ -4554,7 +5887,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           ..write('albumSearch: $albumSearch, ')
           ..write('albumArtistSearch: $albumArtistSearch, ')
           ..write('genreSearch: $genreSearch, ')
-          ..write('genreKey: $genreKey, ')
+          ..write('composerSearch: $composerSearch, ')
           ..write('languageDetected: $languageDetected, ')
           ..write('albumArtistKey: $albumArtistKey, ')
           ..write('albumTitleKey: $albumTitleKey, ')
@@ -4576,6 +5909,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           ..write('coverScanVersion: $coverScanVersion, ')
           ..write('lyricsVersion: $lyricsVersion, ')
           ..write('scanError: $scanError, ')
+          ..write('coverError: $coverError, ')
           ..write('nameKey: $nameKey, ')
           ..write('dupHidden: $dupHidden, ')
           ..write('rating: $rating, ')
@@ -4619,7 +5953,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     albumSearch,
     albumArtistSearch,
     genreSearch,
-    genreKey,
+    composerSearch,
     languageDetected,
     albumArtistKey,
     albumTitleKey,
@@ -4641,6 +5975,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     coverScanVersion,
     lyricsVersion,
     scanError,
+    coverError,
     nameKey,
     dupHidden,
     rating,
@@ -4683,7 +6018,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           other.albumSearch == this.albumSearch &&
           other.albumArtistSearch == this.albumArtistSearch &&
           other.genreSearch == this.genreSearch &&
-          other.genreKey == this.genreKey &&
+          other.composerSearch == this.composerSearch &&
           other.languageDetected == this.languageDetected &&
           other.albumArtistKey == this.albumArtistKey &&
           other.albumTitleKey == this.albumTitleKey &&
@@ -4705,6 +6040,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           other.coverScanVersion == this.coverScanVersion &&
           other.lyricsVersion == this.lyricsVersion &&
           other.scanError == this.scanError &&
+          other.coverError == this.coverError &&
           other.nameKey == this.nameKey &&
           other.dupHidden == this.dupHidden &&
           other.rating == this.rating &&
@@ -4745,7 +6081,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
   final i0.Value<String?> albumSearch;
   final i0.Value<String?> albumArtistSearch;
   final i0.Value<String?> genreSearch;
-  final i0.Value<String?> genreKey;
+  final i0.Value<String?> composerSearch;
   final i0.Value<int> languageDetected;
   final i0.Value<String?> albumArtistKey;
   final i0.Value<String?> albumTitleKey;
@@ -4767,6 +6103,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
   final i0.Value<int> coverScanVersion;
   final i0.Value<int> lyricsVersion;
   final i0.Value<String?> scanError;
+  final i0.Value<String?> coverError;
   final i0.Value<String?> nameKey;
   final i0.Value<int> dupHidden;
   final i0.Value<int?> rating;
@@ -4805,7 +6142,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.albumSearch = const i0.Value.absent(),
     this.albumArtistSearch = const i0.Value.absent(),
     this.genreSearch = const i0.Value.absent(),
-    this.genreKey = const i0.Value.absent(),
+    this.composerSearch = const i0.Value.absent(),
     this.languageDetected = const i0.Value.absent(),
     this.albumArtistKey = const i0.Value.absent(),
     this.albumTitleKey = const i0.Value.absent(),
@@ -4827,6 +6164,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.coverScanVersion = const i0.Value.absent(),
     this.lyricsVersion = const i0.Value.absent(),
     this.scanError = const i0.Value.absent(),
+    this.coverError = const i0.Value.absent(),
     this.nameKey = const i0.Value.absent(),
     this.dupHidden = const i0.Value.absent(),
     this.rating = const i0.Value.absent(),
@@ -4866,7 +6204,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.albumSearch = const i0.Value.absent(),
     this.albumArtistSearch = const i0.Value.absent(),
     this.genreSearch = const i0.Value.absent(),
-    this.genreKey = const i0.Value.absent(),
+    this.composerSearch = const i0.Value.absent(),
     this.languageDetected = const i0.Value.absent(),
     this.albumArtistKey = const i0.Value.absent(),
     this.albumTitleKey = const i0.Value.absent(),
@@ -4888,6 +6226,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.coverScanVersion = const i0.Value.absent(),
     this.lyricsVersion = const i0.Value.absent(),
     this.scanError = const i0.Value.absent(),
+    this.coverError = const i0.Value.absent(),
     this.nameKey = const i0.Value.absent(),
     this.dupHidden = const i0.Value.absent(),
     this.rating = const i0.Value.absent(),
@@ -4933,7 +6272,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Expression<String>? albumSearch,
     i0.Expression<String>? albumArtistSearch,
     i0.Expression<String>? genreSearch,
-    i0.Expression<String>? genreKey,
+    i0.Expression<String>? composerSearch,
     i0.Expression<int>? languageDetected,
     i0.Expression<String>? albumArtistKey,
     i0.Expression<String>? albumTitleKey,
@@ -4955,6 +6294,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Expression<int>? coverScanVersion,
     i0.Expression<int>? lyricsVersion,
     i0.Expression<String>? scanError,
+    i0.Expression<String>? coverError,
     i0.Expression<String>? nameKey,
     i0.Expression<int>? dupHidden,
     i0.Expression<int>? rating,
@@ -4995,7 +6335,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       if (albumSearch != null) 'album_search': albumSearch,
       if (albumArtistSearch != null) 'album_artist_search': albumArtistSearch,
       if (genreSearch != null) 'genre_search': genreSearch,
-      if (genreKey != null) 'genre_key': genreKey,
+      if (composerSearch != null) 'composer_search': composerSearch,
       if (languageDetected != null) 'language_detected': languageDetected,
       if (albumArtistKey != null) 'album_artist_key': albumArtistKey,
       if (albumTitleKey != null) 'album_title_key': albumTitleKey,
@@ -5017,6 +6357,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       if (coverScanVersion != null) 'cover_scan_version': coverScanVersion,
       if (lyricsVersion != null) 'lyrics_version': lyricsVersion,
       if (scanError != null) 'scan_error': scanError,
+      if (coverError != null) 'cover_error': coverError,
       if (nameKey != null) 'name_key': nameKey,
       if (dupHidden != null) 'dup_hidden': dupHidden,
       if (rating != null) 'rating': rating,
@@ -5059,7 +6400,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Value<String?>? albumSearch,
     i0.Value<String?>? albumArtistSearch,
     i0.Value<String?>? genreSearch,
-    i0.Value<String?>? genreKey,
+    i0.Value<String?>? composerSearch,
     i0.Value<int>? languageDetected,
     i0.Value<String?>? albumArtistKey,
     i0.Value<String?>? albumTitleKey,
@@ -5081,6 +6422,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Value<int>? coverScanVersion,
     i0.Value<int>? lyricsVersion,
     i0.Value<String?>? scanError,
+    i0.Value<String?>? coverError,
     i0.Value<String?>? nameKey,
     i0.Value<int>? dupHidden,
     i0.Value<int?>? rating,
@@ -5120,7 +6462,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       albumSearch: albumSearch ?? this.albumSearch,
       albumArtistSearch: albumArtistSearch ?? this.albumArtistSearch,
       genreSearch: genreSearch ?? this.genreSearch,
-      genreKey: genreKey ?? this.genreKey,
+      composerSearch: composerSearch ?? this.composerSearch,
       languageDetected: languageDetected ?? this.languageDetected,
       albumArtistKey: albumArtistKey ?? this.albumArtistKey,
       albumTitleKey: albumTitleKey ?? this.albumTitleKey,
@@ -5142,6 +6484,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       coverScanVersion: coverScanVersion ?? this.coverScanVersion,
       lyricsVersion: lyricsVersion ?? this.lyricsVersion,
       scanError: scanError ?? this.scanError,
+      coverError: coverError ?? this.coverError,
       nameKey: nameKey ?? this.nameKey,
       dupHidden: dupHidden ?? this.dupHidden,
       rating: rating ?? this.rating,
@@ -5242,8 +6585,8 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     if (genreSearch.present) {
       map['genre_search'] = i0.Variable<String>(genreSearch.value);
     }
-    if (genreKey.present) {
-      map['genre_key'] = i0.Variable<String>(genreKey.value);
+    if (composerSearch.present) {
+      map['composer_search'] = i0.Variable<String>(composerSearch.value);
     }
     if (languageDetected.present) {
       map['language_detected'] = i0.Variable<int>(languageDetected.value);
@@ -5307,6 +6650,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     }
     if (scanError.present) {
       map['scan_error'] = i0.Variable<String>(scanError.value);
+    }
+    if (coverError.present) {
+      map['cover_error'] = i0.Variable<String>(coverError.value);
     }
     if (nameKey.present) {
       map['name_key'] = i0.Variable<String>(nameKey.value);
@@ -5373,7 +6719,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
           ..write('albumSearch: $albumSearch, ')
           ..write('albumArtistSearch: $albumArtistSearch, ')
           ..write('genreSearch: $genreSearch, ')
-          ..write('genreKey: $genreKey, ')
+          ..write('composerSearch: $composerSearch, ')
           ..write('languageDetected: $languageDetected, ')
           ..write('albumArtistKey: $albumArtistKey, ')
           ..write('albumTitleKey: $albumTitleKey, ')
@@ -5395,6 +6741,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
           ..write('coverScanVersion: $coverScanVersion, ')
           ..write('lyricsVersion: $lyricsVersion, ')
           ..write('scanError: $scanError, ')
+          ..write('coverError: $coverError, ')
           ..write('nameKey: $nameKey, ')
           ..write('dupHidden: $dupHidden, ')
           ..write('rating: $rating, ')
@@ -5410,10 +6757,6 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
   }
 }
 
-i0.Index get tracksStatus => i0.Index(
-  'tracks_status',
-  'CREATE INDEX tracks_status ON tracks (status, source_id)',
-);
 i0.Index get tracksAddedAt => i0.Index(
   'tracks_added_at',
   'CREATE INDEX tracks_added_at ON tracks (added_at)',
@@ -5422,37 +6765,21 @@ i0.Index get tracksAlbumKey => i0.Index(
   'tracks_album_key',
   'CREATE INDEX tracks_album_key ON tracks (album_artist_key, album_title_key)',
 );
-i0.Index get tracksSongKey => i0.Index(
-  'tracks_song_key',
-  'CREATE INDEX tracks_song_key ON tracks (song_key)',
-);
-i0.Index get tracksRelPath => i0.Index(
-  'tracks_rel_path',
-  'CREATE INDEX tracks_rel_path ON tracks (source_id, rel_path)',
-);
 i0.Index get tracksLanguage => i0.Index(
   'tracks_language',
   'CREATE INDEX tracks_language ON tracks (language)',
-);
-i0.Index get tracksTagsVersion => i0.Index(
-  'tracks_tags_version',
-  'CREATE INDEX tracks_tags_version ON tracks (tags_version) WHERE status = \'present\'',
-);
-i0.Index get tracksKeysVersion => i0.Index(
-  'tracks_keys_version',
-  'CREATE INDEX tracks_keys_version ON tracks (keys_version) WHERE status = \'present\'',
 );
 i0.Index get tracksCoverVersion => i0.Index(
   'tracks_cover_version',
   'CREATE INDEX tracks_cover_version ON tracks (cover_scan_version) WHERE status = \'present\'',
 );
-i0.Index get tracksGenreKey => i0.Index(
-  'tracks_genre_key',
-  'CREATE INDEX tracks_genre_key ON tracks (genre_key) WHERE status = \'present\'',
-);
 i0.Index get tracksNameKey => i0.Index(
   'tracks_name_key',
   'CREATE INDEX tracks_name_key ON tracks (name_key) WHERE status = \'present\'',
+);
+i0.Index get tracksVisible => i0.Index(
+  'tracks_visible',
+  'CREATE INDEX tracks_visible ON tracks (id) WHERE status = \'present\' AND dup_hidden = 0',
 );
 
 class $TrackDetailsTable extends i2.TrackDetails
@@ -6216,6 +7543,1010 @@ class TrackArtistsCompanion extends i0.UpdateCompanion<i1.TrackArtist> {
           ..write('artistName: $artistName, ')
           ..write('position: $position, ')
           ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+i0.Index get trackComposersTrack => i0.Index(
+  'track_composers_track',
+  'CREATE INDEX track_composers_track ON track_composers (track_id)',
+);
+
+class $TrackComposersTable extends i2.TrackComposers
+    with i0.TableInfo<$TrackComposersTable, i1.TrackComposer> {
+  @override
+  final i0.GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TrackComposersTable(this.attachedDatabase, [this._alias]);
+  static const i0.VerificationMeta _trackIdMeta = const i0.VerificationMeta(
+    'trackId',
+  );
+  @override
+  late final i0.GeneratedColumn<int> trackId = i0.GeneratedColumn<int>(
+    'track_id',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'REFERENCES tracks (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const i0.VerificationMeta _composerKeyMeta = const i0.VerificationMeta(
+    'composerKey',
+  );
+  @override
+  late final i0.GeneratedColumn<String> composerKey =
+      i0.GeneratedColumn<String>(
+        'composer_key',
+        aliasedName,
+        false,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const i0.VerificationMeta _composerNameMeta =
+      const i0.VerificationMeta('composerName');
+  @override
+  late final i0.GeneratedColumn<String> composerName =
+      i0.GeneratedColumn<String>(
+        'composer_name',
+        aliasedName,
+        false,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: true,
+      );
+  static const i0.VerificationMeta _positionMeta = const i0.VerificationMeta(
+    'position',
+  );
+  @override
+  late final i0.GeneratedColumn<int> position = i0.GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<i0.GeneratedColumn> get $columns => [
+    trackId,
+    composerKey,
+    composerName,
+    position,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'track_composers';
+  @override
+  i0.VerificationContext validateIntegrity(
+    i0.Insertable<i1.TrackComposer> instance, {
+    bool isInserting = false,
+  }) {
+    final context = i0.VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('track_id')) {
+      context.handle(
+        _trackIdMeta,
+        trackId.isAcceptableOrUnknown(data['track_id']!, _trackIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_trackIdMeta);
+    }
+    if (data.containsKey('composer_key')) {
+      context.handle(
+        _composerKeyMeta,
+        composerKey.isAcceptableOrUnknown(
+          data['composer_key']!,
+          _composerKeyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_composerKeyMeta);
+    }
+    if (data.containsKey('composer_name')) {
+      context.handle(
+        _composerNameMeta,
+        composerName.isAcceptableOrUnknown(
+          data['composer_name']!,
+          _composerNameMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_composerNameMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<i0.GeneratedColumn> get $primaryKey => {composerKey, trackId};
+  @override
+  i1.TrackComposer map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return i1.TrackComposer(
+      trackId: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}track_id'],
+      )!,
+      composerKey: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}composer_key'],
+      )!,
+      composerName: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}composer_name'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+    );
+  }
+
+  @override
+  $TrackComposersTable createAlias(String alias) {
+    return $TrackComposersTable(attachedDatabase, alias);
+  }
+}
+
+class TrackComposer extends i0.DataClass
+    implements i0.Insertable<i1.TrackComposer> {
+  final int trackId;
+
+  /// `groupKey(composer_name)`.
+  final String composerKey;
+  final String composerName;
+
+  /// Order of the composer in the tag, from 0.
+  final int position;
+  const TrackComposer({
+    required this.trackId,
+    required this.composerKey,
+    required this.composerName,
+    required this.position,
+  });
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    map['track_id'] = i0.Variable<int>(trackId);
+    map['composer_key'] = i0.Variable<String>(composerKey);
+    map['composer_name'] = i0.Variable<String>(composerName);
+    map['position'] = i0.Variable<int>(position);
+    return map;
+  }
+
+  i1.TrackComposersCompanion toCompanion(bool nullToAbsent) {
+    return i1.TrackComposersCompanion(
+      trackId: i0.Value(trackId),
+      composerKey: i0.Value(composerKey),
+      composerName: i0.Value(composerName),
+      position: i0.Value(position),
+    );
+  }
+
+  factory TrackComposer.fromJson(
+    Map<String, dynamic> json, {
+    i0.ValueSerializer? serializer,
+  }) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return TrackComposer(
+      trackId: serializer.fromJson<int>(json['trackId']),
+      composerKey: serializer.fromJson<String>(json['composerKey']),
+      composerName: serializer.fromJson<String>(json['composerName']),
+      position: serializer.fromJson<int>(json['position']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({i0.ValueSerializer? serializer}) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'trackId': serializer.toJson<int>(trackId),
+      'composerKey': serializer.toJson<String>(composerKey),
+      'composerName': serializer.toJson<String>(composerName),
+      'position': serializer.toJson<int>(position),
+    };
+  }
+
+  i1.TrackComposer copyWith({
+    int? trackId,
+    String? composerKey,
+    String? composerName,
+    int? position,
+  }) => i1.TrackComposer(
+    trackId: trackId ?? this.trackId,
+    composerKey: composerKey ?? this.composerKey,
+    composerName: composerName ?? this.composerName,
+    position: position ?? this.position,
+  );
+  TrackComposer copyWithCompanion(i1.TrackComposersCompanion data) {
+    return TrackComposer(
+      trackId: data.trackId.present ? data.trackId.value : this.trackId,
+      composerKey: data.composerKey.present
+          ? data.composerKey.value
+          : this.composerKey,
+      composerName: data.composerName.present
+          ? data.composerName.value
+          : this.composerName,
+      position: data.position.present ? data.position.value : this.position,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackComposer(')
+          ..write('trackId: $trackId, ')
+          ..write('composerKey: $composerKey, ')
+          ..write('composerName: $composerName, ')
+          ..write('position: $position')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(trackId, composerKey, composerName, position);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is i1.TrackComposer &&
+          other.trackId == this.trackId &&
+          other.composerKey == this.composerKey &&
+          other.composerName == this.composerName &&
+          other.position == this.position);
+}
+
+class TrackComposersCompanion extends i0.UpdateCompanion<i1.TrackComposer> {
+  final i0.Value<int> trackId;
+  final i0.Value<String> composerKey;
+  final i0.Value<String> composerName;
+  final i0.Value<int> position;
+  final i0.Value<int> rowid;
+  const TrackComposersCompanion({
+    this.trackId = const i0.Value.absent(),
+    this.composerKey = const i0.Value.absent(),
+    this.composerName = const i0.Value.absent(),
+    this.position = const i0.Value.absent(),
+    this.rowid = const i0.Value.absent(),
+  });
+  TrackComposersCompanion.insert({
+    required int trackId,
+    required String composerKey,
+    required String composerName,
+    required int position,
+    this.rowid = const i0.Value.absent(),
+  }) : trackId = i0.Value(trackId),
+       composerKey = i0.Value(composerKey),
+       composerName = i0.Value(composerName),
+       position = i0.Value(position);
+  static i0.Insertable<i1.TrackComposer> custom({
+    i0.Expression<int>? trackId,
+    i0.Expression<String>? composerKey,
+    i0.Expression<String>? composerName,
+    i0.Expression<int>? position,
+    i0.Expression<int>? rowid,
+  }) {
+    return i0.RawValuesInsertable({
+      if (trackId != null) 'track_id': trackId,
+      if (composerKey != null) 'composer_key': composerKey,
+      if (composerName != null) 'composer_name': composerName,
+      if (position != null) 'position': position,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  i1.TrackComposersCompanion copyWith({
+    i0.Value<int>? trackId,
+    i0.Value<String>? composerKey,
+    i0.Value<String>? composerName,
+    i0.Value<int>? position,
+    i0.Value<int>? rowid,
+  }) {
+    return i1.TrackComposersCompanion(
+      trackId: trackId ?? this.trackId,
+      composerKey: composerKey ?? this.composerKey,
+      composerName: composerName ?? this.composerName,
+      position: position ?? this.position,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    if (trackId.present) {
+      map['track_id'] = i0.Variable<int>(trackId.value);
+    }
+    if (composerKey.present) {
+      map['composer_key'] = i0.Variable<String>(composerKey.value);
+    }
+    if (composerName.present) {
+      map['composer_name'] = i0.Variable<String>(composerName.value);
+    }
+    if (position.present) {
+      map['position'] = i0.Variable<int>(position.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = i0.Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackComposersCompanion(')
+          ..write('trackId: $trackId, ')
+          ..write('composerKey: $composerKey, ')
+          ..write('composerName: $composerName, ')
+          ..write('position: $position, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+i0.Index get trackAlbumArtistsTrack => i0.Index(
+  'track_album_artists_track',
+  'CREATE INDEX track_album_artists_track ON track_album_artists (track_id)',
+);
+
+class $TrackAlbumArtistsTable extends i2.TrackAlbumArtists
+    with i0.TableInfo<$TrackAlbumArtistsTable, i1.TrackAlbumArtist> {
+  @override
+  final i0.GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TrackAlbumArtistsTable(this.attachedDatabase, [this._alias]);
+  static const i0.VerificationMeta _trackIdMeta = const i0.VerificationMeta(
+    'trackId',
+  );
+  @override
+  late final i0.GeneratedColumn<int> trackId = i0.GeneratedColumn<int>(
+    'track_id',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'REFERENCES tracks (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const i0.VerificationMeta _artistKeyMeta = const i0.VerificationMeta(
+    'artistKey',
+  );
+  @override
+  late final i0.GeneratedColumn<String> artistKey = i0.GeneratedColumn<String>(
+    'artist_key',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _artistNameMeta = const i0.VerificationMeta(
+    'artistName',
+  );
+  @override
+  late final i0.GeneratedColumn<String> artistName = i0.GeneratedColumn<String>(
+    'artist_name',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _positionMeta = const i0.VerificationMeta(
+    'position',
+  );
+  @override
+  late final i0.GeneratedColumn<int> position = i0.GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<i0.GeneratedColumn> get $columns => [
+    trackId,
+    artistKey,
+    artistName,
+    position,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'track_album_artists';
+  @override
+  i0.VerificationContext validateIntegrity(
+    i0.Insertable<i1.TrackAlbumArtist> instance, {
+    bool isInserting = false,
+  }) {
+    final context = i0.VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('track_id')) {
+      context.handle(
+        _trackIdMeta,
+        trackId.isAcceptableOrUnknown(data['track_id']!, _trackIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_trackIdMeta);
+    }
+    if (data.containsKey('artist_key')) {
+      context.handle(
+        _artistKeyMeta,
+        artistKey.isAcceptableOrUnknown(data['artist_key']!, _artistKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_artistKeyMeta);
+    }
+    if (data.containsKey('artist_name')) {
+      context.handle(
+        _artistNameMeta,
+        artistName.isAcceptableOrUnknown(data['artist_name']!, _artistNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_artistNameMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<i0.GeneratedColumn> get $primaryKey => {artistKey, trackId};
+  @override
+  i1.TrackAlbumArtist map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return i1.TrackAlbumArtist(
+      trackId: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}track_id'],
+      )!,
+      artistKey: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}artist_key'],
+      )!,
+      artistName: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}artist_name'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+    );
+  }
+
+  @override
+  $TrackAlbumArtistsTable createAlias(String alias) {
+    return $TrackAlbumArtistsTable(attachedDatabase, alias);
+  }
+}
+
+class TrackAlbumArtist extends i0.DataClass
+    implements i0.Insertable<i1.TrackAlbumArtist> {
+  final int trackId;
+
+  /// `groupKey(artist_name)`.
+  final String artistKey;
+  final String artistName;
+
+  /// Order of the owner in the tag, from 0.
+  final int position;
+  const TrackAlbumArtist({
+    required this.trackId,
+    required this.artistKey,
+    required this.artistName,
+    required this.position,
+  });
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    map['track_id'] = i0.Variable<int>(trackId);
+    map['artist_key'] = i0.Variable<String>(artistKey);
+    map['artist_name'] = i0.Variable<String>(artistName);
+    map['position'] = i0.Variable<int>(position);
+    return map;
+  }
+
+  i1.TrackAlbumArtistsCompanion toCompanion(bool nullToAbsent) {
+    return i1.TrackAlbumArtistsCompanion(
+      trackId: i0.Value(trackId),
+      artistKey: i0.Value(artistKey),
+      artistName: i0.Value(artistName),
+      position: i0.Value(position),
+    );
+  }
+
+  factory TrackAlbumArtist.fromJson(
+    Map<String, dynamic> json, {
+    i0.ValueSerializer? serializer,
+  }) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return TrackAlbumArtist(
+      trackId: serializer.fromJson<int>(json['trackId']),
+      artistKey: serializer.fromJson<String>(json['artistKey']),
+      artistName: serializer.fromJson<String>(json['artistName']),
+      position: serializer.fromJson<int>(json['position']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({i0.ValueSerializer? serializer}) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'trackId': serializer.toJson<int>(trackId),
+      'artistKey': serializer.toJson<String>(artistKey),
+      'artistName': serializer.toJson<String>(artistName),
+      'position': serializer.toJson<int>(position),
+    };
+  }
+
+  i1.TrackAlbumArtist copyWith({
+    int? trackId,
+    String? artistKey,
+    String? artistName,
+    int? position,
+  }) => i1.TrackAlbumArtist(
+    trackId: trackId ?? this.trackId,
+    artistKey: artistKey ?? this.artistKey,
+    artistName: artistName ?? this.artistName,
+    position: position ?? this.position,
+  );
+  TrackAlbumArtist copyWithCompanion(i1.TrackAlbumArtistsCompanion data) {
+    return TrackAlbumArtist(
+      trackId: data.trackId.present ? data.trackId.value : this.trackId,
+      artistKey: data.artistKey.present ? data.artistKey.value : this.artistKey,
+      artistName: data.artistName.present
+          ? data.artistName.value
+          : this.artistName,
+      position: data.position.present ? data.position.value : this.position,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackAlbumArtist(')
+          ..write('trackId: $trackId, ')
+          ..write('artistKey: $artistKey, ')
+          ..write('artistName: $artistName, ')
+          ..write('position: $position')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(trackId, artistKey, artistName, position);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is i1.TrackAlbumArtist &&
+          other.trackId == this.trackId &&
+          other.artistKey == this.artistKey &&
+          other.artistName == this.artistName &&
+          other.position == this.position);
+}
+
+class TrackAlbumArtistsCompanion
+    extends i0.UpdateCompanion<i1.TrackAlbumArtist> {
+  final i0.Value<int> trackId;
+  final i0.Value<String> artistKey;
+  final i0.Value<String> artistName;
+  final i0.Value<int> position;
+  final i0.Value<int> rowid;
+  const TrackAlbumArtistsCompanion({
+    this.trackId = const i0.Value.absent(),
+    this.artistKey = const i0.Value.absent(),
+    this.artistName = const i0.Value.absent(),
+    this.position = const i0.Value.absent(),
+    this.rowid = const i0.Value.absent(),
+  });
+  TrackAlbumArtistsCompanion.insert({
+    required int trackId,
+    required String artistKey,
+    required String artistName,
+    required int position,
+    this.rowid = const i0.Value.absent(),
+  }) : trackId = i0.Value(trackId),
+       artistKey = i0.Value(artistKey),
+       artistName = i0.Value(artistName),
+       position = i0.Value(position);
+  static i0.Insertable<i1.TrackAlbumArtist> custom({
+    i0.Expression<int>? trackId,
+    i0.Expression<String>? artistKey,
+    i0.Expression<String>? artistName,
+    i0.Expression<int>? position,
+    i0.Expression<int>? rowid,
+  }) {
+    return i0.RawValuesInsertable({
+      if (trackId != null) 'track_id': trackId,
+      if (artistKey != null) 'artist_key': artistKey,
+      if (artistName != null) 'artist_name': artistName,
+      if (position != null) 'position': position,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  i1.TrackAlbumArtistsCompanion copyWith({
+    i0.Value<int>? trackId,
+    i0.Value<String>? artistKey,
+    i0.Value<String>? artistName,
+    i0.Value<int>? position,
+    i0.Value<int>? rowid,
+  }) {
+    return i1.TrackAlbumArtistsCompanion(
+      trackId: trackId ?? this.trackId,
+      artistKey: artistKey ?? this.artistKey,
+      artistName: artistName ?? this.artistName,
+      position: position ?? this.position,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    if (trackId.present) {
+      map['track_id'] = i0.Variable<int>(trackId.value);
+    }
+    if (artistKey.present) {
+      map['artist_key'] = i0.Variable<String>(artistKey.value);
+    }
+    if (artistName.present) {
+      map['artist_name'] = i0.Variable<String>(artistName.value);
+    }
+    if (position.present) {
+      map['position'] = i0.Variable<int>(position.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = i0.Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackAlbumArtistsCompanion(')
+          ..write('trackId: $trackId, ')
+          ..write('artistKey: $artistKey, ')
+          ..write('artistName: $artistName, ')
+          ..write('position: $position, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+i0.Index get trackGenresTrack => i0.Index(
+  'track_genres_track',
+  'CREATE INDEX track_genres_track ON track_genres (track_id)',
+);
+
+class $TrackGenresTable extends i2.TrackGenres
+    with i0.TableInfo<$TrackGenresTable, i1.TrackGenre> {
+  @override
+  final i0.GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TrackGenresTable(this.attachedDatabase, [this._alias]);
+  static const i0.VerificationMeta _trackIdMeta = const i0.VerificationMeta(
+    'trackId',
+  );
+  @override
+  late final i0.GeneratedColumn<int> trackId = i0.GeneratedColumn<int>(
+    'track_id',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'REFERENCES tracks (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const i0.VerificationMeta _genreKeyMeta = const i0.VerificationMeta(
+    'genreKey',
+  );
+  @override
+  late final i0.GeneratedColumn<String> genreKey = i0.GeneratedColumn<String>(
+    'genre_key',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _genreNameMeta = const i0.VerificationMeta(
+    'genreName',
+  );
+  @override
+  late final i0.GeneratedColumn<String> genreName = i0.GeneratedColumn<String>(
+    'genre_name',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _positionMeta = const i0.VerificationMeta(
+    'position',
+  );
+  @override
+  late final i0.GeneratedColumn<int> position = i0.GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<i0.GeneratedColumn> get $columns => [
+    trackId,
+    genreKey,
+    genreName,
+    position,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'track_genres';
+  @override
+  i0.VerificationContext validateIntegrity(
+    i0.Insertable<i1.TrackGenre> instance, {
+    bool isInserting = false,
+  }) {
+    final context = i0.VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('track_id')) {
+      context.handle(
+        _trackIdMeta,
+        trackId.isAcceptableOrUnknown(data['track_id']!, _trackIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_trackIdMeta);
+    }
+    if (data.containsKey('genre_key')) {
+      context.handle(
+        _genreKeyMeta,
+        genreKey.isAcceptableOrUnknown(data['genre_key']!, _genreKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_genreKeyMeta);
+    }
+    if (data.containsKey('genre_name')) {
+      context.handle(
+        _genreNameMeta,
+        genreName.isAcceptableOrUnknown(data['genre_name']!, _genreNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_genreNameMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<i0.GeneratedColumn> get $primaryKey => {genreKey, trackId};
+  @override
+  i1.TrackGenre map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return i1.TrackGenre(
+      trackId: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}track_id'],
+      )!,
+      genreKey: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}genre_key'],
+      )!,
+      genreName: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}genre_name'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+    );
+  }
+
+  @override
+  $TrackGenresTable createAlias(String alias) {
+    return $TrackGenresTable(attachedDatabase, alias);
+  }
+
+  @override
+  bool get withoutRowId => true;
+}
+
+class TrackGenre extends i0.DataClass implements i0.Insertable<i1.TrackGenre> {
+  final int trackId;
+
+  /// `groupKey(genre_name)`.
+  final String genreKey;
+  final String genreName;
+
+  /// Order of the genre in the tag, from 0.
+  final int position;
+  const TrackGenre({
+    required this.trackId,
+    required this.genreKey,
+    required this.genreName,
+    required this.position,
+  });
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    map['track_id'] = i0.Variable<int>(trackId);
+    map['genre_key'] = i0.Variable<String>(genreKey);
+    map['genre_name'] = i0.Variable<String>(genreName);
+    map['position'] = i0.Variable<int>(position);
+    return map;
+  }
+
+  i1.TrackGenresCompanion toCompanion(bool nullToAbsent) {
+    return i1.TrackGenresCompanion(
+      trackId: i0.Value(trackId),
+      genreKey: i0.Value(genreKey),
+      genreName: i0.Value(genreName),
+      position: i0.Value(position),
+    );
+  }
+
+  factory TrackGenre.fromJson(
+    Map<String, dynamic> json, {
+    i0.ValueSerializer? serializer,
+  }) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return TrackGenre(
+      trackId: serializer.fromJson<int>(json['trackId']),
+      genreKey: serializer.fromJson<String>(json['genreKey']),
+      genreName: serializer.fromJson<String>(json['genreName']),
+      position: serializer.fromJson<int>(json['position']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({i0.ValueSerializer? serializer}) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'trackId': serializer.toJson<int>(trackId),
+      'genreKey': serializer.toJson<String>(genreKey),
+      'genreName': serializer.toJson<String>(genreName),
+      'position': serializer.toJson<int>(position),
+    };
+  }
+
+  i1.TrackGenre copyWith({
+    int? trackId,
+    String? genreKey,
+    String? genreName,
+    int? position,
+  }) => i1.TrackGenre(
+    trackId: trackId ?? this.trackId,
+    genreKey: genreKey ?? this.genreKey,
+    genreName: genreName ?? this.genreName,
+    position: position ?? this.position,
+  );
+  TrackGenre copyWithCompanion(i1.TrackGenresCompanion data) {
+    return TrackGenre(
+      trackId: data.trackId.present ? data.trackId.value : this.trackId,
+      genreKey: data.genreKey.present ? data.genreKey.value : this.genreKey,
+      genreName: data.genreName.present ? data.genreName.value : this.genreName,
+      position: data.position.present ? data.position.value : this.position,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackGenre(')
+          ..write('trackId: $trackId, ')
+          ..write('genreKey: $genreKey, ')
+          ..write('genreName: $genreName, ')
+          ..write('position: $position')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(trackId, genreKey, genreName, position);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is i1.TrackGenre &&
+          other.trackId == this.trackId &&
+          other.genreKey == this.genreKey &&
+          other.genreName == this.genreName &&
+          other.position == this.position);
+}
+
+class TrackGenresCompanion extends i0.UpdateCompanion<i1.TrackGenre> {
+  final i0.Value<int> trackId;
+  final i0.Value<String> genreKey;
+  final i0.Value<String> genreName;
+  final i0.Value<int> position;
+  const TrackGenresCompanion({
+    this.trackId = const i0.Value.absent(),
+    this.genreKey = const i0.Value.absent(),
+    this.genreName = const i0.Value.absent(),
+    this.position = const i0.Value.absent(),
+  });
+  TrackGenresCompanion.insert({
+    required int trackId,
+    required String genreKey,
+    required String genreName,
+    required int position,
+  }) : trackId = i0.Value(trackId),
+       genreKey = i0.Value(genreKey),
+       genreName = i0.Value(genreName),
+       position = i0.Value(position);
+  static i0.Insertable<i1.TrackGenre> custom({
+    i0.Expression<int>? trackId,
+    i0.Expression<String>? genreKey,
+    i0.Expression<String>? genreName,
+    i0.Expression<int>? position,
+  }) {
+    return i0.RawValuesInsertable({
+      if (trackId != null) 'track_id': trackId,
+      if (genreKey != null) 'genre_key': genreKey,
+      if (genreName != null) 'genre_name': genreName,
+      if (position != null) 'position': position,
+    });
+  }
+
+  i1.TrackGenresCompanion copyWith({
+    i0.Value<int>? trackId,
+    i0.Value<String>? genreKey,
+    i0.Value<String>? genreName,
+    i0.Value<int>? position,
+  }) {
+    return i1.TrackGenresCompanion(
+      trackId: trackId ?? this.trackId,
+      genreKey: genreKey ?? this.genreKey,
+      genreName: genreName ?? this.genreName,
+      position: position ?? this.position,
+    );
+  }
+
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    if (trackId.present) {
+      map['track_id'] = i0.Variable<int>(trackId.value);
+    }
+    if (genreKey.present) {
+      map['genre_key'] = i0.Variable<String>(genreKey.value);
+    }
+    if (genreName.present) {
+      map['genre_name'] = i0.Variable<String>(genreName.value);
+    }
+    if (position.present) {
+      map['position'] = i0.Variable<int>(position.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrackGenresCompanion(')
+          ..write('trackId: $trackId, ')
+          ..write('genreKey: $genreKey, ')
+          ..write('genreName: $genreName, ')
+          ..write('position: $position')
           ..write(')'))
         .toString();
   }

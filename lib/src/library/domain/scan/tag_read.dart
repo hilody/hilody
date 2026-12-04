@@ -9,7 +9,7 @@ class TagFields {
     this.album,
     this.albumArtists = const [],
     this.genres = const [],
-    this.composer,
+    this.composers = const [],
     this.year,
     this.releaseDate,
     this.trackNo,
@@ -36,7 +36,7 @@ class TagFields {
   final String? album;
   final List<String> albumArtists;
   final List<String> genres;
-  final String? composer;
+  final List<String> composers;
   final int? year;
 
   /// Raw date text whose year equals [year]; null when none agrees.

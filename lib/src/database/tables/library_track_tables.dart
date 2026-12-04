@@ -23,38 +23,26 @@ abstract final class TrackStatus {
 /// One row per track of every source (local, remote, plugin). Foreign keys
 /// into this table are always `ON DELETE RESTRICT`.
 @DataClassName('Track')
-@TableIndex.sql(
-  'CREATE INDEX tracks_present_title ON tracks (title_sort, id) '
-  "WHERE status = 'present'",
-)
 @TableIndex(name: 'tracks_status', columns: {#status, #sourceId})
 @TableIndex(name: 'tracks_added_at', columns: {#addedAt})
 @TableIndex(
   name: 'tracks_album_key',
   columns: {#albumArtistKey, #albumTitleKey},
 )
-@TableIndex(name: 'tracks_song_key', columns: {#songKey})
-@TableIndex(name: 'tracks_rel_path', columns: {#sourceId, #relPath})
 @TableIndex(name: 'tracks_language', columns: {#language})
-@TableIndex.sql(
-  'CREATE INDEX tracks_tags_version ON tracks (tags_version) '
-  "WHERE status = 'present'",
-)
-@TableIndex.sql(
-  'CREATE INDEX tracks_keys_version ON tracks (keys_version) '
-  "WHERE status = 'present'",
-)
 @TableIndex.sql(
   'CREATE INDEX tracks_cover_version ON tracks (cover_scan_version) '
   "WHERE status = 'present'",
 )
 @TableIndex.sql(
-  'CREATE INDEX tracks_genre_key ON tracks (genre_key) '
-  "WHERE status = 'present'",
-)
-@TableIndex.sql(
   'CREATE INDEX tracks_name_key ON tracks (name_key) '
   "WHERE status = 'present'",
+)
+// Covers the visibility probe of the Genres list: one tiny b-tree answers
+// "is this track visible" without reading the wide `tracks` row.
+@TableIndex.sql(
+  'CREATE INDEX tracks_visible ON tracks (id) '
+  "WHERE status = 'present' AND dup_hidden = 0",
 )
 class Tracks extends Table {
   // Identity
@@ -94,9 +82,8 @@ class Tracks extends Table {
   TextColumn get albumArtistSearch => text().nullable()();
   TextColumn get genreSearch => text().nullable()();
 
-  /// `groupKey(genre)`: grouping key of the Genres list. Stored because
-  /// SQLite `lower()` is ASCII-only.
-  TextColumn get genreKey => text().nullable()();
+  /// `searchForm(split composer names joined ' ')`, indexed by `track_search`.
+  TextColumn get composerSearch => text().nullable()();
 
   /// True when `language` was detected from the text, not read from a tag.
   IntColumn get languageDetected => integer()
@@ -136,8 +123,12 @@ class Tracks extends Table {
   /// Reserved for the lyrics module; 0 = no lyrics tokens.
   IntColumn get lyricsVersion => integer().withDefault(const Constant(0))();
 
-  /// Error kind of the last failed pass; NULL = ok.
+  /// Error kind of the last failed tag pass; NULL = ok.
   TextColumn get scanError => text().nullable()();
+
+  /// Error kind of the last failed cover pass; NULL = ok. Apart from
+  /// `scan_error` so a cover timeout never reads as "tags unreadable".
+  TextColumn get coverError => text().nullable()();
 
   // Duplicate hiding
   /// `groupKey` of the file name without folder and extension, written with
@@ -228,4 +219,69 @@ class TrackArtists extends Table {
 
   @override
   Set<Column> get primaryKey => {artistKey, trackId};
+}
+
+/// Composers of a track in tag order. Same shape as [TrackArtists]; owned
+/// child of `tracks`.
+@DataClassName('TrackComposer')
+@TableIndex(name: 'track_composers_track', columns: {#trackId})
+class TrackComposers extends Table {
+  IntColumn get trackId =>
+      integer().references(Tracks, #id, onDelete: KeyAction.restrict)();
+
+  /// `groupKey(composer_name)`.
+  TextColumn get composerKey => text()();
+  TextColumn get composerName => text()();
+
+  /// Order of the composer in the tag, from 0.
+  IntColumn get position => integer()();
+
+  @override
+  Set<Column> get primaryKey => {composerKey, trackId};
+}
+
+/// Owners of the track's album (the artists whose pages list the album), in
+/// tag order: the album-artist tag values split with the artist rules, else
+/// the first track artist. Written only for tracks with an album key. Shape
+/// of [TrackArtists]; membership only, album identity stays
+/// `tracks.album_artist_key`. Owned child of `tracks`.
+@DataClassName('TrackAlbumArtist')
+@TableIndex(name: 'track_album_artists_track', columns: {#trackId})
+class TrackAlbumArtists extends Table {
+  IntColumn get trackId =>
+      integer().references(Tracks, #id, onDelete: KeyAction.restrict)();
+
+  /// `groupKey(artist_name)`.
+  TextColumn get artistKey => text()();
+  TextColumn get artistName => text()();
+
+  /// Order of the owner in the tag, from 0.
+  IntColumn get position => integer()();
+
+  @override
+  Set<Column> get primaryKey => {artistKey, trackId};
+}
+
+/// Genres of a track in tag order, split on `;`. Same shape as
+/// [TrackArtists]; owned child of `tracks`.
+@DataClassName('TrackGenre')
+@TableIndex(name: 'track_genres_track', columns: {#trackId})
+class TrackGenres extends Table {
+  IntColumn get trackId =>
+      integer().references(Tracks, #id, onDelete: KeyAction.restrict)();
+
+  /// `groupKey(genre_name)`.
+  TextColumn get genreKey => text()();
+  TextColumn get genreName => text()();
+
+  /// Order of the genre in the tag, from 0.
+  IntColumn get position => integer()();
+
+  @override
+  Set<Column> get primaryKey => {genreKey, trackId};
+
+  /// The key-ordered primary key carries the name, so a group scan reads
+  /// one b-tree and needs no row lookup.
+  @override
+  bool get withoutRowId => true;
 }

@@ -1600,7 +1600,7 @@ impl SseDecode for crate::api::tags::TagFieldsDto {
         let mut var_album = <Option<String>>::sse_decode(deserializer);
         let mut var_albumArtists = <Vec<String>>::sse_decode(deserializer);
         let mut var_genres = <Vec<String>>::sse_decode(deserializer);
-        let mut var_composer = <Option<String>>::sse_decode(deserializer);
+        let mut var_composers = <Vec<String>>::sse_decode(deserializer);
         let mut var_year = <Option<i32>>::sse_decode(deserializer);
         let mut var_releaseDate = <Option<String>>::sse_decode(deserializer);
         let mut var_trackNo = <Option<i32>>::sse_decode(deserializer);
@@ -1626,7 +1626,7 @@ impl SseDecode for crate::api::tags::TagFieldsDto {
             album: var_album,
             album_artists: var_albumArtists,
             genres: var_genres,
-            composer: var_composer,
+            composers: var_composers,
             year: var_year,
             release_date: var_releaseDate,
             track_no: var_trackNo,
@@ -2468,7 +2468,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::tags::TagFieldsDto {
             self.album.into_into_dart().into_dart(),
             self.album_artists.into_into_dart().into_dart(),
             self.genres.into_into_dart().into_dart(),
-            self.composer.into_into_dart().into_dart(),
+            self.composers.into_into_dart().into_dart(),
             self.year.into_into_dart().into_dart(),
             self.release_date.into_into_dart().into_dart(),
             self.track_no.into_into_dart().into_dart(),
@@ -3234,7 +3234,7 @@ impl SseEncode for crate::api::tags::TagFieldsDto {
         <Option<String>>::sse_encode(self.album, serializer);
         <Vec<String>>::sse_encode(self.album_artists, serializer);
         <Vec<String>>::sse_encode(self.genres, serializer);
-        <Option<String>>::sse_encode(self.composer, serializer);
+        <Vec<String>>::sse_encode(self.composers, serializer);
         <Option<i32>>::sse_encode(self.year, serializer);
         <Option<String>>::sse_encode(self.release_date, serializer);
         <Option<i32>>::sse_encode(self.track_no, serializer);

@@ -15,7 +15,7 @@ sealed class MenuOrigin {
   /// The page of one artist.
   const factory MenuOrigin.artist(ArtistKey key) = ArtistOrigin;
 
-  /// The page of one genre ([genreKey] is the stored `genre_key`).
+  /// The page of one genre ([genreKey] is a `track_genres.genre_key`).
   const factory MenuOrigin.genre(String genreKey) = GenreOrigin;
 
   /// The page of one language; null = the group without a language.
@@ -37,6 +37,8 @@ sealed class MenuOrigin {
     AlbumSongs(:final key) => AlbumOrigin(key),
     ArtistSongs(:final key) => ArtistOrigin(key),
     AlbumArtistSongs(:final key) => ArtistOrigin(key),
+    // No composer page exists: a composer's songs only show in a list.
+    ComposerSongs() => const ListOrigin(),
     GenreSongs(:final genreKey) => GenreOrigin(genreKey),
     LanguageSongs(:final code) => LanguageOrigin(code),
     FolderSongs(:final sourceId, :final folderKey) => FolderOrigin(
