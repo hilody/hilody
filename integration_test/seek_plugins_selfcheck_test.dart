@@ -460,8 +460,9 @@ void main() {
         // aborted run of this check (nothing else installs them): it is used
         // and removed at the end like the others.
         final existed = seekPlugins0.contains(installId);
-        if (existed)
+        if (existed) {
           debugPrint('$_p install $slug: leftover of an earlier run');
+        }
         final result = await container
             .read(installOpsProvider)
             .install(held.token);
