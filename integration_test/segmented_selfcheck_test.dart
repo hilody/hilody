@@ -13,8 +13,8 @@ import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_modal.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru/src/screens/settings/state/display_settings.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_customise_sheet.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KSegmented;
+import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_style_sheet.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KSeekStyleCard, KSegmented;
 import 'package:material_ui/material_ui.dart' show Scaffold;
 import 'package:path_provider/path_provider.dart'
     show getExternalStorageDirectory;
@@ -207,18 +207,20 @@ void main() {
             what: 'seek bar settings page',
           );
           await settle();
-          final l10n = AppLocalizations.of(first.evaluate().first);
-          final button = find.text(l10n.settingsSeekBarCustomise);
+          // A second tap on the chosen card opens its customise sheet.
+          final button = find.byWidgetPredicate(
+            (w) => w is KSeekStyleCard && w.selected,
+          );
           await app.pumpUntil(
             () => button.evaluate().isNotEmpty,
-            what: 'a Customise button',
+            what: 'the chosen style card',
           );
           if (find.byType(Scrollable).evaluate().isNotEmpty) {
             await tester.ensureVisible(button.first);
             await settle();
           }
           await tester.tap(button.first);
-          final sheet = find.byType(SeekBarCustomiseSheet);
+          final sheet = find.byType(SeekBarStyleSheet);
           await app.pumpUntil(
             () => sheet.evaluate().isNotEmpty,
             what: 'seek bar customise sheet',

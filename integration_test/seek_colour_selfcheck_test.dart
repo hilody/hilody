@@ -80,7 +80,7 @@ void main() {
 
     final paint0 = container.read(seekPaintProvider);
     final style0 = container.read(seekBarStyleProvider);
-    final squiggle0 = container.read(squiggleSeekOptionsProvider);
+    final tuning0 = container.read(seekStyleTuningProvider);
     final theme0 = container.read(themeChoiceProvider);
     final textScale0 = container.read(appTextScaleProvider);
     debugPrint('$_p before: $paint0 $style0 $theme0 text=$textScale0');
@@ -766,7 +766,7 @@ void main() {
       tester.platformDispatcher.clearTextScaleFactorTestValue();
       await container.read(appTextScaleProvider.notifier).set(textScale0);
       await container.read(themeChoiceProvider.notifier).set(theme0);
-      await container.read(squiggleSeekOptionsProvider.notifier).set(squiggle0);
+      await container.read(seekStyleTuningProvider.notifier).set(tuning0);
       await container.read(seekBarStyleProvider.notifier).set(style0);
       await container.read(seekPaintProvider.notifier).set(paint0);
       if (container.read(isPlayingProvider)) await player.pause();

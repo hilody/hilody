@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
 import '../../layout/form_factor.dart';
+import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
@@ -12,10 +13,14 @@ import '../k_segmented.dart';
 /// Max width of a segmented control in a [KCustomiseSheetFrame] on desktop.
 const double _segmentedMaxWidth = 420;
 
+/// Height of the per-row reset button.
+const double _rowResetHeight = 32;
+
 /// Content of a customise sheet (bottom or side, see `showKAdaptiveSheet`): a
 /// [title] with a close button, a [preview] slot on the `surface` colour, an
-/// optional [caption] under it, the option [children] (usually
-/// [KSegmentedRow]s) and a "reset" button at the end.
+/// optional [caption] (and a smaller [subline], straight under it as the
+/// mockup draws it) under it, the option [children] (usually [KSegmentedRow]s)
+/// and a "reset" button at the end.
 ///
 /// Changes apply as they are made, so there is no confirm button. The reset
 /// button is disabled while nothing differs from the default
@@ -33,6 +38,7 @@ class KCustomiseSheetFrame extends StatelessWidget {
     required this.resetEnabled,
     required this.onReset,
     this.caption,
+    this.subline,
   });
 
   final String title;
@@ -46,6 +52,9 @@ class KCustomiseSheetFrame extends StatelessWidget {
 
   /// Note under the preview (for example a behaviour of the chosen option).
   final String? caption;
+
+  /// Small line under the [caption] (for example where the style comes from).
+  final String? subline;
   final List<Widget> children;
   final String resetLabel;
   final bool resetEnabled;
@@ -124,6 +133,13 @@ class KCustomiseSheetFrame extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (subline != null)
+                  Text(
+                    subline!,
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
                 ...children,
                 const KGap(KSpace.x3),
                 Align(
@@ -145,7 +161,9 @@ class KCustomiseSheetFrame extends StatelessWidget {
 
 /// One option row of a customise sheet: its [title] over a [KSegmented] (48 dp
 /// on touch shells, 40 on desktop, up to 420 wide). Tonal chosen segment, no
-/// tick.
+/// tick. A row that differs from its origin passes [resetLabel] and
+/// [onReset]: a small text button at the end of the title line puts only this
+/// row back. [description] is a visible line under the control.
 class KSegmentedRow<T> extends StatelessWidget {
   const KSegmentedRow({
     super.key,
@@ -153,12 +171,24 @@ class KSegmentedRow<T> extends StatelessWidget {
     required this.segments,
     required this.value,
     required this.onChanged,
-  });
+    this.description,
+    this.resetLabel,
+    this.onReset,
+  }) : assert(
+         (resetLabel == null) == (onReset == null),
+         'resetLabel and onReset are set together',
+       );
 
   final String title;
   final List<KSegment<T>> segments;
   final T value;
   final ValueChanged<T> onChanged;
+  final String? description;
+
+  /// Text of the row's own reset button ("Back to default (Medium)"); null
+  /// together with [onReset] hides it.
+  final String? resetLabel;
+  final VoidCallback? onReset;
 
   @override
   Widget build(BuildContext context) {
@@ -167,7 +197,33 @@ class KSegmentedRow<T> extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: Theme.of(context).textTheme.bodyLarge),
+          // The button sits at the end of the title line; when title and
+          // button do not fit side by side (narrow sheet, 200 % text) it
+          // wraps under the title.
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.bodyLarge),
+                if (onReset != null)
+                  TextButton.icon(
+                    onPressed: onReset,
+                    icon: const Icon(KIcons.reset, size: KIconSize.xs),
+                    label: Text(resetLabel!),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, _rowResetHeight),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KSpace.x2,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      textStyle: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  ),
+              ],
+            ),
+          ),
           const KGap(KSpace.x2),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: _segmentedMaxWidth),
@@ -179,6 +235,15 @@ class KSegmentedRow<T> extends StatelessWidget {
               comfortable: true,
             ),
           ),
+          if (description != null) ...[
+            const KGap(KSpace.x2),
+            Text(
+              description!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ],
       ),
     );

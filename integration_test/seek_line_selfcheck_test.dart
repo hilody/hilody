@@ -55,9 +55,9 @@ void main() {
     final player = container.read(playerControllerProvider);
 
     final style0 = container.read(seekBarStyleProvider);
-    final wave0 = container.read(waveSeekOptionsProvider);
+    final tuning0 = container.read(seekStyleTuningProvider);
     final theme0 = container.read(themeChoiceProvider);
-    debugPrint('SEEKLINE-CHECK before: $style0 $wave0 $theme0');
+    debugPrint('SEEKLINE-CHECK before: $style0 ${tuning0.toJson()} $theme0');
 
     final shotRoot = Platform.environment['SHOT_DIR'];
     Future<void> shot(String name) async {
@@ -110,8 +110,8 @@ void main() {
           .read(seekBarStyleProvider.notifier)
           .set(SeekBarStyle.line);
       await container
-          .read(waveSeekOptionsProvider.notifier)
-          .set(wave0.copyWith(rest: WaveRest.dim));
+          .read(seekStyleTuningProvider.notifier)
+          .update((t) => t.withValue('line', 'rest', WaveRest.dim.name));
       await settle();
       expect(container.read(seekBarStyleProvider), SeekBarStyle.line);
 
@@ -175,10 +175,16 @@ void main() {
 
       Future<void> state(WaveRest rest, String name) async {
         await container
-            .read(waveSeekOptionsProvider.notifier)
-            .set(wave0.copyWith(rest: rest));
+            .read(seekStyleTuningProvider.notifier)
+            .update((t) => t.withValue('line', 'rest', rest.name));
         await settle();
-        expect(container.read(waveSeekOptionsProvider).rest, rest);
+        expect(
+          waveOptionsOf(
+            container.read(seekStyleTuningProvider),
+            SeekBarStyle.line,
+          ).rest,
+          rest,
+        );
         expect(tester.widget<KWaveformSeekBar>(bar.first).kind, KSeekKind.line);
         await shot('seekline-$platform-$name');
       }
@@ -194,10 +200,10 @@ void main() {
     } finally {
       // Put every changed setting back, also when an assertion failed.
       await container.read(themeChoiceProvider.notifier).set(theme0);
-      await container.read(waveSeekOptionsProvider.notifier).set(wave0);
+      await container.read(seekStyleTuningProvider.notifier).set(tuning0);
       await container.read(seekBarStyleProvider.notifier).set(style0);
       await settle();
-      debugPrint('SEEKLINE-CHECK restored: $style0 $wave0 $theme0');
+      debugPrint('SEEKLINE-CHECK restored: $style0 ${tuning0.toJson()} $theme0');
     }
   }, timeout: const Timeout(Duration(minutes: 5)));
 }

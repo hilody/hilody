@@ -2196,18 +2196,30 @@
   "settingsSeekBarStyleSquiggleCaption": "A wavy line that drifts while playing, flat when paused",
   "settingsSeekBarFlatCaption": "Every track, no waveform needed",
   "settingsSeekBarPreviewHint": "Tap or drag to try seeking · drag up to cancel",
-  "settingsSeekBarStylesTitle": "Style",
-  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\n★ on Squiggle or Flat bar: the style shown while a track has no waveform yet (being computed, or the source has none), with that style's options. The wave grows in place when it arrives. Only one style has the ★.",
-  "settingsSeekBarFallbackUse": "Use {style} while a track has no waveform",
-  "@settingsSeekBarFallbackUse": {
+  "settingsSeekBarStylesTitle": "Seek bar style",
+  "settingsSeekBarStylesHint": "Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again to customise just that style.",
+  "settingsSeekBarFallbackMark": "Fallback style",
+  "settingsSeekBarCardSelectedHint": "{style}, in use. Tap to customise",
+  "@settingsSeekBarCardSelectedHint": {
     "placeholders": {
       "style": {
         "type": "String"
       }
     }
   },
-  "settingsSeekBarFallbackActive": "Shown while a track has no waveform",
-  "settingsSeekBarCustomise": "Customise",
+  "settingsSeekBarStoreTooltip": "Find seek bar styles in the Plugin store",
+  "settingsSeekBarFallbackRowTitle": "While a track has no waveform",
+  "settingsSeekBarFallbackRowValue": "Use ★ {style}",
+  "@settingsSeekBarFallbackRowValue": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarFallbackPickerTitle": "Fallback style ★",
+  "settingsSeekBarFallbackPickerCaption": "While a track has no waveform, wave styles (Bars, Dots, Line, Mirror and plugins built on them) are replaced by this style. The style you chose does not change.",
+  "settingsSeekBarFallbackNoWave": "No waveform needed",
   "settingsSeekBarCustomiseTitle": "Customise · {style}",
   "@settingsSeekBarCustomiseTitle": {
     "placeholders": {
@@ -2217,7 +2229,67 @@
     }
   },
   "settingsSeekBarCustomiseClose": "Close",
-  "settingsSeekBarReset": "Reset to default",
+  "settingsSeekBarSheetSubline": "Built-in style",
+  "settingsSeekBarDescBars": "Vertical bars drawn from the track's waveform.",
+  "settingsSeekBarDescDots": "Columns of dots drawn from the track's waveform.",
+  "settingsSeekBarDescLine": "A soft outline drawn from the track's waveform.",
+  "settingsSeekBarDescMirror": "Bars standing on a baseline, with a reflection below.",
+  "settingsSeekBarDescSquiggle": "A wavy line that follows the track, no waveform needed.",
+  "settingsSeekBarDescFlat": "The familiar straight bar, no waveform needed.",
+  "settingsSeekBarRowReset": "Back to default ({value})",
+  "@settingsSeekBarRowReset": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarResetAll": "Reset all to default",
+  "settingsSeekBarResetAllDone": "{style} reset to default.",
+  "@settingsSeekBarResetAllDone": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarFallbackSwitch": "Fallback style ★",
+  "settingsSeekBarFallbackSwitchOn": "Used while a track has no waveform. There is always one fallback: turn it on in another style to replace it.",
+  "settingsSeekBarFallbackSwitchOff": "Use this style while a track has no waveform. The style you chose does not change.",
+  "settingsSeekBarFallbackMoved": "★ Fallback style: {style}.",
+  "@settingsSeekBarFallbackMoved": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarRowStroke": "Stroke",
+  "settingsSeekBarOptSolid": "Solid",
+  "settingsSeekBarOptDots": "Dots",
+  "settingsSeekBarOptDashes": "Dashes",
+  "settingsSeekBarInUse": "In use:",
+  "settingsSeekBarTune": "Customise",
+  "settingsSeekBarTuneFor": "Customise {style}",
+  "@settingsSeekBarTuneFor": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarNoticeReduceMotion": "Reduce motion is on: effects and moving thumbs stand still, the bar still follows the track.",
+  "settingsSeekBarNoticeNoWave": "This track has no waveform yet, so the fallback style ★ {fallback} is shown. {style} will show on a track with a waveform.",
+  "@settingsSeekBarNoticeNoWave": {
+    "placeholders": {
+      "fallback": {
+        "type": "String"
+      },
+      "style": {
+        "type": "String"
+      }
+    }
+  },
   "settingsSeekBarColourTitle": "Colour",
   "settingsSeekBarColourHint": "Shared by every style, except plugin styles that keep their own colours.",
   "settingsSeekBarColourReset": "Reset colour: App colour · One colour",

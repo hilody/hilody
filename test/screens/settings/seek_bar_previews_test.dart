@@ -124,4 +124,49 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('.+')), findsNothing);
     handle.dispose();
   });
+
+  Widget playing({required bool animate}) => MaterialApp(
+    home: Scaffold(
+      body: SizedBox(
+        width: 300,
+        child: Column(
+          children: [
+            SeekStylePreview(
+              style: SeekBarStyle.squiggle,
+              playing: true,
+              animate: animate,
+            ),
+            SeekStylePreview(
+              style: SeekBarStyle.flat,
+              playing: true,
+              animate: animate,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  testWidgets('a preview that may not animate is still while playing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(playing(animate: false));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      tester.widget<KSquiggleSeekBar>(find.byType(KSquiggleSeekBar)).playing,
+      isFalse,
+    );
+    expect(
+      tester
+          .widget<KFlatStyledSeekBar>(find.byType(KFlatStyledSeekBar))
+          .playing,
+      isFalse,
+    );
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    await tester.pumpWidget(playing(animate: true));
+    expect(
+      tester.widget<KSquiggleSeekBar>(find.byType(KSquiggleSeekBar)).playing,
+      isTrue,
+    );
+  });
 }

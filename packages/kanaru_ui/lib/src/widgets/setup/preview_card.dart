@@ -8,26 +8,32 @@ import 'k_seek_style_card.dart';
 /// One card of a [KPreviewCardGroup]: a [preview] picture of the choice, its
 /// [title] and a one-line [caption].
 ///
-/// [fallback] puts a ★ at the end of the title line, [action] a button row
-/// on the card while it is chosen, [onReselect] runs when the already chosen
-/// card is tapped again (instead of choosing it once more).
+/// [fallback] puts a passive ★ before the title ([fallbackLabel] is what a
+/// screen reader says for it), [selectedHint] is spoken on the card while it
+/// is chosen, [onReselect] runs when the already chosen card is tapped again
+/// (instead of choosing it once more).
 class KPreviewOption<T> {
   const KPreviewOption({
     required this.value,
     required this.preview,
     required this.title,
     required this.caption,
-    this.fallback,
-    this.action,
+    this.fallback = false,
+    this.fallbackLabel,
+    this.selectedHint,
     this.onReselect,
-  });
+  }) : assert(
+         !fallback || fallbackLabel != null,
+         'a ★ needs the words a screen reader says for it',
+       );
 
   final T value;
   final Widget preview;
   final String title;
   final String caption;
-  final KFallbackMark? fallback;
-  final KCardAction? action;
+  final bool fallback;
+  final String? fallbackLabel;
+  final String? selectedHint;
   final VoidCallback? onReselect;
 }
 
@@ -146,7 +152,8 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
       focusNode: _nodes[i],
       selected: selected,
       fallback: option.fallback,
-      action: option.action,
+      fallbackLabel: option.fallbackLabel,
+      selectedHint: option.selectedHint,
       onTap: () => selected && option.onReselect != null
           ? option.onReselect!()
           : widget.onChanged(option.value),

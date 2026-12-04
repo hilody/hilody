@@ -194,6 +194,18 @@ enum KFlatThickness {
   final double dp;
 }
 
+/// How the flat bar's track is drawn.
+enum KFlatStroke {
+  /// One rounded bar.
+  solid,
+
+  /// Round dots, diameter = thickness.
+  dots,
+
+  /// Rounded dashes.
+  dashes,
+}
+
 /// How the played part of the flat bar is coloured.
 enum KFlatPlayed {
   /// One colour.
@@ -223,6 +235,7 @@ enum KFlatEffect {
 class KFlatLook {
   const KFlatLook({
     this.thickness = KFlatThickness.mid,
+    this.stroke = KFlatStroke.solid,
     this.thumb = KSeekThumb.bar,
     this.played = KFlatPlayed.single,
     this.effect = KFlatEffect.off,
@@ -230,6 +243,7 @@ class KFlatLook {
   });
 
   final KFlatThickness thickness;
+  final KFlatStroke stroke;
   final KSeekThumb thumb;
   final KFlatPlayed played;
   final KFlatEffect effect;
@@ -241,11 +255,13 @@ class KFlatLook {
   bool operator ==(Object other) =>
       other is KFlatLook &&
       other.thickness == thickness &&
+      other.stroke == stroke &&
       other.thumb == thumb &&
       other.played == played &&
       other.effect == effect &&
       other.colors == colors;
 
   @override
-  int get hashCode => Object.hash(thickness, thumb, played, effect, colors);
+  int get hashCode =>
+      Object.hash(thickness, stroke, thumb, played, effect, colors);
 }

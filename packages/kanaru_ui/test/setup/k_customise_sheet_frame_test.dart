@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -105,6 +106,94 @@ void main() {
     final row = tester.getRect(find.text('Chuyển động 0'));
     expect(caption.top, greaterThanOrEqualTo(preview.bottom));
     expect(row.top, greaterThan(caption.bottom));
+  });
+
+  testWidgets('the subline sits under the caption', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        KCustomiseSheetFrame(
+          title: 'Tuỳ chỉnh · Vạch',
+          closeTooltip: 'Đóng',
+          onClose: () {},
+          preview: const SizedBox(height: 56),
+          caption: 'Vạch đứng.',
+          subline: 'Kiểu có sẵn',
+          resetLabel: 'Đặt lại',
+          resetEnabled: false,
+          onReset: () {},
+          children: const [],
+        ),
+      ),
+    );
+    final caption = tester.getRect(find.text('Vạch đứng.'));
+    final subline = tester.getRect(find.text('Kiểu có sẵn'));
+    expect(subline.top, greaterThanOrEqualTo(caption.bottom));
+  });
+
+  group('segmented row reset', () {
+    Widget row({VoidCallback? onReset, String? description}) =>
+        KSegmentedRow<String>(
+          title: 'Mật độ',
+          segments: const [
+            KSegment(value: 'a', label: 'Thưa'),
+            KSegment(value: 'b', label: 'Vừa'),
+          ],
+          value: 'b',
+          onChanged: (_) {},
+          resetLabel: onReset == null ? null : 'Về mặc định (Thưa)',
+          onReset: onReset,
+          description: description,
+        );
+
+    testWidgets('no button without onReset', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(host(row()));
+      expect(find.text('Về mặc định (Thưa)'), findsNothing);
+    });
+
+    testWidgets('the button fires, is 32 high and sits on the title line', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final handle = tester.ensureSemantics();
+      var resets = 0;
+      await tester.pumpWidget(host(row(onReset: () => resets++)));
+      expect(find.bySemanticsLabel('Về mặc định (Thưa)'), findsOneWidget);
+      final button = tester.getRect(find.byType(TextButton));
+      expect(button.height, 32);
+      final title = tester.getRect(find.text('Mật độ'));
+      expect(button.center.dy, closeTo(title.center.dy, 4));
+      expect(button.right, greaterThan(title.right));
+      await tester.tap(find.text('Về mặc định (Thưa)'));
+      expect(resets, 1);
+      handle.dispose();
+    });
+
+    testWidgets('focus goes title row button, then the segments', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(host(row(onReset: () {})));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final focused = FocusManager.instance.primaryFocus!.context!;
+      expect(
+        find.descendant(
+          of: find.byType(TextButton),
+          matching: find.byWidget(focused.widget),
+        ),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('the description shows under the control', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(host(row(description: 'Trôi đều.')));
+      final bar = tester.getRect(find.byType(KSegmented<String>));
+      final text = tester.getRect(find.text('Trôi đều.'));
+      expect(text.top, greaterThanOrEqualTo(bar.bottom));
+    });
   });
 
   testWidgets('segmented rows are 48 high on mobile and 40 on desktop', (

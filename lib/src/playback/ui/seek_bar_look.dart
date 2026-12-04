@@ -129,6 +129,11 @@ KFlatLook flatLookOf(
     FlatThickness.mid => KFlatThickness.mid,
     FlatThickness.thick => KFlatThickness.thick,
   },
+  stroke: switch (options.stroke) {
+    FlatStroke.solid => KFlatStroke.solid,
+    FlatStroke.dots => KFlatStroke.dots,
+    FlatStroke.dashes => KFlatStroke.dashes,
+  },
   thumb: _thumbOf(options.thumb),
   // The flat bar has no height to follow either.
   played: paint.mode == SeekPaintMode.solid

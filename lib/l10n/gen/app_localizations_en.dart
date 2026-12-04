@@ -3120,23 +3120,41 @@ class AppLocalizationsEn extends AppLocalizations {
       'Tap or drag to try seeking · drag up to cancel';
 
   @override
-  String get settingsSeekBarStylesTitle => 'Style';
+  String get settingsSeekBarStylesTitle => 'Seek bar style';
 
   @override
   String get settingsSeekBarStylesHint =>
-      'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\n★ on Squiggle or Flat bar: the style shown while a track has no waveform yet (being computed, or the source has none), with that style\'s options. The wave grows in place when it arrives. Only one style has the ★.';
+      'Used in Now Playing and the lyrics screen. The mini player and the player bar keep the flat bar.\n\nTap a style to use it at once. Tap the style in use again to customise just that style.';
 
   @override
-  String settingsSeekBarFallbackUse(String style) {
-    return 'Use $style while a track has no waveform';
+  String get settingsSeekBarFallbackMark => 'Fallback style';
+
+  @override
+  String settingsSeekBarCardSelectedHint(String style) {
+    return '$style, in use. Tap to customise';
   }
 
   @override
-  String get settingsSeekBarFallbackActive =>
-      'Shown while a track has no waveform';
+  String get settingsSeekBarStoreTooltip =>
+      'Find seek bar styles in the Plugin store';
 
   @override
-  String get settingsSeekBarCustomise => 'Customise';
+  String get settingsSeekBarFallbackRowTitle => 'While a track has no waveform';
+
+  @override
+  String settingsSeekBarFallbackRowValue(String style) {
+    return 'Use ★ $style';
+  }
+
+  @override
+  String get settingsSeekBarFallbackPickerTitle => 'Fallback style ★';
+
+  @override
+  String get settingsSeekBarFallbackPickerCaption =>
+      'While a track has no waveform, wave styles (Bars, Dots, Line, Mirror and plugins built on them) are replaced by this style. The style you chose does not change.';
+
+  @override
+  String get settingsSeekBarFallbackNoWave => 'No waveform needed';
 
   @override
   String settingsSeekBarCustomiseTitle(String style) {
@@ -3147,7 +3165,92 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSeekBarCustomiseClose => 'Close';
 
   @override
-  String get settingsSeekBarReset => 'Reset to default';
+  String get settingsSeekBarSheetSubline => 'Built-in style';
+
+  @override
+  String get settingsSeekBarDescBars =>
+      'Vertical bars drawn from the track\'s waveform.';
+
+  @override
+  String get settingsSeekBarDescDots =>
+      'Columns of dots drawn from the track\'s waveform.';
+
+  @override
+  String get settingsSeekBarDescLine =>
+      'A soft outline drawn from the track\'s waveform.';
+
+  @override
+  String get settingsSeekBarDescMirror =>
+      'Bars standing on a baseline, with a reflection below.';
+
+  @override
+  String get settingsSeekBarDescSquiggle =>
+      'A wavy line that follows the track, no waveform needed.';
+
+  @override
+  String get settingsSeekBarDescFlat =>
+      'The familiar straight bar, no waveform needed.';
+
+  @override
+  String settingsSeekBarRowReset(String value) {
+    return 'Back to default ($value)';
+  }
+
+  @override
+  String get settingsSeekBarResetAll => 'Reset all to default';
+
+  @override
+  String settingsSeekBarResetAllDone(String style) {
+    return '$style reset to default.';
+  }
+
+  @override
+  String get settingsSeekBarFallbackSwitch => 'Fallback style ★';
+
+  @override
+  String get settingsSeekBarFallbackSwitchOn =>
+      'Used while a track has no waveform. There is always one fallback: turn it on in another style to replace it.';
+
+  @override
+  String get settingsSeekBarFallbackSwitchOff =>
+      'Use this style while a track has no waveform. The style you chose does not change.';
+
+  @override
+  String settingsSeekBarFallbackMoved(String style) {
+    return '★ Fallback style: $style.';
+  }
+
+  @override
+  String get settingsSeekBarRowStroke => 'Stroke';
+
+  @override
+  String get settingsSeekBarOptSolid => 'Solid';
+
+  @override
+  String get settingsSeekBarOptDots => 'Dots';
+
+  @override
+  String get settingsSeekBarOptDashes => 'Dashes';
+
+  @override
+  String get settingsSeekBarInUse => 'In use:';
+
+  @override
+  String get settingsSeekBarTune => 'Customise';
+
+  @override
+  String settingsSeekBarTuneFor(String style) {
+    return 'Customise $style';
+  }
+
+  @override
+  String get settingsSeekBarNoticeReduceMotion =>
+      'Reduce motion is on: effects and moving thumbs stand still, the bar still follows the track.';
+
+  @override
+  String settingsSeekBarNoticeNoWave(String fallback, String style) {
+    return 'This track has no waveform yet, so the fallback style ★ $fallback is shown. $style will show on a track with a waveform.';
+  }
 
   @override
   String get settingsSeekBarColourTitle => 'Colour';

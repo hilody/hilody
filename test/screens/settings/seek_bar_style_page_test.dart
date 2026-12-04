@@ -3,9 +3,18 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' show IconButton;
 import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' show Theme;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:kanaru/src/playback/domain/now_playing.dart';
+import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/domain/waveform.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:kanaru/src/playback/state/waveform_providers.dart';
 import 'package:kanaru/src/playback/domain/seek_paint.dart';
+import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
+import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
 import 'package:kanaru/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_previews.dart';
@@ -14,6 +23,7 @@ import 'package:kanaru/src/screens/settings/settings_routes.dart';
 
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
+import '../plugins/support/plugin_fixtures.dart';
 import 'support/settings_host.dart';
 
 /// The preview card labelled [label] that reports itself selected.
@@ -24,6 +34,15 @@ Finder _selected(String label) => find.byWidgetPredicate(
       w.properties.selected == true,
   description: 'selected "$label"',
 );
+
+/// The semantics node labelled [label] that reports itself selected (a picker
+/// icon row). Needs semantics enabled.
+SemanticsFinder _semSelected(String label) =>
+    find.semantics.byPredicate((node) {
+      final data = node.getSemanticsData();
+      return data.label.split('\n').contains(label) &&
+          data.flagsCollection.isSelected == Tristate.isTrue;
+    }, describeMatch: (_) => 'selected "$label"');
 
 bool _isHelpButton(Widget w) => w is KHelpIcon;
 
@@ -149,9 +168,9 @@ void main() {
       location: SettingsPaths.seekBar,
       reduceMotion: true,
     );
-    expect(find.text('Style'), findsOneWidget);
+    expect(find.text('Seek bar style'), findsOneWidget);
     expect(find.text('From plugins'), findsNothing);
-    expect(byIconButton('About Style'), findsOneWidget);
+    expect(byIconButton('About Seek bar style'), findsOneWidget);
     expect(find.byWidgetPredicate(_isHelpButton), findsOneWidget);
     expect(
       find.text('Tap or drag to try seeking · drag up to cancel'),
@@ -194,12 +213,15 @@ void main() {
     expect(clock.position, isNot(start));
   });
 
-  group('fallback star', () {
-    const useSquiggle = 'Use Squiggle while a track has no waveform';
-    const useFlat = 'Use Flat bar while a track has no waveform';
-    const shown = 'Shown while a track has no waveform';
+  group('fallback star and row', () {
+    const rowTitle = 'While a track has no waveform';
 
-    testWidgets('only Squiggle and Flat bar carry one', (tester) async {
+    List<KSeekStyleCard> cards(WidgetTester tester) =>
+        tester.widgetList<KSeekStyleCard>(find.byType(KSeekStyleCard)).toList();
+
+    testWidgets('one passive ★ on Flat bar, nothing on a card toggles it', (
+      tester,
+    ) async {
       await pumpSettings(
         tester,
         location: SettingsPaths.seekBar,
@@ -207,51 +229,164 @@ void main() {
         size: const Size(400, 1400),
       );
       expect(
-        find.byWidgetPredicate(
-          (w) => w is KIconButton && w.tooltip.contains('no waveform'),
-        ),
-        findsNWidgets(2),
+        [
+          for (final c in cards(tester))
+            if (c.fallback) c.title,
+        ],
+        ['Flat bar'],
       );
-      // Flat bar has it by default.
-      expect(byIconButton(shown), findsOneWidget);
-      expect(byIconButton(useSquiggle), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(KSeekStyleCard),
+          matching: find.byType(KIconButton),
+        ),
+        findsNothing,
+      );
+      expect(find.text('Use ★ Flat bar'), findsOneWidget);
     });
 
-    testWidgets('moves to Squiggle without changing the chosen style; the '
-        'filled one does nothing', (tester) async {
+    testWidgets('the row opens a picker that moves ★ and keeps the style', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
       final h = await pumpSettings(
         tester,
         location: SettingsPaths.seekBar,
         reduceMotion: true,
         size: const Size(400, 1400),
       );
-      await tester.tap(byIconButton(useSquiggle));
+      await tester.ensureVisible(find.text(rowTitle));
+      await tester.tap(find.text(rowTitle));
       await tester.pumpAndSettle();
+      expect(find.text('Fallback style ★'), findsOneWidget);
+      expect(
+        find.textContaining('While a track has no waveform, wave styles'),
+        findsOneWidget,
+      );
+      expect(find.text('No waveform needed'), findsNWidgets(2));
+      // Chosen row: state through semantics, and no tick mark at all.
+      expect(_semSelected('Flat bar'), findsOneWidget);
+      expect(_semSelected('Squiggle'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(SelectionRow),
+          matching: find.byType(KCheckMark),
+        ),
+        findsNothing,
+      );
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SelectionRow),
+          matching: find.text('Squiggle'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Fallback style ★'), findsNothing, reason: 'closed');
       expect(h.store.read('playback.seek_bar_fallback'), 'squiggle');
       expect(h.store.read('playback.seek_bar_style'), isNull);
-      expect(byIconButton(useFlat), findsOneWidget);
-      await tester.tap(byIconButton(shown));
+      expect(
+        [
+          for (final c in cards(tester))
+            if (c.fallback) c.title,
+        ],
+        ['Squiggle'],
+      );
+      expect(_selected('Bars'), findsOneWidget);
+      expect(find.text('Use ★ Squiggle'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('choosing the value already stored writes nothing', (
+      tester,
+    ) async {
+      final h = await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+        size: const Size(400, 1400),
+      );
+      await tester.ensureVisible(find.text(rowTitle));
+      await tester.tap(find.text(rowTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SelectionRow),
+          matching: find.text('Flat bar'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Fallback style ★'), findsNothing);
+      expect(h.store.read('playback.seek_bar_fallback'), isNull);
+    });
+
+    testWidgets('the shown value is marked, the stored one is compared on '
+        'write', (tester) async {
+      final semantics = tester.ensureSemantics();
+      // Stored: Flat bar (default). Shown: Squiggle (a fake resolver).
+      final h = await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+        size: const Size(400, 1400),
+        overrides: [
+          seekBarFallbackShownProvider.overrideWithValue(
+            SeekBarFallback.squiggle,
+          ),
+        ],
+      );
+      expect(
+        [
+          for (final c in cards(tester))
+            if (c.fallback) c.title,
+        ],
+        ['Squiggle'],
+      );
+      expect(find.text('Use ★ Squiggle'), findsOneWidget);
+      await tester.ensureVisible(find.text(rowTitle));
+      await tester.tap(find.text(rowTitle));
+      await tester.pumpAndSettle();
+      expect(_semSelected('Squiggle'), findsOneWidget);
+      // The shown row is chosen again: it differs from what is stored.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(SelectionRow),
+          matching: find.text('Squiggle'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(h.store.read('playback.seek_bar_fallback'), 'squiggle');
-      await tester.tap(byIconButton(useFlat));
-      await tester.pumpAndSettle();
-      expect(h.store.read('playback.seek_bar_fallback'), 'flat');
-      expect(h.store.read('playback.seek_bar_style'), isNull);
+      semantics.dispose();
     });
   });
 
   group('customise', () {
-    testWidgets('only the chosen card has the button', (tester) async {
+    testWidgets('only the chosen card carries the ⚙ and there is no button', (
+      tester,
+    ) async {
       await pumpSettings(
         tester,
         location: SettingsPaths.seekBar,
         reduceMotion: true,
         size: const Size(400, 1400),
       );
-      expect(find.text('Customise'), findsOneWidget);
+      List<String> chosen() => [
+        for (final c in tester.widgetList<KSeekStyleCard>(
+          find.byType(KSeekStyleCard),
+        ))
+          if (c.selected) c.title,
+      ];
+      expect(chosen(), ['Bars']);
+      expect(
+        find.descendant(
+          of: find.byType(KSeekStyleCard),
+          matching: find.text('Customise'),
+        ),
+        findsNothing,
+        reason: 'the cards carry only the mark; the button is under Xem trước',
+      );
       await tester.tap(find.text('Dots'));
       await tester.pumpAndSettle();
-      expect(find.text('Customise'), findsOneWidget);
+      expect(chosen(), ['Dots']);
     });
 
     testWidgets('tapping the chosen card again opens its sheet', (
@@ -271,9 +406,75 @@ void main() {
       expect(find.text('Customise · Flat bar'), findsOneWidget);
       expect(find.text('Effect while playing'), findsOneWidget);
     });
+
+    testWidgets('the chosen card is spoken as in use and customisable', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+        size: const Size(400, 1400),
+      );
+      final card = find.byWidgetPredicate(
+        (w) => w is KSeekStyleCard && w.title == 'Bars',
+      );
+      expect(
+        tester.getSemantics(card).hint,
+        startsWith('Bars, in use. Tap to customise'),
+      );
+      semantics.dispose();
+    });
   });
 
-  testWidgets('desktop: Tab goes card, star, then the card button', (
+  testWidgets('only the chosen card animates', (tester) async {
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.seekBar,
+      reduceMotion: true,
+      size: const Size(400, 1400),
+    );
+    await tester.tap(find.text('Squiggle'));
+    await tester.pumpAndSettle();
+    await tester.tap(_playPause('Play'));
+    await tester.pump();
+    final animating = [
+      for (final p in tester.widgetList<SeekStylePreview>(
+        find.byType(SeekStylePreview),
+      ))
+        if (p.animate) p.style,
+    ];
+    expect(animating, [SeekBarStyle.squiggle]);
+    // A card that is not chosen draws the still frame whatever the clock does.
+    final bars = tester.widgetList<KSquiggleSeekBar>(
+      find.descendant(
+        of: find.byType(KSeekStyleCard),
+        matching: find.byType(KSquiggleSeekBar),
+      ),
+    );
+    expect(bars.map((b) => b.playing), [true]);
+  });
+
+  testWidgets('the header store icon opens the plugin store for seek bars', (
+    tester,
+  ) async {
+    final h = await pumpPlugins(
+      tester,
+      StoreFixture(),
+      location: SettingsPaths.seekBar,
+      reduceMotion: true,
+    );
+    await tester.tap(byIconButton('Find seek bar styles in the Plugin store'));
+    await tester.pumpAndSettle();
+    // Pushed on top of the page, with the seek bar filter in the query.
+    final pushed =
+        h.router.routerDelegate.currentConfiguration.last
+            as ImperativeRouteMatch;
+    expect(pushed.matches.uri.toString(), PluginPaths.storeForKind('seekbar'));
+  });
+
+  testWidgets('desktop: Tab goes header store, cards in order, then the row', (
     tester,
   ) async {
     await pumpSettings(
@@ -283,33 +484,35 @@ void main() {
       reduceMotion: true,
     );
     final semantics = tester.ensureSemantics();
-    await tester.tap(find.text('Squiggle'));
-    await tester.pumpAndSettle();
     final focused = find.semantics.byPredicate(
       (node) =>
           node.getSemanticsData().flagsCollection.isFocused == Tristate.isTrue,
       describeMatch: (_) => 'focused node',
     );
+    const tags = {
+      'Find seek bar styles': 'store',
+      'Bars': 'bars',
+      'Dots': 'dots',
+      'Squiggle': 'squiggle',
+      'Flat bar': 'flat',
+      'While a track': 'row',
+    };
     final order = <String>[];
-    for (var i = 0; i < 80 && !order.contains('action'); i++) {
+    for (var i = 0; i < 80 && !order.contains('row'); i++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
       for (final node in focused.evaluate()) {
         final label = node.getSemanticsData().label;
-        final tag = label.startsWith('Squiggle')
-            ? 'card'
-            : label.contains('Use Squiggle')
-            ? 'star'
-            : label.contains('Customise')
-            ? 'action'
-            : null;
-        if (tag != null && (order.isEmpty || order.last != tag)) {
-          order.add(tag);
+        for (final e in tags.entries) {
+          if (label.contains(e.key) &&
+              (order.isEmpty || order.last != e.value)) {
+            order.add(e.value);
+          }
         }
       }
     }
     semantics.dispose();
-    expect(order, ['card', 'star', 'action']);
+    expect(order, ['store', 'bars', 'dots', 'squiggle', 'flat', 'row']);
   });
 
   testWidgets('a stored custom colour reaches the cards, the preview and '
@@ -355,9 +558,181 @@ void main() {
         .look
         .colors;
     expect(lookOf(find.byType(SeekPreviewCard)), want);
-    await tester.tap(find.text('Customise').first);
+    await tester.tap(find.text('Bars'));
     await tester.pumpAndSettle();
     expect(lookOf(find.byType(KCustomiseSheetFrame)), want);
+  });
+
+  group('Xem trước footer and notices', () {
+    List<Override> playing(WaveformView? view) => [
+      nowPlayingProvider.overrideWith(
+        (ref) => Stream.value(const NowPlaying(entryId: 7)),
+      ),
+      if (view != null)
+        waveformProvider.overrideWith((ref) => Stream.value(view)),
+    ];
+
+    Finder noWaveNotice() => find.textContaining('has no waveform yet');
+    Finder motionNotice() => find.textContaining('Reduce motion is on');
+    SeekBarStyle drawn(WidgetTester tester) => tester
+        .widget<SeekDemoBar>(
+          find
+              .descendant(
+                of: find.byType(SeekPreviewCard),
+                matching: find.byType(SeekDemoBar),
+              )
+              .first,
+        )
+        .style;
+
+    testWidgets('names the style in use and its button opens that sheet', (
+      tester,
+    ) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        size: const Size(400, 1500),
+        reduceMotion: true,
+        scaffold: true,
+      );
+      expect(find.text('In use: Bars'), findsOneWidget);
+      expect(find.text('Customise · Bars'), findsNothing);
+      await tester.tap(find.text('Customise'));
+      await tester.pumpAndSettle();
+      expect(find.text('Customise · Bars'), findsOneWidget);
+      await tester.tap(byIconButton('Close'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dots'));
+      await tester.pumpAndSettle();
+      expect(find.text('In use: Dots'), findsOneWidget);
+      await tester.tap(find.text('Customise'));
+      await tester.pumpAndSettle();
+      expect(find.text('Customise · Dots'), findsOneWidget);
+    });
+
+    testWidgets('reduce motion shows its notice', (tester) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+      );
+      expect(motionNotice(), findsOneWidget);
+    });
+
+    testWidgets('nothing playing: the sample, no notice', (tester) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+      );
+      expect(drawn(tester), SeekBarStyle.bars);
+      expect(noWaveNotice(), findsNothing);
+    });
+
+    testWidgets('a track with a waveform: no notice, the chosen style', (
+      tester,
+    ) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+        overrides: playing(
+          WaveformView(
+            entryId: 7,
+            status: WaveformStatus.ready,
+            levels: Uint8List.fromList([1, 2, 3]),
+          ),
+        ),
+      );
+      expect(drawn(tester), SeekBarStyle.bars);
+      expect(noWaveNotice(), findsNothing);
+    });
+
+    for (final (name, view) in const [
+      (
+        'still being computed',
+        WaveformView(entryId: 7, status: WaveformStatus.computing),
+      ),
+      (
+        'of another track',
+        WaveformView(entryId: 3, status: WaveformStatus.none),
+      ),
+    ]) {
+      testWidgets('a waveform $name: no notice, the chosen style', (
+        tester,
+      ) async {
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          reduceMotion: true,
+          overrides: playing(view),
+        );
+        expect(drawn(tester), SeekBarStyle.bars);
+        expect(noWaveNotice(), findsNothing);
+      });
+    }
+
+    testWidgets('a settled "no waveform" draws the ★ style and says so', (
+      tester,
+    ) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+        overrides: playing(
+          const WaveformView(entryId: 7, status: WaveformStatus.none),
+        ),
+      );
+      expect(drawn(tester), SeekBarStyle.flat);
+      expect(
+        find.text(
+          'This track has no waveform yet, so the fallback style ★ Flat bar '
+          'is shown. Bars will show on a track with a waveform.',
+        ),
+        findsOneWidget,
+      );
+      // The footer still names the chosen style.
+      expect(find.text('In use: Bars'), findsOneWidget);
+    });
+
+    testWidgets('the squiggle that follows the music is never replaced', (
+      tester,
+    ) async {
+      final store = MemorySettingsStore();
+      await store.write('playback.seek_bar_style', SeekBarStyle.squiggle.name);
+      await store.write('playback.seek_bar_tuning', {
+        'squiggle': {'motion': 'music'},
+      });
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+        store: store,
+        overrides: playing(
+          const WaveformView(entryId: 7, status: WaveformStatus.none),
+        ),
+      );
+      expect(drawn(tester), SeekBarStyle.squiggle);
+      expect(noWaveNotice(), findsNothing);
+    });
+
+    testWidgets('a style that needs no waveform has no such notice', (
+      tester,
+    ) async {
+      final store = MemorySettingsStore();
+      await store.write('playback.seek_bar_style', SeekBarStyle.flat.name);
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        reduceMotion: true,
+        store: store,
+        overrides: playing(
+          const WaveformView(entryId: 7, status: WaveformStatus.none),
+        ),
+      );
+      expect(drawn(tester), SeekBarStyle.flat);
+      expect(noWaveNotice(), findsNothing);
+    });
   });
 
   testWidgets('desktop content is 760 wide here and 720 on other pages', (
