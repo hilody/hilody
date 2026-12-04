@@ -45,4 +45,11 @@ class LateRunner implements PluginRunner {
 
   @override
   void reportRejectedOutput(String installId, String script, String reason) {}
+
+  @override
+  void reportProxyFailure(
+    String installId, {
+    required String kind,
+    required String message,
+  }) {}
 }

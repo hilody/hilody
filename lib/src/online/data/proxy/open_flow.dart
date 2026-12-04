@@ -94,6 +94,11 @@ class OpenFlow {
       final failure = outcome.failure;
       if (failure != null) {
         r.memory.record(url, failure, seq: call.seq);
+        r.failureLog?.note(
+          url,
+          failure,
+          host: p.target?.url.host ?? p.answer?.url.host,
+        );
       } else if (!p.cancelledByUs && !call.abandoned && !r.isClosed) {
         // Cancelled by something other than us: never leave "no failure".
         r.fail(url, call.seq, t.installId, ProxyRefusal.gateUnavailable);

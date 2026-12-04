@@ -127,6 +127,26 @@ class PluginRunner {
     unawaited(_lastRejection);
   }
 
+  /// A failure the online proxy met after `stream.js` succeeded: [message]
+  /// (a code and a bare host) goes to the plugin's run log as [kind]; the
+  /// app log line holds only the plugin, the script and the kind.
+  void reportProxyFailure(
+    String installId, {
+    required String kind,
+    required String message,
+  }) {
+    _log.info(
+      'Proxy stream failure: plugin=$installId script=stream kind=$kind',
+    );
+    _lastRejection = _recorder.recordRejected(
+      installId,
+      'stream',
+      message,
+      kind: kind,
+    );
+    unawaited(_lastRejection);
+  }
+
   var _lastRejection = Future<void>.value();
 
   /// Completes when the run log work of the latest [reportRejectedOutput]

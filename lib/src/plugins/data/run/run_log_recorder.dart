@@ -130,13 +130,14 @@ class RunLogRecorder {
   );
 
   /// Notes that a caller refused the output of a run of [script]: one
-  /// failure event with the caller's fixed [reason] (never the output). Never
-  /// throws; does nothing for a plugin that is not live.
+  /// failure event with the caller's fixed [reason] (never the output) and
+  /// [kind]. Never throws; does nothing for a plugin that is not live.
   Future<void> recordRejected(
     String installId,
     String script,
-    String reason,
-  ) async {
+    String reason, {
+    String kind = runLogKindInvalidResponse,
+  }) async {
     try {
       // Before the first await: a remove that lands meanwhile drops the event.
       final deletions = _log.deletionsOf(installId);
@@ -156,7 +157,7 @@ class RunLogRecorder {
         pluginName: row.name,
         version: row.version.toString(),
         script: script,
-        kind: runLogKindInvalidResponse,
+        kind: kind,
         message: reason,
       );
       _log.append(

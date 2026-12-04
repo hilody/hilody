@@ -560,4 +560,9 @@ void main() {
     await c.search(id, 'q');
     expect(queue.isIdle(id), isTrue);
   });
+
+  test('reportProxyFailure reaches the runner', () {
+    client.reportProxyFailure(id, kind: 'server', message: 'proxy http-403');
+    expect(runner.proxyFailures, [(id, 'server', 'proxy http-403')]);
+  });
 }

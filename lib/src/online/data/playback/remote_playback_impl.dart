@@ -10,6 +10,7 @@ import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../../../plugins/data/store/plugin_rows.dart';
 import '../../domain/contract/item_ref.dart';
+import '../proxy/failure_log.dart';
 import '../proxy/failure_memory.dart';
 import '../proxy/install_watcher.dart';
 import '../proxy/lock_gate.dart';
@@ -45,6 +46,11 @@ class OnlineRemotePlayback implements RemotePlayback {
       rows,
       onDrop: (id) => playthroughs.dropInstall(id),
     );
+    final failureLog = ProxyFailureLog(
+      clock: clock,
+      write: (id, kind, message) =>
+          runs.reportProxyFailure(id, kind: kind, message: message),
+    );
     playthroughs = Playthroughs(
       token: token,
       installs: watcher,
@@ -54,6 +60,15 @@ class OnlineRemotePlayback implements RemotePlayback {
       memory: memory,
       clock: clock,
       limits: limits,
+      failureLog: failureLog,
+      onCut: (url, offset, failure) {
+        final p = playthroughs.lookup(url);
+        failureLog.note(
+          url,
+          failure,
+          host: p?.target?.url.host ?? p?.answer?.url.host,
+        );
+      },
     );
     final handler = ProxyHandler(
       hub: playthroughs,

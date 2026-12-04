@@ -7,6 +7,7 @@ import '../../../playback/data/remote_open_coordinator.dart'
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../run/streaming_run_client.dart';
+import 'failure_log.dart';
 import 'failure_memory.dart';
 import 'install_view.dart';
 import 'lock_gate.dart';
@@ -39,6 +40,7 @@ class Playthroughs {
     this.clock = const SystemOpenClock(),
     this.limits = const ProxyLimits(),
     this.onCut = _noCut,
+    this.failureLog,
   });
 
   final ProxyToken token;
@@ -50,6 +52,9 @@ class Playthroughs {
   final OpenClock clock;
   final ProxyLimits limits;
   final void Function(String url, int offset, RemoteFailure failure) onCut;
+
+  /// Where an open's failure is written to the plugin log; null writes none.
+  final ProxyFailureLog? failureLog;
 
   final _live = <String, Playthrough>{};
   var _seq = 0;
