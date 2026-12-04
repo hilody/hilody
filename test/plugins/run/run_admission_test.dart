@@ -131,4 +131,101 @@ void main() {
       held.release();
     });
   });
+
+  group('priority', () {
+    test(
+      'a freed slot goes to priority waiters first, FIFO among them',
+      () async {
+        final admission = RunAdmission(slots: 1);
+        final held = (await admission.acquire())!;
+        final order = <String>[];
+        Future<RunSlot> wait(String n, {bool priority = false}) =>
+            admission.acquire(priority: priority).then((s) {
+              order.add(n);
+              return s!;
+            });
+        final a = wait('a');
+        final b = wait('b');
+        final p1 = wait('p1', priority: true);
+        final p2 = wait('p2', priority: true);
+        await turns();
+        expect(admission.waiting, 4);
+        held.release();
+        (await p1).release();
+        (await p2).release();
+        (await a).release();
+        (await b).release();
+        expect(order, ['p1', 'p2', 'a', 'b']);
+        expect(admission.inUse, 0);
+      },
+    );
+
+    test(
+      'a released slot goes to the priority waiter, not a newcomer',
+      () async {
+        final admission = RunAdmission(slots: 1);
+        final held = (await admission.acquire())!;
+        final p = admission.acquire(priority: true);
+        held.release();
+        // Arrives in the same tick as the release.
+        final newcomer = admission.acquire();
+        final slot = (await p)!;
+        expect(admission.inUse, 1);
+        expect(admission.waiting, 1);
+        slot.release();
+        (await newcomer)!.release();
+        expect(admission.inUse, 0);
+      },
+    );
+
+    test('a priority grant racing the timer never leaks the slot', () async {
+      final admission = RunAdmission(slots: 1);
+      final held = (await admission.acquire())!;
+      final waiting = admission.acquireWithin(
+        const Duration(milliseconds: 20),
+        priority: true,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      held.release();
+      final result = await waiting;
+      if (result is AdmissionTimedOut) {
+        expect(admission.inUse, 0);
+      } else {
+        expect(admission.inUse, 1);
+        (result as AdmissionGranted).slot.release();
+        expect(admission.inUse, 0);
+      }
+    });
+
+    test('timeout: busy, nothing held, queue back as before', () async {
+      final admission = RunAdmission(slots: 1);
+      final held = (await admission.acquire())!;
+      final normal = admission.acquire();
+      final result = await admission.acquireWithin(
+        const Duration(milliseconds: 30),
+        priority: true,
+      );
+      expect(result, isA<AdmissionTimedOut>());
+      expect(admission.inUse, 1);
+      expect(admission.waiting, 1);
+      held.release();
+      (await normal)!.release();
+      expect(admission.inUse, 0);
+    });
+
+    test('cancel removes a waiter from its own queue only', () async {
+      final admission = RunAdmission(slots: 1);
+      final held = (await admission.acquire())!;
+      final abort = RunCancel();
+      final p = admission.acquire(abort: abort, priority: true);
+      final normal = admission.acquire();
+      await turns();
+      abort.cancel();
+      expect(await p, isNull);
+      expect(admission.waiting, 1);
+      held.release();
+      (await normal)!.release();
+      expect(admission.inUse, 0);
+    });
+  });
 }

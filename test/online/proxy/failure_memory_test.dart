@@ -32,6 +32,27 @@ void main() {
     );
   });
 
+  test('owners add up: the last one to release starts the lifetime', () {
+    final a = Object();
+    final b = Object();
+    memory
+      ..hold('u', a)
+      ..hold('u', b)
+      ..record('u', _f(RemoteFailureKind.busy), seq: 1)
+      ..release('u', b);
+    clock.time = clock.time.add(const Duration(hours: 1));
+    expect(memory.of('u'), isNotNull);
+    expect(memory.heldCount, 1);
+    memory
+      ..release('u', Object()) // not an owner: ignored
+      ..release('u', a);
+    expect(memory.heldCount, 0);
+    clock.time = clock.time.add(const Duration(minutes: 1));
+    expect(memory.of('u'), isNotNull);
+    clock.time = clock.time.add(const Duration(minutes: 2));
+    expect(memory.of('u'), isNull);
+  });
+
   test('records and reads back', () {
     final f = _f(RemoteFailureKind.track);
     memory.record('u', f, seq: 1);
@@ -102,6 +123,81 @@ void main() {
     expect(memory.of('u')!.kind, RemoteFailureKind.sourceRemoved);
     memory.record('u', _f(RemoteFailureKind.track), seq: 6);
     expect(memory.of('u')!.kind, RemoteFailureKind.track);
+  });
+
+  group('holds', () {
+    const owner = 'owner';
+
+    test('a held record survives 30 minutes, then lives the TTL', () {
+      memory.hold('u', owner);
+      memory.record('u', _f(RemoteFailureKind.busy), seq: 1);
+      clock.time = clock.time.add(const Duration(minutes: 30));
+      expect(memory.of('u'), isNotNull);
+      memory.release('u', owner);
+      expect(memory.heldCount, 0);
+      clock.time = clock.time.add(const Duration(minutes: 2, seconds: -1));
+      expect(memory.of('u'), isNotNull);
+      clock.time = clock.time.add(const Duration(seconds: 1));
+      expect(memory.of('u'), isNull);
+    });
+
+    test('a hold before any record keeps the record that comes later', () {
+      memory.hold('u', owner);
+      clock.time = clock.time.add(const Duration(minutes: 10));
+      memory.record('u', _f(RemoteFailureKind.track), seq: 1);
+      clock.time = clock.time.add(const Duration(minutes: 10));
+      expect(memory.of('u'), isNotNull);
+    });
+
+    test('a release by an old owner is ignored', () {
+      memory.hold('u', 'old');
+      memory.hold('u', 'new');
+      memory.record('u', _f(RemoteFailureKind.busy), seq: 1);
+      memory.release('u', 'old');
+      expect(memory.heldCount, 1);
+      clock.time = clock.time.add(const Duration(minutes: 5));
+      expect(memory.of('u'), isNotNull);
+    });
+
+    test('the cap evicts the oldest unheld record and keeps held ones', () {
+      memory.hold('a', owner);
+      for (final u in ['a', 'b', 'c', 'd']) {
+        memory.record(u, _f(RemoteFailureKind.track), seq: 1);
+      }
+      expect(memory.of('a'), isNotNull);
+      expect(memory.of('b'), isNull);
+      expect(memory.of('d'), isNotNull);
+    });
+
+    test('with every record held the new one is still added', () {
+      for (final u in ['a', 'b', 'c', 'd']) {
+        memory.hold(u, owner);
+        memory.record(u, _f(RemoteFailureKind.track), seq: 1);
+      }
+      for (final u in ['a', 'b', 'c', 'd']) {
+        expect(memory.of(u), isNotNull);
+      }
+    });
+  });
+
+  group('clearCut', () {
+    test('drops a record of the same or an older episode', () {
+      memory.record('u', _f(RemoteFailureKind.busy), seq: 2);
+      memory.clearCut('u', 2);
+      expect(memory.of('u'), isNull);
+    });
+
+    test('keeps a newer episode and a removed or locked source', () {
+      memory.record('u', _f(RemoteFailureKind.track), seq: 3);
+      memory.clearCut('u', 2);
+      expect(memory.of('u'), isNotNull);
+      memory.record('v', _f(RemoteFailureKind.sourceRemoved), seq: 1);
+      memory.record('w', _f(RemoteFailureKind.proLocked), seq: 1);
+      memory.clearCut('v', 9);
+      memory.clearCut('w', 9);
+      expect(memory.of('v'), isNotNull);
+      expect(memory.of('w'), isNotNull);
+    });
   });
 
   test('a cap below 1 is refused', () {

@@ -138,7 +138,7 @@ Future<UpstreamResult<ChunkResult>> openChunk(
           ? Err(refusal(ProxyRefusal.badAnswer))
           : Ok(ChunkPastEnd(size));
     }
-    if (status == 200) return Err(refusal(ProxyRefusal.badAnswer));
+    if (status == 200) return Err(refusal(ProxyRefusal.rangeIgnored));
     return Err(
       failureOfStatus(
         status,

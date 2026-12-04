@@ -53,8 +53,8 @@ class _LateAdmission extends RunAdmission {
   _LateAdmission() : super(slots: 1);
 
   @override
-  Future<RunSlot?> acquire({CancelToken? abort}) async {
-    final slot = await super.acquire();
+  Future<RunSlot?> acquire({CancelToken? abort, bool priority = false}) async {
+    final slot = await super.acquire(priority: priority);
     // reuse-ok: test-real-sleep: simulated-latency: a grant that arrives after the caller's timer fired
     await Future<void>.delayed(const Duration(milliseconds: 120));
     return slot;

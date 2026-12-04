@@ -79,6 +79,13 @@ void main() {
       expect(byScript['stream']!.persistStorage, isTrue);
     });
 
+    test('a stream request is urgent unless it is a prefetch', () async {
+      runner.answer(id, 'stream', streamOk());
+      await client.stream(id, 'i');
+      await client.stream(id, 'j', urgent: false);
+      expect(runner.calls.map((c) => c.urgent), [true, false]);
+    });
+
     test('input shapes', () async {
       runner
         ..answer(id, 'search', pageOk())
@@ -232,6 +239,24 @@ void main() {
   });
 
   group('stream queue wait', () {
+    testWidgets('maxWait replaces the default wait', (tester) async {
+      runner.blockUntilCancelled(id, 'stream');
+      final running = RunCancel();
+      final blocker = client.stream(id, 'a', cancel: running);
+      await tester.pump();
+      OnlineResult<StreamRead>? result;
+      final stream = client
+          .stream(id, 'x', maxWait: const Duration(seconds: 12))
+          .then((r) => result = r);
+      await tester.pump(const Duration(seconds: 6));
+      expect(result, isNull);
+      await tester.pump(const Duration(seconds: 7));
+      await stream;
+      expect(failed(result!).kind, OnlineFailureKind.busy);
+      running.cancel();
+      await blocker;
+    });
+
     testWidgets('behind a running stream: busy after 5 s, never run', (
       tester,
     ) async {
@@ -534,5 +559,10 @@ void main() {
     runner.answer(id, 'search', pageOk());
     await c.search(id, 'q');
     expect(queue.isIdle(id), isTrue);
+  });
+
+  test('reportProxyFailure reaches the runner', () {
+    client.reportProxyFailure(id, kind: 'server', message: 'proxy http-403');
+    expect(runner.proxyFailures, [(id, 'server', 'proxy http-403')]);
   });
 }

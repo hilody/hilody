@@ -5,8 +5,30 @@ import '../../../plugins/domain/net/plugin_fetch_rules.dart';
 import '../../domain/failure/online_failure.dart';
 import 'proxy_refusal.dart';
 
+final _scriptFailures = Expando<bool>('scriptFailure');
+
+/// True for a failure [failureOfOnline] made: a plugin call failed, and the
+/// runner already logged it.
+bool isScriptFailure(RemoteFailure f) => _scriptFailures[f] ?? false;
+
 /// The failure of a plugin call (resolve, run).
 RemoteFailure failureOfOnline(
+  OnlineFailure failure, {
+  required String installId,
+  required String sourceName,
+  required DateTime now,
+}) {
+  final made = _failureOfOnline(
+    failure,
+    installId: installId,
+    sourceName: sourceName,
+    now: now,
+  );
+  _scriptFailures[made] = true;
+  return made;
+}
+
+RemoteFailure _failureOfOnline(
   OnlineFailure failure, {
   required String installId,
   required String sourceName,

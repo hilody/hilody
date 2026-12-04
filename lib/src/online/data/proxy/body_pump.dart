@@ -2,7 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'body_stream.dart';
-import 'proxy_refusal.dart';
+import 'attempt.dart';
+import 'pump_source.dart';
 
 export 'body_stream.dart' show BodyCut;
 
@@ -33,7 +34,7 @@ class BodyPump extends BodyStream {
 
   Future<bool> _serveHead() async {
     var bytes = p.head;
-    bytes ??= await src.refetchHead();
+    bytes ??= await src.refetchHead(recover);
     if (bytes == null || stopped) return false;
     final from = pos;
     final upto = math.min(p.headLength, end + 1);
@@ -43,13 +44,18 @@ class BodyPump extends BodyStream {
     return !stopped;
   }
 
-  Future<bool> _serveChunk() async {
+  /// One closed chunk from [pos], reconnected at the byte reached after a
+  /// failure. The client must be reading before an upstream connection is
+  /// opened, so none idles through a pause.
+  Future<bool> _serveChunk() => recover.run(() async {
+    await waitResumed();
+    if (stopped) return const AttemptOver();
     final to = math.min(pos + hub.limits.chunkBytes - 1, end);
-    final open = await src.open(pos, to);
-    if (open == null) return false;
-    final n = await src.consume(open, to - pos + 1, send);
+    final o = await src.open(pos, to);
+    final chunk = o.chunk;
+    if (chunk == null) return o.stop!;
+    final r = await src.consume(chunk, to - pos + 1, send);
     src.closeHandle();
-    if (n == 0) cut(src.refusal(ProxyRefusal.badAnswer));
-    return n > 0;
-  }
+    return r.end;
+  });
 }
