@@ -15447,6 +15447,12 @@ abstract class AppLocalizations {
   /// **'Couldn’t load “{section}”.'**
   String onlineSectionFailedTitle(String section);
 
+  /// No description provided for @onlineSectionFailedUntitled.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load this section.'**
+  String get onlineSectionFailedUntitled;
+
   /// No description provided for @onlineEndOfList.
   ///
   /// In en, this message translates to:

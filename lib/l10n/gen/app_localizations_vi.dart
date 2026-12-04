@@ -9743,6 +9743,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get onlineSectionFailedUntitled => 'Không tải được phần này.';
+
+  @override
   String get onlineEndOfList => 'Hết danh sách';
 
   @override

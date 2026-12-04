@@ -10483,6 +10483,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get onlineSectionFailedUntitled => 'Couldn’t load this section.';
+
+  @override
   String get onlineEndOfList => 'End of list';
 
   @override

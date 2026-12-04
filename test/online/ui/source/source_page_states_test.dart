@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/browse/source_page_state.dart';
-import 'package:kanaru/src/online/state/browse/tab_state.dart';
 import 'package:kanaru/src/online/ui/source/source_page_states.dart';
 import 'package:kanaru/src/online/ui/source/tab_failure_view.dart';
 import 'package:kanaru/src/online/ui/states/online_failure_band.dart';
@@ -119,35 +118,6 @@ void main() {
       sourcePageBlocksSearch(_failed(OnlineFailureKind.pluginMissing)),
       isFalse,
     );
-  });
-
-  testWidgets('a tab offline on first load: offline view, bar stays', (
-    tester,
-  ) async {
-    final page = tabsPage(3);
-    final state = page.withTab(
-      0,
-      const TabFailed(OnlineFailure(OnlineFailureKind.network)),
-    );
-    final h = await pumpSource(tester, state);
-    expect(find.text('Không có mạng.'), findsOneWidget);
-    expect(find.byType(KSecondaryTabBar), findsOneWidget);
-    await tester.tap(find.text('Thử lại'));
-    expect(h.page.retries, 1);
-    expect(sourcePageBlocksSearch(state), isTrue);
-  });
-
-  testWidgets('another tab picked after an offline one shows its page', (
-    tester,
-  ) async {
-    final state = tabsPage(3)
-        .withTab(0, const TabFailed(OnlineFailure(OnlineFailureKind.network)));
-    final h = await pumpSource(tester, state);
-    await tester.tap(find.text('Tab 1'));
-    await tester.pumpAndSettle();
-    expect(h.page.selects, [1]);
-    expect(find.text('Không có mạng.'), findsNothing);
-    expect(find.text('Blinding Lights T1'), findsWidgets);
   });
 
   testWidgets('a state change from loading to ready swaps the body', (

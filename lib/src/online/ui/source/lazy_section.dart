@@ -51,7 +51,7 @@ class LazySection extends StatelessWidget {
           : SliverMainAxisGroup(slivers: loaded(state.cards));
     } else if (state is LazyFailed) {
       child = SliverToBoxAdapter(
-        child: _Failed(title: section.title ?? '', onRetry: onRetry),
+        child: _Failed(title: section.title, onRetry: onRetry),
       );
     } else {
       child = SliverMainAxisGroup(
@@ -64,7 +64,10 @@ class LazySection extends StatelessWidget {
         ],
       );
     }
+    // A section put back to "not asked" gets a fresh probe, which reports
+    // being in the cache again, so the page asks for it a second time.
     return CacheProbe(
+      key: ValueKey(state == null),
       onChanged: (inCache) => inCache ? onNeeded() : onGone(),
       child: child,
     );
@@ -74,7 +77,7 @@ class LazySection extends StatelessWidget {
 class _Failed extends StatelessWidget {
   const _Failed({required this.title, required this.onRetry});
 
-  final String title;
+  final String? title;
   final VoidCallback onRetry;
 
   @override
@@ -88,7 +91,9 @@ class _Failed extends StatelessWidget {
       child: KInlineNotice(
         tone: KInlineNoticeTone.error,
         icon: onlineErrorIcon,
-        message: l10n.onlineSectionFailedTitle(title),
+        message: title == null
+            ? l10n.onlineSectionFailedUntitled
+            : l10n.onlineSectionFailedTitle(title!),
         actionLabel: l10n.onlineRetry,
         onAction: onRetry,
       ),

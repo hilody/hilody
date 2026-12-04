@@ -83,7 +83,13 @@ OnlineResult<HomeRead> homePage(OnlinePage page) =>
 OnlineFailed<T> failed<T>(
   OnlineFailureKind kind, {
   Duration? retryAfter,
+  DateTime? until,
   List<String> fields = const [],
 }) => OnlineFailed(
-  OnlineFailure(kind, retryAfter: retryAfter, fieldTitles: fields),
+  OnlineFailure(
+    kind,
+    retryAfter: retryAfter,
+    until: until,
+    fieldTitles: fields,
+  ),
 );

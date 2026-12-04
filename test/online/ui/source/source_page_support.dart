@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/domain/contract/script_call.dart';
@@ -21,7 +20,9 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../results_test_support.dart';
+import 'source_page_fakes.dart';
 
+export 'source_page_fakes.dart';
 export '../results_test_support.dart'
     show FakePlay, albumCard, artistCard, playlistCard, song, songs, topSong;
 
@@ -30,70 +31,6 @@ const BrowseKey pageKey = (
   installedAt: 1,
   packageSha256: 'sha',
 );
-
-/// A source page that shows what a test gives it and records what the tab
-/// asks of it.
-class FakePage extends SourcePageController {
-  FakePage(this.initial) : super(pageKey);
-
-  final SourcePageState initial;
-  final lazyAsked = <int>[];
-  final lazyDropped = <int>[];
-  int retries = 0;
-  int loadMores = 0;
-
-  /// The tab each retry / load-more named (`null` = the selected one).
-  final retryTabs = <int?>[];
-  final loadMoreTabs = <int?>[];
-
-  @override
-  SourcePageState build() => initial;
-
-  @override
-  void requestLazy(int tab, int section) => lazyAsked.add(section);
-
-  @override
-  void dropLazy(int tab, int section) => lazyDropped.add(section);
-
-  @override
-  void retry([int? tab]) {
-    retries++;
-    retryTabs.add(tab);
-  }
-
-  @override
-  void loadMore([int? tab]) {
-    loadMores++;
-    loadMoreTabs.add(tab);
-  }
-
-  void emit(TabState tab) => state = (state as SourcePageReady).withTab(0, tab);
-}
-
-/// A play action that also remembers the shuffle flag.
-class BrowsePlay extends FakePlay {
-  final shuffles = <bool>[];
-
-  @override
-  Future<OnlinePlayResult> playFrom(
-    String installId,
-    String sourceName,
-    List<OnlineCard> cards,
-    int tapped, {
-    bool shuffle = false,
-    void Function(Map<String, TrackId> idsByCard)? onUpserted,
-  }) {
-    shuffles.add(shuffle);
-    return super.playFrom(
-      installId,
-      sourceName,
-      cards,
-      tapped,
-      shuffle: shuffle,
-      onUpserted: onUpserted,
-    );
-  }
-}
 
 SourcePageReady readyPage(TabState state, {String? title = 'Trending'}) =>
     SourcePageReady(

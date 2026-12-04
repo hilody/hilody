@@ -7,7 +7,6 @@ import '../../domain/failure/online_failure.dart';
 import '../../state/browse/browse_key.dart';
 import '../../state/browse/source_page_controller.dart';
 import '../../state/browse/source_page_state.dart';
-import '../../state/browse/tab_state.dart';
 import '../states/failure_style.dart';
 import '../states/online_failure_band.dart';
 import '../states/online_failure_view.dart';
@@ -26,18 +25,9 @@ bool sourcePageBlocksSearch(SourcePageState s) {
           _ => false,
         },
       };
-    case SourcePageReady():
-      return selectedTabOffline(s);
-    case SourcePageLoading() || SourcePageNeedsConfig():
+    case SourcePageReady() || SourcePageLoading() || SourcePageNeedsConfig():
       return false;
   }
-}
-
-/// The shown tab's first load found no network.
-bool selectedTabOffline(SourcePageState s) {
-  if (s is! SourcePageReady) return false;
-  final tab = s.tabs[s.selected].state;
-  return tab is TabFailed && tab.failure.kind == OnlineFailureKind.network;
 }
 
 /// Reading it never starts a run: the controller gates its own runs.
@@ -94,7 +84,6 @@ class SourcePageStateView extends ConsumerWidget {
             failure.kind == OnlineFailureKind.internal) {
           return TabFailureView(
             tabTitle: AppLocalizations.of(context).onlineDiscoverTab,
-            sourceName: sourceName,
             onRetry: retry,
           );
         }

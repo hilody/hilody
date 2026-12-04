@@ -10,16 +10,18 @@ import '../states/online_icons.dart';
 
 /// A tab whose own script failed: the message sits inside the tab, the other
 /// tabs stay usable. A live region, so a screen reader hears it appear.
+/// [message] is the line under the title; null draws the title alone (the
+/// page-wide failure, where there are no other tabs to point to).
 class TabFailureView extends StatelessWidget {
   const TabFailureView({
     super.key,
     required this.tabTitle,
-    required this.sourceName,
+    this.message,
     required this.onRetry,
   });
 
   final String tabTitle;
-  final String sourceName;
+  final String? message;
   final VoidCallback onRetry;
 
   @override
@@ -30,7 +32,7 @@ class TabFailureView extends StatelessWidget {
       child: KEmpty(
         icon: onlineServerDownIcon,
         title: l10n.onlineTabFailedTitle(tabTitle),
-        message: l10n.onlineTabFailedMessage(sourceName),
+        message: message,
         actions: [
           FilledButton.tonal(onPressed: onRetry, child: Text(l10n.onlineRetry)),
         ],
@@ -107,7 +109,8 @@ List<Widget> tabFailedSlivers(
       hasScrollBody: true,
       child: TabFailureView(
         tabTitle: tabTitle,
-        sourceName: sourceName,
+        message: AppLocalizations.of(context)
+            .onlineTabFailedMessage(sourceName),
         onRetry: onRetry,
       ),
     ),

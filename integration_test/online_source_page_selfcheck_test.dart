@@ -7,7 +7,7 @@ import 'support/online_source_page_shots.dart';
 import 'support/online_source_page_variants.dart';
 import 'support/online_source_page_walk.dart';
 
-/// Self-check of the source page (plan U1a): every state of the page on the
+/// Self-check of the source page: every state of the page on the
 /// mobile 412 x 915 and desktop 1280 x 800 windows, light and dark, as
 /// screenshots; the walk (tabs, a lazy section in flight, paging, play,
 /// refresh, restart); the cost lines `MEASURE tap-to-play` and

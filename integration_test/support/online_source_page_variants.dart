@@ -104,6 +104,10 @@ Future<void> sourcePageVariants(
     reason: 'the content stays under a failed refresh',
   );
   await snap('refresh-failed');
+  await tester.tap(find.text('Thử lại'));
+  await pumpFor(tester, 800);
+  expect(rig.runs('tab1'), 3, reason: 'Thử lại reloads the tab');
+  expect(find.text('Thịnh hành hôm nay'), findsOneWidget);
 
   rig = await open(PageVariant.nextFails);
   await tapTab(tester, 'Bảng xếp hạng');

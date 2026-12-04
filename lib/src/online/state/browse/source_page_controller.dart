@@ -4,11 +4,11 @@ import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/contract/source_scripts.dart';
 import '../../domain/failure/online_failure.dart';
 import '../online_browse_providers.dart';
-import '../search/online_search_state.dart' show PagingFailed;
 import 'browse_key.dart';
 import 'browse_scheduler.dart';
 import 'last_tab_setting.dart';
 import 'page_config.dart';
+import 'retry_tab.dart';
 import 'source_page_state.dart';
 import 'tab_loads.dart';
 import 'tab_state.dart';
@@ -158,15 +158,7 @@ class SourcePageController extends Notifier<SourcePageState> {
     } else if (s is SourcePageReady) {
       final at = tab ?? s.selected;
       if (at < 0 || at >= s.tabs.length) return;
-      final tabState = s.tabs[at].state;
-      if (tabState is TabFailed && !waiting(tabState.retryAt)) {
-        loads.requestFirst(at);
-      } else if (tabState is TabLoaded) {
-        final paging = tabState.paging;
-        if (paging is PagingFailed && !waiting(paging.retryAt)) {
-          loads.retryNext(at);
-        }
-      }
+      retryTab(loads, at, s.tabs[at].state, waiting);
     }
   }
 
