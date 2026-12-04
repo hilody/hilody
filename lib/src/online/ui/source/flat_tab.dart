@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../library/ui/collections/album_tile.dart'
+    show albumCardMaxWidth, albumCardSpacing;
 import '../../domain/contract/online_card.dart';
 import '../../state/browse/browse_queue.dart';
 import '../../state/browse/tab_state.dart';
@@ -52,8 +54,8 @@ List<Widget> flatTabSlivers(
         padding: const EdgeInsets.only(top: KSpace.x2),
         sliver: KCollectionGrid(
           itemCount: cards.length,
-          mobileMinTileWidth: 100,
-          desktopMinTileWidth: 160,
+          maxTileWidth: albumCardMaxWidth,
+          spacing: albumCardSpacing,
           footerExtent: KGridCard.footerExtent(scaler),
           padding: EdgeInsets.symmetric(horizontal: gutter),
           itemBuilder: (_, i) => OnlineCardTile(card: cards[i]),

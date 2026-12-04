@@ -40,6 +40,27 @@ void main() {
     expect(find.text('Hết danh sách'), findsOneWidget);
   });
 
+  for (final (width, columns) in [(412.0, 2), (720.0, 4)]) {
+    testWidgets('the card grid has $columns columns at $width wide', (
+      tester,
+    ) async {
+      await pumpTab(
+        tester,
+        readyPage(loadedFlat(List.filled(8, playlistCard))),
+        width: width,
+        height: 2000,
+      );
+      final tiles = find.byType(OnlineCardTile);
+      expect(tiles, findsNWidgets(8));
+      final top = tester.getTopLeft(tiles.first).dy;
+      final firstRow = [
+        for (var i = 0; i < 8; i++)
+          if (tester.getTopLeft(tiles.at(i)).dy == top) i,
+      ];
+      expect(firstRow.length, columns);
+    });
+  }
+
   testWidgets('the bar counts the songs', (tester) async {
     await pumpTab(tester, readyPage(loadedFlat(songs(3))));
     expect(find.text('3 bài'), findsOneWidget);
