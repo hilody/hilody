@@ -155,6 +155,7 @@ class FakePluginEngine implements PluginEngine {
           case _CallStep(:final call):
             streamExchanges.add((call, await stream(call)));
           case _DelayStep(:final duration):
+            // reuse-ok: test-real-sleep: simulated-latency: a delay step of the scripted stream, the time the test set
             await Future<void>.delayed(duration);
         }
       }

@@ -160,13 +160,6 @@ Future<void> _dragTo(WidgetTester tester, UiHost host, double seconds) async {
   await tester.pump();
 }
 
-/// Lets [_shortTimeout] pass. The release ran in real time (so its seek
-/// reaches the engine), and so does the timer it started.
-Future<void> _waitShortTimeout(WidgetTester tester) async {
-  await tester.runAsync(() => Future<void>.delayed(_shortTimeout * 3));
-  await tester.pump();
-}
-
 String _label(WidgetTester tester, Key key) => tester
     .widget<Text>(
       find.descendant(of: find.byKey(key), matching: find.byType(Text)),
@@ -375,7 +368,14 @@ void main() {
         );
         await settleIo(tester);
         await _dragTo(tester, host, 90.5);
-        await _waitShortTimeout(tester);
+        // The release ran in real time (so its seek reaches the engine), and
+        // so does the settle timer it started.
+        expect(host.container.read(playbackScrubProvider), isNotNull);
+        await pumpUntil(
+          tester,
+          () => host.container.read(playbackScrubProvider) == null,
+          what: 'the settle timeout of the unreported seek',
+        );
         expect(host.container.read(playbackScrubProvider), isNull);
         expect(_label(tester, _followKey), '0:10');
         expect(_spoken(tester), '0:10 of 4:00');

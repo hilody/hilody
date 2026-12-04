@@ -4,6 +4,21 @@
 # Optional first entry `runs: <1..50>` sets the total runs (default 20, 4 runners).
 # One test path per line (test/**/*_test.dart); use it for users of a changed test
 # support file, which the workflow does not guess.
-runs: 4
-# Self-proof of the workflow (small, pure Dart); not needed by other PRs.
-test/foundation/duration_clock_test.dart
+runs: 20
+# Users of the test support files this PR changes (proxy_rig, hls_rig,
+# remote_loopback, fake_plugin_engine and what imports them).
+test/ai/data/chat_turn_runner_test.dart
+test/online/proxy/hls/hls_fresh_open_test.dart
+test/online/proxy/hls/hls_playthrough_test.dart
+test/online/proxy/hls/hls_segment_fetch_test.dart
+test/online/proxy/open_fresh_test.dart
+test/online/proxy/proxy_server_answers_test.dart
+test/online/proxy/proxy_server_test.dart
+test/plugins/data/installer_test.dart
+test/plugins/data/plugin_storage_store_test.dart
+test/plugins/data/remover_test.dart
+test/plugins/run/fake_plugin_engine_test.dart
+test/plugins/run/plugin_runner_log_test.dart
+test/plugins/run/plugin_runner_storage_test.dart
+test/plugins/run/run_log_recorder_stream_test.dart
+test/plugins/run/seekbar_run_test.dart

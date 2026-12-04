@@ -2,6 +2,7 @@ import 'package:kanaru/src/plugins/domain/install/install_id.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 
 import '../../plugins/domain/chat_test_support.dart';
+import '../../support/async_settle.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,10 +31,15 @@ void main() {
       fireImmediately: true,
     );
     addTearDown(sub.close);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(t.container.read(chatConversationProvider(id)).hasValue, isFalse);
+    await until(
+      () => t.container.read(chatConversationProvider(id)).hasValue,
+      what: 'first load of the conversation',
+    );
+    expect(titles.last, isNot(_question));
 
     await t.sendAndWait(_question);
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await until(() => titles.last == _question, what: 'title in the provider');
 
     expect((await t.store.conversation(id))!.title, _question);
     expect(
@@ -81,18 +87,19 @@ void main() {
         ),
       ),
     );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    await pumpUntil(
+      tester,
+      () => find.text('New conversation').evaluate().isNotEmpty,
+      what: 'empty-name header',
     );
-    await tester.pump();
-    expect(find.text('New conversation'), findsOneWidget);
+    expect(find.text(_question), findsNothing);
 
-    await tester.runAsync(() async {
-      await t.sendAndWait(_question);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-    });
-    await tester.pump();
-    await tester.pump();
+    await tester.runAsync(() => t.sendAndWait(_question));
+    await pumpUntil(
+      tester,
+      () => find.text(_question).evaluate().isNotEmpty,
+      what: 'header title of the first message',
+    );
 
     expect(find.text(_question), findsOneWidget);
   });

@@ -123,9 +123,13 @@ section. `tool/check_reuse --list-rules` lists the rules.
   a bounded microtask poll) keeps its name with
   `// reuse-ok: test-settle-def: <why the toolkit does not fit>`.
   A real sleep in a test (rule `test-real-sleep`) is a `Future.delayed(` /
-  `Future<T>.delayed(` call with a `Duration(...)` of any unit or a duration
-  variable; `Duration.zero` is an event-loop yield and does not count. A call
-  that `dart format` splits over lines hits on its `.delayed(` line. Prefer a wait
+  `Future<T>.delayed(` call with a `Duration(...)` of any unit or a first
+  argument that starts with a lowercase letter or `_` (a variable, a field,
+  `widget.delay`, an expression such as `_step * 3`), or a dart:io `sleep(`
+  call; `Duration.zero` is an event-loop yield and does not count. A call that
+  `dart format` splits over lines hits on its `.delayed(` line, even when the
+  argument is `Duration.zero`: write a `Duration.zero` yield as a one-line call
+  (or mark the split one). Prefer a wait
   on the result (`until`, `pumpUntil`, `settleIo`, a fake's `Completer`,
   `pumpEventQueue`). A sleep that must stay carries
   `// reuse-ok: test-real-sleep: <class>: <reason>` with a class of

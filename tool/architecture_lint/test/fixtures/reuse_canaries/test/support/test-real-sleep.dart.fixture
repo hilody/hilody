@@ -1,5 +1,8 @@
-Future<void> a() => Future<void>.delayed(const Duration(milliseconds: 5));
+Future<void> a() => Future<void>.delayed(Duration(milliseconds: 5));
 Future<void> c(Duration d) => Future<void>.delayed(d);
 Future<void> d() => Future<void>.delayed(
 Future<void> e() => x
     .delayed(
+void f() { sleep(const Duration(milliseconds: 5)); }
+// Duration.zero is a yield, not a sleep: this line must not hit.
+Future<void> z() => Future<void>.delayed(Duration.zero);

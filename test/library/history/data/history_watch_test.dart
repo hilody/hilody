@@ -95,8 +95,10 @@ void main() {
     }) async {
       final got = <T>[];
       final sub = stream.listen(got.add);
+      // reuse-ok: test-real-sleep: setup: the stream has no signal for "listening"; the action below must come after the subscription is live
       await Future<void>.delayed(const Duration(milliseconds: 50));
       await act();
+      // reuse-ok: test-real-sleep: negative-past-interval: outlasts the longest watch debounce (1 s, watchTracks in history_watch.dart); a change that must not emit would have had time to
       await Future<void>.delayed(Duration(milliseconds: waitMs));
       await sub.cancel();
       return got;
@@ -129,7 +131,7 @@ void main() {
     test('an undo reports both kinds', () async {
       await addPlay(db, track, playedAt: 5, uid: 'x');
       final batch = (await repo.removePlays(['x']))!;
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await pumpEventQueue(times: 50);
       final got = await collect(
         repo.watchPlays(),
         () => repo.undoBatches([batch]),

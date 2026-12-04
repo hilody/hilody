@@ -217,6 +217,7 @@ void main() {
         () => c.read(selectionSummaryProvider).value?.durationMs == 60,
       );
       // Quiet period: no late second read for the same burst.
+      // reuse-ok: test-real-sleep: negative-wait: a late second read for the same burst would need time to run
       await Future<void>.delayed(const Duration(milliseconds: 150));
       expect(reads, hasLength(1));
       expect(reads.single, hasLength(6));
@@ -232,16 +233,21 @@ void main() {
             durationMs: 10,
           ),
       ];
+      const interval = Duration(milliseconds: 400);
+      final clock = Stopwatch()..start();
+      final readStarts = <Duration>[];
+      final readEnds = <Duration>[];
       c.dispose();
       c = ProviderContainer(
         overrides: [
           appDatabaseProvider.overrideWithValue(db),
-          browseRefreshIntervalProvider.overrideWithValue(
-            const Duration(milliseconds: 400),
-          ),
-          selectionDurationReaderProvider.overrideWithValue((db, ids) {
+          browseRefreshIntervalProvider.overrideWithValue(interval),
+          selectionDurationReaderProvider.overrideWithValue((db, ids) async {
             reads.add(ids);
-            return selectionDuration(db, ids);
+            readStarts.add(clock.elapsed);
+            final r = await selectionDuration(db, ids);
+            readEnds.add(clock.elapsed);
+            return r;
           }),
         ],
       );
@@ -263,11 +269,17 @@ void main() {
           durationMs: 10,
         );
       }
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(reads, hasLength(1), reason: 'inside the interval');
-      await until(() => reads.length == 2);
-      await Future<void>.delayed(const Duration(milliseconds: 150));
-      expect(reads, hasLength(2), reason: 'the writes were one reload');
+      // Load can only delay a reload, never bring it forward: the throttle
+      // keeps every read at least one interval after the end of the one
+      // before, whatever the speed of the machine.
+      await until(() => reads.length >= 2, what: 'the writes to be re-read');
+      for (var i = 1; i < readStarts.length; i++) {
+        expect(
+          readStarts[i] - readEnds[i - 1],
+          greaterThanOrEqualTo(interval - const Duration(milliseconds: 1)),
+          reason: 'read $i started inside the interval',
+        );
+      }
     });
   });
 }

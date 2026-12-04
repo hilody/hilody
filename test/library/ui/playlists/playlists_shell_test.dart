@@ -157,9 +157,12 @@ void main() {
     );
     await t.enterText(find.byType(TextField).last, 'Fresh');
     await t.pump();
+    expect(find.byType(PlaylistPage), findsNothing);
     await t.tap(find.text(l10n.playlistCreateConfirm));
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    await pumpUntil(
+      t,
+      () => find.byType(PlaylistPage).evaluate().isNotEmpty,
+      what: 'the page of the new playlist',
     );
     await settleIo(
       t,

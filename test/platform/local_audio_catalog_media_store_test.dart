@@ -214,6 +214,7 @@ void main() {
 
     test('no lyrics query starts after the audio query timed out', () async {
       handlers['listAudio'] = (_) async {
+        // reuse-ok: test-real-sleep: simulated-latency: a platform reply slower than the 30 ms catalog timeout
         await Future<void>.delayed(const Duration(milliseconds: 200));
         return audioReply([]);
       };
@@ -221,6 +222,7 @@ void main() {
       final listing = await catalog(timeout: const Duration(milliseconds: 30))
           .listAudio(root: _music, excludedKeys: const {});
       expect(listing.unreachableReason, UnreachableReason.timedOut);
+      // reuse-ok: test-real-sleep: negative-wait: a lyrics query after the timeout would start only once the slow audio reply (200 ms above) returns; 300 ms outlasts it
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(calls.map((c) => c.method), ['listAudio']);
     });
@@ -376,6 +378,7 @@ void main() {
 
     test('a query past the time limit is unreachable(timedOut)', () async {
       handlers['listAudio'] = (_) async {
+        // reuse-ok: test-real-sleep: simulated-latency: a platform reply slower than the 50 ms catalog timeout
         await Future<void>.delayed(const Duration(milliseconds: 300));
         return audioReply([]);
       };
@@ -462,6 +465,7 @@ void main() {
 
     test('a folder query past its limit reports timedOut', () async {
       handlers['audioFolders'] = (_) async {
+        // reuse-ok: test-real-sleep: simulated-latency: a platform reply slower than the 50 ms folders timeout
         await Future<void>.delayed(const Duration(milliseconds: 300));
         return {'paths': <String>[], 'counts': Int32List(0)};
       };
@@ -612,6 +616,7 @@ void main() {
     test('a scan past its limit reports timedOut', () async {
       handlers['sdkInt'] = (_) => 33;
       handlers['scanFolders'] = (_) async {
+        // reuse-ok: test-real-sleep: simulated-latency: a platform reply slower than the 50 ms refresh timeout
         await Future<void>.delayed(const Duration(milliseconds: 300));
         return {'requested': 1, 'nullUris': 0};
       };

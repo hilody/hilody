@@ -95,6 +95,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       d.c.dispose(); // the dialog closes while the job runs
       // Nothing positive to wait for: give a wrong delete time to happen.
+      // reuse-ok: test-real-sleep: negative-wait: nothing positive to wait for, a wrong delete needs time to happen
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(d.image.file.existsSync(), isTrue, reason: 'the job owns them');
       expect(previewFile.existsSync(), isTrue);

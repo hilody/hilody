@@ -10,6 +10,8 @@ import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as shelf_io;
 
+import '../../support/async_settle.dart';
+
 /// A fresh proxy-like token: 32 random bytes, base64url without padding.
 String newProxyToken() {
   final rnd = Random.secure();
@@ -63,6 +65,7 @@ class LoopbackServer {
     final range = r.headers['range'];
     if (range != null) (ranges[path] ??= []).add(range);
     final hold = holdFirstByte[path];
+    // reuse-ok: test-real-sleep: simulated-latency: the server holds the first byte of a path for the time the test set
     if (hold != null && n == 1) await Future<void>.delayed(hold);
 
     final total = body.length;
@@ -157,16 +160,23 @@ class EngineRecorder {
     Duration timeout = const Duration(seconds: 15),
     String what = '',
   }) async {
-    final end = DateTime.now().add(timeout);
-    while (true) {
+    T? found;
+    bool seen() {
       for (final e in all) {
-        if (e is T && test(e)) return e;
+        if (e is T && test(e)) {
+          found = e;
+          return true;
+        }
       }
-      if (DateTime.now().isAfter(end)) {
-        throw StateError('no ${T.toString()} $what within $timeout: $all');
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 25));
+      return false;
     }
+
+    try {
+      await until(seen, timeout: timeout, what: 'no $T $what');
+    } on StateError {
+      throw StateError('no ${T.toString()} $what within $timeout: $all');
+    }
+    return found!;
   }
 
   List<T> of<T extends EngineEvent>() => all.whereType<T>().toList();

@@ -9,6 +9,7 @@ import 'package:kanaru/src/online/data/proxy/hls/hls_segment_store.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_refusal.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 
+import '../../../support/async_settle.dart';
 import '../support/rig_checks.dart';
 import 'support/fmp4_builder.dart';
 import 'support/hls_fixtures.dart';
@@ -124,8 +125,9 @@ void main() {
         sub.pause();
       }
     });
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await until(() => paused, what: 'the first chunk, then the pause');
     final at = got;
+    // reuse-ok: test-real-sleep: negative-wait: bytes while paused would need time to arrive; nothing positive to wait for
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(got, at, reason: 'bytes arrived while paused');
     expect(at, lessThan(l.slotSizeOf(0)));
@@ -140,23 +142,25 @@ void main() {
     final u = await open();
     final l = layoutOf(u);
     final hold = rig.up.holds['/seg/1.m4s'] = Completer<void>();
+    expect(rig.up.hits('/seg/1.m4s'), 0);
     final pump = pumpOf(u, l.slotStart(0), l.total - 1);
     var got = 0;
     final sub = pump.stream.listen((c) => got += c.length);
     // Slot 0 is out and slot 1 is being demanded.
-    for (var i = 0; i < 300 && got < l.slotSizeOf(0); i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-    for (var i = 0; i < 100 && rig.up.hits('/seg/1.m4s') == 0; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
+    await until(() => got >= l.slotSizeOf(0), what: 'slot 0 sent');
+    await until(
+      () => rig.up.hits('/seg/1.m4s') > 0,
+      what: 'slot 1 demanded upstream',
+    );
     expect(got, lessThan(l.total - l.initLength));
     await sub.cancel();
+    final store = rig.w.playthroughs.lookup(rig.w.key(u))!.segments!;
+    expect(store.inFlight, greaterThan(0), reason: 'the held fetch is running');
     hold.complete();
+    await until(() => store.inFlight == 0, what: 'the held fetch finished');
+    // reuse-ok: test-real-sleep: negative-wait: a failure or cut recorded after the client left would need time to appear
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(rig.w.failureOf(u), isNull);
     expect(rig.w.cuts, isEmpty);
-    final store = rig.w.playthroughs.lookup(rig.w.key(u))!.segments!;
-    expect(store.inFlight, 0);
   });
 }

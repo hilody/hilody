@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/data/proxy/hls/flat_layout.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_body_pump.dart';
 
+import '../../../support/async_settle.dart';
 import '../support/rig_checks.dart';
 import 'support/hls_pump_support.dart';
 import 'support/hls_rig.dart';
@@ -88,6 +89,7 @@ void main() {
     final u = await open();
     final l = layoutOf(u);
     final hold = rig.up.holds['/seg/1.m4s'] = Completer<void>();
+    expect(rig.up.hits('/seg/1.m4s'), 0);
     final pump = pumpOf(u, l.slotStart(0), l.slotStart(1) + 10);
     var got = 0;
     final done = Completer<void>();
@@ -96,14 +98,13 @@ void main() {
       onError: (Object _) {},
       onDone: done.complete,
     );
-    for (var i = 0; i < 300 && got < l.slotSizeOf(0); i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
+    await until(() => got >= l.slotSizeOf(0), what: 'slot 0 sent');
     expect(got, l.slotSizeOf(0), reason: 'slot 0 complete while 1 is held');
     expect(done.isCompleted, isFalse);
-    for (var i = 0; i < 100 && rig.up.hits('/seg/1.m4s') == 0; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
+    await until(
+      () => rig.up.hits('/seg/1.m4s') > 0,
+      what: 'slot 1 prefetched upstream',
+    );
     expect(rig.up.hits('/seg/1.m4s'), 1, reason: 'k + 1 is prefetched');
     hold.complete();
     await done.future.timeout(const Duration(seconds: 5));
@@ -131,6 +132,7 @@ void main() {
       final l = layoutOf(u);
       final r = await drain(pumpOf(u, l.slotStart(2), l.total - 1));
       expect(r.cut, isFalse);
+      // reuse-ok: test-real-sleep: negative-wait: a request past the playlist end would need time to be sent; nothing positive to wait for
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(rig.up.hits('/seg/3.m4s'), 0);
       expect(

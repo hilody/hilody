@@ -20,6 +20,7 @@ class _FakeWriter implements OnlineTrackWriter {
     String installId,
     List<OnlineCard> cards,
   ) async {
+    // reuse-ok: test-real-sleep: simulated-latency: a writer that answers after real time, so the page has frames to drop anything not kept alive
     await Future<void>.delayed(const Duration(milliseconds: 200));
     return [for (var i = 0; i < cards.length; i++) TrackId(i + 1)];
   }
