@@ -43,7 +43,11 @@ class RecentSearchList extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Heading(l10n.onlineRecentTitle),
+        _Heading(
+          l10n.onlineRecentTitle,
+          clearLabel: l10n.onlineClearAll,
+          onClearAll: () => _clearAll(context, ref),
+        ),
         for (final q in entries)
           QueryRow(
             key: ValueKey(q),
@@ -53,18 +57,6 @@ class RecentSearchList extends ConsumerWidget {
             onFill: () => onFill(q),
             onRemove: () => _remove(context, ref, q),
           ),
-        Padding(
-          padding: const EdgeInsets.only(top: KSpace.x2, bottom: KSpace.x4),
-          child: Center(
-            child: TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error,
-              ),
-              onPressed: () => _clearAll(context, ref),
-              child: Text(l10n.onlineClearAll),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -115,28 +107,50 @@ final _log = Logger('online.history');
 void _logWriteFailed(Object e) =>
     _log.warning('recent searches not saved: ${e.runtimeType}');
 
+/// Title left, "Clear all" right, one row of at least 48 dp. The title takes
+/// the free width and ellipsizes; the button keeps its label.
 class _Heading extends StatelessWidget {
-  const _Heading(this.text);
+  const _Heading(
+    this.text, {
+    required this.clearLabel,
+    required this.onClearAll,
+  }) : super(key: const ValueKey('online-recent-heading'));
 
   final String text;
+  final String clearLabel;
+  final VoidCallback onClearAll;
 
   @override
   Widget build(BuildContext context) {
     final desktop = FormFactor.of(context) == FormFactor.desktop;
+    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: EdgeInsets.only(left: desktop ? KSpace.x3 : KSpace.x4),
+      padding: EdgeInsetsDirectional.only(
+        start: desktop ? KSpace.x3 : KSpace.x4,
+        end: KSpace.x2,
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
-        child: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: Semantics(
-            header: true,
-            child: Text(
-              text,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
             ),
-          ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: scheme.error),
+              onPressed: onClearAll,
+              child: Text(clearLabel),
+            ),
+          ],
         ),
       ),
     );

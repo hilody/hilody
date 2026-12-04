@@ -185,6 +185,8 @@ void main() {
     tester,
   ) async {
     final h = await pumpOnline(tester, width: 1280, history: _recent);
+    // The first Tab stop is now "Xoá tất cả" on the heading row.
+    await key(tester, LogicalKeyboardKey.tab);
     await key(tester, LogicalKeyboardKey.tab);
     await key(tester, LogicalKeyboardKey.arrowDown);
     await key(tester, LogicalKeyboardKey.delete);
@@ -196,6 +198,8 @@ void main() {
     tester,
   ) async {
     final h = await pumpOnline(tester, width: 1280, history: _recent);
+    // The first Tab stop is now "Xoá tất cả" on the heading row.
+    await key(tester, LogicalKeyboardKey.tab);
     await key(tester, LogicalKeyboardKey.tab);
     await key(tester, LogicalKeyboardKey.arrowDown);
     await key(tester, LogicalKeyboardKey.arrowUp);
