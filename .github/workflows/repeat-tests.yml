@@ -1,0 +1,124 @@
+name: Repeat tests
+
+# Flake proof on CI instead of local loops: add the label `repeat-tests` to a PR.
+# Repeats the PR's changed test/**/*_test.dart files (plus the paths and `runs: <n>`
+# of .github/repeat-tests.txt when the PR changes that file) N times (default 20)
+# spread over 4 runners. See docs/code-standards.md "Tests" and tool/repeat_tests.sh.
+on:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+# Adding some other label starts this workflow too (all jobs skipped); it gets its own
+# group so it cannot cancel a repeat run in progress.
+concurrency:
+  group: repeat-tests-${{ github.event.pull_request.number }}-${{ github.event.action == 'labeled' && github.event.label.name != 'repeat-tests' && 'other' || 'main' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    name: Select files
+    if: contains(github.event.pull_request.labels.*.name, 'repeat-tests') && (github.event.action != 'labeled' || github.event.label.name == 'repeat-tests')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      files: ${{ steps.pick.outputs.files }}
+      runs: ${{ steps.pick.outputs.runs }}
+      per: ${{ steps.plan.outputs.per }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - id: pick
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          tool/repeat_tests.sh select "$BASE" "$HEAD" > selected.txt
+          runs=$(sed -n '1s/^runs //p' selected.txt)
+          files=$(tail -n +2 selected.txt | tr '\n' ' ' | sed 's/ $//')
+          echo "runs=$runs" >> "$GITHUB_OUTPUT"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          # shellcheck disable=SC2016
+          {
+            echo "### Repeat tests: $runs runs of"
+            tail -n +2 selected.txt | sed 's/.*/- `&`/'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - id: plan
+        env:
+          RUNS: ${{ steps.pick.outputs.runs }}
+        run: tool/repeat_tests.sh plan "$RUNS" 4 >> "$GITHUB_OUTPUT"
+
+  repeat:
+    name: Repeat (runner ${{ matrix.runner }})
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.select.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: ./.github/actions/flutter-setup
+
+      # Same requirement as `tool/check app-tests`: the l10n sources are generated.
+      - name: Generate l10n
+        run: flutter gen-l10n
+
+      # Every run is recorded, red or not; the step fails at the end if any was red.
+      - name: Repeat
+        env:
+          REPEAT_RUNNER: ${{ matrix.runner }}
+          REPEAT_OUT: repeat-results
+          PER: ${{ needs.select.outputs.per }}
+          FILES: ${{ needs.select.outputs.files }}
+        run: |
+          # Word splitting is intended: paths were validated to contain no spaces.
+          # shellcheck disable=SC2086
+          tool/repeat_tests.sh run "$PER" $FILES
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: repeat-results-${{ matrix.runner }}
+          path: repeat-results/
+          if-no-files-found: warn
+
+  # `if: always()` for the same reason as Gate in ci.yml: a cancelled or skipped
+  # upstream job must turn this red, not silently green.
+  summary:
+    name: Summary
+    needs: [select, repeat]
+    if: always() && contains(github.event.pull_request.labels.*.name, 'repeat-tests') && (github.event.action != 'labeled' || github.event.label.name == 'repeat-tests')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        continue-on-error: true
+        with:
+          pattern: repeat-results-*
+          path: all-results
+
+      - name: Merge
+        env:
+          RESULTS: ${{ needs.select.result }} ${{ needs.repeat.result }}
+          FILES: ${{ needs.select.outputs.files }}
+        run: |
+          echo "needs results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != success ]; then
+              echo "::error::a job did not succeed ($RESULTS)"
+              exit 1
+            fi
+          done
+          # shellcheck disable=SC2086
+          tool/repeat_tests.sh summary all-results $FILES | tee -a "$GITHUB_STEP_SUMMARY"
