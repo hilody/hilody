@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -6,7 +7,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
 
 import '../../plugins/domain/package/image_header.dart';
-import '../../plugins/domain/package/seekbar_assets.dart' show lottieProblemOf;
+import '../../plugins/domain/package/lottie_rules.dart';
 import '../../plugins/domain/package/seekbar_spec.dart' show LottieThumb;
 
 final _log = Logger('seek_skin');
@@ -124,20 +125,39 @@ class SeekSkinLoader {
   }
 
   /// Loads the Lottie file [bytes] of [thumb]. The install rules run again
-  /// here, before the parser sees the bytes: a package installed before a
-  /// rule existed cannot reach the renderer with a repeater or a parent
-  /// cycle. A failing file gives a refusal (the skin is drawn without the
-  /// thumb), never a throw.
+  /// here, off the UI isolate (they are pure Dart), before the parser sees
+  /// anything: a package installed before a rule existed cannot reach the
+  /// renderer with a repeater or a parent cycle. The parser gets only the
+  /// canonical bytes of the tree that was checked, never [bytes] (a duplicate
+  /// key would read differently there). A failing file gives a refusal (the
+  /// skin is drawn without the thumb), never a throw.
+  ///
+  /// The parse itself stays on the UI isolate: the package builds `dart:ui`
+  /// values while parsing.
   Future<SkinLottieResult> decodeLottie(
     LottieThumb thumb,
     Uint8List bytes,
   ) async {
-    final problem = lottieProblemOf(thumb, bytes);
+    final names = thumb.recolor.keys.toList();
+    final paused = thumb.pausedFrame;
+    final LottieChecked checked;
+    try {
+      checked = await Isolate.run(
+        () => checkLottieFull(bytes, recolor: names, pausedFrame: paused),
+      );
+    } on Object catch (e) {
+      _log.warning('Checking a Lottie thumb failed: ${e.runtimeType}');
+      return const SkinLottieRefused('decode');
+    }
+    final problem = checked.problem;
     if (problem != null) {
       _log.warning('A Lottie thumb breaks a rule: $problem');
       return SkinLottieRefused(problem);
     }
-    final parsed = await KLottieThumb.decode(bytes, timeout: timeBox);
+    final parsed = await KLottieThumb.decode(
+      checked.canonical!,
+      timeout: timeBox,
+    );
     if (parsed == null) return const SkinLottieRefused('decode');
     return SkinLottieDecoded(parsed);
   }

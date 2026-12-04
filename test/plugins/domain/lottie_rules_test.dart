@@ -33,8 +33,19 @@ void main() {
       'deep_nesting': LottieProblem.depth,
       'nodes_20001': LottieProblem.nodes,
       'frames_301': LottieProblem.duration,
-      'repeater_1e6': LottieProblem.shape,
-      'star_pt_1e6': LottieProblem.starPoints,
+      'repeater_1e6': LottieProblem.number,
+      'repeater_1e5': LottieProblem.shape,
+      'star_pt_1e6': LottieProblem.number,
+      'star_pt_1e5': LottieProblem.starPoints,
+      'star_pt_e': LottieProblem.starPoints,
+      'slots': LottieProblem.slots,
+      'slot_sid_only': LottieProblem.slots,
+      'dash_huge': LottieProblem.dash,
+      'gradient_p_17': LottieProblem.gradient,
+      'gradient_p_1e9': LottieProblem.number,
+      'number_huge': LottieProblem.number,
+      'unknown_shape_key': LottieProblem.key,
+      'dup_ty_rp': LottieProblem.key,
       'parent_cycle': LottieProblem.parentCycle,
       'duplicate_ind': LottieProblem.layerIndex,
       'parent_missing': LottieProblem.parent,
@@ -258,5 +269,113 @@ void main() {
     expect(checkLottie(bytes), isNull);
     // The phone budget is 50 ms; a desktop VM test gets a loose bound.
     expect(watch.elapsedMilliseconds, lessThan(500));
+  });
+
+  group('the parser gets the checked tree only', () {
+    test('valid input gives canonical bytes that decode to the same tree', () {
+      final r = checkLottieFull(_file('valid_vinyl'), recolor: const ['label']);
+      expect(r.problem, isNull);
+      expect(
+        jsonDecode(utf8.decode(r.canonical!)),
+        jsonDecode(utf8.decode(_file('valid_vinyl'))),
+      );
+    });
+
+    test('a refused file has no canonical bytes', () {
+      final r = checkLottieFull(_file('matte'));
+      expect(r.canonical, isNull);
+      expect(r.problem, LottieProblem.matte);
+    });
+
+    test(
+      'a duplicate layers key: the hidden first list is not in the bytes',
+      () {
+        final original = _file('dup_layers');
+        expect(utf8.decode(original), contains('"hidden"'));
+        final r = checkLottieFull(original, recolor: const ['label']);
+        expect(r.problem, isNull, reason: 'jsonDecode keeps the last list');
+        final text = utf8.decode(r.canonical!);
+        expect(text, isNot(contains('hidden')));
+        expect('"layers"'.allMatches(text), hasLength(1));
+      },
+    );
+
+    test('a duplicate ty: only the checked one reaches the bytes', () {
+      final root = _vinyl();
+      final text = jsonEncode(root).replaceFirst(
+        '"ty":"gr","nm":"label"',
+        '"ty":"rp","ty":"gr","nm":"label"',
+      );
+      expect(text, contains('"ty":"rp","ty":"gr"'));
+      final r = checkLottieFull(
+        Uint8List.fromList(utf8.encode(text)),
+        recolor: const ['label'],
+      );
+      expect(r.problem, isNull, reason: 'the checker sees the group');
+      expect(utf8.decode(r.canonical!), isNot(contains('"rp"')));
+    });
+  });
+
+  group('whitelists', () {
+    test('an unknown key on a root, layer, transform, shape or property', () {
+      final cases = <String, void Function(Map<String, dynamic>)>{
+        'root': (r) => r['markers'] = <Object?>[],
+        'layer': (r) => _layer0(r)['hasMask'] = true,
+        'transform': (r) => (_layer0(r)['ks'] as Map)['rx'] = 1,
+        'property': (r) => ((_layer0(r)['ks'] as Map)['o'] as Map)['zz'] = 1,
+      };
+      cases.forEach((name, edit) {
+        final root = _vinyl();
+        edit(root);
+        expect(checkLottie(_bytes(root)), LottieProblem.key, reason: name);
+      });
+    });
+
+    test('an unknown key on a keyframe', () {
+      final root = _vinyl();
+      final r = ((_layer0(root)['ks'] as Map)['r'] as Map)['k'] as List;
+      (r.first as Map)['zz'] = 1;
+      expect(checkLottie(_bytes(root)), LottieProblem.key);
+    });
+
+    test('a keyframe end value over the star limit', () {
+      expect(checkLottie(_file('star_pt_e')), LottieProblem.starPoints);
+    });
+
+    test('a number over 1e5 or not finite is refused anywhere', () {
+      final root = _vinyl();
+      _layer0(root)['st'] = 100001;
+      expect(checkLottie(_bytes(root)), LottieProblem.number);
+      _layer0(root)['st'] = 100000;
+      expect(checkLottie(_bytes(root)), isNull);
+    });
+
+    test('a gradient with 16 stops passes, 0 or 17 do not', () {
+      for (final (p, ok) in [(16, true), (0, false), (17, false)]) {
+        final root = _vinyl();
+        (_layer0(root)['shapes'] as List).add({
+          'ty': 'gr',
+          'nm': 'g',
+          'it': [
+            {
+              'ty': 'gf',
+              't': 1,
+              'g': {
+                'p': p,
+                'k': {
+                  'a': 0,
+                  'k': [0, 1, 1, 1],
+                },
+              },
+            },
+          ],
+        });
+        expect(
+          checkLottie(_bytes(root)),
+          ok ? isNull : LottieProblem.gradient,
+          reason: '$p',
+        );
+      }
+    });
   });
 }

@@ -65,6 +65,24 @@ abstract final class LottieProblem {
 
   /// `paused` frame at or after the last frame.
   static const paused = 'paused';
+
+  /// A root `slots` or any `sid` key: a slot replaces a checked value with an
+  /// unchecked one.
+  static const slots = 'slots';
+
+  /// A dashed stroke (`d` on `st` / `gs`): the dash loop runs per unit of
+  /// path length.
+  static const dash = 'dash';
+
+  /// A gradient whose stop count `g.p` is not an integer in 1..[lottieMaxGradientStops].
+  static const gradient = 'gradient';
+
+  /// A key the rules do not know on a root, layer, transform, shape,
+  /// property or keyframe (the keys are a whitelist).
+  static const key = 'key';
+
+  /// A number that is not finite or whose size is over [lottieMaxMagnitude].
+  static const number = 'number';
 }
 
 const int lottieMaxDepth = 32;
@@ -75,6 +93,10 @@ const int lottieMaxLayers = 20;
 const int lottieMaxStarPoints = 64;
 const int lottieMaxRecolor = 8;
 const int lottieMaxNameLength = 64;
+const int lottieMaxGradientStops = 16;
+
+/// Largest absolute value any number of the file may have.
+const double lottieMaxMagnitude = 1e5;
 
 /// Shape items a thumb may use. A repeater (`rp`) and merge (`mm`) are left
 /// out: the copy count of a repeater is one number the node count cannot
@@ -93,6 +115,22 @@ const Set<String> lottieShapeTypes = {
   'tm',
 };
 
+/// The outcome of [checkLottieFull]: the first broken rule, or the canonical
+/// bytes of exactly the tree that was checked.
+class LottieChecked {
+  const LottieChecked.refused(String this.problem) : canonical = null;
+  const LottieChecked.accepted(Uint8List this.canonical) : problem = null;
+
+  /// A [LottieProblem] value, or null when accepted.
+  final String? problem;
+
+  /// `utf8(jsonEncode(tree))` of the checked tree. The parser must get these
+  /// bytes and never the original: Dart's `jsonDecode` keeps the last of a
+  /// duplicate key while the Lottie parser reads the first (or appends every
+  /// `layers`), so the original can mean something else than what was checked.
+  final Uint8List? canonical;
+}
+
 /// Checks the Lottie file [bytes] of a seek bar thumb against the render-time
 /// limits, before any Lottie parser sees it. Returns the first [LottieProblem]
 /// or null.
@@ -104,30 +142,119 @@ String? checkLottie(
   Uint8List bytes, {
   Iterable<String> recolor = const [],
   int? pausedFrame,
+}) =>
+    checkLottieFull(bytes, recolor: recolor, pausedFrame: pausedFrame).problem;
+
+/// [checkLottie] that also returns the canonical bytes to parse.
+LottieChecked checkLottieFull(
+  Uint8List bytes, {
+  Iterable<String> recolor = const [],
+  int? pausedFrame,
 }) {
-  if (bytes.length > maxSeekbarJsonBytes) return LottieProblem.format;
+  if (bytes.length > maxSeekbarJsonBytes) {
+    return const LottieChecked.refused(LottieProblem.format);
+  }
   final Object? root;
   try {
     root = jsonDecode(utf8.decode(bytes));
   } on FormatException {
-    return LottieProblem.format;
+    return const LottieChecked.refused(LottieProblem.format);
   }
-  if (root is! Map<String, dynamic>) return LottieProblem.format;
-  final walk = _walk(root);
-  if (walk != null) return walk;
-  return _structure(root, recolor.toList(), pausedFrame);
+  if (root is! Map<String, dynamic>) {
+    return const LottieChecked.refused(LottieProblem.format);
+  }
+  final problem =
+      _walk(root) ?? _structure(root, recolor.toList(), pausedFrame);
+  if (problem != null) return LottieChecked.refused(problem);
+  return LottieChecked.accepted(
+    Uint8List.fromList(utf8.encode(jsonEncode(root))),
+  );
 }
 
-/// Depth, node count and expressions over the whole tree. Recursion is
-/// bounded by [lottieMaxDepth].
+/// Keys of a property object (a map holding `k`), of a keyframe (a map
+/// holding `t` and no `ty`), of a layer, a transform and a root, and of each
+/// shape item. Unknown keys are refused: a key the rules do not know is a
+/// feature they cannot bound.
+const _propertyKeys = {'a', 'k', 'ix', 'l', 'p'};
+const _keyframeKeys = {'t', 's', 'e', 'i', 'o', 'h', 'to', 'ti'};
+const _rootKeys = {
+  'v',
+  'fr',
+  'ip',
+  'op',
+  'w',
+  'h',
+  'nm',
+  'ddd',
+  'assets',
+  'fonts',
+  'chars',
+  'layers',
+  'meta',
+};
+const _layerKeys = {
+  'ddd',
+  'ind',
+  'ty',
+  'nm',
+  'sr',
+  'ks',
+  'ao',
+  'ip',
+  'op',
+  'st',
+  'bm',
+  'shapes',
+  'parent',
+  'cl',
+  'ln',
+  'hd',
+  'ix',
+  'mn',
+  'cp',
+};
+const _transformKeys = {'o', 'r', 'p', 'a', 's', 'sk', 'sa'};
+const _shapeCommon = {'ty', 'nm', 'mn', 'hd', 'ix', 'bm', 'cl', 'ln'};
+const Map<String, Set<String>> _shapeKeys = {
+  'gr': {'it', 'np', 'cix'},
+  'sh': {'ks', 'd'},
+  'rc': {'p', 's', 'r', 'd'},
+  'el': {'p', 's', 'd'},
+  'sr': {'p', 'r', 'or', 'os', 'ir', 'is', 'pt', 'sy', 'd'},
+  'fl': {'c', 'o', 'r'},
+  'st': {'c', 'o', 'w', 'lc', 'lj', 'ml', 'ml2'},
+  'gf': {'o', 'r', 's', 'e', 't', 'g', 'h', 'a'},
+  'gs': {'o', 'w', 's', 'e', 't', 'g', 'h', 'a', 'lc', 'lj', 'ml', 'ml2'},
+  'tr': {'p', 'a', 's', 'r', 'o', 'sk', 'sa'},
+  'tm': {'s', 'e', 'o', 'm'},
+};
+
+/// Depth, node count, number size, expressions, slots and the keys of
+/// property objects and keyframes over the whole tree. Recursion is bounded
+/// by [lottieMaxDepth].
 String? _walk(Object? root) {
   var nodes = 0;
   String? visit(Object? value, int depth) {
     if (++nodes > lottieMaxNodes) return LottieProblem.nodes;
     if (depth > lottieMaxDepth) return LottieProblem.depth;
-    if (value is Map) {
+    if (value is num) {
+      if (!value.isFinite || value.abs() > lottieMaxMagnitude) {
+        return LottieProblem.number;
+      }
+    } else if (value is Map) {
       for (final e in value.entries) {
+        if (e.key == 'sid') return LottieProblem.slots;
         if (e.key == 'x' && e.value is String) return LottieProblem.expression;
+      }
+      if (value.containsKey('k') && !value.keys.every(_propertyKeys.contains)) {
+        return LottieProblem.key;
+      }
+      if (value.containsKey('t') &&
+          !value.containsKey('ty') &&
+          !value.keys.every(_keyframeKeys.contains)) {
+        return LottieProblem.key;
+      }
+      for (final e in value.entries) {
         final problem = visit(e.value, depth + 1);
         if (problem != null) return problem;
       }
@@ -152,6 +279,8 @@ String? _structure(
   List<String> recolor,
   int? pausedFrame,
 ) {
+  if (root.containsKey('slots')) return LottieProblem.slots;
+  if (!root.keys.every(_rootKeys.contains)) return LottieProblem.key;
   if (!_numIn(root['fr'], 1, 60)) return LottieProblem.frameRate;
   final ip = root['ip'];
   final op = root['op'];
@@ -209,6 +338,11 @@ String? _layer(Map layer, Map<int, int?> parents, Set<String> groups) {
     return LottieProblem.matte;
   }
   if (layer.containsKey('ef')) return LottieProblem.effects;
+  if (!layer.keys.every(_layerKeys.contains)) return LottieProblem.key;
+  final ks = layer['ks'];
+  if (ks != null && (ks is! Map || !ks.keys.every(_transformKeys.contains))) {
+    return LottieProblem.key;
+  }
   final ind = layer['ind'];
   if (ind is! int || parents.containsKey(ind)) return LottieProblem.layerIndex;
   final parent = layer['parent'];
@@ -227,6 +361,18 @@ String? _shapes(List shapes, Set<String> groups) {
     if (ty is! String || !lottieShapeTypes.contains(ty)) {
       return LottieProblem.shape;
     }
+    if ((ty == 'st' || ty == 'gs') && item.containsKey('d')) {
+      return LottieProblem.dash;
+    }
+    final allowed = _shapeKeys[ty]!;
+    if (!item.keys.every(
+      (k) => _shapeCommon.contains(k) || allowed.contains(k),
+    )) {
+      return LottieProblem.key;
+    }
+    if ((ty == 'gf' || ty == 'gs') && !_gradientOk(item['g'])) {
+      return LottieProblem.gradient;
+    }
     if (ty == 'sr' && !_starPointsOk(item['pt'])) {
       return LottieProblem.starPoints;
     }
@@ -244,26 +390,24 @@ String? _shapes(List shapes, Set<String> groups) {
   return null;
 }
 
-/// A star's `pt` is a static number or keyframes; every value must be a
-/// number of at most [lottieMaxStarPoints]. Anything else is refused: a
-/// shape the check cannot read is a shape it cannot bound.
+/// A star's `pt` is a static number or keyframes; every number of it (a
+/// keyframe's start `s` and end `e` too) must be at most
+/// [lottieMaxStarPoints]. Anything else is refused: a shape the check cannot
+/// read is a shape it cannot bound.
 bool _starPointsOk(Object? pt) {
   if (pt is! Map) return false;
   final k = pt['k'];
   bool one(Object? v) => _numIn(v, 0, lottieMaxStarPoints);
+  bool value(Object? v) =>
+      v is num ? one(v) : v is List && v.isNotEmpty && v.every(one);
   if (k is num) return one(k);
   if (k is! List || k.isEmpty) return false;
   for (final frame in k) {
     if (frame is num) {
       if (!one(frame)) return false;
     } else if (frame is Map) {
-      final s = frame['s'];
-      if (s is num) {
-        if (!one(s)) return false;
-      } else if (s is List) {
-        if (s.isEmpty || !s.every(one)) return false;
-      } else if (frame.containsKey('s')) {
-        return false;
+      for (final key in const ['s', 'e']) {
+        if (frame.containsKey(key) && !value(frame[key])) return false;
       }
     } else {
       return false;
@@ -271,6 +415,11 @@ bool _starPointsOk(Object? pt) {
   }
   return true;
 }
+
+/// A gradient holds its stop count in `g.p`; the parser allocates that many
+/// entries before it reads the data.
+bool _gradientOk(Object? g) =>
+    g is Map && g['p'] is int && _numIn(g['p'], 1, lottieMaxGradientStops);
 
 /// Whether following `parent` links from some layer comes back to it.
 bool _hasCycle(Map<int, int?> parents) {

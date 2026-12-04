@@ -303,7 +303,7 @@ void main() {
         () async {
           final skin = (await decodeSkin(
             spec,
-            {'a.json': fixture('repeater_1e6')},
+            {'a.json': fixture('repeater_1e5')},
             2,
             loader: codec.loader(),
           ))!;
