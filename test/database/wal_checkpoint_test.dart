@@ -83,8 +83,12 @@ void main() {
       final source = await addSource(db);
       await addTrack(db, source, locator: 'a.flac');
       final first = await db.checkpointWal();
+      final sizeAfterFirst = file.lengthSync();
       final second = await db.checkpointWal();
-      expect(second!.checkpointedFrames, first!.checkpointedFrames);
+      expect(first!.checkpointedFrames, greaterThan(0));
+      expect(second!.logFrames, first.logFrames);
+      expect(second.checkpointedFrames, first.checkpointedFrames);
+      expect(file.lengthSync(), sizeAfterFirst);
     });
   });
 

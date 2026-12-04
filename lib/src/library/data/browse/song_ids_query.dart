@@ -56,13 +56,22 @@ Future<List<TrackId>> songIds(
   );
 }
 
+/// The exact statement [songCount] runs; public for the plan test.
+({String sql, List<Variable> vars}) songCountQuery(SongScope scope) {
+  final where = scopedVisibleWhere(scope);
+  return (
+    sql: 'SELECT COUNT(*) AS n FROM tracks t WHERE ${where.sql}',
+    vars: where.vars,
+  );
+}
+
 /// Number of visible tracks of [scope] (no filter).
 Future<int> songCount(AppDatabase db, SongScope scope) async {
-  final where = scopedVisibleWhere(scope);
+  final q = songCountQuery(scope);
   final row = await db
       .customSelect(
-        'SELECT COUNT(*) AS n FROM tracks t WHERE ${where.sql}',
-        variables: where.vars,
+        q.sql,
+        variables: q.vars,
         readsFrom: {db.tracks, ...scopeTables(db, scope)},
       )
       .getSingle();

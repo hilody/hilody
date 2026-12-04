@@ -2,6 +2,8 @@ import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
+import 'package:kanaru/src/library/data/browse/detail_queries.dart';
+import 'package:kanaru/src/library/data/browse/menu_queries.dart';
 import 'package:kanaru/src/library/data/browse/scope_sql.dart';
 import 'package:kanaru/src/library/data/browse/song_ids_query.dart';
 import 'package:kanaru/src/library/domain/browse/list_sort.dart';
@@ -80,9 +82,22 @@ void main() {
       expectChildDriven(await _plan(db, filtered), s.lookup, '$name filter');
     });
 
-    test('$name counts and totals use the same visibility clause', () {
-      // songCount and groupTotals build their WHERE with this helper.
-      expect(scopedVisibleWhere(s.scope).sql, startsWith('+t.status'));
+    test('$name count, totals and folders are driven from the key', () async {
+      expectChildDriven(
+        await _plan(db, songCountQuery(s.scope)),
+        s.lookup,
+        '$name count',
+      );
+      expectChildDriven(
+        await _plan(db, groupTotalsQuery(s.scope)),
+        s.lookup,
+        '$name totals',
+      );
+      expectChildDriven(
+        await _plan(db, foldersOfQuery(s.scope)),
+        s.lookup,
+        '$name folders',
+      );
     });
 
     test('$name album and artist lists are driven from the key', () async {

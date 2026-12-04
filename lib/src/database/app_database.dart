@@ -109,8 +109,10 @@ class AppDatabase extends $AppDatabase {
   /// the database opened; prefer [openedConnection].
   DatabaseConnection get sharedConnection => connection;
 
-  /// Copies the pages of the `-wal` log into `kanaru.db` without waiting for
-  /// readers or writers (`PRAGMA wal_checkpoint(PASSIVE)`). SQLite only does it
+  /// Copies the pages of the `-wal` log into `kanaru.db`
+  /// (`PRAGMA wal_checkpoint(PASSIVE)`: SQLite never blocks readers or writers
+  /// for it). On the single drift connection the call queues behind any
+  /// transaction in progress, so `busy` cannot happen today. SQLite only does it
   /// by itself at 1000 pages, and the app is usually killed rather than
   /// closed, so without this the main file stays tiny while every change sits
   /// in the log. Runs on the database isolate through the existing
