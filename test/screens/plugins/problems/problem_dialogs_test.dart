@@ -374,6 +374,28 @@ void main() {
         }
       });
 
+      testWidgets('a Lottie file that breaks a rule names the file and rule', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps();
+        await _open(
+          tester,
+          ops,
+          () => const Err(
+            PackageUnreadable(
+              InvalidAsset('assets/vinyl.json', 'parent-cycle'),
+            ),
+          ),
+          wide: wide,
+        );
+        expect(
+          find.text(
+            'assets/vinyl.json: this Lottie file breaks a limit (parent-cycle)',
+          ),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('a missing image names the file', (tester) async {
         final ops = FakeInstallOps();
         await _open(
