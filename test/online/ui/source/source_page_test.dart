@@ -70,6 +70,53 @@ void main() {
     expect(_rows(1), findsWidgets);
   });
 
+  testWidgets('the bar underline follows the finger before the page settles', (
+    tester,
+  ) async {
+    final h = await pumpSource(tester, tabsPage(3));
+    double bar() => tester
+        .widget<KSecondaryTabBar>(find.byType(KSecondaryTabBar))
+        .position!
+        .value;
+    expect(bar(), 0);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PageView)),
+    );
+    // The first move only crosses the touch slop.
+    await gesture.moveBy(const Offset(-50, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    final first = bar();
+    expect(first, greaterThan(0));
+    expect(first, lessThan(1));
+    await gesture.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    expect(bar(), greaterThan(first));
+    // Nothing is selected until the page comes to rest.
+    expect(h.page.selects, isEmpty);
+    await gesture.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(h.page.selects, [1]);
+    expect(bar(), closeTo(1, 0.001));
+  });
+
+  testWidgets('a bar tap moves the underline with the page', (tester) async {
+    await pumpSource(tester, tabsPage(3));
+    double bar() => tester
+        .widget<KSecondaryTabBar>(find.byType(KSecondaryTabBar))
+        .position!
+        .value;
+    await tester.tap(find.text('Tab 2'));
+    await tester.pump(); // starts the page animation
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(bar(), inExclusiveRange(0, 2));
+    await tester.pumpAndSettle();
+    expect(bar(), closeTo(2, 0.001));
+  });
+
   testWidgets('a short drag that springs back selects nothing', (tester) async {
     final h = await pumpSource(tester, tabsPage(3));
     await tester.drag(find.byType(PageView), const Offset(-40, 0));

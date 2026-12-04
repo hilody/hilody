@@ -1,18 +1,26 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/k_row_colors.dart';
-import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_focus_ring.dart';
 
-/// One tab of [KSecondaryTabBar]: label with a primary underline when
-/// [selected]. Only the selected tab is in the Tab order; [onKey] receives the
-/// key events of the focused tab. Internal to the bar.
+/// Height of the shared underline.
+const double kSecondaryUnderline = 3;
+
+/// One tab of [KSecondaryTabBar]: the label, `primary` in proportion to how
+/// near [position] is to this tab ([index]). The underline is not drawn here:
+/// the bar draws one shared underline under [markKey]'s box. Only the
+/// selected tab is in the Tab order; [onKey] receives the key events of the
+/// focused tab. Internal to the bar.
 class KSecondaryTab extends StatelessWidget {
   const KSecondaryTab({
     super.key,
     required this.label,
+    required this.index,
+    required this.position,
+    required this.markKey,
     required this.selected,
     required this.focusNode,
     required this.height,
@@ -21,6 +29,13 @@ class KSecondaryTab extends StatelessWidget {
   });
 
   final String label;
+  final int index;
+
+  /// Fractional index of the shown tab (see `KSecondaryTabBar.position`).
+  final ValueListenable<double> position;
+
+  /// Key of the box the bar underlines (the label's width).
+  final GlobalKey markKey;
   final bool selected;
   final FocusNode focusNode;
   final double height;
@@ -30,8 +45,6 @@ class KSecondaryTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    final color = selected ? scheme.primary : scheme.onSurfaceVariant;
     return Semantics(
       button: true,
       selected: selected,
@@ -66,34 +79,36 @@ class KSecondaryTab extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
                     child: Center(
                       child: IntrinsicWidth(
+                        key: markKey,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Expanded(
                               child: Center(
-                                child: Text(
-                                  label,
-                                  maxLines: 1,
-                                  style: Theme.of(context).textTheme.titleSmall
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w500,
-                                        color: color,
-                                      ),
+                                child: ValueListenableBuilder<double>(
+                                  valueListenable: position,
+                                  builder: (context, p, _) => Text(
+                                    label,
+                                    maxLines: 1,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w500,
+                                          color: Color.lerp(
+                                            scheme.onSurfaceVariant,
+                                            scheme.primary,
+                                            (1 - (p - index).abs()).clamp(
+                                              0.0,
+                                              1.0,
+                                            ),
+                                          ),
+                                        ),
+                                  ),
                                 ),
                               ),
                             ),
-                            AnimatedContainer(
-                              duration: reduce ? Duration.zero : KMotion.fast,
-                              height: 3,
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? scheme.primary
-                                    : const Color(0x00000000),
-                                borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(3),
-                                ),
-                              ),
-                            ),
+                            const SizedBox(height: kSecondaryUnderline),
                           ],
                         ),
                       ),

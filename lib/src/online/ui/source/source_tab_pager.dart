@@ -19,11 +19,16 @@ class SourceTabPager extends ConsumerStatefulWidget {
     required this.pageKey,
     required this.sourceName,
     required this.tabCount,
+    this.position,
   });
 
   final BrowseKey pageKey;
   final String sourceName;
   final int tabCount;
+
+  /// Written with the pager's fractional page on every scroll frame, for the
+  /// tab bar's underline. Only listeners of it repaint.
+  final ValueNotifier<double>? position;
 
   @override
   ConsumerState<SourceTabPager> createState() => _SourceTabPagerState();
@@ -43,11 +48,20 @@ class _SourceTabPagerState extends ConsumerState<SourceTabPager> {
     final selected = selectedTabOf(
       ref.read(sourcePageProvider(widget.pageKey)),
     );
-    _pages = PageController(initialPage: selected);
+    _pages = PageController(initialPage: selected)..addListener(_publish);
+  }
+
+  void _publish() {
+    final position = widget.position;
+    if (position == null || !_pages.hasClients) return;
+    final metrics = _pages.position;
+    if (!metrics.haveDimensions) return;
+    position.value = _pages.page ?? position.value;
   }
 
   @override
   void dispose() {
+    _pages.removeListener(_publish);
     _pages.dispose();
     super.dispose();
   }
@@ -64,7 +78,7 @@ class _SourceTabPagerState extends ConsumerState<SourceTabPager> {
       await _pages.animateToPage(
         i,
         duration: KMotion.normal,
-        curve: Curves.ease,
+        curve: KMotion.slide,
       );
     } finally {
       if (mine == _move) _moving = false;

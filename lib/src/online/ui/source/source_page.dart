@@ -42,26 +42,44 @@ class SourcePage extends ConsumerWidget {
   }
 }
 
-class _Tabs extends ConsumerWidget {
+class _Tabs extends ConsumerStatefulWidget {
   const _Tabs({required this.pageKey, required this.sourceName});
 
   final BrowseKey pageKey;
   final String sourceName;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Tabs> createState() => _TabsState();
+}
+
+class _TabsState extends ConsumerState<_Tabs> {
+  /// Fractional page index shared by the pager (writer) and the bar.
+  late final ValueNotifier<double> _position = ValueNotifier(
+    selectedTabOf(ref.read(sourcePageProvider(widget.pageKey))).toDouble(),
+  );
+
+  @override
+  void dispose() {
+    _position.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pageKey = widget.pageKey;
     final provider = sourcePageProvider(pageKey);
     final count = ref.watch(
       provider.select((s) => s is SourcePageReady ? s.tabs.length : 0),
     );
     return Column(
       children: [
-        if (count >= 2) SourceTabBar(pageKey: pageKey),
+        if (count >= 2) SourceTabBar(pageKey: pageKey, position: _position),
         Expanded(
           child: SourceTabPager(
             pageKey: pageKey,
-            sourceName: sourceName,
+            sourceName: widget.sourceName,
             tabCount: count,
+            position: _position,
           ),
         ),
       ],

@@ -1,15 +1,21 @@
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
+import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
 import 'k_secondary_tab.dart';
 import 'k_secondary_tab_bar_edges.dart';
 import 'k_secondary_tab_bar_reveal.dart';
+import 'k_secondary_tab_underline.dart';
 
 /// Page-level secondary tab bar (tabs of the online source page): one scrolling
 /// row, left aligned, on `surface` with a 1 px `outlineVariant` divider below.
-/// The selected tab is `primary` with a 3 dp underline under its label; the
+/// One shared 3 dp `primary` underline slides and resizes between the tabs and
+/// the labels blend towards `primary` with it. With [position] it follows that
+/// fractional index (a page being dragged); without, it animates to
+/// [selectedIndex] with `KMotion` (instantly when animations are off). The
 /// bar scrolls it fully into view on build and after each selection.
 ///
 /// Keyboard: only the selected tab is in the Tab order; ← / → / Home / End
@@ -26,6 +32,7 @@ class KSecondaryTabBar extends StatefulWidget {
     required this.forwardTooltip,
     required this.forwardLabel,
     this.leading,
+    this.position,
   });
 
   final List<String> labels;
@@ -41,15 +48,54 @@ class KSecondaryTabBar extends StatefulWidget {
   /// Fixed widget before the tabs, followed by a thin divider.
   final Widget? leading;
 
+  /// Fractional index of the tab shown (1.5 = halfway between tabs 1 and 2),
+  /// driven by the caller, e.g. a `PageController` while dragging. Only the
+  /// underline and label colours repaint on a change. Null: the bar animates
+  /// to [selectedIndex] itself.
+  final ValueListenable<double>? position;
+
   @override
   State<KSecondaryTabBar> createState() => _KSecondaryTabBarState();
 }
 
-class _KSecondaryTabBarState extends State<KSecondaryTabBar> {
+class _KSecondaryTabBarState extends State<KSecondaryTabBar>
+    with SingleTickerProviderStateMixin {
   static const double _height = 48;
   final _scroll = ScrollController();
+  final _paintKey = GlobalKey();
+  late final AnimationController _anim = AnimationController(vsync: this);
+  late final ValueNotifier<double> _own = ValueNotifier(_clampIndex());
+  double _from = 0;
+  double _to = 0;
   late List<GlobalKey> _keys = _newKeys();
   late List<FocusNode> _nodes = _newNodes();
+
+  late List<GlobalKey> _marks = _newKeys();
+
+  double _clampIndex() => widget.selectedIndex
+      .clamp(0, widget.labels.isEmpty ? 0 : widget.labels.length - 1)
+      .toDouble();
+
+  ValueListenable<double> get _position => widget.position ?? _own;
+
+  void _onAnim() {
+    final t = KMotion.slide.transform(_anim.value);
+    _own.value = _from + (_to - _from) * t;
+  }
+
+  /// Moves the own position to the selected tab (no external position).
+  void _followSelection() {
+    _anim.stop();
+    _from = _own.value;
+    _to = _clampIndex();
+    if (_from == _to) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _own.value = _to;
+      return;
+    }
+    _anim.duration = KMotion.normal;
+    _anim.forward(from: 0);
+  }
 
   List<GlobalKey> _newKeys() =>
       List.generate(widget.labels.length, (_) => GlobalKey());
@@ -61,6 +107,7 @@ class _KSecondaryTabBarState extends State<KSecondaryTabBar> {
   @override
   void initState() {
     super.initState();
+    _anim.addListener(_onAnim);
     _revealAfterFrame(animate: false);
   }
 
@@ -74,6 +121,7 @@ class _KSecondaryTabBarState extends State<KSecondaryTabBar> {
         n.dispose();
       }
       _keys = _newKeys();
+      _marks = _newKeys();
       _nodes = _newNodes();
       if (hadFocus) {
         // The focused node was replaced: keep focus on the selected tab.
@@ -83,8 +131,13 @@ class _KSecondaryTabBarState extends State<KSecondaryTabBar> {
         });
       }
     }
+    if (old.position != widget.position) {
+      _anim.stop();
+      _own.value = _clampIndex();
+    }
     if (count || old.selectedIndex != widget.selectedIndex) {
       _revealAfterFrame(animate: true);
+      if (widget.position == null) _followSelection();
     }
   }
 
@@ -94,6 +147,8 @@ class _KSecondaryTabBarState extends State<KSecondaryTabBar> {
       n.dispose();
     }
     _scroll.dispose();
+    _anim.dispose();
+    _own.dispose();
     super.dispose();
   }
 
@@ -138,18 +193,38 @@ class _KSecondaryTabBarState extends State<KSecondaryTabBar> {
     final tabs = SingleChildScrollView(
       controller: _scroll,
       scrollDirection: Axis.horizontal,
-      child: Row(
+      child: Stack(
         children: [
-          for (var i = 0; i < widget.labels.length; i++)
-            KSecondaryTab(
-              key: _keys[i],
-              label: widget.labels[i],
-              selected: i == widget.selectedIndex,
-              focusNode: _nodes[i],
-              height: _height,
-              onTap: () => widget.onSelected(i),
-              onKey: (event) => _onKey(i, event),
+          Row(
+            children: [
+              for (var i = 0; i < widget.labels.length; i++)
+                KSecondaryTab(
+                  key: _keys[i],
+                  label: widget.labels[i],
+                  index: i,
+                  position: _position,
+                  markKey: _marks[i],
+                  selected: i == widget.selectedIndex,
+                  focusNode: _nodes[i],
+                  height: _height,
+                  onTap: () => widget.onSelected(i),
+                  onKey: (event) => _onKey(i, event),
+                ),
+            ],
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: kSecondaryUnderline,
+            child: IgnorePointer(
+              child: KSecondaryTabUnderline(
+                position: _position,
+                markKeys: _marks,
+                paintKey: _paintKey,
+              ),
             ),
+          ),
         ],
       ),
     );

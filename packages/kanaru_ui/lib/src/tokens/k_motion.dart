@@ -68,6 +68,10 @@ abstract final class KMotion {
   /// a route transition needs a duration.
   static const Curve chatPageSlideCurve = Curves.easeOutCubic;
 
+  /// Curve of a slide between sibling tabs or pages (04a: ease): the tab
+  /// underline and the pager's page animation share it.
+  static const Curve slide = Curves.ease;
+
   /// Curve of each dot rise and fall in `KStreamingDots`.
   static const Curve streamingDotsCurve = Curves.easeInOut;
 

@@ -32,9 +32,12 @@ int selectedTabOf(SourcePageState s) => s is SourcePageReady ? s.selected : 0;
 /// The tab bar of a source with two or more tabs. A tap or a key only says
 /// which tab; the pager follows the selection.
 class SourceTabBar extends ConsumerWidget {
-  const SourceTabBar({super.key, required this.pageKey});
+  const SourceTabBar({super.key, required this.pageKey, this.position});
 
   final BrowseKey pageKey;
+
+  /// Fractional page index from the pager, so the underline follows a drag.
+  final ValueListenable<double>? position;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,6 +51,7 @@ class SourceTabBar extends ConsumerWidget {
     return KSecondaryTabBar(
       labels: [for (final t in titles) t ?? l10n.onlineDiscoverTab],
       selectedIndex: selected,
+      position: position,
       onSelected: ref.read(sourcePageProvider(pageKey).notifier).select,
       backTooltip: l10n.onlineTabsBackTooltip,
       backLabel: l10n.onlineTabsScrollBack,
