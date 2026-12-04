@@ -90,7 +90,7 @@ images, no code runs and nothing is fetched.
 |---|---|
 | `script`, `config`, `hosts` | `script` refused (`InvalidManifest('script')`); `config` and `hosts` absent or empty only (`requireNoConfig`, `readNoHosts`); the catalog entry has no hosts either |
 | `metadata.license` | required, <= 64 code points |
-| `seekbar` | required block, refused on any other kind. **Strict at install** (`readSeekbarSpec(strict: true)`: a value outside its range, `seekbar_limits.dart`, is a problem) and **lenient at load** (the same reader clamps, so a stored spec from an older range still draws) |
+| `seekbar` | required block, refused on any other kind. **Strict at install** (`readSeekbarSpec(strict: true)`: a value outside its range, `seekbar_limits.dart`, is a problem) and **lenient at load** (the same reader clamps, so a stored spec from an older range still draws; `PluginRows.manifestOf` tries strict first, falls back to `parseManifest(lenientSeekbar: true)` and logs the repair once per plugin, without its id; a bad asset path drops that thumb or emitter, it is never kept) |
 
 The block is read by `seekbar_spec_read.dart` (`track`, `thumb`, `emitter`)
 with `seekbar_track_read.dart`, `seekbar_part_read.dart` and
