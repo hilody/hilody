@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/selection/selection_inset.dart';
 import '../../state/online_data_providers.dart';
 import '../../state/search/suggest_controller.dart';
 import '../online_root/recent_search_list.dart';
@@ -129,24 +130,33 @@ class _OnlineInputPageState extends ConsumerState<OnlineInputPage> {
                     onEscapeWhenEmpty: () => leaveOnlinePage(context),
                   ),
                   Expanded(
-                    child: SingleChildScrollView(
-                      // Mockup `.mpad`: rows start 8 px under the divider
-                      // on mobile.
-                      padding: EdgeInsets.only(top: desktop ? 0 : KSpace.x2),
+                    child: CustomScrollView(
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,
-                      child: typed
-                          ? SuggestionRows(
-                              query: _text.text,
-                              suggestions: suggestions,
-                              onOpen: _open,
-                              onFill: _fill,
-                            )
-                          : RecentSearchList(
-                              sourceName: source,
-                              onOpen: _open,
-                              onFill: _fill,
-                            ),
+                      slivers: [
+                        SliverPadding(
+                          // Mockup `.mpad`: rows start 8 px under the divider
+                          // on mobile.
+                          padding: EdgeInsets.only(
+                            top: desktop ? 0 : KSpace.x2,
+                          ),
+                          sliver: SliverToBoxAdapter(
+                            child: typed
+                                ? SuggestionRows(
+                                    query: _text.text,
+                                    suggestions: suggestions,
+                                    onOpen: _open,
+                                    onFill: _fill,
+                                  )
+                                : RecentSearchList(
+                                    sourceName: source,
+                                    onOpen: _open,
+                                    onFill: _fill,
+                                  ),
+                          ),
+                        ),
+                        const SelectionInsetSliver(),
+                      ],
                     ),
                   ),
                 ],

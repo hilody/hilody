@@ -107,11 +107,15 @@ List<Widget> tabFailedSlivers(
   return [
     SliverFillRemaining(
       hasScrollBody: true,
-      child: TabFailureView(
-        tabTitle: tabTitle,
-        message: AppLocalizations.of(context)
-            .onlineTabFailedMessage(sourceName),
-        onRetry: onRetry,
+      child: Padding(
+        // Centres the message above a floating dock.
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: TabFailureView(
+          tabTitle: tabTitle,
+          message: AppLocalizations.of(context)
+              .onlineTabFailedMessage(sourceName),
+          onRetry: onRetry,
+        ),
       ),
     ),
   ];

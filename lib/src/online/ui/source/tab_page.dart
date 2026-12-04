@@ -5,6 +5,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/selection/selection_inset.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/browse/browse_key.dart';
 import '../../state/browse/browse_queue.dart';
@@ -131,8 +132,14 @@ class _TabPageState extends ConsumerState<TabPage> {
   ) {
     final installId = widget.pageKey.installId;
     final state = entry.state;
-    Widget fill(Widget child) =>
-        SliverFillRemaining(hasScrollBody: true, child: child);
+    Widget fill(Widget child) => SliverFillRemaining(
+      hasScrollBody: true,
+      // Centres the message above a floating dock.
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: child,
+      ),
+    );
     switch (state) {
       case TabIdle() || TabLoading():
         return const [SliverToBoxAdapter(child: ResultsSkeleton())];
@@ -193,6 +200,7 @@ class _TabPageState extends ConsumerState<TabPage> {
             fill(KEmpty(icon: KIcons.musicOff, message: l10n.onlineTabEmpty))
           else
             ...body,
+          if (body.isNotEmpty) const SelectionInsetSliver(),
         ];
     }
   }

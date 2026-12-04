@@ -58,7 +58,7 @@ class SourcePageStateView extends ConsumerWidget {
       padding: EdgeInsets.symmetric(
         horizontal: libraryGutter(context),
         vertical: 8,
-      ),
+      ).copyWith(bottom: 8 + MediaQuery.paddingOf(context).bottom),
       child: band,
     );
     switch (state) {

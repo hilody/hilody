@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../library/ui/selection/selection_inset.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_search_controller.dart';
 import '../../state/search/online_search_state.dart';
@@ -169,6 +170,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
                     onRetry: _retry,
                   ),
                 ),
+                const SelectionInsetSliver(),
               ],
             ],
           ),
