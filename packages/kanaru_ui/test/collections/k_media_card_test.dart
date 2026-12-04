@@ -1319,6 +1319,30 @@ void main() {
       );
     });
 
+    testWidgets('rowCount draws that many rows in a plain column', (
+      tester,
+    ) async {
+      final extent = KMediaCard.extentOf(TextScaler.noScaling);
+      await tester.pumpWidget(
+        host(
+          const SingleChildScrollView(
+            child: KMediaCardSkeletonList(rowCount: 5, horizontalPadding: 12),
+          ),
+        ),
+      );
+      final cards = find.byType(KMediaCard);
+      expect(cards, findsNWidgets(5));
+      expect(
+        tester.widgetList<KMediaCard>(cards).every((c) => c.loading),
+        isTrue,
+      );
+      expect(
+        tester.getTopLeft(cards.at(1)).dy - tester.getTopLeft(cards.at(0)).dy,
+        closeTo(extent, 0.5),
+      );
+      expect(tester.getTopLeft(cards.first).dx, 12);
+    });
+
     testWidgets('a short viewport draws exactly its ceil count', (
       tester,
     ) async {

@@ -22,15 +22,19 @@ void main() {
     final extent = KMediaCard.extentOf(
       MediaQuery.textScalerOf(tester.element(find.byType(ResultsSkeleton))),
     );
-    expect(find.byType(KMediaCard), findsNothing);
-    final rows = find.byKey(ResultsSkeleton.rowKey);
-    expect(rows, findsNWidgets(ResultsSkeleton.rows));
-    for (final row in rows.evaluate()) {
-      expect(
-        tester.getSize(find.byElementPredicate((e) => e == row)).height,
-        extent,
-      );
-    }
+    final list = find.byKey(ResultsSkeleton.rowKey);
+    expect(list, findsOneWidget);
+    expect(
+      tester.widget<KMediaCardSkeletonList>(list).rowCount,
+      ResultsSkeleton.rows,
+    );
+    // Rows are the library's loading KMediaCard, one extent apart.
+    final cards = find.descendant(of: list, matching: find.byType(KMediaCard));
+    expect(cards, findsNWidgets(ResultsSkeleton.rows));
+    expect(
+      tester.getTopLeft(cards.at(1)).dy - tester.getTopLeft(cards.at(0)).dy,
+      extent,
+    );
     final tiles = find.byKey(ResultsSkeleton.tileKey);
     expect(tiles, findsWidgets);
     for (final tile in tiles.evaluate()) {
