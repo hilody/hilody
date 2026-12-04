@@ -32,6 +32,7 @@ import 'package:kanaru/src/playback/state/queue_view_provider.dart';
 import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
 import 'package:kanaru/src/playback/state/seek_skin_providers.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
+import 'package:kanaru/src/playback/ui/seek_bar_look.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 import 'package:kanaru/src/plugins/domain/install/held_package.dart';
 import 'package:kanaru/src/plugins/domain/install/install_result.dart';
@@ -598,6 +599,9 @@ void main() {
         final style = installed(slug);
         if (style == null) return;
         final key = (style: style, dpr: tester.view.devicePixelRatio);
+        // autoDispose: nothing else listens before Now Playing is open, so
+        // the check holds the skin itself (until the end of the run).
+        subs.add(container.listen(seekSkinProvider(key), (_, _) {}));
         await app.pumpUntil(
           () {
             final s = container.read(seekSkinProvider(key));
@@ -882,7 +886,11 @@ void main() {
         await labelCheck(
           '$prefix-colour-purple',
           probe,
-          expect: const Color(0xFF7B2CBF),
+          expect: seekBoxColourOf(
+            const SeekPaint(a: purple),
+            boxB: false,
+            scheme: probe.scheme,
+          ),
         );
         await shot('$prefix-colour-purple');
         await container.read(seekPaintProvider.notifier).set(paint0);
@@ -1038,6 +1046,23 @@ void main() {
         final row = find.byWidgetPredicate(
           (w) => w is KSegmentedRow && w.title == t.settingsSeekBarRowThumb,
         );
+        if (row.evaluate().isEmpty) {
+          try {
+            await tester.scrollUntilVisible(
+              row,
+              200,
+              scrollable: find
+                  .descendant(
+                    of: find.byType(KCustomiseSheetFrame),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+              maxScrolls: 30,
+            );
+          } on Object catch (e) {
+            note('$prefix: Con trỏ row not found by scrolling: $e');
+          }
+        }
         check(row.evaluate().isNotEmpty, '$prefix: sheet has no Con trỏ row');
         if (row.evaluate().isNotEmpty) {
           final locked = (tester.widget(row.first) as KSegmentedRow).locked;
@@ -1258,11 +1283,14 @@ void main() {
       }
 
       final vinylPath = '$zipDir/vinyl.zip';
-      final vinylJson = File(vinylPath).existsSync()
-          ? utf8.encode(
-              jsonEncode(jsonDecode(utf8.decode(_vinylFromZip(vinylPath)))),
-            )
-          : <int>[];
+      var vinylJson = <int>[];
+      try {
+        if (File(vinylPath).existsSync()) {
+          vinylJson = _vinylFromZip(vinylPath);
+        }
+      } on Object catch (e) {
+        finding('vinyl json not read from its zip: $e');
+      }
       if (vinylJson.isNotEmpty) {
         await parseTimes('vinyl', Uint8List.fromList(vinylJson));
       }
