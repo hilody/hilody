@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
+import '../../../../playback/domain/seek_style_choice.dart';
+import '../../../../playback/domain/seek_style_resolver.dart';
 import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
 import 'seek_bar_fallback_picker.dart' show seekFallbackOf;
@@ -103,7 +105,13 @@ class SeekBarStyleSheet extends ConsumerWidget {
   ) {
     final target = seekFallbackOf(style);
     if (target == null) return null;
-    final holder = ref.watch(seekBarFallbackShownProvider) == target;
+    // Held by this built-in style only while what is shown as ★ is it (a
+    // plugin ★ does not mark its base).
+    final holder = ref.watch(
+      resolvedSeekStyleProvider.select(
+        (r) => r.shownFallback == DrawnBuiltin(style),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.only(top: KSpace.x2),
       child: KSwitchRow(
@@ -117,10 +125,11 @@ class SeekBarStyleSheet extends ConsumerWidget {
         onChanged: holder
             ? null
             : (_) {
-                final notifier = ref.read(seekBarFallbackProvider.notifier);
+                final notifier = ref.read(seekFallbackChoiceProvider.notifier);
                 // Compared with the stored value, not the shown one.
-                if (ref.read(seekBarFallbackProvider) != target) {
-                  notifier.set(target);
+                if (ref.read(seekFallbackChoiceProvider) !=
+                    BuiltinFallback(target)) {
+                  notifier.set(BuiltinFallback(target));
                 }
                 showAppSnackBar(
                   context,

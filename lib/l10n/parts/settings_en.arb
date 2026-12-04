@@ -604,5 +604,151 @@
   "settingsLibraryLanguageTag": "Tag only",
   "settingsLibraryLanguageTagDesc": "Songs with no tag go to “Unknown”",
   "settingsLibraryLanguageDetected": "Detection only",
-  "settingsLibraryLanguageDetectedDesc": "Ignore the file's language tag"
+  "settingsLibraryLanguageDetectedDesc": "Ignore the file's language tag",
+  "settingsSeekBarGroupBuiltin": "Built-in",
+  "settingsSeekBarGroupPlugin": "From plugins",
+  "settingsSeekBarPluginEmpty": "No seek bar styles from plugins yet.",
+  "settingsSeekBarOpenStore": "Open the plugin store",
+  "settingsSeekBarAllPlugins": "All styles from plugins ({count})",
+  "@settingsSeekBarAllPlugins": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSeekBarAllPluginsTitle": "Styles from plugins ({count})",
+  "@settingsSeekBarAllPluginsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSeekBarAllPluginsCaption": "Tap to use now. Tap the style in use again to customise it.",
+  "settingsSeekBarUnreadableCaption": "Cannot be read",
+  "settingsSeekBarUnreadableWaiting": "Cannot be read · waiting",
+  "settingsSeekBarNoticeUnreadable": "{plugin} cannot be read, so Bars is used. When the plugin can be read again, the bar goes back to {plugin}.",
+  "@settingsSeekBarNoticeUnreadable": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarFallbackRowValueBroken": "Use ★ {style} ({plugin} cannot be read)",
+  "@settingsSeekBarFallbackRowValueBroken": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      },
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarFallbackPluginSub": "Plugin · based on {base}",
+  "@settingsSeekBarFallbackPluginSub": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarSublinePlugin": "Style from a plugin · based on {base}",
+  "@settingsSeekBarSublinePlugin": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarSublinePluginBy": "Style from a plugin · based on {base} · {author}",
+  "@settingsSeekBarSublinePluginBy": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarSheetColourRow": "Colour",
+  "settingsSeekBarColourOwn": "The plugin's",
+  "settingsSeekBarColourMine": "My colour",
+  "settingsSeekBarColourOwnDesc": "Keeps the colours the plugin sets. Changing the colour on the Seek bar page does not affect this style.",
+  "settingsSeekBarColourMineDesc": "Uses the Colour section of the Seek bar page. The options below do not change.",
+  "settingsSeekBarColourBackToPlugin": "Back to the plugin's",
+  "settingsSeekBarColourRoleOnly": "This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.",
+  "settingsSeekBarColourNoticeOwn": "{plugin} uses its own colours from the plugin, so the colours below do not apply to it yet.",
+  "@settingsSeekBarColourNoticeOwn": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarColourNoticeUse": "Use the colours below for {plugin}",
+  "@settingsSeekBarColourNoticeUse": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarColourNoticeMine": "{plugin} uses the colours below instead of the plugin's.",
+  "@settingsSeekBarColourNoticeMine": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarColourNoticeBack": "Give {plugin} its plugin colours back",
+  "@settingsSeekBarColourNoticeBack": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarRowResetPlugin": "Back to the plugin's ({value})",
+  "@settingsSeekBarRowResetPlugin": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarResetAllPlugin": "Reset all to the plugin's",
+  "settingsSeekBarResetAllPluginDone": "{plugin} reset to the plugin's.",
+  "@settingsSeekBarResetAllPluginDone": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarRemovePlugin": "Remove plugin",
+  "settingsSeekBarLockedOff": "Off",
+  "settingsSeekBarLockedImage": "Plugin image",
+  "settingsSeekBarLockedLottie": "Plugin Lottie",
+  "settingsSeekBarLockedWaveEffect": "Always off with a plugin style: the effect belongs to the plugin.",
+  "settingsSeekBarLockedFlatEffect": "Always off with a plugin style: the effect (thumb, particles, glow) belongs to the plugin.",
+  "settingsSeekBarLockedImageReason": "The plugin uses its own image thumb.",
+  "settingsSeekBarLockedLottieReason": "The plugin uses its own Lottie thumb.",
+  "settingsSeekBarUnreadableTitle": "The plugin cannot be read.",
+  "settingsSeekBarUnreadableBroken": "plugin.json cannot be read.",
+  "settingsSeekBarUnreadablePackageMissing": "The plugin's package is no longer on this device. Install it again from the plugin store.",
+  "settingsSeekBarUnreadableReinstall": "The plugin's package is no longer on this device. Pick the package file again to install it.",
+  "settingsSeekBarUnreadableHeld": "The seek bar is using Bars instead. Your choice of {plugin} is kept: when the plugin can be read again, the bar goes back to it.",
+  "@settingsSeekBarUnreadableHeld": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarUnreadableNotUsable": "This style cannot be used until the plugin can be read again."
 }
