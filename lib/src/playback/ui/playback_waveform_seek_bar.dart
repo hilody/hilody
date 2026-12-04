@@ -137,9 +137,9 @@ class _PlaybackWaveformSeekBarState
     // the ★ one only under a wave kind (the other kinds never show the ★).
     final mainSkin = mainPlugin == null
         ? null
-        : ref.watch(seekSkinProvider((style: mainPlugin, dpr: dpr)));
+        : ref.watch(seekSkinProvider(seekSkinKey(mainPlugin, dpr)));
     final fallbackSkin = isWave && fallbackPlugin != null
-        ? ref.watch(seekSkinProvider((style: fallbackPlugin, dpr: dpr)))
+        ? ref.watch(seekSkinProvider(seekSkinKey(fallbackPlugin, dpr)))
         : null;
     final render = renderSeekStyle(
       main,
