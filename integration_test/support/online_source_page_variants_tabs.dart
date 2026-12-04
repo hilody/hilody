@@ -17,13 +17,13 @@ Future<void> sourcePageTabVariants(
   await open(PageVariant.manyTabs);
   expect(find.byType(KSecondaryTabBar), findsOneWidget);
   expect(
-    find.text('Live Sessions Archive'),
+    find.text('Live Sessions Archive').hitTestable(),
     findsNothing,
     reason: 'the last tab starts off screen',
   );
   await snap('many-tabs');
   await tapTab(tester, 'Live Sessions Archive');
-  expect(find.text('Live Sessions Archive'), findsOneWidget);
+  expect(find.text('Live Sessions Archive').hitTestable(), findsOneWidget);
   await snap('many-tabs-last');
 
   await open(PageVariant.homeInvalid);
