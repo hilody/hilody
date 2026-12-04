@@ -104,22 +104,36 @@ void main() {
     }
   });
 
+  test('tracks has exactly its coded indexes', () async {
+    final onTracks = [
+      for (final r in await rows(
+        "SELECT name FROM sqlite_master WHERE type = 'index' "
+        "AND tbl_name = 'tracks' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+      ))
+        r['name']! as String,
+    ]..sort();
+    expect(onTracks, [
+      'tracks_added_at',
+      'tracks_album_key',
+      'tracks_cover_version',
+      'tracks_genre_key',
+      'tracks_language',
+      'tracks_name_key',
+      'tracks_status',
+    ]);
+  });
+
   test('named indexes exist', () async {
     expect(
       await names('index'),
       containsAll({
         'source_mounts_root',
         'excluded_folders_source',
-        'tracks_present_title',
         'tracks_status',
         'lyrics_translations_lookup',
         'tracks_added_at',
         'tracks_album_key',
-        'tracks_song_key',
-        'tracks_rel_path',
         'tracks_language',
-        'tracks_tags_version',
-        'tracks_keys_version',
         'tracks_cover_version',
         'tracks_genre_key',
         'tracks_name_key',

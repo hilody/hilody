@@ -2269,9 +2269,9 @@ typedef $$TrackArtistsTableProcessedTableManager =
       i1.TrackArtist,
       i0.PrefetchHooks Function({bool trackId})
     >;
-i0.Index get tracksPresentTitle => i0.Index(
-  'tracks_present_title',
-  'CREATE INDEX tracks_present_title ON tracks (title_sort, id) WHERE status = \'present\'',
+i0.Index get tracksStatus => i0.Index(
+  'tracks_status',
+  'CREATE INDEX tracks_status ON tracks (status, source_id)',
 );
 
 class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
@@ -5410,10 +5410,6 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
   }
 }
 
-i0.Index get tracksStatus => i0.Index(
-  'tracks_status',
-  'CREATE INDEX tracks_status ON tracks (status, source_id)',
-);
 i0.Index get tracksAddedAt => i0.Index(
   'tracks_added_at',
   'CREATE INDEX tracks_added_at ON tracks (added_at)',
@@ -5422,25 +5418,9 @@ i0.Index get tracksAlbumKey => i0.Index(
   'tracks_album_key',
   'CREATE INDEX tracks_album_key ON tracks (album_artist_key, album_title_key)',
 );
-i0.Index get tracksSongKey => i0.Index(
-  'tracks_song_key',
-  'CREATE INDEX tracks_song_key ON tracks (song_key)',
-);
-i0.Index get tracksRelPath => i0.Index(
-  'tracks_rel_path',
-  'CREATE INDEX tracks_rel_path ON tracks (source_id, rel_path)',
-);
 i0.Index get tracksLanguage => i0.Index(
   'tracks_language',
   'CREATE INDEX tracks_language ON tracks (language)',
-);
-i0.Index get tracksTagsVersion => i0.Index(
-  'tracks_tags_version',
-  'CREATE INDEX tracks_tags_version ON tracks (tags_version) WHERE status = \'present\'',
-);
-i0.Index get tracksKeysVersion => i0.Index(
-  'tracks_keys_version',
-  'CREATE INDEX tracks_keys_version ON tracks (keys_version) WHERE status = \'present\'',
 );
 i0.Index get tracksCoverVersion => i0.Index(
   'tracks_cover_version',
