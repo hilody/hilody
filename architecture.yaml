@@ -10,6 +10,7 @@ domain_forbidden:
   - fluentui_system_icons
   - table_calendar
   - window_manager
+  - lottie
   - file_selector
   - image_picker
   - image_picker_android
