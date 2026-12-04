@@ -15,6 +15,7 @@ class RemovePluginDetails extends StatelessWidget {
     required this.preview,
     this.storageKb = 0,
     this.savedLyrics = 0,
+    this.seekNote,
   });
 
   final RemovePreview preview;
@@ -24,6 +25,9 @@ class RemovePluginDetails extends StatelessWidget {
 
   /// Songs with lyrics saved from this plugin (they stay after the remove).
   final int savedLyrics;
+
+  /// Seek bar plugin in use: "Thanh tua về Vạch." and / or "★ về Thanh phẳng.".
+  final String? seekNote;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +53,7 @@ class RemovePluginDetails extends StatelessWidget {
                   l10n.pluginsRemoveLog,
                 ],
         ),
+        if (seekNote != null) Text(seekNote!),
         if (preview.kind == PluginKind.lyrics)
           ReasonBox(
             error: false,

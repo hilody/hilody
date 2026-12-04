@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/platform/domain/document_picker.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/plugins/domain/install/held_package.dart';
 import 'package:kanaru/src/plugins/domain/install/install_result.dart';
 import 'package:kanaru/src/plugins/domain/install/prepare_result.dart';
@@ -20,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../plugins/data/store_test_support.dart';
 import '../../../plugins/domain/plugin_test_support.dart';
 import '../../../support/fake_document_picker.dart';
+import '../../../support/memory_settings_store.dart';
 import 'plugin_fixtures.dart';
 
 typedef Prepared = Result<HeldPackage, PrepareFailure>;
@@ -166,6 +168,13 @@ Future<void> pumpFlowHost(
 
   /// False while something spins on purpose (a package that is still loading).
   bool settle = true,
+
+  /// Reduced motion: a screen with a running clock (a seek bar preview) can
+  /// then settle.
+  bool reduceMotion = false,
+
+  /// The settings the screens read and write (an empty store when null).
+  MemorySettingsStore? settings,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -185,6 +194,9 @@ Future<void> pumpFlowHost(
           ]),
         ),
         storeOpsProvider.overrideWithValue(FakeStoreOps()),
+        settingsStoreProvider.overrideWithValue(
+          settings ?? MemorySettingsStore(),
+        ),
         ...overrides,
       ],
       child: MaterialApp(
@@ -197,6 +209,11 @@ Future<void> pumpFlowHost(
                 ...GlobalMaterialLocalizations.delegates,
               ],
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: reduceMotion),
+          child: child!,
+        ),
         home: Scaffold(
           body: Builder(
             builder: (context) => Center(
