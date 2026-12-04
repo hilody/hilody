@@ -45,6 +45,25 @@ void main() {
     }
   });
 
+  for (final (name, width, gutter) in [
+    ('mobile', 412.0, 0.0),
+    ('desktop', 1400.0, KLayout.gutterDesktop),
+  ]) {
+    testWidgets('first skeleton card sits at the row gutter on $name', (
+      tester,
+    ) async {
+      await openResults(tester, const SearchLoading(), width: width);
+      final card = find.descendant(
+        of: find.byKey(ResultsSkeleton.rowKey),
+        matching: find.byType(KMediaCard),
+      );
+      // Measured from the list's own left edge: the desktop shell adds a
+      // sidebar before the page.
+      final listLeft = tester.getTopLeft(find.byKey(ResultsSkeleton.rowKey)).dx;
+      expect(tester.getTopLeft(card.first).dx - listLeft, gutter);
+    });
+  }
+
   testWidgets('no spinner; one "Đang tải" for a screen reader', (tester) async {
     final semantics = tester.ensureSemantics();
     await openResults(tester, const SearchLoading());

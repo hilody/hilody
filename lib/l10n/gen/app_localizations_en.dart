@@ -10450,11 +10450,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String onlineSourcesButton(String source) {
-    return 'Plugins: $source';
+    return 'Plugin: $source';
   }
 
   @override
-  String get onlineSourcesButtonNone => 'Plugins: no source yet';
+  String get onlineSourcesButtonNone => 'Plugin: no source yet';
 
   @override
   String get onlineDiscoverTab => 'Discover';

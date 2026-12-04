@@ -15402,13 +15402,13 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSourcesButton.
   ///
   /// In en, this message translates to:
-  /// **'Plugins: {source}'**
+  /// **'Plugin: {source}'**
   String onlineSourcesButton(String source);
 
   /// No description provided for @onlineSourcesButtonNone.
   ///
   /// In en, this message translates to:
-  /// **'Plugins: no source yet'**
+  /// **'Plugin: no source yet'**
   String get onlineSourcesButtonNone;
 
   /// No description provided for @onlineDiscoverTab.

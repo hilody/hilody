@@ -8,7 +8,9 @@ import 'k_media_card.dart';
 /// bounded height (a list body always has one). In an unbounded parent it
 /// draws [unboundedCount] rows. Hidden from semantics. [horizontalPadding] is
 /// the side space the real list uses; [roundCover] draws circles for round
-/// photos (artists).
+/// photos (artists). With [rowCount] it draws that many rows in a plain column
+/// instead (for a page that scrolls as a whole); the [header] then sits outside
+/// the side padding, as in the filled-height mode.
 class KMediaCardSkeletonList extends StatelessWidget {
   const KMediaCardSkeletonList({
     super.key,
@@ -16,7 +18,7 @@ class KMediaCardSkeletonList extends StatelessWidget {
     this.roundCover = false,
     this.header,
     this.rowCount,
-  });
+  }) : assert(rowCount == null || rowCount >= 0);
 
   /// A fixed number of rows instead of filling the height: for a skeleton
   /// inside a page that scrolls as a whole (drawn as a plain column).
@@ -40,22 +42,26 @@ class KMediaCardSkeletonList extends StatelessWidget {
       // A fixed count is plain rows (no nested scroll view), so a page that
       // scrolls as a whole keeps a single scrollable.
       return ExcludeSemantics(
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-          child: Column(
-            children: [
-              ?header,
-              for (var i = 0; i < count; i++)
-                SizedBox(
-                  height: extent,
-                  child: KMediaCard(
-                    title: '',
-                    loading: true,
-                    circleLeading: roundCover,
-                  ),
-                ),
-            ],
-          ),
+        child: Column(
+          children: [
+            ?header,
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+              child: Column(
+                children: [
+                  for (var i = 0; i < count; i++)
+                    SizedBox(
+                      height: extent,
+                      child: KMediaCard(
+                        title: '',
+                        loading: true,
+                        circleLeading: roundCover,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
       );
     }

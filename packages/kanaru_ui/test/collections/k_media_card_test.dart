@@ -1343,6 +1343,28 @@ void main() {
       expect(tester.getTopLeft(cards.first).dx, 12);
     });
 
+    testWidgets('rowCount header is not inset by horizontalPadding', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          const SingleChildScrollView(
+            child: KMediaCardSkeletonList(
+              rowCount: 2,
+              horizontalPadding: 12,
+              header: SizedBox(
+                key: Key('hdr'),
+                height: 20,
+                width: double.infinity,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getTopLeft(find.byKey(const Key('hdr'))).dx, 0);
+      expect(tester.getTopLeft(find.byType(KMediaCard).first).dx, 12);
+    });
+
     testWidgets('a short viewport draws exactly its ceil count', (
       tester,
     ) async {

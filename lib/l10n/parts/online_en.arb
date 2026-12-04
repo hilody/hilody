@@ -253,7 +253,7 @@
   "onlineSourcesCloudDropboxDesc": "Sign in with Dropbox",
   "onlineSourcesCloudOnedrive": "OneDrive",
   "onlineSourcesCloudOnedriveDesc": "Sign in with Microsoft",
-  "onlineSourcesButton": "Plugins: {source}",
+  "onlineSourcesButton": "Plugin: {source}",
   "@onlineSourcesButton": {
     "placeholders": {
       "source": {
@@ -261,7 +261,7 @@
       }
     }
   },
-  "onlineSourcesButtonNone": "Plugins: no source yet",
+  "onlineSourcesButtonNone": "Plugin: no source yet",
   "onlineDiscoverTab": "Discover",
   "onlineTabFailedTitle": "Couldn’t load “{tab}”.",
   "@onlineTabFailedTitle": {
