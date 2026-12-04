@@ -97,38 +97,20 @@ jobs:
           toolchain: 1.99.1
           components: clippy, rustfmt
 
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      # Prebuilt binaries (no compile); versions = the flake's cargo-audit / cargo-deny.
+      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            rust/target
-          key: cargo-${{ runner.os }}-1.99.1-${{ hashFiles('rust/Cargo.lock') }}
-          restore-keys: cargo-${{ runner.os }}-1.99.1-
+          tool: cargo-audit@0.22.2,cargo-deny@0.20.2
 
-      # cargo-audit is built once (pinned to the flake version) and cached; the step is skipped when present.
-      - name: Cache cargo-audit
-        id: cargo-audit-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      # PRs only restore; the cache is saved by warm-cache.yml on pushes to dev.
+      # `shared-key` is identical there (the default key includes the job name), so both
+      # read and write the same entry. Keep the two blocks in sync.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          path: ~/.cargo/bin/cargo-audit
-          key: cargo-audit-${{ runner.os }}-0.22.2
-
-      - name: Install cargo-audit
-        if: steps.cargo-audit-cache.outputs.cache-hit != 'true'
-        run: cargo install cargo-audit --locked --version 0.22.2
-
-      # cargo-deny: same scheme (version = the flake's).
-      - name: Cache cargo-deny
-        id: cargo-deny-cache
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-        with:
-          path: ~/.cargo/bin/cargo-deny
-          key: cargo-deny-${{ runner.os }}-0.20.2
-
-      - name: Install cargo-deny
-        if: steps.cargo-deny-cache.outputs.cache-hit != 'true'
-        run: cargo install cargo-deny --locked --version 0.20.2
+          workspaces: rust -> target
+          shared-key: rust-gate
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
 
       # fmt, unsafe grep, cargo audit, cargo deny, tests, clippy (no KANARU_PLUGIN_REPO: the
       # plugin compat test skips itself).
