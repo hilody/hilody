@@ -98,6 +98,8 @@ abstract interface class KSkinThumb {
 
   /// [time] is seconds of animation; [playing] and [motion] (false with
   /// reduced motion) decide between the running and the paused frame.
+  /// [recolorColours] are the resolved colours of the [recolor] names
+  /// ([KResolvedSkinColours.recolor]); a sprite ignores them.
   void paint(
     Canvas canvas,
     Rect dst, {
@@ -105,6 +107,7 @@ abstract interface class KSkinThumb {
     required bool playing,
     required bool motion,
     Color? tint,
+    Map<String, Color> recolorColours = const {},
   });
 }
 
@@ -173,6 +176,7 @@ class KSpriteThumb implements KSkinThumb {
     required bool playing,
     required bool motion,
     Color? tint,
+    Map<String, Color> recolorColours = const {},
   }) {
     final frame = frameAt(time: time, running: playing && motion);
     final width = image.width / frames;

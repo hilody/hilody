@@ -1,8 +1,11 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/data/seek_skin_loader.dart';
 import 'package:kanaru/src/plugins/domain/package/image_header.dart';
+import 'package:kanaru/src/plugins/domain/package/lottie_rules.dart';
+import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart';
 
 import '../../plugins/fixtures/image_bytes.dart';
 import '../support/fake_skin_codec.dart';
@@ -158,5 +161,60 @@ void main() {
       );
       expect((w, h), (8, 8));
     });
+  });
+
+  group('decodeLottie runs the rules before the parser', () {
+    const thumb = LottieThumb(
+      lottie: 'assets/a.json',
+      width: 30,
+      height: 30,
+      anchorX: 0.5,
+      anchorY: 0.5,
+      recolor: {'label': SkinRoleColor(SkinRole.primary)},
+    );
+    Uint8List fixture(String name) =>
+        File('test/plugins/fixtures/lottie/$name.json').readAsBytesSync();
+    final loader = FakeCodecFactory().loader();
+
+    test('a valid file is parsed', () async {
+      final r = await loader.decodeLottie(thumb, fixture('valid_vinyl'));
+      expect(r, isA<SkinLottieDecoded>());
+      expect((r as SkinLottieDecoded).thumb.frameCount, 60);
+    });
+
+    final refused = <String, String>{
+      'matte': LottieProblem.matte,
+      'expression': LottieProblem.expression,
+      'image_layer': LottieProblem.layerType,
+      'precomp': LottieProblem.assets,
+      'deep_nesting': LottieProblem.depth,
+      'nodes_20001': LottieProblem.nodes,
+      'frames_301': LottieProblem.duration,
+      'repeater_1e6': LottieProblem.shape,
+      'star_pt_1e6': LottieProblem.starPoints,
+      'parent_cycle': LottieProblem.parentCycle,
+      'duplicate_ind': LottieProblem.layerIndex,
+      'parent_missing': LottieProblem.parent,
+      'merge_mm': LottieProblem.shape,
+    };
+    refused.forEach((name, reason) {
+      test('$name is refused as $reason, never parsed', () async {
+        final r = await loader.decodeLottie(thumb, fixture(name));
+        expect((r as SkinLottieRefused).reason, reason);
+      });
+    });
+
+    test(
+      'bytes that pass the rules but cannot be parsed give decode',
+      () async {
+        // Valid per the rules is valid JSON, so force a parser failure by a
+        // composition the parser rejects: no `layers` content it understands.
+        final r = await loader.decodeLottie(
+          thumb,
+          Uint8List.fromList('{"fr":30}'.codeUnits),
+        );
+        expect(r, isA<SkinLottieRefused>());
+      },
+    );
   });
 }

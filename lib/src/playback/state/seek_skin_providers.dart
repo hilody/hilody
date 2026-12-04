@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KLottieThumb;
 import 'package:logging/logging.dart';
 
 import '../../plugins/domain/package/seekbar_assets.dart';
@@ -19,10 +20,19 @@ final _log = Logger('seek_skin');
 /// A missing, refused or failed image is null (the skin is drawn without that
 /// decor); [problems] says why, by asset name.
 class DecodedSkin {
-  DecodedSkin({this.thumb, this.emitter, this.problems = const {}});
+  DecodedSkin({
+    this.thumb,
+    this.lottie,
+    this.emitter,
+    this.problems = const {},
+  });
 
   /// The sprite strip of the thumb; null when the skin has none or it failed.
   final ui.Image? thumb;
+
+  /// The Lottie thumb (parsed, default settings); null when the skin has none
+  /// or its file was refused.
+  final KLottieThumb? lottie;
 
   /// The particle image.
   final ui.Image? emitter;
@@ -43,8 +53,8 @@ class DecodedSkin {
 }
 
 /// The one decode path: the sprite thumb and the emitter image of [spec] from
-/// [assets] (bare file names), at [dpr]. A Lottie thumb is left to the Lottie
-/// layer (bytes go to kanaru_ui). Stops and disposes what it decoded when
+/// [assets] (bare file names), at [dpr]. A Lottie thumb is checked against the
+/// Lottie rules and parsed by the loader (the bytes go to kanaru_ui). Stops and disposes what it decoded when
 /// [isCancelled] turns true.
 Future<DecodedSkin?> decodeSkin(
   SeekbarSpec spec,
@@ -55,6 +65,7 @@ Future<DecodedSkin?> decodeSkin(
 }) async {
   final problems = <String, String>{};
   ui.Image? thumbImage;
+  KLottieThumb? lottieThumb;
   ui.Image? emitterImage;
 
   Future<ui.Image?> one(
@@ -100,6 +111,23 @@ Future<DecodedSkin?> decodeSkin(
         return null;
       }
     }
+    if (thumb is LottieThumb) {
+      final name = assetNameOf(thumb.lottie);
+      final bytes = name == null ? null : assets[name];
+      if (name == null || bytes == null) {
+        problems[name ?? thumb.lottie] = 'missing';
+      } else {
+        switch (await loader.decodeLottie(thumb, bytes)) {
+          case SkinLottieDecoded(thumb: final parsed):
+            lottieThumb = parsed;
+          case SkinLottieRefused(:final reason):
+            problems[name] = reason;
+        }
+      }
+      if (isCancelled()) {
+        return null;
+      }
+    }
     final emitter = spec.emitter;
     if (emitter != null) {
       emitterImage = await one(
@@ -120,6 +148,7 @@ Future<DecodedSkin?> decodeSkin(
   }
   return DecodedSkin(
     thumb: thumbImage,
+    lottie: lottieThumb,
     emitter: emitterImage,
     problems: problems,
   );
@@ -185,7 +214,7 @@ final seekSkinProvider = FutureProvider.autoDispose
         final assets = <String, Uint8List>{};
         for (final path in referencedAssets(spec)) {
           final name = assetNameOf(path);
-          if (name == null || name.endsWith('.json')) continue;
+          if (name == null) continue;
           Uint8List? bytes;
           try {
             bytes = await files.readAssetAt(style.installId, packageDir, name);

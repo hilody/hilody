@@ -2,9 +2,12 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
 
 import '../../plugins/domain/package/image_header.dart';
+import '../../plugins/domain/package/seekbar_assets.dart' show lottieProblemOf;
+import '../../plugins/domain/package/seekbar_spec.dart' show LottieThumb;
 
 final _log = Logger('seek_skin');
 
@@ -43,6 +46,26 @@ final class SkinImageRefused extends SkinImageResult {
 
   /// One of `format`, `animated`, `extension`, `size` (header), `frames`
   /// (more than one frame at decode), `timeout`, `decode`.
+  final String reason;
+}
+
+/// The outcome of loading a Lottie thumb: the animation, or why there is none.
+sealed class SkinLottieResult {
+  const SkinLottieResult();
+}
+
+final class SkinLottieDecoded extends SkinLottieResult {
+  const SkinLottieDecoded(this.thumb);
+
+  /// Parsed, with the default thumb settings; the mapping applies the
+  /// plugin's with `KLottieThumb.configured`.
+  final KLottieThumb thumb;
+}
+
+final class SkinLottieRefused extends SkinLottieResult {
+  const SkinLottieRefused(this.reason);
+
+  /// A `LottieProblem` value, or `timeout` / `decode` from the parser.
   final String reason;
 }
 
@@ -98,6 +121,25 @@ class SeekSkinLoader {
       _log.warning('Decoding a skin image timed out');
       return const SkinImageRefused('timeout');
     }
+  }
+
+  /// Loads the Lottie file [bytes] of [thumb]. The install rules run again
+  /// here, before the parser sees the bytes: a package installed before a
+  /// rule existed cannot reach the renderer with a repeater or a parent
+  /// cycle. A failing file gives a refusal (the skin is drawn without the
+  /// thumb), never a throw.
+  Future<SkinLottieResult> decodeLottie(
+    LottieThumb thumb,
+    Uint8List bytes,
+  ) async {
+    final problem = lottieProblemOf(thumb, bytes);
+    if (problem != null) {
+      _log.warning('A Lottie thumb breaks a rule: $problem');
+      return SkinLottieRefused(problem);
+    }
+    final parsed = await KLottieThumb.decode(bytes, timeout: timeBox);
+    if (parsed == null) return const SkinLottieRefused('decode');
+    return SkinLottieDecoded(parsed);
   }
 
   Future<SkinImageResult> _decode(

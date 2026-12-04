@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 import 'package:kanaru/src/plugins/domain/install/install_id.dart';
+import 'package:kanaru/src/plugins/domain/package/lottie_rules.dart';
 import 'package:kanaru/src/plugins/domain/package/package_reader.dart';
 import 'package:kanaru/src/plugins/domain/package/plugin_package.dart';
 import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart';
@@ -268,8 +270,8 @@ void main() {
       expect(skin.problems, hasLength(2));
     });
 
-    test('a Lottie thumb is left to the Lottie layer', () async {
-      final spec = const SeekbarSpec(
+    group('a Lottie thumb', () {
+      const spec = SeekbarSpec(
         track: FlatTrack(),
         thumb: LottieThumb(
           lottie: 'assets/a.json',
@@ -277,16 +279,71 @@ void main() {
           height: 16,
           anchorX: 0.5,
           anchorY: 0.5,
+          recolor: {'label': SkinRoleColor(SkinRole.primary)},
         ),
       );
-      final skin = (await decodeSkin(
-        spec,
-        const {},
-        2,
-        loader: codec.loader(),
-      ))!;
-      expect(skin.thumb, isNull);
-      expect(skin.problems, isEmpty);
+      Uint8List fixture(String name) =>
+          File('test/plugins/fixtures/lottie/$name.json').readAsBytesSync();
+
+      test('is parsed by the loader and kept next to the images', () async {
+        final skin = (await decodeSkin(
+          spec,
+          {'a.json': fixture('valid_vinyl')},
+          2,
+          loader: codec.loader(),
+        ))!;
+        expect(skin.lottie, isNotNull);
+        expect(skin.thumb, isNull);
+        expect(skin.problems, isEmpty);
+        expect(codec.calls, 0, reason: 'no image codec for a Lottie file');
+      });
+
+      test(
+        'a file that breaks a rule is dropped at load, with its reason',
+        () async {
+          final skin = (await decodeSkin(
+            spec,
+            {'a.json': fixture('repeater_1e6')},
+            2,
+            loader: codec.loader(),
+          ))!;
+          expect(skin.lottie, isNull);
+          expect(skin.problems, {'a.json': LottieProblem.shape});
+        },
+      );
+
+      test('a recolor name the file lacks drops it too', () async {
+        const other = SeekbarSpec(
+          track: FlatTrack(),
+          thumb: LottieThumb(
+            lottie: 'assets/a.json',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+            recolor: {'nope': SkinRoleColor(SkinRole.primary)},
+          ),
+        );
+        final skin = (await decodeSkin(
+          other,
+          {'a.json': fixture('valid_vinyl')},
+          2,
+          loader: codec.loader(),
+        ))!;
+        expect(skin.lottie, isNull);
+        expect(skin.problems, {'a.json': LottieProblem.recolor});
+      });
+
+      test('a missing file is a problem by name', () async {
+        final skin = (await decodeSkin(
+          spec,
+          const {},
+          2,
+          loader: codec.loader(),
+        ))!;
+        expect(skin.lottie, isNull);
+        expect(skin.problems, {'a.json': 'missing'});
+      });
     });
   });
 

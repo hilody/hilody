@@ -33,7 +33,8 @@ KSeekSkin skinBaseOf(spec.SeekbarSpec seekbar) => KSeekSkin(
 
 /// The skin of [seekbar] with the images in [decoded]. A thumb or emitter
 /// whose image is missing, refused or disposed is left out (the skin is drawn
-/// without it); a Lottie thumb is not drawn yet.
+/// without it). A Lottie thumb takes its size, anchor, recolor and paused
+/// frame from [seekbar] and shares the parsed animation of [decoded].
 KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
   final base = skinBaseOf(seekbar);
   if (decoded.isDisposed) return base;
@@ -55,6 +56,15 @@ KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
             fps: thumb.fps.toDouble(),
             pausedFrame: thumb.paused,
             tint: _colourOf(thumb.tint),
+          )
+        : thumb is spec.LottieThumb && decoded.lottie != null
+        ? decoded.lottie!.configured(
+            size: Size(thumb.width, thumb.height),
+            anchor: Offset(thumb.anchorX, thumb.anchorY),
+            recolor: {
+              for (final e in thumb.recolor.entries) e.key: _colourOf(e.value)!,
+            },
+            pausedFrame: thumb.pausedFrame,
           )
         : null,
     emitter: emitter != null && emitterImage != null
