@@ -2,6 +2,7 @@ name: Warm cache
 
 # Fills the `dev` cache scope with the prebuilt libsqlite3 that the sqlite3 build
 # hook downloads, so the first run of a new PR restores it instead of fetching it.
+# Also warms the Rust build cache (job warm-rust).
 # Does not run the gate.
 
 on:
@@ -11,7 +12,8 @@ on:
 
 concurrency:
   group: warm-cache-${{ github.ref }}
-  cancel-in-progress: true
+  # A cancelled warm run saves nothing, so let a running one finish.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -38,3 +40,32 @@ jobs:
         with:
           path: .dart_tool/hooks_runner/shared/sqlite3
           key: ${{ steps.setup.outputs.sqlite3-key }}
+
+  # Builds what the `rust` job of ci.yml builds (same toolchain, same rust-cache config) and
+  # saves it, so PR runs restore a warm target dir. Mirrors the cargo calls of tool/check_rust.
+  warm-rust:
+    name: Warm Rust cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: 1.99.1
+          components: clippy, rustfmt
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust -> target
+          shared-key: rust-gate
+          cache-bin: false
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
+
+      - name: Build tests and clippy like tool/check_rust
+        run: |
+          cargo test --manifest-path rust/Cargo.toml --workspace --exclude kanaru_plugin_runtime --no-run
+          cargo test --manifest-path rust/Cargo.toml -p kanaru_plugin_runtime --no-run
+          cargo test --manifest-path rust/Cargo.toml --release -p kanaru_plugin_runtime --test html --test html_memory --test html_fuzz --no-run
+          cargo test --manifest-path rust/Cargo.toml --release -p kanaru_plugin_runtime --lib --no-run
+          cargo clippy --manifest-path rust/Cargo.toml --all-targets -- -D warnings
