@@ -83,6 +83,10 @@ abstract final class LottieProblem {
 
   /// A number that is not finite or whose size is over [lottieMaxMagnitude].
   static const number = 'number';
+
+  /// A keyframe easing outside x 0..1 / y -1..2, or more than
+  /// [lottieMaxEasings] different easing curves in the file.
+  static const easing = 'easing';
 }
 
 const int lottieMaxDepth = 32;
@@ -94,6 +98,11 @@ const int lottieMaxStarPoints = 64;
 const int lottieMaxRecolor = 8;
 const int lottieMaxNameLength = 64;
 const int lottieMaxGradientStops = 16;
+
+/// Distinct `i` / `o` easing pairs one file may hold. The Lottie package
+/// keeps every curve it builds in a global interpolator cache for the life of
+/// the process, so this bounds that cache per file.
+const int lottieMaxEasings = 64;
 
 /// Largest absolute value any number of the file may have.
 const double lottieMaxMagnitude = 1e5;
@@ -234,6 +243,7 @@ const Map<String, Set<String>> _shapeKeys = {
 /// by [lottieMaxDepth].
 String? _walk(Object? root) {
   var nodes = 0;
+  final easings = <String>{};
   String? visit(Object? value, int depth) {
     if (++nodes > lottieMaxNodes) return LottieProblem.nodes;
     if (depth > lottieMaxDepth) return LottieProblem.depth;
@@ -254,6 +264,11 @@ String? _walk(Object? root) {
           !value.keys.every(_keyframeKeys.contains)) {
         return LottieProblem.key;
       }
+      if (value.containsKey('t') && !value.containsKey('ty')) {
+        if (!_easingOk(value['i'], value['o'], easings)) {
+          return LottieProblem.easing;
+        }
+      }
       for (final e in value.entries) {
         final problem = visit(e.value, depth + 1);
         if (problem != null) return problem;
@@ -268,6 +283,22 @@ String? _walk(Object? root) {
   }
 
   return visit(root, 1);
+}
+
+/// A keyframe's easing handles `i` and `o`: `x` in 0..1, `y` in -1..2 (every
+/// entry of an array), and at most [lottieMaxEasings] distinct pairs per
+/// file. A handle that is absent is the default curve.
+bool _easingOk(Object? i, Object? o, Set<String> seen) {
+  bool axis(Object? v, num lo, num hi) =>
+      v == null ||
+      _numIn(v, lo, hi) ||
+      (v is List && v.every((e) => _numIn(e, lo, hi)));
+  bool handle(Object? h) =>
+      h == null || (h is Map && axis(h['x'], 0, 1) && axis(h['y'], -1, 2));
+  if (!handle(i) || !handle(o)) return false;
+  if (i == null && o == null) return true;
+  seen.add('${jsonEncode(i)}|${jsonEncode(o)}');
+  return seen.length <= lottieMaxEasings;
 }
 
 bool _numIn(Object? v, num lo, num hi) => v is num && v >= lo && v <= hi;

@@ -7762,6 +7762,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'gradient': 'có gradient hơn 16 điểm màu',
       'key': 'có thiết lập mà app không biết',
       'number': 'có số quá lớn',
+      'easing': 'có đường cong chuyển động quá cực đoan, hoặc hơn 64 đường cong khác nhau',
       'decode': 'không đọc được thành hoạt ảnh Lottie',
       'other': 'vượt giới hạn',
     });

@@ -141,7 +141,7 @@ or in every keyframe), every layer `ind` an integer and unique, every `parent`
 an existing `ind`, no parent cycle (lottie-flutter walks parents without cycle
 detection, so a cycle would freeze the UI isolate on every frame). `recolor` has
 at most 8 names of 1-64 characters, each the `nm` of at least one `gr` item;
-`paused` is an integer in `[0, op - ip)` or `"freeze"`. At install a broken file
+`paused` is an integer in `[0, op - ip)` or `"freeze"`. Keyframe easing handles `i` / `o` have `x` in 0..1 and `y` in -1..2 (every array entry) and a file holds at most 64 distinct pairs. The reason: the `lottie` package keeps every interpolator it builds in a global cache for the life of the process, and a curve with a huge `y` makes a draw cost seconds; the caps bound both the cache (64 curves per file) and the per-frame cost. Beyond this the rules also whitelist keys (root, layer, transform, shape per type, property, keyframe), refuse `slots` / `sid` and dashed strokes, cap gradient stops at 16 and every number at 1e5, and `checkLottieFull` returns the canonical bytes that the parser must get instead of the original file. At install a broken file
 is `InvalidAsset(path, reason)` (the dialog names the reason). At load
 (`SeekSkinLoader.decodeLottie`) the same rules run first, so a plugin installed
 before a rule existed cannot reach the renderer with a repeater or a cycle; a

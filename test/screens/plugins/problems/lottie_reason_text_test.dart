@@ -30,6 +30,7 @@ const _codes = [
   LottieProblem.gradient,
   LottieProblem.key,
   LottieProblem.number,
+  LottieProblem.easing,
   'decode',
 ];
 

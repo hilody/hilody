@@ -137,6 +137,7 @@ String lottieReasonToken(String code) => switch (code) {
   'gradient' ||
   'key' ||
   'number' ||
+  'easing' ||
   'decode' => code,
   _ => 'other',
 };

@@ -45,6 +45,8 @@ void main() {
       'gradient_p_1e9': LottieProblem.number,
       'number_huge': LottieProblem.number,
       'unknown_shape_key': LottieProblem.key,
+      'easing_y_100': LottieProblem.easing,
+      'easing_65_unique': LottieProblem.easing,
       'dup_ty_rp': LottieProblem.key,
       'parent_cycle': LottieProblem.parentCycle,
       'duplicate_ind': LottieProblem.layerIndex,
@@ -376,6 +378,65 @@ void main() {
           reason: '$p',
         );
       }
+    });
+  });
+
+  group('easing', () {
+    Uint8List withEasings(List<Map<String, dynamic>> handles) {
+      final root = _vinyl();
+      (_layer0(root)['ks'] as Map)['r'] = {
+        'a': 1,
+        'k': [
+          for (var n = 0; n < handles.length; n++)
+            {
+              't': n,
+              's': [0],
+              ...handles[n],
+            },
+          {
+            't': handles.length,
+            's': [360],
+          },
+        ],
+      };
+      return _bytes(root);
+    }
+
+    Map<String, dynamic> h(num x, num y) => {
+      'i': {
+        'x': [x],
+        'y': [y],
+      },
+      'o': {
+        'x': [0.1],
+        'y': [0],
+      },
+    };
+
+    test('the vinyl easings pass', () {
+      expect(checkLottie(_file('valid_vinyl')), isNull);
+    });
+
+    test('x in 0..1 and y in -1..2 pass, outside is refused', () {
+      expect(checkLottie(withEasings([h(1, 2), h(0, -1)])), isNull);
+      for (final bad in [h(1.01, 0), h(-0.1, 0), h(0.5, 2.01), h(0.5, -1.01)]) {
+        expect(
+          checkLottie(withEasings([bad])),
+          LottieProblem.easing,
+          reason: '$bad',
+        );
+      }
+    });
+
+    test('64 different curves pass (65 is the easing_65_unique fixture); repeats are free', () {
+      expect(
+        checkLottie(withEasings([for (var n = 0; n < 64; n++) h(0.5, n / 64)])),
+        isNull,
+      );
+      expect(
+        checkLottie(withEasings([for (var n = 0; n < 100; n++) h(0.5, 0.25)])),
+        isNull,
+      );
     });
   });
 }

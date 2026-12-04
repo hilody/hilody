@@ -8300,6 +8300,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'gradient': 'has a gradient with more than 16 stops',
       'key': 'has a setting this app does not know',
       'number': 'has a number that is too large',
+      'easing': 'has a keyframe easing that is too extreme, or more than 64 different easings',
       'decode': 'could not be read as a Lottie animation',
       'other': 'breaks a limit',
     });
