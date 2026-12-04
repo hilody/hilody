@@ -261,5 +261,39 @@
       }
     }
   },
-  "onlineSourcesButtonNone": "Extensions: no source yet"
+  "onlineSourcesButtonNone": "Extensions: no source yet",
+  "onlineDiscoverTab": "Discover",
+  "onlineTabFailedTitle": "Couldn’t load “{tab}”.",
+  "@onlineTabFailedTitle": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineTabFailedMessage": "{source} did not answer for this tab. The other tabs still work.",
+  "@onlineTabFailedMessage": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSectionFailedTitle": "Couldn’t load “{section}”.",
+  "@onlineSectionFailedTitle": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineEndOfList": "End of list",
+  "onlineManySongs": "100+ songs",
+  "onlineTabEmpty": "This tab has nothing yet.",
+  "onlineTabsBackTooltip": "Previous tab",
+  "onlineTabsForwardTooltip": "Next tab",
+  "onlineTabsScrollBack": "Scroll tabs back",
+  "onlineTabsScrollForward": "Scroll tabs forward",
+  "onlineShelfScrollBack": "Scroll back",
+  "onlineShelfScrollForward": "Scroll forward"
 }

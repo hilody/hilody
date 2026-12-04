@@ -5,7 +5,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_page.dart';
-import '../../state/search/online_search_controller.dart' show SearchKey;
+import '../../state/search/online_play.dart' show OnlineListKey;
 import 'online_card_tile.dart';
 import 'online_song_row.dart';
 import 'online_top_result_card.dart';
@@ -13,13 +13,15 @@ import 'online_top_result_card.dart';
 /// Starts playing [card] (a track) with the page's queue.
 typedef PlayCard = void Function(OnlineCard card);
 
-/// The slivers of one section: `top` a card, `list` rows, `shelf` a sideways
-/// shelf. Plain text titles, no "see all" arrow.
+/// The slivers of one section: `top` a card, `list` rows (at most
+/// [maxListRows] when given), `shelf` a sideways shelf. Plain text titles, no
+/// "see all" arrow. [listKey] names the list a played row belongs to.
 List<Widget> onlineSectionSlivers(
   BuildContext context,
   PageSection section, {
-  required SearchKey searchKey,
+  required OnlineListKey listKey,
   required PlayCard onPlay,
+  int? maxListRows,
 }) {
   final l10n = AppLocalizations.of(context);
   final gutter = libraryGutter(context);
@@ -28,7 +30,7 @@ List<Widget> onlineSectionSlivers(
   switch (section.layout) {
     case SectionLayout.top:
       return [
-        _title(section.title ?? l10n.onlineTopResultTitle, gutter),
+        sectionTitleSliver(section.title ?? l10n.onlineTopResultTitle, gutter),
         SliverPadding(
           padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x4),
           sliver: SliverList.separated(
@@ -42,9 +44,11 @@ List<Widget> onlineSectionSlivers(
         ),
       ];
     case SectionLayout.list:
-      final cards = section.cards;
+      final cards = maxListRows == null
+          ? section.cards
+          : section.cards.take(maxListRows).toList();
       return [
-        if (section.title != null) _title(section.title!, gutter),
+        if (section.title != null) sectionTitleSliver(section.title!, gutter),
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: libraryRowGutter(context)),
           sliver: SliverFixedExtentList(
@@ -53,7 +57,8 @@ List<Widget> onlineSectionSlivers(
               (_, i) => OnlineSongRow(
                 key: ValueKey(cards[i].id),
                 card: cards[i],
-                searchKey: searchKey,
+                listKey: listKey,
+                rank: section.ranked ? i + 1 : null,
                 onPlay: playOf(cards[i]),
               ),
               childCount: cards.length,
@@ -75,6 +80,8 @@ List<Widget> onlineSectionSlivers(
               itemWidth: width,
               height: width + KGridCard.footerExtent(scaler),
               padding: EdgeInsets.symmetric(horizontal: gutter),
+              scrollBackLabel: l10n.onlineShelfScrollBack,
+              scrollForwardLabel: l10n.onlineShelfScrollForward,
               itemBuilder: (_, i) => OnlineCardTile(card: section.cards[i]),
             ),
           ),
@@ -83,7 +90,8 @@ List<Widget> onlineSectionSlivers(
   }
 }
 
-Widget _title(String text, double gutter) => SliverPadding(
+/// Title row of a section, shared with the lazy section's placeholders.
+Widget sectionTitleSliver(String text, double gutter) => SliverPadding(
   padding: EdgeInsets.symmetric(horizontal: gutter),
   sliver: SliverToBoxAdapter(
     child: ConstrainedBox(

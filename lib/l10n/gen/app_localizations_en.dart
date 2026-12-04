@@ -10352,4 +10352,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineSourcesButtonNone => 'Extensions: no source yet';
+
+  @override
+  String get onlineDiscoverTab => 'Discover';
+
+  @override
+  String onlineTabFailedTitle(String tab) {
+    return 'Couldn’t load “$tab”.';
+  }
+
+  @override
+  String onlineTabFailedMessage(String source) {
+    return '$source did not answer for this tab. The other tabs still work.';
+  }
+
+  @override
+  String onlineSectionFailedTitle(String section) {
+    return 'Couldn’t load “$section”.';
+  }
+
+  @override
+  String get onlineEndOfList => 'End of list';
+
+  @override
+  String get onlineManySongs => '100+ songs';
+
+  @override
+  String get onlineTabEmpty => 'This tab has nothing yet.';
+
+  @override
+  String get onlineTabsBackTooltip => 'Previous tab';
+
+  @override
+  String get onlineTabsForwardTooltip => 'Next tab';
+
+  @override
+  String get onlineTabsScrollBack => 'Scroll tabs back';
+
+  @override
+  String get onlineTabsScrollForward => 'Scroll tabs forward';
+
+  @override
+  String get onlineShelfScrollBack => 'Scroll back';
+
+  @override
+  String get onlineShelfScrollForward => 'Scroll forward';
 }

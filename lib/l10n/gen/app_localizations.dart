@@ -15248,6 +15248,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Extensions: no source yet'**
   String get onlineSourcesButtonNone;
+
+  /// No description provided for @onlineDiscoverTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover'**
+  String get onlineDiscoverTab;
+
+  /// No description provided for @onlineTabFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load “{tab}”.'**
+  String onlineTabFailedTitle(String tab);
+
+  /// No description provided for @onlineTabFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} did not answer for this tab. The other tabs still work.'**
+  String onlineTabFailedMessage(String source);
+
+  /// No description provided for @onlineSectionFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load “{section}”.'**
+  String onlineSectionFailedTitle(String section);
+
+  /// No description provided for @onlineEndOfList.
+  ///
+  /// In en, this message translates to:
+  /// **'End of list'**
+  String get onlineEndOfList;
+
+  /// No description provided for @onlineManySongs.
+  ///
+  /// In en, this message translates to:
+  /// **'100+ songs'**
+  String get onlineManySongs;
+
+  /// No description provided for @onlineTabEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This tab has nothing yet.'**
+  String get onlineTabEmpty;
+
+  /// No description provided for @onlineTabsBackTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous tab'**
+  String get onlineTabsBackTooltip;
+
+  /// No description provided for @onlineTabsForwardTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next tab'**
+  String get onlineTabsForwardTooltip;
+
+  /// No description provided for @onlineTabsScrollBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll tabs back'**
+  String get onlineTabsScrollBack;
+
+  /// No description provided for @onlineTabsScrollForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll tabs forward'**
+  String get onlineTabsScrollForward;
+
+  /// No description provided for @onlineShelfScrollBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll back'**
+  String get onlineShelfScrollBack;
+
+  /// No description provided for @onlineShelfScrollForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll forward'**
+  String get onlineShelfScrollForward;
 }
 
 class _AppLocalizationsDelegate

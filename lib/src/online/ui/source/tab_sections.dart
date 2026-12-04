@@ -1,0 +1,57 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/contract/online_page.dart';
+import '../../state/browse/browse_queue.dart';
+import '../../state/browse/tab_state.dart';
+import '../../state/search/online_play.dart' show OnlineListKey;
+import '../rows/online_section.dart';
+import 'lazy_section.dart';
+
+/// Whether a sections tab has anything to draw: a section with cards, or a
+/// lazy one (its cards are not known yet).
+bool sectionsHaveContent(List<PageSection> sections) =>
+    sections.any((s) => s.lazy != null || s.cards.isNotEmpty);
+
+/// The slivers of a tab made of sections, in the plugin's order. A section
+/// with no cards is dropped; a lazy one asks for its cards from layout
+/// through [onNeeded] / [onGone] / [onRetry] (called with its index).
+List<Widget> tabSectionSlivers(
+  BuildContext context,
+  TabLoaded tab,
+  List<PageSection> sections, {
+  required OnlineListKey listKey,
+  required PlayCard onPlay,
+  required void Function(int section) onNeeded,
+  required void Function(int section) onGone,
+  required void Function(int section) onRetry,
+}) {
+  List<Widget> slivers(PageSection section) => onlineSectionSlivers(
+    context,
+    section,
+    listKey: listKey,
+    onPlay: onPlay,
+    maxListRows: browseListRows,
+  );
+  return [
+    for (var i = 0; i < sections.length; i++)
+      if (sections[i].lazy != null)
+        LazySection(
+          key: ValueKey('lazy-$i'),
+          section: sections[i],
+          state: tab.lazy[i],
+          onNeeded: () => onNeeded(i),
+          onGone: () => onGone(i),
+          onRetry: () => onRetry(i),
+          loaded: (cards) => slivers(
+            PageSection(
+              title: sections[i].title,
+              layout: sections[i].layout,
+              cards: cards,
+              ranked: sections[i].ranked,
+            ),
+          ),
+        )
+      else if (sections[i].cards.isNotEmpty)
+        ...slivers(sections[i]),
+  ];
+}

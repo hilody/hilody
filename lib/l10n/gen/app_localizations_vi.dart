@@ -9613,4 +9613,49 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineSourcesButtonNone => 'Tiện ích: chưa có nguồn';
+
+  @override
+  String get onlineDiscoverTab => 'Khám phá';
+
+  @override
+  String onlineTabFailedTitle(String tab) {
+    return 'Không tải được “$tab”.';
+  }
+
+  @override
+  String onlineTabFailedMessage(String source) {
+    return '$source không trả lời cho tab này. Các tab khác vẫn dùng được.';
+  }
+
+  @override
+  String onlineSectionFailedTitle(String section) {
+    return 'Không tải được “$section”.';
+  }
+
+  @override
+  String get onlineEndOfList => 'Hết danh sách';
+
+  @override
+  String get onlineManySongs => '100+ bài';
+
+  @override
+  String get onlineTabEmpty => 'Tab này chưa có nội dung.';
+
+  @override
+  String get onlineTabsBackTooltip => 'Tab trước';
+
+  @override
+  String get onlineTabsForwardTooltip => 'Tab sau';
+
+  @override
+  String get onlineTabsScrollBack => 'Cuộn tab lùi';
+
+  @override
+  String get onlineTabsScrollForward => 'Cuộn tab tới';
+
+  @override
+  String get onlineShelfScrollBack => 'Cuộn lùi';
+
+  @override
+  String get onlineShelfScrollForward => 'Cuộn tới';
 }

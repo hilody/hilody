@@ -8103,5 +8103,39 @@
       }
     }
   },
-  "onlineSourcesButtonNone": "Tiện ích: chưa có nguồn"
+  "onlineSourcesButtonNone": "Tiện ích: chưa có nguồn",
+  "onlineDiscoverTab": "Khám phá",
+  "onlineTabFailedTitle": "Không tải được “{tab}”.",
+  "@onlineTabFailedTitle": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineTabFailedMessage": "{source} không trả lời cho tab này. Các tab khác vẫn dùng được.",
+  "@onlineTabFailedMessage": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSectionFailedTitle": "Không tải được “{section}”.",
+  "@onlineSectionFailedTitle": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineEndOfList": "Hết danh sách",
+  "onlineManySongs": "100+ bài",
+  "onlineTabEmpty": "Tab này chưa có nội dung.",
+  "onlineTabsBackTooltip": "Tab trước",
+  "onlineTabsForwardTooltip": "Tab sau",
+  "onlineTabsScrollBack": "Cuộn tab lùi",
+  "onlineTabsScrollForward": "Cuộn tab tới",
+  "onlineShelfScrollBack": "Cuộn lùi",
+  "onlineShelfScrollForward": "Cuộn tới"
 }

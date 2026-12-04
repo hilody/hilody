@@ -1,9 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../packages/kanaru_ui/test/support/finders.dart'
+    show byIconButton;
 import 'online_ui_support.dart';
 import 'results_test_support.dart';
 
@@ -154,6 +158,36 @@ void main() {
       tester.getSize(find.byType(KDetailTitleHost)).width,
       lessThanOrEqualTo(KLayout.readable),
     );
+  });
+
+  testWidgets('a desktop shelf of more than four cards has arrows', (
+    tester,
+  ) async {
+    final shelf = SearchResults(
+      sections: [
+        PageSection(
+          title: 'Playlists',
+          layout: SectionLayout.shelf,
+          cards: [
+            for (var i = 0; i < 6; i++)
+              OnlineCard(
+                kind: OnlineCardKind.playlist,
+                id: 'pl$i',
+                title: 'Mix $i',
+              ),
+          ],
+        ),
+      ],
+      rowsLoaded: 0,
+    );
+    await _open(tester, shelf, width: 1280);
+    expect(byIconButton('Cuộn lùi'), findsOneWidget);
+    expect(byIconButton('Cuộn tới'), findsOneWidget);
+  });
+
+  testWidgets('a mobile shelf has no arrows', (tester) async {
+    await _open(tester, resultsOf());
+    expect(byIconButton('Cuộn tới'), findsNothing);
   });
 
   testWidgets('mobile content uses the whole width', (tester) async {

@@ -50,7 +50,7 @@ void main() {
       tester,
       OnlineSongRow(
         card: song('a', 'Shape of You', artist: 'Ed Sheeran'),
-        searchKey: searchKey,
+        listKey: const SearchListKey(searchKey),
         onPlay: () => plays++,
       ),
     );
@@ -61,11 +61,38 @@ void main() {
     expect(plays, 1);
   });
 
+  testWidgets('a ranked row shows its position on the cover', (tester) async {
+    await _pump(
+      tester,
+      OnlineSongRow(
+        card: song('a', 'Blinding Lights'),
+        listKey: const SearchListKey(searchKey),
+        rank: 2,
+        onPlay: () {},
+      ),
+    );
+    expect(find.text('2'), findsOneWidget);
+  });
+
+  testWidgets('a row without a rank has no badge', (tester) async {
+    await _pump(
+      tester,
+      OnlineSongRow(
+        card: song('a', 'Blinding Lights'),
+        listKey: const SearchListKey(searchKey),
+        onPlay: () {},
+      ),
+    );
+    for (final n in ['1', '2', '3']) {
+      expect(find.text(n), findsNothing);
+    }
+  });
+
   testWidgets('an artist row does nothing on tap', (tester) async {
     final semantics = tester.ensureSemantics();
     await _pump(
       tester,
-      const OnlineSongRow(card: artistCard, searchKey: searchKey),
+      const OnlineSongRow(card: artistCard, listKey: SearchListKey(searchKey)),
     );
     expect(
       tester.getSemantics(find.text('Dua Lipa')),
@@ -79,14 +106,14 @@ void main() {
   ) async {
     final row = OnlineSongRow(
       card: song('a', 'Starboy'),
-      searchKey: searchKey,
+      listKey: const SearchListKey(searchKey),
       onPlay: () {},
     );
     final container = await _pump(tester, row, playing: true);
     expect(tester.widget<KMediaCard>(find.byType(KMediaCard)).current, isFalse);
-    container.read(playedIdsProvider(searchKey).notifier).record({
-      'a': const TrackId(7),
-    });
+    container
+        .read(playedIdsProvider(const SearchListKey(searchKey)).notifier)
+        .record({'a': const TrackId(7)});
     await tester.pumpAndSettle();
     final card = tester.widget<KMediaCard>(find.byType(KMediaCard));
     expect(card.current, isTrue);
