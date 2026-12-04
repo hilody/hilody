@@ -6186,7 +6186,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsTranslateNoPluginBody =>
-      'Install a translation plugin (Google, DeepL, Gemini…) from the plugin store to translate lyrics.';
+      'Install a translation plugin from the plugin store to translate lyrics.';
 
   @override
   String get lyricsTranslateOpenStore => 'Open plugin store';
@@ -8398,7 +8398,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatGuideCloudBody =>
-      'Claude, Gemini, OpenAI… Install a plugin, then enter your API key (kept in the plugin\'s settings).';
+      'Install an AI plugin, then enter your API key (kept in the plugin\'s settings).';
 
   @override
   String get aiChatGuideCloudAction => 'Open the AI plugin store';
@@ -9545,7 +9545,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSetServicesEmpty =>
-      'No AI service installed. AI chat needs an AI plugin (for example Gemini or OpenAI-compatible) and your own API key.';
+      'No AI service installed. AI chat needs an AI plugin and your own API key.';
 
   @override
   String get aiSetServiceAdd => 'Add AI service';
@@ -10129,7 +10129,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineNoSourceMessage =>
-      'Install a music source plugin (Audius, ZingMP3, Radio Browser…) to search and play music online.';
+      'Install a music source plugin to search and play music online.';
 
   @override
   String get onlineAddSource => 'Add a music source';

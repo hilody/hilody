@@ -802,7 +802,7 @@
     }
   },
   "lyricsTranslateNoPluginTitle": "Chưa có tiện ích dịch",
-  "lyricsTranslateNoPluginBody": "Cài một tiện ích dịch (Google, DeepL, Gemini…) từ kho tiện ích để dịch lời bài hát.",
+  "lyricsTranslateNoPluginBody": "Cài một plugin dịch từ kho tiện ích để dịch lời bài hát.",
   "lyricsTranslateOpenStore": "Mở kho tiện ích",
   "lyricsTranslateServiceTitle": "Dịch vụ",
   "lyricsTranslateServiceUnset": "Chưa chọn dịch vụ",

@@ -5726,7 +5726,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsTranslateNoPluginBody =>
-      'Cài một tiện ích dịch (Google, DeepL, Gemini…) từ kho tiện ích để dịch lời bài hát.';
+      'Cài một plugin dịch từ kho tiện ích để dịch lời bài hát.';
 
   @override
   String get lyricsTranslateOpenStore => 'Mở kho tiện ích';
@@ -7844,7 +7844,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatGuideCloudBody =>
-      'Claude, Gemini, OpenAI… Cài plugin rồi nhập API key của bạn (lưu trong cài đặt của plugin).';
+      'Cài một plugin AI rồi nhập API key của bạn (lưu trong cài đặt của plugin).';
 
   @override
   String get aiChatGuideCloudAction => 'Mở kho plugin AI';
@@ -8813,7 +8813,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetServicesEmpty =>
-      'Chưa cài dịch vụ AI nào. Trò chuyện AI cần một plugin AI (vd. Gemini, OpenAI-compatible) và API key của bạn.';
+      'Chưa cài dịch vụ AI nào. Trò chuyện AI cần một plugin AI và API key của bạn.';
 
   @override
   String get aiSetServiceAdd => 'Thêm dịch vụ AI';
@@ -9393,7 +9393,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineNoSourceMessage =>
-      'Cài một plugin nguồn nhạc (Audius, ZingMP3, Radio Browser…) để tìm và nghe nhạc trực tuyến.';
+      'Cài một plugin nguồn nhạc để tìm và nghe nhạc trực tuyến.';
 
   @override
   String get onlineAddSource => 'Thêm nguồn nhạc';

@@ -9,7 +9,7 @@
     }
   },
   "onlineNoSourceTitle": "No online sources yet.",
-  "onlineNoSourceMessage": "Install a music source plugin (Audius, ZingMP3, Radio Browser…) to search and play music online.",
+  "onlineNoSourceMessage": "Install a music source plugin to search and play music online.",
   "onlineAddSource": "Add a music source",
   "onlineOfflineTitle": "No network.",
   "onlineOfflineMessage": "Online needs a network. Music on this device still plays from Library.",

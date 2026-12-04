@@ -2,7 +2,7 @@
   "@@locale": "vi",
   "aiSetServicesTitle": "Dịch vụ AI",
   "aiSetServicesHint": "Bấm một dịch vụ để mở cài đặt của plugin (API key, model mặc định). Cuộc mới dùng dịch vụ bạn chọn gần nhất trong chat.",
-  "aiSetServicesEmpty": "Chưa cài dịch vụ AI nào. Trò chuyện AI cần một plugin AI (vd. Gemini, OpenAI-compatible) và API key của bạn.",
+  "aiSetServicesEmpty": "Chưa cài dịch vụ AI nào. Trò chuyện AI cần một plugin AI và API key của bạn.",
   "aiSetServiceAdd": "Thêm dịch vụ AI",
   "aiSetServiceModelLastUsed": "{model} · dùng gần nhất",
   "@aiSetServiceModelLastUsed": {

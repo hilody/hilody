@@ -9,7 +9,7 @@
     }
   },
   "onlineNoSourceTitle": "Chưa có nguồn trực tuyến nào.",
-  "onlineNoSourceMessage": "Cài một plugin nguồn nhạc (Audius, ZingMP3, Radio Browser…) để tìm và nghe nhạc trực tuyến.",
+  "onlineNoSourceMessage": "Cài một plugin nguồn nhạc để tìm và nghe nhạc trực tuyến.",
   "onlineAddSource": "Thêm nguồn nhạc",
   "onlineOfflineTitle": "Không có mạng.",
   "onlineOfflineMessage": "Trực tuyến cần mạng. Nhạc trong máy vẫn nghe được ở Thư viện.",
