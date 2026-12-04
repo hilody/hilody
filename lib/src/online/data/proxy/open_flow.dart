@@ -66,7 +66,13 @@ class OpenFlow {
     var p = r.lookup(url);
     // A dead stream (a track-level cut) is replaced by a fresh one.
     if (p != null && p.dead != null) p.end();
+    // A prepared stream still opening is ended (nothing recorded) and begun
+    // urgent; an opened one is adopted.
+    if (p != null && p.prepared && !p.opened.isCompleted && p.waiters == 0) {
+      p.end();
+    }
     if (p == null || p.ended) p = r.begin(url, t, view, call);
+    if (p.prepared) r.memory.hold(url, p);
     p.waiters++;
     call.waiting = true;
     joinedBy(p);
@@ -114,6 +120,9 @@ class OpenFlow {
     call.waiting = false;
     p.waiters--;
     p.refs++;
+    p.prepared = false;
+    p.keepTimer?.cancel();
+    p.keepTimer = null;
     if (call.seq > p.seq) p.seq = call.seq;
     r.memory.clearBefore(url, call.seq);
     call.onAbandoned = () => r.release(p!, call);

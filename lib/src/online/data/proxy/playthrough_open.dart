@@ -32,6 +32,7 @@ Future<OpenOutcome> openPlaythrough(
   required ProxyLimits limits,
   required OpenClock clock,
   required Duration Function() left,
+  bool urgent = true,
 }) async {
   return openWithFreshRetry(
     p,
@@ -47,6 +48,7 @@ Future<OpenOutcome> openPlaythrough(
       clock: clock,
       left: left,
       fresh: fresh,
+      urgent: urgent,
     ),
   );
 }
@@ -61,6 +63,7 @@ Future<OpenOutcome> _openOnce(
   required OpenClock clock,
   required Duration Function() left,
   required bool fresh,
+  required bool urgent,
 }) async {
   OpenFailed refused(ProxyRefusal why) => OpenFailed(
     failureOfRefusal(why, installId: view.installId, sourceName: view.name),
@@ -76,6 +79,7 @@ Future<OpenOutcome> _openOnce(
     deadline: budget < limits.resolveDeadline ? budget : limits.resolveDeadline,
     clock: clock,
     fresh: fresh,
+    urgent: urgent,
   );
   final ResolvedStream stream;
   switch (resolved) {

@@ -36,8 +36,43 @@ extension PlaythroughChecks on Playthroughs {
 
   void _endWhere(bool Function(Playthrough) test, ProxyRefusal why) {
     for (final p in _live.values.where(test).toList()) {
-      fail(p.url, p.seq, p.installId, why);
+      // A prepared stream nobody counts has nothing to record.
+      if (!p.prepareOnly) fail(p.url, p.seq, p.installId, why);
       p.end();
+    }
+  }
+
+  /// Playthroughs of [installId] whose shared open has not finished.
+  int resolving(String installId) => _live.values
+      .where((p) => p.installId == installId && !p.opened.isCompleted)
+      .length;
+
+  /// Ends the prepare-only playthroughs of [installId] (cancelling a run in
+  /// flight, recording nothing). [resolvingOnly] spares the opened ones;
+  /// [exceptUrl] is spared too.
+  void endPrepares(
+    String installId, {
+    required bool resolvingOnly,
+    String? exceptUrl,
+  }) {
+    for (final p in _live.values.toList()) {
+      if (p.installId == installId &&
+          p.url != exceptUrl &&
+          p.prepareOnly &&
+          !(resolvingOnly && p.opened.isCompleted)) {
+        p.end();
+      }
+    }
+  }
+
+  /// Makes room for a new prepare: keeps at most
+  /// `preparedPerInstall - 1` older prepare-only playthroughs of the install.
+  void makeRoomForPrepare(String installId) {
+    final old = _live.values
+        .where((p) => p.installId == installId && p.prepareOnly)
+        .toList();
+    for (var i = 0; i <= old.length - limits.preparedPerInstall; i++) {
+      old[i].end();
     }
   }
 

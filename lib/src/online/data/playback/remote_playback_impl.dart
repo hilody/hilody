@@ -15,12 +15,14 @@ import '../proxy/install_watcher.dart';
 import '../proxy/lock_gate.dart';
 import '../proxy/loopback_listener.dart';
 import '../proxy/playthroughs.dart';
+import '../proxy/prepare_flow.dart';
 import '../proxy/proxy_handler.dart';
 import '../proxy/proxy_limits.dart';
 import '../proxy/proxy_refusal.dart' show plainFailure;
 import '../proxy/proxy_paths.dart';
 import '../proxy/proxy_token.dart';
 import '../run/streaming_run_client.dart';
+import 'remote_playback_ready.dart';
 
 final _log = Logger('online.proxy');
 
@@ -88,24 +90,13 @@ class OnlineRemotePlayback implements RemotePlayback {
     );
   }
 
-  /// Waits up to `readyWait` for the first rows snapshot and the first bind.
-  Future<bool> _ready() async {
-    bool ok() => watcher.isReady && listener.port != null;
-    if (ok()) return true;
-    _bind();
-    final done = Completer<void>();
-    final timer = clock.timer(limits.readyWait, () {
-      if (!done.isCompleted) done.complete();
-    });
-    unawaited(
-      Future.wait([watcher.ready, listener.ready]).then((_) {
-        if (!done.isCompleted) done.complete();
-      }, onError: (Object _) {}),
-    );
-    await done.future;
-    timer.cancel();
-    return ok();
-  }
+  Future<bool> _ready() => waitUntilReady(
+    watcher: watcher,
+    listener: listener,
+    clock: clock,
+    limits: limits,
+    bind: _bind,
+  );
 
   /// In-memory lookup: it never runs a script, never queries the database
   /// and never registers the URL. It may wait up to `readyWait` for the first
@@ -184,10 +175,16 @@ class OnlineRemotePlayback implements RemotePlayback {
     return key == null ? null : memory.of(key);
   }
 
-  /// Does nothing: warming the next stream is not built yet, and a stream the
-  /// proxy has not opened is never served.
+  /// Warms [uri] without serving it; the engine's open adopts it.
   @override
-  void prepare(Uri uri) {}
+  void prepare(Uri uri) {
+    if (_closed || !listener.isUp) return;
+    PrepareFlow(playthroughs)
+        .run(uri)
+        .catchError(
+          (Object e) => _log.warning('prepare failed (${e.runtimeType})'),
+        );
+  }
 
   /// Ends the watcher, every playthrough, the server and the gate's timer.
   Future<void> close() async {
