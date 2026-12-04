@@ -1,0 +1,1277 @@
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/rendering.dart' show OffsetLayer, RenderParagraph;
+import 'package:flutter/services.dart'
+    show DeviceOrientation, LogicalKeyboardKey, SystemChrome;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/database/tables.dart';
+import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/platform/domain/document_picker.dart';
+import 'package:kanaru/src/platform/state/document_picker_provider.dart';
+import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
+import 'package:kanaru/src/playback/domain/plugin_style_origin.dart';
+import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/domain/seek_style_choice.dart';
+import 'package:kanaru/src/playback/domain/seek_style_resolver.dart';
+import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
+import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
+import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
+import 'package:kanaru/src/plugins/domain/install/held_package.dart';
+import 'package:kanaru/src/plugins/domain/install/install_result.dart';
+import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
+import 'package:kanaru/src/plugins/state/install_ops.dart';
+import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
+import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:kanaru/src/screens/plugins/common/seekbar_preview_block.dart';
+import 'package:kanaru/src/screens/plugins/install/package_flow.dart';
+import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
+import 'package:kanaru/src/screens/plugins/store/store_row.dart';
+import 'package:kanaru/src/screens/settings/settings_routes.dart';
+import 'package:kanaru/src/screens/settings/state/display_settings.dart';
+import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_all_plugins_sheet.dart';
+import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_group.dart';
+import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_notice.dart';
+import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_sheet.dart';
+import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_style_labels.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart'
+    show AlertDialog, MaterialLocalizations, Scaffold;
+import 'package:path_provider/path_provider.dart'
+    show getExternalStorageDirectory;
+
+import 'support/harness.dart';
+
+const _p = 'C2B-CHECK';
+
+/// Samples used here (zips from `$SEEKPLUG_ZIPS`, Android: the app's external
+/// `seekzips/`). `longa` / `longb` are Neon copies with a very long name.
+/// Names sort as the app sorts them (name, then id); the last two end up
+/// after the six cards the page shows.
+const _many = [
+  'neon',
+  'firefly',
+  'fish',
+  'snail',
+  'runner',
+  'ghost',
+  'flame',
+  'matrix',
+  'longa',
+  'longb',
+];
+
+/// Reads the next queued package from a plain path; stands in for the system
+/// file dialog, which the test never opens.
+class _QueuePicker implements DocumentPicker {
+  String? next;
+
+  @override
+  Future<PickedDocument?> openDocument(DocumentFilter filter) async {
+    final path = next;
+    if (path == null) return null;
+    return PickedDocument(
+      name: path.split('/').last,
+      handle: path,
+      localPath: path,
+    );
+  }
+
+  @override
+  Future<SaveTarget?> createDocument({
+    required String suggestedName,
+    DocumentFilter? filter,
+  }) async => null;
+
+  @override
+  Future<Result<Uint8List, DocumentError>> read(
+    PickedDocument doc, {
+    required int maxBytes,
+  }) async {
+    try {
+      final bytes = await File(doc.handle).readAsBytes();
+      if (bytes.length > maxBytes) return const Err(DocumentError.tooLarge);
+      return Ok(bytes);
+    } on Object {
+      return const Err(DocumentError.unreadable);
+    }
+  }
+
+  @override
+  Future<void> discard(SaveTarget target) async {}
+
+  @override
+  Future<Result<void, DocumentError>> write(
+    SaveTarget target,
+    Uint8List bytes,
+  ) async => const Err(DocumentError.unsupported);
+}
+
+/// Self-check of PR C2b: plugin seek styles in Cài đặt › Giao diện › Thanh tua
+/// and the plugin screens (store rows, plugin page, install screen, remove).
+///
+/// ```
+/// .claude/scripts/it-prepare.sh <ref> <linux|android> seek_plugin_settings_selfcheck_test.dart
+/// SEEKPLUG_ZIPS=<dir> SHOT_DIR=<dir> .claude/scripts/it-run.sh <artifact dir>
+/// ```
+/// Screens: `$SHOT_DIR/c2b-<platform>-<shell>-<state>.png` (Android: the app's
+/// external files dir, `c2b-shots/`). Log prefix `C2B-CHECK`.
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('plugin seek styles in settings and plugin screens', (
+    tester,
+  ) async {
+    final platform = Platform.isAndroid ? 'android' : 'linux';
+    if (!Platform.isAndroid) {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1400, 900);
+    }
+    addTearDown(() {
+      tester.view.reset();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+    });
+    final picker = _QueuePicker();
+    final app = await startKanaru(
+      tester,
+      overrides: [documentPickerProvider.overrideWithValue(picker)],
+    );
+    final container = app.container;
+    final router = container.read(routerProvider);
+    final sub1 = container.listen(resolvedSeekStyleProvider, (_, _) {});
+    final sub2 = container.listen(installedSeekStylesProvider, (_, _) {});
+    addTearDown(() {
+      sub1.close();
+      sub2.close();
+    });
+
+    final style0 = container.read(seekStyleChoiceProvider);
+    final fallback0 = container.read(seekFallbackChoiceProvider);
+    final tuning0 = container.read(seekStyleTuningProvider);
+    final textScale0 = container.read(appTextScaleProvider);
+    final others = {
+      for (final row in await container.read(pluginRowsProvider).live())
+        if (row.pluginKind == PluginKind.seekbar) row.installId,
+    };
+    debugPrint(
+      '$_p before: style=${style0.wire} fallback=${fallback0.wire} '
+      'tuning=${tuning0.toJson()} text=$textScale0 seekPlugins=$others '
+      'view=${tester.view.physicalSize} dpr=${tester.view.devicePixelRatio}',
+    );
+
+    final problems = <String>[];
+    void check(bool ok, String what) {
+      if (!ok) {
+        problems.add(what);
+        debugPrint('$_p PROBLEM $what');
+      }
+    }
+
+    void finding(String what) => debugPrint('$_p FINDING $what');
+
+    if (Platform.isAndroid) {
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+      ]);
+      final deadline = DateTime.now().add(const Duration(seconds: 15));
+      while (tester.view.physicalSize.height <=
+              tester.view.physicalSize.width &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        await tester.pump();
+      }
+      check(
+        tester.view.physicalSize.height > tester.view.physicalSize.width,
+        'the phone is still sideways: ${tester.view.physicalSize}',
+      );
+    }
+
+    // ---- shots ------------------------------------------------------------
+    final shotRoot = Platform.environment['SHOT_DIR'];
+    OffsetLayer layer() =>
+        tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+    var shell = 'desktop';
+    Future<void> shot(String state) async {
+      final name = 'c2b-$platform-$shell-$state';
+      try {
+        final view = tester.binding.renderViews.first;
+        final data = await tester.runAsync(() async {
+          final image = await layer().toImage(
+            Offset.zero & (view.size * tester.view.devicePixelRatio),
+          );
+          return image.toByteData(format: ui.ImageByteFormat.png);
+        });
+        final png = data!.buffer.asUint8List();
+        final Directory dir;
+        if (Platform.isAndroid) {
+          final base = await tester.runAsync(getExternalStorageDirectory);
+          dir = Directory('${base!.path}/c2b-shots')
+            ..createSync(recursive: true);
+        } else {
+          dir = Directory(
+            shotRoot == null || shotRoot.isEmpty
+                ? '/tmp/kanaru-it-shots'
+                : shotRoot,
+          )..createSync(recursive: true);
+        }
+        File('${dir.path}/$name.png').writeAsBytesSync(png);
+      } on Object catch (e) {
+        debugPrint('$_p screenshot $name FAILED: $e');
+      }
+    }
+
+    Future<void> settle() async {
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    void drainErrors(String label) {
+      Object? e;
+      while ((e = tester.takeException()) != null) {
+        check(
+          false,
+          '$label: framework error: ${e.toString().split('\n').first}',
+        );
+      }
+    }
+
+    AppLocalizations l10n() =>
+        AppLocalizations.of(tester.element(find.byType(Navigator).first));
+
+    Future<void> tapC(Finder finder) async {
+      final target = finder.first;
+      Scrollable.ensureVisible(
+        tester.element(target),
+        alignment: 0.5,
+        duration: Duration.zero,
+      );
+      await tester.pump();
+      await tester.tap(target);
+      await tester.pump();
+    }
+
+    Future<void> reveal(Finder finder, {Finder? within}) async {
+      final scrollable = within == null
+          ? find.byType(Scrollable).first
+          : find
+                .descendant(of: within, matching: find.byType(Scrollable))
+                .first;
+      if (finder.evaluate().isEmpty) {
+        await tester.drag(scrollable, const Offset(0, 4000));
+        await settle();
+        if (finder.evaluate().isEmpty) {
+          await tester.scrollUntilVisible(
+            finder,
+            300,
+            scrollable: scrollable,
+            maxScrolls: 80,
+          );
+        }
+      }
+      await tester.ensureVisible(finder.first);
+      await settle();
+    }
+
+    Future<void> until(bool Function() cond, String what, {int secs = 20}) =>
+        app.pumpUntil(
+          () => cond(),
+          what: what,
+          timeout: Duration(seconds: secs),
+        );
+
+    Future<void> setScale(double scale) async {
+      final big = scale > 1.5;
+      tester.platformDispatcher.textScaleFactorTestValue = big ? 1.4 : scale;
+      await container
+          .read(appTextScaleProvider.notifier)
+          .set(big ? 150 : textScale0);
+      await settle();
+      final nav = find.byType(Navigator).first;
+      await until(() {
+        final px = MediaQuery.textScalerOf(tester.element(nav)).scale(14);
+        return big ? px >= 27.9 : px <= 14 * 1.5 + 0.1;
+      }, 'the text scaler to reach ${big ? '200 %' : 'the base scale'}');
+      await settle();
+    }
+
+    // ---- install helpers ---------------------------------------------------
+    String zipDir = Platform.environment['SEEKPLUG_ZIPS'] ?? '';
+    if (Platform.isAndroid) {
+      final base = await tester.runAsync(getExternalStorageDirectory);
+      zipDir = '${base!.path}/seekzips';
+    }
+    debugPrint('$_p zips from $zipDir');
+    final db = container.read(appDatabaseProvider);
+    final ids = <String, String>{}; // slug -> install id (this run's)
+    final addedHere = <String>{};
+
+    Future<void> installSlug(String slug) async {
+      final path = '$zipDir/$slug.zip';
+      if (!File(path).existsSync()) {
+        check(false, 'no zip for $slug in $zipDir');
+        return;
+      }
+      final prepared = await container
+          .read(pluginServicesProvider)
+          .held
+          .prepareFromFile(
+            PickedDocument(name: '$slug.zip', handle: path, localPath: path),
+          )
+          .result;
+      final HeldPackage held;
+      switch (prepared) {
+        case Ok(:final value):
+          held = value;
+        case Err(:final error):
+          check(false, 'install $slug: not prepared: $error');
+          return;
+      }
+      final result = await container
+          .read(installOpsProvider)
+          .install(held.token);
+      switch (result) {
+        case Installed():
+          ids[slug] = held.installId;
+          addedHere.add(held.installId);
+        case InstallRefused(:final failure):
+          // A leftover of an aborted run: use it, remove it at the end.
+          if (others.contains(held.installId)) {
+            ids[slug] = held.installId;
+            addedHere.add(held.installId);
+          }
+          debugPrint('$_p install $slug: refused ${failure.name}');
+        default:
+          check(false, 'install $slug: $result');
+      }
+    }
+
+    List<InstalledSeekStyle> list() =>
+        container.read(installedSeekStylesProvider).value?.list ?? const [];
+
+    Future<void> waitCount(int n) => until(
+      () => list().length == n,
+      'the plugin list to show $n (has ${list().length})',
+      secs: 60,
+    );
+
+    Future<void> removeAllHere() async {
+      for (final id in addedHere.toList()) {
+        final r = await container.read(installOpsProvider).remove(id);
+        debugPrint('$_p cleanup: remove $id -> ${r.name}');
+        addedHere.remove(id);
+      }
+      ids.clear();
+    }
+
+    String nameOf(String slug) =>
+        container
+            .read(installedSeekStylesProvider)
+            .value
+            ?.byId[ids[slug]]
+            ?.name ??
+        slug;
+
+    Future<void> setChoice(SeekStyleChoice c) async {
+      await container.read(seekStyleChoiceProvider.notifier).set(c);
+      await settle();
+    }
+
+    Future<void> setStar(SeekFallbackChoice c) async {
+      await container.read(seekFallbackChoiceProvider.notifier).set(c);
+      await settle();
+    }
+
+    Future<void> resetSettings() async {
+      await container.read(seekStyleTuningProvider.notifier).set(tuning0);
+      await setStar(fallback0);
+      await setChoice(style0);
+    }
+
+    String shownId() {
+      final s = container.read(resolvedSeekStyleProvider).shownMain;
+      return s is DrawnPlugin ? s.plugin.installId : 'builtin';
+    }
+
+    // ---- page helpers -------------------------------------------------------
+    Future<void> openPage() async {
+      router.go('/library/songs');
+      await settle();
+      router.go(SettingsPaths.seekBar);
+      await settle();
+      await until(
+        () => find.byType(KSeekStyleCard).evaluate().isNotEmpty,
+        'the style cards',
+      );
+      await settle();
+      drainErrors('open page');
+    }
+
+    Finder group() => find.byType(SeekBarPluginGroup);
+    Finder pluginCards() =>
+        find.descendant(of: group(), matching: find.byType(KSeekStyleCard));
+    Finder cardTitled(String title, {Finder? within}) {
+      final all = find.byWidgetPredicate(
+        (w) => w is KSeekStyleCard && w.title == title,
+      );
+      return within == null ? all : find.descendant(of: within, matching: all);
+    }
+
+    Finder frame() => find.byType(KCustomiseSheetFrame);
+    Future<void> closeSheet() async {
+      final close = find.byWidgetPredicate(
+        (w) =>
+            w is KIconButton &&
+            w.tooltip == l10n().settingsSeekBarCustomiseClose,
+      );
+      await tapC(close);
+      await until(() => frame().evaluate().isEmpty, 'the sheet to close');
+      await settle();
+    }
+
+    Future<void> openPluginSheet(String slug) async {
+      await setChoice(PluginSeekStyle(ids[slug]!));
+      await until(() => shownId() == ids[slug], 'the skin of $slug to show');
+      await reveal(group());
+      await tapC(cardTitled(nameOf(slug), within: group()));
+      await until(
+        () => find.byType(SeekBarPluginSheet).evaluate().isNotEmpty,
+        'the sheet of $slug',
+      );
+      await settle();
+      drainErrors('sheet $slug');
+    }
+
+    Future<void> scrollSheet(double dy) async {
+      final s = find
+          .descendant(of: frame(), matching: find.byType(Scrollable))
+          .first;
+      await tester.drag(s, Offset(0, dy));
+      await settle();
+    }
+
+    bool oneLine(Finder text) {
+      final el = text.evaluate().first;
+      final box = el.renderObject! as RenderParagraph;
+      return box.size.height < 40;
+    }
+
+    bool ellipsised(Finder text) {
+      final box = text.evaluate().first.renderObject! as RenderParagraph;
+      return box.didExceedMaxLines;
+    }
+
+    // ---- the scenario, once per shell ---------------------------------------
+    Future<void> scenario() async {
+      final t = l10n();
+      debugPrint('$_p ==== scenario $shell ${tester.view.physicalSize} ====');
+
+      // -- 0 plugins -----------------------------------------------------
+      if (others.isEmpty) {
+        await openPage();
+        await reveal(group());
+        check(
+          find.text(t.settingsSeekBarPluginEmpty).evaluate().isNotEmpty,
+          '0 plugins: empty text missing',
+        );
+        check(
+          find.text(t.settingsSeekBarOpenStore).evaluate().isNotEmpty,
+          '0 plugins: "Mở Kho plugin" button missing',
+        );
+        check(pluginCards().evaluate().isEmpty, '0 plugins: cards shown');
+        await shot('0-empty');
+        await tapC(find.text(t.settingsSeekBarOpenStore));
+        await settle();
+        final at = router.routeInformationProvider.value.uri.toString();
+        debugPrint('$_p empty state button went to $at');
+        check(
+          at.contains('/settings/plugins') && at.contains('kind=seekbar'),
+          '0 plugins: "Mở Kho plugin" opened $at',
+        );
+        await shot('0-store-seekbar');
+      } else {
+        finding(
+          '0 plugins state skipped: other seek bar plugins exist $others',
+        );
+      }
+
+      // -- 1 plugin ---------------------------------------------------------
+      await installSlug('neon');
+      await waitCount(others.length + 1);
+      await openPage();
+      await reveal(group());
+      check(
+        pluginCards().evaluate().length == list().length,
+        '1 plugin: ${pluginCards().evaluate().length} cards for '
+        '${list().length} plugins',
+      );
+      check(
+        find.text(t.settingsSeekBarGroupPlugin).evaluate().isNotEmpty,
+        'the group label "Từ plugin" is missing',
+      );
+      check(
+        find.text(t.settingsSeekBarGroupBuiltin).evaluate().isNotEmpty,
+        'the group label "Có sẵn" is missing',
+      );
+      check(
+        find.textContaining(t.settingsSeekBarAllPlugins(2)).evaluate().isEmpty,
+        '1 plugin: the all-plugins row shows',
+      );
+      await shot('1-one-plugin');
+      // Choose it.
+      await tapC(cardTitled(nameOf('neon'), within: group()));
+      await until(() => shownId() == ids['neon'], 'Neon to become the style');
+      check(
+        container.read(seekStyleChoiceProvider) ==
+            PluginSeekStyle(ids['neon']!),
+        'choose Neon: stored ${container.read(seekStyleChoiceProvider).wire}',
+      );
+      await settle();
+      await shot('1-neon-chosen');
+
+      // -- Màu notice, both variants (Neon has own colours) -----------------
+      await reveal(find.byType(SeekBarPluginColourNotice));
+      final neon = nameOf('neon');
+      check(
+        find.text(t.settingsSeekBarColourNoticeUse(neon)).evaluate().isNotEmpty,
+        'colour notice (own): action "Dùng màu dưới đây cho $neon" missing',
+      );
+      await shot('notice-own');
+      await tapC(find.text(t.settingsSeekBarColourNoticeUse(neon)));
+      await settle();
+      var spec = list().firstWhere((p) => p.installId == ids['neon']).spec!;
+      var origin = pluginOrigin(spec);
+      check(
+        origin.usesMyColour(
+          container.read(seekStyleTuningProvider),
+          ids['neon']!,
+        ),
+        'colour notice action did not write colour: mine',
+      );
+      check(
+        find
+            .text(t.settingsSeekBarColourNoticeBack(neon))
+            .evaluate()
+            .isNotEmpty,
+        'colour notice (mine): action "Trả $neon về màu plugin" missing',
+      );
+      await shot('notice-mine');
+      await tapC(find.text(t.settingsSeekBarColourNoticeBack(neon)));
+      await settle();
+      check(
+        !origin.usesMyColour(
+          container.read(seekStyleTuningProvider),
+          ids['neon']!,
+        ),
+        'colour notice back action did not remove colour',
+      );
+
+      // -- plugin sheet: Neon ---------------------------------------------------
+      await openPluginSheet('neon');
+      check(
+        find.text(t.settingsSeekBarSheetColourRow).evaluate().isNotEmpty,
+        'sheet Neon: Màu row missing',
+      );
+      check(
+        find.text(t.settingsSeekBarColourOwn).evaluate().isNotEmpty &&
+            find.text(t.settingsSeekBarColourMine).evaluate().isNotEmpty,
+        'sheet Neon: Của plugin | Màu của tôi segments missing',
+      );
+      await shot('sheet-neon-own');
+      await tapC(find.text(t.settingsSeekBarColourMine));
+      await settle();
+      check(
+        origin.usesMyColour(
+          container.read(seekStyleTuningProvider),
+          ids['neon']!,
+        ),
+        'sheet Neon: Màu của tôi did not write colour',
+      );
+      check(
+        find.text(t.settingsSeekBarColourBackToPlugin).evaluate().isNotEmpty,
+        'sheet Neon: "Về gốc plugin" missing when colour is mine',
+      );
+      await shot('sheet-neon-mine');
+      await tapC(find.text(t.settingsSeekBarColourBackToPlugin));
+      await settle();
+      check(
+        !origin.usesMyColour(
+          container.read(seekStyleTuningProvider),
+          ids['neon']!,
+        ),
+        'sheet Neon: "Về gốc plugin" did not drop colour',
+      );
+      // Change something so reset-all is live, then reset.
+      await container
+          .read(seekStyleTuningProvider.notifier)
+          .update((x) => origin.withValue(x, ids['neon']!, 'colour', 'mine'));
+      await settle();
+      await scrollSheet(-3000);
+      await shot('sheet-neon-bottom');
+      await tapC(find.text(t.settingsSeekBarResetAllPlugin));
+      await settle();
+      check(
+        find
+            .text(t.settingsSeekBarResetAllPluginDone(neon))
+            .evaluate()
+            .isNotEmpty,
+        'sheet Neon: reset-all toast missing',
+      );
+      check(
+        origin
+            .changedKeys(container.read(seekStyleTuningProvider), ids['neon']!)
+            .isEmpty,
+        'sheet Neon: reset-all left changes',
+      );
+      await shot('sheet-neon-reset-toast');
+      await closeSheet();
+
+      // -- many plugins ---------------------------------------------------
+      for (final s in _many.skip(1)) {
+        await installSlug(s);
+      }
+      await waitCount(others.length + ids.length);
+      final all = list();
+      debugPrint('$_p plugins: ${all.map((p) => p.name).toList()}');
+      await setChoice(PluginSeekStyle(ids['neon']!));
+      await openPage();
+      await reveal(group());
+      final want = all.length > seekPluginCardCap
+          ? seekPluginCardCap
+          : all.length;
+      check(
+        pluginCards().evaluate().length == want,
+        '${all.length} plugins: ${pluginCards().evaluate().length} cards, '
+        'expected $want',
+      );
+      final allRow = find.text(t.settingsSeekBarAllPlugins(all.length));
+      check(
+        all.length <= seekPluginCardCap || allRow.evaluate().isNotEmpty,
+        'all-plugins row "Tất cả kiểu từ plugin (${all.length}) ›" missing',
+      );
+      await shot('many-page');
+      // Pinning: the last by name is not among the cards; choosing it from the
+      // sheet moves it to the front of the group.
+      final last = all.last;
+      final hidden = cardTitled(last.name, within: group()).evaluate().isEmpty;
+      check(hidden, 'the last plugin is already a card (nothing to pin)');
+      await tapC(allRow);
+      await until(
+        () => find.byType(SeekBarAllPluginsSheet).evaluate().isNotEmpty,
+        'the all-plugins sheet',
+      );
+      await settle();
+      check(
+        find
+            .text(t.settingsSeekBarAllPluginsTitle(all.length))
+            .evaluate()
+            .isNotEmpty,
+        'all-plugins sheet title missing',
+      );
+      check(
+        find.text(t.settingsSeekBarAllPluginsCaption).evaluate().isNotEmpty,
+        'all-plugins sheet caption missing',
+      );
+      await shot('all-sheet-top');
+      final sheet = find.byType(SeekBarAllPluginsSheet);
+      final lastCard = cardTitled(last.name, within: sheet);
+      await reveal(lastCard, within: sheet);
+      await shot('all-sheet-bottom');
+      await tapC(lastCard);
+      await until(
+        () => shownId() == last.installId,
+        'the last plugin to be used from the sheet',
+      );
+      check(
+        find.byType(SeekBarAllPluginsSheet).evaluate().isNotEmpty,
+        'all-plugins sheet closed after one tap (should stay open)',
+      );
+      await tapC(lastCard); // again: its own sheet
+      await until(
+        () => find.byType(SeekBarPluginSheet).evaluate().isNotEmpty,
+        'the plugin sheet from the all-plugins sheet',
+      );
+      await settle();
+      await shot('all-sheet-then-plugin-sheet');
+      await closeSheet(); // plugin sheet
+      if (find.byType(SeekBarAllPluginsSheet).evaluate().isNotEmpty) {
+        await closeSheet();
+      }
+      await reveal(group());
+      final first = tester.widget<KSeekStyleCard>(pluginCards().first);
+      check(
+        first.title == last.name,
+        'pinning: first card is "${first.title}", expected "${last.name}"',
+      );
+      await shot('many-pinned');
+
+      // -- locked rows / role-only colour ---------------------------------------
+      await openPluginSheet('snail');
+      await shot('sheet-snail-top');
+      for (final s in [
+        t.settingsSeekBarLockedImage,
+        t.settingsSeekBarLockedImageReason,
+      ]) {
+        debugPrint(
+          '$_p snail sheet has "$s": ${find.text(s).evaluate().isNotEmpty}',
+        );
+      }
+      check(
+        find.text(t.settingsSeekBarLockedImage).evaluate().isNotEmpty ||
+            find.text(t.settingsSeekBarLockedOff).evaluate().isNotEmpty,
+        'sheet Snail: no locked row value chip',
+      );
+      await scrollSheet(-3000);
+      await shot('sheet-snail-bottom');
+      await closeSheet();
+      await openPluginSheet('runner');
+      check(
+        find.text(t.settingsSeekBarColourRoleOnly).evaluate().isNotEmpty,
+        'sheet Runner: role-only colour sentence missing',
+      );
+      await shot('sheet-runner-roleonly');
+      await closeSheet();
+      await reveal(group());
+      check(
+        find.byType(SeekBarPluginColourNotice).evaluate().isEmpty ||
+            find
+                .text(t.settingsSeekBarColourNoticeUse(nameOf('runner')))
+                .evaluate()
+                .isEmpty,
+        'Runner (no own colours) shows a colour notice action',
+      );
+      // ★ switch for a flat plugin.
+      await openPluginSheet('ghost');
+      await scrollSheet(-3000);
+      check(
+        find.text(t.settingsSeekBarFallbackSwitch).evaluate().isNotEmpty,
+        'sheet Ghost (flat base): ★ switch missing',
+      );
+      await shot('sheet-ghost-star-switch');
+      await closeSheet();
+
+      // -- unreadable chosen --------------------------------------------------
+      final neonId = ids['neon']!;
+      final row = await (db.select(
+        db.plugins,
+      )..where((x) => x.installId.equals(neonId))).getSingle();
+      final good = row.manifestJson;
+      final goodAt = row.updatedAt;
+      var broken = false;
+      try {
+        await setChoice(PluginSeekStyle(neonId));
+        await until(() => shownId() == neonId, 'Neon shown');
+        await (db.update(
+          db.plugins,
+        )..where((x) => x.installId.equals(neonId))).write(
+          PluginsCompanion(
+            manifestJson: const Value('{ not json'),
+            updatedAt: Value(goodAt + 1),
+          ),
+        );
+        broken = true;
+        await until(
+          () =>
+              container.read(resolvedSeekStyleProvider).unreadableMain != null,
+          'the resolver to report Neon as unreadable',
+        );
+        await openPage();
+        await reveal(cardTitled(nameOf('neon'), within: group()));
+        final unreadableCard = tester.widget<KSeekStyleCard>(
+          cardTitled(nameOf('neon'), within: group()),
+        );
+        check(unreadableCard.unreadable, 'unreadable Neon card is not marked');
+        check(
+          unreadableCard.caption == t.settingsSeekBarUnreadableWaiting,
+          'unreadable chosen caption: "${unreadableCard.caption}"',
+        );
+        check(
+          container.read(seekStyleChoiceProvider) == PluginSeekStyle(neonId),
+          'unreadable: stored choice changed',
+        );
+        await shot('unreadable-chosen-group');
+        // Xem trước notice (top of the page).
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 4000));
+        await settle();
+        check(
+          find
+              .textContaining(
+                t
+                    .settingsSeekBarNoticeUnreadable(nameOf('neon'))
+                    .split(',')
+                    .first,
+              )
+              .evaluate()
+              .isNotEmpty,
+          'unreadable: Xem trước notice missing',
+        );
+        await shot('unreadable-chosen-notice-top');
+        // Its sheet.
+        await reveal(cardTitled(nameOf('neon'), within: group()));
+        await tapC(cardTitled(nameOf('neon'), within: group()));
+        await until(
+          () => find.byType(SeekBarPluginSheet).evaluate().isNotEmpty,
+          'the unreadable plugin sheet',
+        );
+        await settle();
+        check(
+          find.text(t.settingsSeekBarUnreadableTitle).evaluate().isNotEmpty,
+          'unreadable sheet: title notice missing',
+        );
+        check(
+          find
+              .text(t.settingsSeekBarUnreadableHeld(nameOf('neon')))
+              .evaluate()
+              .isNotEmpty,
+          'unreadable sheet: held sentence missing',
+        );
+        await shot('unreadable-chosen-sheet');
+        await closeSheet();
+        // The stand-in Vạch card: a tap writes bars (no sheet).
+        final bars = t.settingsSeekBarGroupBuiltin;
+        debugPrint('$_p stand-in: tapping the Bars card (group "$bars")');
+        final barsTitle = seekBarStyleTitle(t, SeekBarStyle.bars);
+        await reveal(cardTitled(barsTitle));
+        await tapC(cardTitled(barsTitle));
+        await settle();
+        check(
+          container.read(seekStyleChoiceProvider) ==
+              const BuiltinSeekStyle(SeekBarStyle.bars),
+          'stand-in Vạch tap did not write bars (stored '
+          '${container.read(seekStyleChoiceProvider).wire})',
+        );
+        check(
+          find.byType(SeekBarPluginSheet).evaluate().isEmpty,
+          'stand-in Vạch tap opened a sheet',
+        );
+        await shot('unreadable-standin-tapped');
+      } finally {
+        if (broken) {
+          await (db.update(
+            db.plugins,
+          )..where((x) => x.installId.equals(neonId))).write(
+            PluginsCompanion(
+              manifestJson: Value(good),
+              updatedAt: Value(goodAt + 2),
+            ),
+          );
+          await until(
+            () =>
+                container.read(resolvedSeekStyleProvider).unreadableMain ==
+                null,
+            'Neon to be readable again',
+          );
+        }
+      }
+
+      // -- unreadable ★ + ★ picker ----------------------------------------------
+      final runnerId = ids['runner']!;
+      final rrow = await (db.select(
+        db.plugins,
+      )..where((x) => x.installId.equals(runnerId))).getSingle();
+      var brokenStar = false;
+      try {
+        await setChoice(const BuiltinSeekStyle(SeekBarStyle.bars));
+        await setStar(PluginFallback(runnerId));
+        await openPage();
+        await reveal(find.text(t.settingsSeekBarFallbackRowTitle));
+        await tapC(find.text(t.settingsSeekBarFallbackRowTitle));
+        await until(
+          () => find
+              .text(t.settingsSeekBarFallbackPickerTitle)
+              .evaluate()
+              .isNotEmpty,
+          'the ★ picker',
+        );
+        await settle();
+        check(
+          find
+                  .textContaining(
+                    t.settingsSeekBarFallbackPluginSub('').split('{').first,
+                  )
+                  .evaluate()
+                  .isNotEmpty ||
+              find.textContaining('Plugin').evaluate().isNotEmpty,
+          '★ picker: plugin rows (Plugin · nền …) missing',
+        );
+        await shot('star-picker-plugins');
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await settle();
+        // Break the ★ plugin.
+        await (db.update(
+          db.plugins,
+        )..where((x) => x.installId.equals(runnerId))).write(
+          PluginsCompanion(
+            manifestJson: const Value('{ not json'),
+            updatedAt: Value(rrow.updatedAt + 1),
+          ),
+        );
+        brokenStar = true;
+        await until(
+          () =>
+              container.read(resolvedSeekStyleProvider).unreadableFallback !=
+              null,
+          'the resolver to report the ★ plugin as unreadable',
+        );
+        await openPage();
+        await reveal(find.text(t.settingsSeekBarFallbackRowTitle));
+        check(
+          find.textContaining(nameOf('runner')).evaluate().isNotEmpty,
+          'unreadable ★: row value does not name ${nameOf('runner')}',
+        );
+        await shot('star-unreadable-row');
+        await tapC(find.text(t.settingsSeekBarFallbackRowTitle));
+        await until(
+          () => find
+              .text(t.settingsSeekBarFallbackPickerTitle)
+              .evaluate()
+              .isNotEmpty,
+          'the ★ picker (unreadable ★)',
+        );
+        await settle();
+        await shot('star-picker-unreadable');
+        // F3: the shown-selected Thanh phẳng row writes flat.
+        final flatTitle = seekBarStyleTitle(t, SeekBarStyle.flat);
+        final flatRow = find.descendant(
+          of: find.byType(SelectionRow),
+          matching: find.text(flatTitle),
+        );
+        if (flatRow.evaluate().isEmpty) {
+          check(false, '★ picker: no "$flatTitle" row');
+        } else {
+          await tester.tap(flatRow.first);
+          await settle();
+          check(
+            container.read(seekFallbackChoiceProvider) ==
+                const BuiltinFallback(SeekBarFallback.flat),
+            '★ picker: tap on the stand-in Thanh phẳng wrote '
+            '${container.read(seekFallbackChoiceProvider).wire}',
+          );
+        }
+      } finally {
+        if (brokenStar) {
+          await (db.update(
+            db.plugins,
+          )..where((x) => x.installId.equals(runnerId))).write(
+            PluginsCompanion(
+              manifestJson: Value(rrow.manifestJson),
+              updatedAt: Value(rrow.updatedAt + 2),
+            ),
+          );
+          await until(
+            () =>
+                container.read(resolvedSeekStyleProvider).unreadableFallback ==
+                null,
+            'the ★ plugin to be readable again',
+          );
+        }
+      }
+
+      // -- remove from the sheet 🗑: cancel, then confirm (both held) --------------
+      final ghostId = ids['ghost']!;
+      final ghost = nameOf('ghost');
+      await setStar(PluginFallback(ghostId));
+      await openPluginSheet('ghost');
+      Future<void> openRemoveDialog() async {
+        final trash = find.byWidgetPredicate(
+          (w) => w is KIconButton && w.tooltip == t.settingsSeekBarRemovePlugin,
+        );
+        await tapC(trash);
+        await until(
+          () => find.text(t.pluginsRemoveTitle(ghost)).evaluate().isNotEmpty,
+          'the remove dialog',
+        );
+        await settle();
+      }
+
+      await openRemoveDialog();
+      check(
+        find.text(t.pluginsRemovePackage).evaluate().isNotEmpty,
+        'remove dialog: package line missing',
+      );
+      check(
+        find
+            .text('${t.pluginsRemoveSeekBars} ${t.pluginsRemoveSeekStar}')
+            .evaluate()
+            .isNotEmpty,
+        'remove dialog: "Thanh tua về Vạch. ★ về Thanh phẳng." line missing',
+      );
+      check(
+        find.byType(KSwitchRow).evaluate().isEmpty &&
+            find.byType(KCheckMark).evaluate().isEmpty,
+        'remove dialog has a "don\'t ask again" control',
+      );
+      await shot('remove-dialog-both');
+      // Cancel changes nothing.
+      await tester.tap(
+        find.text(
+          MaterialLocalizations.of(tester.element(find.byType(AlertDialog)))
+              .cancelButtonLabel,
+        ),
+      );
+      await settle();
+      check(
+        list().any((p) => p.installId == ghostId) &&
+            container.read(seekFallbackChoiceProvider) ==
+                PluginFallback(ghostId),
+        'remove cancel changed something',
+      );
+      await openRemoveDialog();
+      await tapC(find.text(t.pluginsRemoveConfirm));
+      await until(
+        () => !list().any((p) => p.installId == ghostId),
+        'Ghost to be removed',
+      );
+      await settle();
+      addedHere.remove(ghostId);
+      final at = router.routeInformationProvider.value.uri.path;
+      check(
+        at == SettingsPaths.seekBar,
+        'remove from the sheet left the page: now at $at',
+      );
+      check(
+        find.byType(SeekBarPluginSheet).evaluate().isEmpty,
+        'the sheet is still open after removing its plugin',
+      );
+      check(
+        container.read(seekFallbackChoiceProvider) ==
+            const BuiltinFallback(SeekBarFallback.flat),
+        'remove: ★ not back to flat (${container.read(seekFallbackChoiceProvider).wire})',
+      );
+      check(
+        container
+                .read(seekStyleTuningProvider)
+                .toJson()
+                .toString()
+                .contains(ghostId) ==
+            false,
+        'remove: tuning entry of Ghost still stored',
+      );
+      final toast = find.textContaining(
+        t.pluginsRemoved(ghost).replaceAll(ghost, '').trim(),
+      );
+      debugPrint(
+        '$_p remove toast visible: ${find.textContaining(ghost).evaluate().isNotEmpty} '
+        '(${toast.evaluate().length})',
+      );
+      check(
+        find
+            .text(t.pluginsRemovedNote(ghost, t.pluginsRemoveSeekStar))
+            .evaluate()
+            .isNotEmpty,
+        'remove toast "Đã gỡ … ★ về Thanh phẳng." missing',
+      );
+      await shot('remove-from-sheet-toast');
+      ids.remove('ghost');
+
+      // -- Kho / Đã cài rows with long names ------------------------------------------
+      router.go(PluginPaths.storeForKind('seekbar'));
+      await settle();
+      await until(
+        () => find.byType(StoreRowFrame).evaluate().isNotEmpty,
+        'the store rows',
+      );
+      await settle();
+      for (final s in ['longa', 'longb']) {
+        final n = nameOf(s);
+        final text = find.descendant(
+          of: find.byType(StoreRowFrame),
+          matching: find.text(n),
+        );
+        if (text.evaluate().isEmpty) {
+          await reveal(text);
+        }
+        check(text.evaluate().isNotEmpty, 'store row "$n" not found');
+        if (text.evaluate().isNotEmpty) {
+          check(oneLine(text), 'store row "$n" wraps');
+          check(ellipsised(text), 'store row "$n" is not cut with an ellipsis');
+        }
+      }
+      await shot('store-rows-long-names');
+
+      // -- plugin page: Xem trước + facts + remove ---------------------------------------
+      final fishId = ids['fish']!;
+      router.go(PluginPaths.plugin(fishId));
+      await settle();
+      await until(
+        () => find.byType(InstalledSeekbarPreview).evaluate().isNotEmpty,
+        'the Xem trước block on the plugin page',
+      );
+      await settle();
+      await shot('plugin-page-top');
+      await reveal(find.text(t.pluginsPkgFacts));
+      check(
+        find.text(t.pluginsPkgFacts).evaluate().isNotEmpty,
+        'plugin page: "Dữ kiện tĩnh ›" row missing',
+      );
+      await shot('plugin-page-facts-row');
+      await tapC(find.text(t.pluginsPkgFacts));
+      await settle();
+      await shot('plugin-page-facts-dialog');
+      final closeFacts = find.byWidgetPredicate(
+        (w) => w is KIconButton && w.tooltip == t.pluginsPkgClose,
+      );
+      if (closeFacts.evaluate().isNotEmpty) {
+        await tapC(closeFacts);
+      } else {
+        check(false, 'facts dialog has no close button');
+      }
+      await settle();
+      final fish = nameOf('fish');
+      await tapC(
+        find.byWidgetPredicate(
+          (w) => w is KIconButton && w.tooltip == t.pluginsRemoveTooltip(fish),
+        ),
+      );
+      await until(
+        () => find.text(t.pluginsRemoveTitle(fish)).evaluate().isNotEmpty,
+        'the remove dialog from the plugin page',
+      );
+      await settle();
+      await shot('plugin-page-remove-dialog');
+      await tapC(find.text(t.pluginsRemoveConfirm));
+      await until(
+        () => !list().any((p) => p.installId == fishId),
+        'Fish to be removed',
+      );
+      await settle();
+      addedHere.remove(fishId);
+      ids.remove('fish');
+      final back = router.routeInformationProvider.value.uri.path;
+      check(
+        back.startsWith(PluginPaths.store) && !back.contains('/p/'),
+        'remove from the plugin page: now at $back (expected the Kho)',
+      );
+      check(
+        find.text(t.pluginsRemoved(fish)).evaluate().isNotEmpty,
+        'remove toast "Đã gỡ $fish" missing',
+      );
+      await shot('plugin-page-remove-toast');
+
+      // -- install screen: Xem trước, facts, snackbar Dùng ngay ----------------------------
+      await setChoice(const BuiltinSeekStyle(SeekBarStyle.bars));
+      // Take Matrix out so the install is a fresh install of a known package.
+      final matrixId = ids['matrix']!;
+      await container.read(installOpsProvider).remove(matrixId);
+      addedHere.remove(matrixId);
+      ids.remove('matrix');
+      await until(
+        () => !list().any((p) => p.installId == matrixId),
+        'Matrix to be removed before the install screen',
+      );
+      picker.next = '$zipDir/matrix.zip';
+      final ctx = tester.element(find.byType(Scaffold).first);
+      final done = installFromFile(
+        ctx,
+        container.read(installOpsProvider),
+        picker,
+      );
+      await until(
+        () => find.text(t.pluginsPkgInstall).evaluate().isNotEmpty,
+        'the install screen',
+        secs: 30,
+      );
+      await settle();
+      check(
+        find.byType(PackageSeekbarPreview).evaluate().isNotEmpty,
+        'install screen: Xem trước block missing',
+      );
+      check(
+        find.text(t.pluginsPkgFacts).evaluate().isNotEmpty,
+        'install screen: "Dữ kiện tĩnh" card missing',
+      );
+      await shot('install-screen');
+      await tapC(find.text(t.pluginsPkgInstall));
+      await until(
+        () => find.text(t.pluginsPkgUseNow).evaluate().isNotEmpty,
+        'the install snackbar with "Dùng ngay"',
+        secs: 30,
+      );
+      await settle();
+      await shot('install-snackbar-use-now');
+      check(
+        container.read(seekStyleChoiceProvider) ==
+            const BuiltinSeekStyle(SeekBarStyle.bars),
+        'install chose the style by itself',
+      );
+      await tapC(find.text(t.pluginsPkgUseNow));
+      await settle();
+      final fresh = list().where(
+        (p) => p.name == 'Matrix' || p.installId.contains('matrix'),
+      );
+      if (fresh.isNotEmpty) {
+        addedHere.add(fresh.first.installId);
+        ids['matrix'] = fresh.first.installId;
+      }
+      check(
+        container.read(seekStyleChoiceProvider).wire.startsWith('plugin:'),
+        '"Dùng ngay" did not store a plugin style '
+        '(${container.read(seekStyleChoiceProvider).wire})',
+      );
+      await shot('install-use-now-done');
+      await done;
+
+      // -- 200 % text -------------------------------------------------------------------
+      await setScale(2);
+      await openPage();
+      await reveal(group());
+      await shot('200-page-group');
+      await openPluginSheet('neon');
+      await shot('200-sheet-neon');
+      await scrollSheet(-3000);
+      await shot('200-sheet-neon-bottom');
+      await closeSheet();
+      router.go(PluginPaths.storeForKind('seekbar'));
+      await settle();
+      await shot('200-store-rows');
+      await setScale(1);
+      drainErrors('scenario $shell');
+    }
+
+    try {
+      for (final slug in _many) {
+        // Fail early when a zip is missing.
+        if (!File('$zipDir/$slug.zip').existsSync()) {
+          check(false, 'zip missing: $zipDir/$slug.zip');
+        }
+      }
+      if (problems.isEmpty) {
+        shell = Platform.isAndroid ? 'phone' : 'desktop';
+        await scenario();
+        await removeAllHere();
+        await waitCount(others.length);
+        if (!Platform.isAndroid) {
+          tester.view.physicalSize = const Size(412, 915);
+          await settle();
+          shell = 'm412';
+          await scenario();
+          await removeAllHere();
+        }
+      }
+    } finally {
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      try {
+        await container.read(appTextScaleProvider.notifier).set(textScale0);
+        await resetSettings();
+      } on Object catch (e) {
+        debugPrint('$_p restore failed: $e');
+      }
+      await removeAllHere();
+      if (Platform.isAndroid) {
+        await SystemChrome.setPreferredOrientations(const []);
+      }
+      debugPrint(
+        '$_p restored: style=${style0.wire} fallback=${fallback0.wire} '
+        'tuning=${tuning0.toJson()} text=$textScale0',
+      );
+    }
+    expect(problems, isEmpty, reason: problems.join('\n'));
+  }, timeout: const Timeout(Duration(minutes: 40)));
+}
