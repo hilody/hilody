@@ -52,6 +52,17 @@ class FixtureUpstream {
   /// Stop writing after this many body bytes and hold the socket.
   int? stallAfter;
 
+  int _served = 0;
+  int? _resetAt;
+
+  /// The file offset where the last [resetAfter] cut a body, or null.
+  int? lastResetOffset;
+
+  /// Destroys the socket of the response that carries body byte number
+  /// [bytes] (counted from now over all requests), once. The client sees a
+  /// connection reset in the middle of a body.
+  void resetAfter(int bytes) => _resetAt = _served + bytes;
+
   /// Completes to let the answers go; until then no head is sent.
   Completer<void>? holdHead;
 
@@ -213,6 +224,20 @@ class FixtureUpstream {
         // Hold the socket until the client drops it.
         return response.done.then((_) {}, onError: (_) {});
       }
+      final resetAt = _resetAt;
+      if (resetAt != null && _served + (next - at) >= resetAt) {
+        final take = resetAt - _served;
+        _resetAt = null;
+        lastResetOffset = start + at + take;
+        if (take > 0) {
+          response.add(Uint8List.sublistView(slice, at, at + take));
+          await response.flush();
+        }
+        final socket = await response.detachSocket(writeHeaders: take == 0);
+        socket.destroy();
+        return;
+      }
+      _served += next - at;
       response.add(Uint8List.sublistView(slice, at, next));
       await response.flush();
       if (pauseBetweenPieces > Duration.zero) {
