@@ -3,7 +3,7 @@ name: Repeat tests
 # Flake proof on CI instead of local loops: add the label `repeat-tests` to a PR.
 # Repeats the PR's changed test/**/*_test.dart files (plus the paths and `runs: <n>`
 # of .github/repeat-tests.txt when the PR changes that file) N times (default 20)
-# spread over 4 runners. See docs/code-standards.md "Tests" and tool/repeat_tests.sh.
+# spread over 4+ runners (more when runs > 20, so each runner does <= 5 runs of <= 10 min). See docs/code-standards.md "Tests" and tool/repeat_tests.sh.
 on:
   pull_request:
     types: [labeled, synchronize, reopened]
@@ -62,6 +62,7 @@ jobs:
     name: Repeat (runner ${{ matrix.runner }})
     needs: select
     runs-on: ubuntu-latest
+    # <= 5 runs per runner (plan) x 10 min per-run timeout + ~10 min setup.
     timeout-minutes: 60
     strategy:
       fail-fast: false

@@ -12,15 +12,16 @@
 #       Every selected path (diff or list) must match ^test/[A-Za-z0-9_./-]+_test\.dart$,
 #       else exit 1 (no spaces, no shell metacharacters ever reach `flutter test`).
 #       Exit 1 also when nothing is left to repeat.
-#   tool/repeat_tests.sh plan <runs> [runners]
-#       Prints `per=<runs per runner>` and `matrix=<json>` (runners default 4,
-#       never more than runs; per * runners >= runs), and `total=<per * runners>`,
+#   tool/repeat_tests.sh plan <runs> [min-runners]
+#       Prints `per=<runs per runner>` and `matrix=<json>`. Runners = max(min-runners
+#       (default 4), ceil(runs / 5)), capped at 10 and at runs, so per <= 5 for runs <= 50
+#       (5 x 10 min timeout + setup fits the 60 min job limit). Also `total=<per * runners>`,
 #       the number of runs that really execute (summary checks it).
 #   tool/repeat_tests.sh run <runs> <files...>
 #       Runs `flutter test` <runs> times, never stopping at a red run. Writes
 #       $REPEAT_OUT (default repeat-results) with runs.tsv (run, exit) and
 #       failures.tsv (run, file, test) and a summary.md; exit 1 if any run was red.
-#       Each run is limited to $REPEAT_TIMEOUT (default 20m); a timeout is a red run.
+#       Each run is limited to $REPEAT_TIMEOUT (default 10m); a timeout is a red run.
 #       Needs `flutter gen-l10n` done and jq.
 #   tool/repeat_tests.sh summary <dir> <expected-total> <files...>
 #       Merges the runs.tsv / failures.tsv found under <dir> into markdown on
@@ -31,6 +32,9 @@ set -euo pipefail
 LIST=.github/repeat-tests.txt
 DEFAULT_RUNS=20
 DEFAULT_RUNNERS=4
+MAX_RUNNERS=10
+MAX_PER_RUNNER=5
+DEFAULT_TIMEOUT=10m   # per run; MAX_PER_RUNNER x this + setup must stay under the job timeout (60 min)
 PATH_RE='^test/[A-Za-z0-9_./-]+_test\.dart$'
 
 die() { echo "::error::$*" >&2; exit 1; }
@@ -80,6 +84,11 @@ cmd_select() {
 cmd_plan() {
   local runs=${1:?runs} runners=${2:-$DEFAULT_RUNNERS}
   [[ $runs =~ ^[0-9]+$ ]] && [ "$runs" -ge 1 ] || die "bad runs: $runs"
+  # Keep per-runner runs <= MAX_PER_RUNNER by adding runners (a hung suite then still
+  # ends by its own per-run timeout, not by the job limit, so summary rows survive).
+  local need=$(((runs + MAX_PER_RUNNER - 1) / MAX_PER_RUNNER))
+  [ "$runners" -ge "$need" ] || runners=$need
+  [ "$runners" -le "$MAX_RUNNERS" ] || runners=$MAX_RUNNERS
   [ "$runners" -le "$runs" ] || runners=$runs
   local per=$(((runs + runners - 1) / runners))
   echo "per=$per"
@@ -109,14 +118,14 @@ cmd_run() {
   for ((i = 1; i <= runs; i++)); do
     echo "::group::run $label.$i of $runs"
     rc=0
-    timeout "${REPEAT_TIMEOUT:-20m}" flutter test --reporter expanded --file-reporter "json:$out/run-$i.json" "$@" || rc=$?
+    timeout -k 30s "${REPEAT_TIMEOUT:-$DEFAULT_TIMEOUT}" flutter test --reporter expanded --file-reporter "json:$out/run-$i.json" "$@" || rc=$?
     echo "::endgroup::"
     printf '%s.%s\t%s\n' "$label" "$i" "$rc" >> "$out/runs.tsv"
     if [ "$rc" -ne 0 ]; then
       red=1
       local before; before=$(wc -l < "$out/failures.tsv")
       if [ "$rc" -eq 124 ]; then
-        printf '%s.%s\t*\t(timeout after %s)\n' "$label" "$i" "${REPEAT_TIMEOUT:-20m}" >> "$out/failures.tsv"
+        printf '%s.%s\t*\t(timeout after %s)\n' "$label" "$i" "${REPEAT_TIMEOUT:-$DEFAULT_TIMEOUT}" >> "$out/failures.tsv"
       else
         jq -rs --arg ws "$PWD" "$FAILED_JQ" "$out/run-$i.json" 2>/dev/null | sort -u \
           | awk -F'\t' -v r="$label.$i" '{print r "\t" $1 "\t" $2}' >> "$out/failures.tsv" || true
