@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show mapEquals;
-
 import 'package:material_ui/material_ui.dart';
 
 import 'k_seek_skin.dart';
