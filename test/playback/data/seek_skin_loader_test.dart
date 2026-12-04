@@ -1,0 +1,162 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/playback/data/seek_skin_loader.dart';
+import 'package:kanaru/src/plugins/domain/package/image_header.dart';
+
+import '../../plugins/fixtures/image_bytes.dart';
+import '../support/fake_skin_codec.dart';
+
+Future<SkinImageResult> _decode(
+  FakeCodecFactory f,
+  Uint8List bytes, {
+  String name = 't.png',
+  int frames = 1,
+  Duration? timeBox,
+}) => f
+    .loader(timeBox: timeBox)
+    .decode(name, bytes, boxWidth: 16, boxHeight: 16, dpr: 2, frames: frames);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('decodes one image at the box size and disposes its codec', () async {
+    final f = FakeCodecFactory();
+    final r = await _decode(f, pngBytes(256, 256));
+    expect(r, isA<SkinImageDecoded>());
+    expect(f.calls, 1);
+    expect(f.sizes.single, (32, 32), reason: '16 dp at dpr 2');
+    expect(f.codecs.single.disposed, isTrue);
+    (r as SkinImageDecoded).image.dispose();
+  });
+
+  group('header caps are checked again before any decode', () {
+    final cases = <String, (Uint8List, String, String)>{
+      'animated png': (
+        pngBytes(32, 32, animated: true),
+        't.png',
+        ImageProblem.animated,
+      ),
+      'animated webp': (
+        webpExtended(32, 32, animated: true),
+        't.webp',
+        ImageProblem.animated,
+      ),
+      'too wide': (pngBytes(2049, 16), 't.png', ImageProblem.size),
+      'wrong extension': (pngBytes(16, 16), 't.webp', ImageProblem.extension),
+      'not an image': (
+        Uint8List.fromList([1, 2, 3]),
+        't.png',
+        ImageProblem.format,
+      ),
+    };
+    cases.forEach((name, c) {
+      test(name, () async {
+        final f = FakeCodecFactory();
+        final r = await _decode(f, c.$1, name: c.$2);
+        expect(r, isA<SkinImageRefused>());
+        expect((r as SkinImageRefused).reason, c.$3);
+        expect(f.calls, 0, reason: 'nothing is decoded');
+      });
+    });
+
+    test('a strip not divisible by its frames', () async {
+      final f = FakeCodecFactory();
+      final r = await _decode(f, pngBytes(100, 16), frames: 3);
+      expect((r as SkinImageRefused).reason, ImageProblem.size);
+      expect(f.calls, 0);
+    });
+  });
+
+  test('a multi-frame image is refused and nothing leaks', () async {
+    final f = FakeCodecFactory()..frames = 4;
+    final r = await _decode(f, pngBytes(16, 16));
+    expect((r as SkinImageRefused).reason, 'frames');
+    expect(f.codecs.single.disposed, isTrue);
+  });
+
+  test('a throwing codec is a value, not a throw', () async {
+    final f = FakeCodecFactory()..failWith = StateError('boom');
+    final r = await _decode(f, pngBytes(16, 16));
+    expect((r as SkinImageRefused).reason, 'decode');
+  });
+
+  test('the time box returns at once; a late image is disposed', () async {
+    final f = FakeCodecFactory()..hold = true;
+    final r = await _decode(
+      f,
+      pngBytes(16, 16),
+      timeBox: const Duration(milliseconds: 20),
+    );
+    expect((r as SkinImageRefused).reason, 'timeout');
+    f.release();
+    for (var i = 0; i < 20 && f.created.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(f.created, hasLength(1));
+    expect(f.live, 0, reason: 'the late image is disposed, not leaked');
+  });
+
+  group('decodeSizeFor', () {
+    test('never larger than the image', () {
+      expect(
+        decodeSizeFor(8, 8, frames: 1, boxWidth: 64, boxHeight: 64, dpr: 3),
+        (8, 8),
+      );
+    });
+
+    test('at most 3 x the box, however dense the screen', () {
+      expect(
+        decodeSizeFor(
+          2048,
+          2048,
+          frames: 1,
+          boxWidth: 16,
+          boxHeight: 16,
+          dpr: 10,
+        ),
+        (48, 48),
+      );
+      expect(
+        decodeSizeFor(
+          2048,
+          2048,
+          frames: 1,
+          boxWidth: 16,
+          boxHeight: 16,
+          dpr: 0.5,
+        ),
+        (16, 16),
+        reason: 'dpr is at least 1',
+      );
+    });
+
+    test('a strip keeps its frames equal and fits one frame to the box', () {
+      // 8 frames of 128 x 128: each frame is scaled to 24 px (16 dp at 1.5
+      // rounded by the dpr clamp 1.5), the strip stays divisible by 8.
+      final (w, h) = decodeSizeFor(
+        1024,
+        128,
+        frames: 8,
+        boxWidth: 16,
+        boxHeight: 16,
+        dpr: 2,
+      );
+      expect(w % 8, 0);
+      expect((w / 8, h), (32.0, 32));
+    });
+
+    test('a thin box limits by its smaller side', () {
+      final (w, h) = decodeSizeFor(
+        100,
+        100,
+        frames: 1,
+        boxWidth: 64,
+        boxHeight: 8,
+        dpr: 1,
+      );
+      expect((w, h), (8, 8));
+    });
+  });
+}
