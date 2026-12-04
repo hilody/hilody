@@ -1,0 +1,327 @@
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+
+import 'seek_colors.dart';
+import 'waveform_bars.dart' show seekBandHeight;
+
+/// Theme roles a plugin skin may name for a tint, a track colour or a
+/// recolour entry.
+enum KSkinRole { primary, secondary, tertiary, onSurface, onSurfaceVariant }
+
+/// A colour of a seek skin: a theme role or a fixed colour. The app resolves
+/// it with [resolveSkinColours]; the skin data carries no [Color] for a role.
+@immutable
+sealed class KSkinColor {
+  const KSkinColor();
+}
+
+/// A theme role.
+final class KSkinRoleColor extends KSkinColor {
+  const KSkinRoleColor(this.role);
+
+  final KSkinRole role;
+
+  @override
+  bool operator ==(Object other) =>
+      other is KSkinRoleColor && other.role == role;
+
+  @override
+  int get hashCode => role.hashCode;
+}
+
+/// A `#rrggbb` colour of the plugin.
+final class KSkinFixedColor extends KSkinColor {
+  const KSkinFixedColor(this.color);
+
+  final Color color;
+
+  @override
+  bool operator ==(Object other) =>
+      other is KSkinFixedColor && other.color == color;
+
+  @override
+  int get hashCode => color.hashCode;
+}
+
+/// Limits of what a skin may draw, applied again at paint.
+const double skinBaselineMin = 0.2;
+const double skinBaselineMax = 0.9;
+const double skinGlowMax = 16;
+const double skinSizeMinWidth = 4;
+const double skinSizeMaxWidth = 64;
+const double skinSizeMin = 4;
+const int skinMaxParticles = 60;
+const double skinMaxRate = 20;
+const double skinMaxLife = 3;
+const double skinMinLife = 0.05;
+const int skinMaxFrames = 64;
+const double skinMaxFps = 30;
+
+/// [size] held inside what a skin may draw: width 4..64, height 4..band.
+Size capSkinSize(Size size) => Size(
+  size.width.clamp(skinSizeMinWidth, skinSizeMaxWidth),
+  size.height.clamp(skinSizeMin, seekBandHeight),
+);
+
+/// The marker of a skin at the playing position. The overlay places it:
+/// [paint] draws into [dst] (already capped and anchored).
+abstract interface class KSkinThumb {
+  /// Drawn size in dp (capped at paint).
+  Size get size;
+
+  /// Share of [size] that sits left of / above the position.
+  Offset get anchor;
+
+  /// Whether the thumb moves with time while playing (needs a clock).
+  bool get animated;
+
+  /// Tint role / colour; null keeps the pixels.
+  KSkinColor? get tint;
+
+  /// Named parts to recolour (animated vector thumbs); empty for a sprite.
+  Map<String, KSkinColor> get recolor;
+
+  /// [time] is seconds of animation; [playing] and [motion] (false with
+  /// reduced motion) decide between the running and the paused frame.
+  void paint(
+    Canvas canvas,
+    Rect dst, {
+    required double time,
+    required bool playing,
+    required bool motion,
+    Color? tint,
+  });
+}
+
+final Paint _scratch = Paint();
+
+/// A strip of [frames] equal frames in one image, looped at [fps] while
+/// playing; [pausedFrame] shows otherwise. The image belongs to the owner.
+class KSpriteThumb implements KSkinThumb {
+  KSpriteThumb({
+    required this.image,
+    required this.size,
+    this.anchor = const Offset(0.5, 0.5),
+    int frames = 1,
+    double fps = 12,
+    int pausedFrame = 0,
+    this.tint,
+  }) : frames = frames.clamp(1, skinMaxFrames),
+       fps = fps.clamp(1, skinMaxFps),
+       pausedFrame = pausedFrame < 0 ? 0 : pausedFrame;
+
+  final ui.Image image;
+  @override
+  final Size size;
+  @override
+  final Offset anchor;
+  final int frames;
+  final double fps;
+  final int pausedFrame;
+  @override
+  final KSkinColor? tint;
+
+  @override
+  bool get animated => frames > 1;
+
+  @override
+  Map<String, KSkinColor> get recolor => const {};
+
+  /// Index of the frame drawn at [time].
+  int frameAt({required double time, required bool running}) {
+    if (!running || frames == 1) return pausedFrame.clamp(0, frames - 1);
+    return (time * fps).floor() % frames;
+  }
+
+  @override
+  void paint(
+    Canvas canvas,
+    Rect dst, {
+    required double time,
+    required bool playing,
+    required bool motion,
+    Color? tint,
+  }) {
+    final frame = frameAt(time: time, running: playing && motion);
+    final width = image.width / frames;
+    _scratch
+      ..color = const Color(0xFFFFFFFF)
+      ..colorFilter = tint == null
+          ? null
+          : ColorFilter.mode(tint, BlendMode.srcIn)
+      ..filterQuality = FilterQuality.medium;
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(frame * width, 0, width, image.height.toDouble()),
+      dst,
+      _scratch,
+    );
+    _scratch.colorFilter = null;
+  }
+}
+
+/// Particles dropped at the position while playing.
+@immutable
+class KSkinEmitter {
+  const KSkinEmitter({
+    required this.image,
+    required this.size,
+    this.tint,
+    this.rate = 2,
+    this.life = (1, 2),
+    this.velocityX = (-20, 20),
+    this.velocityY = (-20, -10),
+    this.spin = (0, 0),
+    this.fade = true,
+  });
+
+  final ui.Image image;
+  final Size size;
+  final KSkinColor? tint;
+
+  /// Particles per second, capped at [skinMaxRate].
+  final double rate;
+
+  /// Seconds, capped at [skinMaxLife].
+  final (double, double) life;
+
+  /// dp per second.
+  final (double, double) velocityX;
+  final (double, double) velocityY;
+
+  /// Degrees per second.
+  final (double, double) spin;
+  final bool fade;
+}
+
+/// Everything a seek skin adds to a built-in track. Colours are roles or
+/// fixed colours; [resolveSkinColours] turns them into [Color]s.
+@immutable
+class KSeekSkin {
+  const KSeekSkin({
+    this.primary,
+    this.secondary,
+    this.baseline = 0.5,
+    this.glow = 0,
+    this.thumb,
+    this.emitter,
+  });
+
+  /// `colors.primary` / `colors.secondary` of the plugin (role or `#hex`).
+  final KSkinColor? primary;
+  final KSkinColor? secondary;
+
+  /// Where the track line sits as a share of the band (0.2..0.9).
+  final double baseline;
+
+  /// Glow size 0..16 around the drawn track, in the colour of A.
+  final double glow;
+  final KSkinThumb? thumb;
+  final KSkinEmitter? emitter;
+
+  double get safeBaseline => baseline.clamp(skinBaselineMin, skinBaselineMax);
+  double get safeGlow => glow.clamp(0, skinGlowMax);
+
+  /// Blur sigma of the glow pass; 0 draws none.
+  double get glowSigma => safeGlow / 2;
+
+  /// Vertical shift of the track and everything on it, in dp.
+  double get baselineShift => (safeBaseline - 0.5) * seekBandHeight;
+}
+
+/// Colours of one skin, resolved against the app and the page.
+class KResolvedSkinColours {
+  const KResolvedSkinColours({
+    required this.track,
+    this.thumbTint,
+    this.emitterTint,
+    this.recolor = const {},
+  });
+
+  /// Colours the host track draws with; its `a` is also the glow colour.
+  final KSeekColors track;
+  final Color? thumbTint;
+  final Color? emitterTint;
+  final Map<String, Color> recolor;
+}
+
+/// A skin with its resolved colours: what a seek host takes.
+class KSeekSkinStyle {
+  const KSeekSkinStyle({required this.skin, required this.colours});
+
+  final KSeekSkin skin;
+  final KResolvedSkinColours colours;
+}
+
+Color _appRole(KSkinRole role, ColorScheme app) => switch (role) {
+  KSkinRole.primary => app.primary,
+  KSkinRole.secondary => app.secondary,
+  KSkinRole.tertiary => app.tertiary,
+  KSkinRole.onSurface => app.onSurface,
+  KSkinRole.onSurfaceVariant => app.onSurfaceVariant,
+};
+
+/// Resolves the colours of [skin].
+///
+/// [page] is the page's colours, already toned. [own] is true when the plugin
+/// declares `#hex` colours and the user kept "Của plugin": then the track is
+/// the plugin's (a role against [app], `#hex` fixed; B falls back to the app
+/// `tertiary`), tint roles `primary` map to its primary and `secondary` /
+/// `tertiary` to its secondary (else its primary). Otherwise ("Màu của tôi",
+/// no colours, or colours that are only roles) the track is [page]; roles map
+/// to `page.a` / `page.b`, and `#hex` tints stay fixed unless [mine] says the
+/// user chose "Màu của tôi" over the plugin's colours (then `page.a`).
+/// `onSurface` / `onSurfaceVariant` always come from [app].
+KResolvedSkinColours resolveSkinColours(
+  KSeekSkin skin,
+  ColorScheme app,
+  KSeekColors page, {
+  required bool own,
+  bool mine = false,
+}) {
+  late final Color Function(KSkinColor) tint;
+  late final KSeekColors track;
+  if (own) {
+    Color? plain(KSkinColor? c) => switch (c) {
+      null => null,
+      KSkinFixedColor(:final color) => color,
+      KSkinRoleColor(:final role) => _appRole(role, app),
+    };
+    final a = plain(skin.primary);
+    final b = plain(skin.secondary);
+    track = KSeekColors(a: a ?? app.primary, b: b ?? app.tertiary);
+    tint = (c) => switch (c) {
+      KSkinFixedColor(:final color) => color,
+      KSkinRoleColor(:final role) => switch (role) {
+        KSkinRole.onSurface => app.onSurface,
+        KSkinRole.onSurfaceVariant => app.onSurfaceVariant,
+        KSkinRole.primary => a ?? _appRole(role, app),
+        KSkinRole.secondary ||
+        KSkinRole.tertiary => b ?? a ?? _appRole(role, app),
+      },
+    };
+  } else {
+    track = page;
+    tint = (c) => switch (c) {
+      KSkinFixedColor(:final color) => mine ? page.a : color,
+      KSkinRoleColor(:final role) => switch (role) {
+        KSkinRole.primary => page.a,
+        KSkinRole.secondary || KSkinRole.tertiary => page.b,
+        KSkinRole.onSurface => app.onSurface,
+        KSkinRole.onSurfaceVariant => app.onSurfaceVariant,
+      },
+    };
+  }
+  final thumb = skin.thumb;
+  final emitter = skin.emitter;
+  return KResolvedSkinColours(
+    track: track,
+    thumbTint: thumb?.tint == null ? null : tint(thumb!.tint!),
+    emitterTint: emitter?.tint == null ? null : tint(emitter!.tint!),
+    recolor: {
+      for (final e in (thumb?.recolor ?? const <String, KSkinColor>{}).entries)
+        e.key: tint(e.value),
+    },
+  );
+}

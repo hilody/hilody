@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'k_seek_gesture_area.dart';
+import 'k_seek_skin.dart';
+import 'k_seek_skin_layer.dart';
 import 'k_seek_time_bubble.dart';
 import 'waveform_bars.dart';
 
@@ -46,6 +48,9 @@ class KSeekBand extends StatelessWidget {
     this.bubbleLabel,
     this.cancelLabel,
     this.onScrub,
+    this.skin,
+    this.playing = false,
+    this.animateSkin = true,
   });
 
   final Duration position;
@@ -67,17 +72,40 @@ class KSeekBand extends StatelessWidget {
   final String? cancelLabel;
   final ValueChanged<Duration?>? onScrub;
 
+  /// A plugin skin drawn around [track] inside the band (null: none). [track]
+  /// then draws with `skin.colours.track`.
+  final KSeekSkinStyle? skin;
+
+  /// The player is playing: a skin's thumb and particles run.
+  final bool playing;
+
+  /// False: a skin shows its paused frame and schedules no frame.
+  final bool animateSkin;
+
   /// Draws the look into a box as wide as the state it gets.
   final Widget Function(BuildContext context, KSeekState inner) track;
 
-  Widget _band(BuildContext context, KSeekState state) => RepaintBoundary(
-    child: ClipRect(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: seekInset),
-        child: track(context, insetSeekState(state, seekInset)),
+  Widget _band(BuildContext context, KSeekState state) {
+    final inner = insetSeekState(state, seekInset);
+    final style = skin;
+    final drawn = track(context, inner);
+    return RepaintBoundary(
+      child: ClipRect(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: seekInset),
+          child: style == null
+              ? drawn
+              : KSeekSkinLayer(
+                  style: style,
+                  state: inner,
+                  playing: playing,
+                  animate: animateSkin,
+                  track: drawn,
+                ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _withBubble(BuildContext context, KSeekState state) {
     final band = _band(context, state);
