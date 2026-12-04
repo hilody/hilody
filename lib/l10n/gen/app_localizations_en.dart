@@ -4083,6 +4083,172 @@ class AppLocalizationsEn extends AppLocalizations {
       'Ignore the file\'s language tag';
 
   @override
+  String get settingsSeekBarGroupBuiltin => 'Built-in';
+
+  @override
+  String get settingsSeekBarGroupPlugin => 'From plugins';
+
+  @override
+  String get settingsSeekBarPluginEmpty =>
+      'No seek bar styles from plugins yet.';
+
+  @override
+  String get settingsSeekBarOpenStore => 'Open the plugin store';
+
+  @override
+  String settingsSeekBarAllPlugins(int count) {
+    return 'All styles from plugins ($count)';
+  }
+
+  @override
+  String settingsSeekBarAllPluginsTitle(int count) {
+    return 'Styles from plugins ($count)';
+  }
+
+  @override
+  String get settingsSeekBarAllPluginsCaption =>
+      'Tap to use now. Tap the style in use again to customise it.';
+
+  @override
+  String get settingsSeekBarUnreadableCaption => 'Cannot be read';
+
+  @override
+  String get settingsSeekBarUnreadableWaiting => 'Cannot be read · waiting';
+
+  @override
+  String settingsSeekBarNoticeUnreadable(String plugin) {
+    return '$plugin cannot be read, so Bars is used. When the plugin can be read again, the bar goes back to $plugin.';
+  }
+
+  @override
+  String settingsSeekBarFallbackRowValueBroken(String style, String plugin) {
+    return 'Use ★ $style ($plugin cannot be read)';
+  }
+
+  @override
+  String settingsSeekBarFallbackPluginSub(String base) {
+    return 'Plugin · based on $base';
+  }
+
+  @override
+  String settingsSeekBarSublinePlugin(String base) {
+    return 'Style from a plugin · based on $base';
+  }
+
+  @override
+  String settingsSeekBarSublinePluginBy(String base, String author) {
+    return 'Style from a plugin · based on $base · $author';
+  }
+
+  @override
+  String get settingsSeekBarSheetColourRow => 'Colour';
+
+  @override
+  String get settingsSeekBarColourOwn => 'The plugin\'s';
+
+  @override
+  String get settingsSeekBarColourMine => 'My colour';
+
+  @override
+  String get settingsSeekBarColourOwnDesc =>
+      'Keeps the colours the plugin sets. Changing the colour on the Seek bar page does not affect this style.';
+
+  @override
+  String get settingsSeekBarColourMineDesc =>
+      'Uses the Colour section of the Seek bar page. The options below do not change.';
+
+  @override
+  String get settingsSeekBarColourBackToPlugin => 'Back to the plugin\'s';
+
+  @override
+  String get settingsSeekBarColourRoleOnly =>
+      'This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.';
+
+  @override
+  String settingsSeekBarColourNoticeOwn(String plugin) {
+    return '$plugin uses its own colours from the plugin, so the colours below do not apply to it yet.';
+  }
+
+  @override
+  String settingsSeekBarColourNoticeUse(String plugin) {
+    return 'Use the colours below for $plugin';
+  }
+
+  @override
+  String settingsSeekBarColourNoticeMine(String plugin) {
+    return '$plugin uses the colours below instead of the plugin\'s.';
+  }
+
+  @override
+  String settingsSeekBarColourNoticeBack(String plugin) {
+    return 'Give $plugin its plugin colours back';
+  }
+
+  @override
+  String settingsSeekBarRowResetPlugin(String value) {
+    return 'Back to the plugin\'s ($value)';
+  }
+
+  @override
+  String get settingsSeekBarResetAllPlugin => 'Reset all to the plugin\'s';
+
+  @override
+  String settingsSeekBarResetAllPluginDone(String plugin) {
+    return '$plugin reset to the plugin\'s.';
+  }
+
+  @override
+  String get settingsSeekBarRemovePlugin => 'Remove plugin';
+
+  @override
+  String get settingsSeekBarLockedOff => 'Off';
+
+  @override
+  String get settingsSeekBarLockedImage => 'Plugin image';
+
+  @override
+  String get settingsSeekBarLockedLottie => 'Plugin Lottie';
+
+  @override
+  String get settingsSeekBarLockedWaveEffect =>
+      'Always off with a plugin style: the effect belongs to the plugin.';
+
+  @override
+  String get settingsSeekBarLockedFlatEffect =>
+      'Always off with a plugin style: the effect (thumb, particles, glow) belongs to the plugin.';
+
+  @override
+  String get settingsSeekBarLockedImageReason =>
+      'The plugin uses its own image thumb.';
+
+  @override
+  String get settingsSeekBarLockedLottieReason =>
+      'The plugin uses its own Lottie thumb.';
+
+  @override
+  String get settingsSeekBarUnreadableTitle => 'The plugin cannot be read.';
+
+  @override
+  String get settingsSeekBarUnreadableBroken => 'plugin.json cannot be read.';
+
+  @override
+  String get settingsSeekBarUnreadablePackageMissing =>
+      'The plugin\'s package is no longer on this device. Install it again from the plugin store.';
+
+  @override
+  String get settingsSeekBarUnreadableReinstall =>
+      'The plugin\'s package is no longer on this device. Pick the package file again to install it.';
+
+  @override
+  String settingsSeekBarUnreadableHeld(String plugin) {
+    return 'The seek bar is using Bars instead. Your choice of $plugin is kept: when the plugin can be read again, the bar goes back to it.';
+  }
+
+  @override
+  String get settingsSeekBarUnreadableNotUsable =>
+      'This style cannot be used until the plugin can be read again.';
+
+  @override
   String get sleepTimerHint => 'Tap an item to start right away.';
 
   @override
@@ -8196,7 +8362,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsSkCodeNone =>
-      'None: Kanaru draws it from the declaration, inside the seek bar band';
+      'No code files: Kanaru draws it from the declaration, inside the seek bar band';
 
   @override
   String pluginsSkBaseStar(String base) {
@@ -8226,6 +8392,85 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginsRemovePackage =>
       'The plugin’s package (declaration and images)';
+
+  @override
+  String get pluginsRemoveSeekBars => 'Seek bar goes back to Bars.';
+
+  @override
+  String get pluginsRemoveSeekStar => '★ goes back to Flat bar.';
+
+  @override
+  String pluginsRemovedNote(String name, String note) {
+    return 'Removed $name. $note';
+  }
+
+  @override
+  String get pluginsPkgUseNow => 'Use now';
+
+  @override
+  String pluginsSkUsed(String name) {
+    return 'Seek bar: $name';
+  }
+
+  @override
+  String get pluginsSkPreview => 'Preview';
+
+  @override
+  String get pluginsSkFactHost => 'Hosts declared in the manifest';
+
+  @override
+  String get pluginsSkFactHostSub =>
+      'None: the package makes no network connection';
+
+  @override
+  String get pluginsSkValueNone => 'None';
+
+  @override
+  String get pluginsSkFactImage => 'Image';
+
+  @override
+  String get pluginsSkFactAnimation => 'Animation';
+
+  @override
+  String get pluginsSkFactImageSub =>
+      'PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ 2048 px';
+
+  @override
+  String get pluginsSkFactAnimationSub =>
+      '1 Lottie JSON, nothing else is downloaded';
+
+  @override
+  String get pluginsSkValuePass => 'Pass';
+
+  @override
+  String get pluginsSkFactSize => 'Size';
+
+  @override
+  String get pluginsSkBaseCanStar =>
+      'Can be the ★ style while a song has no waveform';
+
+  @override
+  String get pluginsSkBaseNoStar => 'Wave style: cannot be ★';
+
+  @override
+  String pluginsSkShaPending(String sha) {
+    return 'The content checked is the package about to be installed (sha256 $sha), not the repository.';
+  }
+
+  @override
+  String pluginsSkShaInstalled(String sha) {
+    return 'The content checked is the installed package (sha256 $sha), not the repository.';
+  }
+
+  @override
+  String pluginsSkFactsDialogSub(String name, int version) {
+    return '$name · version $version · installed package';
+  }
+
+  @override
+  String pluginsSkFactsSummary(String package) {
+    return '$package · no flags';
+  }
 
   @override
   String get fontsBuiltInTitle => 'Built in';

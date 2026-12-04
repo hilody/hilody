@@ -3723,6 +3723,172 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bỏ qua tag ngôn ngữ của tệp';
 
   @override
+  String get settingsSeekBarGroupBuiltin => 'Có sẵn';
+
+  @override
+  String get settingsSeekBarGroupPlugin => 'Từ plugin';
+
+  @override
+  String get settingsSeekBarPluginEmpty =>
+      'Chưa có kiểu thanh tua nào từ plugin.';
+
+  @override
+  String get settingsSeekBarOpenStore => 'Mở Kho plugin';
+
+  @override
+  String settingsSeekBarAllPlugins(int count) {
+    return 'Tất cả kiểu từ plugin ($count)';
+  }
+
+  @override
+  String settingsSeekBarAllPluginsTitle(int count) {
+    return 'Kiểu từ plugin ($count)';
+  }
+
+  @override
+  String get settingsSeekBarAllPluginsCaption =>
+      'Chạm để dùng ngay. Chạm lần nữa vào kiểu đang dùng để tuỳ chỉnh.';
+
+  @override
+  String get settingsSeekBarUnreadableCaption => 'Không đọc được';
+
+  @override
+  String get settingsSeekBarUnreadableWaiting => 'Không đọc được · đang chờ';
+
+  @override
+  String settingsSeekBarNoticeUnreadable(String plugin) {
+    return '$plugin không đọc được nên đang dùng Vạch. Khi plugin đọc lại được, thanh tua tự quay về $plugin.';
+  }
+
+  @override
+  String settingsSeekBarFallbackRowValueBroken(String style, String plugin) {
+    return 'Dùng ★ $style ($plugin không đọc được)';
+  }
+
+  @override
+  String settingsSeekBarFallbackPluginSub(String base) {
+    return 'Plugin · nền $base';
+  }
+
+  @override
+  String settingsSeekBarSublinePlugin(String base) {
+    return 'Kiểu từ plugin · nền $base';
+  }
+
+  @override
+  String settingsSeekBarSublinePluginBy(String base, String author) {
+    return 'Kiểu từ plugin · nền $base · $author';
+  }
+
+  @override
+  String get settingsSeekBarSheetColourRow => 'Màu';
+
+  @override
+  String get settingsSeekBarColourOwn => 'Của plugin';
+
+  @override
+  String get settingsSeekBarColourMine => 'Màu của tôi';
+
+  @override
+  String get settingsSeekBarColourOwnDesc =>
+      'Giữ màu plugin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.';
+
+  @override
+  String get settingsSeekBarColourMineDesc =>
+      'Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.';
+
+  @override
+  String get settingsSeekBarColourBackToPlugin => 'Về gốc plugin';
+
+  @override
+  String get settingsSeekBarColourRoleOnly =>
+      'Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.';
+
+  @override
+  String settingsSeekBarColourNoticeOwn(String plugin) {
+    return '$plugin đang dùng màu riêng của plugin, nên màu dưới đây chưa áp cho nó.';
+  }
+
+  @override
+  String settingsSeekBarColourNoticeUse(String plugin) {
+    return 'Dùng màu dưới đây cho $plugin';
+  }
+
+  @override
+  String settingsSeekBarColourNoticeMine(String plugin) {
+    return '$plugin đang dùng màu dưới đây thay cho màu của plugin.';
+  }
+
+  @override
+  String settingsSeekBarColourNoticeBack(String plugin) {
+    return 'Trả $plugin về màu plugin';
+  }
+
+  @override
+  String settingsSeekBarRowResetPlugin(String value) {
+    return 'Về gốc plugin ($value)';
+  }
+
+  @override
+  String get settingsSeekBarResetAllPlugin => 'Đặt lại tất cả về gốc plugin';
+
+  @override
+  String settingsSeekBarResetAllPluginDone(String plugin) {
+    return 'Đã đặt lại $plugin về gốc plugin.';
+  }
+
+  @override
+  String get settingsSeekBarRemovePlugin => 'Gỡ plugin';
+
+  @override
+  String get settingsSeekBarLockedOff => 'Tắt';
+
+  @override
+  String get settingsSeekBarLockedImage => 'Ảnh của plugin';
+
+  @override
+  String get settingsSeekBarLockedLottie => 'Lottie của plugin';
+
+  @override
+  String get settingsSeekBarLockedWaveEffect =>
+      'Luôn tắt với kiểu từ plugin: hiệu ứng là của plugin.';
+
+  @override
+  String get settingsSeekBarLockedFlatEffect =>
+      'Luôn tắt với kiểu từ plugin: hiệu ứng (con trỏ, hạt, toả sáng) là của plugin.';
+
+  @override
+  String get settingsSeekBarLockedImageReason =>
+      'Plugin dùng con trỏ ảnh riêng.';
+
+  @override
+  String get settingsSeekBarLockedLottieReason =>
+      'Plugin dùng con trỏ Lottie riêng.';
+
+  @override
+  String get settingsSeekBarUnreadableTitle => 'Không đọc được plugin.';
+
+  @override
+  String get settingsSeekBarUnreadableBroken => 'plugin.json không đọc được.';
+
+  @override
+  String get settingsSeekBarUnreadablePackageMissing =>
+      'Gói của plugin không còn trên máy. Cài lại từ Kho plugin.';
+
+  @override
+  String get settingsSeekBarUnreadableReinstall =>
+      'Gói của plugin không còn trên máy. Chọn lại tệp gói để cài.';
+
+  @override
+  String settingsSeekBarUnreadableHeld(String plugin) {
+    return 'Thanh tua đang dùng Vạch thay thế. Lựa chọn $plugin vẫn được giữ: khi plugin đọc lại được, thanh tua tự quay về.';
+  }
+
+  @override
+  String get settingsSeekBarUnreadableNotUsable =>
+      'Kiểu này chưa dùng được cho tới khi plugin đọc lại được.';
+
+  @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
 
   @override
@@ -7645,7 +7811,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsSkCodeNone =>
-      'Không có: Kanaru tự vẽ theo khai báo, trong dải thanh tua';
+      'Không có tệp mã: Kanaru tự vẽ theo khai báo, trong dải thanh tua';
 
   @override
   String pluginsSkBaseStar(String base) {
@@ -7674,6 +7840,83 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsRemovePackage => 'Gói của plugin (khai báo và ảnh)';
+
+  @override
+  String get pluginsRemoveSeekBars => 'Thanh tua về Vạch.';
+
+  @override
+  String get pluginsRemoveSeekStar => '★ về Thanh phẳng.';
+
+  @override
+  String pluginsRemovedNote(String name, String note) {
+    return 'Đã gỡ “$name”. $note';
+  }
+
+  @override
+  String get pluginsPkgUseNow => 'Dùng ngay';
+
+  @override
+  String pluginsSkUsed(String name) {
+    return 'Thanh tua: $name';
+  }
+
+  @override
+  String get pluginsSkPreview => 'Xem trước';
+
+  @override
+  String get pluginsSkFactHost => 'Host khai trong manifest';
+
+  @override
+  String get pluginsSkFactHostSub => 'Không có: gói không kết nối mạng';
+
+  @override
+  String get pluginsSkValueNone => 'Không có';
+
+  @override
+  String get pluginsSkFactImage => 'Ảnh';
+
+  @override
+  String get pluginsSkFactAnimation => 'Hoạt ảnh';
+
+  @override
+  String get pluginsSkFactImageSub =>
+      'PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ 2048 px';
+
+  @override
+  String get pluginsSkFactAnimationSub => '1 Lottie JSON, không tải gì thêm';
+
+  @override
+  String get pluginsSkValuePass => 'Đạt';
+
+  @override
+  String get pluginsSkFactSize => 'Kích thước';
+
+  @override
+  String get pluginsSkBaseCanStar =>
+      'Dùng được làm ★ khi bài chưa có dạng sóng';
+
+  @override
+  String get pluginsSkBaseNoStar => 'Kiểu sóng: không làm ★ được';
+
+  @override
+  String pluginsSkShaPending(String sha) {
+    return 'Nội dung được kiểm tra là gói sắp cài (sha256 $sha), không phải repo.';
+  }
+
+  @override
+  String pluginsSkShaInstalled(String sha) {
+    return 'Nội dung được kiểm tra là gói đang cài (sha256 $sha), không phải repo.';
+  }
+
+  @override
+  String pluginsSkFactsDialogSub(String name, int version) {
+    return '$name · bản $version · gói đang cài';
+  }
+
+  @override
+  String pluginsSkFactsSummary(String package) {
+    return '$package · không có cờ';
+  }
 
   @override
   String get fontsBuiltInTitle => 'Có sẵn';
