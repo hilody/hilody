@@ -249,6 +249,10 @@ void main() {
         if (row.pluginKind == PluginKind.seekbar) row.installId,
     };
     debugPrint(
+      '$_p view: ${tester.view.physicalSize} dpr ${tester.view.devicePixelRatio}'
+      ' logical ${tester.view.physicalSize / tester.view.devicePixelRatio}',
+    );
+    debugPrint(
       '$_p before: style=${style0.wire} fallback=${fallback0.wire} '
       'tuning=${tuning0.toJson()} paint=$paint0 theme=$theme0 '
       'text=$textScale0 repeat=$repeat0 seekPlugins=$seekPlugins0',
@@ -709,6 +713,12 @@ void main() {
       noWave.add(trackB.value);
       final frames = <FrameTiming>[];
       void onTimings(List<FrameTiming> t) => frames.addAll(t);
+      var timingsOn = false;
+      void stopTimings() {
+        if (!timingsOn) return;
+        timingsOn = false;
+        SchedulerBinding.instance.removeTimingsCallback(onTimings);
+      }
 
       Future<void> playTrack(TrackId id, {bool play = false}) async {
         await player.playTracks([
@@ -1031,11 +1041,12 @@ void main() {
           frames.clear();
           binding.framePolicy =
               LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
+          timingsOn = true;
           SchedulerBinding.instance.addTimingsCallback(onTimings);
           await Future<void>.delayed(Duration(seconds: secs));
           // Timings arrive a little after the frame.
           await Future<void>.delayed(const Duration(milliseconds: 500));
-          SchedulerBinding.instance.removeTimingsCallback(onTimings);
+          stopTimings();
           binding.framePolicy =
               LiveTestWidgetsFlutterBindingFramePolicy.fadePointers;
           double pct(List<double> v, double q) {
@@ -1188,7 +1199,7 @@ void main() {
         // Put every changed setting back, also when an assertion failed.
         tester.platformDispatcher.clearTextScaleFactorTestValue();
         tester.platformDispatcher.clearAccessibilityFeaturesTestValue();
-        SchedulerBinding.instance.removeTimingsCallback(onTimings);
+        stopTimings();
         binding.framePolicy =
             LiveTestWidgetsFlutterBindingFramePolicy.fadePointers;
         await container.read(appTextScaleProvider.notifier).set(textScale0);
