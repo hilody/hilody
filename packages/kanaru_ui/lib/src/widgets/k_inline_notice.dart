@@ -106,8 +106,9 @@ class KInlineNotice extends StatelessWidget {
   final String message;
   final String? title;
 
-  /// A name inside [message] to show in bold (every occurrence). Ignored when
-  /// null, empty or not part of the message; the message is then plain.
+  /// A name inside [message] to show in bold (every whole-word occurrence: not
+  /// inside a longer word). Ignored when null, empty or not found; the
+  /// message is then plain.
   final String? emphasis;
   final KInlineNoticeTone tone;
   final String? actionLabel;
@@ -338,16 +339,31 @@ class KInlineNotice extends StatelessWidget {
   }
 }
 
-/// [message] as a span; each occurrence of [emphasis] is bold.
+final RegExp _wordChar = RegExp(r'[\p{L}\p{N}_]', unicode: true);
+
+/// Whether [emphasis] at [at] in [text] is a whole word: not preceded or
+/// followed by a letter or digit (so "Neo" is not found inside "Neon").
+bool _wholeWord(String text, int at, String emphasis) {
+  final end = at + emphasis.length;
+  final before = at == 0 ? null : text.substring(at - 1, at);
+  final after = end >= text.length ? null : text.substring(end, end + 1);
+  return (before == null || !_wordChar.hasMatch(before)) &&
+      (after == null || !_wordChar.hasMatch(after));
+}
+
+/// [message] as a span; each whole-word occurrence of [emphasis] is bold.
 TextSpan _messageSpan(String message, String? emphasis) {
-  if (emphasis == null || emphasis.isEmpty || !message.contains(emphasis)) {
-    return TextSpan(text: message);
-  }
+  if (emphasis == null || emphasis.isEmpty) return TextSpan(text: message);
   final children = <TextSpan>[];
   var from = 0;
+  var search = 0;
   while (true) {
-    final at = message.indexOf(emphasis, from);
+    final at = message.indexOf(emphasis, search);
     if (at < 0) break;
+    if (!_wholeWord(message, at, emphasis)) {
+      search = at + 1;
+      continue;
+    }
     if (at > from) children.add(TextSpan(text: message.substring(from, at)));
     children.add(
       TextSpan(
@@ -356,7 +372,9 @@ TextSpan _messageSpan(String message, String? emphasis) {
       ),
     );
     from = at + emphasis.length;
+    search = from;
   }
+  if (children.isEmpty) return TextSpan(text: message);
   if (from < message.length) {
     children.add(TextSpan(text: message.substring(from)));
   }

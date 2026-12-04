@@ -979,6 +979,15 @@ void main() {
       },
     );
 
+    testWidgets('only whole words are bold', (tester) async {
+      const message = 'Neon and Neo: Neon is not Neo\'s.';
+      await tester.pumpWidget(emphasised(message, 'Neo'));
+      expect(boldRuns(tester, message), ['Neo', 'Neo']);
+      const vi = 'Của Neon, của a, a.';
+      await tester.pumpWidget(emphasised(vi, 'a'));
+      expect(boldRuns(tester, vi), ['a', 'a']);
+    });
+
     testWidgets('the whole message can be the emphasis', (tester) async {
       await tester.pumpWidget(emphasised('Neon', 'Neon'));
       expect(boldRuns(tester, 'Neon'), ['Neon']);

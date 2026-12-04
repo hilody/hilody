@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:lottie/lottie.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -72,6 +73,11 @@ class KLottieThumb implements KSkinThumb {
 
   final _LottieShared _shared;
 
+  // The drawable of the last paint and the colours it was made for, so a
+  // frame with the same colours allocates no key.
+  Map<String, Color>? _lastInput;
+  LottieDrawable? _lastDrawable;
+
   @override
   final Size size;
   @override
@@ -125,6 +131,10 @@ class KLottieThumb implements KSkinThumb {
   int get frameCount =>
       (_shared.composition.durationFrames + 0.01).round().clamp(1, 1 << 20);
 
+  /// Layers of the parsed composition.
+  @visibleForTesting
+  int get layerCount => _shared.composition.layers.length;
+
   /// How many drawables were built for this animation (one per colour set).
   @visibleForTesting
   int get drawableBuilds => _shared.builds;
@@ -160,11 +170,15 @@ class KLottieThumb implements KSkinThumb {
     Color? tint,
     Map<String, Color> recolorColours = const {},
   }) {
-    final colours = <String, Color>{
-      for (final name in recolor.keys.toList()..sort())
-        if (recolorColours[name] != null) name: recolorColours[name]!,
-    };
-    final drawable = _shared.drawableFor(colours);
+    var drawable = _lastDrawable;
+    if (drawable == null || !mapEquals(_lastInput, recolorColours)) {
+      final colours = <String, Color>{
+        for (final name in recolor.keys.toList()..sort())
+          if (recolorColours[name] != null) name: recolorColours[name]!,
+      };
+      drawable = _lastDrawable = _shared.drawableFor(colours);
+      _lastInput = Map.of(recolorColours);
+    }
     final frame = frameAt(time: time, playing: playing, motion: motion);
     final span = _shared.composition.durationFrames;
     drawable.setProgress(span <= 0 ? 0 : (frame / span).clamp(0.0, 1.0));
