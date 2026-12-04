@@ -5,14 +5,21 @@ import 'package:flutter/widgets.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
+import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:kanaru/src/plugins/domain/install/prepare_result.dart';
 import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
 import 'package:kanaru/src/screens/plugins/install/install_progress.dart';
 import 'package:kanaru/src/screens/plugins/install/package_flow.dart';
 import 'package:kanaru/src/screens/plugins/install/source_card.dart'
     show formatPackageSize;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncData, AsyncValue;
 import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
 
+import '../../../support/memory_settings_store.dart';
+import '../support/failing_settings_store.dart';
 import '../support/install_fixtures.dart';
 import '../support/seekbar_fixtures.dart';
 
@@ -24,6 +31,12 @@ void _open(BuildContext context, FakeInstallOps ops) => installFromRepository(
   kind: PluginKind.seekbar,
 );
 
+class _NoStyles extends InstalledSeekStylesNotifier {
+  @override
+  AsyncValue<InstalledSeekStyles> build() =>
+      AsyncData(InstalledSeekStyles(const []));
+}
+
 void main() {
   for (final (name, size) in [('narrow', narrowWindow), ('wide', wideWindow)]) {
     group(name, () {
@@ -33,6 +46,7 @@ void main() {
           tester,
           ops: ops,
           size: size,
+          reduceMotion: true,
           onTap: (c) => _open(c, ops),
         );
         expect(find.text('Install Neon?'), findsOneWidget);
@@ -49,24 +63,35 @@ void main() {
         expect(find.text('No fixed address.'), findsNothing);
         expect(find.textContaining('Installing a plugin means'), findsNothing);
 
-        // The static facts of the package.
+        // The static facts of the package: the card every kind shares.
         expect(find.text('Static facts'), findsOneWidget);
-        expect(find.text('Package'), findsOneWidget);
+        expect(find.text('Hosts declared in the manifest'), findsOneWidget);
+        expect(find.text('Code'), findsOneWidget);
+        expect(
+          find.text(
+            'No code files: Kanaru draws it from the declaration, inside the seek bar band',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Image'), findsOneWidget);
+        expect(find.text('Pass'), findsOneWidget);
+        expect(find.text('Size'), findsOneWidget);
         expect(
           find.textContaining('plugin.json + 1 PNG image · '),
           findsOneWidget,
         );
-        expect(find.text('Code'), findsOneWidget);
+        expect(find.text('Base'), findsOneWidget);
+        expect(find.text('Flat bar'), findsOneWidget);
         expect(
-          find.text(
-            'None: Kanaru draws it from the declaration, inside the seek bar band',
-          ),
+          find.text('Can be the ★ style while a song has no waveform'),
           findsOneWidget,
         );
-        expect(find.text('Base'), findsOneWidget);
-        expect(find.text('Flat bar · can be the ★ style'), findsOneWidget);
-        expect(find.text('License'), findsOneWidget);
-        expect(find.text('CC0-1.0'), findsOneWidget);
+        expect(
+          find.textContaining('the package about to be installed (sha256 '),
+          findsOneWidget,
+        );
+        // The licence is on the plugin page, not here.
+        expect(find.text('License'), findsNothing);
 
         // There is no code to read, so no AI review.
         expect(find.text('Ask AI about this plugin'), findsNothing);
@@ -87,6 +112,7 @@ void main() {
           tester,
           ops: ops,
           size: size,
+          reduceMotion: true,
           onTap: (c) => _open(c, ops),
         );
         expect(
@@ -108,10 +134,11 @@ void main() {
           tester,
           ops: ops,
           size: size,
+          reduceMotion: true,
           onTap: (c) => _open(c, ops),
         );
         expect(find.text('Bars'), findsOneWidget);
-        expect(find.textContaining('can be the ★ style'), findsNothing);
+        expect(find.text('Wave style: cannot be ★'), findsOneWidget);
         expect(find.text('plugin.json · 1 KB'), findsOneWidget);
       });
 
@@ -123,12 +150,84 @@ void main() {
           tester,
           ops: ops,
           size: size,
+          reduceMotion: true,
           onTap: (c) => _open(c, ops),
         );
         await tester.tap(find.text('Install'));
         await tester.pumpAndSettle();
         expect(ops.installed, ['token-1']);
         expect(find.text('Installed Neon'), findsOneWidget);
+      });
+
+      testWidgets('the snack bar of a seek bar plugin offers Use now, which '
+          'chooses its style', (tester) async {
+        final store = MemorySettingsStore();
+        final ops = FakeInstallOps()..onPrepare = () async => Ok(heldSeekbar());
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          reduceMotion: true,
+          settings: store,
+          onTap: (c) => _open(c, ops),
+        );
+        await tester.tap(find.text('Install'));
+        await tester.pumpAndSettle();
+        expect(find.text('Installed Neon'), findsOneWidget);
+        expect(find.text('Use now'), findsOneWidget);
+        expect(find.text('Open'), findsNothing);
+        expect(
+          store.read(seekBarStyleSetting.key),
+          isNull,
+          reason: 'installing does not choose the style',
+        );
+        await tester.tap(find.text('Use now'));
+        await tester.pumpAndSettle();
+        expect(store.read(seekBarStyleSetting.key), 'plugin:id-demo');
+        expect(find.text('Seek bar: Neon'), findsOneWidget);
+      });
+
+      testWidgets('Use now with a stale installed list (without the new '
+          'plugin) still writes', (tester) async {
+        final store = MemorySettingsStore();
+        final ops = FakeInstallOps()..onPrepare = () async => Ok(heldSeekbar());
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          reduceMotion: true,
+          settings: store,
+          overrides: [installedSeekStylesProvider.overrideWith(_NoStyles.new)],
+          onTap: (c) => _open(c, ops),
+        );
+        await tester.tap(find.text('Install'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Use now'));
+        await tester.pumpAndSettle();
+        expect(find.text('Neon is no longer installed'), findsNothing);
+        expect(store.read(seekBarStyleSetting.key), 'plugin:id-demo');
+        expect(find.text('Seek bar: Neon'), findsOneWidget);
+      });
+
+      testWidgets('a failed save of Use now is shown, not only logged', (
+        tester,
+      ) async {
+        final store = FailingSettingsStore(failKey: seekBarStyleSetting.key);
+        final ops = FakeInstallOps()..onPrepare = () async => Ok(heldSeekbar());
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          reduceMotion: true,
+          settings: store,
+          onTap: (c) => _open(c, ops),
+        );
+        await tester.tap(find.text('Install'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Use now'));
+        await tester.pumpAndSettle();
+        expect(find.text('Couldn’t choose Neon'), findsOneWidget);
+        expect(find.text('Seek bar: Neon'), findsNothing);
       });
 
       testWidgets('while loading the line names images, not scripts', (
@@ -141,6 +240,7 @@ void main() {
           tester,
           ops: ops,
           size: size,
+          reduceMotion: true,
           settle: false,
           onTap: (c) => _open(c, ops),
         );

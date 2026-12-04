@@ -6,12 +6,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
+import '../../../../playback/domain/seek_style_draw.dart';
+import '../../../../playback/domain/seek_style_resolver.dart';
+import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
-import '../../../../playback/ui/seek_bar_look.dart' show seekColoursOf;
 import 'seek_bar_preview_clock.dart';
+import 'seek_bar_draw_views.dart';
 import 'seek_bar_preview_draw.dart';
-import 'seek_bar_previews.dart';
-import 'seek_bar_style_labels.dart' show seekBarStyleTitle;
+import 'seek_bar_style_labels.dart' show seekBarDrawnTitle;
 import '../../../../foundation/format/duration_clock.dart';
 
 /// A seek bar of [style] at the stored options of its group, moved by
@@ -23,12 +25,22 @@ class SeekDemoBar extends ConsumerStatefulWidget {
   const SeekDemoBar({
     super.key,
     required this.clock,
-    required this.style,
+    required SeekBarStyle this.style,
     this.levels,
-  });
+  }) : draw = null;
+
+  /// A bar of an already resolved style (a plugin, or a built-in with its
+  /// options): the sheet of a plugin and the Xem trước block use it.
+  const SeekDemoBar.draw({
+    super.key,
+    required this.clock,
+    required SeekStyleDraw this.draw,
+    this.levels,
+  }) : style = null;
 
   final SeekPreviewClock clock;
-  final SeekBarStyle style;
+  final SeekBarStyle? style;
+  final SeekStyleDraw? draw;
 
   /// Waveform of the playing track; null draws the sample.
   final Uint8List? levels;
@@ -58,13 +70,13 @@ class _SeekDemoBarState extends ConsumerState<SeekDemoBar> {
       color: Theme.of(context).colorScheme.onSurfaceVariant,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final style = widget.style;
-    final tuning = ref.watch(seekStyleTuningProvider);
-    final wave = waveOptionsOf(tuning, style);
-    final squiggle = squiggleOptionsOf(tuning, style);
-    final flat = flatOptionsOf(tuning, style);
-    final paint = ref.watch(seekPaintProvider);
-    final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
+    final draw =
+        widget.draw ??
+        seekStyleDrawOf(
+          DrawnBuiltin(widget.style!),
+          ref.watch(seekStyleTuningProvider),
+        );
+    final render = watchSeekRender(context, ref, draw);
     return ListenableBuilder(
       listenable: widget.clock,
       builder: (context, _) {
@@ -75,16 +87,12 @@ class _SeekDemoBarState extends ConsumerState<SeekDemoBar> {
           children: [
             SizedBox(
               height: seekBandHeight,
-              child: buildSeekStyleBar(
-                style: widget.style,
+              child: buildSeekDrawBar(
+                draw: draw,
+                render: render,
                 position: clock.position,
                 duration: clock.duration,
                 onSeek: clock.seekTo,
-                wave: wave,
-                squiggle: squiggle,
-                flat: flat,
-                paint: paint,
-                colors: colors,
                 playing: clock.playing,
                 levels: widget.levels,
                 semanticLabel: l10n.playbackSeek,
@@ -135,16 +143,27 @@ class SeekPreviewCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final chosen = ref.watch(seekBarStyleProvider);
+    final resolved = ref.watch(resolvedSeekStyleProvider);
     final draw = ref.watch(seekPreviewDrawProvider);
-    final name = seekBarStyleTitle(l10n, chosen);
-    final notices = [
+    // Pending (a stored plugin while the plugins load): no name, no notice.
+    final pending = resolved.mainPending || draw.draw == null;
+    final name = seekBarDrawnTitle(l10n, resolved.shownMain);
+    final unreadable = resolved.unreadableMain;
+    final notices = <(IconData, String)>[
+      if (!pending && unreadable != null)
+        (
+          KIcons.errorCircle,
+          l10n.settingsSeekBarNoticeUnreadable(unreadable.name),
+        ),
       if (MediaQuery.disableAnimationsOf(context))
-        l10n.settingsSeekBarNoticeReduceMotion,
-      if (draw.fallbackShown)
-        l10n.settingsSeekBarNoticeNoWave(
-          seekBarStyleTitle(l10n, draw.style),
-          name,
+        (KIcons.info, l10n.settingsSeekBarNoticeReduceMotion),
+      if (!pending && draw.fallbackShown)
+        (
+          KIcons.info,
+          l10n.settingsSeekBarNoticeNoWave(
+            seekBarDrawnTitle(l10n, draw.draw!.drawn),
+            name,
+          ),
         ),
     ];
     return Column(
@@ -163,22 +182,31 @@ class SeekPreviewCard extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SeekDemoBar(
-                  clock: clock,
-                  style: draw.style,
-                  levels: draw.levels,
-                ),
+                if (draw.draw case final drawn?)
+                  SeekDemoBar.draw(
+                    clock: clock,
+                    draw: drawn,
+                    levels: draw.levels,
+                  )
+                else
+                  const SizedBox(height: seekBandHeight),
                 const KGap(6),
                 _playRow(context, l10n, scheme),
                 const KGap(KSpace.x2),
-                _footer(context, l10n, scheme, name),
+                _footer(context, l10n, scheme, name, pending),
               ],
             ),
           ),
         ),
-        for (final message in notices) ...[
+        for (final (icon, message) in notices) ...[
           const KGap(KSpace.x2),
-          KInlineNotice(icon: KIcons.info, message: message),
+          KInlineNotice(
+            icon: icon,
+            message: message,
+            tone: icon == KIcons.errorCircle
+                ? KInlineNoticeTone.error
+                : KInlineNoticeTone.normal,
+          ),
         ],
       ],
     );
@@ -220,6 +248,7 @@ class SeekPreviewCard extends ConsumerWidget {
     AppLocalizations l10n,
     ColorScheme scheme,
     String name,
+    bool pending,
   ) {
     final text = Theme.of(context).textTheme.bodyMedium;
     return DecoratedBox(
@@ -231,18 +260,20 @@ class SeekPreviewCard extends ConsumerWidget {
         child: Row(
           children: [
             Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: '${l10n.settingsSeekBarInUse} '),
-                    TextSpan(
-                      text: name,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+              child: pending
+                  ? const SizedBox.shrink()
+                  : Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: '${l10n.settingsSeekBarInUse} '),
+                          TextSpan(
+                            text: name,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                      style: text,
                     ),
-                  ],
-                ),
-                style: text,
-              ),
             ),
             const KGap(KSpace.x2),
             KModalButton(
@@ -250,7 +281,7 @@ class SeekPreviewCard extends ConsumerWidget {
               semanticLabel: l10n.settingsSeekBarTuneFor(name),
               emphasis: KModalEmphasis.tonal,
               icon: KIcons.customise,
-              onPressed: onCustomise,
+              onPressed: pending ? null : onCustomise,
             ),
           ],
         ),

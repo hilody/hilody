@@ -3,25 +3,21 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../playback/domain/seek_bar_style.dart';
+import '../../../../playback/domain/seek_style_draw.dart';
 import '../../../../playback/domain/waveform.dart';
 import '../../../../playback/state/playback_providers.dart';
-import '../../../../playback/state/installed_seek_styles_provider.dart';
-import '../../../../playback/state/seek_bar_style_provider.dart';
+import '../../../../playback/state/seek_style_draw_provider.dart';
 import '../../../../playback/state/waveform_providers.dart';
-import 'seek_bar_fallback_picker.dart' show seekFallbackStyle;
 
-/// What the "Xem trước" bar draws: the chosen [style] (sample waveform), or
-/// the playing track's [levels], or the ★ style when the playing track has no
-/// waveform ([fallbackShown]).
+/// What the "Xem trước" bar draws: the style in use ([draw], a built-in or a
+/// plugin; what the resolver shows, so an unreadable plugin is Vạch), over
+/// the playing track's [levels] or the sample, or the ★ style when the
+/// playing track has no waveform ([fallbackShown]). A null [draw] is pending:
+/// the stored style is a plugin and the installed plugins still load.
 class SeekPreviewDraw {
-  const SeekPreviewDraw({
-    required this.style,
-    this.levels,
-    this.fallbackShown = false,
-  });
+  const SeekPreviewDraw({this.draw, this.levels, this.fallbackShown = false});
 
-  /// The style to draw: the chosen one, or the ★ style when [fallbackShown].
-  final SeekBarStyle style;
+  final SeekStyleDraw? draw;
 
   /// Waveform of the playing track when it is ready; null draws the sample.
   final Uint8List? levels;
@@ -33,26 +29,24 @@ class SeekPreviewDraw {
   @override
   bool operator ==(Object other) =>
       other is SeekPreviewDraw &&
-      other.style == style &&
+      other.draw == draw &&
       identical(other.levels, levels) &&
       other.fallbackShown == fallbackShown;
 
   @override
-  int get hashCode => Object.hash(style, levels, fallbackShown);
+  int get hashCode => Object.hash(draw, levels, fallbackShown);
 }
 
 /// Follows the current track: nothing playing, or a track whose waveform is
 /// still being decided, draws the sample; a track with a waveform draws it; a
-/// track with a **settled** "no waveform" draws the ★ style when the chosen
-/// style is a wave kind. Only a style that needs a waveform watches it, so the
-/// decoder never runs for a flat bar.
+/// track with a **settled** "no waveform" draws the ★ style when the style in
+/// use is on a wave base. Only a style that needs a waveform watches it, so
+/// the decoder never runs for a flat bar.
 final seekPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>((ref) {
-  final chosen = ref.watch(seekBarStyleProvider);
-  final squiggle = ref.watch(
-    seekStyleTuningProvider.select((t) => squiggleOptionsOf(t, chosen)),
-  );
-  final plain = SeekPreviewDraw(style: chosen);
-  if (!needsWaveform(chosen, squiggle)) return plain;
+  final main = ref.watch(seekMainDrawProvider);
+  if (main == null) return const SeekPreviewDraw();
+  final plain = SeekPreviewDraw(draw: main);
+  if (!main.needsWaveform) return plain;
   final entry = ref.watch(nowPlayingProvider.select((n) => n.value?.entryId));
   if (entry == null) return plain;
   final view = ref.watch(waveformProvider).value;
@@ -60,14 +54,15 @@ final seekPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>((ref) {
   if (view == null || view.entryId != entry) return plain;
   return switch (view.status) {
     WaveformStatus.computing => plain,
-    WaveformStatus.ready => SeekPreviewDraw(style: chosen, levels: view.levels),
-    // Only a wave kind is replaced; the squiggle that follows the music stays
+    WaveformStatus.ready => SeekPreviewDraw(draw: main, levels: view.levels),
+    // Only a wave base is replaced; the squiggle that follows the music stays
     // the squiggle and drifts, as the real bar does.
-    WaveformStatus.none when waveSeekBarStyles.contains(chosen) =>
-      SeekPreviewDraw(
-        style: seekFallbackStyle(ref.watch(seekBarFallbackShownProvider)),
-        fallbackShown: true,
-      ),
+    WaveformStatus.none when waveSeekBarStyles.contains(main.base) => () {
+      final star = ref.watch(seekFallbackDrawProvider);
+      return star == null
+          ? plain
+          : SeekPreviewDraw(draw: star, fallbackShown: true);
+    }(),
     WaveformStatus.none => plain,
   };
 });

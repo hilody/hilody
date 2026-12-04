@@ -1366,7 +1366,7 @@
       }
     }
   },
-  "pluginsSkCodeNone": "Không có: Kanaru tự vẽ theo khai báo, trong dải thanh tua",
+  "pluginsSkCodeNone": "Không có tệp mã: Kanaru tự vẽ theo khai báo, trong dải thanh tua",
   "pluginsSkBaseStar": "{base} · dùng được làm ★",
   "@pluginsSkBaseStar": {
     "placeholders": {
@@ -1394,5 +1394,36 @@
       }
     }
   },
-  "pluginsRemovePackage": "Gói của plugin (khai báo và ảnh)"
+  "pluginsRemovePackage": "Gói của plugin (khai báo và ảnh)",
+  "pluginsRemoveSeekBars": "Thanh tua về Vạch.",
+  "pluginsRemoveSeekStar": "★ về Thanh phẳng.",
+  "pluginsRemovedNote": "Đã gỡ “{name}”. {note}",
+  "@pluginsRemovedNote": {"placeholders": {"name": {"type": "String"}, "note": {"type": "String"}}},
+  "pluginsPkgUseNow": "Dùng ngay",
+  "pluginsSkUsed": "Thanh tua: {name}",
+  "@pluginsSkUsed": {"placeholders": {"name": {"type": "String"}}},
+  "pluginsSkPreview": "Xem trước",
+  "pluginsSkFactHost": "Host khai trong manifest",
+  "pluginsSkFactHostSub": "Không có: gói không kết nối mạng",
+  "pluginsSkValueNone": "Không có",
+  "pluginsSkFactImage": "Ảnh",
+  "pluginsSkFactAnimation": "Hoạt ảnh",
+  "pluginsSkFactImageSub": "PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ 2048 px",
+  "pluginsSkFactAnimationSub": "1 Lottie JSON, không tải gì thêm",
+  "pluginsSkValuePass": "Đạt",
+  "pluginsSkFactSize": "Kích thước",
+  "pluginsSkBaseCanStar": "Dùng được làm ★ khi bài chưa có dạng sóng",
+  "pluginsSkBaseNoStar": "Kiểu sóng: không làm ★ được",
+  "pluginsSkShaPending": "Nội dung được kiểm tra là gói sắp cài (sha256 {sha}), không phải repo.",
+  "@pluginsSkShaPending": {"placeholders": {"sha": {"type": "String"}}},
+  "pluginsSkShaInstalled": "Nội dung được kiểm tra là gói đang cài (sha256 {sha}), không phải repo.",
+  "@pluginsSkShaInstalled": {"placeholders": {"sha": {"type": "String"}}},
+  "pluginsSkFactsDialogSub": "{name} · bản {version} · gói đang cài",
+  "@pluginsSkFactsDialogSub": {"placeholders": {"name": {"type": "String"}, "version": {"type": "int"}}},
+  "pluginsSkFactsSummary": "{package} · không có cờ",
+  "@pluginsSkFactsSummary": {"placeholders": {"package": {"type": "String"}}},
+  "pluginsSkUseGone": "{name} không còn được cài",
+  "@pluginsSkUseGone": {"placeholders": {"name": {"type": "String"}}},
+  "pluginsSkUseFailed": "Không chọn được {name}",
+  "@pluginsSkUseFailed": {"placeholders": {"name": {"type": "String"}}}
 }

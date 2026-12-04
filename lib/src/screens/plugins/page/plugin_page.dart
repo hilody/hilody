@@ -15,6 +15,7 @@ import '../../../plugins/state/plugin_run_provider.dart'
     show pluginPauseProvider;
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../settings/ui/settings_scaffold.dart';
+import '../common/seekbar_preview_block.dart';
 import '../plugin_paths.dart';
 import '../remove/remove_flow.dart';
 import '../config/config_form.dart';
@@ -157,6 +158,12 @@ class _PluginPageState extends ConsumerState<PluginPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: SettingsScaffold.blockGap,
         children: [
+          if (data.kind == PluginKind.seekbar)
+            SetupSection(
+              title: Text(l10n.pluginsSkPreview),
+              card: false,
+              children: [InstalledSeekbarPreview(installId: widget.installId)],
+            ),
           DetailsBlock(data: data),
           if (hasConfig)
             ConfigSlot(

@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
@@ -28,6 +29,8 @@ Future<void> _pump(
   PluginKind kind = PluginKind.aiChat,
   StoreItemState state = StoreItemState.installed,
   bool showSetupStatus = true,
+  String name = 'Chat',
+  double width = 800,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -40,15 +43,18 @@ Future<void> _pump(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: StoreRowFrame(
-            row: StoreRowView(
-              installId: 'id-ai',
-              name: 'Chat',
-              author: 'kanaru313',
-              kind: kind,
-              state: state,
+          body: SizedBox(
+            width: width,
+            child: StoreRowFrame(
+              row: StoreRowView(
+                installId: 'id-ai',
+                name: name,
+                author: 'kanaru313',
+                kind: kind,
+                state: state,
+              ),
+              showSetupStatus: showSetupStatus,
             ),
-            showSetupStatus: showSetupStatus,
           ),
         ),
       ),
@@ -95,5 +101,30 @@ void main() {
       showSetupStatus: false,
     );
     expect(find.text('Needs API key'), findsNothing);
+  });
+
+  testWidgets('a long name stays on one line for every kind', (tester) async {
+    const long =
+        'A plugin with a very long name that cannot fit the row width at all '
+        'and keeps going and going';
+    for (final kind in PluginKind.values) {
+      await _pump(
+        tester,
+        readiness: const ChatReady(),
+        kind: kind,
+        name: long,
+        width: 360,
+      );
+      final text = tester.widget<Text>(find.text(long));
+      expect(text.maxLines, 1, reason: kind.name);
+      expect(text.overflow, TextOverflow.ellipsis, reason: kind.name);
+      final box = tester.renderObject<RenderParagraph>(find.text(long));
+      expect(box.didExceedMaxLines, isTrue, reason: kind.name);
+      expect(
+        box.size.height,
+        lessThan(box.text.style!.fontSize! * 2),
+        reason: kind.name,
+      );
+    }
   });
 }

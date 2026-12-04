@@ -1,11 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../platform/domain/document_picker.dart';
+import '../../../playback/domain/seek_style_choice.dart';
+import '../../../playback/state/seek_bar_style_provider.dart';
 import '../../../plugins/domain/install/prepare_result.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/install_ops.dart';
@@ -14,6 +18,8 @@ import '../problems/install_problem_dialog.dart';
 import 'package_controller.dart';
 import 'package_exit.dart';
 import 'plugin_package_screen.dart';
+
+final _log = Logger('plugin_install');
 
 /// Opens the install / update screen over [start] and follows what it says:
 /// a SnackBar when the plugin was written, the problem dialog when the
@@ -31,11 +37,23 @@ Future<void> runPackageFlow(
   // Taken before any await: the page that started the flow may be gone when
   // the SnackBar shows. Without a router (a bare test host) there is no [Mở].
   final router = GoRouter.maybeOf(context);
+  final container = ProviderScope.containerOf(context, listen: false);
   void announce(PackageInstalled installed) {
     if (installed.updated) {
       showAppSnackBarOn(
         messenger,
         l10n.pluginsPkgUpdated(installed.name, installed.version),
+      );
+      return;
+    }
+    if (installed.kind == PluginKind.seekbar) {
+      // The style is not chosen by installing; "Dùng ngay" chooses it.
+      showAppSnackBarOn(
+        messenger,
+        l10n.pluginsPkgInstalled(installed.name),
+        actionLabel: l10n.pluginsPkgUseNow,
+        onAction: () =>
+            unawaited(_useSeekStyle(container, messenger, l10n, installed)),
       );
       return;
     }
@@ -73,6 +91,28 @@ Future<void> runPackageFlow(
         starter = () => ops.prepareAfterRefresh(held);
     }
   }
+}
+
+/// "Dùng ngay": stores `plugin:<id>` as the seek bar style, then says so.
+Future<void> _useSeekStyle(
+  ProviderContainer container,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+  PackageInstalled installed,
+) async {
+  // No installed-list check: that list can still be the one from before the
+  // install. A plugin removed meanwhile is shown as the built-in bar by the
+  // resolver, which keeps the stored value.
+  try {
+    await container
+        .read(seekStyleChoiceProvider.notifier)
+        .set(PluginSeekStyle(installed.installId));
+  } on Object catch (e) {
+    _log.warning('Could not choose the installed seek bar style: $e');
+    showAppSnackBarOn(messenger, l10n.pluginsSkUseFailed(installed.name));
+    return;
+  }
+  showAppSnackBarOn(messenger, l10n.pluginsSkUsed(installed.name));
 }
 
 Future<PackageExit?> _showPackageScreen(

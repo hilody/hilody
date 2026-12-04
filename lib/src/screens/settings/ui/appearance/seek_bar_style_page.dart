@@ -4,7 +4,10 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../playback/domain/plugin_seek_style.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
+import '../../../../playback/domain/seek_style_choice.dart';
+import '../../../../playback/domain/seek_style_resolver.dart';
 import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
 import '../../../../playback/ui/seek_bar_look.dart' show seekColoursOf;
@@ -13,6 +16,8 @@ import '../../settings_routes.dart';
 import '../settings_scaffold.dart';
 import 'seek_bar_colour_section.dart';
 import 'seek_bar_fallback_picker.dart';
+import 'seek_bar_plugin_group.dart';
+import 'seek_bar_plugin_sheet.dart';
 import 'seek_bar_preview_card.dart';
 import 'seek_bar_preview_clock.dart';
 import 'seek_bar_previews.dart';
@@ -56,6 +61,29 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
     returnFocus: FocusManager.instance.primaryFocus,
   );
 
+  void _customisePlugin(InstalledSeekStyle plugin, {BuildContext? listSheet}) =>
+      showSeekBarPluginSheet(
+        context,
+        installId: plugin.installId,
+        listSheet: listSheet,
+        clock: _clock,
+        returnFocus: FocusManager.instance.primaryFocus,
+      );
+
+  /// The sheet of the style in use (the plugin's, or the built-in one that is
+  /// drawn: Vạch while a plugin cannot be read).
+  void _customiseShown() {
+    final shown = ref.read(resolvedSeekStyleProvider).shownMain;
+    switch (shown) {
+      case DrawnBuiltin(:final style):
+        _customise(style);
+      case DrawnPlugin(:final plugin):
+        _customisePlugin(plugin);
+      case null:
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -72,10 +100,7 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
         ),
       ],
       children: [
-        SeekPreviewCard(
-          clock: _clock,
-          onCustomise: () => _customise(ref.read(seekBarStyleProvider)),
-        ),
+        SeekPreviewCard(clock: _clock, onCustomise: _customiseShown),
         SetupSection(
           card: false,
           title: Text(title),
@@ -83,7 +108,10 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
           hintTooltip: l10n.settingsSectionHintTooltip(title),
           hintTitle: title,
           children: [
+            _groupLabel(context, l10n.settingsSeekBarGroupBuiltin),
+            const KGap(KSpace.x2),
             _cards(l10n),
+            SeekBarPluginGroup(clock: _clock, onTune: _customisePlugin),
             const KGap(KSpace.x3),
             SetupCard(children: [_fallbackRow(l10n)]),
           ],
@@ -93,22 +121,33 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
     );
   }
 
+  Widget _groupLabel(BuildContext context, String text) => Text(
+    text,
+    style: Theme.of(context).textTheme.titleSmall
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+  );
+
   Widget _cards(AppLocalizations l10n) {
-    final style = ref.watch(seekBarStyleProvider);
-    final fallback = ref.watch(seekBarFallbackShownProvider);
+    final resolved = ref.watch(resolvedSeekStyleProvider);
     final tuning = ref.watch(seekStyleTuningProvider);
     final paint = ref.watch(seekPaintProvider);
     final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
+    final shown = resolved.shownMain;
+    final shownStyle = shown is DrawnBuiltin ? shown.style : null;
+    final star = resolved.shownFallback;
     return ValueListenableBuilder<bool>(
       valueListenable: _clock.playingListenable,
-      builder: (context, playing, _) => KPreviewCardGroup<SeekBarStyle>(
-        selected: style,
-        onChanged: (value) =>
-            ref.read(seekBarStyleProvider.notifier).set(value),
+      builder: (context, playing, _) => KPreviewCardGroup<SeekStyleChoice?>(
+        selected: shownStyle == null ? null : BuiltinSeekStyle(shownStyle),
+        onChanged: (value) {
+          if (value != null) {
+            ref.read(seekStyleChoiceProvider.notifier).set(value);
+          }
+        },
         options: [
           for (final kind in SeekBarStyle.values)
-            KPreviewOption(
-              value: kind,
+            KPreviewOption<SeekStyleChoice?>(
+              value: BuiltinSeekStyle(kind),
               preview: SeekStylePreview(
                 style: kind,
                 wave: waveOptionsOf(tuning, kind),
@@ -117,16 +156,21 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
                 paint: paint,
                 colors: colors,
                 playing: playing,
-                animate: kind == style,
+                animate: kind == shownStyle,
               ),
               title: seekBarStyleTitle(l10n, kind),
               caption: seekBarStyleCaption(l10n, kind),
-              fallback: seekFallbackOf(kind) == fallback,
+              fallback: star == DrawnBuiltin(kind),
               fallbackLabel: l10n.settingsSeekBarFallbackMark,
               selectedHint: l10n.settingsSeekBarCardSelectedHint(
                 seekBarStyleTitle(l10n, kind),
               ),
-              onReselect: () => _customise(kind),
+              // A tap on the shown card opens its sheet only when it is also
+              // the stored choice; Vạch standing in for an unreadable plugin
+              // is chosen (written) instead, so the stored plugin gives way.
+              onReselect: resolved.main == BuiltinSeekStyle(kind)
+                  ? () => _customise(kind)
+                  : null,
             ),
         ],
       ),
@@ -135,13 +179,16 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
 
   /// Last row of the section: the style shown while a track has no waveform.
   Widget _fallbackRow(AppLocalizations l10n) {
-    final shown = ref.watch(seekBarFallbackShownProvider);
+    final resolved = ref.watch(resolvedSeekStyleProvider);
+    final shown = resolved.shownFallback;
+    final name = seekBarDrawnTitle(l10n, shown);
+    final broken = resolved.unreadableFallback;
     return SetupValueRow(
       title: Text(l10n.settingsSeekBarFallbackRowTitle),
       value: Text(
-        l10n.settingsSeekBarFallbackRowValue(
-          seekBarStyleTitle(l10n, seekFallbackStyle(shown)),
-        ),
+        broken == null
+            ? l10n.settingsSeekBarFallbackRowValue(name)
+            : l10n.settingsSeekBarFallbackRowValueBroken(name, broken.name),
       ),
       onTap: () => showSeekBarFallbackPicker(
         context,
