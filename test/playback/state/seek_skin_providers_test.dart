@@ -305,4 +305,20 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(codec.live, 0);
   });
+  group('density key', () {
+    test('rounds to a quarter and clamps to 1..4', () {
+      expect(normalizeSkinDpr(2.62), 2.5);
+      expect(normalizeSkinDpr(2.63), 2.75);
+      expect(normalizeSkinDpr(0.4), 1);
+      expect(normalizeSkinDpr(9), 4);
+      expect(normalizeSkinDpr(double.nan), 1);
+      expect(normalizeSkinDpr(double.infinity), 1);
+    });
+
+    test('near densities make one key, so one decode', () async {
+      final p = await install('rocket');
+      expect(seekSkinKey(p.style(), 2.6), seekSkinKey(p.style(), 2.55));
+      expect(seekSkinKey(p.style(), 2.6), isNot(seekSkinKey(p.style(), 3)));
+    });
+  });
 }

@@ -138,6 +138,19 @@ final seekSkinLoaderProvider = Provider<SeekSkinLoader>(
 /// a style that is already loaded, so the provider never reads the plugin list.
 typedef SeekSkinKey = ({InstalledSeekStyle style, double dpr});
 
+/// The key for [style] at the screen's [dpr], rounded to the nearest 0.25 and
+/// clamped to 1..4, so a window dragged between screens or a fractional scale
+/// does not decode the same skin again for every tiny difference. A value that
+/// is not a finite number counts as 1. Callers build keys through this.
+SeekSkinKey seekSkinKey(InstalledSeekStyle style, double dpr) =>
+    (style: style, dpr: normalizeSkinDpr(dpr));
+
+/// [dpr] rounded to 0.25 and clamped to 1..4 (see [seekSkinKey]).
+double normalizeSkinDpr(double dpr) {
+  if (!dpr.isFinite) return 1;
+  return ((dpr * 4).round() / 4).clamp(1.0, 4.0);
+}
+
 Duration? _noRetry(int count, Object error) => null;
 
 /// The decoded images of an installed plugin's skin.
@@ -189,7 +202,7 @@ final seekSkinProvider = FutureProvider.autoDispose
         return decodeSkin(
           spec,
           assets,
-          key.dpr,
+          normalizeSkinDpr(key.dpr),
           loader: loader,
           isCancelled: () => disposed,
         );
@@ -236,7 +249,7 @@ final packageSkinProvider = FutureProvider.autoDispose
             () => decodeSkin(
               package.spec,
               package.assets,
-              package.dpr,
+              normalizeSkinDpr(package.dpr),
               loader: loader,
               isCancelled: () => disposed,
             ),
