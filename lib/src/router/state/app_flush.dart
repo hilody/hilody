@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../database/state/database_providers.dart';
 import '../../extension/state/extension_providers.dart';
 import '../../extension/state/registry_entries.dart';
 import '../../platform/state/settings_providers.dart';
@@ -57,8 +58,9 @@ Future<void> flushLive(ProviderContainer container) async {
 }
 
 /// Writes pending state to disk: the settings store first, then every flush
-/// hook of the registry in order. A failing step is logged and does not stop
-/// the others.
+/// hook of the registry in order, and last the database log is checkpointed
+/// into the main file (the app is killed more often than closed). A failing
+/// step is logged and does not stop the others.
 Future<void> flushApp(ProviderContainer container) async {
   try {
     await container.read(settingsStoreProvider).flush();
@@ -72,6 +74,7 @@ Future<void> flushApp(ProviderContainer container) async {
       _log.warning('flush hook failed', error, stack);
     }
   }
+  await checkpointWalOnFlush(container);
 }
 
 class _Run {

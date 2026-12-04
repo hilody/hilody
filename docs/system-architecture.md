@@ -60,7 +60,8 @@ main.dart
   emitted by the implementation itself when it comes (its own timer). The Free build
   (`FreeLicenseService`) is always `locked` and never emits.
 - **Flush and exit**: `KanaruApp` owns one `AppLifecycleListener`. On hidden or
-  paused it flushes the settings store, then the registry's flush hooks. On an
+  paused it flushes the settings store, then the registry's flush hooks, then
+  checkpoints the database log (`AppDatabase.checkpointWal`, see the database doc). On an
   exit request it first runs the registry's before-exit hooks (pause), then does
   the same, capped at 2 s in total. On Linux the window close goes
   through `WindowCloseGuard` (`window_manager` close callbacks), installed by

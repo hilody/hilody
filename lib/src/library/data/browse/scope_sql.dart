@@ -48,12 +48,20 @@ String ownedAlbumsClause({bool owned = true}) =>
     '${owned ? '' : 'NOT '}IN ${ownedAlbumsSql()}';
 
 /// A [SqlWhere] that starts with the visible-track condition on `tracks t`.
-/// When [scope] is [AlbumArtistSongs] or [albumKeyList] is true (a clause
-/// that keeps albums from a short key list follows: [ownedAlbumsClause] or
-/// the featuring list), the status test hides its index, so the
-/// album key index drives the query even without `ANALYZE`.
+/// When [scope] is [AlbumArtistSongs], [ArtistSongs], [GenreSongs] or
+/// [ComposerSongs], or [albumKeyList] is true (a clause that keeps albums
+/// from a short key list follows: [ownedAlbumsClause] or the featuring
+/// list), the status test hides its index, so the album key index or the
+/// child-table key drives the query even without `ANALYZE`. (Without
+/// statistics SQLite reads every visible track by status for the child-table
+/// scopes: 24-27 ms at 100k tracks, 0.8 ms driven from the child key.)
 SqlWhere visibleScopeWhere(SongScope scope, {bool albumKeyList = false}) {
-  final hide = albumKeyList || scope is AlbumArtistSongs;
+  final hide =
+      albumKeyList ||
+      scope is AlbumArtistSongs ||
+      scope is ArtistSongs ||
+      scope is GenreSongs ||
+      scope is ComposerSongs;
   return SqlWhere()..add(visibleTrackWhere('t', statusIndex: !hide));
 }
 

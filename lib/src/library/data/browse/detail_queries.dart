@@ -69,15 +69,25 @@ Future<GroupShelves> groupShelves(AppDatabase db, SongScope scope) async {
   return GroupShelves(artists: artists, albums: albums);
 }
 
-/// Track and duration totals of [scope].
-Future<GroupTotals> groupTotals(AppDatabase db, SongScope scope) async {
+/// The exact statement [groupTotals] runs; public for the plan test.
+({String sql, List<Variable> vars}) groupTotalsQuery(SongScope scope) {
   final where = scopedVisibleWhere(scope);
-  final row = await db
-      .customSelect(
+  return (
+    sql:
         'SELECT COUNT(*) AS tracks, '
         'SUM(coalesce(t.duration_ms, 0)) AS duration '
         'FROM tracks t WHERE ${where.sql}',
-        variables: where.vars,
+    vars: where.vars,
+  );
+}
+
+/// Track and duration totals of [scope].
+Future<GroupTotals> groupTotals(AppDatabase db, SongScope scope) async {
+  final q = groupTotalsQuery(scope);
+  final row = await db
+      .customSelect(
+        q.sql,
+        variables: q.vars,
         readsFrom: {db.tracks, ...scopeTables(db, scope)},
       )
       .getSingle();
