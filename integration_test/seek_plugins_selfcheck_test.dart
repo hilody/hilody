@@ -436,6 +436,7 @@ void main() {
     debugPrint('$_p zips from $zipDir');
     String? original;
     int? originalUpdated;
+    final db = container.read(appDatabaseProvider);
     try {
       Future<String?> install(String slug) async {
         final path = '$zipDir/$slug.zip';
@@ -1216,7 +1217,6 @@ void main() {
       }
 
       // ---- destructive states last: broken and removed plugins ---------------
-      final db = container.read(appDatabaseProvider);
       Future<void> brokenState(String prefix, Finder scope) async {
         if (installed('neon') == null) return;
         final id = idOf('neon');
@@ -1364,7 +1364,7 @@ void main() {
       if (original != null) {
         await (db.update(
           db.plugins,
-        )..where((t) => t.installId.equals(idOf('neon')))).write(
+        )..where((t) => t.installId.equals(installIds['neon'] ?? ''))).write(
           PluginsCompanion(
             manifestJson: Value(original!),
             updatedAt: Value((originalUpdated ?? 0) + 3),
