@@ -113,6 +113,12 @@ abstract final class KIcons {
 
   /// "Tuỳ chỉnh" action of a preview card.
   static const IconData customise = FluentIcons.options_24_regular;
+
+  /// A value the user cannot change (a locked row of a customise sheet).
+  static const IconData lockClosed = FluentIcons.lock_closed_24_regular;
+
+  /// Something that cannot be read or used (an unreadable plugin style).
+  static const IconData errorCircle = FluentIcons.error_circle_24_regular;
   static const IconData sortAsc = FluentIcons.arrow_sort_up_24_regular;
   static const IconData sortDesc = FluentIcons.arrow_sort_down_24_regular;
 

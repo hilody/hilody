@@ -7,6 +7,10 @@ import '../../tokens/k_space.dart';
 /// cards with and without a ★ or ⚙ stay the same height.
 const double seekStyleTitleLineHeight = 32;
 
+/// Height of the picture slot of a card (the preview of the seek band, 72 dp
+/// at 78 %), which an unreadable card's error tile keeps.
+const double seekStylePreviewSlot = 56;
+
 /// Size of the ★ before the title (a passive mark, not a button).
 const double seekStyleStarSize = 16;
 

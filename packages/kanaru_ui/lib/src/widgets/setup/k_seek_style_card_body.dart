@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../icons/k_icons.dart';
+import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
@@ -22,6 +24,7 @@ class SeekStyleCardBody extends StatelessWidget {
     required this.caption,
     required this.selected,
     required this.fallback,
+    this.unreadable = false,
   });
 
   final Widget preview;
@@ -29,6 +32,10 @@ class SeekStyleCardBody extends StatelessWidget {
   final String caption;
   final bool selected;
   final bool fallback;
+
+  /// An error tile with `error_circle` replaces [preview]; the caption is in
+  /// the `error` colour.
+  final bool unreadable;
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +46,7 @@ class SeekStyleCardBody extends StatelessWidget {
       fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
     );
     final captionStyle = text.bodySmall!.copyWith(
-      color: scheme.onSurfaceVariant,
+      color: unreadable ? scheme.error : scheme.onSurfaceVariant,
     );
     // Height of two caption lines at the current text scale.
     // (a laid-out line is a whole number of logical pixels tall).
@@ -64,12 +71,27 @@ class SeekStyleCardBody extends StatelessWidget {
           ExcludeSemantics(
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: scheme.surface,
+                color: unreadable ? scheme.errorContainer : scheme.surface,
                 borderRadius: KRadius.md,
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: KSpace.x1),
-                child: Center(child: preview),
+                child: Center(
+                  child: unreadable
+                      // Same height as the picture it replaces, so the card
+                      // is as tall as the others.
+                      ? SizedBox(
+                          height: seekStylePreviewSlot,
+                          child: Center(
+                            child: Icon(
+                              KIcons.errorCircle,
+                              size: KIconSize.lg,
+                              color: scheme.onErrorContainer,
+                            ),
+                          ),
+                        )
+                      : preview,
+                ),
               ),
             ),
           ),

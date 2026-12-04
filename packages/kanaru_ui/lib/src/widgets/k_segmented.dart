@@ -11,10 +11,15 @@ class KSegment<T> {
     required this.value,
     required this.label,
     this.enabled = true,
+    this.leading,
   });
 
   final T value;
   final String label;
+
+  /// A small picture before the label (for example the colour dots of a
+  /// plugin's own colours). Decoration only: the label is the spoken name.
+  final Widget? leading;
 
   /// False dims the segment (M3 disabled opacity); it cannot be tapped, takes
   /// no focus and the arrow keys step over it. Semantics report it disabled.
@@ -141,6 +146,7 @@ class _KSegmentedState<T> extends State<KSegmented<T>> {
         },
         child: KSegmentedPart(
           label: widget.segments[i].label,
+          leading: widget.segments[i].leading,
           selected: widget.segments[i].value == widget.value,
           focusNode: _nodes[i],
           onTap: widget.segments[i].enabled

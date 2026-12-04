@@ -9,6 +9,7 @@ import '../k_gap.dart';
 import '../k_icon_button.dart';
 import '../k_modal_button.dart';
 import '../k_segmented.dart';
+import 'k_locked_row.dart';
 
 /// Max width of a segmented control in a [KCustomiseSheetFrame] on desktop.
 const double _segmentedMaxWidth = 420;
@@ -20,7 +21,8 @@ const double _rowResetHeight = 32;
 /// [title] with a close button, a [preview] slot on the `surface` colour, an
 /// optional [caption] (and a smaller [subline], straight under it as the
 /// mockup draws it) under it, the option [children] (usually [KSegmentedRow]s)
-/// and a "reset" button at the end.
+/// and a "reset" button at the end, with an optional destructive remove
+/// button ([onRemove]) at the far end of the same line.
 ///
 /// Changes apply as they are made, so there is no confirm button. The reset
 /// button is disabled while nothing differs from the default
@@ -32,14 +34,23 @@ class KCustomiseSheetFrame extends StatelessWidget {
     required this.title,
     required this.closeTooltip,
     required this.onClose,
-    required this.preview,
     required this.children,
-    required this.resetLabel,
-    required this.resetEnabled,
-    required this.onReset,
+    this.preview,
+    this.resetLabel,
+    this.resetEnabled = false,
+    this.onReset,
     this.caption,
     this.subline,
-  });
+    this.removeTooltip,
+    this.onRemove,
+  }) : assert(
+         (resetLabel == null) == (onReset == null),
+         'resetLabel and onReset are set together',
+       ),
+       assert(
+         (removeTooltip == null) == (onRemove == null),
+         'removeTooltip and onRemove are set together',
+       );
 
   final String title;
 
@@ -47,8 +58,9 @@ class KCustomiseSheetFrame extends StatelessWidget {
   final String closeTooltip;
   final VoidCallback onClose;
 
-  /// Live preview of the option being changed.
-  final Widget preview;
+  /// Live preview of the option being changed; null leaves the box out (a
+  /// plugin that cannot be read has nothing to show).
+  final Widget? preview;
 
   /// Note under the preview (for example a behaviour of the chosen option).
   final String? caption;
@@ -56,9 +68,16 @@ class KCustomiseSheetFrame extends StatelessWidget {
   /// Small line under the [caption] (for example where the style comes from).
   final String? subline;
   final List<Widget> children;
-  final String resetLabel;
+
+  /// The "reset all" button at the end; null (with [onReset]) leaves it out.
+  final String? resetLabel;
   final bool resetEnabled;
-  final VoidCallback onReset;
+  final VoidCallback? onReset;
+
+  /// A destructive icon button beside the reset button (remove the thing this
+  /// sheet customises); [removeTooltip] is its tooltip and spoken name.
+  final String? removeTooltip;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
@@ -109,21 +128,22 @@ class KCustomiseSheetFrame extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: scheme.surface,
-                    borderRadius: KRadius.lg,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      KSpace.x3,
-                      KSpace.x3,
-                      KSpace.x3,
-                      KSpace.x2,
+                if (preview != null)
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: scheme.surface,
+                      borderRadius: KRadius.lg,
                     ),
-                    child: preview,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        KSpace.x3,
+                        KSpace.x3,
+                        KSpace.x3,
+                        KSpace.x2,
+                      ),
+                      child: preview,
+                    ),
                   ),
-                ),
                 if (caption != null) ...[
                   const KGap(KSpace.x2),
                   Text(
@@ -141,15 +161,30 @@ class KCustomiseSheetFrame extends StatelessWidget {
                     ),
                   ),
                 ...children,
-                const KGap(KSpace.x3),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: KModalButton(
-                    label: resetLabel,
-                    emphasis: KModalEmphasis.secondary,
-                    onPressed: resetEnabled ? onReset : null,
+                if (resetLabel != null || onRemove != null) ...[
+                  const KGap(KSpace.x3),
+                  // Wraps at large text: the remove button drops under reset.
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    runSpacing: KSpace.x2,
+                    children: [
+                      if (resetLabel != null)
+                        KModalButton(
+                          label: resetLabel!,
+                          emphasis: KModalEmphasis.secondary,
+                          onPressed: resetEnabled ? onReset : null,
+                        ),
+                      if (onRemove != null)
+                        KIconButton(
+                          icon: KIcons.delete,
+                          tooltip: removeTooltip!,
+                          color: scheme.error,
+                          onPressed: onRemove,
+                        ),
+                    ],
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -174,9 +209,14 @@ class KSegmentedRow<T> extends StatelessWidget {
     this.description,
     this.resetLabel,
     this.onReset,
+    this.locked,
   }) : assert(
          (resetLabel == null) == (onReset == null),
          'resetLabel and onReset are set together',
+       ),
+       assert(
+         locked == null || resetLabel == null,
+         'a locked row cannot be reset',
        );
 
   final String title;
@@ -190,8 +230,15 @@ class KSegmentedRow<T> extends StatelessWidget {
   final String? resetLabel;
   final VoidCallback? onReset;
 
+  /// The row cannot be changed: it shows [KLockedValue] instead of the
+  /// control (the title dimmed, a chip with a lock and the value, the reason
+  /// as a visible line). [segments], [value] and [onChanged] are then unused.
+  final KLockedValue? locked;
+
   @override
   Widget build(BuildContext context) {
+    final lock = locked;
+    if (lock != null) return KLockedRow(title: title, locked: lock);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: KSpace.x2 + 2),
       child: Column(

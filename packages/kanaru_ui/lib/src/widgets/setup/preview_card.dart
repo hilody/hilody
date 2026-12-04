@@ -22,6 +22,7 @@ class KPreviewOption<T> {
     this.fallbackLabel,
     this.selectedHint,
     this.onReselect,
+    this.unreadable = false,
   }) : assert(
          !fallback || fallbackLabel != null,
          'a ★ needs the words a screen reader says for it',
@@ -35,6 +36,11 @@ class KPreviewOption<T> {
   final String? fallbackLabel;
   final String? selectedHint;
   final VoidCallback? onReselect;
+
+  /// The card shows the unreadable state (see [KSeekStyleCard.unreadable]).
+  /// A tap always runs [onReselect] (the card never becomes the choice
+  /// through the group) and the arrow keys only move focus over it.
+  final bool unreadable;
 }
 
 /// A single choice made by how it looks (progress bar style, layout): cards
@@ -43,14 +49,14 @@ class KPreviewOption<T> {
 /// is a [KSeekStyleCard]: the chosen one has a 2 px `primary` border and a
 /// small tick badge. Tapping chooses at once; the arrow keys move the choice
 /// and the focus while a card itself (not its ★ or action) has focus. Needs
-/// at least two options.
+/// at least one option.
 class KPreviewCardGroup<T> extends StatefulWidget {
   const KPreviewCardGroup({
     super.key,
     required this.options,
     required this.selected,
     required this.onChanged,
-  }) : assert(options.length >= 2, 'preview cards need at least two options');
+  }) : assert(options.length >= 1, 'preview cards need at least one option');
 
   /// Text scale from which the cards stack in one column.
   static const double stackTextScale = 2;
@@ -138,7 +144,10 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
     final next = focused + step;
     if (next < 0 || next >= _nodes.length) return KeyEventResult.handled;
     _nodes[next].requestFocus();
-    widget.onChanged(widget.options[next].value);
+    // An unreadable card is only focused: choosing it is a tap's job.
+    if (!widget.options[next].unreadable) {
+      widget.onChanged(widget.options[next].value);
+    }
     return KeyEventResult.handled;
   }
 
@@ -154,7 +163,10 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
       fallback: option.fallback,
       fallbackLabel: option.fallbackLabel,
       selectedHint: option.selectedHint,
-      onTap: () => selected && option.onReselect != null
+      unreadable: option.unreadable,
+      onTap: () => option.unreadable
+          ? option.onReselect?.call()
+          : selected && option.onReselect != null
           ? option.onReselect!()
           : widget.onChanged(option.value),
     );
