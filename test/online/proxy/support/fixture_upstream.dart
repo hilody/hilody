@@ -58,6 +58,12 @@ class FixtureUpstream {
   /// The file offset where the last [resetAfter] cut a body, or null.
   int? lastResetOffset;
 
+  /// The first byte of the response that the last [resetAfter] cut, or null.
+  int? lastResetRequestStart;
+
+  /// The path of the response that the last [resetAfter] cut, or null.
+  String? lastResetPath;
+
   /// Destroys the socket of the response that carries body byte number
   /// [bytes] (counted from now over all requests), once. The client sees a
   /// connection reset in the middle of a body.
@@ -176,12 +182,13 @@ class FixtureUpstream {
       response.headers.set('location', redirect.to);
       return response.close();
     }
-    return _body(response, range, _claimedTotals[index]);
+    return _body(response, range, request.uri.path, _claimedTotals[index]);
   }
 
   Future<void> _body(
     HttpResponse response,
-    String? rangeHeader, [
+    String? rangeHeader,
+    String path, [
     int? claimedTotal,
   ]) async {
     final asked = RangeRequest.parse(rangeHeader);
@@ -229,6 +236,8 @@ class FixtureUpstream {
         final take = resetAt - _served;
         _resetAt = null;
         lastResetOffset = start + at + take;
+        lastResetRequestStart = start;
+        lastResetPath = path;
         if (take > 0) {
           response.add(Uint8List.sublistView(slice, at, at + take));
           await response.flush();

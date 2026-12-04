@@ -21,24 +21,67 @@ List<String> _requests(RefreshRig r, String item) => [
 Future<void> r1Reconnect(RefreshRig r) async {
   final a = r.remotes['a']!;
   final b = r.remotes['b']!;
-  r.world.main.resetAfter(3 * 1024 * 1024);
   await r.play([a, b]);
+  // Arm the reset only once A plays: the player's tail probe and reopen are
+  // over, so the cut lands in the body it keeps. An odd byte count cannot
+  // fall on the end of a 1 MiB response.
+  await r.playsFor(a, const Duration(seconds: 1), 'A before the reset');
+  final getsBefore = r.gets.length;
+  r.world.main.resetAfter(300 * 1024 + 1234);
   await r.until(
     () => r.world.main.lastResetOffset != null,
     'the fixture to reset a body',
   );
   final cutAt = r.world.main.lastResetOffset!;
-  await r.playsFor(a, const Duration(seconds: 2), 'A after the reset');
-  final starts = [
+  final cutStart = r.world.main.lastResetRequestStart!;
+  final cutPath = r.world.main.lastResetPath;
+  expect(
+    cutPath,
+    '/a.mp3',
+    reason: 'the reset cut a response of $cutPath, not of A',
+  );
+  expect(
+    cutAt,
+    greaterThan(cutStart),
+    reason: 'the reset at $cutAt cut nothing of the response from $cutStart',
+  );
+  // Fixture requests for A, in arrival order, as range starts.
+  List<int> aStarts() => [
     for (final q in r.world.main.requests.where((q) => q.path == '/a.mp3'))
       r.rangeStart(q.range),
   ];
-  // The reconnect asks for the byte after the last one the client got; the
-  // proxy sends what it read, so the start sits at or just below the reset.
+  // The reconnect asks for the byte after the last one the client got: after
+  // the cut response's start, at or below the cut. The ordinary next chunk
+  // starts after the cut and does not count.
+  bool resumes(int s) => cutStart < s && s <= cutAt;
+  await r.until(
+    () => aStarts().any(resumes),
+    'a request resuming inside $cutStart..$cutAt; starts ${aStarts()}',
+  );
+  final startsAtResume = aStarts();
+  final reconnectIndex = startsAtResume.indexWhere(resumes);
+  final reconnectAt = startsAtResume[reconnectIndex];
+  // The proxy reconnected upstream on its own: mpv made no new request.
+  final getsAtResume = r.gets.length;
   expect(
-    starts.any((s) => s <= cutAt && s >= cutAt - 256 * 1024),
-    isTrue,
-    reason: 'no request at the reset offset $cutAt: $starts',
+    getsAtResume,
+    getsBefore,
+    reason:
+        'mpv asked the proxy again ($getsBefore -> $getsAtResume GETs) '
+        'instead of the proxy resuming the body: ${r.gets}',
+  );
+  // The resumed body keeps flowing: a later request starts past the cut.
+  await r.until(
+    () => aStarts().skip(reconnectIndex + 1).any((s) => s > cutAt),
+    'a request past the cut at $cutAt after the reconnect; starts ${aStarts()}',
+  );
+  final pastCut = aStarts()
+      .skip(reconnectIndex + 1)
+      .firstWhere((s) => s > cutAt);
+  final before = r.pos();
+  await r.until(
+    () => r.advancing(a, before + const Duration(seconds: 1)),
+    'A to keep advancing from $before after the cut',
   );
   await r.seek(_at(0.9));
   await r.until(
@@ -58,7 +101,7 @@ Future<void> r1Reconnect(RefreshRig r) async {
   );
   await r.playsFor(b, const Duration(milliseconds: 300), 'B after A');
   r.note(
-    'R1: reset at offset $cutAt; A requests start:query ${_requests(r, 'a').join(' ')}; '
+    'R1: cut $cutPath response from $cutStart at offset $cutAt, reconnect at $reconnectAt, next start past the cut $pastCut; A requests start:query ${_requests(r, 'a').join(' ')}; '
     'no notice, failureOf(A) null, A advanced to B',
   );
 }
