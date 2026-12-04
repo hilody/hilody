@@ -187,8 +187,8 @@ void main() {
         expect(find.text('Seek bar: Neon'), findsOneWidget);
       });
 
-      testWidgets('Use now after the plugin was removed writes nothing and '
-          'says so', (tester) async {
+      testWidgets('Use now with a stale installed list (without the new '
+          'plugin) still writes', (tester) async {
         final store = MemorySettingsStore();
         final ops = FakeInstallOps()..onPrepare = () async => Ok(heldSeekbar());
         await pumpFlowHost(
@@ -204,9 +204,9 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Use now'));
         await tester.pumpAndSettle();
-        expect(find.text('Neon is no longer installed'), findsOneWidget);
-        expect(store.read(seekBarStyleSetting.key), isNull);
-        expect(find.text('Seek bar: Neon'), findsNothing);
+        expect(find.text('Neon is no longer installed'), findsNothing);
+        expect(store.read(seekBarStyleSetting.key), 'plugin:id-demo');
+        expect(find.text('Seek bar: Neon'), findsOneWidget);
       });
 
       testWidgets('a failed save of Use now is shown, not only logged', (

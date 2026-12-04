@@ -9,7 +9,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../platform/domain/document_picker.dart';
 import '../../../playback/domain/seek_style_choice.dart';
-import '../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../playback/state/seek_bar_style_provider.dart';
 import '../../../plugins/domain/install/prepare_result.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
@@ -101,12 +100,9 @@ Future<void> _useSeekStyle(
   AppLocalizations l10n,
   PackageInstalled installed,
 ) async {
-  // Removed while the snack bar was up: choosing it would store a stale id.
-  final styles = container.read(installedSeekStylesProvider).value;
-  if (styles != null && !styles.byId.containsKey(installed.installId)) {
-    showAppSnackBarOn(messenger, l10n.pluginsSkUseGone(installed.name));
-    return;
-  }
+  // No installed-list check: that list can still be the one from before the
+  // install. A plugin removed meanwhile is shown as the built-in bar by the
+  // resolver, which keeps the stored value.
   try {
     await container
         .read(seekStyleChoiceProvider.notifier)
