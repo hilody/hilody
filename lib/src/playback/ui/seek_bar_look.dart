@@ -63,8 +63,9 @@ Color seekBoxColourOf(
 KWaveLook waveLookOf(
   WaveSeekOptions options,
   SeekPaint paint,
-  KSeekColors? colors,
-) => KWaveLook(
+  KSeekColors? colors, {
+  double glowSigma = 0,
+}) => KWaveLook(
   density: switch (options.density) {
     WaveDensity.loose => KWaveDensity.loose,
     WaveDensity.mid => KWaveDensity.mid,
@@ -86,6 +87,7 @@ KWaveLook waveLookOf(
     WaveFeedback.off => KSeekFeedback.off,
   },
   colors: colors,
+  glowSigma: glowSigma,
 );
 
 /// The look of the squiggle from its stored options. As the ★ fallback (no
@@ -95,6 +97,7 @@ KSquiggleLook squiggleLookOf(
   SeekPaint paint,
   KSeekColors? colors, {
   bool asFallback = false,
+  double glowSigma = 0,
 }) => KSquiggleLook(
   amplitude: switch (options.amplitude) {
     SquiggleAmplitude.low => KSquiggleAmplitude.low,
@@ -114,6 +117,7 @@ KSquiggleLook squiggleLookOf(
   },
   thumb: _thumbOf(options.thumb),
   colors: colors,
+  glowSigma: glowSigma,
   // The squiggle has no height to follow: height draws as a gradient.
   gradient: paint.mode != SeekPaintMode.solid,
 );
@@ -122,8 +126,9 @@ KSquiggleLook squiggleLookOf(
 KFlatLook flatLookOf(
   FlatSeekOptions options,
   SeekPaint paint,
-  KSeekColors? colors,
-) => KFlatLook(
+  KSeekColors? colors, {
+  double glowSigma = 0,
+}) => KFlatLook(
   thickness: switch (options.thickness) {
     FlatThickness.thin => KFlatThickness.thin,
     FlatThickness.mid => KFlatThickness.mid,
@@ -146,6 +151,7 @@ KFlatLook flatLookOf(
     FlatEffect.sparks => KFlatEffect.sparks,
   },
   colors: colors,
+  glowSigma: glowSigma,
 );
 
 KSeekThumb _thumbOf(SeekThumb thumb) => switch (thumb) {

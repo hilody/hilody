@@ -13,7 +13,7 @@ import 'package:kanaru/src/playback/domain/waveform.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/waveform_providers.dart';
 import 'package:kanaru/src/playback/domain/seek_paint.dart';
-import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
+import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
 import 'package:kanaru/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';

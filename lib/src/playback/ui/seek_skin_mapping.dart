@@ -1,0 +1,81 @@
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart' show Color, Offset, Size;
+
+import '../../plugins/domain/package/seekbar_spec.dart' as spec;
+import '../domain/seek_style_draw.dart';
+import '../state/seek_skin_providers.dart';
+
+// The plugin format knows `SeekbarSpec` and the decoded images; kanaru_ui
+// knows only `KSeekSkin`. This file is the one place that maps one to the
+// other, so kanaru_ui never learns the plugin format.
+
+KSkinColor? _colourOf(spec.SkinColor? c) => switch (c) {
+  null => null,
+  spec.SkinRoleColor(:final role) => KSkinRoleColor(switch (role) {
+    spec.SkinRole.primary => KSkinRole.primary,
+    spec.SkinRole.secondary => KSkinRole.secondary,
+    spec.SkinRole.tertiary => KSkinRole.tertiary,
+    spec.SkinRole.onSurface => KSkinRole.onSurface,
+    spec.SkinRole.onSurfaceVariant => KSkinRole.onSurfaceVariant,
+  }),
+  spec.SkinRgbColor(:final rgb) => KSkinFixedColor(Color(0xFF000000 | rgb)),
+};
+
+/// The skin of [seekbar] without images: its colours, baseline and glow. What
+/// is drawn while the images decode (and when a plugin has none), so the
+/// track never jumps when the thumb and particles arrive.
+KSeekSkin skinBaseOf(spec.SeekbarSpec seekbar) => KSeekSkin(
+  primary: _colourOf(seekbar.primary),
+  secondary: _colourOf(seekbar.secondary),
+  baseline: seekbar.baseline,
+  glow: seekbar.glow,
+);
+
+/// The skin of [seekbar] with the images in [decoded]. A thumb or emitter
+/// whose image is missing, refused or disposed is left out (the skin is drawn
+/// without it); a Lottie thumb is not drawn yet.
+KSeekSkin skinOf(spec.SeekbarSpec seekbar, DecodedSkin decoded) {
+  final base = skinBaseOf(seekbar);
+  if (decoded.isDisposed) return base;
+  final thumb = seekbar.thumb;
+  final thumbImage = decoded.thumb;
+  final emitter = seekbar.emitter;
+  final emitterImage = decoded.emitter;
+  return KSeekSkin(
+    primary: base.primary,
+    secondary: base.secondary,
+    baseline: base.baseline,
+    glow: base.glow,
+    thumb: thumb is spec.SpriteThumb && thumbImage != null
+        ? KSpriteThumb(
+            image: thumbImage,
+            size: Size(thumb.width, thumb.height),
+            anchor: Offset(thumb.anchorX, thumb.anchorY),
+            frames: thumb.frames,
+            fps: thumb.fps.toDouble(),
+            pausedFrame: thumb.paused,
+            tint: _colourOf(thumb.tint),
+          )
+        : null,
+    emitter: emitter != null && emitterImage != null
+        ? KSkinEmitter(
+            image: emitterImage,
+            size: Size(emitter.width, emitter.height),
+            tint: _colourOf(emitter.tint),
+            rate: emitter.rate,
+            life: (emitter.lifeMin, emitter.lifeMax),
+            velocityX: (emitter.velocityXMin, emitter.velocityXMax),
+            velocityY: (emitter.velocityYMin, emitter.velocityYMax),
+            spin: (emitter.spinMin, emitter.spinMax),
+            fade: emitter.fade,
+          )
+        : null,
+  );
+}
+
+KSkinColourSource skinColourSourceOf(SeekColourSource source) =>
+    switch (source) {
+      SeekColourSource.plugin => KSkinColourSource.plugin,
+      SeekColourSource.mine => KSkinColourSource.mine,
+      SeekColourSource.page => KSkinColourSource.page,
+    };

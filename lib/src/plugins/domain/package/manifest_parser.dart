@@ -24,15 +24,23 @@ const supportedApiVersion = 1;
 /// Stops at the first problem and returns it as the single list item. Whether
 /// the script files exist is checked by the caller against the unpacked
 /// package.
-Result<PluginManifest, List<PackageProblem>> parseManifest(String text) {
+///
+/// [lenientSeekbar] reads a seekbar plugin's `seekbar` block leniently (clamped
+/// numbers, unknown values replaced by defaults, bad parts dropped): for a
+/// manifest that is already installed. Install stays strict. Everything else
+/// is checked as before.
+Result<PluginManifest, List<PackageProblem>> parseManifest(
+  String text, {
+  bool lenientSeekbar = false,
+}) {
   try {
-    return Ok(_read(text));
+    return Ok(_read(text, lenientSeekbar));
   } on PackageProblemError catch (e) {
     return Err([e.problem]);
   }
 }
 
-PluginManifest _read(String text) {
+PluginManifest _read(String text, bool lenientSeekbar) {
   final Object? json;
   try {
     json = jsonDecode(text.startsWith('\uFEFF') ? text.substring(1) : text);
@@ -98,7 +106,7 @@ PluginManifest _read(String text) {
         )
       : '';
   final seekbar = isSeekbar
-      ? readSeekbarSpec(root['seekbar'], strict: true)
+      ? readSeekbarSpec(root['seekbar'], strict: !lenientSeekbar)
       : null;
   final config = isSeekbar
       ? const <ConfigField>[]

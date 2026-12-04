@@ -224,4 +224,157 @@ void main() {
       expect(seen.single.density, WaveDensity.dense);
     });
   });
+
+  group('plugin styles', () {
+    const id = 'plugin:plugin-0123456789abcdef0123456789abcdef';
+    const flatOrigin = {
+      'thickness': 'thin',
+      'stroke': 'solid',
+      'thumb': 'bar',
+      'effect': 'off',
+      'colour': 'plugin',
+    };
+    const waveOrigin = {'density': 'mid', 'rest': 'dim', 'feedback': 'off'};
+
+    test('ids are shape checked on load', () {
+      final t = SeekStyleTuning.fromJson({
+        id: {'density': 'dense'},
+        'plugin:x': {'density': 'dense'},
+        'plugin:plugin-zz': {'density': 'dense'},
+        'plugin:': {'density': 'dense'},
+      });
+      expect(t.toJson().keys, [id]);
+    });
+
+    test('the entry may hold any group key and colour; bad values go', () {
+      final t = SeekStyleTuning.fromJson({
+        id: {
+          'density': 'dense',
+          'stroke': 'dots',
+          'colour': 'mine',
+          'amplitude': 'huge',
+          'unknown': 'x',
+        },
+      });
+      expect(t.toJson()[id], {
+        'density': 'dense',
+        'stroke': 'dots',
+        'colour': 'mine',
+      });
+    });
+
+    test('a write stores only the keys of the base of the origin', () {
+      final t = _empty
+          .withValue(id, 'stroke', 'dots', origin: flatOrigin)
+          .withValue(id, 'density', 'dense', origin: flatOrigin);
+      expect(t.toJson()[id], {'stroke': 'dots'});
+    });
+
+    test('a base change: keys of the old base are ignored, then dropped', () {
+      final flatTuned = _empty
+          .withValue(id, 'thickness', 'thick', origin: flatOrigin)
+          .withValue(id, 'stroke', 'dots', origin: flatOrigin);
+      // The plugin updated to a wave base.
+      final wave = flatTuned.waveOptions(id);
+      expect(wave, WaveSeekOptions.defaults);
+      expect(
+        flatTuned.waveOptions(
+          id,
+          origin: const WaveSeekOptions(density: WaveDensity.dense),
+        ),
+        const WaveSeekOptions(density: WaveDensity.dense),
+      );
+      expect(flatTuned.changedKeys(id, waveOrigin), isEmpty);
+      final next = flatTuned.withValue(
+        id,
+        'density',
+        'loose',
+        origin: waveOrigin,
+      );
+      expect(next.toJson()[id], {'density': 'loose'});
+    });
+
+    test('locked keys are never applied, whatever is stored', () {
+      final t = SeekStyleTuning.fromJson({
+        id: {'feedback': 'jelly', 'density': 'dense'},
+      });
+      final o = t.waveOptions(
+        id,
+        origin: WaveSeekOptions.fromJson({...waveOrigin, 'feedback': 'off'}),
+        locked: const {'feedback'},
+      );
+      expect(o.feedback, WaveFeedback.off);
+      expect(o.density, WaveDensity.dense);
+      final flat =
+          SeekStyleTuning.fromJson({
+            id: {'effect': 'comet', 'thumb': 'dot', 'thickness': 'thick'},
+          }).flatOptions(
+            id,
+            origin: const FlatSeekOptions(thumb: SeekThumb.none),
+            locked: const {'effect', 'thumb'},
+          );
+      expect(flat.effect, FlatEffect.off);
+      expect(flat.thumb, SeekThumb.none);
+      expect(flat.thickness, FlatThickness.thick);
+    });
+
+    test('writes never store a locked key', () {
+      final t = _empty.withValue(
+        id,
+        'effect',
+        'comet',
+        origin: flatOrigin,
+        locked: const {'effect'},
+      );
+      expect(t, _empty);
+    });
+
+    test('the squiggle and flat groups share thumb without crossing', () {
+      final t = _empty.withValue(
+        id,
+        'thumb',
+        'dot',
+        origin: {...flatOrigin, 'thumb': 'none'},
+      );
+      expect(t.flatOptions(id).thumb, SeekThumb.dot);
+      expect(t.squiggleOptions(id).thumb, SeekThumb.dot);
+      expect(t.waveOptions(id), WaveSeekOptions.defaults);
+    });
+
+    test('colour is valid only for a plugin with own colours', () {
+      final own = _empty.withValue(id, 'colour', 'mine', origin: flatOrigin);
+      expect(own.colourOf(id, ownColours: true), 'mine');
+      // The plugin lost its colours: the stored value is ignored, and the
+      // next write drops it (its origin has no colour key).
+      expect(own.colourOf(id, ownColours: false), isNull);
+      final noColour = {...flatOrigin}..remove('colour');
+      final next = own.withValue(id, 'stroke', 'dots', origin: noColour);
+      expect(next.toJson()[id], {'stroke': 'dots'});
+      // Back to the origin value removes the key.
+      expect(own.withValue(id, 'colour', 'plugin', origin: flatOrigin), _empty);
+      expect(_empty.colourOf(id, ownColours: true), isNull);
+      expect(own.colourOf('bars', ownColours: true), isNull);
+    });
+
+    test('a plugin id without an origin changes nothing', () {
+      expect(_empty.withValue(id, 'stroke', 'dots'), _empty);
+      expect(seekOriginOf(id), isNull);
+    });
+
+    test('built-in ids never accept colour', () {
+      expect(_empty.withValue('flat', 'colour', 'mine'), _empty);
+      expect(
+        SeekStyleTuning.fromJson({
+          'flat': {'colour': 'mine'},
+        }),
+        _empty,
+      );
+    });
+
+    test('reset to the origin removes the entry', () {
+      final t = _empty.withValue(id, 'stroke', 'dots', origin: flatOrigin);
+      expect(t.withoutStyle(id), _empty);
+      expect(t.withoutKey(id, 'stroke', origin: flatOrigin), _empty);
+    });
+  });
 }

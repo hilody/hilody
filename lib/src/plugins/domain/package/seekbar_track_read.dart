@@ -4,7 +4,7 @@ import 'seekbar_spec.dart';
 
 const _waveKeys = {'kind', 'density', 'color', 'rest'};
 const _squigKeys = {'kind', 'amplitude', 'wavelength', 'motion', 'thumb'};
-const _flatKeys = {'kind', 'thickness', 'thumb', 'color'};
+const _flatKeys = {'kind', 'thickness', 'thumb', 'color', 'stroke'};
 
 const _path = 'seekbar.track';
 
@@ -73,6 +73,13 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
         ),
         thumb: f.pick(raw, 'thumb', _path, TrackThumb.values, TrackThumb.bar),
         color: f.pick(raw, 'color', _path, FlatColor.values, FlatColor.solid),
+        stroke: f.pick(
+          raw,
+          'stroke',
+          _path,
+          TrackStroke.values,
+          TrackStroke.solid,
+        ),
       );
   }
   return f.refuse('$_path.kind', defaultSeekbarTrack);

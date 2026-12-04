@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/domain/waveform.dart';
 import '../../../../playback/state/playback_providers.dart';
+import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
 import '../../../../playback/state/waveform_providers.dart';
 import 'seek_bar_fallback_picker.dart' show seekFallbackStyle;

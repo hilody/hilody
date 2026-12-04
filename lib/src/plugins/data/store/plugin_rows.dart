@@ -31,6 +31,10 @@ class PluginRows {
   // parsed at: every change of `manifest_json` moves `updated_at` up.
   final _manifests = <String, ({int updatedAt, PluginManifest? manifest})>{};
 
+  // Install ids whose stored seekbar block was repaired by the lenient read
+  // and logged, so the line appears once per plugin.
+  final _repairLogged = <String>{};
+
   /// Runs [action] in one database transaction (joins the current one).
   Future<T> transaction<T>(Future<T> Function() action) =>
       _db.transaction(action);
@@ -211,8 +215,25 @@ class PluginRows {
     if (cached != null && cached.updatedAt == row.updatedAt) {
       return cached.manifest;
     }
-    final manifest = parseManifest(row.manifestJson)
-        .fold<PluginManifest?>((m) => m, (_) => null);
+    // A stored seekbar block is read leniently when the strict check no
+    // longer accepts it (a newer or older build wrote it): the plugin then
+    // draws with defaults instead of becoming unreadable.
+    var repaired = false;
+    final manifest = parseManifest(row.manifestJson).fold<PluginManifest?>(
+      (m) => m,
+      (_) => parseManifest(row.manifestJson, lenientSeekbar: true)
+          .fold<PluginManifest?>((m) {
+            repaired = true;
+            return m;
+          }, (_) => null),
+    );
+    // Once per plugin, not per revision: an update that stays repaired does
+    // not repeat it. The plugin id is not logged.
+    if (repaired && _repairLogged.add(row.installId)) {
+      _log.info('A stored seekbar block was read leniently');
+    } else if (!repaired) {
+      _repairLogged.remove(row.installId);
+    }
     if (manifest == null) _log.warning('A stored plugin.json does not parse');
     _manifests[row.installId] = (updatedAt: row.updatedAt, manifest: manifest);
     return manifest;

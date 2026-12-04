@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
+import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
 import 'seek_bar_fallback_picker.dart' show seekFallbackOf;
 import 'seek_bar_preview_card.dart';

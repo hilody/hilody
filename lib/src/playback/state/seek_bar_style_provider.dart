@@ -4,6 +4,7 @@ import '../../platform/state/settings_providers.dart';
 import '../domain/seek_bar_options.dart';
 import '../domain/seek_bar_style.dart';
 import '../domain/seek_paint.dart';
+import '../domain/seek_style_choice.dart';
 import '../domain/seek_style_tuning.dart';
 
 /// Read and write side of the seek bar style.
@@ -12,11 +13,14 @@ final seekBarStyleProvider = settingNotifierProvider(seekBarStyleSetting);
 /// The style shown while the chosen one has no waveform to draw.
 final seekBarFallbackProvider = settingNotifierProvider(seekBarFallbackSetting);
 
-/// The fallback style that is shown (and marked ★) on the style page. It is
-/// the stored value until a stored style can be unreadable; every write still
-/// compares against [seekBarFallbackProvider], never this one.
-final seekBarFallbackShownProvider = Provider<SeekBarFallback>(
-  (ref) => ref.watch(seekBarFallbackProvider),
+/// The stored style as a choice: a built-in kind or `plugin:<installId>`.
+/// Same key as [seekBarStyleProvider], which only reads built-in names.
+/// Screens that show or draw the style go through `resolvedSeekStyleProvider`.
+final seekStyleChoiceProvider = settingNotifierProvider(seekStyleChoiceSetting);
+
+/// The stored ★ as a choice (see [seekStyleChoiceProvider]).
+final seekFallbackChoiceProvider = settingNotifierProvider(
+  seekFallbackChoiceSetting,
 );
 
 /// Holds the per-style tuning. Writers use [update], which reads the state at

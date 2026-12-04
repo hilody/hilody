@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'k_seek_band.dart';
 import 'k_seek_gesture_area.dart';
+import 'k_seek_skin.dart';
 import 'seek_clock.dart';
 import 'seek_colors.dart';
 import 'seek_look.dart';
@@ -126,6 +127,8 @@ class KSquiggleSeekBar extends StatefulWidget {
     this.bubbleLabel,
     this.cancelLabel,
     this.onScrub,
+    this.skin,
+    this.animateSkin = true,
   });
 
   final Duration position;
@@ -146,6 +149,11 @@ class KSquiggleSeekBar extends StatefulWidget {
   final String Function(Duration at)? bubbleLabel;
   final String? cancelLabel;
   final ValueChanged<Duration?>? onScrub;
+
+  /// A plugin skin around the track (null: none); the look's colours should
+  /// be `skin.colours.track`.
+  final KSeekSkinStyle? skin;
+  final bool animateSkin;
 
   @override
   State<KSquiggleSeekBar> createState() => _KSquiggleSeekBarState();
@@ -190,6 +198,9 @@ class _KSquiggleSeekBarState extends State<KSquiggleSeekBar> {
       bubbleLabel: widget.bubbleLabel,
       cancelLabel: widget.cancelLabel,
       onScrub: widget.onScrub,
+      skin: widget.skin,
+      playing: widget.playing,
+      animateSkin: widget.animateSkin,
       track: (context, inner) => KSquiggleTrack(
         state: inner,
         look: widget.look,

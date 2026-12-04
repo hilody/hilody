@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
@@ -334,6 +335,45 @@ void main() {
       final row = await installed();
       final broken = row.copyWith(manifestJson: '{not json', updatedAt: 9999);
       expect(rows.manifestOf(broken), isNull);
+    });
+  });
+
+  group('a stored seekbar block read leniently', () {
+    const repaired =
+        '{"metadata":{"apiVersion":1,"type":"seekbar","name":"X","version":1,'
+        '"license":"CC0-1.0"},"seekbar":{"track":{"kind":"flat"},'
+        '"baseline":5}}';
+
+    test('draws with clamped values and is logged once per plugin', () async {
+      final row = await installed();
+      final records = <LogRecord>[];
+      final sub = Logger('plugin_store').onRecord.listen(records.add);
+      addTearDown(sub.cancel);
+      final a = row.copyWith(manifestJson: repaired, updatedAt: 9999);
+      expect(rows.manifestOf(a)?.seekbar?.baseline, 0.9);
+      expect(rows.manifestOf(a), isNotNull);
+      // A new revision that is still repaired does not log again.
+      final b = row.copyWith(manifestJson: repaired, updatedAt: 10000);
+      expect(rows.manifestOf(b)?.seekbar?.baseline, 0.9);
+      await Future<void>.delayed(Duration.zero);
+      final lines = records.where((r) => r.message.contains('leniently'));
+      expect(lines, hasLength(1));
+      expect(lines.single.message, isNot(contains(id)));
+    });
+
+    test('logs again after the plugin read cleanly in between', () async {
+      final row = await installed();
+      final records = <LogRecord>[];
+      final sub = Logger('plugin_store').onRecord.listen(records.add);
+      addTearDown(sub.cancel);
+      rows.manifestOf(row.copyWith(manifestJson: repaired, updatedAt: 9999));
+      rows.manifestOf(row.copyWith(updatedAt: 10000));
+      rows.manifestOf(row.copyWith(manifestJson: repaired, updatedAt: 10001));
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        records.where((r) => r.message.contains('leniently')),
+        hasLength(2),
+      );
     });
   });
 

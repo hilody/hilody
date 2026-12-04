@@ -19,6 +19,9 @@ enum FlatThickness { thin, mid, thick }
 
 enum FlatColor { solid, grad }
 
+/// How a flat track's line is drawn: one line, round dots or rounded dashes.
+enum TrackStroke { solid, dots, dashes }
+
 /// The marker at the head of a squiggle or flat track.
 enum TrackThumb { bar, dot, none }
 
@@ -85,11 +88,13 @@ final class FlatTrack extends SeekbarTrack {
     this.thickness = FlatThickness.mid,
     this.thumb = TrackThumb.bar,
     this.color = FlatColor.solid,
+    this.stroke = TrackStroke.solid,
   });
 
   final FlatThickness thickness;
   final TrackThumb thumb;
   final FlatColor color;
+  final TrackStroke stroke;
 }
 
 /// Image or Lottie drawn at the head of the track.

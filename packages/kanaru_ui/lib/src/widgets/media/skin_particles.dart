@@ -1,0 +1,97 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'k_seek_skin.dart';
+
+/// Longest step one frame may advance the particles, in seconds.
+const double skinMaxStep = 0.05;
+
+/// Floats per particle: x, y, vx, vy, age, life, rotation, spin.
+const int skinParticleStride = 8;
+
+/// The particles of one emitter: a fixed pool of [skinMaxParticles] in one
+/// [Float32List], filled by [step], drawn by the overlay. No allocation per
+/// frame; the random numbers come from a seeded xorshift so a test can replay
+/// them. Positions are band-relative dp; a particle lives where it was
+/// dropped and does not follow the position.
+class SkinParticles {
+  SkinParticles({int seed = 0x2545F491}) : _state = seed == 0 ? 1 : seed;
+
+  final Float32List data = Float32List(skinMaxParticles * skinParticleStride);
+  int _state;
+
+  /// Live particles; the first [count] slots of [data].
+  int count = 0;
+
+  /// The clock time of the last [step] (the overlay derives dt from it).
+  double lastTime = 0;
+
+  /// A number in [0, 1).
+  double nextDouble() {
+    var x = _state;
+    x ^= (x << 13) & 0xFFFFFFFF;
+    x ^= x >>> 17;
+    x ^= (x << 5) & 0xFFFFFFFF;
+    _state = x & 0xFFFFFFFF;
+    return _state / 0x100000000;
+  }
+
+  double _in((double, double) range) =>
+      range.$1 + nextDouble() * (range.$2 - range.$1);
+
+  void clear() {
+    count = 0;
+  }
+
+  /// Moves every particle by [dt] seconds (at most [skinMaxStep]), drops the
+  /// dead, and, when [spawn], may drop one at ([x], [y]): with probability
+  /// `dt * rate` per frame (rate capped at [skinMaxRate]).
+  void step(
+    double dt,
+    KSkinEmitter emitter, {
+    required bool spawn,
+    required double x,
+    required double y,
+  }) {
+    final step = dt.clamp(0.0, skinMaxStep);
+    var i = 0;
+    while (i < count) {
+      final o = i * skinParticleStride;
+      data[o + 4] += step;
+      if (data[o + 4] >= data[o + 5]) {
+        // Swap the last live one in; its turn comes next.
+        count--;
+        if (i != count) {
+          final last = count * skinParticleStride;
+          for (var k = 0; k < skinParticleStride; k++) {
+            data[o + k] = data[last + k];
+          }
+        }
+        continue;
+      }
+      data[o] += data[o + 2] * step;
+      data[o + 1] += data[o + 3] * step;
+      data[o + 6] += data[o + 7] * step;
+      i++;
+    }
+    final rate = math.min(emitter.rate, skinMaxRate);
+    if (spawn &&
+        count < skinMaxParticles &&
+        step > 0 &&
+        nextDouble() < step * rate) {
+      final o = count * skinParticleStride;
+      final life = _in(emitter.life).clamp(skinMinLife, skinMaxLife);
+      data[o] = x;
+      data[o + 1] = y;
+      data[o + 2] = _in(emitter.velocityX)
+          .clamp(-skinVelocityLimit, skinVelocityLimit);
+      data[o + 3] = _in(emitter.velocityY)
+          .clamp(-skinVelocityLimit, skinVelocityLimit);
+      data[o + 4] = 0;
+      data[o + 5] = life;
+      data[o + 6] = 0;
+      data[o + 7] = _in(emitter.spin).clamp(-skinSpinLimit, skinSpinLimit);
+      count++;
+    }
+  }
+}

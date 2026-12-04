@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'k_seek_band.dart';
 import 'k_seek_bar.dart';
 import 'k_seek_gesture_area.dart';
+import 'k_seek_skin.dart';
 import 'seek_look.dart';
 import 'waveform_bars.dart';
 
@@ -31,6 +32,8 @@ class KFlatStyledSeekBar extends StatelessWidget {
     this.bubbleLabel,
     this.cancelLabel,
     this.onScrub,
+    this.skin,
+    this.animateSkin = true,
   });
 
   final Duration position;
@@ -50,6 +53,11 @@ class KFlatStyledSeekBar extends StatelessWidget {
   final String? cancelLabel;
   final ValueChanged<Duration?>? onScrub;
 
+  /// A plugin skin around the track (null: none); the look's colours should
+  /// be `skin.colours.track`.
+  final KSeekSkinStyle? skin;
+  final bool animateSkin;
+
   @override
   Widget build(BuildContext context) {
     return KSeekBand(
@@ -65,6 +73,9 @@ class KFlatStyledSeekBar extends StatelessWidget {
       bubbleLabel: bubbleLabel,
       cancelLabel: cancelLabel,
       onScrub: onScrub,
+      skin: skin,
+      playing: playing,
+      animateSkin: animateSkin,
       track: (context, inner) =>
           KFlatSeekTrack(state: inner, look: look, playing: playing),
     );
