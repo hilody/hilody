@@ -3,6 +3,7 @@ import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
 import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
 import 'package:kanaru/src/ai/domain/permission.dart';
 
+import '../../support/async_settle.dart';
 import 'chat_harness.dart';
 
 void main() {
@@ -42,8 +43,12 @@ void main() {
 
   test('switchModel stops the running turn first', () async {
     t.engine.rounds.add(const ScriptedRound(untilCancelled: true));
+    expect(t.engine.streamRequests, isEmpty);
     await t.session.send('go');
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await until(
+      () => t.engine.streamRequests.isNotEmpty,
+      what: 'the turn to reach the engine',
+    );
 
     await t.session.switchModel('other');
 

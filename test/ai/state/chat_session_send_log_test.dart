@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/ai/data/conversation_store.dart';
 import 'package:kanaru/src/ai/state/chat_session.dart';
@@ -21,17 +23,19 @@ void main() {
   late ChatHarness t;
   late List<LogRecord> records;
   late Level before;
+  late StreamSubscription<LogRecord> logSub;
 
   setUp(() async {
     before = Logger.root.level;
     Logger.root.level = Level.ALL;
     records = [];
-    Logger.root.onRecord.listen(records.add);
+    logSub = Logger.root.onRecord.listen(records.add);
     t = await ChatHarness.create(
       makeStore: (AppDatabase db) => _FailingStore(db),
     );
   });
   tearDown(() async {
+    await logSub.cancel();
     Logger.root.level = before;
     await t.dispose();
   });

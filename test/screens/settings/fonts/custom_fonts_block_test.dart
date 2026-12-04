@@ -17,10 +17,13 @@ import 'package:kanaru/src/screens/settings/ui/appearance/fonts/font_choice_row.
 import 'package:material_ui/material_ui.dart';
 
 import '../../../fonts/support/font_bytes.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/fake_document_picker.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/settings_host.dart';
 import '../../../support/test_app_paths.dart';
+
+final _notFont = find.text('This file is not a .ttf or .otf font.');
 
 PickedDocument _doc(String name) =>
     PickedDocument(name: name, handle: '/x/$name', localPath: '/x/$name');
@@ -56,11 +59,22 @@ void main() {
   });
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  /// Real file IO needs real time: let it run, then settle the frames.
-  Future<void> settle(WidgetTester tester) async {
-    // Every file step finishes in real time and then needs a frame to go on.
+  /// Real file IO needs real time. With [until], waits for that outcome (the
+  /// real event loop runs, no fake time moves); without it, runs a fixed
+  /// budget, for outcomes that show nothing (a cancel, a refused delete).
+  Future<void> settle(
+    WidgetTester tester, {
+    bool Function()? until,
+    String what = 'the outcome',
+  }) async {
+    if (until != null) {
+      await pumpUntil(tester, until, what: what);
+      await tester.pumpAndSettle();
+      return;
+    }
     for (var i = 0; i < 20; i++) {
       await tester.runAsync(
+        // reuse-ok: test-real-sleep: negative-wait: nothing is shown on this path, so a fixed budget of real time lets any wrong change land before the check
         () => Future<void>.delayed(const Duration(milliseconds: 15)),
       );
       await tester.pumpAndSettle();
@@ -107,11 +121,22 @@ void main() {
     );
   }
 
-  Future<void> importThroughDialog(WidgetTester tester) async {
+  /// Imports through the consent dialog. [outcome] is what the import shows
+  /// when it ends (a note); it must be absent before the tap, and the wait
+  /// ends when it is on screen. Without it the wait is a fixed budget.
+  Future<void> importThroughDialog(
+    WidgetTester tester, {
+    Finder? outcome,
+  }) async {
     await tester.tap(find.text('Import font'));
     await tester.pumpAndSettle();
+    if (outcome != null) expect(outcome, findsNothing);
     await tester.tap(find.text('Choose file…'));
-    await settle(tester);
+    await settle(
+      tester,
+      until: outcome == null ? null : () => outcome.evaluate().isNotEmpty,
+      what: 'the import outcome',
+    );
   }
 
   Finder row(String name) =>
@@ -161,7 +186,10 @@ void main() {
     final h = await pump(tester);
     doc = _doc('Whatever.ttf');
     content = Ok(nunitoBytes());
-    await importThroughDialog(tester);
+    await importThroughDialog(
+      tester,
+      outcome: find.text('Imported “Nunito” · tap to use'),
+    );
     expect(find.text('Imported “Nunito” · tap to use'), findsOneWidget);
     expect(row('Nunito'), findsOneWidget);
     expect(h.container.read(customFontsProvider), hasLength(1));
@@ -172,7 +200,13 @@ void main() {
     await pump(tester);
     doc = _doc('a.ttf');
     content = Ok(nunitoBytes());
-    await importThroughDialog(tester);
+    await importThroughDialog(
+      tester,
+      outcome: find.text('Imported “Nunito” · tap to use'),
+    );
+    // The second import ends with nothing new on screen: fixed budget.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     await importThroughDialog(tester);
     expect(find.text('Imported “Nunito” · tap to use'), findsOneWidget);
     expect(find.byType(FontChoiceRow), findsNWidgets(3 + 1 + 7));
@@ -184,7 +218,10 @@ void main() {
     await pump(tester);
     doc = _doc('big.ttf');
     content = const Err(DocumentError.tooLarge);
-    await importThroughDialog(tester);
+    await importThroughDialog(
+      tester,
+      outcome: find.text('The font file is too large (20 MB at most).'),
+    );
     expect(
       find.text('The font file is too large (20 MB at most).'),
       findsOneWidget,
@@ -198,7 +235,7 @@ void main() {
     await pump(tester);
     doc = _doc('fake.ttf');
     content = Ok(Uint8List.fromList(List.filled(100, 7)));
-    await importThroughDialog(tester);
+    await importThroughDialog(tester, outcome: _notFont);
     expect(find.text('This file is not a .ttf or .otf font.'), findsOneWidget);
     expect(storage.customDir.existsSync(), isFalse);
   });
@@ -209,14 +246,14 @@ void main() {
     await pump(tester);
     doc = _doc('a.ttf');
     content = const Err(DocumentError.unreadable);
-    await importThroughDialog(tester);
+    await importThroughDialog(tester, outcome: _notFont);
     expect(find.text('This file is not a .ttf or .otf font.'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     doc = _doc('notes.txt');
     content = Ok(nunitoBytes());
-    await importThroughDialog(tester);
+    await importThroughDialog(tester, outcome: _notFont);
     expect(find.text('This file is not a .ttf or .otf font.'), findsOneWidget);
     expect(storage.customDir.existsSync(), isFalse);
   });
@@ -226,7 +263,7 @@ void main() {
   ) async {
     await pump(tester);
     failure = const DocumentPickerException(DocumentPickerFailure.unavailable);
-    await importThroughDialog(tester);
+    await importThroughDialog(tester, outcome: _notFont);
     expect(find.text('This file is not a .ttf or .otf font.'), findsOneWidget);
   });
 
@@ -268,8 +305,13 @@ void main() {
     await pump(tester);
     await tester.tap(byIconButton('Delete Alpha'));
     await tester.pumpAndSettle();
+    expect(find.text('Font deleted'), findsNothing);
     await tester.tap(find.text('Delete'));
-    await settle(tester);
+    await settle(
+      tester,
+      until: () => find.text('Font deleted').evaluate().isNotEmpty,
+      what: 'the delete note',
+    );
     expect(find.text('Font deleted'), findsOneWidget);
     expect(row('Alpha'), findsNothing);
     expect(row('Beta'), findsOneWidget);
@@ -285,8 +327,13 @@ void main() {
     await seed(tester, ['Alpha', 'Beta']);
     final h = await pump(tester);
     expect(byIconButton('Delete Alpha'), findsOneWidget);
+    expect(find.text('Font changed'), findsNothing);
     await tester.tap(row('Alpha'));
-    await settle(tester);
+    await settle(
+      tester,
+      until: () => find.text('Font changed').evaluate().isNotEmpty,
+      what: 'the font-changed note',
+    );
     expect(find.text('Font changed'), findsOneWidget);
     expect(byIconButton('Delete Alpha'), findsNothing);
     expect(byIconButton('Delete Beta'), findsOneWidget);
@@ -319,8 +366,13 @@ void main() {
   ) async {
     final fonts = await seed(tester, ['Alpha', 'Beta']);
     gates = {for (final f in fonts) f.id: Completer<void>()};
+    expect(registered, isEmpty);
     await pump(tester);
-    await settle(tester);
+    await settle(
+      tester,
+      until: () => registered.length >= fonts.length,
+      what: 'both font loads started',
+    );
     // Both loads started before either finished.
     expect(registered, unorderedEquals(fonts.map((f) => f.id)));
     FontChoiceRow rowOf(String n) => tester.widget<FontChoiceRow>(row(n));
@@ -339,8 +391,13 @@ void main() {
     failing.future.ignore();
     failing.completeError(StateError('x'));
     gates = {fonts.single.id: failing};
+    expect(registered, isEmpty);
     await pump(tester);
-    await settle(tester);
+    await settle(
+      tester,
+      until: () => registered.isNotEmpty,
+      what: 'the font load started',
+    );
     expect(tester.widget<FontChoiceRow>(row('Alpha')).family, isNull);
     expect(find.text('Alpha'), findsOneWidget);
   });

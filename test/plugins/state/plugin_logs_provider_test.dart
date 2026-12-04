@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -113,15 +114,18 @@ void main() {
   test('a big log is read whole on another isolate, capped', () async {
     // Each line is a few hundred bytes: well over the isolate threshold.
     final line = List.filled(4, 'x' * 90);
-    for (var i = 0; i < 700; i++) {
-      log.append(
-        event(
-          ago: Duration(seconds: 700 - i),
-          console: line,
-        ),
-      );
-    }
-    await log.whenIdle(id);
+    // Seeded straight into the log file: 700 fsynced appends would be a
+    // thousand real file operations, and what is under test is the read.
+    final file = log.fileOf(id)!..parent.createSync(recursive: true);
+    file.writeAsStringSync(
+      [
+        for (var i = 0; i < 700; i++)
+          '${jsonEncode(event(
+            ago: Duration(seconds: 700 - i),
+            console: line,
+          ).toJson())}\n',
+      ].join(),
+    );
     final bytes =
         (log.fileOf(id)!.lengthSync()) +
         (log.previousFileOf(id)!.existsSync()
