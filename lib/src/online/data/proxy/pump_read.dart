@@ -1,0 +1,90 @@
+part of 'pump_source.dart';
+
+/// Reading an opened chunk, and the head fetched again.
+extension PumpRead on PumpSource {
+  void _progress() {
+    _sinceProgress = 0;
+    _budget.refill();
+    onProgress();
+  }
+
+  /// Reads at most [limit] bytes of [open] into [sink], stopping at the end
+  /// of the answer. [got] is the bytes read (some even when it ends in a
+  /// [Setback]); [end] is done, over (the body ended) or the setback. An
+  /// early end of the answer and a read that stays idle are transient.
+  Future<({int got, Attempt end})> consume(
+    ChunkOpen open,
+    int limit,
+    Future<void> Function(Uint8List bytes) sink,
+  ) async {
+    final handle = open.handle;
+    final span = math.min(limit, open.end - open.start + 1);
+    var got = 0;
+    Setback transient() =>
+        _setback(refusal(ProxyRefusal.stall), _gen, transient: true);
+    while (got < span) {
+      await resumed();
+      if (gone()) return (got: got, end: const AttemptOver());
+      if (deadline.left() <= Duration.zero) {
+        return (got: got, end: transient());
+      }
+      final read = await handle.read(
+        maxBytes: math.min(_hub.limits.readBytes, span - got),
+        wait: deadline.cap(_hub.limits.stall),
+      );
+      // Our own close fails the read: that is no network failure.
+      if (gone()) return (got: got, end: const AttemptOver());
+      switch (read) {
+        case Err(:final error):
+          final failure = failureOfHttp(
+            error,
+            installId: _p.installId,
+            sourceName: _hub.installs.nameOf(_p.installId) ?? '',
+          );
+          return (
+            got: got,
+            end: failure == null
+                ? const AttemptOver()
+                : _setback(failure, _gen),
+          );
+        case Ok(:final value):
+          if (value.isIdle || value.done) return (got: got, end: transient());
+          final bytes = value.bytes.length > span - got
+              ? Uint8List.sublistView(value.bytes, 0, span - got)
+              : value.bytes;
+          got += bytes.length;
+          await sink(bytes);
+          if (gone()) return (got: got, end: const AttemptOver());
+          _sinceProgress += bytes.length;
+          if (_sinceProgress >= _hub.limits.minChunkProgress) _progress();
+      }
+    }
+    return (got: got, end: const AttemptDone());
+  }
+
+  /// The head again, checked against the digest of what was sniffed, through
+  /// [recover] like any body read. Null when the body is over or the bytes
+  /// differ (that is a cut).
+  Future<Uint8List?> refetchHead(PumpRecover recover) async {
+    final want = _p.headLength;
+    final all = BytesBuilder(copy: false);
+    final done = await recover.run(() async {
+      while (all.length < want) {
+        final from = all.length;
+        final to = math.min(from + _hub.limits.chunkBytes, want) - 1;
+        final o = await open(from, to);
+        final chunk = o.chunk;
+        if (chunk == null) return o.stop!;
+        final r = await consume(chunk, to - from + 1, (b) async => all.add(b));
+        closeHandle();
+        if (r.end is! AttemptDone) return r.end;
+      }
+      return const AttemptDone();
+    });
+    if (!done) return null;
+    final bytes = all.takeBytes();
+    if (_p.headMatches(bytes)) return bytes;
+    recover.fail(refusal(ProxyRefusal.headChanged));
+    return null;
+  }
+}

@@ -72,6 +72,7 @@ class KWaveLook {
     this.rest = KWaveRest.dim,
     this.feedback = KSeekFeedback.off,
     this.colors,
+    this.glowSigma = 0,
   });
 
   final KWaveDensity density;
@@ -82,6 +83,10 @@ class KWaveLook {
   /// Explicit colours; null draws with the theme's.
   final KSeekColors? colors;
 
+  /// Blur sigma of a glow in colour A under the drawn track (a plugin skin's
+  /// `glow / 2`); 0 draws none.
+  final double glowSigma;
+
   @override
   bool operator ==(Object other) =>
       other is KWaveLook &&
@@ -89,10 +94,12 @@ class KWaveLook {
       other.played == played &&
       other.rest == rest &&
       other.feedback == feedback &&
-      other.colors == colors;
+      other.colors == colors &&
+      other.glowSigma == glowSigma;
 
   @override
-  int get hashCode => Object.hash(density, played, rest, feedback, colors);
+  int get hashCode =>
+      Object.hash(density, played, rest, feedback, colors, glowSigma);
 }
 
 /// The marker at the playing position of the squiggle and flat bars.
@@ -154,6 +161,7 @@ class KSquiggleLook {
     this.motion = KSquiggleMotion.drift,
     this.thumb = KSeekThumb.bar,
     this.colors,
+    this.glowSigma = 0,
     this.gradient = false,
   });
 
@@ -164,6 +172,10 @@ class KSquiggleLook {
 
   /// Explicit colours; null draws with the theme's.
   final KSeekColors? colors;
+
+  /// Blur sigma of a glow in colour A under the drawn track (a plugin skin's
+  /// `glow / 2`); 0 draws none.
+  final double glowSigma;
 
   /// The played line blends from colour A to colour B across the track.
   final bool gradient;
@@ -176,11 +188,19 @@ class KSquiggleLook {
       other.motion == motion &&
       other.thumb == thumb &&
       other.colors == colors &&
+      other.glowSigma == glowSigma &&
       other.gradient == gradient;
 
   @override
-  int get hashCode =>
-      Object.hash(amplitude, wavelength, motion, thumb, colors, gradient);
+  int get hashCode => Object.hash(
+    amplitude,
+    wavelength,
+    motion,
+    thumb,
+    colors,
+    gradient,
+    glowSigma,
+  );
 }
 
 /// Thickness of the flat track in dp; it grows by 2 while the bar is active.
@@ -240,6 +260,7 @@ class KFlatLook {
     this.played = KFlatPlayed.single,
     this.effect = KFlatEffect.off,
     this.colors,
+    this.glowSigma = 0,
   });
 
   final KFlatThickness thickness;
@@ -251,6 +272,10 @@ class KFlatLook {
   /// Explicit colours; null draws with the theme's.
   final KSeekColors? colors;
 
+  /// Blur sigma of a glow in colour A under the drawn track (a plugin skin's
+  /// `glow / 2`); 0 draws none.
+  final double glowSigma;
+
   @override
   bool operator ==(Object other) =>
       other is KFlatLook &&
@@ -259,9 +284,10 @@ class KFlatLook {
       other.thumb == thumb &&
       other.played == played &&
       other.effect == effect &&
-      other.colors == colors;
+      other.colors == colors &&
+      other.glowSigma == glowSigma;
 
   @override
   int get hashCode =>
-      Object.hash(thickness, stroke, thumb, played, effect, colors);
+      Object.hash(thickness, stroke, thumb, played, effect, colors, glowSigma);
 }

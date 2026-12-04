@@ -5,6 +5,7 @@ import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/kanaru.dart';
 
+import '../support/async_settle.dart';
 import 'support/pro_like_database.dart';
 import 'support/pro_like_database.drift.dart';
 import 'support/test_db.dart';
@@ -85,24 +86,27 @@ void main() {
         )
         .watchSingle()
         .map((r) => r.read<int>('c'));
-    final appSees = appCount
-        .firstWhere((c) => c == 1)
-        .timeout(const Duration(seconds: 5));
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    final appSeen = <int>[];
+    final appSub = appCount.listen(appSeen.add);
+    addTearDown(appSub.cancel);
+    await until(() => appSeen.isNotEmpty, what: 'first app emission');
+    expect(appSeen, [0]);
     await pro
         .into(pro.proLikeNotes)
         .insert(ProLikeNotesCompanion.insert(trackId: track, body: 'n'));
-    expect(await appSees, 1);
+    await until(() => appSeen.contains(1), what: 'app sees the pro write');
 
-    final proSees = pro
+    final proSeen = <int>[];
+    final proSub = pro
         .select(pro.tracks)
         .watch()
         .map((rows) => rows.length)
-        .firstWhere((n) => n == 2)
-        .timeout(const Duration(seconds: 5));
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+        .listen(proSeen.add);
+    addTearDown(proSub.cancel);
+    await until(() => proSeen.isNotEmpty, what: 'first pro emission');
+    expect(proSeen, [1]);
     await addTrack(db, source, locator: 'b.flac');
-    expect(await proSees, 2);
+    await until(() => proSeen.contains(2), what: 'pro sees the app write');
   });
 
   test('a transaction on the app database is atomic', () async {

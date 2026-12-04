@@ -4,8 +4,13 @@ import 'package:kanaru/src/plugins/data/run/plugin_pauses.dart';
 import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
 
 void main() {
-  test('a pause is seen until it ends, then it is gone', () async {
-    final pauses = PluginPauses();
+  // The pause ends on a timer and "is it paused" reads a clock: both are
+  // under the test's control (`testWidgets` timers are fake, the clock is
+  // fixed), so a stalled machine cannot let a pause run out before it is read.
+  final now = DateTime.utc(2026, 12, 4);
+
+  testWidgets('a pause is seen until it ends, then it is gone', (tester) async {
+    final pauses = PluginPauses(now: () => now);
     addTearDown(pauses.dispose);
     var notified = 0;
     pauses.listen('a', () => notified++);
@@ -16,7 +21,7 @@ void main() {
     expect(pauses.until('b'), isNull);
     expect(notified, 1);
 
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    await tester.pump(const Duration(milliseconds: 60));
     expect(pauses.until('a'), isNull);
     expect(notified, 2, reason: 'listeners hear the end too');
   });
@@ -49,8 +54,10 @@ void main() {
     expect(heard, 0);
   });
 
-  test('the provider follows the start and the end of a pause', () async {
-    final pauses = PluginPauses();
+  testWidgets('the provider follows the start and the end of a pause', (
+    tester,
+  ) async {
+    final pauses = PluginPauses(now: () => now);
     final container = ProviderContainer(
       overrides: [pluginPausesProvider.overrideWithValue(pauses)],
     );
@@ -65,11 +72,11 @@ void main() {
     expect(seen, [null]);
 
     pauses.pause('a', const Duration(milliseconds: 60));
-    await Future<void>.delayed(Duration.zero);
+    await tester.pump(const Duration(milliseconds: 1));
     expect(seen.length, 2);
     expect(seen.last, isNotNull);
 
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    await tester.pump(const Duration(milliseconds: 59));
     expect(seen.length, 3);
     expect(seen.last, isNull);
   });

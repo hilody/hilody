@@ -32,6 +32,7 @@ class _Catalog extends MapCatalog {
     if (hanging.contains(root)) return Completer<AudioListing>().future;
     if (slow.contains(root)) {
       listed.add(root);
+      // reuse-ok: test-real-sleep: simulated-latency: a listing slower than the 50 ms budgets used by the tests
       return Future<AudioListing>.delayed(
         const Duration(milliseconds: 150),
         () => const AudioListing(),
@@ -169,6 +170,7 @@ void main() {
       budget: const Duration(milliseconds: 50),
     );
     final v = await check([hidden, '$other/y.mp3']);
+    // reuse-ok: test-real-sleep: negative-wait: a later folder would be listed only after the slow listing (150 ms above) returns; 300 ms outlasts it
     await Future<void>.delayed(const Duration(milliseconds: 300));
     expect(v, isEmpty);
     expect(c.listed, [newDir]);

@@ -52,12 +52,10 @@ class HlsRig {
   static Future<HlsRig> start({
     int segments = 4,
     ProxyLimits limits = hlsRigLimits,
+    OpenClock clock = const SystemOpenClock(),
   }) async {
     final up = await HlsUpstream.start();
-    final w = await ProxyWorld.start(
-      limits: limits,
-      clock: const SystemOpenClock(),
-    );
+    final w = await ProxyWorld.start(limits: limits, clock: clock);
     final rig = HlsRig._(w, up);
     up.text('/media.m3u8', mediaText(segments: segments));
     up.put('/init.mp4', buildInit());
@@ -79,8 +77,8 @@ class HlsRig {
       memory: w.memory,
       clock: w.clock,
       limits: limits,
-      onCut: (url, offset, failure) =>
-          w.cuts.add((url: url, offset: offset, failure: failure)),
+      onCut: (p, offset, failure) =>
+          w.cuts.add((url: p.url, offset: offset, failure: failure)),
     );
     rig.handler = ProxyHandler(
       hub: w.playthroughs,

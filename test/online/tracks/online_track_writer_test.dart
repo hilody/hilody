@@ -7,6 +7,7 @@ import 'package:kanaru/src/plugins/data/store/plugin_config_store.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
 
+import '../../support/async_settle.dart';
 import '../../database/support/test_db.dart';
 import '../../plugins/data/store_test_support.dart';
 import 'tracks_test_support.dart';
@@ -416,13 +417,14 @@ void main() {
           .select(db.playlists)
           .watch()
           .listen((l) => seen.add([for (final p in l) p.name]));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await until(() => seen.isNotEmpty, what: 'first emission of the watch');
       final base = seen.length;
       await writer.saveAsNewPlaylist(
         id,
         name: 'Fresh',
         cards: [for (var i = 0; i < 50; i++) track('t$i')],
       );
+      // reuse-ok: test-real-sleep: negative-wait: a second emission (a partial list before the commit) would need time to arrive; nothing positive to wait for
       await Future<void>.delayed(const Duration(milliseconds: 100));
       await sub.cancel();
       expect(seen.length - base, 1);

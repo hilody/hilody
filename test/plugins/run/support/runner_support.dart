@@ -67,6 +67,7 @@ class RunnerHarness {
     StreamFetchHandler? streamHandler,
     RunAdmission? streamAdmission,
     Duration streamWait = const Duration(seconds: 10),
+    Duration urgentWait = const Duration(seconds: 5),
     Duration settle = const Duration(milliseconds: 50),
   }) : engine = engine ?? FakePluginEngine(),
        handler = handler ?? RecordingFetchHandler(),
@@ -97,6 +98,7 @@ class RunnerHarness {
         return table;
       },
       streamWait: streamWait,
+      urgentWait: urgentWait,
       settle: settle,
       spacing: spacing,
       grace: grace,
@@ -137,6 +139,7 @@ PluginRunRequest runRequest({
   Set<PluginKind> kinds = const {},
   StreamOptions? stream,
   bool persistStorage = true,
+  bool urgent = false,
 }) => PluginRunRequest(
   installId: installId ?? demoPluginId,
   script: script,
@@ -146,4 +149,5 @@ PluginRunRequest runRequest({
   kinds: kinds,
   stream: stream,
   persistStorage: persistStorage,
+  urgent: urgent,
 );

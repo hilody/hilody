@@ -14,6 +14,7 @@ import 'package:kanaru/src/library/ui/menus/more_button.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../support/async_settle.dart';
 import '../../support/fake_playback_commands.dart';
 import '../browse/support/library_fixture.dart';
 import 'support/library_harness.dart';
@@ -167,19 +168,22 @@ void main() {
     final vie = titles.indexOf('Tiếng Việt · Vietnamese');
     expect(vie, isNonNegative);
     final unknown = titles.length - 1; // "unknown" stays last
+    expect(playback.calls, isEmpty);
     await tester.tap(byIconButton('Play').at(vie));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    await pumpUntil(
+      tester,
+      () => playback.calls.isNotEmpty,
+      what: 'the play call of the language row',
     );
-    await tester.pump();
     var call = playback.calls.single as PlayTracksCall;
     expect(call.tracks.length, 3);
     expect(call.context, languagePlayContext('vie', titles[vie]));
     await tester.tap(byIconButton('Play').at(unknown));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    await pumpUntil(
+      tester,
+      () => playback.calls.length == 2,
+      what: 'the play call of the unknown row',
     );
-    await tester.pump();
     call = playback.calls.last as PlayTracksCall;
     expect(call.tracks.length, 2);
     expect(call.context.kind, PlayContextKind.language);
@@ -201,13 +205,15 @@ void main() {
       for (final r in tester.widgetList<KMediaCard>(find.byType(KMediaCard)))
         r.title,
     ];
+    expect(playback.calls, isEmpty);
     await tester.tap(
       byIconButton('Play').at(titles.indexOf('Tiếng Việt · Vietnamese')),
     );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    await pumpUntil(
+      tester,
+      () => playback.calls.isNotEmpty,
+      what: 'the play call of the language row',
     );
-    await tester.pump();
     final call = playback.calls.single as PlayTracksCall;
     final ascending = await songIds(
       h.db,
@@ -277,17 +283,17 @@ void main() {
     final node = tester.getSemantics(tile);
     final id = node.getSemanticsData().customSemanticsActionIds!.single;
     expect(CustomSemanticsAction.getAction(id)!.label, 'More options');
+    expect(find.text('Go to language'), findsNothing);
     tester.semantics.performAction(
       find.semantics.byLabel(RegExp('^Tiếng Việt')),
       SemanticsAction.customAction,
       args: id,
     );
-    for (var i = 0; i < 5; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await pumpUntil(
+      tester,
+      () => find.text('Go to language').evaluate().isNotEmpty,
+      what: 'the language menu',
+    );
     await tester.pumpAndSettle();
     expect(find.text('Go to language'), findsOneWidget);
     handle.dispose();
@@ -331,13 +337,13 @@ void main() {
         ),
       ).requestFocus();
       await tester.pump();
+      expect(find.text('Go to language'), findsNothing);
       await press(tester);
-      for (var i = 0; i < 5; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 100)),
-        );
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+      await pumpUntil(
+        tester,
+        () => find.text('Go to language').evaluate().isNotEmpty,
+        what: 'the language menu',
+      );
       await tester.pumpAndSettle();
       expect(find.text('Go to language'), findsOneWidget);
       await unmountApp(tester);

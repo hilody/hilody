@@ -8,9 +8,12 @@ import 'proxy_cert.dart';
 
 /// One request the fixture saw.
 class FixtureRequest {
-  FixtureRequest(this.path, this.range, this.headers);
+  FixtureRequest(this.path, this.range, this.headers, {this.query = ''});
 
   final String path;
+
+  /// The raw query (no `?`).
+  final String query;
   final String? range;
 
   /// Lower-case names, first value.
@@ -49,6 +52,23 @@ class FixtureUpstream {
   /// Stop writing after this many body bytes and hold the socket.
   int? stallAfter;
 
+  int _served = 0;
+  int? _resetAt;
+
+  /// The file offset where the last [resetAfter] cut a body, or null.
+  int? lastResetOffset;
+
+  /// The first byte of the response that the last [resetAfter] cut, or null.
+  int? lastResetRequestStart;
+
+  /// The path of the response that the last [resetAfter] cut, or null.
+  String? lastResetPath;
+
+  /// Destroys the socket of the response that carries body byte number
+  /// [bytes] (counted from now over all requests), once. The client sees a
+  /// connection reset in the middle of a body.
+  void resetAfter(int bytes) => _resetAt = _served + bytes;
+
   /// Completes to let the answers go; until then no head is sent.
   Completer<void>? holdHead;
 
@@ -57,6 +77,35 @@ class FixtureUpstream {
 
   /// When set, [holdHead] holds only the requests this accepts.
   bool Function(FixtureRequest request)? holdWhere;
+
+  /// The request with index [index] reports [total] as the size of the
+  /// file in its `Content-Range`, with a real body.
+  void claimTotal(int index, int total) => _claimedTotals[index] = total;
+
+  final _claimedTotals = <int, int>{};
+
+  String? Function(FixtureRequest request)? _signature;
+  Set<String> _acceptedSignatures = const {};
+
+  /// Answer `403` to every request whose [signature] is not in [accepted].
+  /// Null clears the rule.
+  void forbidUnless(
+    String? Function(FixtureRequest request)? signature,
+    Set<String> accepted,
+  ) {
+    _signature = signature;
+    _acceptedSignatures = accepted;
+  }
+
+  int? _failStatus;
+  int _failTimes = 0;
+
+  /// The next [times] requests (all of them when null) answer [status] with
+  /// no body. [times] 0 clears it.
+  void failStatus(int status, {int? times}) {
+    _failStatus = times == 0 ? null : status;
+    _failTimes = times ?? -1;
+  }
 
   final _statuses = <int, ({int code, Map<String, String> headers})>{};
   final _redirects = <String, ({String to, int code})>{};
@@ -96,7 +145,12 @@ class FixtureUpstream {
     final headers = <String, String>{};
     request.headers.forEach((name, values) => headers[name] = values.first);
     final range = request.headers.value('range');
-    final seen = FixtureRequest(request.uri.path, range, headers);
+    final seen = FixtureRequest(
+      request.uri.path,
+      range,
+      headers,
+      query: request.uri.query,
+    );
     requests.add(seen);
     final hold = holdHead;
     if (hold != null &&
@@ -105,6 +159,17 @@ class FixtureUpstream {
       await hold.future;
     }
     final response = request.response..persistentConnection = false;
+    final sign = _signature;
+    if (sign != null && !_acceptedSignatures.contains(sign(seen))) {
+      response.statusCode = 403;
+      return response.close();
+    }
+    final failing = _failStatus;
+    if (failing != null && _failTimes != 0) {
+      if (_failTimes > 0) _failTimes--;
+      response.statusCode = failing;
+      return response.close();
+    }
     final forced = _statuses[index];
     if (forced != null) {
       response.statusCode = forced.code;
@@ -117,10 +182,15 @@ class FixtureUpstream {
       response.headers.set('location', redirect.to);
       return response.close();
     }
-    return _body(response, range);
+    return _body(response, range, request.uri.path, _claimedTotals[index]);
   }
 
-  Future<void> _body(HttpResponse response, String? rangeHeader) async {
+  Future<void> _body(
+    HttpResponse response,
+    String? rangeHeader,
+    String path, [
+    int? claimedTotal,
+  ]) async {
     final asked = RangeRequest.parse(rangeHeader);
     var start = 0;
     var end = body.length - 1;
@@ -136,7 +206,10 @@ class FixtureUpstream {
       start = span.start;
       end = tinyRanges ? span.start : span.end;
       response.statusCode = 206;
-      response.headers.set('content-range', 'bytes $start-$end/${body.length}');
+      response.headers.set(
+        'content-range',
+        'bytes $start-$end/${claimedTotal ?? body.length}',
+      );
     }
     var slice = Uint8List.sublistView(body, start, end + 1);
     final shortTo = shortBodyBytes;
@@ -158,6 +231,22 @@ class FixtureUpstream {
         // Hold the socket until the client drops it.
         return response.done.then((_) {}, onError: (_) {});
       }
+      final resetAt = _resetAt;
+      if (resetAt != null && _served + (next - at) >= resetAt) {
+        final take = resetAt - _served;
+        _resetAt = null;
+        lastResetOffset = start + at + take;
+        lastResetRequestStart = start;
+        lastResetPath = path;
+        if (take > 0) {
+          response.add(Uint8List.sublistView(slice, at, at + take));
+          await response.flush();
+        }
+        final socket = await response.detachSocket(writeHeaders: take == 0);
+        socket.destroy();
+        return;
+      }
+      _served += next - at;
       response.add(Uint8List.sublistView(slice, at, next));
       await response.flush();
       if (pauseBetweenPieces > Duration.zero) {

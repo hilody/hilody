@@ -297,6 +297,7 @@ void main() {
         r.response.contentLength = 1001;
         r.response.add(List.filled(10, 1));
         await r.response.flush();
+        // reuse-ok: test-real-sleep: simulated-latency: the server holds the response for 2 s; the test checks the fetch refuses on the declared length well before (under 1 s)
         await Future<void>.delayed(const Duration(seconds: 2));
       };
       final watch = Stopwatch()..start();
@@ -320,6 +321,7 @@ void main() {
           r.response.add(List.filled(100, 7));
           await r.response.flush();
           chunksSent++;
+          // reuse-ok: test-real-sleep: simulated-latency: a slow chunked server, so the cut-off has chunks left to stop
           await Future<void>.delayed(const Duration(milliseconds: 20));
         }
         await r.response.close();
@@ -328,6 +330,7 @@ void main() {
         await fetcher().get(local('/c'), NetPolicy.repo, maxBytes: 250),
       );
       expect(e.kind, FetchFailureKind.tooLarge);
+      // reuse-ok: test-real-sleep: negative-wait: a snapshot of what the cut-off server had sent 300 ms after the cut: it writes a chunk every 20 ms, 100 in all, so a cut that did not stop it shows far more than 60
       await Future<void>.delayed(const Duration(milliseconds: 300));
       // The server was cut off long before it sent everything.
       expect(chunksSent, lessThan(60));
@@ -392,13 +395,20 @@ void main() {
 
   group('time limits and cancel', () {
     /// A raw server that answers with a header and one body byte, then hangs.
-    Future<(ServerSocket, Completer<void>)> stallingServer() async {
+    /// [onRequest] runs when the first bytes of a request arrive.
+    Future<(ServerSocket, Completer<void>)> stallingServer({
+      void Function()? onRequest,
+    }) async {
       final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => server.close());
       final closed = Completer<void>();
       server.listen((socket) {
+        // A client that cancelled before the reply was written resets the
+        // connection; that is the test, not an error of the server.
+        unawaited(socket.done.then((_) {}, onError: (_) {}));
         socket.listen(
           (_) {
+            onRequest?.call();
             socket.write('HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\nx');
           },
           onDone: () {
@@ -459,6 +469,7 @@ void main() {
         );
         expect(e.kind, FetchFailureKind.timeout);
         late.complete([InternetAddress(fakePublicIp)]);
+        // reuse-ok: test-real-sleep: negative-wait: a dial or request after the total timeout would need time to start; nothing positive to wait for
         await Future<void>.delayed(const Duration(milliseconds: 100));
         expect(hanging.dialed, 0);
         expect(tls.requests, isEmpty);
@@ -469,6 +480,7 @@ void main() {
       var hops = 0;
       plain.handler = (r) async {
         hops++;
+        // reuse-ok: test-real-sleep: simulated-latency: a hop that takes 150 ms, so the total limit (200 ms) passes during the second hop
         await Future<void>.delayed(const Duration(milliseconds: 150));
         await redirect(r, '/next');
       };
@@ -477,20 +489,27 @@ void main() {
             .get(local('/c.json'), NetPolicy.repo),
       );
       expect(e.kind, FetchFailureKind.timeout);
+      // reuse-ok: test-real-sleep: negative-wait: a later hop after the 200 ms total limit and the 150 ms hop would need time to start; 400 ms outlasts both
       await Future<void>.delayed(const Duration(milliseconds: 400));
       expect(hops, lessThanOrEqualTo(2));
       expect(plain.requests.length, hops);
     });
 
     test('cancel stops a fetch in flight and closes the socket', () async {
-      final (server, closed) = await stallingServer();
+      final seen = Completer<void>();
+      final (server, closed) = await stallingServer(
+        onRequest: () {
+          if (!seen.isCompleted) seen.complete();
+        },
+      );
       final token = CancelToken();
+      expect(seen.isCompleted, isFalse);
       final pending = fetcher().get(
         Uri.parse('http://127.0.0.1:${server.port}/c.json'),
         NetPolicy.repo,
         cancel: token,
       );
-      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await seen.future;
       token.cancel();
       expect(failure(await pending).kind, FetchFailureKind.cancelled);
       await closed.future.timeout(const Duration(seconds: 5));
@@ -529,6 +548,7 @@ void main() {
         final factory = pinnedConnectionFactory(
           check: (_, _) {},
           resolver: (_) async {
+            // reuse-ok: test-real-sleep: clock-under-test: the lookup uses 45 of the 50 ms connect budget, which is what is measured
             await Future<void>.delayed(const Duration(milliseconds: 45));
             return [InternetAddress(fakePublicIp)];
           },

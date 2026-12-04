@@ -1366,7 +1366,7 @@
       }
     }
   },
-  "pluginsSkCodeNone": "None: Kanaru draws it from the declaration, inside the seek bar band",
+  "pluginsSkCodeNone": "No code files: Kanaru draws it from the declaration, inside the seek bar band",
   "pluginsSkBaseStar": "{base} · can be the ★ style",
   "@pluginsSkBaseStar": {
     "placeholders": {
@@ -1394,5 +1394,36 @@
       }
     }
   },
-  "pluginsRemovePackage": "The plugin’s package (declaration and images)"
+  "pluginsRemovePackage": "The plugin’s package (declaration and images)",
+  "pluginsRemoveSeekBars": "Seek bar goes back to Bars.",
+  "pluginsRemoveSeekStar": "★ goes back to Flat bar.",
+  "pluginsRemovedNote": "Removed {name}. {note}",
+  "@pluginsRemovedNote": {"placeholders": {"name": {"type": "String"}, "note": {"type": "String"}}},
+  "pluginsPkgUseNow": "Use now",
+  "pluginsSkUsed": "Seek bar: {name}",
+  "@pluginsSkUsed": {"placeholders": {"name": {"type": "String"}}},
+  "pluginsSkPreview": "Preview",
+  "pluginsSkFactHost": "Hosts declared in the manifest",
+  "pluginsSkFactHostSub": "None: the package makes no network connection",
+  "pluginsSkValueNone": "None",
+  "pluginsSkFactImage": "Image",
+  "pluginsSkFactAnimation": "Animation",
+  "pluginsSkFactImageSub": "PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ 2048 px",
+  "pluginsSkFactAnimationSub": "1 Lottie JSON, nothing else is downloaded",
+  "pluginsSkValuePass": "Pass",
+  "pluginsSkFactSize": "Size",
+  "pluginsSkBaseCanStar": "Can be the ★ style while a song has no waveform",
+  "pluginsSkBaseNoStar": "Wave style: cannot be ★",
+  "pluginsSkShaPending": "The content checked is the package about to be installed (sha256 {sha}), not the repository.",
+  "@pluginsSkShaPending": {"placeholders": {"sha": {"type": "String"}}},
+  "pluginsSkShaInstalled": "The content checked is the installed package (sha256 {sha}), not the repository.",
+  "@pluginsSkShaInstalled": {"placeholders": {"sha": {"type": "String"}}},
+  "pluginsSkFactsDialogSub": "{name} · version {version} · installed package",
+  "@pluginsSkFactsDialogSub": {"placeholders": {"name": {"type": "String"}, "version": {"type": "int"}}},
+  "pluginsSkFactsSummary": "{package} · no flags",
+  "@pluginsSkFactsSummary": {"placeholders": {"package": {"type": "String"}}},
+  "pluginsSkUseGone": "{name} is no longer installed",
+  "@pluginsSkUseGone": {"placeholders": {"name": {"type": "String"}}},
+  "pluginsSkUseFailed": "Couldn’t choose {name}",
+  "@pluginsSkUseFailed": {"placeholders": {"name": {"type": "String"}}}
 }

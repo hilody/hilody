@@ -4,8 +4,10 @@ import 'dart:ui' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/fonts/data/font_storage.dart';
 import 'package:kanaru/src/fonts/state/font_providers.dart';
+import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 
+import '../../playback/support/seek_style_fixtures.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/settings_host.dart';
 import '../../support/test_app_paths.dart';
@@ -169,6 +171,57 @@ void main() {
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
     expect(h.store.read('app.theme'), 'dark');
+  });
+
+  group('Seek bar row with a plugin style stored', () {
+    final key = 'plugin:${sampleId('neon')}';
+
+    Future<void> pump(
+      WidgetTester tester,
+      FakeInstalledSeekStyles installed,
+    ) async {
+      final h = await pumpSettings(
+        tester,
+        location: SettingsPaths.appearance,
+        size: tall,
+        reduceMotion: true,
+        overrides: [installed.asOverride],
+      );
+      await h.store.write('playback.seek_bar_style', key);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows the plugin name', (tester) async {
+      await pump(tester, FakeInstalledSeekStyles([sampleStyle('neon')]));
+      expect(find.text('Neon'), findsOneWidget);
+      expect(find.text('Bars'), findsNothing);
+    });
+
+    testWidgets('a missing plugin reads Bars, the stored value stays', (
+      tester,
+    ) async {
+      await pump(tester, FakeInstalledSeekStyles(const []));
+      expect(find.text('Bars'), findsOneWidget);
+    });
+
+    testWidgets('an unreadable plugin reads Bars', (tester) async {
+      await pump(
+        tester,
+        FakeInstalledSeekStyles([
+          sampleStyle('neon', unreadable: UnreadableReason.broken),
+        ]),
+      );
+      expect(find.text('Bars'), findsOneWidget);
+      expect(find.text('Neon'), findsNothing);
+    });
+
+    testWidgets('while the plugins load the value is empty, not Bars', (
+      tester,
+    ) async {
+      await pump(tester, FakeInstalledSeekStyles(null));
+      expect(find.text('Bars'), findsNothing);
+      expect(find.text('Neon'), findsNothing);
+    });
   });
 
   testWidgets('Seek bar row shows the style and opens its page', (

@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/domain/seek_paint.dart';
+import '../../../../playback/domain/seek_style_resolver.dart';
+import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../../playback/domain/waveform.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/playing_cover_colors.dart';
@@ -13,6 +15,7 @@ import '../../../../playback/state/waveform_providers.dart';
 import '../../../../playback/ui/seek_bar_look.dart';
 import 'seek_bar_colour_boxes.dart';
 import 'seek_bar_colour_labels.dart';
+import 'seek_bar_plugin_notice.dart';
 import 'seek_bar_style_labels.dart';
 
 /// The colour dialog as the section calls it: [showKColorPicker] unless a
@@ -61,6 +64,7 @@ class SeekBarColourSection extends ConsumerWidget {
               onPressed: () => _reset(context, ref, paint),
             ),
       children: [
+        const SeekBarPluginColourNotice(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
           child: Column(
@@ -117,18 +121,30 @@ class SeekBarColourSection extends ConsumerWidget {
   String _heightDesc(WidgetRef ref, AppLocalizations l10n) {
     final drawn = _drawnStyle(ref);
     final base = l10n.settingsSeekBarFillHeightDesc;
-    if (drawn != SeekBarStyle.squiggle && drawn != SeekBarStyle.flat) {
+    final style = switch (drawn) {
+      DrawnBuiltin(:final style) => style,
+      DrawnPlugin(:final plugin) => plugin.base,
+      null => null,
+    };
+    if (style != SeekBarStyle.squiggle && style != SeekBarStyle.flat) {
       return base;
     }
-    return '$base ${l10n.settingsSeekBarFillHeightFlat(seekBarStyleTitle(l10n, drawn))}';
+    return '$base ${l10n.settingsSeekBarFillHeightFlat(seekBarDrawnTitle(l10n, drawn))}';
   }
 
-  /// The style on screen: the chosen one, or the ★ style while the playing
+  /// The style on screen: the one in use, or the ★ style while the playing
   /// track has no waveform for a wave style. The waveform is only read for
-  /// a wave style, where the answer matters.
-  SeekBarStyle _drawnStyle(WidgetRef ref) {
-    final style = ref.watch(seekBarStyleProvider);
-    if (!waveSeekBarStyles.contains(style)) return style;
+  /// a wave style, where the answer matters. Null while a stored plugin is
+  /// still pending.
+  DrawnSeekStyle? _drawnStyle(WidgetRef ref) {
+    final resolved = ref.watch(resolvedSeekStyleProvider);
+    final main = resolved.shownMain;
+    final style = switch (main) {
+      DrawnBuiltin(:final style) => style,
+      DrawnPlugin(:final plugin) => plugin.base,
+      null => null,
+    };
+    if (style == null || !waveSeekBarStyles.contains(style)) return main;
     final entry = ref.watch(nowPlayingProvider.select((n) => n.value?.entryId));
     final view = ref.watch(waveformProvider).value;
     final none =
@@ -136,11 +152,7 @@ class SeekBarColourSection extends ConsumerWidget {
         view != null &&
         view.entryId == entry &&
         view.status == WaveformStatus.none;
-    if (!none) return style;
-    return switch (ref.watch(seekBarFallbackProvider)) {
-      SeekBarFallback.squiggle => SeekBarStyle.squiggle,
-      SeekBarFallback.flat => SeekBarStyle.flat,
-    };
+    return none ? (resolved.shownFallback ?? main) : main;
   }
 
   SeekColourBox _box(

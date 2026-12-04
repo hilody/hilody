@@ -77,7 +77,7 @@ void main() {
         final got = await pr.drain(pr.pumpOf(u));
         expect(got.cut, isTrue);
         expect(got.bytes, isEmpty);
-        pr.expectCut(u, code: 'bad-answer', at: 0);
+        pr.expectCut(u, code: 'head-changed', at: 0);
       },
     );
   });
@@ -108,32 +108,36 @@ void main() {
       final u = await pr.opened();
       final h = pr.headOf(u);
       final bad = h + 4096;
-      pr.w.fixture.status(2, 206, {
-        'content-range': 'bytes $bad-${bad + 4095}/99999',
-      });
+      pr.w.fixture.claimTotal(2, 99999);
       final got = await pr.drain(pr.pumpOf(u));
       expect(got.cut, isTrue);
       expect(got.bytes, pr.body.sublist(0, bad));
-      pr.expectCut(u, code: 'bad-answer', at: got.bytes.length);
+      pr.expectCut(u, code: 'size-changed', at: got.bytes.length);
     });
 
     test('a 403 on a chunk is http-403', () async {
       final u = await pr.opened();
       // The cached address is asked again once, so both answers are 403.
+      // The fresh answer is refused as well: the second 403 ends the track.
       pr.w.fixture
         ..status(2, 403)
-        ..status(3, 403);
+        ..status(3, 403)
+        ..status(4, 403)
+        ..status(5, 403);
       final got = await pr.drain(pr.pumpOf(u));
       expect(got.cut, isTrue);
       pr.expectCut(u, code: 'http-403', at: got.bytes.length);
+      expect(pr.w.runner.callsOf(pr.w.installId, 'stream'), 2);
     });
 
-    test('a stall is a busy timeout', () async {
+    test('a stall is a busy stall', () async {
+      await pr.close();
+      await pr.start(limits: stallLimits);
       final u = await pr.opened();
       pr.w.fixture.stallAfter = 100;
       final got = await pr.drain(pr.pumpOf(u));
       expect(got.cut, isTrue);
-      pr.expectCut(u, code: 'timeout', kind: RemoteFailureKind.busy);
+      pr.expectCut(u, code: 'stall', kind: RemoteFailureKind.busy);
       expect(got.bytes.length, greaterThanOrEqualTo(pr.headOf(u)));
       expect(pr.w.cuts.single.offset, got.bytes.length);
     });
@@ -152,10 +156,14 @@ void main() {
       final u = await pr.opened();
       pr.w.fixture
         ..omitLength = true
-        ..shortBodyBytes = 100;
+        // Less than minChunkProgress per request in many requests: no
+        // progress, so the budget is never refilled.
+        ..shortBodyBytes = 10;
       final got = await pr.drain(pr.pumpOf(u));
       expect(got.cut, isTrue);
-      pr.expectCut(u, code: 'bad-answer', at: got.bytes.length);
+      // The request budget runs out after reconnects: the last transient
+      // class is the record, not a bad answer.
+      pr.expectCut(u, code: 'stall', at: got.bytes.length);
       expect(got.bytes.length, lessThan(20000));
     });
 

@@ -1,4 +1,7 @@
 import 'dart:math' as math;
+
+import 'seek_glow.dart';
+
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -150,6 +153,19 @@ class SquigglePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final glow = look.glowSigma;
+    if (glow > 0) {
+      canvas.saveLayer(
+        seekGlowBounds(size, glow),
+        seekGlowLayerPaint(glow, primary),
+      );
+      _paintBody(canvas, size);
+      canvas.restore();
+    }
+    _paintBody(canvas, size);
+  }
+
+  void _paintBody(Canvas canvas, Size size) {
     final cy = size.height / 2;
     final px = size.width * progress.clamp(0.0, 1.0);
     final thumb = showThumb ? look.thumb : KSeekThumb.none;

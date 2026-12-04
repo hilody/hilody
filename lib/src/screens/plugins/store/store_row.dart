@@ -46,7 +46,7 @@ class StoreRowFrame extends ConsumerWidget {
         kind: row.kind,
         alerted: row.alerted,
       ),
-      title: Text(row.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+      title: Text(row.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

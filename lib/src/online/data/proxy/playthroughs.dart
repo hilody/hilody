@@ -7,6 +7,7 @@ import '../../../playback/data/remote_open_coordinator.dart'
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../run/streaming_run_client.dart';
+import 'failure_log.dart';
 import 'failure_memory.dart';
 import 'install_view.dart';
 import 'lock_gate.dart';
@@ -18,6 +19,8 @@ import 'proxy_paths.dart';
 import 'proxy_refusal.dart';
 import 'open_flow.dart';
 import 'proxy_token.dart';
+
+part 'playthrough_checks.dart';
 
 final _log = Logger('online.proxy');
 
@@ -37,6 +40,7 @@ class Playthroughs {
     this.clock = const SystemOpenClock(),
     this.limits = const ProxyLimits(),
     this.onCut = _noCut,
+    this.failureLog,
   });
 
   final ProxyToken token;
@@ -47,12 +51,15 @@ class Playthroughs {
   final FailureMemory memory;
   final OpenClock clock;
   final ProxyLimits limits;
-  final void Function(String url, int offset, RemoteFailure failure) onCut;
+  final void Function(Playthrough p, int offset, RemoteFailure failure) onCut;
+
+  /// Where an open's failure is written to the plugin log; null writes none.
+  final ProxyFailureLog? failureLog;
 
   final _live = <String, Playthrough>{};
   var _seq = 0;
   var _closed = false;
-  static void _noCut(String u, int o, RemoteFailure f) {}
+  static void _noCut(Playthrough p, int o, RemoteFailure f) {}
   bool get isClosed => _closed;
   int get count => _live.length;
   int nextSeq() => _seq++; // a new open episode number
@@ -67,7 +74,18 @@ class Playthroughs {
     }
   }
 
-  Playthrough begin(String url, ProxyTarget t, InstallView view, OpenCall c) {
+  Playthrough begin(
+    String url,
+    ProxyTarget t,
+    InstallView view,
+    OpenCall c, {
+    bool prepared = false,
+  }) {
+    // The engine wants this URL now: a stale prefetch still opening must not
+    // keep the install's run lane.
+    if (!prepared) {
+      endPrepares(t.installId, resolvingOnly: true, exceptUrl: url);
+    }
     final p = Playthrough(
       url: url,
       installId: t.installId,
@@ -81,7 +99,10 @@ class Playthroughs {
       },
     );
     p.seq = c.seq;
+    p.prepared = prepared;
     _live[url] = p;
+    // A prepared playthrough holds nothing until the engine counts it.
+    if (!prepared) memory.hold(url, p);
     if (_live.length > 16) _log.warning('Many playthroughs');
     unawaited(_work(p, view, c.left));
     return p;
@@ -98,10 +119,14 @@ class Playthroughs {
         p,
         view,
         runs: runs,
+        installs: installs,
         http: http,
         limits: limits,
         clock: clock,
         left: left,
+        urgent: !p.prepared,
+        beforeUrgent: () =>
+            endPrepares(p.installId, resolvingOnly: true, exceptUrl: p.url),
       );
     } on Object catch (e) {
       _log.warning('The shared open threw (${e.runtimeType})');
@@ -109,9 +134,17 @@ class Playthroughs {
         plainFailure(RemoteFailureKind.busy, p.installId, view.name),
       );
     }
+    if (out is OpenDone && p.prepared && !p.ended) {
+      p.keepTimer = clock.timer(limits.prepareKeep, () {
+        if (p.prepareOnly) p.end();
+      });
+    }
     if (!p.opened.isCompleted) p.opened.complete(out);
     // A failed open is discarded at once: the next call starts afresh.
-    if (out is OpenFailed) p.end();
+    if (out is OpenFailed) {
+      p.end();
+      _settle(p);
+    }
   }
 
   /// A call leaves the shared open. The last one cancels the work; a
@@ -122,6 +155,7 @@ class Playthroughs {
       p.waiters--;
     }
     if (p.waiters == 0 && p.refs == 0) p.end();
+    _settle(p);
   }
 
   void release(Playthrough p, OpenCall call) {
@@ -129,71 +163,23 @@ class Playthroughs {
     call.onAbandoned = null;
     p.refs--;
     if (p.refs == 0 && p.waiters == 0) p.end();
+    _settle(p);
   }
 
-  /// Whether the GET or chunk of [url] may be served now. A lock, a drop or
-  /// an unknown gate is recorded before it answers no.
-  Future<bool> servableNow(String url) async {
-    final p = _live[url];
-    if (p == null || p.ended || p.refs <= 0) return false;
-    final answer = await gate.locked(p.installId);
-    if (p.ended) return false;
-    final view = installs.view(p.installId);
-    if (view == null || view.installedAt != p.gen) {
-      fail(url, p.seq, p.installId, ProxyRefusal.sourceRemoved);
-      return false;
-    }
-    final why = gateRefusal(answer);
-    if (why != null) {
-      fail(url, p.seq, p.installId, why);
-      return false;
-    }
-    return true;
-  }
-
-  /// An install was removed or reinstalled: its playthroughs end.
-  void dropInstall(String installId) =>
-      _endWhere((p) => p.installId == installId, ProxyRefusal.sourceRemoved);
-
-  /// The server died: every playthrough ends, busy; the next open is afresh.
-  void endAll() => _endWhere((_) => true, ProxyRefusal.serverDown);
-
-  void _endWhere(bool Function(Playthrough) test, ProxyRefusal why) {
-    for (final p in _live.values.where(test).toList()) {
-      fail(p.url, p.seq, p.installId, why);
-      p.end();
-    }
+  /// The one place a hold on a failure record is released: nobody counts
+  /// [p] any more (every call left or was abandoned by the engine), so the
+  /// record starts its normal lifetime. A drop or a dead server never gets
+  /// here by itself while the engine still counts the URL. [force] is the
+  /// registry closing.
+  void _settle(Playthrough p, {bool force = false}) {
+    if (force || (p.refs <= 0 && p.waiters <= 0)) memory.release(p.url, p);
   }
 
   void close() {
     _closed = true;
-    _live.values.toList().forEach((p) => p.end());
-  }
-
-  InstallView? view(ProxyTarget t) {
-    final view = installs.view(t.installId);
-    return view != null && view.installedAt == t.gen ? view : null;
-  }
-
-  RemoteOpenOptions? removed(String url, OpenCall call, ProxyTarget t) =>
-      fail(url, call.seq, t.installId, ProxyRefusal.sourceRemoved);
-
-  /// Records the failure and returns null.
-  RemoteOpenOptions? fail(
-    String url,
-    int seq,
-    String installId,
-    ProxyRefusal why,
-  ) {
-    memory.record(
-      url,
-      failureOfRefusal(
-        why,
-        installId: installId,
-        sourceName: installs.nameOf(installId) ?? '',
-      ),
-      seq: seq,
-    );
-    return null;
+    for (final p in _live.values.toList()) {
+      p.end();
+      _settle(p, force: true);
+    }
   }
 }

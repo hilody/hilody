@@ -9,6 +9,7 @@ import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
 import 'package:kanaru/src/plugins/data/net/plugin_http_stream.dart';
 import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
 
+import '../../support/async_settle.dart';
 import 'net_test_support.dart';
 
 const _greeting = ': open\n\n';
@@ -81,13 +82,10 @@ void main() {
   }) => h.read(maxBytes: max, wait: wait);
 
   /// Waits until the server sees no live connection.
-  Future<void> expectNoSockets() async {
-    for (var i = 0; i < 100; i++) {
-      if (tls.server.connectionsInfo().total == 0) return;
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
-    expect(tls.server.connectionsInfo().total, 0);
-  }
+  Future<void> expectNoSockets() => until(
+    () => tls.server.connectionsInfo().total == 0,
+    what: 'the server to see no live connection',
+  );
 
   /// Answers on the raw socket: the head and one SSE comment, then the body
   /// stays open. Records when the client drops the connection (the server only
@@ -277,7 +275,9 @@ void main() {
     final cancel = CancelToken();
     final clock = Stopwatch()..start();
     final result = openFails(cancel: cancel);
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    // The server has the request: the client is now in its header wait.
+    expect(tls.requests, isEmpty);
+    await until(() => tls.requests.isNotEmpty, what: 'the request to arrive');
     final cancelledAt = clock.elapsedMilliseconds;
     cancel.cancel();
     expect(await result, PluginHttpFailure.cancelled);
@@ -289,9 +289,8 @@ void main() {
     tls.handler = (r) => hangSilently(r.response);
     final cancel = CancelToken();
     final result = openFails(cancel: cancel);
-    while (tls.requests.isEmpty) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
+    expect(tls.requests, isEmpty);
+    await until(() => tls.requests.isNotEmpty, what: 'the request to arrive');
     cancel.cancel();
     expect(await result, PluginHttpFailure.cancelled);
     await expectClientGone();
@@ -305,10 +304,22 @@ void main() {
     tls.handler = (r) async {
       await hangOpen(r.response);
     };
-    final h = await open(lifetime: const Duration(milliseconds: 100));
-    await Future<void>.delayed(const Duration(milliseconds: 250));
+    // The lifetime also covers the open: long enough that a slow open under
+    // load still returns a handle, short enough to end inside the test.
+    final h = await open(lifetime: const Duration(seconds: 2));
+    // Before it ends a read is idle, not a failure.
     expect(
-      await read(h, wait: const Duration(seconds: 1)),
+      await read(h, wait: const Duration(milliseconds: 50)),
+      isA<Ok<PluginStreamRead, PluginHttpFailure>>(),
+    );
+    // Reads past the lifetime fail; poll until the lifetime has passed.
+    late Result<PluginStreamRead, PluginHttpFailure> last;
+    await until(() async {
+      last = await read(h, wait: const Duration(milliseconds: 100));
+      return last is Err;
+    }, what: 'the lifetime to pass');
+    expect(
+      last,
       isA<Err<PluginStreamRead, PluginHttpFailure>>().having(
         (e) => e.error,
         'error',
@@ -325,6 +336,7 @@ void main() {
     final h = await open();
     await skipGreeting(h);
     final pending = read(h);
+    // reuse-ok: test-real-sleep: setup: lets the read reach its wait (no hook shows it) before close
     await Future<void>.delayed(const Duration(milliseconds: 50));
     await h.close();
     await h.close();

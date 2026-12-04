@@ -530,4 +530,51 @@ void main() {
       expect((t.recolor['label']! as SkinRoleColor).role, SkinRole.primary);
     });
   });
+
+  group('track.stroke', () {
+    Map<String, Object?> flat(Object? stroke) => block(
+      (b) => b['track'] = {'kind': 'flat', 'stroke': stroke},
+    );
+
+    test('reads each value; absent is solid', () {
+      for (final v in TrackStroke.values) {
+        final track = strictOk(flat(v.name)).track as FlatTrack;
+        expect(track.stroke, v);
+      }
+      expect((strictOk(block()).track as FlatTrack).stroke, TrackStroke.solid);
+    });
+
+    test('strict names an unknown value or a wrong type', () {
+      for (final bad in <Object?>['wavy', 3, null]) {
+        expect(
+          strictProblem(flat(bad)),
+          isA<InvalidManifest>().having(
+            (p) => p.detail,
+            'detail',
+            'seekbar.track.stroke',
+          ),
+          reason: '$bad',
+        );
+      }
+    });
+
+    test('strict refuses stroke on a non-flat kind', () {
+      expect(
+        strictProblem(
+          block((b) => b['track'] = {'kind': 'bars', 'stroke': 'dots'}),
+        ),
+        isA<InvalidManifest>().having(
+          (p) => p.detail,
+          'detail',
+          'seekbar.track.stroke',
+        ),
+      );
+    });
+
+    test('lenient falls back to solid', () {
+      final track =
+          readSeekbarSpec(flat('wavy'), strict: false).track as FlatTrack;
+      expect(track.stroke, TrackStroke.solid);
+    });
+  });
 }

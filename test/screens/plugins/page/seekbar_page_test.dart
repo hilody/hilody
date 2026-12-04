@@ -65,8 +65,11 @@ void main() {
         find.text('Seek bar plugin · Flat bar base · plugin API 2'),
         findsOneWidget,
       );
-      expect(find.text('Package'), findsOneWidget);
-      expect(find.text('plugin.json + 1 PNG image · no code'), findsOneWidget);
+      expect(find.text('Static facts'), findsOneWidget);
+      expect(
+        find.text('plugin.json + 1 PNG image · no code · no flags'),
+        findsOneWidget,
+      );
     });
   }
 
@@ -74,7 +77,7 @@ void main() {
     await _open(tester, packageBytes: () async => 18 * 1024);
     await tester.pump();
     expect(
-      find.text('plugin.json + 1 PNG image · 18 KB · no code'),
+      find.text('plugin.json + 1 PNG image · 18 KB · no code · no flags'),
       findsOneWidget,
     );
   });
@@ -84,7 +87,10 @@ void main() {
   ) async {
     final never = Completer<int>();
     await _open(tester, packageBytes: () => never.future);
-    expect(find.text('plugin.json + 1 PNG image · no code'), findsOneWidget);
+    expect(
+      find.text('plugin.json + 1 PNG image · no code · no flags'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a folder that cannot be read leaves the size out', (
@@ -95,7 +101,10 @@ void main() {
       packageBytes: () async => throw const FileSystemException('gone'),
     );
     await tester.pump();
-    expect(find.text('plugin.json + 1 PNG image · no code'), findsOneWidget);
+    expect(
+      find.text('plugin.json + 1 PNG image · no code · no flags'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('nothing about addresses, code, settings, logs or the AI', (
@@ -105,7 +114,6 @@ void main() {
     for (final absent in [
       'Sends data to',
       'No fixed address.',
-      'Static facts',
       'Ask AI about this plugin',
       'Source code',
       'Connection',
@@ -117,6 +125,28 @@ void main() {
       expect(find.text(absent), findsNothing, reason: absent);
     }
     expect(find.text('Coming soon'), findsNothing);
+    // The facts are a row that opens the shared card, not inline text.
+    expect(find.text('Static facts'), findsOneWidget);
+    expect(find.text('Hosts declared in the manifest'), findsNothing);
+  });
+
+  testWidgets('the Static facts row opens the card of the installed package', (
+    tester,
+  ) async {
+    await _open(tester);
+    await tester.ensureVisible(find.text('Static facts'));
+    await tester.tap(find.text('Static facts'));
+    await tester.pumpAndSettle();
+    expect(find.text('Neon · version 2 · installed package'), findsOneWidget);
+    expect(find.text('Hosts declared in the manifest'), findsOneWidget);
+    expect(find.text('Image'), findsOneWidget);
+    expect(find.text('Flat bar'), findsWidgets);
+    expect(
+      find.textContaining('the installed package (sha256 aaaaaa…aaaaa)'),
+      findsOneWidget,
+    );
+    // Nothing to ask the AI about: there is no code.
+    expect(find.text('Ask AI about this plugin'), findsNothing);
   });
 
   testWidgets('a lyrics plugin keeps its Connection and Data blocks', (
@@ -181,6 +211,6 @@ void main() {
       find.text('Seek bar plugin · Mirror base · plugin API 2'),
       findsOneWidget,
     );
-    expect(find.text('plugin.json · no code'), findsOneWidget);
+    expect(find.text('plugin.json · no code · no flags'), findsOneWidget);
   });
 }

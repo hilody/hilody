@@ -147,6 +147,16 @@ class FakePluginRunner implements PluginRunner {
   @override
   void reportRejectedOutput(String installId, String script, String reason) =>
       rejectedOutputs.add((installId, script, reason));
+
+  /// `(installId, kind, message)` of every proxy stream failure written.
+  final proxyFailures = <(String, String, String)>[];
+
+  @override
+  void reportProxyFailure(
+    String installId, {
+    required String kind,
+    required String message,
+  }) => proxyFailures.add((installId, kind, message));
 }
 
 /// A `search` answer with [items] (maps with `id`, `title`, `artist`, ...).

@@ -11,6 +11,7 @@ import '../../domain/contract/stream_answer.dart';
 import 'hls/hls_open.dart' show HlsFlat;
 import 'hls/hls_segment_store.dart';
 import 'proxy_limits.dart';
+import 'stream_refresh.dart';
 import 'upstream_chunk.dart';
 
 /// How the shared open of a playthrough ended.
@@ -51,8 +52,8 @@ class Playthrough {
   final ProxyLimits limits;
   final OpenClock clock;
 
-  /// Called when a body of this URL is cut after [offset] bytes.
-  final void Function(String url, int offset, RemoteFailure failure) onCut;
+  /// Called when a body of this playthrough is cut after [offset] bytes.
+  final void Function(Playthrough p, int offset, RemoteFailure failure) onCut;
   final void Function(Playthrough) _onEnded;
 
   /// The shared open; completes once.
@@ -69,6 +70,22 @@ class Playthrough {
   StreamAnswer? answer;
   UpstreamTarget? target;
 
+  /// Which answer [answer] / [target] come from: 1 after the open, +1 on
+  /// every adopted refresh. A chunk open remembers it, so a 403 on an older
+  /// answer is told from one on the current answer.
+  int answerGen = 0;
+
+  /// Until when the answer is good, margin included; null = unknown.
+  DateTime? validUntil;
+
+  /// Set once the stream serves no more: no more upstream requests, and the
+  /// next open begins a new playthrough. The failure's kind says whether the
+  /// track is bad (a track failure) or only this stream is retired (busy).
+  RemoteFailure? dead;
+
+  /// Re-resolves the answer; null for a playthrough not opened yet.
+  StreamRefresh? refresh;
+
   /// An HLS stream: its flat layout and the segments served from it. Set
   /// together by the open, for the life of the playthrough; [format] is
   /// `mov` and [total] the layout's.
@@ -80,6 +97,17 @@ class Playthrough {
   int refs = 0;
 
   bool ended = false;
+
+  /// Warmed by `prepare`, not yet counted by the engine: it holds no failure
+  /// record and is never served. Cleared by the first counted call.
+  bool prepared = false;
+
+  /// Ends an unused prepared playthrough; cancelled by [end] and by the first
+  /// counted call.
+  Timer? keepTimer;
+
+  /// Prepared and nobody counts or waits for it.
+  bool get prepareOnly => prepared && refs == 0 && waiters == 0;
 
   /// The newest call that counted: failures found while serving are recorded
   /// in its episode, so a lock or removal is not replaced by a milder one.
@@ -142,6 +170,8 @@ class Playthrough {
     if (ended) return;
     ended = true;
     closing = true;
+    keepTimer?.cancel();
+    keepTimer = null;
     cancelWork();
     if (!opened.isCompleted) {
       cancelledByUs = true;

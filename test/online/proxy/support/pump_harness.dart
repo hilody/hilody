@@ -19,6 +19,48 @@ const pumpLimits = ProxyLimits(
   stall: Duration(milliseconds: 200),
   headKeep: Duration(milliseconds: 300),
   gateReuse: Duration.zero,
+  // Long enough that a loaded machine never reaches it: the failure tests
+  // end on the request budget or the record, not on the clock.
+  demandBudget: Duration(seconds: 5),
+  refreshReserve: Duration(milliseconds: 50),
+  reconnectDelay: Duration(milliseconds: 5),
+  reconnectDelayCap: Duration(milliseconds: 20),
+);
+
+/// [pumpLimits] with a stall that is noticed at once, for the tests that
+/// stall the upstream on purpose.
+const stallLimits = ProxyLimits(
+  chunkBytes: 4096,
+  readBytes: 1024,
+  markerScan: 1024,
+  maxTagBytes: 2048,
+  minChunkProgress: 1024,
+  stall: Duration(milliseconds: 30),
+  headKeep: Duration(milliseconds: 300),
+  gateReuse: Duration.zero,
+  demandBudget: Duration(seconds: 5),
+  refreshReserve: Duration(milliseconds: 50),
+  reconnectDelay: Duration(milliseconds: 5),
+  reconnectDelayCap: Duration(milliseconds: 20),
+);
+
+/// For the tests that run on a `ManualOpenClock`: the clock stands still, so
+/// every wait that still uses real time (the chunk head, a read) is far
+/// longer than any test, and no backoff is ever needed.
+const manualLimits = ProxyLimits(
+  chunkBytes: 4096,
+  readBytes: 1024,
+  markerScan: 1024,
+  maxTagBytes: 2048,
+  minChunkProgress: 1024,
+  stall: Duration(seconds: 15),
+  chunkHeadDeadline: Duration(seconds: 15),
+  headKeep: Duration(milliseconds: 300),
+  gateReuse: Duration.zero,
+  demandBudget: Duration(seconds: 40),
+  refreshReserve: Duration(milliseconds: 50),
+  reconnectDelay: Duration(milliseconds: 5),
+  reconnectDelayCap: Duration(milliseconds: 20),
 );
 
 /// What a body delivered.
@@ -36,13 +78,13 @@ class PumpHarness {
   late Uint8List body;
   var _started = false;
 
-  Future<void> start({ProxyLimits limits = pumpLimits, Uint8List? data}) async {
+  Future<void> start({
+    ProxyLimits limits = pumpLimits,
+    Uint8List? data,
+    OpenClock clock = const SystemOpenClock(),
+  }) async {
     body = data ?? mp3Stream(10000);
-    w = await ProxyWorld.start(
-      body: body,
-      limits: limits,
-      clock: const SystemOpenClock(),
-    );
+    w = await ProxyWorld.start(body: body, limits: limits, clock: clock);
     _started = true;
   }
 

@@ -312,7 +312,7 @@ void main() {
     expect(own.file.existsSync(), isTrue);
     expect(preview.existsSync(), isFalse);
     c.dispose();
-    // Nothing positive to wait for: give a wrong delete time to happen.
+    // reuse-ok: test-real-sleep: negative-wait: nothing positive to wait for, a wrong delete needs time to happen
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(own.file.existsSync(), isTrue);
   });
@@ -385,7 +385,7 @@ void main() {
     await ctl.drop(first);
     cover.previewGate = Completer<void>();
     final done = ctl.drop(pickedFile(dir, 'two.jpg'));
-    // Nothing positive to wait for: give a wrong delete time to happen.
+    // reuse-ok: test-real-sleep: negative-wait: nothing positive to wait for, a wrong delete needs time to happen
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(first.file.existsSync(), isTrue, reason: 'new one still reading');
     cover.previewGate!.complete();
@@ -434,7 +434,7 @@ void main() {
     expect(s.selectedId, CoverRowIds.picked);
     expect(s.changed, isFalse, reason: 'the draft row is still the choice');
     c2.dispose();
-    // Nothing positive to wait for: give a wrong delete time to happen.
+    // reuse-ok: test-real-sleep: negative-wait: nothing positive to wait for, a wrong delete needs time to happen
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(draft.picked!.image.file.existsSync(), isTrue);
   });
@@ -448,7 +448,7 @@ void main() {
     final drafting = ctl.toDraft(); // takes the files before its first await
     c.dispose();
     final draft = await drafting;
-    // Nothing positive to wait for: give a wrong delete time to happen.
+    // reuse-ok: test-real-sleep: negative-wait: nothing positive to wait for, a wrong delete needs time to happen
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(draft, isNotNull);
     expect(image.file.existsSync(), isTrue);

@@ -59,6 +59,7 @@ class PluginRunner {
     this.spacing = pluginSpacing,
     this.grace = outerDeadlineGrace,
     this._streamWait = streamAdmissionWait,
+    this._urgentWait = urgentAdmissionWait,
     this._settle = streamSettle,
   }) : _admission = admission ?? RunAdmission(),
        _streamAdmission = streamAdmission ?? RunAdmission(slots: 1);
@@ -86,6 +87,7 @@ class PluginRunner {
 
   /// Longest wait of a streaming run for its slot.
   final Duration _streamWait;
+  final Duration _urgentWait;
 
   /// Time after the outer deadline before a stream job the runtime has not
   /// released is given up on (see [streamSettle]).
@@ -125,10 +127,30 @@ class PluginRunner {
     unawaited(_lastRejection);
   }
 
+  /// A failure the online proxy met after `stream.js` succeeded: [message]
+  /// (a code and a bare host) goes to the plugin's run log as [kind]; the
+  /// app log line holds only the plugin, the script and the kind.
+  void reportProxyFailure(
+    String installId, {
+    required String kind,
+    required String message,
+  }) {
+    _log.info(
+      'Proxy stream failure: plugin=$installId script=stream kind=$kind',
+    );
+    _lastRejection = _recorder.recordRejected(
+      installId,
+      'stream',
+      message,
+      kind: kind,
+    );
+    unawaited(_lastRejection);
+  }
+
   var _lastRejection = Future<void>.value();
 
-  /// Completes when the run log work of the latest [reportRejectedOutput]
-  /// call has finished (the event is queued for its file). For tests; callers
+  /// Completes when the run log work of the latest [reportRejectedOutput] or
+  /// [reportProxyFailure] call has finished (the event is queued for its file). For tests; callers
   /// never wait for it.
   Future<void> get lastRejectionLogged => _lastRejection;
 
@@ -211,6 +233,13 @@ class PluginRunner {
   ) {
     if (request.stream != null) {
       return _streamAdmission.acquireWithin(_streamWait, abort: abort);
+    }
+    if (request.urgent) {
+      return _admission.acquireWithin(
+        _urgentWait,
+        abort: abort,
+        priority: true,
+      );
     }
     return _admission
         .acquire(abort: abort)

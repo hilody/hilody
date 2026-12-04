@@ -1,0 +1,265 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
+
+import '../../plugins/domain/package/seekbar_assets.dart';
+import '../../plugins/domain/package/seekbar_spec.dart';
+import '../../plugins/state/plugin_store_providers.dart';
+import '../data/seek_skin_loader.dart';
+import '../domain/plugin_seek_style.dart';
+import 'seek_skin_queue.dart';
+
+final _log = Logger('seek_skin');
+
+/// The images of one plugin skin, decoded. Owns them: [dispose] releases each
+/// exactly once; after it the images are gone and must not be painted.
+///
+/// A missing, refused or failed image is null (the skin is drawn without that
+/// decor); [problems] says why, by asset name.
+class DecodedSkin {
+  DecodedSkin({this.thumb, this.emitter, this.problems = const {}});
+
+  /// The sprite strip of the thumb; null when the skin has none or it failed.
+  final ui.Image? thumb;
+
+  /// The particle image.
+  final ui.Image? emitter;
+
+  /// Asset name to the reason it has no image.
+  final Map<String, String> problems;
+
+  bool _disposed = false;
+
+  bool get isDisposed => _disposed;
+
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    thumb?.dispose();
+    emitter?.dispose();
+  }
+}
+
+/// The one decode path: the sprite thumb and the emitter image of [spec] from
+/// [assets] (bare file names), at [dpr]. A Lottie thumb is left to the Lottie
+/// layer (bytes go to kanaru_ui). Stops and disposes what it decoded when
+/// [isCancelled] turns true.
+Future<DecodedSkin?> decodeSkin(
+  SeekbarSpec spec,
+  Map<String, Uint8List> assets,
+  double dpr, {
+  SeekSkinLoader loader = const SeekSkinLoader(),
+  bool Function() isCancelled = _never,
+}) async {
+  final problems = <String, String>{};
+  ui.Image? thumbImage;
+  ui.Image? emitterImage;
+
+  Future<ui.Image?> one(
+    String path, {
+    required double width,
+    required double height,
+    int frames = 1,
+  }) async {
+    final name = assetNameOf(path);
+    final bytes = name == null ? null : assets[name];
+    if (name == null || bytes == null) {
+      problems[name ?? path] = 'missing';
+      return null;
+    }
+    final result = await loader.decode(
+      name,
+      bytes,
+      boxWidth: width,
+      boxHeight: height,
+      dpr: dpr,
+      frames: frames,
+    );
+    return switch (result) {
+      SkinImageDecoded(:final image) => image,
+      SkinImageRefused(:final reason) => () {
+        problems[name] = reason;
+        return null;
+      }(),
+    };
+  }
+
+  try {
+    final thumb = spec.thumb;
+    if (thumb is SpriteThumb) {
+      thumbImage = await one(
+        thumb.image,
+        width: thumb.width,
+        height: thumb.height,
+        frames: thumb.frames,
+      );
+      if (isCancelled()) {
+        thumbImage?.dispose();
+        return null;
+      }
+    }
+    final emitter = spec.emitter;
+    if (emitter != null) {
+      emitterImage = await one(
+        emitter.image,
+        width: emitter.width,
+        height: emitter.height,
+      );
+      if (isCancelled()) {
+        thumbImage?.dispose();
+        emitterImage?.dispose();
+        return null;
+      }
+    }
+  } on Object {
+    thumbImage?.dispose();
+    emitterImage?.dispose();
+    rethrow;
+  }
+  return DecodedSkin(
+    thumb: thumbImage,
+    emitter: emitterImage,
+    problems: problems,
+  );
+}
+
+bool _never() => false;
+
+/// The decoder of skin images; tests replace it.
+final seekSkinLoaderProvider = Provider<SeekSkinLoader>(
+  (ref) => const SeekSkinLoader(),
+);
+
+/// What identifies one decoded skin: the installed style the resolver chose
+/// (its equality covers the package folder and revision, so an update is a new
+/// key) and the pixel density it is decoded for. A key can only be built from
+/// a style that is already loaded, so the provider never reads the plugin list.
+typedef SeekSkinKey = ({InstalledSeekStyle style, double dpr});
+
+/// The key for [style] at the screen's [dpr], rounded to the nearest 0.25 and
+/// clamped to 1..4, so a window dragged between screens or a fractional scale
+/// does not decode the same skin again for every tiny difference. A value that
+/// is not a finite number counts as 1. Callers build keys through this.
+SeekSkinKey seekSkinKey(InstalledSeekStyle style, double dpr) =>
+    (style: style, dpr: normalizeSkinDpr(dpr));
+
+/// [dpr] rounded to 0.25 and clamped to 1..4 (see [seekSkinKey]).
+double normalizeSkinDpr(double dpr) {
+  if (!dpr.isFinite) return 1;
+  return ((dpr * 4).round() / 4).clamp(1.0, 4.0);
+}
+
+Duration? _noRetry(int count, Object error) => null;
+
+/// The decoded images of an installed plugin's skin.
+///
+/// Never rebuilds: it reads only its key and the files, so an install or a
+/// removal elsewhere cannot dispose images a painter still holds. Decodes wait
+/// in the shared queue (two at a time) and a job whose
+/// provider was disposed meanwhile never starts; images that arrive after the
+/// dispose are disposed at once. Consumers use the value only while
+/// `hasValue && !isLoading`. An unreadable plugin, a missing package or a
+/// failed read (any exception) gives a skin without images, never an error. A
+/// timed-out decode is not retried while the provider lives (the thumb stays
+/// missing until it is listened to again).
+final seekSkinProvider = FutureProvider.autoDispose
+    .family<DecodedSkin, SeekSkinKey>((ref, key) async {
+      var disposed = false;
+      DecodedSkin? held;
+      ref.onDispose(() {
+        disposed = true;
+        held?.dispose();
+      });
+      final style = key.style;
+      final spec = style.spec;
+      final packageDir = style.packageDir;
+      if (spec == null || !style.isReadable || packageDir == null) {
+        return DecodedSkin();
+      }
+      final files = ref.read(pluginFilesProvider);
+      final queue = ref.read(seekSkinQueueProvider);
+      final loader = ref.read(seekSkinLoaderProvider);
+      final skin = await queue.run(() async {
+        final assets = <String, Uint8List>{};
+        for (final path in referencedAssets(spec)) {
+          final name = assetNameOf(path);
+          if (name == null || name.endsWith('.json')) continue;
+          Uint8List? bytes;
+          try {
+            bytes = await files.readAssetAt(style.installId, packageDir, name);
+          } on Object catch (e) {
+            // Any read failure is a missing image, never an error state.
+            _log.warning('A skin asset read failed: ${e.runtimeType}');
+          }
+          if (bytes == null) {
+            _log.warning('A skin asset could not be read');
+          } else {
+            assets[name] = bytes;
+          }
+        }
+        return decodeSkin(
+          spec,
+          assets,
+          normalizeSkinDpr(key.dpr),
+          loader: loader,
+          isCancelled: () => disposed,
+        );
+      }, isCancelled: () => disposed);
+      if (skin == null) return DecodedSkin();
+      if (disposed) {
+        skin.dispose();
+        return DecodedSkin();
+      }
+      held = skin;
+      return skin;
+    }, retry: _noRetry);
+
+/// A package the user is about to install: its spec and checked assets
+/// (bare names), held by the install screen. Compared by identity, so one
+/// held package is one decode.
+class HeldSkinPackage {
+  HeldSkinPackage({
+    required this.spec,
+    required this.assets,
+    required this.dpr,
+  });
+
+  final SeekbarSpec spec;
+  final Map<String, Uint8List> assets;
+  final double dpr;
+}
+
+/// The decoded skin of a package that is not installed yet, for the preview
+/// on the install screen. Same queue and disposal contract as
+/// [seekSkinProvider].
+final packageSkinProvider = FutureProvider.autoDispose
+    .family<DecodedSkin, HeldSkinPackage>((ref, package) async {
+      var disposed = false;
+      DecodedSkin? held;
+      ref.onDispose(() {
+        disposed = true;
+        held?.dispose();
+      });
+      final loader = ref.read(seekSkinLoaderProvider);
+      final skin = await ref
+          .read(seekSkinQueueProvider)
+          .run(
+            () => decodeSkin(
+              package.spec,
+              package.assets,
+              normalizeSkinDpr(package.dpr),
+              loader: loader,
+              isCancelled: () => disposed,
+            ),
+            isCancelled: () => disposed,
+          );
+      if (skin == null) return DecodedSkin();
+      if (disposed) {
+        skin.dispose();
+        return DecodedSkin();
+      }
+      held = skin;
+      return skin;
+    }, retry: _noRetry);

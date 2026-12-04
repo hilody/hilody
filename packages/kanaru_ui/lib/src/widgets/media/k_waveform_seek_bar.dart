@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'k_seek_band.dart';
 import 'k_seek_bar.dart';
 import 'k_seek_gesture_area.dart';
+import 'k_seek_skin.dart';
+import 'k_seek_skin_layer.dart';
+import 'seek_focus_line_painter.dart';
 import 'k_seek_time_bubble.dart';
 import 'seek_feedback.dart';
 import 'seek_look.dart';
@@ -66,6 +69,9 @@ class KWaveformSeekBar extends StatefulWidget {
     this.onScrub,
     this.kind = KSeekKind.bars,
     this.look = const KWaveLook(),
+    this.skin,
+    this.playing = false,
+    this.animateSkin = true,
   });
 
   /// The shape drawn from the levels.
@@ -73,6 +79,17 @@ class KWaveformSeekBar extends StatefulWidget {
 
   /// Density, colours, rest and touch feedback of [kind].
   final KWaveLook look;
+
+  /// A plugin skin (null: none): the bars sit at its baseline with its glow,
+  /// its thumb and particles draw over the whole band, the [fallback] stays
+  /// where it is. The look's colours should be `skin.colours.track`.
+  final KSeekSkinStyle? skin;
+
+  /// The player is playing: a skin's thumb and particles run.
+  final bool playing;
+
+  /// False: a skin shows its paused frame and schedules no frame.
+  final bool animateSkin;
 
   final Duration position;
   final Duration? duration;
@@ -308,7 +325,47 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
       look: widget.look,
       factors: _feedback.showing ? _feedback.factors : null,
       factorsRevision: _feedback.revision,
+      showFocusLine: widget.skin == null,
     );
+    final style = widget.skin;
+    if (style != null) {
+      return ClipRect(
+        child: RepaintBoundary(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              KSeekSkinLayer(
+                style: style,
+                state: state,
+                inset: seekInset,
+                playing: widget.playing,
+                animate: widget.animateSkin,
+                underlay: fade > 0
+                    ? Opacity(
+                        key: waveformFallbackKey,
+                        opacity: fade,
+                        child: _fallback(context, state),
+                      )
+                    : null,
+                track: fade < 1
+                    ? CustomPaint(key: waveformBandKey, painter: painter)
+                    : const SizedBox.shrink(),
+              ),
+              if (state.keyboardFocus && !state.dragging)
+                IgnorePointer(
+                  child: CustomPaint(
+                    painter: SeekFocusLinePainter(
+                      progress: state.progress,
+                      inset: seekInset,
+                      color: seekFocusLineColor(Theme.of(context).colorScheme),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     return ClipRect(
       child: RepaintBoundary(
         child: Stack(

@@ -56,15 +56,25 @@ void main() {
           },
         );
         await first.future;
-        // Wait until the body is on an upstream chunk.
-        for (var i = 0; i < 100 && pr.w.dialer.openSockets == 0; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
         await sub.cancel();
-        for (var i = 0; i < 10 && pr.w.dialer.openSockets > 0; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
+        // The cancel landed mid-body: the first bytes come from the held
+        // head, the rest is still to come from upstream.
+        expect(seen, lessThan(20000), reason: 'the body was not over yet');
+        final requestsAtCancel = pr.w.fixture.requests.length;
+        await until(
+          () => pr.w.dialer.openSockets == 0,
+          what: 'the upstream socket closed after the cancel',
+        );
         expect(pr.w.dialer.openSockets, 0);
+        // These two checks prove the cleanup after a cancel (no socket left,
+        // at most the one in-flight request): they are not what catches a
+        // pump that ignores the cancel. That is `closed == 1` below: without
+        // the cancel hook the body is never reported over.
+        expect(
+          pr.w.fixture.requests.length,
+          lessThanOrEqualTo(requestsAtCancel + 1),
+          reason: 'no chunk was asked for after the cancel',
+        );
         expect(closed, 1);
         expect(pr.w.failureOf(u), isNull);
         expect(pr.w.cuts, isEmpty);
@@ -84,6 +94,7 @@ void main() {
         await until(() => pr.w.fixture.requests.length == 2);
         await sub.cancel();
         pr.w.fixture.holdHead!.complete();
+        // reuse-ok: test-real-sleep: negative-wait: a request after the cancel (the released head) would need time to be sent
         await Future<void>.delayed(const Duration(milliseconds: 150));
         expect(pr.w.fixture.requests.length, 2);
         expect(pr.w.dialer.openSockets, 0);
@@ -113,9 +124,11 @@ void main() {
       });
       await first.future;
       sub.pause();
+      // reuse-ok: test-real-sleep: setup: lets the one read already in flight at pause time land before the byte count is taken
       await Future<void>.delayed(const Duration(milliseconds: 100));
       final at = seen;
       final requests = pr.w.fixture.requests.length;
+      // reuse-ok: test-real-sleep: negative-wait: a read while paused would need time to arrive; nothing positive to wait for
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(seen, at, reason: 'bytes arrived while paused');
       expect(pr.w.fixture.requests.length, requests);

@@ -73,6 +73,7 @@ void main() {
   test('close stops the server and does not rebind', () async {
     rig = await ProxyRig.start();
     await rig.listener.close();
+    // reuse-ok: test-real-sleep: negative-wait: a rebind after close would need time to happen; nothing positive to wait for
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(rig.downs, 0);
     expect(rig.servers, hasLength(1));
@@ -84,6 +85,7 @@ void main() {
     final s = await Socket.connect(InternetAddress.loopbackIPv4, rig.port);
     s.add(List.filled(200, 0x80));
     await s.flush();
+    // reuse-ok: test-real-sleep: negative-wait: the server parsing the garbage and (wrongly) going down needs time; nothing positive to wait for
     await Future<void>.delayed(const Duration(milliseconds: 100));
     s.destroy();
     expect(rig.downs, 0);
@@ -135,6 +137,10 @@ void main() {
       for (final s in idle) {
         s.destroy();
       }
+      // The sweep is proven above (the idle sockets are gone). It runs on
+      // real time and can close a fresh socket before its head is parsed, so
+      // it is turned off for the check that the server answers again.
+      server.idleTimeout = null;
       // With the idle sockets gone the server answers again.
       // A fresh socket: the client's pooled one may be swept as idle.
       final again = await rig.raw(

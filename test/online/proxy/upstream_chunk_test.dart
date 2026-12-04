@@ -63,7 +63,8 @@ void main() {
 
     test('a 200 to a ranged request', () async {
       rig.h.fixture.ignoreRange = true;
-      await expectBadAnswer();
+      expect(fail(await chunk(0, 1023)).code, 'range-ignored');
+      expect(await rig.h.settledSockets(), 0);
     });
 
     test('a gzip body', () async {

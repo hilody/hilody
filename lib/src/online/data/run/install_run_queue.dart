@@ -166,9 +166,13 @@ class _Lane {
   _Flight? flight;
 
   void add(_Waiter w) {
-    if (w.priority) {
+    if (w.urgent) {
+      // Ahead of every non-urgent waiter, behind earlier urgent ones.
+      final at = _waiters.indexWhere((o) => !o.urgent);
+      _waiters.insert(at < 0 ? _waiters.length : at, w);
+      _cutFlight();
+    } else if (w.priority) {
       _insertAfterPriority(w);
-      if (w.urgent) _cutFlight();
     } else {
       _waiters.add(w);
     }

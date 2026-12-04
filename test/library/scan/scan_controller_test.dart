@@ -187,6 +187,7 @@ void main() {
       addTearDown(stuck.dispose);
       await stuck.rescan();
       await timers.settle();
+      // reuse-ok: test-real-sleep: clock-under-test: the controller's own real timeout (coverGcTimeout, 50 ms above) must expire before the second rescan
       await Future<void>.delayed(const Duration(milliseconds: 150));
       await stuck.rescan();
       await timers.settle();

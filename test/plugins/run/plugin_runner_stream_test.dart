@@ -53,8 +53,9 @@ class _LateAdmission extends RunAdmission {
   _LateAdmission() : super(slots: 1);
 
   @override
-  Future<RunSlot?> acquire({CancelToken? abort}) async {
-    final slot = await super.acquire();
+  Future<RunSlot?> acquire({CancelToken? abort, bool priority = false}) async {
+    final slot = await super.acquire(priority: priority);
+    // reuse-ok: test-real-sleep: simulated-latency: a grant that arrives after the caller's timer fired
     await Future<void>.delayed(const Duration(milliseconds: 120));
     return slot;
   }
@@ -151,6 +152,7 @@ void main() {
       await r.runner.run(
         streamRequest(timeout: const Duration(milliseconds: 40)),
       );
+      // reuse-ok: test-real-sleep: negative-wait: a late event after the hung-slot delay (settle 40 ms passed above) must still be dropped; nothing positive to wait for
       await Future<void>.delayed(const Duration(milliseconds: 100));
 
       r.engine.lastOnEvent!('{"late":1}');

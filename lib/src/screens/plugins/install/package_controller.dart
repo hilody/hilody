@@ -157,6 +157,7 @@ class PackageController extends ChangeNotifier {
         name: package.package.manifest.name,
         version: package.package.manifest.version,
         updated: package.review is UpdateReview,
+        kind: package.package.manifest.kind,
       );
       if (_disposed) {
         onInstalledAfterClose?.call(installed);

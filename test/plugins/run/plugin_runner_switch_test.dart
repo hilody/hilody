@@ -128,6 +128,7 @@ void main() {
           1,
         ], reason: 'the begun job is cancelled once');
 
+        // reuse-ok: test-real-sleep: negative-past-interval: outlasts the 10 ms run timeout set above; a deadline timer that fired later would have by now
         await Future<void>.delayed(const Duration(milliseconds: 150));
         expect(engine.cancelled, [1], reason: 'no deadline timer fired later');
         final again = await r.runner.run(runRequest());
@@ -165,6 +166,7 @@ void main() {
       final holder = r.runner.run(runRequest());
       await until(() => engine.active == 1);
       final waiting = r.runner.run(runRequest());
+      // reuse-ok: test-real-sleep: setup: lets the second run queue behind the held slot; the queue has no signal to wait on
       await Future<void>.delayed(const Duration(milliseconds: 30));
 
       var begunDuringSwitch = -1;
@@ -266,6 +268,7 @@ void main() {
       await until(() => engine.active == 1);
       cancel.cancel();
       await run;
+      // reuse-ok: test-real-sleep: negative-past-interval: outlasts the 20 ms run timeout set above; a second cancel from the deadline timer would have fired by now
       await Future<void>.delayed(const Duration(milliseconds: 120));
       expect(engine.cancelCalls, 1);
     });

@@ -18,7 +18,7 @@ extension   -> foundation
 media       -> extension, foundation
 plugins     -> media, database, platform, foundation
 fonts       -> plugins, platform, foundation
-playback    -> media, platform, database
+playback    -> media, platform, database, plugins
 storage     -> media, platform
 library     -> playback, storage, media, database, extension, platform
 lyrics      -> library, playback, plugins

@@ -47,6 +47,7 @@ class KSegmentedPart extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.focusNode,
+    this.leading,
     required this.onTap,
     required this.minHeight,
     required this.radius,
@@ -56,10 +57,39 @@ class KSegmentedPart extends StatelessWidget {
   final bool selected;
   final FocusNode focusNode;
 
+  /// Decoration before the label, excluded from semantics.
+  final Widget? leading;
+
   /// Null: the segment is disabled.
   final VoidCallback? onTap;
   final double minHeight;
   final BorderRadius radius;
+
+  /// The label (wraps up to 3 lines at large text scales, never ellipsizes),
+  /// with the [leading] picture before it when there is one.
+  Widget _labelRow(BuildContext context, Color fg) {
+    final text = Text(
+      label,
+      maxLines: 3,
+      softWrap: true,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+        color: fg,
+        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      ),
+    );
+    final lead = leading;
+    if (lead == null) return text;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        ExcludeSemantics(child: lead),
+        const SizedBox(width: KSpace.x1 + 2),
+        Flexible(child: text),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -93,21 +123,7 @@ class KSegmentedPart extends StatelessWidget {
         // height centres the label.
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: minHeight - KSpace.x1),
-          child: Center(
-            heightFactor: 1,
-            child: Text(
-              label,
-              // Wraps (up to 3 lines) at large text scales, the segment grows;
-              // never ellipsizes.
-              maxLines: 3,
-              softWrap: true,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: fg,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ),
+          child: Center(heightFactor: 1, child: _labelRow(context, fg)),
         ),
       ),
     );

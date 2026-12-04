@@ -96,6 +96,22 @@ void main() {
           RemoteFailureCause.other,
           'bad-answer',
         ),
+        ProxyRefusal.stall: (RemoteFailureKind.busy, null, 'stall'),
+        ProxyRefusal.sizeChanged: (
+          RemoteFailureKind.track,
+          RemoteFailureCause.other,
+          'size-changed',
+        ),
+        ProxyRefusal.rangeIgnored: (
+          RemoteFailureKind.track,
+          RemoteFailureCause.other,
+          'range-ignored',
+        ),
+        ProxyRefusal.headChanged: (
+          RemoteFailureKind.track,
+          RemoteFailureCause.other,
+          'head-changed',
+        ),
         ProxyRefusal.timeout: (RemoteFailureKind.busy, null, 'timeout'),
         ProxyRefusal.gateUnavailable: (RemoteFailureKind.busy, null, null),
         ProxyRefusal.serverDown: (RemoteFailureKind.busy, null, null),

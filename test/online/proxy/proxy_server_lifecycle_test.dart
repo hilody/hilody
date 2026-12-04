@@ -28,6 +28,7 @@ void main() {
       expect(await rig.w.open(u, first), isNotNull);
       expect(await rig.w.open(u, second), isNotNull);
       first.complete();
+      // reuse-ok: test-real-sleep: setup: lets the first abandon reach the server before the GET
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect((await rig.get(u)).body, body);
     });
@@ -41,6 +42,7 @@ void main() {
       rig.w.fixture.stallAfter = 100;
       final pending = rig.get(u);
       await until(() => rig.handler.openBodies == 1);
+      // reuse-ok: test-real-sleep: setup: lets the stalled body take its first 100 bytes before the abandon
       await Future<void>.delayed(const Duration(milliseconds: 50));
       a.complete();
       b.complete();
@@ -73,6 +75,7 @@ void main() {
       final fa = rig.get(a);
       final fb = rig.get(b);
       await until(() => rig.handler.openBodies == 2);
+      // reuse-ok: test-real-sleep: setup: lets both bodies stream some pieces (25 ms apart) before the install is removed
       await Future<void>.delayed(const Duration(milliseconds: 80));
       await rig.w.remove();
       final (ra, rb) = (await fa, await fb);
@@ -182,16 +185,19 @@ void main() {
         sub.pause();
         // The server fills its socket buffers, then the body is paused.
         await until(() => rig.handler.openBodies == 1);
+        // reuse-ok: test-real-sleep: still-true: the paused client's body must still be open after time passes; its deadlines (serverIdle 10 s, stall 15 s in proxy_limits.dart) run on the manual clock, which does not move
         await Future<void>.delayed(const Duration(milliseconds: 800));
         expect(rig.handler.openBodies, 1);
         rig.client.close(force: true);
-        for (var i = 0; i < 100 && rig.handler.openBodies > 0; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
+        await until(
+          () => rig.handler.openBodies == 0,
+          what: 'the body freed after the client closed',
+        );
         expect(rig.handler.openBodies, 0);
-        for (var i = 0; i < 50 && rig.w.dialer.openSockets > 0; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
+        await until(
+          () => rig.w.dialer.openSockets == 0,
+          what: 'the upstream socket closed',
+        );
         expect(rig.w.dialer.openSockets, 0);
         expect(rig.w.failureOf(u), isNull);
         await sub.cancel();

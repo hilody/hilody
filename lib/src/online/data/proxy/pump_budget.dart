@@ -17,3 +17,29 @@ int bodyBudget(ProxyLimits l, int total, int length) {
   final own = 2 * ((length + l.chunkBytes - 1) ~/ l.chunkBytes) + 8;
   return math.max(own, l.requestBudget(total));
 }
+
+/// The requests a body may still make. It counts the requests since the last
+/// progress: a long stream with a flaky host keeps going, one that never
+/// progresses is bounded.
+class RequestBudget {
+  RequestBudget(this._size) : _left = _size;
+
+  final int _size;
+  int _left;
+  bool _spent = false;
+
+  /// Takes one request; false (and [spent]) when none is left.
+  bool take() {
+    if (_left-- > 0) return true;
+    _spent = true;
+    return false;
+  }
+
+  /// Whether a request was refused since the last [refill].
+  bool get spent => _spent;
+
+  void refill() {
+    _left = _size;
+    _spent = false;
+  }
+}

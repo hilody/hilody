@@ -122,6 +122,23 @@ section. `tool/check_reuse --list-rules` lists the rules.
   A test helper that must wait differently (real file I/O with no state to poll,
   a bounded microtask poll) keeps its name with
   `// reuse-ok: test-settle-def: <why the toolkit does not fit>`.
+  A real sleep in a test (rule `test-real-sleep`) is a `Future.delayed(` /
+  `Future<T>.delayed(` call with a `Duration(...)` of any unit or a first
+  argument that starts with a lowercase letter or `_` (a variable, a field,
+  `widget.delay`, an expression such as `_step * 3`), or a dart:io `sleep(`
+  call; `Duration.zero` is an event-loop yield and does not count. A call that
+  `dart format` splits over lines hits on its `.delayed(` line, even when the
+  argument is `Duration.zero`: write a `Duration.zero` yield as a one-line call
+  (or mark the split one). Prefer a wait
+  on the result (`until`, `pumpUntil`, `settleIo`, a fake's `Completer`,
+  `pumpEventQueue`). A sleep that must stay carries
+  `// reuse-ok: test-real-sleep: <class>: <reason>` with a class of
+  `negative-wait` (a negative check follows), `negative-past-interval` (outlasts
+  an app constant, named in the reason), `clock-under-test`,
+  `simulated-latency` (a delay inside a fake), `setup` (reaches a state before an
+  action), `still-true` (something still holds after time passes) or `toolkit`
+  (inside the wait helpers). The rule covers an explicit list of finished test
+  files (see `tool/check_reuse`); it grows with each test-cleanup PR.
   Patterns are POSIX ERE read by git: `\b`, `\s`, `\w` only outside
   brackets, `[[:alnum:]_]` inside.
 
@@ -330,6 +347,7 @@ rebase conflict, take either side and run the two commands again.
 - New logic comes with tests for the main path and the failure cases.
 - `tool/check_reuse` has its own self-test (`tool/architecture_lint/test/check_reuse_test.dart`): a rule without a canary file, or a pattern that no longer matches it, fails `tool/check`.
 - Run the narrowest tests while working, `tool/check --rust` before a PR.
+- Repeat / flake-proof runs go to CI, never to local loops: add the label `repeat-tests` to the PR. It repeats the PR's changed `test/**/*_test.dart` files (default 20 runs over 4 runners, rounded up to a multiple of 4; `packages/kanaru_ui` tests are not covered); `.github/repeat-tests.txt`, read only when the PR changes it, adds files (e.g. users of a changed test support file) and sets `runs: <1..50>` (`tool/repeat_tests.sh`, `.github/workflows/repeat-tests.yml`).
 - Tests of a seed check the real provider type, and a seed is not shipped:
   its owner lane deletes it and tests the real body.
 - With `material_ui`, `find.byTooltip` does not match its `Tooltip`; use a

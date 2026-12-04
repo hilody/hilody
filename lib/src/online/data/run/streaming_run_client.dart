@@ -80,12 +80,14 @@ class StreamingRunClient {
   /// caller maps it to the item-level cause and keeps the media type).
   /// [urgent] (the current track) cuts a search or browse run in flight of
   /// the same install; a prefetch passes false. A `stream` is never cut.
+  /// [maxWait] overrides how long the call waits for its turn.
   Future<OnlineResult<StreamRead>> stream(
     String installId,
     String itemId, {
     bool fresh = false,
     RunCancel? cancel,
     bool urgent = true,
+    Duration? maxWait,
   }) async {
     if (itemId.isEmpty) throw ArgumentError('itemId must not be empty');
     return _queued<StreamRead>(
@@ -97,11 +99,12 @@ class StreamingRunClient {
         timeout: streamRunTimeout,
         kinds: const {PluginKind.streaming},
         logInput: false,
+        urgent: urgent,
       ),
       priority: true,
       urgent: urgent,
       cancel: cancel,
-      maxWait: _queueWait,
+      maxWait: maxWait ?? _queueWait,
       finish: (outcome) => finishOnlineRun<StreamRead>(
         _runner,
         installId,
@@ -112,6 +115,13 @@ class StreamingRunClient {
       ),
     );
   }
+
+  /// Writes a proxy-side stream failure to the plugin's run log.
+  void reportProxyFailure(
+    String installId, {
+    required String kind,
+    required String message,
+  }) => _runner.reportProxyFailure(installId, kind: kind, message: message);
 
   Future<OnlineResult<List<String>>> autocomplete(
     String installId,

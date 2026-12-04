@@ -13,6 +13,7 @@ import 'package:kanaru/src/plugins/data/run/stream_table.dart';
 import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
 import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
 
+import '../../support/async_settle.dart';
 import '../net/net_test_support.dart';
 import 'support/fetch_judgement_cases.dart';
 import 'support/stream_call_support.dart';
@@ -85,9 +86,10 @@ void main() {
 
   /// Waits until the client has dropped every connection it made.
   Future<void> expectNoSockets() async {
-    for (var i = 0; i < 100 && rawClosed < rawOpened; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
+    await until(
+      () => rawClosed >= rawOpened,
+      what: 'every client connection closed',
+    );
     expect(rawOpened, greaterThan(0));
     expect(rawClosed, rawOpened);
   }
@@ -237,6 +239,7 @@ void main() {
       server.handler = (r) async {
         r.response.write('a\nb\n');
         await r.response.flush();
+        // reuse-ok: test-real-sleep: simulated-latency: a server that writes its second line late, so the reads wait on the stream
         await Future<void>.delayed(const Duration(milliseconds: 50));
         r.response.write('c\n');
         await r.response.close();
@@ -326,8 +329,12 @@ void main() {
       final table = StreamTable(ctx.cancel);
       addTearDown(table.dispose);
       final h = handler();
+      expect(server.requests, isEmpty);
       final opening = h.handle(openCall(1, _url), ctx, table);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await until(
+        () => server.requests.isNotEmpty,
+        what: 'the open request reached the server',
+      );
       final closed = await h.handle(closeCall(1), ctx, table);
       expect(closed.outcome, EngineFetchOutcome.ok);
       final opened = await opening.timeout(const Duration(seconds: 2));
@@ -336,19 +343,26 @@ void main() {
       await expectNoSockets();
     });
 
-    test('close is answered within 50 ms while the open is aborting', () async {
+    test('close is answered without waiting for the open it aborts', () async {
       serveNoHead();
       final ctx = streamJob();
       final table = StreamTable(ctx.cancel);
       addTearDown(table.dispose);
       final h = handler();
+      expect(server.requests, isEmpty);
       final opening = h.handle(openCall(1, _url), ctx, table);
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      final clock = Stopwatch()..start();
+      await until(
+        () => server.requests.isNotEmpty,
+        what: 'the open request reached the server',
+      );
+      var openEnded = false;
+      final ended = opening.whenComplete(() => openEnded = true);
       final closed = await h.handle(closeCall(1), ctx, table);
-      expect(clock.elapsedMilliseconds, lessThan(50));
+      // Order, not a time budget: the abort is slower than the answer (it
+      // needs the socket events), so the open is still going when it comes.
+      expect(openEnded, isFalse, reason: 'the close waited for the open');
       expect(closed.outcome, EngineFetchOutcome.ok);
-      await opening;
+      await ended;
     });
 
     test('close of an unknown or finished id is answered ok', () async {
@@ -389,6 +403,7 @@ void main() {
         ctx,
         table,
       );
+      // reuse-ok: test-real-sleep: setup: lets the open enter the 3 s spacing wait (a real limiter); nothing to wait on there
       await Future<void>.delayed(const Duration(milliseconds: 50));
       await h.handle(closeCall(1), ctx, table);
       final opened = await opening.timeout(const Duration(seconds: 2));
@@ -405,9 +420,10 @@ void main() {
         final table = StreamTable(ctx.cancel);
         addTearDown(table.dispose);
         // A transport that ignores the cancel and finishes the open late.
-        final h = handler(streams: _LateClient(client));
+        final entered = Completer<void>();
+        final h = handler(streams: _LateClient(client, entered));
         final opening = h.handle(openCall(1, _url), ctx, table);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await entered.future;
         ctx.cancel.cancel();
         final opened = await opening.timeout(const Duration(seconds: 5));
         expect(opened.outcome, EngineFetchOutcome.network);
@@ -437,12 +453,13 @@ void main() {
       addTearDown(table.dispose);
       final h = handler();
       final opened = await h.handle(
-        openCall(1, _url, lifetimeMs: 300),
+        openCall(1, _url, lifetimeMs: 1500),
         ctx,
         table,
       );
       expect(opened.outcome, EngineFetchOutcome.ok);
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      // reuse-ok: test-real-sleep: clock-under-test: the 1500 ms stream lifetime of the open above (counted from the job start, so long enough to survive a loaded machine) must expire in real time
+      await Future<void>.delayed(const Duration(milliseconds: 1700));
       // The buffered first chunk is discarded with the close.
       final r = await h.handle(readCall(1, waitMs: 500), ctx, table);
       expect(r.outcome, EngineFetchOutcome.network);
@@ -510,7 +527,10 @@ void main() {
 /// Opens late and ignores the cancel token: the head arrives after the job
 /// was cancelled.
 class _LateClient extends PluginHttpStreamClient {
-  const _LateClient(super.client);
+  _LateClient(super.client, this.entered);
+
+  /// Completes when the open has started, before its late answer.
+  final Completer<void> entered;
 
   @override
   Future<Result<PluginHttpStreamHandle, PluginHttpFailure>> open(
@@ -519,6 +539,8 @@ class _LateClient extends PluginHttpStreamClient {
     CancelToken? cancel,
     Duration? lifetime,
   }) async {
+    entered.complete();
+    // reuse-ok: test-real-sleep: simulated-latency: a transport that finishes the open after the job was cancelled
     await Future<void>.delayed(const Duration(milliseconds: 100));
     return super.open(request, deadline: deadline, lifetime: lifetime);
   }

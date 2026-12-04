@@ -2,10 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../platform/state/settings_providers.dart';
 import '../domain/seek_bar_style.dart';
-
-/// Stored value prefix that names an installed seek bar plugin
-/// (`plugin:<installId>`) in the style and fallback settings.
-const seekPluginPrefix = 'plugin:';
+import '../domain/seek_style_choice.dart';
 
 /// How the stored seek bar settings use one seek bar plugin: it is the chosen
 /// style, and / or it stands in as the ★ style while a song has no waveform.

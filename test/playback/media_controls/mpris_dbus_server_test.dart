@@ -79,6 +79,11 @@ void main() {
   Future<Map<String, DBusValue>> all() =>
       remote.getAllProperties(mprisPlayerInterface);
 
+  /// A signal stream adds its match rule to the bus in the background: a
+  /// signal sent before the rule is in place is lost. A call on the same
+  /// client queues behind the rule, so once it answers, signals are heard.
+  Future<void> matchInPlace() => all();
+
   test('takes the app name and answers GetAll', () async {
     await boot();
     addTearDown(shutdown);
@@ -147,6 +152,7 @@ void main() {
           .where((s) => s.propertiesInterface == mprisPlayerInterface)
           .listen(signals.add);
       addTearDown(sub.cancel);
+      await matchInPlace();
 
       // The first update is the diff base; wait for its own signal.
       await controls.update(_item, _playing);
@@ -170,6 +176,7 @@ void main() {
       await controls.update(next, paused);
       await until(() => signals.isNotEmpty);
       // A second signal, if the coalescing were broken, would follow at once.
+      // reuse-ok: test-real-sleep: negative-past-interval: outlasts the coalesce window (40 ms override here, default mprisCoalesceWindow 150 ms in mpris_media_controls.dart); a second signal would have fired
       await Future<void>.delayed(const Duration(milliseconds: 200));
 
       expect(signals, hasLength(1));
@@ -185,6 +192,7 @@ void main() {
       // The same state again sends nothing.
       signals.clear();
       await controls.update(next, paused);
+      // reuse-ok: test-real-sleep: negative-past-interval: outlasts the coalesce window (40 ms override here, default mprisCoalesceWindow 150 ms in mpris_media_controls.dart); an unchanged update must send nothing
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(signals, isEmpty);
     },
@@ -207,6 +215,7 @@ void main() {
     ).listen((_) => order.add('seeked'));
     addTearDown(a.cancel);
     addTearDown(b.cancel);
+    await matchInPlace();
 
     await controls.update(_item, _playing);
     await until(() => order.isNotEmpty);

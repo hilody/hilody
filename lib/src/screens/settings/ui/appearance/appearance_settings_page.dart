@@ -5,14 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../fonts/state/font_selector.dart';
-import '../../../../playback/state/seek_bar_style_provider.dart';
+import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../settings_routes.dart';
 import '../../state/appearance_settings.dart';
 import '../../state/display_settings.dart';
 import '../settings_scaffold.dart';
 import '../soon_row.dart';
 import 'fonts/font_labels.dart';
-import 'seek_bar_style_page.dart' show seekBarStyleTitle;
+import 'seek_bar_style_labels.dart' show seekBarDrawnTitle;
 import 'theme_language_rows.dart';
 
 /// Text size step shown as "Default".
@@ -61,7 +61,9 @@ class _AppearanceSettingsPageState
     final pureBlack = ref.watch(pureBlackProvider);
     final motion = ref.watch(appMotionProvider);
     final textScale = ref.watch(appTextScaleProvider);
-    final seekStyle = ref.watch(seekBarStyleProvider);
+    final seekStyle = ref.watch(
+      resolvedSeekStyleProvider.select((r) => r.shownMain),
+    );
     final font = ref.watch(activeFontProvider);
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     // Pure black only changes the dark theme: hidden with the Light theme.
@@ -122,7 +124,7 @@ class _AppearanceSettingsPageState
             SetupValueRow(
               icon: KIcons.seekBar,
               title: Text(l10n.settingsAppearanceSeekBar),
-              value: Text(seekBarStyleTitle(l10n, seekStyle)),
+              value: Text(seekBarDrawnTitle(l10n, seekStyle)),
               onTap: () => context.push(SettingsPaths.seekBar),
             ),
             if (desktop)

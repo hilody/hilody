@@ -9,11 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:kanaru/src/playback/domain/now_playing.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/domain/seek_style_choice.dart';
+import 'package:kanaru/src/playback/domain/seek_style_resolver.dart';
 import 'package:kanaru/src/playback/domain/waveform.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/waveform_providers.dart';
 import 'package:kanaru/src/playback/domain/seek_paint.dart';
-import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
+import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
 import 'package:kanaru/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
@@ -21,6 +23,7 @@ import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_previews.dart
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 
+import '../../playback/support/seek_style_fixtures.dart';
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
 import '../plugins/support/plugin_fixtures.dart';
@@ -160,16 +163,21 @@ void main() {
     );
   });
 
-  testWidgets('no plugin block; one ⓘ, after the Style title only', (
+  testWidgets('empty plugin group; one ⓘ, after the Style title only', (
     tester,
   ) async {
     await pumpSettings(
       tester,
       location: SettingsPaths.seekBar,
       reduceMotion: true,
+      // The real list never leaves loading under the quiet plugin overrides.
+      overrides: [FakeInstalledSeekStyles(const []).asOverride],
     );
     expect(find.text('Seek bar style'), findsOneWidget);
-    expect(find.text('From plugins'), findsNothing);
+    expect(find.text('Built-in'), findsOneWidget);
+    expect(find.text('From plugins'), findsOneWidget);
+    expect(find.text('No seek bar styles from plugins yet.'), findsOneWidget);
+    expect(find.text('Open the plugin store'), findsOneWidget);
     expect(byIconButton('About Seek bar style'), findsOneWidget);
     expect(find.byWidgetPredicate(_isHelpButton), findsOneWidget);
     expect(
@@ -329,8 +337,12 @@ void main() {
         reduceMotion: true,
         size: const Size(400, 1400),
         overrides: [
-          seekBarFallbackShownProvider.overrideWithValue(
-            SeekBarFallback.squiggle,
+          resolvedSeekStyleProvider.overrideWithValue(
+            resolveSeekStyle(
+              const BuiltinSeekStyle(SeekBarStyle.bars),
+              const BuiltinFallback(SeekBarFallback.squiggle),
+              const {},
+            ),
           ),
         ],
       );
@@ -574,16 +586,17 @@ void main() {
 
     Finder noWaveNotice() => find.textContaining('has no waveform yet');
     Finder motionNotice() => find.textContaining('Reduce motion is on');
-    SeekBarStyle drawn(WidgetTester tester) => tester
-        .widget<SeekDemoBar>(
-          find
-              .descendant(
-                of: find.byType(SeekPreviewCard),
-                matching: find.byType(SeekDemoBar),
-              )
-              .first,
-        )
-        .style;
+    SeekBarStyle drawn(WidgetTester tester) {
+      final bar = tester.widget<SeekDemoBar>(
+        find
+            .descendant(
+              of: find.byType(SeekPreviewCard),
+              matching: find.byType(SeekDemoBar),
+            )
+            .first,
+      );
+      return bar.style ?? bar.draw!.base;
+    }
 
     testWidgets('names the style in use and its button opens that sheet', (
       tester,

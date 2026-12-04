@@ -2,6 +2,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../playback/domain/plugin_style_origin.dart';
 import '../../../../playback/domain/seek_bar_options.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/domain/seek_style_tuning.dart';
@@ -10,6 +11,10 @@ import '../../../../playback/state/seek_bar_style_provider.dart';
 /// The parameter rows of one built-in style, each a [KSegmentedRow] over the
 /// stored tuning. A row that differs from the style's origin gets its own
 /// "back to default (value)" button; [write] and [reset] change one key.
+///
+/// [SeekStyleRows.plugin] builds the rows of a plugin style instead: its
+/// origin is what the plugin declares, a row the plugin fixes is a locked
+/// row with its reason, and the reset button says "Về gốc plugin".
 class SeekStyleRows {
   SeekStyleRows({
     required this.l10n,
@@ -17,14 +22,31 @@ class SeekStyleRows {
     required this.tuning,
     required this.write,
     required this.reset,
-  }) : _origin = seekOriginOf(style.name) ?? const {},
+  }) : plugin = null,
+       installId = null,
+       _origin = seekOriginOf(style.name) ?? const {},
        _changed = tuning
            .changedKeys(style.name, seekOriginOf(style.name) ?? const {})
            .toSet();
 
+  SeekStyleRows.plugin({
+    required this.l10n,
+    required PluginStyleOrigin this.plugin,
+    required String this.installId,
+    required this.tuning,
+    required this.write,
+    required this.reset,
+  }) : style = plugin.base,
+       _origin = plugin.values,
+       _changed = plugin.changedKeys(tuning, installId).toSet();
+
   final AppLocalizations l10n;
+
+  /// The built-in style, or the base of the plugin.
   final SeekBarStyle style;
   final SeekStyleTuning tuning;
+  final PluginStyleOrigin? plugin;
+  final String? installId;
   final void Function(String key, Enum value) write;
   final void Function(String key) reset;
 
@@ -33,6 +55,14 @@ class SeekStyleRows {
 
   /// Whether the style differs from its origin in any row.
   bool get isChanged => _changed.isNotEmpty;
+
+  WaveSeekOptions get _waveOptions =>
+      plugin?.waveOptions(tuning, installId!) ?? waveOptionsOf(tuning, style);
+  SquiggleSeekOptions get _squiggleOptions =>
+      plugin?.squiggleOptions(tuning, installId!) ??
+      squiggleOptionsOf(tuning, style);
+  FlatSeekOptions get _flatOptions =>
+      plugin?.flatOptions(tuning, installId!) ?? flatOptionsOf(tuning, style);
 
   List<Widget> build() => switch (style) {
     SeekBarStyle.bars ||
@@ -44,7 +74,7 @@ class SeekStyleRows {
   };
 
   List<Widget> _wave() {
-    final o = waveOptionsOf(tuning, style);
+    final o = _waveOptions;
     return [
       _row('density', l10n.settingsSeekBarRowDensity, o.density, {
         WaveDensity.loose: l10n.settingsSeekBarOptLoose,
@@ -65,7 +95,7 @@ class SeekStyleRows {
   }
 
   List<Widget> _squiggle() {
-    final o = squiggleOptionsOf(tuning, style);
+    final o = _squiggleOptions;
     return [
       _row('amplitude', l10n.settingsSeekBarRowAmplitude, o.amplitude, {
         SquiggleAmplitude.low: l10n.settingsSeekBarOptLow,
@@ -97,7 +127,7 @@ class SeekStyleRows {
   }
 
   List<Widget> _flat() {
-    final o = flatOptionsOf(tuning, style);
+    final o = _flatOptions;
     return [
       _row('thickness', l10n.settingsSeekBarRowThickness, o.thickness, {
         FlatThickness.thin: l10n.settingsSeekBarOptThin,
@@ -133,6 +163,33 @@ class SeekStyleRows {
     Map<T, String> labels, {
     String? description,
   }) {
+    final reason = plugin?.reasons[key];
+    if (reason != null) {
+      return KSegmentedRow<T>(
+        title: title,
+        value: value,
+        onChanged: (_) {},
+        segments: [
+          for (final e in labels.entries)
+            KSegment<T>(value: e.key, label: e.value),
+        ],
+        locked: KLockedValue(
+          label: switch (reason) {
+            LockReason.pluginEffects => l10n.settingsSeekBarLockedOff,
+            LockReason.imageThumb => l10n.settingsSeekBarLockedImage,
+            LockReason.lottieThumb => l10n.settingsSeekBarLockedLottie,
+          },
+          reason: switch (reason) {
+            LockReason.pluginEffects =>
+              key == 'feedback'
+                  ? l10n.settingsSeekBarLockedWaveEffect
+                  : l10n.settingsSeekBarLockedFlatEffect,
+            LockReason.imageThumb => l10n.settingsSeekBarLockedImageReason,
+            LockReason.lottieThumb => l10n.settingsSeekBarLockedLottieReason,
+          },
+        ),
+      );
+    }
     final changed = _changed.contains(key);
     // The label of the origin value; its raw name if it is not listed.
     final originLabel =
@@ -147,7 +204,11 @@ class SeekStyleRows {
       value: value,
       description: description,
       onChanged: (v) => write(key, v),
-      resetLabel: changed ? l10n.settingsSeekBarRowReset(originLabel) : null,
+      resetLabel: !changed
+          ? null
+          : plugin == null
+          ? l10n.settingsSeekBarRowReset(originLabel)
+          : l10n.settingsSeekBarRowResetPlugin(originLabel),
       onReset: changed ? () => reset(key) : null,
       segments: [
         for (final e in labels.entries)

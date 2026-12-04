@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'seek_focus_line_painter.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_motion.dart';
@@ -93,6 +95,8 @@ class WaveformBandFrames {
   /// fade) draw from recorded pictures; everything else draws its heights.
   /// [factors] (touch feedback in progress) make steady bars draw directly
   /// too, scaled per bar; [factorsRevision] says they changed in place.
+  /// [showFocusLine] false leaves the keyboard focus mark to the caller (a
+  /// skin keeps it outside its baseline shift).
   WaveformBandPainter painter({
     required BuildContext context,
     required KSeekState state,
@@ -104,6 +108,7 @@ class WaveformBandFrames {
     KWaveLook look = const KWaveLook(),
     Float32List? factors,
     int factorsRevision = 0,
+    bool showFocusLine = true,
   }) {
     final scheme = Theme.of(context).colorScheme;
     final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -135,8 +140,8 @@ class WaveformBandFrames {
       inset: seekInset,
       devicePixelRatio: dpr,
       style: style,
-      focusColor: scheme.onSurface.withValues(alpha: 0.7),
-      focusLine: state.keyboardFocus && !state.dragging,
+      focusColor: seekFocusLineColor(scheme),
+      focusLine: showFocusLine && state.keyboardFocus && !state.dragging,
       opacity: 1 - fade,
       pictures: steady && !direct
           ? _pictures.pair((

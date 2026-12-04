@@ -4,6 +4,8 @@ import 'package:kanaru/src/playback/data/mpv_options.dart';
 import 'package:kanaru/src/playback/data/mpv_seek_hold.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 
+import '../../support/async_settle.dart';
+
 /// mpv with a duration that appears when the test says the file has loaded.
 class _Mpv implements MpvConsole {
   final props = <String, String>{};
@@ -37,8 +39,12 @@ class _Mpv implements MpvConsole {
 
 const _tick = Duration(milliseconds: 120);
 
-/// Real time for the hold's 50 ms polls.
-Future<void> _polls() => Future<void>.delayed(_tick);
+/// Real time for the hold's polls (every 1 ms here) to run: for the checks
+/// that something is NOT sent, or sent only once; a send that is expected is
+/// waited for with `until`.
+Future<void> _polls() =>
+    // reuse-ok: test-real-sleep: negative-wait: a wrong send would need time to land, nothing positive to wait for (120 ms is over 100 polls of 1 ms)
+    Future<void>.delayed(_tick);
 
 void main() {
   group('SeekHold', () {
@@ -78,7 +84,7 @@ void main() {
       await _polls();
       expect(sent, isEmpty);
       mpv.loaded();
-      await _polls();
+      await until(() => sent.isNotEmpty, what: 'the held seek sent');
       expect(sent, [const Duration(seconds: 90)]);
     });
 
@@ -100,7 +106,7 @@ void main() {
       mpv.props.remove('duration');
       await hold.hold(const Duration(seconds: 5));
       mpv.loaded();
-      await _polls();
+      await until(() => sent.isNotEmpty, what: 'the new file seek sent');
       expect(sent, [const Duration(seconds: 5)]);
     });
 
@@ -130,7 +136,7 @@ void main() {
         await _polls();
         expect(sent, isEmpty);
         await hold.hold(const Duration(seconds: 5));
-        await _polls();
+        await until(() => sent.isNotEmpty, what: 'the new hold sent');
         expect(sent, [const Duration(seconds: 5)]);
       },
     );
@@ -184,7 +190,7 @@ void main() {
       expect(mpv.seeks, isEmpty);
       expect(events.whereType<EngineSeeked>(), hasLength(1));
       mpv.loaded();
-      await _polls();
+      await until(() => mpv.seeks.isNotEmpty, what: 'the held seek applied');
       expect(mpv.seeks, [
         ['seek', '42.000', 'absolute'],
       ]);

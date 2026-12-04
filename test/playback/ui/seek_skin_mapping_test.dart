@@ -1,0 +1,119 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/painting.dart' show Offset, Rect, Size;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart' as spec;
+import 'package:kanaru/src/playback/state/seek_skin_providers.dart';
+import 'package:kanaru/src/playback/ui/seek_skin_mapping.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+
+import '../support/fake_skin_codec.dart';
+import '../support/seek_style_fixtures.dart';
+
+void main() {
+  late ui.Image image;
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    image = await makeTestImage();
+  });
+
+  /// Where the overlay draws the thumb and the particles of [skin] in a band
+  /// of [seekBandHeight], after the layer's baseline shift: the geometry the
+  /// painter and the layer compute, not pixels.
+  List<Rect> drawn(KSeekSkin skin, {double progress = 0.5, double w = 300}) {
+    const inset = 12.0;
+    final x = inset + (w - 2 * inset) * progress;
+    final cy = seekBandHeight / 2 + skin.baselineShift;
+    final rects = <Rect>[];
+    final thumb = skin.thumb;
+    if (thumb != null) {
+      final s = capSkinSize(thumb.size);
+      rects.add(
+        Rect.fromLTWH(
+          x - thumb.anchor.dx.clamp(0, 1) * s.width,
+          cy - thumb.anchor.dy.clamp(0, 1) * s.height,
+          s.width,
+          s.height,
+        ),
+      );
+    }
+    final emitter = skin.emitter;
+    if (emitter != null) {
+      final s = capSkinSize(emitter.size);
+      rects.add(
+        Rect.fromCenter(
+          center: Offset(x, cy),
+          width: s.width,
+          height: s.height,
+        ),
+      );
+    }
+    return rects;
+  }
+
+  group('every sample skin stays inside the band', () {
+    for (final slug in sampleSlugs()) {
+      test(slug, () {
+        final style = sampleStyle(slug);
+        final seekbar = style.spec!;
+        final skin = skinOf(
+          seekbar,
+          DecodedSkin(
+            thumb: seekbar.thumb is spec.SpriteThumb ? image : null,
+            emitter: seekbar.emitter == null ? null : image,
+          ),
+        );
+        const band = Rect.fromLTWH(0, 0, 300, seekBandHeight);
+        for (final progress in [0.0, 0.5, 1.0]) {
+          for (final r in drawn(skin, progress: progress)) {
+            expect(
+              r.top >= band.top - 1e-9 && r.bottom <= band.bottom + 1e-9,
+              isTrue,
+              reason: '$slug at $progress: $r not inside ${band.height}',
+            );
+          }
+        }
+        expect(
+          skin.baseline,
+          inInclusiveRange(skinBaselineMin, skinBaselineMax),
+        );
+        expect(skin.safeGlow, lessThanOrEqualTo(skinGlowMax));
+      });
+    }
+
+    test('the band is 72', () => expect(seekBandHeight, 72));
+  });
+
+  group('mapping', () {
+    test('the base skin has colours, baseline and glow but no images', () {
+      final skin = skinBaseOf(sampleStyle('firefly').spec!);
+      expect(skin.primary, const KSkinFixedColor(ui.Color(0xFFCCFF00)));
+      expect(skin.glow, 12);
+      expect(skin.thumb, isNull);
+      expect(skin.emitter, isNull);
+    });
+
+    test('a role colour maps to its role', () {
+      final skin = skinBaseOf(sampleStyle('neon').spec!);
+      expect(skin.secondary, const KSkinFixedColor(ui.Color(0xFF4FD8FF)));
+      final runner = skinOf(
+        sampleStyle('runner').spec!,
+        DecodedSkin(thumb: image),
+      );
+      expect(runner.thumb!.tint, const KSkinRoleColor(KSkinRole.onSurface));
+      expect(runner.thumb!.size, const Size(32, 32));
+      expect(runner.thumb!.anchor, const Offset(0.5, 0.95));
+    });
+
+    test('a missing, disposed or Lottie image leaves its decor out', () async {
+      final runner = sampleStyle('runner').spec!;
+      expect(skinOf(runner, DecodedSkin()).thumb, isNull);
+      final gone = DecodedSkin(thumb: await makeTestImage())..dispose();
+      expect(skinOf(runner, gone).thumb, isNull);
+      // A disposed holder never exposes images it no longer owns.
+      final vinyl = sampleStyle('vinyl').spec!;
+      expect(skinOf(vinyl, DecodedSkin(thumb: image)).thumb, isNull);
+    });
+  });
+}

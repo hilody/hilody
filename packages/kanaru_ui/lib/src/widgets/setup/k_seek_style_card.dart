@@ -19,6 +19,9 @@ const double _ringOffset = 2;
 /// the whole card is the one button and nothing inside it takes focus. The
 /// title is one line with an ellipsis at every text scale.
 ///
+/// An [unreadable] card keeps its place in the grid and looks like the others
+/// except for the error border, tile and caption.
+///
 /// Semantics: one container node (selected, in a mutually exclusive group, tap
 /// action). Its hint joins [selectedHint] (while [selected]), [fallbackLabel]
 /// (while [fallback]) and [caption], in that order.
@@ -34,6 +37,7 @@ class KSeekStyleCard extends StatefulWidget {
     this.fallback = false,
     this.fallbackLabel,
     this.selectedHint,
+    this.unreadable = false,
   }) : assert(
          !fallback || fallbackLabel != null,
          'a ★ needs the words a screen reader says for it',
@@ -58,6 +62,12 @@ class KSeekStyleCard extends StatefulWidget {
 
   /// Spoken while [selected] ("{kiểu}, đang dùng. Chạm để tuỳ chỉnh").
   final String? selectedHint;
+
+  /// The style cannot be read (a broken plugin): an `error` 55 % border, an
+  /// error tile with an error icon instead of [preview], and the [caption] in
+  /// the `error` colour. The card stays a button; the caller decides what a
+  /// tap does.
+  final bool unreadable;
 
   @override
   State<KSeekStyleCard> createState() => _KSeekStyleCardState();
@@ -155,6 +165,8 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                           side: BorderSide(
                             color: selected
                                 ? scheme.primary
+                                : widget.unreadable
+                                ? scheme.error.withValues(alpha: 0.55)
                                 : const Color(0x00000000),
                             width: 2,
                           ),
@@ -166,6 +178,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                         caption: widget.caption,
                         selected: selected,
                         fallback: widget.fallback,
+                        unreadable: widget.unreadable,
                       ),
                     ),
                   ),

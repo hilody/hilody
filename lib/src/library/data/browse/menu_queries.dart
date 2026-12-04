@@ -102,17 +102,27 @@ Future<int> _directCount(AppDatabase db, int sourceId, String dir) async {
   return row.read<int>('n');
 }
 
-/// The folders that hold the tracks of [scope], each with how many of them
-/// sit directly in it; most files first.
-Future<List<FolderRef>> foldersOf(AppDatabase db, SongScope scope) async {
+/// The exact statement [foldersOf] runs; public for the plan test.
+({String sql, List<Variable> vars}) foldersOfQuery(SongScope scope) {
   final where = scopedVisibleWhere(scope);
-  final rows = await db
-      .customSelect(
+  return (
+    sql:
         'SELECT t.source_id, s.uid AS source_uid, s.name AS source_name, '
         '$trackDirSql AS dir, COUNT(*) AS n '
         'FROM tracks t JOIN sources s ON s.id = t.source_id '
         'WHERE ${where.sql} GROUP BY t.source_id, dir',
-        variables: where.vars,
+    vars: where.vars,
+  );
+}
+
+/// The folders that hold the tracks of [scope], each with how many of them
+/// sit directly in it; most files first.
+Future<List<FolderRef>> foldersOf(AppDatabase db, SongScope scope) async {
+  final q = foldersOfQuery(scope);
+  final rows = await db
+      .customSelect(
+        q.sql,
+        variables: q.vars,
         readsFrom: {db.tracks, ...scopeTables(db, scope), db.sources},
       )
       .get();

@@ -17,6 +17,7 @@ import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 import '../../../database/support/test_db.dart';
 import '../../../plugins/data/store_test_support.dart';
 import '../../../plugins/domain/plugin_test_support.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../../support/test_app_paths.dart';
 
@@ -172,14 +173,20 @@ void main() {
   test('a paused plugin carries the pause and clears when it ends', () async {
     await install(1, _lyricsManifest('One'));
     await settled();
+    expect(container.read(lyricsSourcesProvider).single.problem, isNull);
+    // A real timer ends the pause: long enough that a slow machine still
+    // reads it paused, then polled until it ends.
     container
         .read(pluginPausesProvider)
-        .pause(testInstallId(1), const Duration(milliseconds: 60));
+        .pause(testInstallId(1), const Duration(milliseconds: 400));
     await pumpEventQueue();
     final paused = container.read(lyricsSourcesProvider).single;
     expect(paused.problem, SourceProblem.paused);
     expect(paused.pausedUntil, isNotNull);
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    await until(
+      () => container.read(lyricsSourcesProvider).single.problem == null,
+      what: 'the pause to end',
+    );
     await pumpEventQueue();
     final after = container.read(lyricsSourcesProvider).single;
     expect((after.problem, after.pausedUntil), (null, null));

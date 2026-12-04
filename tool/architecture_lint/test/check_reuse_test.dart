@@ -113,7 +113,9 @@ void main() {
     }
     expect(out(r), isNot(contains('grep failed')));
     // One canary line per top-level alternative of a pattern: every planted
-    // line fires, so a typo in one alternative fails here.
+    // line fires, so a typo in one alternative fails here. A canary may also
+    // hold a line that must NOT fire (test-real-sleep: a Duration.zero yield):
+    // an exact count catches a pattern that widened onto it.
     for (final e in _alternatives.entries) {
       final name = '${e.key}.dart';
       final hits = lines
@@ -407,6 +409,7 @@ const _alternatives = {
   'text-fold': 2,
   'test-fake': 5,
   'test-settle-def': 8,
+  'test-real-sleep': 5,
 };
 
 ProcessResult _run(String script, List<String> args) =>

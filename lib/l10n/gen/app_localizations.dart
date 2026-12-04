@@ -6034,6 +6034,258 @@ abstract class AppLocalizations {
   /// **'Ignore the file\'s language tag'**
   String get settingsLibraryLanguageDetectedDesc;
 
+  /// No description provided for @settingsSeekBarGroupBuiltin.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get settingsSeekBarGroupBuiltin;
+
+  /// No description provided for @settingsSeekBarGroupPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'From plugins'**
+  String get settingsSeekBarGroupPlugin;
+
+  /// No description provided for @settingsSeekBarPluginEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No seek bar styles from plugins yet.'**
+  String get settingsSeekBarPluginEmpty;
+
+  /// No description provided for @settingsSeekBarOpenStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the plugin store'**
+  String get settingsSeekBarOpenStore;
+
+  /// No description provided for @settingsSeekBarAllPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'All styles from plugins ({count})'**
+  String settingsSeekBarAllPlugins(int count);
+
+  /// No description provided for @settingsSeekBarAllPluginsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Styles from plugins ({count})'**
+  String settingsSeekBarAllPluginsTitle(int count);
+
+  /// No description provided for @settingsSeekBarAllPluginsCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to use now. Tap the style in use again to customise it.'**
+  String get settingsSeekBarAllPluginsCaption;
+
+  /// No description provided for @settingsSeekBarUnreadableCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot be read'**
+  String get settingsSeekBarUnreadableCaption;
+
+  /// No description provided for @settingsSeekBarUnreadableWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot be read · waiting'**
+  String get settingsSeekBarUnreadableWaiting;
+
+  /// No description provided for @settingsSeekBarNoticeUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'{plugin} cannot be read, so Bars is used. When the plugin can be read again, the bar goes back to {plugin}.'**
+  String settingsSeekBarNoticeUnreadable(String plugin);
+
+  /// No description provided for @settingsSeekBarFallbackRowValueBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'Use ★ {style} ({plugin} cannot be read)'**
+  String settingsSeekBarFallbackRowValueBroken(String style, String plugin);
+
+  /// No description provided for @settingsSeekBarFallbackPluginSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin · based on {base}'**
+  String settingsSeekBarFallbackPluginSub(String base);
+
+  /// No description provided for @settingsSeekBarSublinePlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Style from a plugin · based on {base}'**
+  String settingsSeekBarSublinePlugin(String base);
+
+  /// No description provided for @settingsSeekBarSublinePluginBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Style from a plugin · based on {base} · {author}'**
+  String settingsSeekBarSublinePluginBy(String base, String author);
+
+  /// No description provided for @settingsSeekBarSheetColourRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Colour'**
+  String get settingsSeekBarSheetColourRow;
+
+  /// No description provided for @settingsSeekBarColourOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin\'s'**
+  String get settingsSeekBarColourOwn;
+
+  /// No description provided for @settingsSeekBarColourMine.
+  ///
+  /// In en, this message translates to:
+  /// **'My colour'**
+  String get settingsSeekBarColourMine;
+
+  /// No description provided for @settingsSeekBarColourOwnDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the colours the plugin sets. Changing the colour on the Seek bar page does not affect this style.'**
+  String get settingsSeekBarColourOwnDesc;
+
+  /// No description provided for @settingsSeekBarColourMineDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Uses the Colour section of the Seek bar page. The options below do not change.'**
+  String get settingsSeekBarColourMineDesc;
+
+  /// No description provided for @settingsSeekBarColourBackToPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the plugin\'s'**
+  String get settingsSeekBarColourBackToPlugin;
+
+  /// No description provided for @settingsSeekBarColourRoleOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.'**
+  String get settingsSeekBarColourRoleOnly;
+
+  /// No description provided for @settingsSeekBarColourNoticeOwn.
+  ///
+  /// In en, this message translates to:
+  /// **'{plugin} uses its own colours from the plugin, so the colours below do not apply to it yet.'**
+  String settingsSeekBarColourNoticeOwn(String plugin);
+
+  /// No description provided for @settingsSeekBarColourNoticeUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the colours below for {plugin}'**
+  String settingsSeekBarColourNoticeUse(String plugin);
+
+  /// No description provided for @settingsSeekBarColourNoticeMine.
+  ///
+  /// In en, this message translates to:
+  /// **'{plugin} uses the colours below instead of the plugin\'s.'**
+  String settingsSeekBarColourNoticeMine(String plugin);
+
+  /// No description provided for @settingsSeekBarColourNoticeBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Give {plugin} its plugin colours back'**
+  String settingsSeekBarColourNoticeBack(String plugin);
+
+  /// No description provided for @settingsSeekBarRowResetPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the plugin\'s ({value})'**
+  String settingsSeekBarRowResetPlugin(String value);
+
+  /// No description provided for @settingsSeekBarResetAllPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset all to the plugin\'s'**
+  String get settingsSeekBarResetAllPlugin;
+
+  /// No description provided for @settingsSeekBarResetAllPluginDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{plugin} reset to the plugin\'s.'**
+  String settingsSeekBarResetAllPluginDone(String plugin);
+
+  /// No description provided for @settingsSeekBarRemovePlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove plugin'**
+  String get settingsSeekBarRemovePlugin;
+
+  /// No description provided for @settingsSeekBarLockedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsSeekBarLockedOff;
+
+  /// No description provided for @settingsSeekBarLockedImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin image'**
+  String get settingsSeekBarLockedImage;
+
+  /// No description provided for @settingsSeekBarLockedLottie.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin Lottie'**
+  String get settingsSeekBarLockedLottie;
+
+  /// No description provided for @settingsSeekBarLockedWaveEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Always off with a plugin style: the effect belongs to the plugin.'**
+  String get settingsSeekBarLockedWaveEffect;
+
+  /// No description provided for @settingsSeekBarLockedFlatEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Always off with a plugin style: the effect (thumb, particles, glow) belongs to the plugin.'**
+  String get settingsSeekBarLockedFlatEffect;
+
+  /// No description provided for @settingsSeekBarLockedImageReason.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin uses its own image thumb.'**
+  String get settingsSeekBarLockedImageReason;
+
+  /// No description provided for @settingsSeekBarLockedLottieReason.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin uses its own Lottie thumb.'**
+  String get settingsSeekBarLockedLottieReason;
+
+  /// No description provided for @settingsSeekBarUnreadableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin cannot be read.'**
+  String get settingsSeekBarUnreadableTitle;
+
+  /// No description provided for @settingsSeekBarUnreadableBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'plugin.json cannot be read.'**
+  String get settingsSeekBarUnreadableBroken;
+
+  /// No description provided for @settingsSeekBarUnreadablePackageMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin\'s package is no longer on this device. Install it again from the plugin store.'**
+  String get settingsSeekBarUnreadablePackageMissing;
+
+  /// No description provided for @settingsSeekBarUnreadableReinstall.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin\'s package is no longer on this device. Pick the package file again to install it.'**
+  String get settingsSeekBarUnreadableReinstall;
+
+  /// No description provided for @settingsSeekBarUnreadableHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'The seek bar is using Bars instead. Your choice of {plugin} is kept: when the plugin can be read again, the bar goes back to it.'**
+  String settingsSeekBarUnreadableHeld(String plugin);
+
+  /// No description provided for @settingsSeekBarUnreadableNotUsable.
+  ///
+  /// In en, this message translates to:
+  /// **'This style cannot be used until the plugin can be read again.'**
+  String get settingsSeekBarUnreadableNotUsable;
+
   /// No description provided for @sleepTimerHint.
   ///
   /// In en, this message translates to:
@@ -12156,7 +12408,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSkCodeNone.
   ///
   /// In en, this message translates to:
-  /// **'None: Kanaru draws it from the declaration, inside the seek bar band'**
+  /// **'No code files: Kanaru draws it from the declaration, inside the seek bar band'**
   String get pluginsSkCodeNone;
 
   /// No description provided for @pluginsSkBaseStar.
@@ -12206,6 +12458,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The plugin’s package (declaration and images)'**
   String get pluginsRemovePackage;
+
+  /// No description provided for @pluginsRemoveSeekBars.
+  ///
+  /// In en, this message translates to:
+  /// **'Seek bar goes back to Bars.'**
+  String get pluginsRemoveSeekBars;
+
+  /// No description provided for @pluginsRemoveSeekStar.
+  ///
+  /// In en, this message translates to:
+  /// **'★ goes back to Flat bar.'**
+  String get pluginsRemoveSeekStar;
+
+  /// No description provided for @pluginsRemovedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {name}. {note}'**
+  String pluginsRemovedNote(String name, String note);
+
+  /// No description provided for @pluginsPkgUseNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Use now'**
+  String get pluginsPkgUseNow;
+
+  /// No description provided for @pluginsSkUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Seek bar: {name}'**
+  String pluginsSkUsed(String name);
+
+  /// No description provided for @pluginsSkPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get pluginsSkPreview;
+
+  /// No description provided for @pluginsSkFactHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosts declared in the manifest'**
+  String get pluginsSkFactHost;
+
+  /// No description provided for @pluginsSkFactHostSub.
+  ///
+  /// In en, this message translates to:
+  /// **'None: the package makes no network connection'**
+  String get pluginsSkFactHostSub;
+
+  /// No description provided for @pluginsSkValueNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get pluginsSkValueNone;
+
+  /// No description provided for @pluginsSkFactImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get pluginsSkFactImage;
+
+  /// No description provided for @pluginsSkFactAnimation.
+  ///
+  /// In en, this message translates to:
+  /// **'Animation'**
+  String get pluginsSkFactAnimation;
+
+  /// No description provided for @pluginsSkFactImageSub.
+  ///
+  /// In en, this message translates to:
+  /// **'PNG / WebP, not animated · each image ≤ 512 KB, each side ≤ 2048 px'**
+  String get pluginsSkFactImageSub;
+
+  /// No description provided for @pluginsSkFactAnimationSub.
+  ///
+  /// In en, this message translates to:
+  /// **'1 Lottie JSON, nothing else is downloaded'**
+  String get pluginsSkFactAnimationSub;
+
+  /// No description provided for @pluginsSkValuePass.
+  ///
+  /// In en, this message translates to:
+  /// **'Pass'**
+  String get pluginsSkValuePass;
+
+  /// No description provided for @pluginsSkFactSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get pluginsSkFactSize;
+
+  /// No description provided for @pluginsSkBaseCanStar.
+  ///
+  /// In en, this message translates to:
+  /// **'Can be the ★ style while a song has no waveform'**
+  String get pluginsSkBaseCanStar;
+
+  /// No description provided for @pluginsSkBaseNoStar.
+  ///
+  /// In en, this message translates to:
+  /// **'Wave style: cannot be ★'**
+  String get pluginsSkBaseNoStar;
+
+  /// No description provided for @pluginsSkShaPending.
+  ///
+  /// In en, this message translates to:
+  /// **'The content checked is the package about to be installed (sha256 {sha}), not the repository.'**
+  String pluginsSkShaPending(String sha);
+
+  /// No description provided for @pluginsSkShaInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'The content checked is the installed package (sha256 {sha}), not the repository.'**
+  String pluginsSkShaInstalled(String sha);
+
+  /// No description provided for @pluginsSkFactsDialogSub.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · version {version} · installed package'**
+  String pluginsSkFactsDialogSub(String name, int version);
+
+  /// No description provided for @pluginsSkFactsSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{package} · no flags'**
+  String pluginsSkFactsSummary(String package);
+
+  /// No description provided for @pluginsSkUseGone.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is no longer installed'**
+  String pluginsSkUseGone(String name);
+
+  /// No description provided for @pluginsSkUseFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t choose {name}'**
+  String pluginsSkUseFailed(String name);
 
   /// Title of the block of fonts shipped with the app.
   ///

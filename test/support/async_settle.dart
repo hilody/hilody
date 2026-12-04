@@ -102,6 +102,7 @@ Future<void> until(
       if (clock.elapsed > timeout) {
         throw StateError('$what not met within $timeout');
       }
+      // reuse-ok: test-real-sleep: toolkit: the poll interval of until itself
       await Future<void>.delayed(interval);
     }
   }

@@ -7,16 +7,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/playback_views.dart';
-import '../domain/seek_bar_options.dart';
 import '../domain/seek_bar_style.dart';
 import '../domain/seek_paint.dart';
+import '../domain/seek_style_draw.dart';
 import '../domain/waveform.dart';
 import '../state/playback_position_provider.dart';
 import '../state/playback_providers.dart';
 import '../state/playback_scrub_provider.dart';
 import '../state/seek_bar_style_provider.dart';
+import '../state/seek_skin_providers.dart';
+import '../state/seek_style_draw_provider.dart';
 import '../state/waveform_providers.dart';
 import 'seek_bar_look.dart';
+import 'seek_style_render.dart';
 import '../../foundation/format/duration_clock.dart';
 
 /// Waveform seek bar bound to the player: position in, `seek` out. Watching
@@ -119,44 +122,35 @@ class _PlaybackWaveformSeekBarState
     );
     final shown = scrubbed != null ? Duration(seconds: scrubbed) : position;
     final entry = ref.watch(nowPlayingProvider.select((n) => n.value?.entryId));
-    final style = ref.watch(seekBarStyleProvider);
-    final fallbackStyle = ref.watch(seekBarFallbackProvider);
-    // Each style reads only its own tuning, and only when it is drawn (chosen
-    // or as the ★ stand-in), so another style's change never rebuilds this.
-    final isWave = waveSeekBarStyles.contains(style);
-    final squiggleStyle =
-        style == SeekBarStyle.squiggle ||
-        (isWave && fallbackStyle == SeekBarFallback.squiggle);
-    final flatStyle =
-        style == SeekBarStyle.flat ||
-        (isWave && fallbackStyle == SeekBarFallback.flat);
-    final wave = ref.watch(
-      seekStyleTuningProvider.select(
-        (t) => isWave ? waveOptionsOf(t, style) : WaveSeekOptions.defaults,
-      ),
-    );
-    final squiggle = ref.watch(
-      seekStyleTuningProvider.select(
-        (t) => squiggleStyle
-            ? squiggleOptionsOf(t, SeekBarStyle.squiggle)
-            : SquiggleSeekOptions.defaults,
-      ),
-    );
-    final flatOptions = ref.watch(
-      seekStyleTuningProvider.select(
-        (t) => flatStyle
-            ? flatOptionsOf(t, SeekBarStyle.flat)
-            : FlatSeekOptions.defaults,
-      ),
-    );
+    // Pending (the stored style is a plugin and the installed plugins still
+    // load): the slot keeps its height, nothing is drawn, no waveform decoded.
+    final main = ref.watch(seekMainDrawProvider);
+    if (main == null) return const SizedBox.shrink();
+    final fallbackDraw = ref.watch(seekFallbackDrawProvider);
     final paint = ref.watch(seekPaintProvider);
-    final colors = seekColoursOf(paint, Theme.of(context).colorScheme);
+    final scheme = Theme.of(context).colorScheme;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final mainPlugin = main.plugin;
+    final fallbackPlugin = fallbackDraw?.plugin;
+    final isWave = waveSeekBarStyles.contains(main.base);
+    // Skins are watched only for a plugin that is drawn: the main one, and
+    // the ★ one only under a wave kind (the other kinds never show the ★).
+    final mainSkin = mainPlugin == null
+        ? null
+        : ref.watch(seekSkinProvider(seekSkinKey(mainPlugin, dpr)));
+    final fallbackSkin = isWave && fallbackPlugin != null
+        ? ref.watch(seekSkinProvider(seekSkinKey(fallbackPlugin, dpr)))
+        : null;
+    final render = renderSeekStyle(
+      main,
+      paint: paint,
+      scheme: scheme,
+      decoded: mainSkin,
+    );
     final playing = ref.watch(isPlayingProvider);
     // Not watched when no waveform is needed, so the decoder never starts for
     // a flat bar or a squiggle that does not follow the music.
-    final loaded = needsWaveform(style, squiggle)
-        ? ref.watch(waveformProvider)
-        : null;
+    final loaded = main.needsWaveform ? ref.watch(waveformProvider) : null;
     final view = loaded?.value;
     // A view of another entry (or none yet, while the provider loads) is no
     // decision about this track: `unknown`, never the previous track's.
@@ -179,12 +173,13 @@ class _PlaybackWaveformSeekBarState
     void onScrub(Duration? at) => _onScrub(positionEntry, at);
     void onSeek(Duration to) => _onSeek(positionEntry, to);
 
-    return switch (style) {
+    return switch (main.base) {
       SeekBarStyle.flat => KFlatStyledSeekBar(
         track: trackId,
         position: position,
         duration: duration,
-        look: flatLookOf(flatOptions, paint, colors),
+        look: render.flat(main),
+        skin: render.skin,
         playing: playing,
         semanticLabel: label,
         semanticValue: value,
@@ -197,7 +192,8 @@ class _PlaybackWaveformSeekBarState
         track: trackId,
         position: position,
         duration: duration,
-        look: squiggleLookOf(squiggle, paint, colors),
+        look: render.squiggle(main),
+        skin: render.skin,
         playing: playing,
         levels: ready ? view.levels : null,
         levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,
@@ -216,17 +212,18 @@ class _PlaybackWaveformSeekBarState
         position: position,
         duration: duration,
         status: status,
-        kind: seekKindOf(style)!,
-        look: waveLookOf(wave, paint, colors),
+        kind: seekKindOf(main.base)!,
+        look: render.wave(main),
+        skin: render.skin,
+        playing: playing,
         levels: ready ? view.levels : null,
         levelsDuration: ready ? Duration(milliseconds: view.durationMs) : null,
         fallback: _fallbackTrack(
-          fallbackStyle,
+          fallbackDraw,
           playing,
-          squiggle,
-          flatOptions,
           paint,
-          colors,
+          scheme,
+          fallbackSkin,
         ),
         semanticLabel: label,
         semanticValue: value,
@@ -239,27 +236,44 @@ class _PlaybackWaveformSeekBarState
   }
 
   /// The ★ style shown while the wave has no levels: a track (no input of its
-  /// own) with that style's own options and theme colours. A squiggle that
-  /// follows the music drifts there.
+  /// own) with that style's own options and colours. A squiggle that follows
+  /// the music drifts there. A plugin ★ is wrapped in its skin layer; while
+  /// the plugin is still pending ([fallback] null) nothing is drawn.
   Widget Function(BuildContext, KSeekState) _fallbackTrack(
-    SeekBarFallback fallback,
+    SeekStyleDraw? fallback,
     bool playing,
-    SquiggleSeekOptions squiggle,
-    FlatSeekOptions flat,
     SeekPaint paint,
-    KSeekColors? colors,
+    ColorScheme scheme,
+    AsyncValue<DecodedSkin>? decoded,
   ) {
-    return switch (fallback) {
-      SeekBarFallback.squiggle => (context, state) => KSquiggleTrack(
-        state: state,
-        look: squiggleLookOf(squiggle, paint, colors, asFallback: true),
-        playing: playing,
-      ),
-      SeekBarFallback.flat => (context, state) => KFlatSeekTrack(
-        state: state,
-        look: flatLookOf(flat, paint, colors),
-        playing: playing,
-      ),
-    };
+    if (fallback == null) return (context, state) => const SizedBox.shrink();
+    final render = renderSeekStyle(
+      fallback,
+      paint: paint,
+      scheme: scheme,
+      decoded: decoded,
+    );
+    Widget track(KSeekState state) => fallback.base == SeekBarStyle.squiggle
+        ? KSquiggleTrack(
+            state: state,
+            look: render.squiggle(fallback, asFallback: true),
+            playing: playing,
+          )
+        : KFlatSeekTrack(
+            state: state,
+            look: render.flat(fallback),
+            playing: playing,
+          );
+    final skin = render.skin;
+    return (context, state) => skin == null
+        ? track(state)
+        // The state is already the inner box of the padded fallback slot, so
+        // the layer has no inset of its own.
+        : KSeekSkinLayer(
+            style: skin,
+            state: state,
+            playing: playing,
+            track: track(state),
+          );
   }
 }

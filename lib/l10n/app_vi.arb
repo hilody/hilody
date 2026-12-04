@@ -2740,6 +2740,152 @@
   "settingsLibraryLanguageTagDesc": "Bài không có tag vào “Chưa rõ”",
   "settingsLibraryLanguageDetected": "Chỉ tự nhận diện",
   "settingsLibraryLanguageDetectedDesc": "Bỏ qua tag ngôn ngữ của tệp",
+  "settingsSeekBarGroupBuiltin": "Có sẵn",
+  "settingsSeekBarGroupPlugin": "Từ plugin",
+  "settingsSeekBarPluginEmpty": "Chưa có kiểu thanh tua nào từ plugin.",
+  "settingsSeekBarOpenStore": "Mở Kho plugin",
+  "settingsSeekBarAllPlugins": "Tất cả kiểu từ plugin ({count})",
+  "@settingsSeekBarAllPlugins": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSeekBarAllPluginsTitle": "Kiểu từ plugin ({count})",
+  "@settingsSeekBarAllPluginsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSeekBarAllPluginsCaption": "Chạm để dùng ngay. Chạm lần nữa vào kiểu đang dùng để tuỳ chỉnh.",
+  "settingsSeekBarUnreadableCaption": "Không đọc được",
+  "settingsSeekBarUnreadableWaiting": "Không đọc được · đang chờ",
+  "settingsSeekBarNoticeUnreadable": "{plugin} không đọc được nên đang dùng Vạch. Khi plugin đọc lại được, thanh tua tự quay về {plugin}.",
+  "@settingsSeekBarNoticeUnreadable": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarFallbackRowValueBroken": "Dùng ★ {style} ({plugin} không đọc được)",
+  "@settingsSeekBarFallbackRowValueBroken": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      },
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarFallbackPluginSub": "Plugin · nền {base}",
+  "@settingsSeekBarFallbackPluginSub": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarSublinePlugin": "Kiểu từ plugin · nền {base}",
+  "@settingsSeekBarSublinePlugin": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarSublinePluginBy": "Kiểu từ plugin · nền {base} · {author}",
+  "@settingsSeekBarSublinePluginBy": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarSheetColourRow": "Màu",
+  "settingsSeekBarColourOwn": "Của plugin",
+  "settingsSeekBarColourMine": "Màu của tôi",
+  "settingsSeekBarColourOwnDesc": "Giữ màu plugin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.",
+  "settingsSeekBarColourMineDesc": "Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.",
+  "settingsSeekBarColourBackToPlugin": "Về gốc plugin",
+  "settingsSeekBarColourRoleOnly": "Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.",
+  "settingsSeekBarColourNoticeOwn": "{plugin} đang dùng màu riêng của plugin, nên màu dưới đây chưa áp cho nó.",
+  "@settingsSeekBarColourNoticeOwn": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarColourNoticeUse": "Dùng màu dưới đây cho {plugin}",
+  "@settingsSeekBarColourNoticeUse": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarColourNoticeMine": "{plugin} đang dùng màu dưới đây thay cho màu của plugin.",
+  "@settingsSeekBarColourNoticeMine": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarColourNoticeBack": "Trả {plugin} về màu plugin",
+  "@settingsSeekBarColourNoticeBack": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarRowResetPlugin": "Về gốc plugin ({value})",
+  "@settingsSeekBarRowResetPlugin": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarResetAllPlugin": "Đặt lại tất cả về gốc plugin",
+  "settingsSeekBarResetAllPluginDone": "Đã đặt lại {plugin} về gốc plugin.",
+  "@settingsSeekBarResetAllPluginDone": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarRemovePlugin": "Gỡ plugin",
+  "settingsSeekBarLockedOff": "Tắt",
+  "settingsSeekBarLockedImage": "Ảnh của plugin",
+  "settingsSeekBarLockedLottie": "Lottie của plugin",
+  "settingsSeekBarLockedWaveEffect": "Luôn tắt với kiểu từ plugin: hiệu ứng là của plugin.",
+  "settingsSeekBarLockedFlatEffect": "Luôn tắt với kiểu từ plugin: hiệu ứng (con trỏ, hạt, toả sáng) là của plugin.",
+  "settingsSeekBarLockedImageReason": "Plugin dùng con trỏ ảnh riêng.",
+  "settingsSeekBarLockedLottieReason": "Plugin dùng con trỏ Lottie riêng.",
+  "settingsSeekBarUnreadableTitle": "Không đọc được plugin.",
+  "settingsSeekBarUnreadableBroken": "plugin.json không đọc được.",
+  "settingsSeekBarUnreadablePackageMissing": "Gói của plugin không còn trên máy. Cài lại từ Kho plugin.",
+  "settingsSeekBarUnreadableReinstall": "Gói của plugin không còn trên máy. Chọn lại tệp gói để cài.",
+  "settingsSeekBarUnreadableHeld": "Thanh tua đang dùng Vạch thay thế. Lựa chọn {plugin} vẫn được giữ: khi plugin đọc lại được, thanh tua tự quay về.",
+  "@settingsSeekBarUnreadableHeld": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarUnreadableNotUsable": "Kiểu này chưa dùng được cho tới khi plugin đọc lại được.",
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",
   "sleepTimerSectionDuration": "Sau một khoảng",
@@ -6003,7 +6149,7 @@
       }
     }
   },
-  "pluginsSkCodeNone": "Không có: Kanaru tự vẽ theo khai báo, trong dải thanh tua",
+  "pluginsSkCodeNone": "Không có tệp mã: Kanaru tự vẽ theo khai báo, trong dải thanh tua",
   "pluginsSkBaseStar": "{base} · dùng được làm ★",
   "@pluginsSkBaseStar": {
     "placeholders": {
@@ -6032,6 +6178,91 @@
     }
   },
   "pluginsRemovePackage": "Gói của plugin (khai báo và ảnh)",
+  "pluginsRemoveSeekBars": "Thanh tua về Vạch.",
+  "pluginsRemoveSeekStar": "★ về Thanh phẳng.",
+  "pluginsRemovedNote": "Đã gỡ “{name}”. {note}",
+  "@pluginsRemovedNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsPkgUseNow": "Dùng ngay",
+  "pluginsSkUsed": "Thanh tua: {name}",
+  "@pluginsSkUsed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsSkPreview": "Xem trước",
+  "pluginsSkFactHost": "Host khai trong manifest",
+  "pluginsSkFactHostSub": "Không có: gói không kết nối mạng",
+  "pluginsSkValueNone": "Không có",
+  "pluginsSkFactImage": "Ảnh",
+  "pluginsSkFactAnimation": "Hoạt ảnh",
+  "pluginsSkFactImageSub": "PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ 2048 px",
+  "pluginsSkFactAnimationSub": "1 Lottie JSON, không tải gì thêm",
+  "pluginsSkValuePass": "Đạt",
+  "pluginsSkFactSize": "Kích thước",
+  "pluginsSkBaseCanStar": "Dùng được làm ★ khi bài chưa có dạng sóng",
+  "pluginsSkBaseNoStar": "Kiểu sóng: không làm ★ được",
+  "pluginsSkShaPending": "Nội dung được kiểm tra là gói sắp cài (sha256 {sha}), không phải repo.",
+  "@pluginsSkShaPending": {
+    "placeholders": {
+      "sha": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsSkShaInstalled": "Nội dung được kiểm tra là gói đang cài (sha256 {sha}), không phải repo.",
+  "@pluginsSkShaInstalled": {
+    "placeholders": {
+      "sha": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsSkFactsDialogSub": "{name} · bản {version} · gói đang cài",
+  "@pluginsSkFactsDialogSub": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsSkFactsSummary": "{package} · không có cờ",
+  "@pluginsSkFactsSummary": {
+    "placeholders": {
+      "package": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsSkUseGone": "{name} không còn được cài",
+  "@pluginsSkUseGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pluginsSkUseFailed": "Không chọn được {name}",
+  "@pluginsSkUseFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "fontsBuiltInTitle": "Có sẵn",
   "fontsBuiltInHint": "Chữ Hán, Hàn, Nhật và emoji luôn dùng phông của hệ thống.",
   "fontsDefaultSuffix": " · mặc định",
