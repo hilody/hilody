@@ -13,6 +13,7 @@ import '../../domain/scan/scan_versions.dart';
 import '../../domain/scan/tag_read.dart';
 import '../../domain/tags/extra_tags.dart';
 import '../../../foundation/path/posix_path.dart';
+import '../../../foundation/text/text_fold.dart' show stripInvisible;
 
 /// What to write to `track_details` for a track.
 class DetailsPatch {
@@ -48,7 +49,8 @@ class BuiltTrack {
 
 String? _blank(String? s) {
   final t = s?.trim();
-  return t == null || t.isEmpty ? null : t;
+  // Invisible-only text (zero-width space etc.) counts as no value.
+  return t == null || stripInvisible(t).trim().isEmpty ? null : t;
 }
 
 String? _joined(List<String> values) {
@@ -188,6 +190,7 @@ BuiltTrack buildTrackRow({
     keysVersion: const Value(libraryKeysVersion),
     scanError: Value(error?.kind),
     coverScanVersion: resetCovers ? const Value(0) : const Value.absent(),
+    coverError: resetCovers ? const Value(null) : const Value.absent(),
     addedAt: Value(now),
     updatedAt: Value(now),
   );

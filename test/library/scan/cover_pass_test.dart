@@ -70,20 +70,38 @@ void main() {
         final a = await row('f00000.mp3');
         expect(a['cover_key'], keyFor(1));
         expect(a['cover_scan_version'], 1);
-        expect(a['scan_error'], isNull);
+        expect(a['cover_error'], isNull);
         final b = await row('f00001.mp3');
         expect(b['cover_key'], isNull);
         expect(b['cover_scan_version'], 1);
         final c = await row('f00002.mp3');
         expect(c['cover_key'], keyFor(99));
         expect(c['cover_scan_version'], 0);
-        expect(c['scan_error'], 'timeout');
+        expect(c['cover_error'], 'timeout');
         final d = await row('f00003.mp3');
         expect(d['cover_key'], isNull);
         expect(d['cover_scan_version'], 1);
-        expect(d['scan_error'], 'corrupt');
+        expect(d['cover_error'], 'corrupt');
       },
     );
+
+    test('a cover failure leaves the tag error, a success keeps it too', () async {
+      await addManyTracks(db, sourceId, 2);
+      final all = await ids();
+      await db.customStatement(
+        "UPDATE tracks SET scan_error = 'corrupt' WHERE id IN (${all[0]}, ${all[1]})",
+      );
+      maker.respond = (id, _) => id == all[0]
+          ? coverFailed(id, transient: true, kind: 'timeout')
+          : found(id, keyFor(1));
+      await run();
+      final a = await row('f00000.mp3');
+      expect(a['scan_error'], 'corrupt');
+      expect(a['cover_error'], 'timeout');
+      final b = await row('f00001.mp3');
+      expect(b['scan_error'], 'corrupt');
+      expect(b['cover_error'], isNull);
+    });
 
     test('a cache write failure keeps key and version on the whole batch and ends the pass', () async {
       await addManyTracks(db, sourceId, 40);
@@ -134,7 +152,7 @@ void main() {
       final x = (await coverRows(db)).single;
       expect(x['cover_key'], isNull);
       expect(x['cover_scan_version'], 0);
-      expect(x['scan_error'], 'coverLayout');
+      expect(x['cover_error'], 'coverLayout');
       expect(skip, hasLength(1));
     });
 
@@ -305,7 +323,7 @@ void main() {
       final x = (await coverRows(db)).single;
       expect(x['cover_key'], keyFor(3));
       expect(x['cover_scan_version'], 1);
-      expect(x['scan_error'], 'panic');
+      expect(x['cover_error'], 'panic');
     });
 
     test('a panic id joins the session skip set', () async {
@@ -487,7 +505,7 @@ void main() {
       maker = _SilentMaker();
       final r = await run();
       expect(r.transientFailed, 1);
-      expect((await coverRows(db)).single['scan_error'], 'io');
+      expect((await coverRows(db)).single['cover_error'], 'io');
     });
 
     test('covers are updated in one notification per transaction', () async {

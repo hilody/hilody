@@ -9,15 +9,57 @@ final RegExp _asciiUpper = RegExp('[A-Z]');
 String asciiLower(String s) =>
     s.replaceAllMapped(_asciiUpper, (m) => m[0]!.toLowerCase());
 
-/// Reference fold: NFD, drop combining marks (U+0300-U+036F), NFC (keeps kana
-/// dakuten), map đ/Đ to d/D, lower case.
+final RegExp _invisible = RegExp(
+  '[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]',
+);
+final RegExp _fullwidth = RegExp('[\uff01-\uff5e\u3000]');
+
+/// True for the invisible code units (soft hyphen, zero-width, bidi marks,
+/// word joiners, BOM) that never belong in a name key.
+bool _isInvisible(int u) =>
+    u == 0xad ||
+    (u >= 0x200b && u <= 0x200f) ||
+    (u >= 0x202a && u <= 0x202e) ||
+    (u >= 0x2060 && u <= 0x2064) ||
+    (u >= 0x2066 && u <= 0x2069) ||
+    u == 0xfeff;
+
+/// [s] without invisible characters (the same instance when it has none).
+String stripInvisible(String s) =>
+    _invisible.hasMatch(s) ? s.replaceAll(_invisible, '') : s;
+
+/// Fullwidth ASCII (U+FF01-U+FF5E) to ASCII, ideographic space to a space.
+String _unwide(int u) => u == 0x3000 ? ' ' : String.fromCharCode(u - 0xfee0);
+
+/// Letters that NFD cannot split, folded for search and sort only.
+const Map<String, String> _letterFolds = {
+  'đ': 'd',
+  'ð': 'd',
+  'ø': 'o',
+  'ł': 'l',
+  'ß': 'ss',
+  'æ': 'ae',
+  'œ': 'oe',
+  'þ': 'th',
+  'ı': 'i',
+};
+final RegExp _letters = RegExp('[đðøłßæœþı]');
+
+/// Number of [_slowFold] calls; tests read it to prove the fast path is used.
+int debugSlowFoldCalls = 0;
+
+/// Reference fold: drop invisible characters, fullwidth to ASCII, NFD, drop
+/// combining marks (U+0300-U+036F), NFC (keeps kana dakuten), lower case,
+/// then the non-decomposing letters (đ ð ø ł ß æ œ þ ı).
 String _slowFold(String s) {
-  final stripped = unorm.nfd(s).replaceAll(_combiningMarks, '');
+  debugSlowFoldCalls++;
+  final narrow = stripInvisible(s)
+      .replaceAllMapped(_fullwidth, (m) => _unwide(m[0]!.codeUnitAt(0)));
+  final stripped = unorm.nfd(narrow).replaceAll(_combiningMarks, '');
   return unorm
       .nfc(stripped)
-      .replaceAll('đ', 'd')
-      .replaceAll('Đ', 'D')
-      .toLowerCase();
+      .toLowerCase()
+      .replaceAllMapped(_letters, (m) => _letterFolds[m[0]]!);
 }
 
 /// Folded value of every single code unit U+0080-U+1FFF, built on first use
@@ -47,12 +89,13 @@ bool _isCaseOnly(int u) =>
     (u >= 0x4e00 && u <= 0x9fff) ||
     (u >= 0x3400 && u <= 0x4dbf) ||
     (u >= 0x3041 && u <= 0x30ff) ||
-    (u >= 0xff00 && u <= 0xffef);
+    (u >= 0xff00 && u <= 0xffef && !(u >= 0xff01 && u <= 0xff5e));
 
-/// NFD -> drop combining marks (U+0300-U+036F) -> NFC -> map đ/Đ to d/D ->
-/// lower case. "Vũ Cát Tường" becomes "vu cat tuong"; CJK is unchanged and
-/// kana keep their dakuten. Single pass with a lookup table; returns [s]
-/// itself when nothing changes.
+/// Drop invisible characters, fullwidth ASCII to ASCII, NFD -> drop combining
+/// marks (U+0300-U+036F) -> NFC -> lower case -> đ ð ø ł ß æ œ þ ı to ASCII.
+/// "Vũ Cát Tường" becomes "vu cat tuong"; CJK is unchanged and kana keep
+/// their dakuten. Single pass with a lookup table; returns [s] itself when
+/// nothing changes.
 String foldDiacritics(String s) {
   final table = _table ??= _buildTable();
   StringBuffer? out;
@@ -70,6 +113,10 @@ String foldDiacritics(String s) {
     } else if (_composes(u) || (u >= 0xd800 && u <= 0xdfff)) {
       // Needs neighbours (jamo, marks, surrogate pairs): use the reference.
       return _slowFold(s);
+    } else if (_isInvisible(u)) {
+      rep = '';
+    } else if (u >= 0xff01 && u <= 0xff5e || u == 0x3000) {
+      rep = _unwide(u).toLowerCase();
     } else if (!_isCaseOnly(u)) {
       // Blocks with compatibility or normalisation mappings: reference path.
       return _slowFold(s);

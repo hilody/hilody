@@ -52,6 +52,48 @@ void main() {
     });
   });
 
+  group('extra letters, fullwidth and invisible characters', () {
+    test('folds', () {
+      expect(foldDiacritics('Łódź'), 'lodz');
+      expect(foldDiacritics('Bjørk'), 'bjork');
+      expect(foldDiacritics('Straße'), 'strasse');
+      expect(foldDiacritics('Æon'), 'aeon');
+      expect(foldDiacritics('Œuvre'), 'oeuvre');
+      expect(foldDiacritics('Þór'), 'thor');
+      expect(foldDiacritics('Ðorđe'), 'dorde');
+      expect(foldDiacritics('ı'), 'i');
+      expect(foldDiacritics('ＡＢＣ\u3000１２３'), 'abc 123');
+      expect(foldDiacritics('Na\u00adme'), 'name');
+      expect(foldDiacritics('\ufeffName'), 'name');
+      expect(foldDiacritics('Na\u200bme'), 'name');
+      expect(foldDiacritics('が'), 'が');
+    });
+    test('foldedContains finds them', () {
+      expect(foldedContains('Łódź', 'lodz'), isTrue);
+      expect(foldedContains('ＢＴＳ', 'bts'), isTrue);
+    });
+    test('stripInvisible', () {
+      const s = 'plain';
+      expect(identical(stripInvisible(s), s), isTrue);
+      expect(stripInvisible('a\u200bb\u202ec\u2066d'), 'abcd');
+    });
+    test('100k short names never take the slow path', () {
+      foldDiacritics('Đ'); // builds the table (it uses the slow path)
+      final before = debugSlowFoldCalls;
+      var n = 0;
+      for (var i = 0; i < 100000; i++) {
+        n += foldDiacritics('Artist Name $i Đức Łódź').length;
+      }
+      expect(n, greaterThan(0));
+      expect(debugSlowFoldCalls, before);
+    });
+    test('the counter sees the slow path', () {
+      final before = debugSlowFoldCalls;
+      foldDiacritics('\u2126 x');
+      expect(debugSlowFoldCalls, greaterThan(before));
+    });
+  });
+
   group('foldedContains', () {
     test('matches every token, folded', () {
       expect(foldedContains('Vũ Cát Tường', 'vu'), isTrue);
@@ -95,11 +137,38 @@ void main() {
   });
 
   group('fast fold equals reference', () {
-    String slow(String s) => unorm
-        .nfc(unorm.nfd(s).replaceAll(RegExp('[\u0300-\u036f]'), ''))
-        .replaceAll('đ', 'd')
-        .replaceAll('Đ', 'D')
-        .toLowerCase();
+    // Independent of the implementation: the old app's table and fullwidth
+    // rule, written per code point.
+    const folds = {
+      'đ': 'd', 'ð': 'd', 'ø': 'o', 'ł': 'l', 'ß': 'ss',
+      'æ': 'ae', 'œ': 'oe', 'þ': 'th', 'ı': 'i', //
+    };
+    bool invisible(int u) =>
+        u == 0xad ||
+        (u >= 0x200b && u <= 0x200f) ||
+        (u >= 0x202a && u <= 0x202e) ||
+        (u >= 0x2060 && u <= 0x2064) ||
+        (u >= 0x2066 && u <= 0x2069) ||
+        u == 0xfeff;
+    String slow(String s) {
+      final buf = StringBuffer();
+      for (final u in s.runes) {
+        if (invisible(u)) continue;
+        if (u == 0x3000) {
+          buf.write(' ');
+        } else if (u >= 0xff01 && u <= 0xff5e) {
+          buf.writeCharCode(u - 0xfee0);
+        } else {
+          buf.writeCharCode(u);
+        }
+      }
+      final base = unorm
+          .nfc(
+            unorm.nfd(buf.toString()).replaceAll(RegExp('[\u0300-\u036f]'), ''),
+          )
+          .toLowerCase();
+      return base.split('').map((c) => folds[c] ?? c).join();
+    }
 
     test('every code point U+0080-U+1FFF', () {
       for (var c = 0x80; c < 0x2000; c++) {

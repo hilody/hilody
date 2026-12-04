@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/scan/stored_rows.dart';
 import 'package:kanaru/src/library/data/scan/tag_pass.dart';
@@ -111,7 +112,7 @@ void main() {
       final r = await run(_listing(_files(1)));
       expect(r.report.read, 1);
       final t = await trackAt(db, folder.sourceId, 'f00000.mp3');
-      expect(t.keysVersion, 1);
+      expect(t.keysVersion, libraryKeysVersion);
       expect(t.coverScanVersion, 1);
     });
 
