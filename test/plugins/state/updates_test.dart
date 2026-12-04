@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/tables.dart';
@@ -164,10 +166,11 @@ void main() {
   test('updating ids follow the work in flight', () async {
     final actions = h.container.read(pluginActionsProvider);
     expect(await h.settled(updatingIdsProvider), isEmpty);
-    final done = actions.activity.track('plugin-x', () async {
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-    });
+    // The work ends when the test says so, not after a real-time delay.
+    final gate = Completer<void>();
+    final done = actions.activity.track('plugin-x', () => gate.future);
     expect(await h.settled(updatingIdsProvider), {'plugin-x'});
+    gate.complete();
     await done;
     expect(await h.settled(updatingIdsProvider), isEmpty);
   });

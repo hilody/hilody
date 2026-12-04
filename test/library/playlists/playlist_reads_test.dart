@@ -205,7 +205,7 @@ void main() {
       [other.value],
     );
     f.db.notifyUpdates({const TableUpdate('tracks')});
-    // Wait past one refresh interval so a reload had the chance to emit.
+    // reuse-ok: test-real-sleep: negative-past-interval: outlasts browseRefreshInterval (throttled_query.dart) so a reload had the chance to emit
     await Future<void>.delayed(const Duration(milliseconds: 1500));
     expect(seen, hasLength(1));
   });

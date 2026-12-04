@@ -59,6 +59,14 @@ kui-raw-dialog @@ \b(showDialog|showModalBottomSheet|showGeneralDialog)\s*(<[^>]
 kui-scrim-45 @@ Color\(0x73000000\) @@ scrim colour copy: use kScrim45 (kanaru_ui k_modal_surface.dart) @@ packages/kanaru_ui/lib/
 test-fake @@ implements[^{]*\b(AppPaths|LibraryScanCommands|DocumentPicker|PlaybackCommands|FavoritesController)\b @@ test double of a cross-area interface: use the shared fake in test/support/ (TestAppPaths, FakeScanCommands, FakeDocumentPicker, FakePlaybackCommands, FakeFavorites), or mark a scenario double that does more @@ test/
 test-settle-def @@ ^\s*(static\s+)?Future<\w+>\s+_?(settleIo|pumpUntil|until|untilAsync|flushIo|letStreamsArrive|eventually|waitUntil)\s*\( @@ async settle / until helper copy in a test: use settleIo / pumpUntil / until (test/support/async_settle.dart), or mark a helper that must wait differently with the reason @@ test/
+# test-real-sleep: a real sleep is a Future.delayed( call (also Future<T>.delayed)
+# with a Duration(...) argument of any unit, or a duration variable. Duration.zero
+# is an event-loop yield, not a sleep, and never hits. A call that dart format
+# splits over lines (`Future<void>.delayed(` ending the line, or a line that
+# starts with `.delayed(`) hits on that line: convert it or mark it there.
+# Scope is the list of files the test-suite rework has finished; each later PR
+# appends its files and the last one widens it to `test/`.
+test-real-sleep @@ (^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\((const[[:space:]]+)?Duration\(|(^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\([a-z_][[:alnum:]_]*[,)]|(^|[^.[:alnum:]_])Future(<[^>]*>)?\.delayed\($|^[[:space:]]*\.delayed\( @@ real sleep in a test: wait on the result with until / pumpUntil / settleIo (test/support/async_settle.dart), a fake's Completer or pumpEventQueue; a sleep that must stay needs `// reuse-ok: test-real-sleep: <class>: <reason>` @@ test/ai/state/chat_session_send_log_test.dart test/ai/state/chat_session_settings_test.dart test/library/covers/cover_change_test.dart test/library/covers/cover_dialog_controller_test.dart test/library/custom_cover_store_test.dart test/library/playlists/playlist_reads_test.dart test/lyrics/data/online/online_lookups_test.dart test/lyrics/state/online/lyrics_sources_provider_test.dart test/plugins/net/plugin_http_stream_test.dart test/plugins/state/plugin_logs_provider_test.dart test/plugins/state/updates_test.dart test/screens/settings/fonts/custom_fonts_block_test.dart test/support/
 # rules end
 RULES
 )

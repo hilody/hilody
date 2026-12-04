@@ -122,6 +122,19 @@ section. `tool/check_reuse --list-rules` lists the rules.
   A test helper that must wait differently (real file I/O with no state to poll,
   a bounded microtask poll) keeps its name with
   `// reuse-ok: test-settle-def: <why the toolkit does not fit>`.
+  A real sleep in a test (rule `test-real-sleep`) is a `Future.delayed(` /
+  `Future<T>.delayed(` call with a `Duration(...)` of any unit or a duration
+  variable; `Duration.zero` is an event-loop yield and does not count. A call
+  that `dart format` splits over lines hits on its `.delayed(` line. Prefer a wait
+  on the result (`until`, `pumpUntil`, `settleIo`, a fake's `Completer`,
+  `pumpEventQueue`). A sleep that must stay carries
+  `// reuse-ok: test-real-sleep: <class>: <reason>` with a class of
+  `negative-wait` (a negative check follows), `negative-past-interval` (outlasts
+  an app constant, named in the reason), `clock-under-test`,
+  `simulated-latency` (a delay inside a fake), `setup` (reaches a state before an
+  action), `still-true` (something still holds after time passes) or `toolkit`
+  (inside the wait helpers). The rule covers an explicit list of finished test
+  files (see `tool/check_reuse`); it grows with each test-cleanup PR.
   Patterns are POSIX ERE read by git: `\b`, `\s`, `\w` only outside
   brackets, `[[:alnum:]_]` inside.
 

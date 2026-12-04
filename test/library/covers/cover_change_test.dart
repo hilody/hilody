@@ -284,6 +284,9 @@ void main() {
       );
       slow.hold!.complete();
       await slow.finished!.future.timeout(const Duration(seconds: 5));
+      // The late import has returned: let the store's callback queue its drop
+      // before the barrier below, whatever the microtask order.
+      await pumpEventQueue();
       await s.collectUnreferencedFiles(); // queued after the late drop
     }
 

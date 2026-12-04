@@ -407,6 +407,7 @@ const _alternatives = {
   'text-fold': 2,
   'test-fake': 5,
   'test-settle-def': 8,
+  'test-real-sleep': 4,
 };
 
 ProcessResult _run(String script, List<String> args) =>

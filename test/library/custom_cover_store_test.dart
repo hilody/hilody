@@ -59,6 +59,10 @@ class _FakeImporter implements CoverImporter {
   );
   int calls = 0;
 
+  /// When set, completed once an import has written its files (just before it
+  /// returns, once): the point from which the store's late cleanup is pending.
+  Completer<void>? wrote;
+
   static String keyOf(List<int> bytes) {
     final h = Object.hashAll(bytes).toRadixString(16).padLeft(32, '0');
     return '${h.substring(0, 2)}/${h.substring(0, 32)}';
@@ -92,6 +96,9 @@ class _FakeImporter implements CoverImporter {
         ..createSync(recursive: true);
       out.writeAsBytesSync(bytes);
     }
+    final done = wrote;
+    wrote = null; // once
+    done?.complete();
     return CoverImportResult.done(key: key, colors: colors);
   }
 }
@@ -376,6 +383,7 @@ void main() {
                 ),
                 what: 'cleanup warning',
               );
+              // reuse-ok: test-real-sleep: negative-wait: a second warning (the check below wants exactly one) needs time to arrive
               await Future<void>.delayed(const Duration(milliseconds: 200));
               done.complete();
             },
@@ -436,6 +444,7 @@ void main() {
               ),
               throwsA(isA<FileSystemException>()),
             );
+            // reuse-ok: test-real-sleep: setup: lets the 20 ms timeout and the late finish pass before the barrier below is queued
             await Future<void>.delayed(const Duration(milliseconds: 20));
             // A no-op queued behind the late cleanup: it has run when this
             // returns.
@@ -470,11 +479,13 @@ void main() {
           ),
           throwsA(isA<FileSystemException>()),
         );
+        final wrote = importer.wrote = Completer<void>();
         importer.hang!.complete(); // the stalled call finishes late
+        await wrote.future.timeout(const Duration(seconds: 10));
+        // The late files are on disk and the cleanup has not removed them yet.
+        expect(stored(), isNotEmpty);
         // Real file I/O finishes outside the event queue: wait for the cleanup.
-        for (var i = 0; i < 100 && stored().isNotEmpty; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        }
+        await until(() => stored().isEmpty, what: 'the late-finish cleanup');
         expect(stored(), isEmpty); // removed by the late-finish cleanup
         expect(await referencedCustomCoverKeys(db), isEmpty);
         importer.hang = null;
@@ -506,8 +517,11 @@ void main() {
           _artist,
           source('n', _img(1)),
         );
+        final wrote = importer.wrote = Completer<void>();
         hang.complete();
-        await Future<void>.delayed(const Duration(milliseconds: 200));
+        await wrote.future.timeout(const Duration(seconds: 10));
+        // The late finish has returned: let its callback queue the cleanup.
+        await pumpEventQueue();
         // A no-op queued behind the late cleanup: it has run when this returns.
         await quick.removeCover(CustomCoverKind.playlist, 'none');
         expect(stored(), filesOf(_img(1)));

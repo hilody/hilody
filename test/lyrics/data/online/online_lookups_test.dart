@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
@@ -269,13 +271,21 @@ void main() {
 
   test('dispose cancels the runs and writes nothing afterwards', () async {
     r.sources = [fakeSource('a')];
+    // The run holds until the test lets it answer, so it is in flight when
+    // dispose runs however slow the machine is.
+    final gate = Completer<void>();
+    final answered = Completer<void>();
     r.runner.on('a', 'search', (_, cancel) async {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await gate.future;
+      answered.complete();
       return searchAnswer([searchItem(lyrics: inlineLyrics)]);
     });
     r.lookups.watch(songTarget());
     await r.settle();
     r.lookups.dispose();
+    gate.complete();
+    await answered.future.timeout(const Duration(seconds: 10));
+    // reuse-ok: test-real-sleep: negative-wait: nothing positive to wait for, a write after dispose needs time to land
     await Future<void>.delayed(const Duration(milliseconds: 60));
     expect(await rows(), isEmpty);
   });
