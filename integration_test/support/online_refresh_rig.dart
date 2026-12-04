@@ -54,6 +54,10 @@ class LinkRules {
   final expiry = <String, Duration>{};
   final runs = <StreamRun>[];
 
+  /// Item -> wall-clock time until which the `sig=1` link stays valid (a real
+  /// CDN keeps an unexpired signed link working after a fresh run).
+  final firstLinkExpiry = <String, DateTime>{};
+
   /// `<item> <query>` of every 403 the fixture answered.
   final forbidden = <String>[];
   final clock = Stopwatch()..start();
@@ -70,6 +74,10 @@ class LinkRules {
       atMs: clock.elapsedMilliseconds,
     ));
     final expires = n == 1 ? expiry[item] : null;
+    if (expires != null) {
+      // Same answer may be issued again; keep the latest declared expiry.
+      firstLinkExpiry[item] = DateTime.now().add(expires);
+    }
     return RunOk(
       jsonEncode({
         'url': 'https://stream.example.test/$item.mp3?sig=$n',
@@ -87,8 +95,15 @@ class LinkRules {
     final late =
         good != null &&
         main.requests.where((x) => x.path == r.path).length > good;
+    final firstExpiry = firstLinkExpiry[item];
+    final firstStillValid =
+        firstExpiry != null &&
+        !late &&
+        r.query == 'sig=1' &&
+        DateTime.now().isBefore(firstExpiry);
     final ok =
-        r.query == 'sig=${sig[item] ?? 1}' && !(late && r.query == 'sig=1');
+        (r.query == 'sig=${sig[item] ?? 1}' && !(late && r.query == 'sig=1')) ||
+        firstStillValid;
     if (!ok) forbidden.add('$item ${r.query}');
     return ok ? 'ok' : null;
   }
