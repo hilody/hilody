@@ -1,0 +1,9 @@
+# Extra files for the `repeat-tests` PR label (.github/workflows/repeat-tests.yml).
+# Read only when the PR itself changes this file, so the copy on dev is inert: the
+# entries below do nothing for other PRs. A PR that wants extras edits this file.
+# Optional first entry `runs: <1..50>` sets the total runs (default 20, 4 runners).
+# One test path per line (test/**/*_test.dart); use it for users of a changed test
+# support file, which the workflow does not guess.
+runs: 4
+# Self-proof of the workflow (small, pure Dart); not needed by other PRs.
+test/foundation/duration_clock_test.dart
