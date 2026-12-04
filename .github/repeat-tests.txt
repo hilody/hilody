@@ -5,8 +5,8 @@
 # One test path per line (test/**/*_test.dart); use it for users of a changed test
 # support file, which the workflow does not guess.
 runs: 20
-# Users of the test support files this PR changes (proxy_rig, hls_rig, rig_checks,
-# hls_pump_support, remote_loopback, fake_plugin_engine and what imports them).
+# Users of the test support files this PR changes (proxy_rig, hls_rig,
+# remote_loopback, fake_plugin_engine and what imports them).
 test/ai/data/chat_turn_runner_test.dart
 test/online/proxy/hls/hls_fresh_open_test.dart
 test/online/proxy/hls/hls_playthrough_test.dart

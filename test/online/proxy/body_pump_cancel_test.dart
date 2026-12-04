@@ -66,8 +66,10 @@ void main() {
           what: 'the upstream socket closed after the cancel',
         );
         expect(pr.w.dialer.openSockets, 0);
-        // A pump that ignored the cancel would close its socket only at the
-        // end of the body, after asking for the rest of it.
+        // These two checks prove the cleanup after a cancel (no socket left,
+        // at most the one in-flight request): they are not what catches a
+        // pump that ignores the cancel. That is `closed == 1` below: without
+        // the cancel hook the body is never reported over.
         expect(
           pr.w.fixture.requests.length,
           lessThanOrEqualTo(requestsAtCancel + 1),

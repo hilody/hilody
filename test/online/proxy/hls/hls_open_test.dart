@@ -122,13 +122,12 @@ void main() {
       final cancel = CancelToken();
       // Cancel once the chain reached the held playlist request.
       expect(up.hits('/audio.m3u8'), 0);
-      unawaited(
-        until(
-          () => up.hits('/audio.m3u8') > 0,
-          what: 'the chain reached the audio playlist',
-        ).then((_) => cancel.cancel()),
-      );
+      final reached = until(
+        () => up.hits('/audio.m3u8') > 0,
+        what: 'the chain reached the audio playlist',
+      ).then((_) => cancel.cancel());
       final r = await open(cancel: cancel);
+      await reached;
       expect(failureCode(r), isNull);
       up.holds['/audio.m3u8']!.complete();
       // reuse-ok: test-real-sleep: negative-wait: a request after the cancel would need time to be sent; nothing positive to wait for

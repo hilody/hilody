@@ -144,9 +144,7 @@ void main() {
   test('the whole fetch is bounded by its deadline', () async {
     up.put('/a', data);
     up.holds['/a'] = Completer<void>();
-    // The deadline must outlast the connect on a loaded machine: it is what
-    // is checked after the connect, a stalled connect ends with no code.
-    final r = await fetch(url, deadline: const Duration(milliseconds: 1500));
+    final r = await fetch(url, deadline: const Duration(milliseconds: 300));
     expect(codeOf(r), 'timeout');
   });
 

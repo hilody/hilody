@@ -215,9 +215,7 @@ void main() {
       };
       final clock = Stopwatch()..start();
       final failure = await failed(
-        // Long enough for the TLS connect on a loaded machine: a deadline
-        // that passes before the connect ends is a connectTimeout.
-        client().send(request(), deadline: const Duration(milliseconds: 1500)),
+        client().send(request(), deadline: const Duration(milliseconds: 400)),
       );
       expect(failure, PluginHttpFailure.timeout);
       expect(clock.elapsed, lessThan(const Duration(seconds: 3)));
