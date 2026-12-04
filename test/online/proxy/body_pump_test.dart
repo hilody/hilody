@@ -118,15 +118,21 @@ void main() {
     test('a 403 on a chunk is http-403', () async {
       final u = await pr.opened();
       // The cached address is asked again once, so both answers are 403.
+      // The fresh answer is refused as well: the second 403 ends the track.
       pr.w.fixture
         ..status(2, 403)
-        ..status(3, 403);
+        ..status(3, 403)
+        ..status(4, 403)
+        ..status(5, 403);
       final got = await pr.drain(pr.pumpOf(u));
       expect(got.cut, isTrue);
       pr.expectCut(u, code: 'http-403', at: got.bytes.length);
+      expect(pr.w.runner.callsOf(pr.w.installId, 'stream'), 2);
     });
 
     test('a stall is a busy stall', () async {
+      await pr.close();
+      await pr.start(limits: stallLimits);
       final u = await pr.opened();
       pr.w.fixture.stallAfter = 100;
       final got = await pr.drain(pr.pumpOf(u));
@@ -150,10 +156,14 @@ void main() {
       final u = await pr.opened();
       pr.w.fixture
         ..omitLength = true
-        ..shortBodyBytes = 100;
+        // Less than minChunkProgress per request in many requests: no
+        // progress, so the budget is never refilled.
+        ..shortBodyBytes = 10;
       final got = await pr.drain(pr.pumpOf(u));
       expect(got.cut, isTrue);
-      pr.expectCut(u, code: 'bad-answer', at: got.bytes.length);
+      // The request budget runs out after reconnects: the last transient
+      // class is the record, not a bad answer.
+      pr.expectCut(u, code: 'stall', at: got.bytes.length);
       expect(got.bytes.length, lessThan(20000));
     });
 

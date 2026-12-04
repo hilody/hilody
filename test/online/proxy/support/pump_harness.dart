@@ -19,6 +19,28 @@ const pumpLimits = ProxyLimits(
   stall: Duration(milliseconds: 200),
   headKeep: Duration(milliseconds: 300),
   gateReuse: Duration.zero,
+  // A short silence deadline and backoff keep the failure tests quick.
+  demandBudget: Duration(seconds: 1),
+  refreshReserve: Duration(milliseconds: 50),
+  reconnectDelay: Duration(milliseconds: 5),
+  reconnectDelayCap: Duration(milliseconds: 20),
+);
+
+/// [pumpLimits] with a stall that is noticed at once, for the tests that
+/// stall the upstream on purpose.
+const stallLimits = ProxyLimits(
+  chunkBytes: 4096,
+  readBytes: 1024,
+  markerScan: 1024,
+  maxTagBytes: 2048,
+  minChunkProgress: 1024,
+  stall: Duration(milliseconds: 30),
+  headKeep: Duration(milliseconds: 300),
+  gateReuse: Duration.zero,
+  demandBudget: Duration(seconds: 1),
+  refreshReserve: Duration(milliseconds: 50),
+  reconnectDelay: Duration(milliseconds: 5),
+  reconnectDelayCap: Duration(milliseconds: 20),
 );
 
 /// What a body delivered.
@@ -36,13 +58,13 @@ class PumpHarness {
   late Uint8List body;
   var _started = false;
 
-  Future<void> start({ProxyLimits limits = pumpLimits, Uint8List? data}) async {
+  Future<void> start({
+    ProxyLimits limits = pumpLimits,
+    Uint8List? data,
+    OpenClock clock = const SystemOpenClock(),
+  }) async {
     body = data ?? mp3Stream(10000);
-    w = await ProxyWorld.start(
-      body: body,
-      limits: limits,
-      clock: const SystemOpenClock(),
-    );
+    w = await ProxyWorld.start(body: body, limits: limits, clock: clock);
     _started = true;
   }
 

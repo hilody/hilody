@@ -8,9 +8,12 @@ import 'proxy_cert.dart';
 
 /// One request the fixture saw.
 class FixtureRequest {
-  FixtureRequest(this.path, this.range, this.headers);
+  FixtureRequest(this.path, this.range, this.headers, {this.query = ''});
 
   final String path;
+
+  /// The raw query (no `?`).
+  final String query;
   final String? range;
 
   /// Lower-case names, first value.
@@ -63,6 +66,30 @@ class FixtureUpstream {
   void claimTotal(int index, int total) => _claimedTotals[index] = total;
 
   final _claimedTotals = <int, int>{};
+
+  String? Function(FixtureRequest request)? _signature;
+  Set<String> _acceptedSignatures = const {};
+
+  /// Answer `403` to every request whose [signature] is not in [accepted].
+  /// Null clears the rule.
+  void forbidUnless(
+    String? Function(FixtureRequest request)? signature,
+    Set<String> accepted,
+  ) {
+    _signature = signature;
+    _acceptedSignatures = accepted;
+  }
+
+  int? _failStatus;
+  int _failTimes = 0;
+
+  /// The next [times] requests (all of them when null) answer [status] with
+  /// no body. [times] 0 clears it.
+  void failStatus(int status, {int? times}) {
+    _failStatus = times == 0 ? null : status;
+    _failTimes = times ?? -1;
+  }
+
   final _statuses = <int, ({int code, Map<String, String> headers})>{};
   final _redirects = <String, ({String to, int code})>{};
 
@@ -101,7 +128,12 @@ class FixtureUpstream {
     final headers = <String, String>{};
     request.headers.forEach((name, values) => headers[name] = values.first);
     final range = request.headers.value('range');
-    final seen = FixtureRequest(request.uri.path, range, headers);
+    final seen = FixtureRequest(
+      request.uri.path,
+      range,
+      headers,
+      query: request.uri.query,
+    );
     requests.add(seen);
     final hold = holdHead;
     if (hold != null &&
@@ -110,6 +142,17 @@ class FixtureUpstream {
       await hold.future;
     }
     final response = request.response..persistentConnection = false;
+    final sign = _signature;
+    if (sign != null && !_acceptedSignatures.contains(sign(seen))) {
+      response.statusCode = 403;
+      return response.close();
+    }
+    final failing = _failStatus;
+    if (failing != null && _failTimes != 0) {
+      if (_failTimes > 0) _failTimes--;
+      response.statusCode = failing;
+      return response.close();
+    }
     final forced = _statuses[index];
     if (forced != null) {
       response.statusCode = forced.code;

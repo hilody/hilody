@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:logging/logging.dart';
 
 import '../../../playback/data/remote_open_coordinator.dart' show OpenClock;
-import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/stream_answer.dart';
 import '../run/streaming_run_client.dart';

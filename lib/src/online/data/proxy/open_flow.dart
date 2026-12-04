@@ -64,6 +64,8 @@ class OpenFlow {
 
     // Join or begin.
     var p = r.lookup(url);
+    // A dead stream (a track-level cut) is replaced by a fresh one.
+    if (p != null && p.dead != null) p.end();
     if (p == null || p.ended) p = r.begin(url, t, view, call);
     p.waiters++;
     call.waiting = true;

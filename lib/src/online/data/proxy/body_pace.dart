@@ -31,6 +31,9 @@ mixin BodyPace {
   /// Starts the clock of the body; the constructor calls it once.
   void startPace() => bodyStart = hub.clock.now();
 
+  /// Whether the client has the response paused.
+  bool get isPaused => _paused;
+
   /// The client paused the response.
   void paused() => _paused = true;
 

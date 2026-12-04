@@ -1,0 +1,199 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:logging/logging.dart';
+
+import '../../../playback/domain/remote_playback.dart';
+import 'attempt.dart';
+import 'playthrough.dart';
+import 'playthroughs.dart';
+import 'proxy_refusal.dart';
+import 'silence_deadline.dart';
+import 'stream_refresh.dart';
+
+final _log = Logger('online.proxy');
+
+enum _Do { retry, forbidden, sizeChanged, cut }
+
+/// What a body does after a failed try: reconnect at the byte it has reached
+/// (capped backoff, until the silence deadline), reopen after a refresh, or
+/// give up with a record. Only this class and the lock / drop checks of the
+/// source end a body with a failure.
+class PumpRecover {
+  PumpRecover({
+    required this.hub,
+    required this.p,
+    required this.deadline,
+    required this.gone,
+    required this.cut,
+    required this.pos,
+  });
+
+  final Playthroughs hub;
+  final Playthrough p;
+  final SilenceDeadline deadline;
+  final bool Function() gone;
+  final void Function(RemoteFailure failure, {bool record}) cut;
+
+  final int Function() pos; // next byte the client has not received
+
+  int _attempts = 0;
+  RemoteFailure? _lastTransient;
+  int? _refreshedGen;
+  Timer? _timer;
+  Completer<void>? _sleeping;
+
+  /// Bytes went out: the next trouble starts a new incident.
+  void progress() {
+    _attempts = 0;
+    _lastTransient = null;
+    _refreshedGen = null;
+  }
+
+  void stop() {
+    _timer?.cancel();
+    _timer = null;
+    final s = _sleeping;
+    _sleeping = null;
+    if (s != null && !s.isCompleted) s.complete();
+  }
+
+  /// Runs [attempt] until it is done. False when the body is over (cut,
+  /// stopped or ended), with the record written before this returns.
+  Future<bool> run(Future<Attempt> Function() attempt) async {
+    while (!gone()) {
+      final a = await attempt();
+      if (gone()) return false;
+      switch (a) {
+        case AttemptDone():
+          return true;
+        case AttemptOver():
+          return false;
+        case Setback():
+          if (!await _after(a)) return false;
+      }
+    }
+    return false;
+  }
+
+  /// Ends the body with [failure], recorded first. A track failure marks the
+  /// stream dead (no more upstream requests).
+  bool fail(RemoteFailure failure, {bool dead = true}) {
+    if (dead && failure.kind == RemoteFailureKind.track) p.dead = failure;
+    cut(failure);
+    return false;
+  }
+
+  RemoteFailure _plain(RemoteFailureKind kind, String code) => plainFailure(
+    kind,
+    p.installId,
+    hub.installs.nameOf(p.installId) ?? '',
+    code,
+  );
+
+  _Do _classify(Setback s) {
+    final f = s.failure;
+    final code = f.code ?? '';
+    if (s.transient || f.kind == RemoteFailureKind.offline) return _Do.retry;
+    if (f.kind == RemoteFailureKind.busy &&
+        (code == codeTimeout || code == codeStall)) {
+      return _Do.retry;
+    }
+    if (f.kind == RemoteFailureKind.track) {
+      if (code.startsWith('http-5')) return _Do.retry;
+      if (code == codeHttp(403) || code == codeHttp(410)) return _Do.forbidden;
+      if (code == codeSizeChanged) return _Do.sizeChanged;
+    }
+    return _Do.cut;
+  }
+
+  Future<bool> _after(Setback s) async {
+    if (gone()) return false;
+    if (s.spent) {
+      final last = _lastTransient;
+      return last != null ? fail(last, dead: false) : fail(s.failure);
+    }
+    switch (_classify(s)) {
+      case _Do.retry:
+        return _retry(s);
+      case _Do.forbidden:
+        return _forbidden(s);
+      case _Do.sizeChanged:
+        // A refreshed answer may be another variant: busy, the engine
+        // reloads at the position. Without a refresh the file is wrong.
+        return p.answerGen > 1
+            ? fail(_plain(RemoteFailureKind.busy, codeSizeChanged), dead: false)
+            : fail(s.failure);
+      case _Do.cut:
+        return fail(s.failure);
+    }
+  }
+
+  Future<bool> _retry(Setback s) async {
+    final prior = _lastTransient;
+    _lastTransient = s.failure;
+    final left = deadline.left();
+    // A try that only ran into the deadline: keep the failure before it.
+    if (left <= Duration.zero) return fail(prior ?? s.failure, dead: false);
+    _attempts++;
+    final limits = hub.limits;
+    final scaled = limits.reconnectDelay * (1 << math.min(_attempts - 1, 10));
+    final delay = scaled > limits.reconnectDelayCap
+        ? limits.reconnectDelayCap
+        : scaled;
+    _log.info(
+      'reconnect $_attempts ${s.failure.code ?? s.failure.kind.name} '
+      'at ${pos()} (${p.installId})',
+    );
+    await _sleep(delay < left ? delay : left);
+    if (gone()) return false;
+    if (deadline.left() <= Duration.zero) return fail(s.failure, dead: false);
+    return true;
+  }
+
+  Future<void> _sleep(Duration d) {
+    final c = _sleeping = Completer<void>();
+    _timer = hub.clock.timer(d, () {
+      if (!c.isCompleted) c.complete();
+    });
+    return c.future.whenComplete(() {
+      _timer?.cancel();
+      _timer = null;
+      _sleeping = null;
+    });
+  }
+
+  Future<bool> _forbidden(Setback s) async {
+    // The request used an older answer: the current one may be fine.
+    if (s.gen < p.answerGen) return true;
+    final refresh = p.refresh;
+    if (_refreshedGen == s.gen || refresh == null) return fail(s.failure);
+    final result = await refresh.refresh(
+      RefreshCause.forbidden,
+      deadline: deadline.at,
+    );
+    if (gone()) return false;
+    _log.info('refresh forbidden ${result.runtimeType} (${p.installId})');
+    switch (result) {
+      case Refreshed(:final gen):
+        _refreshedGen = gen;
+        return true;
+      case RefreshFailed(:final failure):
+        return fail(failure);
+      case RefreshAbandoned():
+        return false;
+      case RefreshRefused(:final why):
+        switch (why) {
+          case RefreshRefusal.ended:
+            return false;
+          case RefreshRefusal.noTime:
+            return fail(
+              _plain(RemoteFailureKind.busy, codeTimeout),
+              dead: false,
+            );
+          case RefreshRefusal.capSpent || RefreshRefusal.earlyDone:
+            return fail(s.failure);
+        }
+    }
+  }
+}

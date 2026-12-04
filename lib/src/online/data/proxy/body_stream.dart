@@ -9,7 +9,9 @@ import 'playthrough.dart';
 import 'playthroughs.dart';
 import 'proxy_refusal.dart';
 import 'pump_budget.dart';
+import 'pump_recover.dart';
 import 'pump_source.dart';
+import 'silence_deadline.dart';
 
 export 'pump_budget.dart' show BodyCut;
 
@@ -26,7 +28,8 @@ final _log = Logger('online.proxy');
 ///
 /// [src] belongs to every body: its token is the body's cancel token (linked
 /// to the playthrough's, cancelled by [stop]) and it makes the refusals.
-/// Only [BodyPump] opens chunks through it.
+/// Only [BodyPump] opens chunks through it, and recovers through [recover]
+/// inside the one silence [deadline] of the body.
 abstract class BodyStream with BodyPace {
   BodyStream(
     this.hub,
@@ -35,13 +38,24 @@ abstract class BodyStream with BodyPace {
     required this.end,
     this.onClosed,
   }) : _pos = from {
+    deadline = SilenceDeadline(this);
     src = PumpSource(
       hub,
       p,
       gone: () => _stopped || p.ended,
       cut: cut,
       resumed: waitResumed,
+      deadline: deadline,
+      onProgress: () => recover.progress(),
       budget: bodyBudget(hub.limits, p.total, end - from + 1),
+    );
+    recover = PumpRecover(
+      hub: hub,
+      p: p,
+      deadline: deadline,
+      gone: () => _stopped || p.ended,
+      cut: cut,
+      pos: () => _pos,
     );
     _out = StreamController<List<int>>(
       onListen: () {
@@ -72,7 +86,9 @@ abstract class BodyStream with BodyPace {
   /// Called once, when the body is over (any way).
   final void Function()? onClosed;
 
+  late final SilenceDeadline deadline;
   late final PumpSource src;
+  late final PumpRecover recover;
   late final StreamController<List<int>> _out;
   late final void Function() _unlink;
   late final void Function() _untrack;
@@ -109,6 +125,7 @@ abstract class BodyStream with BodyPace {
     _stopped = true;
     wake();
     src.abort();
+    recover.stop();
     _guard.cancel();
     _unlink();
     _untrack();

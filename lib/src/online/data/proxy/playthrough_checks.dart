@@ -10,7 +10,8 @@ extension PlaythroughChecks on Playthroughs {
   /// an unknown gate is recorded before it answers no.
   Future<bool> servableNow(String url) async {
     final p = _live[url];
-    if (p == null || p.ended || p.refs <= 0) return false;
+    // A dead stream answers no without a new record: its cut is the record.
+    if (p == null || p.ended || p.refs <= 0 || p.dead != null) return false;
     final answer = await gate.locked(p.installId);
     if (p.ended) return false;
     final view = installs.view(p.installId);

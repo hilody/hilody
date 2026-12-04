@@ -36,6 +36,8 @@ class ProxyLimits {
     this.expiryMargin = const Duration(minutes: 2),
     this.refreshCap = 3,
     this.refreshReserve = const Duration(seconds: 8),
+    this.reconnectDelay = const Duration(milliseconds: 500),
+    this.reconnectDelayCap = const Duration(seconds: 4),
   });
 
   // Sizes.
@@ -79,7 +81,8 @@ class ProxyLimits {
   final int maxInitBytes;
   final int maxSegmentBytes;
 
-  /// One segment demand, retry / refresh / refetch included. Stays under
+  /// How long one body, or one HLS segment demand, may go without a byte
+  /// (retry, refresh and refetch included) before it is cut. Stays under
   /// mpv's `network-timeout` (45 s).
   final Duration demandBudget;
 
@@ -107,6 +110,11 @@ class ProxyLimits {
 
   /// Time a refresh needs at least; less left is `noTime`.
   final Duration refreshReserve;
+
+  /// First wait before a body reconnects; it doubles up to
+  /// [reconnectDelayCap].
+  final Duration reconnectDelay;
+  final Duration reconnectDelayCap;
 
   /// Upstream requests one playthrough may make: four per chunk (head,
   /// redirects, one retry) plus a fixed allowance.

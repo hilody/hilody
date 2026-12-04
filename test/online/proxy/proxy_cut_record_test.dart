@@ -12,7 +12,7 @@ import 'support/pump_harness.dart';
 void main() {
   final pr = PumpHarness();
 
-  setUp(pr.start);
+  setUp(() => pr.start(limits: stallLimits));
   tearDown(pr.close);
 
   /// Drains [pump] and returns what `failureOf` held at the first error or
@@ -37,7 +37,7 @@ void main() {
 
   test('a dropped upstream cut is recorded before the body ends', () async {
     final u = await pr.opened();
-    pr.w.fixture.status(2, 503);
+    pr.w.fixture.failStatus(503);
     final f = await failureAtEnd(u, pr.pumpOf(u));
     expect(f?.code, 'http-503');
   });
