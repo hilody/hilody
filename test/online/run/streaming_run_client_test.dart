@@ -79,6 +79,13 @@ void main() {
       expect(byScript['stream']!.persistStorage, isTrue);
     });
 
+    test('a stream request is urgent unless it is a prefetch', () async {
+      runner.answer(id, 'stream', streamOk());
+      await client.stream(id, 'i');
+      await client.stream(id, 'j', urgent: false);
+      expect(runner.calls.map((c) => c.urgent), [true, false]);
+    });
+
     test('input shapes', () async {
       runner
         ..answer(id, 'search', pageOk())

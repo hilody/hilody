@@ -131,4 +131,74 @@ void main() {
       held.release();
     });
   });
+
+  group('priority', () {
+    test(
+      'a freed slot goes to priority waiters first, FIFO among them',
+      () async {
+        final admission = RunAdmission(slots: 1);
+        final held = (await admission.acquire())!;
+        final order = <String>[];
+        Future<RunSlot> wait(String n, {bool priority = false}) =>
+            admission.acquire(priority: priority).then((s) {
+              order.add(n);
+              return s!;
+            });
+        final a = wait('a');
+        final b = wait('b');
+        final p1 = wait('p1', priority: true);
+        final p2 = wait('p2', priority: true);
+        await turns();
+        expect(admission.waiting, 4);
+        held.release();
+        (await p1).release();
+        (await p2).release();
+        (await a).release();
+        (await b).release();
+        expect(order, ['p1', 'p2', 'a', 'b']);
+        expect(admission.inUse, 0);
+      },
+    );
+
+    test('a newcomer cannot take a free slot past a priority waiter', () async {
+      final admission = RunAdmission(slots: 1);
+      final held = (await admission.acquire())!;
+      final p = admission.acquire(priority: true);
+      held.release();
+      final slot = (await p)!;
+      expect(admission.inUse, 1);
+      slot.release();
+    });
+
+    test('timeout: busy, nothing held, queue back as before', () async {
+      final admission = RunAdmission(slots: 1);
+      final held = (await admission.acquire())!;
+      final normal = admission.acquire();
+      final result = await admission.acquireWithin(
+        const Duration(milliseconds: 30),
+        priority: true,
+      );
+      expect(result, isA<AdmissionTimedOut>());
+      expect(admission.inUse, 1);
+      expect(admission.waiting, 1);
+      held.release();
+      (await normal)!.release();
+      expect(admission.inUse, 0);
+    });
+
+    test('cancel removes a waiter from its own queue only', () async {
+      final admission = RunAdmission(slots: 1);
+      final held = (await admission.acquire())!;
+      final abort = RunCancel();
+      final p = admission.acquire(abort: abort, priority: true);
+      final normal = admission.acquire();
+      await turns();
+      abort.cancel();
+      expect(await p, isNull);
+      expect(admission.waiting, 1);
+      held.release();
+      (await normal)!.release();
+      expect(admission.inUse, 0);
+    });
+  });
 }

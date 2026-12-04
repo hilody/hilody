@@ -59,6 +59,7 @@ class PluginRunner {
     this.spacing = pluginSpacing,
     this.grace = outerDeadlineGrace,
     this._streamWait = streamAdmissionWait,
+    this._urgentWait = urgentAdmissionWait,
     this._settle = streamSettle,
   }) : _admission = admission ?? RunAdmission(),
        _streamAdmission = streamAdmission ?? RunAdmission(slots: 1);
@@ -86,6 +87,7 @@ class PluginRunner {
 
   /// Longest wait of a streaming run for its slot.
   final Duration _streamWait;
+  final Duration _urgentWait;
 
   /// Time after the outer deadline before a stream job the runtime has not
   /// released is given up on (see [streamSettle]).
@@ -211,6 +213,13 @@ class PluginRunner {
   ) {
     if (request.stream != null) {
       return _streamAdmission.acquireWithin(_streamWait, abort: abort);
+    }
+    if (request.urgent) {
+      return _admission.acquireWithin(
+        _urgentWait,
+        abort: abort,
+        priority: true,
+      );
     }
     return _admission
         .acquire(abort: abort)

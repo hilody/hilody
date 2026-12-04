@@ -99,6 +99,7 @@ class StreamingRunClient {
         timeout: streamRunTimeout,
         kinds: const {PluginKind.streaming},
         logInput: false,
+        urgent: urgent,
       ),
       priority: true,
       urgent: urgent,
