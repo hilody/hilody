@@ -13,6 +13,8 @@ import 'package:kanaru/src/library/state/custom_cover_providers.dart';
 
 import 'cover_test_support.dart';
 
+import '../../support/async_settle.dart';
+
 const _texts = CoverTexts(
   changed: 'changed',
   resetDone: 'reset',
@@ -136,7 +138,7 @@ void main() {
       // the unused pick is not handed to the job's choice, so it is deleted
       // when the dialog closes
       d.c.dispose();
-      await waitUntil(() => !image.file.existsSync());
+      await until(() => !image.file.existsSync());
     });
   });
 

@@ -134,7 +134,7 @@ void main() {
     await t.enterText(_name(), '  New name ');
     await t.pump();
     await _tapSave(t, h);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistSaved).evaluate().isNotEmpty,
       what: 'saved toast',
@@ -154,7 +154,7 @@ void main() {
     await t.enterText(_description(), 'one\n\ntwo');
     await t.pump();
     await _tapSave(t, h);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistSaved).evaluate().isNotEmpty,
       what: 'saved toast',
@@ -196,7 +196,7 @@ void main() {
     await t.enterText(_name(), 'Renamed');
     await t.pump();
     await _tapSave(t, h);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistNotFoundTitle).evaluate().isNotEmpty,
       what: 'not-found toast',
@@ -215,7 +215,7 @@ void main() {
       await t.enterText(_name(), 'Again');
       await t.pump();
       await _tapSave(t, h);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistSaveFailed).evaluate().isNotEmpty,
         what: 'failure toast',
@@ -226,7 +226,7 @@ void main() {
 
       h.store.updateError = null;
       await _tapSave(t, h);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistEditTitle).evaluate().isEmpty,
         what: 'dialog closed',
@@ -246,7 +246,7 @@ void main() {
     final save = _save(l10n.playlistSave);
     await t.tap(save);
     await t.tap(save, warnIfMissed: false);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistEditTitle).evaluate().isEmpty,
       what: 'dialog closed',
@@ -286,7 +286,7 @@ void main() {
     final l10n = h.l10n(t);
     final src = await seedPlaylist(t, h);
     await _open(t, h, src);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistCoverUsingAuto).evaluate().isNotEmpty,
       what: 'cover state',
@@ -301,7 +301,7 @@ void main() {
     final src = await seedPlaylist(t, h);
     await h.giveCustomCover(t, src.uid);
     await _open(t, h, src);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistCoverAuto).evaluate().isNotEmpty,
       what: 'automatic cover button',
@@ -325,7 +325,7 @@ void main() {
     );
 
     await _open(t, h, src);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistCoverAuto).evaluate().isNotEmpty,
       what: 'automatic cover button',
@@ -333,7 +333,7 @@ void main() {
     await t.tap(find.text(l10n.playlistCoverAuto));
     await t.pump();
     await _tapSave(t, h);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistSaved).evaluate().isNotEmpty,
       what: 'saved toast',
@@ -367,7 +367,7 @@ void main() {
     final src = await seedPlaylist(t, h);
     await h.giveCustomCover(t, src.uid);
     await _open(t, h, src);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistCoverAuto).evaluate().isNotEmpty,
       what: 'automatic cover button',
@@ -380,7 +380,7 @@ void main() {
     Finder row(String title) => find.widgetWithText(SelectionRow, title);
     bool selected(String title) =>
         isSemantics(isSelected: true).matches(t.getSemantics(row(title)), {});
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => row(l10n.coverAutoTitle).evaluate().isNotEmpty,
       what: 'dialog rows',
@@ -412,7 +412,7 @@ void main() {
     final src = await seedPlaylist(t, h);
     await h.giveCustomCover(t, src.uid);
     await _open(t, h, src);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistCoverAuto).evaluate().isNotEmpty,
       what: 'automatic cover button',
@@ -421,7 +421,7 @@ void main() {
     await t.enterText(_name(), 'Renamed');
     await t.pump();
     await _tapSave(t, h);
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.plScreensCoverFailed).evaluate().isNotEmpty,
       what: 'cover toast',
@@ -461,6 +461,7 @@ void main() {
         );
 
     /// Lets the real file work of the dialog finish: it ignores the fake clock.
+    // reuse-ok: test-settle-def: real file I/O with no state to poll: each step finishes in real time, then needs a frame
     Future<void> flushIo(WidgetTester t) async {
       for (var i = 0; i < 5; i++) {
         await t.runAsync(
@@ -496,7 +497,7 @@ void main() {
       // Staged only: nothing is written before Save.
       expect(covers.changes, isEmpty);
       await _tapSave(t, h);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistSaved).evaluate().isNotEmpty,
         what: 'saved toast',
@@ -537,7 +538,7 @@ void main() {
       // Not the centre, and the end the save will cut.
       expect(shown.alignment, const Alignment(0, 1));
       await _tapSave(t, h);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistSaved).evaluate().isNotEmpty,
         what: 'saved toast',
@@ -572,7 +573,7 @@ void main() {
       await t.enterText(_name(), 'Renamed');
       await t.pump();
       await _tapSave(t, h);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.plScreensCoverFailed).evaluate().isNotEmpty,
         what: 'cover toast',
@@ -607,7 +608,7 @@ void main() {
     );
     await t.pump(const Duration(milliseconds: 400));
     h.store.updateGate!.complete();
-    await eventually(
+    await pumpLiveUntil(
       t,
       () => find.text(l10n.playlistSaved).evaluate().isNotEmpty,
       what: 'saved toast',
@@ -629,7 +630,7 @@ void main() {
       final src = await seedPlaylist(t, h);
       await h.giveCustomCover(t, src.uid);
       await _open(t, h, src);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistCoverAuto).evaluate().isNotEmpty,
         what: 'cover buttons',
@@ -661,7 +662,7 @@ void main() {
       expect(canTap(t, _save(l10n.playlistCoverAuto)), isFalse);
 
       h.store.updateGate!.complete();
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistEditTitle).evaluate().isEmpty,
         what: 'dialog closed',

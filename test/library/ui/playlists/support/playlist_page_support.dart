@@ -14,6 +14,7 @@ import 'package:kanaru/src/platform/state/file_manager_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/async_settle.dart';
 import '../../../../support/fake_playback_commands.dart';
 import 'playlist_menu_support.dart';
 import 'playlist_ui_harness.dart';
@@ -75,16 +76,13 @@ Future<PlaylistUiHarness> pumpPlaylistPage(
   return h;
 }
 
-/// Lets database answers (real time) arrive and routes animate.
-Future<void> settlePlaylistPage(WidgetTester t) async {
-  for (var i = 0; i < 4; i++) {
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
-    await t.pump(const Duration(milliseconds: 600));
-  }
-  await t.pumpAndSettle();
-}
+/// Lets database answers arrive and routes animate.
+Future<void> settlePlaylistPage(WidgetTester t) => settleIo(
+  t,
+  rounds: 4,
+  step: const Duration(milliseconds: 600),
+  andSettle: true,
+);
 
 /// Creates playlist [name] with the given tracks (a name ending in `*` is a
 /// missing file) and returns its uid.

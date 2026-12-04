@@ -7,6 +7,7 @@ import 'package:kanaru/src/library/domain/playlists/playlist_store.dart';
 import 'package:kanaru/src/library/state/playlists/playlist_page_controller.dart';
 import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
 
+import '../../../support/async_settle.dart';
 import '../../playlists/support/playlist_fixtures.dart';
 import 'playlist_test_support.dart';
 
@@ -72,14 +73,14 @@ void main() {
         seen.add(uidsOf(next.detail.value));
       });
       addTearDown(sub.close);
-      await waitFor(() => sub.read().detail.hasValue, what: 'first detail');
+      await until(() => sub.read().detail.hasValue, what: 'first detail');
       expect(uidsOf(sub.read().detail.value), e);
 
       // A write the stream reads, then held before the controller sees it.
       store.hold();
       f.clock = 20000;
       await f.repo.updatePlaylist(p, name: 'Renamed');
-      await waitFor(() => store.waiting, what: 'held stream snapshot');
+      await until(() => store.waiting, what: 'held stream snapshot');
 
       f.clock = 30000;
       final controller = c.read(playlistPageProvider(p).notifier);
@@ -93,11 +94,8 @@ void main() {
       final before = store.delivered;
       seen.clear();
       store.release();
-      await waitFor(
-        () => store.delivered >= before + 2,
-        what: 'both snapshots',
-      );
-      await waitFor(
+      await until(() => store.delivered >= before + 2, what: 'both snapshots');
+      await until(
         () => sub.read().detail.value!.summary.name == 'Renamed',
         what: 'newer snapshot taken',
       );
@@ -117,7 +115,7 @@ void main() {
     addTearDown(c.dispose);
     final sub = c.listen(playlistPageProvider(p), (_, _) {});
     addTearDown(sub.close);
-    await waitFor(() => sub.read().detail.hasValue, what: 'first detail');
+    await until(() => sub.read().detail.hasValue, what: 'first detail');
     final controller = c.read(playlistPageProvider(p).notifier);
 
     f.clock = 20000;

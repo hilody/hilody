@@ -1,19 +1,4 @@
-/// Polls [condition] every few milliseconds until it holds. For tests that
-/// wait on real database I/O and real timers: a generous [timeout] keeps a
-/// loaded machine from failing them, and a fast condition returns at once.
-Future<void> until(
-  bool Function() condition, {
-  Duration timeout = const Duration(seconds: 10),
-  String what = 'condition',
-}) async {
-  final end = DateTime.now().add(timeout);
-  while (!condition()) {
-    if (DateTime.now().isAfter(end)) {
-      throw StateError('$what not met within $timeout');
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-  }
-}
+import '../../../support/async_settle.dart';
 
 /// Waits until the provider under test has finished a load after the write:
 /// [loads] counts its finished queries (see `QueryCounter`) and [after] is

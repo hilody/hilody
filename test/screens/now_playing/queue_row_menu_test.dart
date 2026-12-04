@@ -15,6 +15,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/ui_host.dart';
+import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/song_menu_pump.dart';
 
@@ -68,7 +69,7 @@ Future<UiHost> _pump(
     );
     await h.h.play();
   });
-  await h.letStreamsArrive(tester);
+  await settleIo(tester);
   return h;
 }
 
@@ -248,7 +249,7 @@ void main() {
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(_location(host), LibraryLocations.album(AlbumKey('art one', 'alb')));
     expect(find.text('album page'), findsOneWidget);
   });

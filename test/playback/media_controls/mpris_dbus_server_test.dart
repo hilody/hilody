@@ -7,6 +7,8 @@ import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_media_contro
 import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_properties.dart';
 import 'package:kanaru/src/platform/domain/media_controls.dart';
 
+import '../../support/async_settle.dart';
+
 const _item = MediaControlsItem(
   id: '9',
   title: 'Song',
@@ -23,14 +25,6 @@ const _playing = MediaControlsState(
   canPrevious: true,
   canSeek: true,
 );
-
-/// Waits until [done] is true, at most 3 s (the machine may be busy).
-Future<void> until(bool Function() done) async {
-  final end = DateTime.now().add(const Duration(seconds: 3));
-  while (!done() && DateTime.now().isBefore(end)) {
-    await Future<void>.delayed(const Duration(milliseconds: 10));
-  }
-}
 
 /// Real MPRIS objects over an in-process bus on a unix socket. Skipped when
 /// the sandbox refuses to create the socket.
@@ -118,14 +112,15 @@ void main() {
     final seen = <MediaCommand>[];
     final sub = controls.commands.listen(seen.add);
     addTearDown(sub.cancel);
-    await remote.callMethod(mprisPlayerInterface, 'PlayPause', const [],
-        replySignature: DBusSignature(''));
     await remote.callMethod(
       mprisPlayerInterface,
-      'Seek',
-      const [DBusInt64(2000000)],
+      'PlayPause',
+      const [],
       replySignature: DBusSignature(''),
     );
+    await remote.callMethod(mprisPlayerInterface, 'Seek', const [
+      DBusInt64(2000000),
+    ], replySignature: DBusSignature(''));
     await pumpEventQueue();
     expect(seen.first, isA<PlayPause>());
     expect((seen[1] as Seek).offset, const Duration(seconds: 2));
@@ -135,52 +130,66 @@ void main() {
     await boot();
     addTearDown(shutdown);
     await expectLater(
-      remote.callMethod(
-        mprisPlayerInterface,
-        'Seek',
-        [const DBusString('x')],
-        replySignature: DBusSignature(''),
-      ),
+      remote.callMethod(mprisPlayerInterface, 'Seek', [
+        const DBusString('x'),
+      ], replySignature: DBusSignature('')),
       throwsA(isA<DBusInvalidArgsException>()),
     );
   }, skip: skip);
 
-  test('one PropertiesChanged per coalesced change, only changed keys', () async {
-    await boot();
-    addTearDown(shutdown);
-    final signals = <DBusPropertiesChangedSignal>[];
-    final sub = remote.propertiesChanged
-        .where((s) => s.propertiesInterface == mprisPlayerInterface)
-        .listen(signals.add);
-    addTearDown(sub.cancel);
+  test(
+    'one PropertiesChanged per coalesced change, only changed keys',
+    () async {
+      await boot();
+      addTearDown(shutdown);
+      final signals = <DBusPropertiesChangedSignal>[];
+      final sub = remote.propertiesChanged
+          .where((s) => s.propertiesInterface == mprisPlayerInterface)
+          .listen(signals.add);
+      addTearDown(sub.cancel);
 
-    // The first update is the diff base; wait for its own signal.
-    await controls.update(_item, _playing);
-    await until(() => signals.isNotEmpty);
-    signals.clear();
+      // The first update is the diff base; wait for its own signal.
+      await controls.update(_item, _playing);
+      await until(() => signals.isNotEmpty);
+      signals.clear();
 
-    // Three changes inside one window.
-    await controls.update(_item, _playing);
-    controls.updatePosition(const Duration(seconds: 3));
-    const next = MediaControlsItem(id: '10', title: 'Next', duration: Duration(seconds: 60));
-    const paused = MediaControlsState(playing: false, stopped: false, started: true, canPlay: true);
-    await controls.update(next, paused);
-    await until(() => signals.isNotEmpty);
-    // A second signal, if the coalescing were broken, would follow at once.
-    await Future<void>.delayed(const Duration(milliseconds: 200));
+      // Three changes inside one window.
+      await controls.update(_item, _playing);
+      controls.updatePosition(const Duration(seconds: 3));
+      const next = MediaControlsItem(
+        id: '10',
+        title: 'Next',
+        duration: Duration(seconds: 60),
+      );
+      const paused = MediaControlsState(
+        playing: false,
+        stopped: false,
+        started: true,
+        canPlay: true,
+      );
+      await controls.update(next, paused);
+      await until(() => signals.isNotEmpty);
+      // A second signal, if the coalescing were broken, would follow at once.
+      await Future<void>.delayed(const Duration(milliseconds: 200));
 
-    expect(signals, hasLength(1));
-    expect(signals.single.changedProperties.keys.toSet(), {
-      'PlaybackStatus', 'Metadata', 'CanGoNext', 'CanGoPrevious', 'CanSeek',
-    });
-    expect(signals.single.changedProperties.containsKey('Position'), isFalse);
+      expect(signals, hasLength(1));
+      expect(signals.single.changedProperties.keys.toSet(), {
+        'PlaybackStatus',
+        'Metadata',
+        'CanGoNext',
+        'CanGoPrevious',
+        'CanSeek',
+      });
+      expect(signals.single.changedProperties.containsKey('Position'), isFalse);
 
-    // The same state again sends nothing.
-    signals.clear();
-    await controls.update(next, paused);
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-    expect(signals, isEmpty);
-  }, skip: skip);
+      // The same state again sends nothing.
+      signals.clear();
+      await controls.update(next, paused);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(signals, isEmpty);
+    },
+    skip: skip,
+  );
 
   test('Seeked goes out after the pending properties', () async {
     await boot();
@@ -204,7 +213,11 @@ void main() {
     order.clear();
 
     await controls.update(
-      const MediaControlsItem(id: '11', title: 'Other', duration: Duration(seconds: 90)),
+      const MediaControlsItem(
+        id: '11',
+        title: 'Other',
+        duration: Duration(seconds: 90),
+      ),
       _playing,
     );
     controls.seeked(const Duration(seconds: 30));
@@ -213,26 +226,30 @@ void main() {
     expect((await all())['Position'], const DBusInt64(30000000));
   }, skip: skip);
 
-  test('a connect that finishes after the timeout gives the name back', () async {
-    final late = MprisMediaControls(
-      createClient: () => DBusClient(address),
-      connectTimeout: Duration.zero,
-      pid: 77,
-    );
-    await late.start();
-    expect(late.busName, isNull);
-    final other = DBusClient(address);
-    addTearDown(other.close);
-    var got = false;
-    await until(() {
-      other
-          .requestName(mprisBusName, flags: {DBusRequestNameFlag.doNotQueue})
-          .then((r) => got = got || r == DBusRequestNameReply.primaryOwner);
-      return got;
-    });
-    expect(got, isTrue, reason: 'the late connection released the name');
-    await late.dispose();
-  }, skip: skip);
+  test(
+    'a connect that finishes after the timeout gives the name back',
+    () async {
+      final late = MprisMediaControls(
+        createClient: () => DBusClient(address),
+        connectTimeout: Duration.zero,
+        pid: 77,
+      );
+      await late.start();
+      expect(late.busName, isNull);
+      final other = DBusClient(address);
+      addTearDown(other.close);
+      var got = false;
+      await until(() {
+        other
+            .requestName(mprisBusName, flags: {DBusRequestNameFlag.doNotQueue})
+            .then((r) => got = got || r == DBusRequestNameReply.primaryOwner);
+        return got;
+      });
+      expect(got, isTrue, reason: 'the late connection released the name');
+      await late.dispose();
+    },
+    skip: skip,
+  );
 
   test('start never throws and stays idle when the bus is gone', () async {
     final dead = MprisMediaControls(

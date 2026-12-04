@@ -10,6 +10,7 @@ import 'package:kanaru/src/playback/ui/queue/queue_row.dart';
 import 'package:kanaru/src/playback/ui/queue/queue_row_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../support/ui_host.dart';
 import 'queue_test_support.dart';
 
@@ -86,7 +87,7 @@ void main() {
     list.onReorderStart!(from);
     await midDrag?.call();
     await host.run(tester, () async => list.onReorderItem!(from, to));
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
   }
 
   testWidgets('only the handle starts a drag', (tester) async {
@@ -186,7 +187,7 @@ void main() {
       await tester.pump();
       expect(_ids(tester), expected, reason: 'frame $i');
     }
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(_ids(tester), expected);
     expect([for (final i in host.h.c.queueState.items) i.entryId], expected);
   });

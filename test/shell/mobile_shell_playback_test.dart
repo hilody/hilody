@@ -11,6 +11,7 @@ import 'package:kanaru/src/shell/ui/mobile_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../playback/support/ui_host.dart';
+import '../support/async_settle.dart';
 
 /// The real [MobileShell] with its default mini player wiring (no `onOpen`
 /// or `onOpenQueue` override) over a stand-in page.
@@ -51,7 +52,7 @@ Future<UiHost> _open(WidgetTester tester) async {
   host.router!.go('/shell');
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   return host;
 }
 
@@ -87,7 +88,7 @@ void main() {
     await tester.longPress(find.byType(MiniPlayer));
     await tester.pump();
     await _frames(tester);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.byType(QueueSheetPage), findsOneWidget);
     expect(find.byType(QueueRow), findsWidgets);
     // A sheet, not a page: the location did not change.
@@ -111,7 +112,7 @@ void main() {
     await g.moveBy(const Offset(0, 70));
     await host.run(tester, g.up);
     await _frames(tester);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await _frames(tester);
     expect(find.byType(MiniPlayer), findsNothing);
     expect(host.h.c.queueState.items, isEmpty);

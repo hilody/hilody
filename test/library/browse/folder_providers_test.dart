@@ -11,6 +11,7 @@ import 'package:kanaru/src/library/state/music_folders_providers.dart';
 import 'package:kanaru/src/platform/domain/storage_volumes.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 import 'support/library_fixture.dart';
 import 'support/query_counter.dart';
 import 'support/wait.dart';

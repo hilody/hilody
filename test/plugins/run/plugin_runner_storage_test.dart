@@ -8,6 +8,7 @@ import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 import 'package:logging/logging.dart';
 
+import '../../support/async_settle.dart';
 import '../data/install_test_support.dart';
 import 'support/fake_plugin_engine.dart';
 import 'support/runner_support.dart';
@@ -95,7 +96,7 @@ void main() {
     };
     await start(engine);
     final run = r.runner.run(runRequest());
-    await waitFor(() => engine.active == 1);
+    await until(() => engine.active == 1);
 
     await h.actions.remover.remove(demoPluginId);
     // The fake answers `ok` after the stop; the runner must still not save.
@@ -117,7 +118,7 @@ void main() {
     await start(engine);
     final cancel = RunCancel();
     final run = r.runner.run(runRequest(), cancel: cancel);
-    await waitFor(() => engine.active == 1);
+    await until(() => engine.active == 1);
 
     cancel.cancel();
     await run;
@@ -156,7 +157,7 @@ void main() {
     };
     await start(engine);
     final run = r.runner.run(runRequest());
-    await waitFor(() => engine.active == 1);
+    await until(() => engine.active == 1);
 
     await h.actions.clearStorage(demoPluginId);
     release.complete();

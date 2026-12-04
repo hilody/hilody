@@ -19,6 +19,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/controller_harness.dart' show ctx;
 import '../../../playback/support/ui_host.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
 
 final _routes = <RouteBase>[
@@ -67,11 +68,11 @@ Future<UiHost> _openFromNowPlaying(
   host.router!.push('/now-playing');
   await tester.pump();
   await _frames(tester, 5);
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   await tester.tap(byIconButton('Queue'));
   await tester.pump();
   await _frames(tester);
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   return host;
 }
 
@@ -213,7 +214,7 @@ void main() {
     host.router!.push('/now-playing');
     await tester.pump();
     await _frames(tester, 5);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     final big = tester.getRect(
       find
           .descendant(
@@ -363,7 +364,7 @@ void main() {
     showQueueSheet(context, from: FlightSource());
     await tester.pump();
     await _frames(tester);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.byType(QueueRow), findsOneWidget);
     // The head is right under the strip, the footer buttons at the bottom.
     expect(tester.getTopLeft(find.text('Queue').last).dy, lessThan(200));
@@ -400,14 +401,14 @@ void main() {
     host.router!.push('/now-playing');
     await tester.pump();
     await _frames(tester, 5);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.tap(byIconButton('Queue'));
     await tester.pump();
     await _frames(tester);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     final row = tester.widget<QueueRow>(find.byType(QueueRow).first);
     await host.run(tester, () async => row.onRemove());
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await _frames(tester);
     expect(_sheet, findsNothing);
     expect(find.byType(MobileNowPlaying), findsNothing);
@@ -501,7 +502,7 @@ void main() {
     host.router!.push('/now-playing');
     await tester.pump();
     await _frames(tester, 5);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.tap(byIconButton('Queue'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));

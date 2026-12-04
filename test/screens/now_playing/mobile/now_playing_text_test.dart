@@ -7,6 +7,7 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
+import '../../../support/async_settle.dart';
 
 void main() {
   late TextTheme text;
@@ -32,7 +33,7 @@ void main() {
       );
       await host.h.play();
     });
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     text = Theme.of(tester.element(find.byType(StripText))).textTheme;
     return [
       for (final w in tester.widgetList<Text>(find.byType(Text))) w.style,
@@ -98,7 +99,10 @@ void main() {
     const miniLook = FlightLook(
       title: TextStyle(
         inherit: false,
-        fontSize: 15, fontWeight: FontWeight.w600, height: 1.35),
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        height: 1.35,
+      ),
       artist: TextStyle(inherit: false, fontSize: 13, height: 1.35),
       coverRadius: KMediaCard.coverRadius,
     );

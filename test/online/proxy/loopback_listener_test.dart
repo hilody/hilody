@@ -10,6 +10,8 @@ import 'package:shelf/shelf.dart';
 import 'support/proxy_rig.dart';
 import 'support/rig_checks.dart';
 
+import '../../support/async_settle.dart';
+
 void main() {
   late ProxyRig rig;
 
@@ -57,7 +59,7 @@ void main() {
       rig = await ProxyRig.start();
       final first = rig.port;
       await rig.servers.first.close(force: true);
-      await rig.until(() => rig.downs == 1 && rig.listener.isUp);
+      await until(() => rig.downs == 1 && rig.listener.isUp);
       expect(rig.servers, hasLength(2));
       final fresh = rig.url();
       expect(rig.port, isNotNull, reason: 'bound again (was $first)');
@@ -123,16 +125,12 @@ void main() {
       }
       // dart:io closes idle sockets within two idle periods; poll the
       // server's own count with a generous bound, whatever the load.
-      Future<void> waitFor(bool Function() done) async {
-        final end = DateTime.now().add(const Duration(seconds: 30));
-        while (!done() && DateTime.now().isBefore(end)) {
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-        }
-        expect(done(), isTrue, reason: 'condition not reached in 30 s');
-      }
-
       final server = rig.servers.single;
-      await waitFor(() => server.connectionsInfo().total < 5);
+      await until(
+        () => server.connectionsInfo().total < 5,
+        timeout: const Duration(seconds: 30),
+        what: 'the listener to drop connections',
+      );
       await Future.wait(closed).timeout(const Duration(seconds: 30));
       for (final s in idle) {
         s.destroy();
@@ -209,7 +207,7 @@ void main() {
       try {
         final path = rig.url().path;
         final held = [for (var i = 0; i < cap; i++) statusOf(path, l.port!)];
-        await rig.until(() => entered == cap);
+        await until(() => entered == cap);
         expect(await statusOf(path, l.port!), 503);
         release.complete();
         expect(await Future.wait(held), everyElement(200));

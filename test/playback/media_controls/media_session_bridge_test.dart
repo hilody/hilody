@@ -11,6 +11,7 @@ import 'package:kanaru/src/playback/domain/playback_settings.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/state/media_session_bridge.dart';
 
+import '../../support/async_settle.dart';
 import '../support/controller_harness.dart';
 
 class FakeControls implements MediaControls {
@@ -124,13 +125,6 @@ void main() {
     await bridge.flush();
   }
 
-  Future<void> until(bool Function() done) async {
-    final end = DateTime.now().add(const Duration(seconds: 5));
-    while (!done() && DateTime.now().isBefore(end)) {
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-    }
-  }
-
   group('updates', () {
     test('one update per burst of changes, none for a repeat', () async {
       await make();
@@ -194,16 +188,23 @@ void main() {
     });
 
     test('art is published only when the file exists', () async {
-      await make(prepare: (x) async {
-        await x.db.customStatement("UPDATE tracks SET cover_key = '$_coverKey'");
-      });
+      await make(
+        prepare: (x) async {
+          await x.db.customStatement(
+            "UPDATE tracks SET cover_key = '$_coverKey'",
+          );
+        },
+      );
       await h.play();
       await settleAll();
       expect(controls.updates.last.$1!.artUri, isNull);
       artExists = true;
       await h.c.next();
       await settleAll();
-      expect(controls.updates.last.$1!.artUri, Uri.file('${dir.path}/$_coverKey.jpg'));
+      expect(
+        controls.updates.last.$1!.artUri,
+        Uri.file('${dir.path}/$_coverKey.jpg'),
+      );
       expect(controls.updates.last.$1!.artUri!.scheme, 'file');
     });
 
@@ -231,20 +232,23 @@ void main() {
     });
   });
 
-  test('an empty queue publishes nothing; the first track still does', () async {
-    await make(startOnRestore: true);
-    // Attached with nothing loaded: well past the window, nothing was sent
-    // and the controls were not started.
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    expect(controls.log, isEmpty);
-    expect(controls.starts, 0);
+  test(
+    'an empty queue publishes nothing; the first track still does',
+    () async {
+      await make(startOnRestore: true);
+      // Attached with nothing loaded: well past the window, nothing was sent
+      // and the controls were not started.
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(controls.log, isEmpty);
+      expect(controls.starts, 0);
 
-    await h.play();
-    await h.settle();
-    await until(() => controls.updates.isNotEmpty);
-    expect(controls.updates.single.$1!.title, 'T0');
-    expect(controls.starts, 1);
-  });
+      await h.play();
+      await h.settle();
+      await until(() => controls.updates.isNotEmpty);
+      expect(controls.updates.single.$1!.title, 'T0');
+      expect(controls.starts, 1);
+    },
+  );
 
   test('the window timer sends changes on its own', () async {
     await make();
@@ -288,31 +292,37 @@ void main() {
   });
 
   group('start', () {
-    test('without startOnRestore the controls start at the first play', () async {
-      await make(prepare: _saved);
-      await settleAll();
-      expect(controls.starts, 0);
-      await h.c.play();
-      await settleAll();
-      expect(controls.starts, 1);
-      expect(controls.updates.last.$2.started, isTrue);
-    });
+    test(
+      'without startOnRestore the controls start at the first play',
+      () async {
+        await make(prepare: _saved);
+        await settleAll();
+        expect(controls.starts, 0);
+        await h.c.play();
+        await settleAll();
+        expect(controls.starts, 1);
+        expect(controls.updates.last.$2.started, isTrue);
+      },
+    );
 
-    test('startOnRestore starts them once the restored entry is known', () async {
-      await make(startOnRestore: true, prepare: _saved);
-      await settleAll();
-      expect(controls.starts, 1);
-      expect(controls.log.first, 'start');
-      final (item, state) = controls.updates.last;
-      expect(item!.title, 'T2');
-      expect(state.playing, isFalse);
-      expect(state.started, isFalse, reason: 'nothing played yet');
-      expect(state.canPlay, isTrue);
-      // Never twice.
-      await h.c.play();
-      await settleAll();
-      expect(controls.starts, 1);
-    });
+    test(
+      'startOnRestore starts them once the restored entry is known',
+      () async {
+        await make(startOnRestore: true, prepare: _saved);
+        await settleAll();
+        expect(controls.starts, 1);
+        expect(controls.log.first, 'start');
+        final (item, state) = controls.updates.last;
+        expect(item!.title, 'T2');
+        expect(state.playing, isFalse);
+        expect(state.started, isFalse, reason: 'nothing played yet');
+        expect(state.canPlay, isTrue);
+        // Never twice.
+        await h.c.play();
+        await settleAll();
+        expect(controls.starts, 1);
+      },
+    );
 
     test('an empty queue starts nothing', () async {
       await make(startOnRestore: true);
@@ -360,18 +370,20 @@ void main() {
       await settleAll();
     }
 
-    test('the system asks: track is endless one, playlist all, none off',
-        () async {
-      await make();
-      await h.play(start: 1);
-      await settleAll();
-      await send(MediaRepeat.track);
-      expect(h.c.queueState.repeat, RepeatMode.one);
-      await send(MediaRepeat.playlist);
-      expect(h.c.queueState.repeat, RepeatMode.all);
-      await send(MediaRepeat.none);
-      expect(h.c.queueState.repeat, RepeatMode.off);
-    });
+    test(
+      'the system asks: track is endless one, playlist all, none off',
+      () async {
+        await make();
+        await h.play(start: 1);
+        await settleAll();
+        await send(MediaRepeat.track);
+        expect(h.c.queueState.repeat, RepeatMode.one);
+        await send(MediaRepeat.playlist);
+        expect(h.c.queueState.repeat, RepeatMode.all);
+        await send(MediaRepeat.none);
+        expect(h.c.queueState.repeat, RepeatMode.off);
+      },
+    );
 
     test('asking for what is shown keeps the mode behind it', () async {
       await make();
@@ -388,17 +400,19 @@ void main() {
       expect((await h.c.queueView.first).repeatTimes, 2, reason: 'count kept');
     });
 
-    test('playlist over a count on a wrapping base only ends the count',
-        () async {
-      await make();
-      await h.play(start: 1);
-      await settleAll();
-      await h.c.setRepeat(RepeatMode.allShuffled);
-      await h.c.setRepeatTimes(2);
-      await send(MediaRepeat.playlist);
-      expect((await h.c.queueView.first).repeatTimes, 0);
-      expect(h.c.queueState.repeat, RepeatMode.allShuffled);
-    });
+    test(
+      'playlist over a count on a wrapping base only ends the count',
+      () async {
+        await make();
+        await h.play(start: 1);
+        await settleAll();
+        await h.c.setRepeat(RepeatMode.allShuffled);
+        await h.c.setRepeatTimes(2);
+        await send(MediaRepeat.playlist);
+        expect((await h.c.queueView.first).repeatTimes, 0);
+        expect(h.c.queueState.repeat, RepeatMode.allShuffled);
+      },
+    );
 
     test('playlist over a count on stop-at-the-end sets repeat all', () async {
       await make();
@@ -410,16 +424,18 @@ void main() {
       expect((await h.c.queueView.first).repeatTimes, 0);
     });
 
-    test('canNext is true on the last entry under both repeat-all modes',
-        () async {
-      await make();
-      await h.play(start: 5);
-      await settleAll();
-      expect(controls.updates.last.$2.canNext, isFalse);
-      await h.c.setRepeat(RepeatMode.allShuffled);
-      await settleAll();
-      expect(controls.updates.last.$2.canNext, isTrue);
-    });
+    test(
+      'canNext is true on the last entry under both repeat-all modes',
+      () async {
+        await make();
+        await h.play(start: 5);
+        await settleAll();
+        expect(controls.updates.last.$2.canNext, isFalse);
+        await h.c.setRepeat(RepeatMode.allShuffled);
+        await settleAll();
+        expect(controls.updates.last.$2.canNext, isTrue);
+      },
+    );
   });
 
   group('commands', () {
@@ -492,10 +508,14 @@ void main() {
       await settleAll();
       expect(h.engine.commands, contains('seek:15000'));
       final entry = h.c.queueState.currentItem!.entryId;
-      controls.commandCtrl.add(SetPosition('${entry + 99}', const Duration(seconds: 90)));
+      controls.commandCtrl.add(
+        SetPosition('${entry + 99}', const Duration(seconds: 90)),
+      );
       await settleAll();
       expect(h.engine.commands, isNot(contains('seek:90000')));
-      controls.commandCtrl.add(SetPosition('$entry', const Duration(seconds: 90)));
+      controls.commandCtrl.add(
+        SetPosition('$entry', const Duration(seconds: 90)),
+      );
       await settleAll();
       expect(h.engine.commands, contains('seek:90000'));
     });
@@ -535,16 +555,19 @@ void main() {
     expect(controls.cancelledResumes, 1);
   });
 
-  test('a controls failure on cancelPendingResume is logged, not thrown', () async {
-    await make();
-    final failing = MediaSessionBridge(
-      controls: _ThrowingControls(),
-      infoOf: (_) async => null,
-      artPathOf: (_) => null,
-    );
-    addTearDown(failing.dispose);
-    expect(failing.cancelPendingResume, returnsNormally);
-  });
+  test(
+    'a controls failure on cancelPendingResume is logged, not thrown',
+    () async {
+      await make();
+      final failing = MediaSessionBridge(
+        controls: _ThrowingControls(),
+        infoOf: (_) async => null,
+        artPathOf: (_) => null,
+      );
+      addTearDown(failing.dispose);
+      expect(failing.cancelPendingResume, returnsNormally);
+    },
+  );
 
   test('dispose stops following the player', () async {
     await make();

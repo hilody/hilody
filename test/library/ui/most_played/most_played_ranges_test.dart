@@ -9,13 +9,9 @@ import 'package:kanaru/src/library/ui/most_played/range_dialog/history_calendar_
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
 import 'most_played_harness.dart';
-
-Future<void> _settle(WidgetTester tester) async {
-  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-  await tester.pumpAndSettle();
-}
 
 /// The chip labelled [label] is the chosen one.
 bool _chosen(WidgetTester tester, String label) =>
@@ -66,7 +62,7 @@ void main() {
     expect(_chosen(tester, '7 ngày'), isFalse);
 
     await _tapChip(tester, '7 ngày');
-    await _settle(tester);
+    await settleIo(tester, rounds: 1, andSettle: true);
     expect(_chosen(tester, '7 ngày'), isTrue);
     expect(_chosen(tester, '30 ngày'), isFalse);
     expect(
@@ -80,7 +76,7 @@ void main() {
     );
 
     await _tapChip(tester, 'Tất cả');
-    await _settle(tester);
+    await settleIo(tester, rounds: 1, andSettle: true);
     expect(h.store.topCalls.last, isNull, reason: 'all time has no window');
     expect(find.text('Tất cả'), findsWidgets);
   });
@@ -89,7 +85,7 @@ void main() {
       'opened again', (tester) async {
     final h = await pumpMostPlayed(tester, top: topList([topEntry(1)]));
     await _tapChip(tester, '6 tháng');
-    await _settle(tester);
+    await settleIo(tester, rounds: 1, andSettle: true);
     h.container.read(mostPlayedLimitProvider.notifier).set(250);
 
     await tester.pumpWidget(const SizedBox());
@@ -124,16 +120,16 @@ void main() {
         'day', (tester) async {
       await pumpMostPlayed(tester, top: topList([topEntry(1)]));
       await _tapChip(tester, '1 ngày');
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(_periodText('Hôm nay'), findsOneWidget);
 
       await tester.tap(byIconButton('Kỳ trước'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(_chosen(tester, '1 ngày'), isTrue);
       expect(_periodText('Hôm qua'), findsOneWidget);
 
       await tester.tap(byIconButton('Kỳ trước'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(_chosen(tester, '1 ngày'), isTrue);
       expect(_periodText('18/11/2026'), findsOneWidget);
     });
@@ -146,7 +142,7 @@ void main() {
       expect(_enabled(tester, 'Kỳ sau'), isFalse);
 
       await tester.tap(byIconButton('Kỳ trước'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(_periodText('22/09 – 21/10/2026'), findsOneWidget);
       expect(_enabled(tester, 'Kỳ sau'), isTrue);
       expect(
@@ -155,7 +151,7 @@ void main() {
       );
 
       await tester.tap(byIconButton('Kỳ sau'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(_periodText('22/10 – 20/11/2026'), findsOneWidget);
       expect(_enabled(tester, 'Kỳ sau'), isFalse);
     });
@@ -163,7 +159,7 @@ void main() {
     testWidgets('Tất cả has no arrows', (tester) async {
       await pumpMostPlayed(tester, top: topList([topEntry(1)]));
       await _tapChip(tester, 'Tất cả');
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(byIconButton('Kỳ trước'), findsNothing);
       expect(byIconButton('Kỳ sau'), findsNothing);
     });
@@ -173,9 +169,9 @@ void main() {
     ) async {
       await pumpMostPlayed(tester, top: topList([topEntry(1)]));
       await tester.tap(byIconButton('Kỳ trước'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       await _tapChip(tester, '7 ngày');
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(_periodText('14/11 – 20/11/2026'), findsOneWidget);
       expect(_enabled(tester, 'Kỳ sau'), isFalse);
     });
@@ -184,7 +180,7 @@ void main() {
   group('Tuỳ chọn…', () {
     Future<void> openDialog(WidgetTester tester) async {
       await _tapChip(tester, 'Tuỳ chọn…');
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
     }
 
     testWidgets('Lưu selects the chip and the hero and the period read the '
@@ -196,7 +192,7 @@ void main() {
       await tester.tap(_day(11, 7));
       await tester.pump();
       await tester.tap(find.text('Lưu'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
 
       expect(_chosen(tester, 'Tuỳ chọn…'), isTrue);
       expect(_chosen(tester, '30 ngày'), isFalse);
@@ -208,14 +204,14 @@ void main() {
       );
 
       await tester.tap(byIconButton('Kỳ trước'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(find.text('29/10 – 02/11/2026'), findsWidgets);
     });
 
     testWidgets('Huỷ keeps the chip that was chosen', (tester) async {
       final h = await pumpMostPlayed(tester, top: topList([topEntry(1)]));
       await _tapChip(tester, '7 ngày');
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       await openDialog(tester);
       await tester.tap(_day(11, 3));
       await tester.pump();
@@ -226,7 +222,7 @@ void main() {
               .cancelButtonLabel,
         ),
       );
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(_chosen(tester, '7 ngày'), isTrue);
       expect(_chosen(tester, 'Tuỳ chọn…'), isFalse);
       expect(
@@ -243,7 +239,7 @@ void main() {
       await tester.tap(_day(11, 7));
       await tester.pump();
       await tester.tap(find.text('Lưu'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       await openDialog(tester);
       expect(find.text('03/11 – 07/11/2026'), findsWidgets);
       expect(find.text('5 ngày'), findsOneWidget);
@@ -254,7 +250,7 @@ void main() {
     ) async {
       await pumpMostPlayed(tester, top: topList(const []), hasPlays: false);
       await _tapChip(tester, 'Tuỳ chọn…');
-      await _settle(tester);
+      await settleIo(tester, rounds: 1, andSettle: true);
       expect(find.byType(Dialog), findsNothing);
     });
   });

@@ -22,7 +22,7 @@ void main() {
     await env.reopen(tester);
     expect(title, findsOneWidget);
     await tester.tap(find.text(en.playlistCancel));
-    await pumpUntil(tester, () => env.ended);
+    await pumpFlowUntil(tester, () => env.ended);
   }
 
   testWidgets('a song removed between the read and the write: retried once '
@@ -34,7 +34,7 @@ void main() {
 
     await tick(tester, 'A');
     await pressAdd(tester);
-    await pumpUntil(tester, () => toast('Added 3 songs to “A”'));
+    await pumpFlowUntil(tester, () => toast('Added 3 songs to “A”'));
 
     expect(env.store.addCalls, 2);
     expect((await env.held(tester, a)).length, 3);
@@ -49,14 +49,14 @@ void main() {
 
     await tick(tester, 'A');
     await pressAdd(tester);
-    await pumpUntil(tester, () => footerError(en.playlistAddFailed));
+    await pumpFlowUntil(tester, () => footerError(en.playlistAddFailed));
 
     expect(env.store.addCalls, 2);
     expect(await env.held(tester, a), isEmpty);
     expect(title, findsOneWidget);
     expect(ticked(tester, 'A'), isTrue);
     await tester.tap(find.text(en.playlistCancel));
-    await pumpUntil(tester, () => env.ended);
+    await pumpFlowUntil(tester, () => env.ended);
     await expectOpensAgain(tester, env);
   });
 
@@ -69,14 +69,14 @@ void main() {
 
     await tick(tester, 'A');
     await pressAdd(tester);
-    await pumpUntil(tester, () => footerError(en.plAddTimedOut));
+    await pumpFlowUntil(tester, () => footerError(en.plAddTimedOut));
 
     expect(title, findsOneWidget);
     expect(ticked(tester, 'A'), isTrue);
     expect(await env.held(tester, a), isEmpty);
     env.store.countGate = null;
     await tester.tap(find.text(en.playlistCancel));
-    await pumpUntil(tester, () => env.ended);
+    await pumpFlowUntil(tester, () => env.ended);
     await expectOpensAgain(tester, env);
   });
 
@@ -90,12 +90,12 @@ void main() {
 
     await tick(tester, 'A');
     await pressAdd(tester);
-    await pumpUntil(tester, () => footerError(en.playlistAddFailed));
+    await pumpFlowUntil(tester, () => footerError(en.playlistAddFailed));
 
     expect(title, findsOneWidget);
     expect(ticked(tester, 'A'), isTrue);
     await tester.tap(find.text(en.playlistCancel));
-    await pumpUntil(tester, () => env.ended);
+    await pumpFlowUntil(tester, () => env.ended);
     await expectOpensAgain(tester, env);
   });
 
@@ -113,8 +113,8 @@ void main() {
 
     await tick(tester, 'A');
     await pressAdd(tester);
-    await pumpUntil(tester, () => toast(en.plAddNotConfirmed));
-    await pumpUntil(tester, () => env.ended);
+    await pumpFlowUntil(tester, () => toast(en.plAddNotConfirmed));
+    await pumpFlowUntil(tester, () => env.ended);
     await tester.pumpAndSettle();
 
     expect(
@@ -125,7 +125,7 @@ void main() {
     expect(env.store.addCalls, 1);
 
     gate.complete();
-    await pumpUntil(
+    await pumpFlowUntil(
       tester,
       () => records.any((r) => r.message.contains('finished after the limit')),
       reason: 'the late result is logged',
@@ -147,14 +147,14 @@ void main() {
 
     await tick(tester, 'A');
     await pressAdd(tester);
-    await pumpUntil(tester, () => toast(en.plAddNotConfirmed));
-    await pumpUntil(tester, () => env.ended);
+    await pumpFlowUntil(tester, () => toast(en.plAddNotConfirmed));
+    await pumpFlowUntil(tester, () => env.ended);
     await tester.pumpAndSettle();
 
     expect(title, findsNothing);
     expect(env.store.addCalls, 2);
     gate.complete();
-    await pumpUntil(tester, () => env.store.addCalls == 2);
+    await pumpFlowUntil(tester, () => env.store.addCalls == 2);
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
@@ -210,7 +210,7 @@ void main() {
           await tester.pump();
           await tick(tester, 'A');
           await pressAdd(tester);
-          await pumpUntil(tester, () => footerError(text));
+          await pumpFlowUntil(tester, () => footerError(text));
 
           expect(tester.takeException(), isNull);
           expect(find.text(text).hitTestable(), findsOneWidget);
@@ -229,7 +229,7 @@ void main() {
 
     await tick(tester, 'A');
     await pressAdd(tester);
-    await pumpUntil(tester, () => footerError(en.playlistAddFailed));
+    await pumpFlowUntil(tester, () => footerError(en.playlistAddFailed));
     await tick(tester, 'B');
     await tester.pump();
     await tick(tester, 'B');
@@ -245,7 +245,7 @@ void main() {
 
     await tick(tester, 'A');
     await pressAdd(tester);
-    await pumpUntil(tester, () => footerError(en.playlistAddFailed));
+    await pumpFlowUntil(tester, () => footerError(en.playlistAddFailed));
     await tick(tester, 'B');
     expect(find.text(en.playlistAddFailed), findsNothing);
     expect(find.text(en.playlistPickerSelected(2)), findsOneWidget);
@@ -258,8 +258,8 @@ void main() {
     env.store.watchGate = Completer<void>();
     await env.start(tester, limit: _limit, waitForPicker: false);
 
-    await pumpUntil(tester, () => toast(en.plAddTimedOut));
-    await pumpUntil(tester, () => env.ended);
+    await pumpFlowUntil(tester, () => toast(en.plAddTimedOut));
+    await pumpFlowUntil(tester, () => env.ended);
     expect(title, findsNothing);
 
     env.store.watchGate = null;
@@ -273,8 +273,8 @@ void main() {
     env.store.countErrors.add(StateError('database is locked'));
     await env.start(tester, waitForPicker: false);
 
-    await pumpUntil(tester, () => toast(en.playlistAddFailed));
-    await pumpUntil(tester, () => env.ended);
+    await pumpFlowUntil(tester, () => toast(en.playlistAddFailed));
+    await pumpFlowUntil(tester, () => env.ended);
     expect(title, findsNothing);
     await expectOpensAgain(tester, env);
   });

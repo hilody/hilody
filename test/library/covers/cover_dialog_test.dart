@@ -18,6 +18,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'cover_test_support.dart';
 
+import '../../support/async_settle.dart';
+
 void main() {
   late Directory dir;
   late FakeCoverController cover;
@@ -126,6 +128,7 @@ void main() {
 
   /// Lets real file operations finish: they ignore the fake clock, and each
   /// continuation after them waits for a pump.
+  // reuse-ok: test-settle-def: real file I/O with no state to poll: each step finishes in real time, then needs a frame
   Future<void> flushIo(WidgetTester tester) async {
     for (var i = 0; i < 5; i++) {
       await tester.runAsync(
@@ -577,7 +580,7 @@ void main() {
       expect(cover.changes, hasLength(1));
       expect(find.text('Đã đổi ảnh bìa'), findsOneWidget);
       await tester.runAsync(
-        () => waitUntil(
+        () => until(
           () =>
               !image.file.existsSync() &&
               cover.previews.every((f) => !f.existsSync()),
@@ -642,7 +645,7 @@ void main() {
       await flushIo(tester);
       expect(cover.changes, isEmpty);
       await tester.runAsync(
-        () => waitUntil(
+        () => until(
           () => !image.file.existsSync() && !cover.previews.single.existsSync(),
         ),
       );

@@ -17,7 +17,7 @@ import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import 'support/playlist_page_support.dart';
 import 'support/playlist_ui_harness.dart'
-    show PlaylistUiHarness, eventually, eventuallyLive, tapUndo;
+    show PlaylistUiHarness, eventuallyLive, tapUndo, pumpLiveUntil;
 
 const _titles = ['Cello', 'Alpha', 'Bravo'];
 
@@ -113,7 +113,7 @@ void main() {
       expect(find.byTooltip(l10n.playlistDragHandle), findsNothing);
 
       await t.tap(find.text('Alpha'));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => playback.calls.isNotEmpty,
         what: 'the row tap to play',
@@ -309,7 +309,7 @@ void main() {
       expect(find.text('2 / 3 ${l10n.libraryUnitSongs}'), findsOneWidget);
 
       await t.tap(find.text('Cafe two'));
-      await eventually(t, () => playback.calls.isNotEmpty, what: 'play');
+      await pumpLiveUntil(t, () => playback.calls.isNotEmpty, what: 'play');
       final call = playback.calls.single as PlayTracksCall;
       expect(call.tracks, hasLength(2));
       expect(call.startIndex, 1);
@@ -366,19 +366,19 @@ void main() {
       ))!;
       final favorites = h.container.read(favoritesControllerProvider);
       await t.runAsync(() => favorites.toggle(tracks[0]));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text('Alpha').evaluate().isNotEmpty,
         what: 'the new favorite',
       );
       await t.runAsync(() => favorites.toggle(tracks[1]));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text('Bravo').evaluate().isNotEmpty,
         what: 'the second favorite',
       );
       await t.runAsync(() => favorites.toggle(tracks[0]));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text('Alpha').evaluate().isEmpty,
         what: 'the removed favorite',

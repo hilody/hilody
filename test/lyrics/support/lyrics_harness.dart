@@ -188,6 +188,7 @@ class LyricsHarness {
   }
 
   /// Runs the event loop until [done] holds.
+  // reuse-ok: test-settle-def: a bounded microtask poll over pumpEventQueue (no real time, no fake clock), not a real-time wait
   Future<void> until(bool Function() done) async {
     for (var i = 0; i < 200 && !done(); i++) {
       await pumpEventQueue();

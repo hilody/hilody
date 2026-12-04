@@ -182,8 +182,12 @@ void main() {
       showRemovalToast(h.hostContext(t), h.container, removal, 'Removed 2');
       await t.pump();
       await t.pump(const Duration(seconds: 5));
-      await eventually(t, () => h.store.committed.length == 1, what: 'commit');
-      await eventually(t, () => true);
+      await pumpLiveUntil(
+        t,
+        () => h.store.committed.length == 1,
+        what: 'commit',
+      );
+      await pumpLiveUntil(t, () => true);
       expect(await tombstones(t, h), 0);
     });
 
@@ -196,7 +200,7 @@ void main() {
       await t.pump();
       showRemovalToast(h.hostContext(t), h.container, second, 'second');
       await t.pump();
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.store.committed.contains(first),
         what: 'first committed',
@@ -215,12 +219,16 @@ void main() {
       showRemovalToast(h.hostContext(t), h.container, removal, 'Removed 2');
       await t.pump();
       await t.pump(const Duration(seconds: 5));
-      await eventually(t, () => h.store.committed.length == 1, what: 'commit');
+      await pumpLiveUntil(
+        t,
+        () => h.store.committed.length == 1,
+        what: 'commit',
+      );
       // A stale removal shown again: its tombstones no longer exist.
       showRemovalToast(h.hostContext(t), h.container, removal, 'stale');
       await t.pump();
       await tapUndo(t, l10n);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.libraryMenuUndoFailed).evaluate().isNotEmpty,
         what: 'undo failed toast',
@@ -236,7 +244,7 @@ void main() {
       showRemovalToast(h.hostContext(t), h.container, removal, 'Removed 2');
       await t.pump();
       await tapUndo(t, l10n);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.libraryMenuUndoFailed).evaluate().isNotEmpty,
         what: 'undo failed toast',
@@ -250,7 +258,7 @@ void main() {
       final src = await seedPlaylist(t, h, trackCount: 4);
       final page = playlistPageProvider(src.uid);
       final sub = h.container.listen(page, (_, _) {});
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.container.read(page).detail.value?.entries.length == 4,
         what: 'page loaded',
@@ -268,7 +276,7 @@ void main() {
       // the undo queues behind it and the page closes before it runs.
       h.store.removeGate = Completer<void>();
       unawaited(h.container.read(page.notifier).remove([uids[2]]));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.container.read(page).busy,
         what: 'blocked write queued',

@@ -10,6 +10,7 @@ import 'package:kanaru/src/playback/ui/mini_seek_band.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/async_settle.dart';
 import '../support/ui_host.dart';
 
 const _total = Duration(seconds: 200);
@@ -28,7 +29,7 @@ Future<void> _loaded(WidgetTester tester, UiHost host) async {
     tester,
     () async => host.h.engine.emit(EngineLoaded(host.h.loadedToken, _total)),
   );
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
 }
 
 Rect _band(WidgetTester tester) => tester.getRect(find.byType(MiniSeekBand));
@@ -195,7 +196,7 @@ void main() {
     final band = _band(tester);
     expect(tester.getRect(_thumb()).left, band.left, reason: 'progress 0');
     await host.run(tester, () async => host.h.engine.tickPosition(_total));
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(tester.getRect(_thumb()).right, band.right, reason: 'progress 1');
   });
 

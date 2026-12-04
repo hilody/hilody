@@ -67,7 +67,7 @@ MenuSpec _group(GroupMenuKind kind, List<TrackId> ids) => buildGroupMenu(
   env(),
 );
 
-Future<void> _toast(WidgetTester t, String text) => eventually(
+Future<void> _toast(WidgetTester t, String text) => pumpLiveUntil(
   t,
   () => find.text(text).evaluate().isNotEmpty,
   what: 'toast "$text"',

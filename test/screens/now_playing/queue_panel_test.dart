@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/ui_host.dart';
 import '../../playback/ui/queue/queue_test_support.dart' show rowExtent;
+import '../../support/async_settle.dart';
 import '../../support/fake_favorites.dart';
 import '../../support/icon_button_finders.dart';
 
@@ -113,7 +114,7 @@ void main() {
         );
         await host.h.play();
       });
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       return host;
     }
 

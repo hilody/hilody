@@ -22,6 +22,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:kanaru/src/library/ui/m3u/m3u_import_progress_card.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../support/fake_document_picker.dart';
 import 'm3u_env.dart';
 
@@ -226,29 +227,10 @@ class M3uFlowHarness {
     return f;
   }
 
-  /// Waits (real time, bounded) until [condition] holds, pumping between
-  /// polls: the flows do real database and file work.
-  Future<void> until(
-    WidgetTester tester,
-    bool Function() condition, {
-    String? what,
-  }) async {
-    final end = DateTime.now().add(const Duration(seconds: 10));
-    while (!condition()) {
-      if (DateTime.now().isAfter(end)) {
-        fail('timed out waiting for ${what ?? 'condition'}');
-      }
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)),
-      );
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-  }
-
   Future<void> untilDone(WidgetTester tester, FlowRun flow) =>
-      until(tester, () => flow.done, what: 'the flow to finish');
+      pumpUntil(tester, () => flow.done, what: 'the flow to finish');
 
-  Future<void> untilFound(WidgetTester tester, Finder finder) => until(
+  Future<void> untilFound(WidgetTester tester, Finder finder) => pumpUntil(
     tester,
     () => finder.evaluate().isNotEmpty,
     what: 'a widget to appear',

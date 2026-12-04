@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../playback/support/ui_host.dart';
 import '../../shell/support/desktop_now_playing_host.dart';
+import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/add_to_playlist_support.dart';
 import 'support/song_menu_pump.dart';
@@ -17,6 +18,7 @@ import 'support/song_menu_pump.dart';
 Future<UiHost> _openMobileSheet(
   WidgetTester tester, {
   List<Override> overrides = const [],
+  bool menuOpens = true,
 }) async {
   addTearDown(resetAddToPlaylistGuard);
   final host = await pumpWithPlayer(
@@ -29,9 +31,9 @@ Future<UiHost> _openMobileSheet(
   host.router!.push('/now-playing');
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   await tester.tap(byIconButton('More'));
-  await menuLoads(tester);
+  await menuLoads(tester, mustShow: menuOpens);
   return host;
 }
 
@@ -85,7 +87,7 @@ void main() {
 
       await tick(tester, 'Chill');
       await pressAdd(tester);
-      await pumpUntil(tester, () => toast('Added 1 song to “Chill”'));
+      await pumpFlowUntil(tester, () => toast('Added 1 song to “Chill”'));
 
       expect(await heldTracks(tester, host, uid), [host.h.tracks[0].value]);
       await drainAfterAdd(tester);
@@ -98,6 +100,7 @@ void main() {
         overrides: [
           trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
         ],
+        menuOpens: false,
       );
       expect(find.text('Add to playlist…'), findsNothing);
       expect(toast('This is no longer in your library.'), isTrue);
@@ -155,7 +158,7 @@ void main() {
       await tester.tap(
         find.descendant(of: _header, matching: find.byIcon(KIcons.moreVert)),
       );
-      await menuLoads(tester);
+      await menuLoads(tester, mustShow: false);
       expect(find.text('Add to playlist…'), findsNothing);
       expect(toast('This is no longer in your library.'), isTrue);
       await settle(tester);

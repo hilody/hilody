@@ -8,6 +8,8 @@ import 'support/proxy_rig.dart';
 import 'support/rig_checks.dart';
 import 'support/sniff_bytes.dart';
 
+import '../../support/async_settle.dart';
+
 void main() {
   late ProxyRig rig;
   final logs = RigLogs();
@@ -38,7 +40,7 @@ void main() {
       await rig.w.open(u, b);
       rig.w.fixture.stallAfter = 100;
       final pending = rig.get(u);
-      await rig.until(() => rig.handler.openBodies == 1);
+      await until(() => rig.handler.openBodies == 1);
       await Future<void>.delayed(const Duration(milliseconds: 50));
       a.complete();
       b.complete();
@@ -48,7 +50,7 @@ void main() {
       expectRefusal(await rig.get(u), 404);
       expect(rig.w.failureOf(u), isNull);
       expect(rig.w.cuts, isEmpty);
-      await rig.until(() => rig.handler.openBodies == 0);
+      await until(() => rig.handler.openBodies == 0);
     });
   });
 
@@ -70,7 +72,7 @@ void main() {
       expect(await rig.w.open(b), isNotNull);
       final fa = rig.get(a);
       final fb = rig.get(b);
-      await rig.until(() => rig.handler.openBodies == 2);
+      await until(() => rig.handler.openBodies == 2);
       await Future<void>.delayed(const Duration(milliseconds: 80));
       await rig.w.remove();
       final (ra, rb) = (await fa, await fb);
@@ -89,7 +91,7 @@ void main() {
     test('an update in the middle of the body changes nothing', () async {
       final u = await openedUrl(rig);
       final pending = rig.get(u);
-      await rig.until(() => rig.handler.openBodies == 1);
+      await until(() => rig.handler.openBodies == 1);
       await rig.w.updatePlugin();
       final a = await pending;
       expect(a.cut, isFalse);
@@ -102,7 +104,7 @@ void main() {
       () async {
         final u = await openedUrl(rig);
         final pending = rig.get(u);
-        await rig.until(() => rig.handler.openBodies == 1);
+        await until(() => rig.handler.openBodies == 1);
         rig.w.locked = {rig.w.installId};
         final a = await pending;
         expect(a.cut, isTrue);
@@ -126,7 +128,7 @@ void main() {
       rig.w.fixture.stallAfter = 100;
       final one = rig.get(u);
       final two = rig.get(u);
-      await rig.until(() => rig.handler.openBodies == 2);
+      await until(() => rig.handler.openBodies == 2);
       final three = await rig.get(u);
       expectRefusal(three, 503);
       // HEAD needs no body.
@@ -147,11 +149,11 @@ void main() {
           ..add(rig.get(u))
           ..add(rig.get(u));
       }
-      await rig.until(() => rig.handler.openBodies == 6);
+      await until(() => rig.handler.openBodies == 6);
       expectRefusal(await rig.get(urls.last), 503);
       rig.w.playthroughs.close();
       await Future.wait(open);
-      await rig.until(() => rig.handler.openBodies == 0);
+      await until(() => rig.handler.openBodies == 0);
     });
   });
 
@@ -179,7 +181,7 @@ void main() {
         final sub = response.listen((_) {});
         sub.pause();
         // The server fills its socket buffers, then the body is paused.
-        await rig.until(() => rig.handler.openBodies == 1);
+        await until(() => rig.handler.openBodies == 1);
         await Future<void>.delayed(const Duration(milliseconds: 800));
         expect(rig.handler.openBodies, 1);
         rig.client.close(force: true);

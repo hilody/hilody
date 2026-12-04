@@ -28,6 +28,7 @@ import 'package:kanaru_ui/src/widgets/k_marquee_text_loop.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../playback/support/ui_host.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/play_strip_checks.dart';
 
@@ -61,7 +62,7 @@ Future<UiHost> _open(
     return host;
   }
   await tester.pump(const Duration(milliseconds: 400));
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   return host;
 }
 
@@ -84,7 +85,7 @@ Future<void> _loadDuration(WidgetTester tester, UiHost host) async {
       EngineLoaded(host.h.loadedToken, const Duration(seconds: 240)),
     ),
   );
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
 }
 
 /// The elapsed time label of the page.
@@ -109,7 +110,7 @@ Future<void> _release(WidgetTester tester, UiHost host, TestGesture g) async {
     await host.h.settle();
   });
   await tester.pumpAndSettle();
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
 }
 
 /// What the page shows for the playing track, whatever its id. [shape]
@@ -309,7 +310,7 @@ void main() {
         updates: {host.h.db.tracks},
       );
     });
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(
       find.descendant(
         of: find.byType(NowPlayingHeader),
@@ -447,7 +448,7 @@ void main() {
           info.shape = shape;
           host.container.invalidate(trackInfoProvider);
           await tester.pump();
-          await host.letStreamsArrive(tester);
+          await settleIo(tester);
           expect(tester.takeException(), isNull, reason: name);
           // The new shape is on screen, not the first one.
           expect(album, shape == _full ? findsOneWidget : findsNothing);
@@ -528,7 +529,7 @@ void main() {
         info.stream = null;
         host.container.invalidate(trackInfoProvider);
         await tester.pump();
-        await host.letStreamsArrive(tester);
+        await settleIo(tester);
         expect(skeletons, findsNothing);
         expect(
           find.descendant(
@@ -747,7 +748,7 @@ void main() {
         updates: {host.h.db.tracks},
       );
     });
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.text('Alb · Art'), findsOneWidget);
     expect(find.textContaining('FLAC · 44.1 kHz · 900 kbps'), findsOneWidget);
   });
@@ -756,7 +757,7 @@ void main() {
     final host = await _open(tester);
     final ids = {for (final i in host.h.c.queueState.items) i.entryId};
     await host.run(tester, () async => host.h.c.remove(ids));
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(MobileNowPlaying), findsNothing);
     expect(_location(host), '/');
@@ -773,7 +774,7 @@ void main() {
           await host.h.c.next();
         }
       });
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       return host;
     }
 
@@ -787,7 +788,7 @@ void main() {
         await host.h.settle();
       });
       await tester.pump(const Duration(seconds: 1));
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
     }
 
     testWidgets('repeat all: a left swipe wraps to the first entry', (
@@ -824,7 +825,7 @@ void main() {
     Future<UiHost> openAtFirst(WidgetTester tester, RepeatMode repeat) async {
       final host = await _open(tester);
       await host.run(tester, () => host.h.c.setRepeat(repeat));
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       return host;
     }
 
@@ -838,7 +839,7 @@ void main() {
         await host.h.settle();
       });
       await tester.pump(const Duration(seconds: 1));
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
     }
 
     testWidgets('repeat all: a right swipe goes to the last entry', (

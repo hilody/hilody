@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../support/icon_button_finders.dart';
 import 'support/playlist_menu_support.dart';
 import 'support/playlist_page_support.dart';
-import 'support/playlist_ui_harness.dart' show PlaylistUiHarness, canTap;
+import 'support/playlist_ui_harness.dart' show canTap, pumpLiveUntil;
 import 'support/reorder_support.dart';
 
 const _all = ['Alpha', 'Bravo', 'Cello'];
@@ -154,7 +154,11 @@ void main() {
         uid,
       )!.entries.singleWhere((e) => e.info.title == 'Bravo').uid;
       await t.runAsync(() => h.store.removeEntries(uid, [bravo]));
-      await eventuallyGone(t, h, uid, 'Bravo');
+      await pumpLiveUntil(
+        t,
+        () => !shownDetail(h, uid)!.entries.any((e) => e.info.title == 'Bravo'),
+        what: 'Bravo to leave the page',
+      );
       await t.tap(find.text(l10n.playlistMenuMoveUp));
       await settlePlaylistPage(t);
       expect(find.text(l10n.playlistSaveFailed), findsNothing);
@@ -242,20 +246,4 @@ void main() {
       await expectStoredOrder(t, h, uid, ['Alpha']);
     });
   });
-}
-
-Future<void> eventuallyGone(
-  WidgetTester t,
-  PlaylistUiHarness h,
-  String uid,
-  String title,
-) async {
-  final end = DateTime.now().add(const Duration(seconds: 10));
-  while (shownDetail(h, uid)!.entries.any((e) => e.info.title == title)) {
-    if (DateTime.now().isAfter(end)) fail('$title never left the page');
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 5)),
-    );
-    await t.pump(const Duration(milliseconds: 16));
-  }
 }

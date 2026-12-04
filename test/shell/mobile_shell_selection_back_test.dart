@@ -10,6 +10,7 @@ import 'package:kanaru/src/shell/ui/mobile_shell.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../playback/support/ui_host.dart';
+import '../support/async_settle.dart';
 
 /// The real [MobileShell] with its own selection bar mounted, so the queue
 /// sheet opened over it meets a second selection panel underneath.
@@ -51,7 +52,7 @@ void main() {
     host.router!.go('/shell');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
 
     final selection = host.container.read(librarySelectionProvider.notifier);
     selection.toggle(host.h.tracks[1]);
@@ -59,7 +60,7 @@ void main() {
     await tester.longPress(find.byType(MiniPlayer));
     await tester.pump();
     await _frames(tester);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.byType(QueueSheetPage), findsOneWidget);
     // The shell's panel under the sheet and the sheet's own.
     expect(find.byType(SelectionPanel, skipOffstage: false), findsNWidgets(2));

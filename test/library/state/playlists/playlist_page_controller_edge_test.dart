@@ -8,6 +8,8 @@ import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
 
 import 'playlist_test_support.dart';
 
+import '../../../support/async_settle.dart';
+
 void main() {
   late FakeStore store;
   late ProviderContainer c;
@@ -21,7 +23,7 @@ void main() {
     addTearDown(c.dispose);
     sub = c.listen(playlistPageProvider('p'), (_, _) {});
     addTearDown(sub.close);
-    await waitFor(() => sub.read().detail.hasValue, what: 'first detail');
+    await until(() => sub.read().detail.hasValue, what: 'first detail');
   }
 
   PlaylistPageController ctl() => c.read(playlistPageProvider('p').notifier);
@@ -48,13 +50,13 @@ void main() {
       final r = (await removed)!;
 
       final undo = n.undo(r);
-      await waitFor(() => store.undos.length == 1, what: 'undo reached store');
+      await until(() => store.undos.length == 1, what: 'undo reached store');
       store.undos[0].result.complete(1);
       expect(await undo, 1);
 
       // The gate is idle again: a second one is not stuck behind the first.
       final again = n.undo(removal(['b']));
-      await waitFor(() => store.undos.length == 2, what: 'second undo');
+      await until(() => store.undos.length == 2, what: 'second undo');
       store.undos[1].result.complete(1);
       expect(await again, 1);
     });
@@ -89,11 +91,11 @@ void main() {
 
     store.moves[0].result.complete(PlaylistMove.moved);
     await f1;
-    await waitFor(() => store.moves.length == 2, what: 'second write');
+    await until(() => store.moves.length == 2, what: 'second write');
     expect(store.moves, hasLength(2));
     store.moves[1].result.complete(PlaylistMove.moved);
     await f2;
-    await waitFor(() => store.moves.length == 3, what: 'third write');
+    await until(() => store.moves.length == 3, what: 'third write');
     expect(released, isFalse);
     store.loadResult = detail(['c', 'b', 'a'], updatedAt: 3);
     store.moves[2].result.complete(PlaylistMove.moved);
@@ -111,7 +113,7 @@ void main() {
     await f1;
     // Read between the two writes, stamped with the same millisecond.
     store.stream.add(detail(['b', 'c', 'a'], updatedAt: 7));
-    await waitFor(() => store.moves.length == 2, what: 'second write');
+    await until(() => store.moves.length == 2, what: 'second write');
     store.loadResult = detail(['c', 'a', 'b'], updatedAt: 7);
     store.moves[1].result.complete(PlaylistMove.moved);
     await f2;
@@ -142,7 +144,7 @@ void main() {
       await ctl().afterWrites();
       expect(shown(), ['b', 'c', 'a']);
       store.stream.add(detail(['b', 'c', 'a', 'n'], updatedAt: 2));
-      await waitFor(() => shown().length == 4, what: 'stream after the burst');
+      await until(() => shown().length == 4, what: 'stream after the burst');
     },
   );
 
@@ -154,13 +156,13 @@ void main() {
       final f1 = ctl().move('a', afterEntryUid: 'c');
       store.moves[0].result.complete(PlaylistMove.moved);
       await f1;
-      await waitFor(() => store.loads == 1, what: 'settle read started');
+      await until(() => store.loads == 1, what: 'settle read started');
       final f2 = ctl().move('b', afterEntryUid: 'a');
       expect(shown(), ['c', 'a', 'b']);
       store.loadResult = detail(['b', 'c', 'a'], updatedAt: 2);
       store.loadGate = null;
       gate.complete();
-      await waitFor(() => store.moves.length == 2, what: 'queued write ran');
+      await until(() => store.moves.length == 2, what: 'queued write ran');
       expect(shown(), ['c', 'a', 'b']);
       store.loadResult = detail(['c', 'a', 'b'], updatedAt: 3);
       store.moves[1].result.complete(PlaylistMove.moved);
@@ -175,9 +177,9 @@ void main() {
     test('idle: the error is shown, later data recovers', () async {
       await open(detail(['a', 'b']));
       store.stream.addError(StateError('db'));
-      await waitFor(() => sub.read().detail.hasError, what: 'error shown');
+      await until(() => sub.read().detail.hasError, what: 'error shown');
       store.stream.add(detail(['b', 'a'], updatedAt: 2));
-      await waitFor(
+      await until(
         () => !sub.read().detail.hasError && shown().first == 'b',
         what: 'recovered',
       );
@@ -225,7 +227,7 @@ void settleEdgeTests() {
     addTearDown(c.dispose);
     sub = c.listen(playlistPageProvider('p'), (_, _) {});
     addTearDown(sub.close);
-    await waitFor(() => sub.read().detail.hasValue, what: 'first detail');
+    await until(() => sub.read().detail.hasValue, what: 'first detail');
   }
 
   test(
@@ -237,18 +239,18 @@ void settleEdgeTests() {
       final f = n.move('a', afterEntryUid: 'c');
       store.moves[0].result.complete(PlaylistMove.moved);
       await f;
-      await waitFor(() => store.loads == 1, what: 'settle read started');
+      await until(() => store.loads == 1, what: 'settle read started');
       final u1 = n.undo(removal(['x']));
       sub.close();
       c.dispose();
       store.loadGate = null;
       gate.complete();
-      await waitFor(() => store.undos.length == 1, what: 'queued undo ran');
+      await until(() => store.undos.length == 1, what: 'queued undo ran');
       store.undos[0].result.complete(1);
       expect(await u1, 1);
 
       final u2 = n.undo(removal(['y']));
-      await waitFor(() => store.undos.length == 2, what: 'next undo ran');
+      await until(() => store.undos.length == 2, what: 'next undo ran');
       store.undos[1].result.complete(1);
       expect(await u2, 1);
     },
@@ -264,11 +266,11 @@ void settleEdgeTests() {
       final f1 = n.move('a', afterEntryUid: 'c'); // b c a
       store.moves[0].result.complete(PlaylistMove.moved);
       await f1;
-      await waitFor(() => store.loads == 1, what: 'settle read started');
+      await until(() => store.loads == 1, what: 'settle read started');
       final f2 = n.move('b', afterEntryUid: 'a'); // c a b, never written
       store.loadGate = null;
       gate.complete();
-      await waitFor(() => store.moves.length == 2, what: 'second write');
+      await until(() => store.moves.length == 2, what: 'second write');
       store.moves[1].result.completeError(StateError('disk'));
       await expectLater(f2, throwsA(isA<PlaylistWriteFailure>()));
       await n.afterWrites();

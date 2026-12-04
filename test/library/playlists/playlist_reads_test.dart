@@ -6,6 +6,7 @@ import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 import 'support/playlist_fixtures.dart';
 
 void main() {
@@ -167,9 +168,9 @@ void main() {
       final seen = <PlaylistSummaries>[];
       final sub = f.repo.watchSummaries().listen(seen.add);
       addTearDown(sub.cancel);
-      await pumpUntil(() => seen.isNotEmpty);
+      await until(() => seen.isNotEmpty);
       await f.repo.removeEntries(p, [(await f.live(p)).single.uid]);
-      await pumpUntil(() => seen.length == 2);
+      await until(() => seen.length == 2);
       expect(seen.last.playlists.single.trackCount, 0);
     },
   );
@@ -180,14 +181,14 @@ void main() {
     final seen = <PlaylistSummaries>[];
     final sub = f.repo.watchSummaries().listen(seen.add);
     addTearDown(sub.cancel);
-    await pumpUntil(() => seen.length == 1);
+    await until(() => seen.length == 1);
     expect(seen.single.playlists.single.autoCoverKeys, ['old']);
     await f.db.customStatement(
       "UPDATE tracks SET cover_key = 'new' WHERE id = ?",
       [a.value],
     );
     f.db.notifyUpdates({const TableUpdate('tracks')});
-    await pumpUntil(() => seen.length == 2);
+    await until(() => seen.length == 2);
     expect(seen.last.playlists.single.autoCoverKeys, ['new']);
   });
 
@@ -198,7 +199,7 @@ void main() {
     final seen = <PlaylistSummaries>[];
     final sub = f.repo.watchSummaries().listen(seen.add);
     addTearDown(sub.cancel);
-    await pumpUntil(() => seen.length == 1);
+    await until(() => seen.length == 1);
     await f.db.customStatement(
       "UPDATE tracks SET cover_key = 'x' WHERE id = ?",
       [other.value],
@@ -292,10 +293,10 @@ void main() {
     final seen = <PlaylistDetail?>[];
     final sub = f.repo.watchPlaylist(p).listen(seen.add);
     addTearDown(sub.cancel);
-    await pumpUntil(() => seen.length == 1);
+    await until(() => seen.length == 1);
     expect(seen.single!.entries.single.info.playCount, 0);
     await addPlay(f.db, a.value, playedAt: 5);
-    await pumpUntil(() => seen.length == 2);
+    await until(() => seen.length == 2);
     expect(seen.last!.entries.single.info.playCount, 1);
   });
 
@@ -322,12 +323,4 @@ void main() {
     expect(detail.summary.id, row.read<int>('id'));
     expect([for (final e in detail.entries) e.id], entryIds);
   });
-}
-
-Future<void> pumpUntil(bool Function() done) async {
-  final end = DateTime.now().add(const Duration(seconds: 10));
-  while (!done()) {
-    if (DateTime.now().isAfter(end)) fail('condition not reached');
-    await Future<void>.delayed(const Duration(milliseconds: 20));
-  }
 }

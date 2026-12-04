@@ -31,6 +31,7 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 
+import '../../../support/async_settle.dart';
 import '../support/play_strip_checks.dart';
 
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -92,7 +93,7 @@ Future<UiHost> _openScreen(
   );
   host.router!.push('/now-playing');
   await _pumpFor(tester, 5);
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   await tester.scrollUntilVisible(
     find.byType(LyricsCard),
     200,
@@ -100,7 +101,7 @@ Future<UiHost> _openScreen(
   );
   await tester.tap(find.byType(LyricsCard));
   await _pumpFor(tester);
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   return host;
 }
 
@@ -112,7 +113,7 @@ Future<void> _loadDuration(WidgetTester tester, UiHost host) async {
       EngineLoaded(host.h.loadedToken, const Duration(seconds: 240)),
     ),
   );
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
 }
 
 /// The elapsed time label in the lyrics screen's footer.
@@ -142,7 +143,7 @@ Future<void> _release(WidgetTester tester, UiHost host, TestGesture g) async {
     await host.h.settle();
   });
   await _pumpFor(tester);
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
 }
 
 Future<void> _back(WidgetTester tester) async {
@@ -366,7 +367,7 @@ void main() {
     known = false;
     host.container.invalidate(trackInfoProvider);
     await tester.pump();
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.byType(LyricsScreen), findsOneWidget);
     expect(tester.getTopLeft(slot), seek);
     expect(tester.getTopLeft(inScreen(find.byType(PlayPauseButton))), play);
@@ -521,7 +522,7 @@ void main() {
     final host = await _openScreen(tester);
     final ids = {for (final i in host.h.c.queueState.items) i.entryId};
     await host.run(tester, () async => host.h.c.remove(ids));
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await _pumpFor(tester);
     expect(find.byType(LyricsScreen), findsNothing);
     expect(find.byType(MobileNowPlaying), findsNothing);
@@ -568,7 +569,7 @@ void main() {
     );
     host.router!.push('/now-playing');
     await _pumpFor(tester, 5);
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.scrollUntilVisible(
       find.byType(LyricsCard),
       200,

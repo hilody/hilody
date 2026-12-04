@@ -14,6 +14,7 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/async_settle.dart';
 import '../../../../support/fake_playback_commands.dart';
 import 'playlist_menu_support.dart';
 import 'playlist_ui_harness.dart';
@@ -72,16 +73,13 @@ void pageTest(String description, Future<void> Function(WidgetTester t) body) =>
       await drain(t);
     });
 
-/// Lets database answers (real time) arrive and routes / popovers animate.
-Future<void> settlePage(WidgetTester t) async {
-  for (var i = 0; i < 4; i++) {
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
-    await t.pump(const Duration(milliseconds: 600));
-  }
-  await t.pumpAndSettle();
-}
+/// Lets database answers arrive and routes / popovers animate.
+Future<void> settlePage(WidgetTester t) => settleIo(
+  t,
+  rounds: 4,
+  step: const Duration(milliseconds: 600),
+  andSettle: true,
+);
 
 /// Pumps the real [PlaylistsPage] above a host route, over the real
 /// repository. [playback] records what ▶ plays.
@@ -136,7 +134,7 @@ Future<void> seedPlaylists(
     await seedPlaylist(t, h, name: name, trackCount: 1);
   }
   // The list refreshes after a cooldown: wait until the page shows the last.
-  await eventually(
+  await pumpLiveUntil(
     t,
     () => find.text(names.last).evaluate().isNotEmpty,
     what: 'the seeded playlists on the page',

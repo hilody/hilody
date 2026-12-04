@@ -10,21 +10,10 @@ import 'package:kanaru/src/platform/state/file_manager_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../support/fake_playback_commands.dart';
 import 'support/playlist_menu_support.dart';
 import 'support/playlist_ui_harness.dart';
-
-/// Lets the menu finish loading (the database answers in real time) and its
-/// route animate in.
-Future<void> _settle(WidgetTester t) async {
-  for (var i = 0; i < 4; i++) {
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
-    await t.pump(const Duration(milliseconds: 100));
-  }
-  await t.pumpAndSettle();
-}
 
 Future<PlaylistUiHarness> _pump(
   WidgetTester t, {
@@ -62,7 +51,12 @@ Future<void> _open(
   bool own = false,
 }) async {
   unawaited(h.launch(t, (c) => openPlaylistMenu(c, uid, onOwnPage: own)));
-  await _settle(t);
+  await settleIo(
+    t,
+    rounds: 4,
+    step: const Duration(milliseconds: 100),
+    andSettle: true,
+  );
 }
 
 void main() {
@@ -124,7 +118,12 @@ void main() {
     ];
     await _open(t, h, uid);
     await t.tap(find.text(l10n.libraryPlay));
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 100),
+      andSettle: true,
+    );
     final call = playback.calls.single as PlayTracksCall;
     expect(call.tracks.map((e) => e.value).toList(), expected);
     expect(call.shuffle, isFalse);
@@ -138,7 +137,12 @@ void main() {
     final uid = await _seed(t, h);
     await _open(t, h, uid);
     await t.tap(find.text(l10n.libraryMenuAdvanced));
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 100),
+      andSettle: true,
+    );
     for (final label in [
       l10n.playlistMenuDuplicate,
       l10n.playlistMenuExportM3u,
@@ -168,7 +172,12 @@ void main() {
     expect(find.text(l10n.playlistMenuEdit), findsNothing);
     expect(find.bySemanticsLabel(l10n.playlistMenuChangeCover), findsNothing);
     await t.tap(find.text(l10n.libraryMenuAdvanced));
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 100),
+      andSettle: true,
+    );
     expect(find.text(l10n.playlistMenuSaveAs), findsOneWidget);
     expect(find.text(l10n.playlistMenuClearFavorites), findsOneWidget);
     expect(find.text(l10n.playlistMenuDelete), findsNothing);
@@ -218,7 +227,7 @@ void main() {
         final uid = await _seed(t, h);
         final page = playlistPageProvider(uid);
         final sub = h.container.listen(page, (_, _) {});
-        await eventually(
+        await pumpLiveUntil(
           t,
           () => h.container.read(page).detail.value?.entries.length == 3,
           what: 'page loaded',
@@ -235,16 +244,26 @@ void main() {
         unawaited(
           h.launch(t, (c) => openPlaylistMenu(c, uid, onOwnPage: true)),
         );
-        await _settle(t);
+        await settleIo(
+          t,
+          rounds: 4,
+          step: const Duration(milliseconds: 100),
+          andSettle: true,
+        );
         expect(find.byType(BottomSheet), findsNothing);
 
         h.store.removeGate!.complete();
-        await eventually(
+        await pumpLiveUntil(
           t,
           () => find.byType(BottomSheet).evaluate().isNotEmpty,
           what: 'menu after the write',
         );
-        await _settle(t);
+        await settleIo(
+          t,
+          rounds: 4,
+          step: const Duration(milliseconds: 100),
+          andSettle: true,
+        );
         expect(find.byType(BottomSheet), findsOneWidget);
         // The counts are those after the write.
         expect(find.textContaining('2 songs'), findsOneWidget);

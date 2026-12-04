@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 import 'package:kanaru/src/online/data/proxy/hls/flat_layout.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 
+import '../../../support/async_settle.dart';
 import '../support/rig_checks.dart';
 import 'support/hls_fixtures.dart';
 import 'support/hls_rig.dart';
@@ -55,7 +56,7 @@ void main() {
     'segment 0 is fetched at open, a GET at 0 does not fetch it again',
     () async {
       final (u, l) = await open();
-      await rig.w.until(() => rig.up.hits('/seg/0.m4s') == 1);
+      await until(() => rig.up.hits('/seg/0.m4s') == 1);
       expect(
         rig.up.requests.where((r) => r.path.startsWith('/seg/')),
         hasLength(1),

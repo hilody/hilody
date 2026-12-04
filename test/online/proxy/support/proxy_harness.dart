@@ -6,6 +6,8 @@ import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
 import 'fixture_upstream.dart';
 import 'proxy_net.dart';
 
+import '../../../support/async_settle.dart';
+
 /// Hosts the install declares and the user consented to.
 const declaredHosts = {
   'stream.example.test',
@@ -41,9 +43,12 @@ class ProxyHarness {
 
   /// Polls until the client holds no open socket (or five seconds pass).
   Future<int> settledSockets() async {
-    for (var i = 0; i < 250 && dialer.openSockets > 0; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
+    await until(
+      () => dialer.openSockets == 0,
+      timeout: const Duration(seconds: 5),
+      interval: const Duration(milliseconds: 20),
+      what: 'the client to close its sockets',
+    );
     return dialer.openSockets;
   }
 }

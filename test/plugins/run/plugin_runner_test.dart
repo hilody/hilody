@@ -8,6 +8,7 @@ import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 import 'package:logging/logging.dart';
 
+import '../../support/async_settle.dart';
 import '../data/install_test_support.dart';
 import '../data/store_test_support.dart' show testInstallId;
 import '../domain/plugin_test_support.dart';
@@ -197,7 +198,7 @@ void main() {
       engine.script = (req, _) => engine.untilCancelled(req.job);
       await start(engine: engine, slots: 1);
       final running = r.runner.run(runRequest());
-      await waitFor(() => engine.active == 1);
+      await until(() => engine.active == 1);
 
       final cancel = RunCancel();
       final waiting = r.runner.run(runRequest(), cancel: cancel);
@@ -219,7 +220,7 @@ void main() {
       await start(engine: engine);
       final cancel = RunCancel();
       final run = r.runner.run(runRequest(), cancel: cancel);
-      await waitFor(() => engine.active == 1);
+      await until(() => engine.active == 1);
       cancel.cancel();
       cancel.cancel();
 
@@ -255,7 +256,7 @@ void main() {
       };
       await start(engine: engine, slots: 1);
       final first = r.runner.run(runRequest());
-      await waitFor(() => engine.active == 1);
+      await until(() => engine.active == 1);
       final second = await r.runner.run(
         runRequest(timeout: const Duration(milliseconds: 30)),
       );
@@ -502,9 +503,9 @@ void main() {
       await start(engine: engine, handler: handler);
       final cancelFirst = RunCancel();
       final first = r.runner.run(runRequest(), cancel: cancelFirst);
-      await waitFor(() => engine.active == 1);
+      await until(() => engine.active == 1);
       final second = r.runner.run(runRequest());
-      await waitFor(() => engine.active == 2);
+      await until(() => engine.active == 2);
 
       cancelFirst.cancel();
       release.complete();

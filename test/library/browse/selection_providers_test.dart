@@ -8,7 +8,7 @@ import 'package:kanaru/src/library/state/browse/song_list_providers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
-import 'support/wait.dart';
+import '../../support/async_settle.dart';
 import 'support/library_fixture.dart';
 
 List<TrackId> ids(Iterable<int> v) => [for (final i in v) TrackId(i)];

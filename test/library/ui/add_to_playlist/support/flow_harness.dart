@@ -10,26 +10,27 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../support/async_settle.dart';
 import '../../../playlists/support/playlist_fixtures.dart';
 import 'gated_playlist_store.dart';
 import 'picker_host.dart';
 
-/// Advances the app until [done] holds. Waits on the condition, not on a
-/// number of frames: each round lets the database answer, then pumps a frame.
-Future<void> pumpUntil(
+/// Advances a flow under a 50 ms limit until [done] holds: the fake clock
+/// steps 1 ms per round (never in big jumps), at most 3 s, see `pumpUntil`.
+/// The real-time bound is 30 s: the flow's database work shares the machine
+/// with other test runs, so 10 s tripped under 4-way load.
+Future<void> pumpFlowUntil(
   WidgetTester tester,
   bool Function() done, {
   String reason = 'condition',
-}) async {
-  for (var i = 0; i < 3000; i++) {
-    if (done()) return;
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    // Small steps: a flow under a 50 ms limit must not time out just because
-    // the test advanced the clock in big jumps.
-    await tester.pump(const Duration(milliseconds: 1));
-  }
-  fail('never reached: $reason');
-}
+}) => pumpUntil(
+  tester,
+  done,
+  step: const Duration(milliseconds: 1),
+  maxFake: const Duration(seconds: 3),
+  timeout: const Duration(seconds: 30),
+  what: reason,
+);
 
 /// Lets a dialog or sheet finish its animation while the picker's confirm
 /// button spins: `pumpAndSettle` never returns then.
@@ -38,7 +39,11 @@ Future<void> settleBusy(WidgetTester tester) =>
 
 /// Pumps until [finder] matches something.
 Future<void> pumpUntilFound(WidgetTester tester, Finder finder) =>
-    pumpUntil(tester, () => finder.evaluate().isNotEmpty, reason: 'a widget');
+    pumpFlowUntil(
+      tester,
+      () => finder.evaluate().isNotEmpty,
+      reason: 'a widget',
+    );
 
 /// A database with [tracks] songs, a real repository behind a
 /// [GatedPlaylistStore], and the app around the flow.

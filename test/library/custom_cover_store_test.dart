@@ -19,6 +19,7 @@ import 'package:kanaru/src/platform/domain/app_paths.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 
 import '../database/support/test_db.dart';
+import '../support/async_settle.dart';
 
 /// Imports [source] as the cover and releases the change at once.
 extension on CustomCoverStore {
@@ -145,17 +146,6 @@ List<int> _img(int seed) => [
 
 final _album = AlbumKey('artist', 'title').encode();
 final _artist = ArtistKey('artist').encode();
-
-/// Waits (real time, up to 5 s) until [done] holds. Real file and database
-/// work finishes outside the event queue, so a fixed `pumpEventQueue` can
-/// return too early on a loaded machine. A condition that never holds fails
-/// here, naming [what], not as a timeout of the whole test.
-Future<void> until(bool Function() done, {String what = 'condition'}) async {
-  for (var i = 0; i < 100 && !done(); i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-  }
-  if (!done()) fail('timed out waiting for: $what');
-}
 
 void main() {
   late Directory root;

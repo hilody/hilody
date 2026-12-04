@@ -406,6 +406,7 @@ const _alternatives = {
   'config-bounds': 3,
   'text-fold': 2,
   'test-fake': 5,
+  'test-settle-def': 8,
 };
 
 ProcessResult _run(String script, List<String> args) =>

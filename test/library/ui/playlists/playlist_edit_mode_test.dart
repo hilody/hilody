@@ -17,7 +17,7 @@ import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import 'support/playlist_page_support.dart';
 import 'support/playlist_ui_harness.dart'
-    show PlaylistUiHarness, canTap, eventually, toggled;
+    show PlaylistUiHarness, canTap, toggled, pumpLiveUntil;
 import 'support/reorder_support.dart';
 
 const _titles = ['Alpha', 'Bravo', 'Cello'];
@@ -102,7 +102,7 @@ void main() {
       await t.runAsync(
         () => h.store.removeEntries(uid, [entryUids(h, uid).single]),
       );
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => (shownDetail(h, uid)?.entries.isEmpty ?? false),
         what: 'the playlist to empty',

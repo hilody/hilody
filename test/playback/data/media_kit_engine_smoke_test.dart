@@ -13,6 +13,7 @@ import 'package:kanaru/src/playback/domain/replay_gain.dart';
 import 'package:logging/logging.dart';
 import 'package:media_kit/media_kit.dart';
 
+import '../../support/async_settle.dart';
 import '../support/remote_loopback.dart';
 
 /// Opt-in: loads libmpv. Run with `KANARU_MPV_SMOKE=1 flutter test <file>`.
@@ -275,18 +276,6 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
       return sw.elapsed;
     }
 
-    Future<void> until(
-      bool Function() cond,
-      String what, {
-      Duration timeout = const Duration(seconds: 10),
-    }) async {
-      final end = DateTime.now().add(timeout);
-      while (!cond()) {
-        if (DateTime.now().isAfter(end)) fail('timed out waiting for $what');
-        await Future<void>.delayed(const Duration(milliseconds: 25));
-      }
-    }
-
     setUpAll(() async {
       if (!_enabled) return;
       groupStart = DateTime.now();
@@ -457,7 +446,7 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
       expect(appended, isNotNull);
       await until(
         () => rig.hookFor((p) => p == url) != null,
-        'the hook to see the appended URL',
+        what: 'the hook to see the appended URL',
       );
       final h = rig.hookFor((p) => p == url)!;
       note('case 4 hook read-back: ${jsonEncode(h)}');
@@ -478,7 +467,10 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
         await rig.rec.waitFor<EngineLoaded>((e) => e.token.entryId == 9);
 
         await rig.engine.load(remote(1, url), play: true);
-        await until(() => port.calls.isNotEmpty, 'openOptionsFor to be called');
+        await until(
+          () => port.calls.isNotEmpty,
+          what: 'openOptionsFor to be called',
+        );
         expect(port.calls, [url]);
         final t = <String, Duration>{};
         t['pause'] = await timed(rig.engine.pause);

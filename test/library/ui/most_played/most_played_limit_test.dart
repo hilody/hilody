@@ -5,10 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'most_played_harness.dart';
 
-Future<void> _settle(WidgetTester tester) async {
-  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-  await tester.pumpAndSettle();
-}
+import '../../../support/async_settle.dart';
 
 Future<void> _openPicker(WidgetTester tester, String chip) async {
   await tester.tap(find.widgetWithText(KChip, chip));
@@ -57,7 +54,7 @@ void main() {
         );
         await _openPicker(tester, 'Top 100');
         await tester.tap(find.widgetWithText(SelectionRow, 'Top 10'));
-        await _settle(tester);
+        await settleIo(tester, rounds: 1, andSettle: true);
         expect(h.container.read(mostPlayedLimitProvider), 10);
         expect(h.store.topLimits.last, 10);
         expect(find.widgetWithText(KChip, 'Top 10'), findsOneWidget);
@@ -72,7 +69,7 @@ void main() {
           top: topList([topEntry(1)]),
         );
         h.container.read(mostPlayedLimitProvider.notifier).set(250);
-        await _settle(tester);
+        await settleIo(tester, rounds: 1, andSettle: true);
         await _openPicker(tester, 'Top 250');
         expect(_chosen(tester, 'Tuỳ chọn…'), isTrue);
         expect(find.text('Top 250 · từ 1 đến 1000 bài'), findsOneWidget);
@@ -100,7 +97,7 @@ void main() {
         await tester.enterText(find.byType(TextField), '250');
         await tester.pump();
         await tester.tap(find.text('Lưu'));
-        await _settle(tester);
+        await settleIo(tester, rounds: 1, andSettle: true);
         expect(h.container.read(mostPlayedLimitProvider), 250);
         expect(find.widgetWithText(KChip, 'Top 250'), findsOneWidget);
         expect(h.store.topLimits.last, 250);
@@ -114,7 +111,7 @@ void main() {
           top: topList([topEntry(1)]),
         );
         h.container.read(mostPlayedLimitProvider.notifier).set(50);
-        await _settle(tester);
+        await settleIo(tester, rounds: 1, andSettle: true);
         await _openPicker(tester, 'Top 50');
         await tester.tap(find.widgetWithText(SelectionRow, 'Tuỳ chọn…'));
         await tester.pumpAndSettle();
@@ -126,7 +123,7 @@ void main() {
                 .cancelButtonLabel,
           ),
         );
-        await _settle(tester);
+        await settleIo(tester, rounds: 1, andSettle: true);
         expect(find.byType(AlertDialog), findsNothing);
         expect(find.byType(SelectionRow), findsNothing);
         expect(h.container.read(mostPlayedLimitProvider), 50);

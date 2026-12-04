@@ -17,6 +17,7 @@ import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../support/app_harness.dart';
+import '../../../../support/async_settle.dart';
 import '../../../../support/icon_button_finders.dart';
 import '../../../history/state/fake_history_store.dart';
 import '../history_page_harness.dart';
@@ -68,14 +69,6 @@ Future<HistoryHarness> _pump(
   page: TrackHistoryPage(trackId: trackId),
 );
 
-/// Lets a write and the re-read it triggers finish, then draws the result.
-Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 2; i++) {
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pump();
-  }
-}
-
 const _empty = 'Chưa có lượt nghe nào';
 const _removeTip = 'Xoá khỏi lịch sử';
 
@@ -96,7 +89,7 @@ Future<void> _remove(WidgetTester tester, int i) async {
   Focus.of(tester.element(icon)).requestFocus();
   await tester.pump();
   await tester.sendKeyEvent(LogicalKeyboardKey.delete);
-  await _settle(tester);
+  await settleIo(tester, rounds: 2);
 }
 
 void main() {
@@ -167,7 +160,7 @@ void main() {
     testWidgets('Play queues just this song', (tester) async {
       final h = await _pump(tester);
       await tester.tap(find.text('Phát'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 2);
       expect(h.playback.calls, hasLength(1));
     });
 
@@ -252,7 +245,7 @@ void main() {
     testWidgets('a tap on a row does nothing', (tester) async {
       final h = await _pump(tester);
       await tester.tap(_row(0));
-      await _settle(tester);
+      await settleIo(tester, rounds: 2);
       expect(h.playback.calls, isEmpty);
     });
 
@@ -329,7 +322,7 @@ void main() {
         isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
       );
       await tester.tap(find.text('Phát'), warnIfMissed: false);
-      await _settle(tester);
+      await settleIo(tester, rounds: 2);
       expect(h.playback.calls, isEmpty);
       expect(byIconButton('Tùy chọn khác'), findsNothing);
       // The plays are still listed.
@@ -360,7 +353,7 @@ void main() {
       final h = await _pump(tester);
       expect(byIconButton(_removeTip), findsNWidgets(3));
       await tester.tap(byIconButton(_removeTip).at(1));
-      await _settle(tester);
+      await settleIo(tester, rounds: 2);
       expect(h.store.removed, [
         ['b'],
       ]);
@@ -370,7 +363,7 @@ void main() {
 
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text('Hoàn tác'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 2);
       await tester.pumpAndSettle();
       expect(find.byType(TrackHistoryRow), findsNWidgets(3));
       expect(find.text('3 lượt nghe'), findsOneWidget);
@@ -379,7 +372,7 @@ void main() {
     testWidgets('the toast closes by itself after 4 seconds', (tester) async {
       await _pump(tester);
       await tester.tap(byIconButton(_removeTip).at(0));
-      await _settle(tester);
+      await settleIo(tester, rounds: 2);
       expect(find.text('Đã xoá 1 lượt nghe'), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
       await tester.pump(const Duration(seconds: 5));
@@ -404,14 +397,14 @@ void main() {
       final plays = [playAt(_id, DateTime(2026, 11, 20, 21, 42), uid: 'a')];
       await _pump(tester, store: _store(plays: plays), width: 1400);
       await tester.tap(byIconButton(_removeTip));
-      await _settle(tester);
+      await settleIo(tester, rounds: 2);
       expect(find.text(_empty), findsOneWidget);
       expect(find.text('Song 7'), findsWidgets);
       expect(find.byType(TrackHistoryRow), findsNothing);
 
       await tester.pump(const Duration(seconds: 1));
       await tester.tap(find.text('Hoàn tác'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 2);
       await tester.pumpAndSettle();
       expect(find.text(_empty), findsNothing);
       expect(find.byType(TrackHistoryRow), findsOneWidget);
@@ -423,7 +416,7 @@ void main() {
       final store = _store()..removeError = StateError('disk');
       await _pump(tester, store: store, width: 1400);
       await tester.tap(byIconButton(_removeTip).at(1));
-      await _settle(tester);
+      await settleIo(tester, rounds: 2);
       expect(find.text('Không xoá được lượt nghe'), findsOneWidget);
       expect(find.textContaining('Đã xoá'), findsNothing);
       expect(find.byType(TrackHistoryRow), findsNWidgets(3));
@@ -448,7 +441,7 @@ void main() {
       );
       expect(remove, findsOneWidget);
       tester.semantics.tap(remove);
-      await _settle(tester);
+      await settleIo(tester, rounds: 2);
       expect(h.store.removed, [
         ['a'],
       ]);
@@ -461,7 +454,7 @@ void main() {
       final h = await _pump(tester);
       h.store.trackError = StateError('disk');
       h.store.playsChanged.add(const HistoryChange(inserted: true));
-      await _settle(tester);
+      await settleIo(tester, rounds: 2);
       expect(find.text('Không tải được danh sách'), findsOneWidget);
       expect(find.byType(TrackHistoryRow), findsNWidgets(3));
     });
@@ -489,7 +482,7 @@ void main() {
     unawaited(router.push(HistoryLocations.track(_id)));
     await tester.pumpAndSettle();
     expect(find.byType(TrackHistoryPage), findsOneWidget);
-    await _settle(tester);
+    await settleIo(tester, rounds: 2);
     expect(find.byType(TrackHistoryRow), findsNWidgets(3));
 
     expect(await tester.binding.handlePopRoute(), isTrue);

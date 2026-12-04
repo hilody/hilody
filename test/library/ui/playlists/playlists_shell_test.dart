@@ -10,6 +10,7 @@ import 'package:kanaru/src/library/ui/playlists/playlists_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/app_harness.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
 
 /// The real app (router, shell branches, root navigator) on the Playlist tab.
@@ -23,18 +24,13 @@ Future<ProviderContainer> _pumpTab(
   );
   GoRouter.of(t.element(find.byType(Scaffold).first))
       .go(LibraryLocations.playlists);
-  await _settle(t);
+  await settleIo(
+    t,
+    rounds: 4,
+    step: const Duration(milliseconds: 600),
+    andSettle: true,
+  );
   return c;
-}
-
-Future<void> _settle(WidgetTester t) async {
-  for (var i = 0; i < 4; i++) {
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
-    await t.pump(const Duration(milliseconds: 600));
-  }
-  await t.pumpAndSettle();
 }
 
 /// Unmounts the app and disposes its container, so no query timer is left.
@@ -56,16 +52,31 @@ void main() {
     await t.tap(byIconButton(l10n.libraryFilter));
     await t.pump();
     await t.tap(find.byTooltip(l10n.playlistFabOpen));
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(find.text(l10n.playlistFabImport), findsOneWidget);
 
     expect(await t.binding.handlePopRoute(), isTrue);
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(find.text(l10n.playlistFabImport), findsNothing);
     expect(find.byType(TextField), findsOneWidget);
 
     expect(await t.binding.handlePopRoute(), isTrue);
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(find.byType(TextField), findsNothing);
     expect(find.byType(PlaylistsPage), findsOneWidget);
     await _end(t, c);
@@ -79,19 +90,39 @@ void main() {
     final uid = (await t.runAsync(
       () => c.read(playlistStoreProvider).createPlaylist(name: 'Other'),
     ))!;
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     final l10n = _l10n(t);
     await t.tap(byIconButton(l10n.libraryFilter));
     await t.pump();
     await t.enterText(find.byType(TextField), 'oth');
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     GoRouter.of(t.element(find.byType(Scaffold).first))
         .push(LibraryLocations.playlist(uid));
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(find.byType(PlaylistPage), findsOneWidget);
 
     expect(await t.binding.handlePopRoute(), isTrue);
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(find.byType(PlaylistPage), findsNothing);
     expect(find.widgetWithText(TextField, 'oth'), findsOneWidget);
     await _end(t, c);
@@ -104,22 +135,47 @@ void main() {
     await t.tap(byIconButton(l10n.libraryFilter));
     await t.pump();
     await t.enterText(find.byType(TextField), 'sol');
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     await t.tap(find.byTooltip(l10n.playlistFabOpen));
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     await t.tap(find.text(l10n.playlistFabNew));
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     await t.enterText(find.byType(TextField).last, 'Fresh');
     await t.pump();
     await t.tap(find.text(l10n.playlistCreateConfirm));
     await t.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(find.byType(PlaylistPage), findsOneWidget);
 
     expect(await t.binding.handlePopRoute(), isTrue);
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(find.byType(PlaylistPage), findsNothing);
     expect(find.widgetWithText(TextField, 'sol'), findsOneWidget);
     await _end(t, c);
@@ -131,15 +187,35 @@ void main() {
     final l10n = _l10n(t);
     final router = GoRouter.of(t.element(find.byType(Scaffold).first));
     router.go(LibraryLocations.playlist('favorites'));
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     await _ctrlN(t);
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(find.text(l10n.playlistCreateTitle), findsNothing);
 
     router.go(LibraryLocations.playlists);
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     await _ctrlN(t);
-    await _settle(t);
+    await settleIo(
+      t,
+      rounds: 4,
+      step: const Duration(milliseconds: 600),
+      andSettle: true,
+    );
     expect(find.text(l10n.playlistCreateTitle), findsWidgets);
     await _end(t, c);
   });

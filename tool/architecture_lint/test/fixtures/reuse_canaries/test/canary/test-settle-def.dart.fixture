@@ -1,0 +1,8 @@
+Future<void> settleIo(Object t) async {}
+Future<void> pumpUntil(Object t, bool Function() done) async {}
+Future<void> until(bool Function() done) async {}
+Future<void> untilAsync(Future<bool> Function() done) async {}
+Future<void> flushIo(Object t) async {}
+Future<void> letStreamsArrive(Object t) async {}
+Future<void> eventually(Object t, bool Function() c) async {}
+Future<void> waitUntil(bool Function() c) async {}

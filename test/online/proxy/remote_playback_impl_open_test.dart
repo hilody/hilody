@@ -5,6 +5,8 @@ import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'support/impl_rig.dart';
 import 'support/sniff_bytes.dart';
 
+import '../../support/async_settle.dart';
+
 void main() {
   late ImplRig rig;
   final body = mp3Stream(10000);
@@ -76,9 +78,9 @@ void main() {
     expect(await rig.open(u), isNotNull);
     expect(rig.port.playthroughs.lookup(rig.w.key(u)), isNotNull);
     await rig.servers.last.close(force: true);
-    await rig.w.until(() => rig.port.playthroughs.lookup(rig.w.key(u)) == null);
+    await until(() => rig.port.playthroughs.lookup(rig.w.key(u)) == null);
     expect((await rig.port.failureOf(u))?.kind, RemoteFailureKind.busy);
-    await rig.w.until(() => rig.servers.length == 2);
+    await until(() => rig.servers.length == 2);
     expect(await rig.open(u), isNotNull);
     expect((await rig.get(u)).$2, body);
   });

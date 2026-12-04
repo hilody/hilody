@@ -66,10 +66,6 @@ Future<(LibraryHarness, MusicFolder)> _single(
   return (h, folder);
 }
 
-Future<void> _settle(WidgetTester tester, LibraryHarness h) async {
-  await h.settle(tester, rounds: 4);
-}
-
 String _at(MusicFolder folder, String key) =>
     FolderLocation(sourceUid: folder.sourceUid, key: key).path;
 
@@ -93,7 +89,7 @@ void main() {
     (tester) async {
       final (h, _) = await _single(tester);
       await h.container.read(compactFoldersProvider.notifier).set(false);
-      await _settle(tester, h);
+      await h.settle(tester, rounds: 4);
       expect(find.text('V-Pop'), findsOneWidget);
       expect(find.text('V-Pop › Singles › Deep'), findsNothing);
       await unmountApp(tester);
@@ -111,7 +107,7 @@ void main() {
   ) async {
     final (h, folder) = await _single(tester);
     await tester.tap(find.text('V-Pop › Singles › Deep'));
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(h.location, _at(folder, 'V-Pop/Singles/Deep'));
     expect(h.songTitles(tester), ['a.flac', 'b.flac']);
     expect(find.text('Songs in this folder · 2'), findsOneWidget);
@@ -126,7 +122,7 @@ void main() {
     ) async {
       final (h, _) = await _single(tester, width: width);
       await tester.tap(find.text('V-Pop › Singles › Deep'));
-      await _settle(tester, h);
+      await h.settle(tester, rounds: 4);
       final heading = tester.getRect(find.text('Songs in this folder · 2'));
       final cover = tester.getRect(find.byType(TrackCover).first);
       expect(heading.left, closeTo(cover.left, 0.5));
@@ -183,7 +179,7 @@ void main() {
     expect(find.text('2 songs · 0 folders'), findsOneWidget);
     expect(find.byIcon(KIcons.sdCard), findsOneWidget);
     await tester.tap(find.text('SD card'));
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(h.location, _at(b, ''));
     await unmountApp(tester);
   });
@@ -201,22 +197,22 @@ void main() {
     // Top: the music folders.
     expect(h.location, '/library/folders');
     await tester.tap(find.text('Music'));
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     await tester.tap(find.text('A'));
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     await tester.tap(find.text('B › C'));
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(h.location, _at(a, 'A/B/C'));
     // "B" holds no file and only "C": it is part of a chain row, not a
     // level of its own, so Back goes straight to "A".
     await tester.binding.handlePopRoute();
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(h.location, _at(a, 'A'));
     await tester.binding.handlePopRoute();
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(h.location, _at(a, ''));
     await tester.binding.handlePopRoute();
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(h.location, '/library/folders');
     expect(find.text('Other'), findsOneWidget);
     // At the top of the tab Back is not handled: the app leaves.
@@ -237,10 +233,10 @@ void main() {
     await tester.pumpAndSettle();
     await h.settle(tester, rounds: 1);
     await tester.tap(find.text('B'));
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(h.location, _at(a, 'A/B'));
     await tester.binding.handlePopRoute();
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(h.location, _at(a, 'A'));
     // The level it was opened at: Back now returns to the page below.
     await tester.binding.handlePopRoute();
@@ -259,7 +255,7 @@ void main() {
     await addLibraryTrack(h.db, source: a.sourceId, locator: 'A/Gone/y.flac');
     await h.settle(tester);
     h.router.go(_at(a, 'A/Gone'));
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(find.text('y.flac'), findsOneWidget);
     // Remove the folder's file: its level falls back to "A".
     await h.db.customUpdate(
@@ -287,7 +283,7 @@ void main() {
     // Rows: name, folders above, song count.
     expect(find.text('Music › V-Pop › Singles'), findsOneWidget);
     await tester.tap(find.text('Deep'));
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(
       h.location,
       FolderLocation(
@@ -304,7 +300,7 @@ void main() {
     expect(find.text('All folders'), findsOneWidget);
     // Back returns to the flat list.
     await tester.binding.handlePopRoute();
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(find.byType(FolderTile), findsNWidgets(3));
     await unmountApp(tester);
   });
@@ -316,7 +312,7 @@ void main() {
     await h.container
         .read(libraryListViewsProvider.notifier)
         .setFolderView(FolderView.flat);
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     await tester.tap(byIconButton('Filter'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'singles');
@@ -335,15 +331,15 @@ void main() {
     await addLibraryTrack(h.db, source: a.sourceId, locator: 'A/B/C/x.flac');
     await h.settle(tester);
     await h.container.read(compactFoldersProvider.notifier).set(false);
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     for (final name in ['A', 'B', 'C']) {
       await tester.tap(find.text(name));
-      await _settle(tester, h);
+      await h.settle(tester, rounds: 4);
     }
     expect(h.location, _at(a, 'A/B/C'));
     for (final key in ['A/B', 'A', '']) {
       await tester.binding.handlePopRoute();
-      await _settle(tester, h);
+      await h.settle(tester, rounds: 4);
       expect(h.location, _at(a, key));
     }
     await unmountApp(tester);
@@ -361,12 +357,12 @@ void main() {
     await h.settle(tester);
     h.router.push(_at(a, 'X'));
     await tester.pumpAndSettle();
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     await tester.tap(find.text('Y'));
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(h.location, _at(a, 'X/Y'));
     await tester.binding.handlePopRoute();
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(h.location, _at(a, 'X'));
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -379,16 +375,16 @@ void main() {
   ) async {
     final (h, folder) = await _single(tester);
     await tester.tap(find.text('Album A'));
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(h.location, _at(folder, 'Album A'));
     await tester.tap(byIconButton('Filter'));
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(find.byType(TextField), findsNothing);
     expect(h.location, _at(folder, 'Album A'));
     await tester.binding.handlePopRoute();
-    await _settle(tester, h);
+    await h.settle(tester, rounds: 4);
     expect(h.location, _at(folder, ''));
     await unmountApp(tester);
   });

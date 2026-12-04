@@ -7,6 +7,7 @@ import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/data/proxy/range_request.dart';
 import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
 
+import '../../../../support/async_settle.dart';
 import '../../support/fixture_upstream.dart' show FixtureRequest;
 import '../../support/proxy_cert.dart';
 import '../../support/proxy_net.dart';
@@ -85,9 +86,12 @@ class HlsUpstream {
 
   /// Sockets the client has not closed yet (waits up to five seconds).
   Future<int> settledSockets() async {
-    for (var i = 0; i < 250 && sockets.openSockets > 0; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
+    await until(
+      () => sockets.openSockets == 0,
+      timeout: const Duration(seconds: 5),
+      interval: const Duration(milliseconds: 20),
+      what: 'the client to close its sockets',
+    );
     return sockets.openSockets;
   }
 

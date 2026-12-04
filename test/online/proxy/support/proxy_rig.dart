@@ -11,6 +11,8 @@ import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
 
 import 'proxy_world.dart';
 
+import '../../../support/async_settle.dart';
+
 /// What a client got: a head and the body bytes. [cut] = the connection
 /// broke before the body was complete.
 class RigAnswer {
@@ -166,8 +168,6 @@ class ProxyRig {
     ].join('\r\n'),
   );
 
-  Future<void> until(bool Function() done) => w.until(done);
-
   Future<void> close() async {
     client.close(force: true);
     await listener.close();
@@ -179,9 +179,12 @@ class ProxyRig {
   }
 
   Future<int> _settled() async {
-    for (var i = 0; i < 100 && w.dialer.openSockets > 0; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
+    await until(
+      () => w.dialer.openSockets == 0,
+      timeout: const Duration(seconds: 2),
+      interval: const Duration(milliseconds: 20),
+      what: 'the upstream sockets to close',
+    );
     return w.dialer.openSockets;
   }
 }

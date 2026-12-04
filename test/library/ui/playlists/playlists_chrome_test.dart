@@ -176,7 +176,7 @@ void main() {
       final page = playlistPageProvider(uid);
       final sub = h.container.listen(page, (_, _) {});
       addTearDown(sub.close);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.container.read(page).detail.value?.entries.length == 3,
         what: 'page loaded',
@@ -200,7 +200,7 @@ void main() {
       expect(playback.calls, isEmpty);
 
       gate.complete();
-      await eventually(t, () => playback.calls.isNotEmpty, what: 'play');
+      await pumpLiveUntil(t, () => playback.calls.isNotEmpty, what: 'play');
       expect((playback.calls.single as PlayTracksCall).tracks, hasLength(2));
       await settlePage(t);
     });

@@ -128,7 +128,7 @@ void main() {
       expect(find.text(l10n.playlistDeleteTitle('Src')), findsOneWidget);
       expect(find.text(l10n.playlistDeleteBody(3)), findsOneWidget);
       await t.tap(_confirmDelete(l10n.playlistDeleteConfirm));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.plScreensDeleted('Src')).evaluate().isNotEmpty,
         what: 'deleted toast',
@@ -162,7 +162,7 @@ void main() {
       } else {
         h.router.go(path);
       }
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text('OWN PAGE').evaluate().isNotEmpty,
         what: 'page loaded',
@@ -197,7 +197,7 @@ void main() {
       }
       expect(frames, greaterThan(5), reason: 'there is an exit animation');
       expect(frames, lessThan(60), reason: 'page never left');
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.plScreensDeleted('Src')).evaluate().isNotEmpty,
         what: 'deleted toast',
@@ -244,7 +244,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 900));
         expect(h.store.deleteCalls, 0, reason: 'bound not reached yet');
         await t.pump(const Duration(milliseconds: 200));
-        await eventually(
+        await pumpLiveUntil(
           t,
           () => h.store.deleteCalls == 1,
           what: 'delete call',
@@ -269,7 +269,7 @@ void main() {
       );
       await t.pumpAndSettle();
       await t.tap(_confirmDelete(l10n.playlistDeleteConfirm));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.plScreensDeleted('Src')).evaluate().isNotEmpty,
         what: 'deleted toast',
@@ -293,7 +293,7 @@ void main() {
       unawaited(h.launch(t, (c) => deletePlaylistFlow(c, src)));
       await t.pumpAndSettle();
       await t.tap(_confirmDelete(l10n.playlistDeleteConfirm));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.plScreensDeleted('Src')).evaluate().isNotEmpty,
         what: 'deleted toast',
@@ -310,7 +310,11 @@ void main() {
       await t.pumpAndSettle();
       await t.runAsync(() => h.fixture.repo.deletePlaylist(src.uid));
       await t.tap(_confirmDelete(l10n.playlistDeleteConfirm));
-      await eventually(t, () => h.store.deleteCalls == 1, what: 'delete call');
+      await pumpLiveUntil(
+        t,
+        () => h.store.deleteCalls == 1,
+        what: 'delete call',
+      );
       await t.pump(const Duration(milliseconds: 50));
       expect(find.text(l10n.plScreensDeleted('Src')), findsNothing);
       expect(find.text(l10n.plScreensDeleteFailed), findsNothing);
@@ -326,7 +330,7 @@ void main() {
       src = await seedPlaylist(t, h);
       h.store.deleteError = StateError('locked');
       unawaited(h.router.push('/playlists/${src.uid}'));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text('OWN PAGE').evaluate().isNotEmpty,
         what: 'page loaded',
@@ -335,7 +339,7 @@ void main() {
       await t.tap(find.text('delete here'));
       await t.pumpAndSettle();
       await t.tap(_confirmDelete(l10n.playlistDeleteConfirm));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.plScreensDeleteFailed).evaluate().isNotEmpty,
         what: 'failure toast',
@@ -370,7 +374,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text(l10n.playlistClearFavoritesBody(3)), findsOneWidget);
       await t.tap(_confirmDelete(l10n.playlistClearFavoritesConfirm));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistClearedFavorites).evaluate().isNotEmpty,
         what: 'cleared toast',
@@ -406,7 +410,7 @@ void main() {
       // The page is open: its controller is alive and holds the state.
       final page = playlistPageProvider(PlaylistUids.favorites);
       final sub = h.container.listen(page, (_, _) {});
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.container.read(page).detail.value?.entries.length == 1000,
         what: 'page loaded',
@@ -415,7 +419,7 @@ void main() {
       unawaited(h.launch(t, (c) => clearFavoritesFlow(c, detail)));
       await t.pumpAndSettle();
       await t.tap(_confirmDelete(l10n.playlistClearFavoritesConfirm));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.libraryMenuUndo).evaluate().isNotEmpty,
         what: 'undo toast',
@@ -424,7 +428,7 @@ void main() {
       expect(h.container.read(page).detail.value!.entries, isEmpty);
 
       await tapUndo(t, l10n);
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.container.read(page).detail.value?.entries.length == 1000,
         what: 'page restored',
@@ -446,13 +450,13 @@ void main() {
       unawaited(h.launch(t, (c) => clearFavoritesFlow(c, detail)));
       await t.pumpAndSettle();
       await t.tap(_confirmDelete(l10n.playlistClearFavoritesConfirm));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistClearedFavorites).evaluate().isNotEmpty,
         what: 'cleared toast',
       );
       await t.pump(const Duration(seconds: 5));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => h.store.committed.length == 1,
         what: 'commit after the toast closed',
@@ -468,7 +472,7 @@ void main() {
       unawaited(h.launch(t, (c) => clearFavoritesFlow(c, detail)));
       await t.pumpAndSettle();
       await t.tap(_confirmDelete(l10n.playlistClearFavoritesConfirm));
-      await eventually(
+      await pumpLiveUntil(
         t,
         () => find.text(l10n.playlistSaveFailed).evaluate().isNotEmpty,
         what: 'failure toast',

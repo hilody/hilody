@@ -8,6 +8,7 @@ import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
+import '../../../support/async_settle.dart';
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -96,7 +97,7 @@ void main() {
     host.router!.push('/now-playing');
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.scrollUntilVisible(
       find.byType(LyricsCard),
       200,

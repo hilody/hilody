@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
 
 final _routes = <RouteBase>[
@@ -33,7 +34,7 @@ Future<UiHost> _open(WidgetTester tester, {double textScale = 1}) async {
   host.router!.push('/now-playing');
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   return host;
 }
 

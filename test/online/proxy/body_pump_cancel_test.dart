@@ -8,6 +8,8 @@ import 'support/pump_harness.dart';
 import 'support/rig_checks.dart';
 import 'support/sniff_bytes.dart';
 
+import '../../support/async_settle.dart';
+
 void main() {
   final pr = PumpHarness();
 
@@ -79,7 +81,7 @@ void main() {
           ..holdFromIndex = 1;
         final pump = pr.pumpOf(u);
         final sub = pump.stream.listen((_) {});
-        await pr.w.until(() => pr.w.fixture.requests.length == 2);
+        await until(() => pr.w.fixture.requests.length == 2);
         await sub.cancel();
         pr.w.fixture.holdHead!.complete();
         await Future<void>.delayed(const Duration(milliseconds: 150));

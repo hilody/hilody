@@ -15,6 +15,7 @@ import 'package:kanaru_ui/kanaru_ui.dart' show KMarqueeText, KWaveformSeekBar;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../shell/support/desktop_now_playing_host.dart';
+import '../../../support/async_settle.dart';
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -61,7 +62,7 @@ Future<DesktopHost> _open(
   host.container.read(nowPlayingPanelProvider.notifier).open();
   await tester.pump();
   await settleSlide(tester);
-  await host.letStreamsArrive(tester);
+  await settleIo(tester);
   return host;
 }
 
@@ -76,7 +77,7 @@ void main() {
         EngineLoaded(host.h.loadedToken, const Duration(seconds: 240)),
       ),
     );
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     final column = find.byType(DesktopTrackColumn);
     bool isElapsed(Widget w) => w is PlaybackTimeLabel && !w.total;
     String text(Finder label) => tester
@@ -202,7 +203,7 @@ void main() {
         updates: {host.h.db.tracks},
       );
     });
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     await tester.pump();
   }
 
@@ -248,7 +249,7 @@ void main() {
     final host = await _open(tester);
     final before = tester.widget<Text>(find.text('T0'));
     await host.run(tester, () => host.h.c.seek(const Duration(seconds: 30)));
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.text('0:30'), findsOneWidget);
     expect(identical(tester.widget<Text>(find.text('T0')), before), isTrue);
   });
@@ -267,7 +268,7 @@ void main() {
         updates: {host.h.db.tracks},
       );
     });
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(tester.getTopLeft(find.byType(TrackCover)), cover);
     expect(tester.getTopLeft(find.byType(NowPlayingSeekSlot)), seek);
     expect(tester.getTopLeft(find.byType(PlayPauseButton)), play);
@@ -282,7 +283,7 @@ void main() {
         updates: {host.h.db.tracks},
       );
     });
-    await host.letStreamsArrive(tester);
+    await settleIo(tester);
     expect(find.text('Alb'), findsOneWidget);
     expect(tester.getTopLeft(find.byType(NowPlayingSeekSlot)), seek);
   });
@@ -306,7 +307,7 @@ void main() {
           updates: {host.h.db.tracks},
         );
       });
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       expect(find.text('Art One'), findsNothing);
       expect(tester.getTopLeft(find.byType(TrackCover)), cover);
       expect(tester.getTopLeft(slot), seek);

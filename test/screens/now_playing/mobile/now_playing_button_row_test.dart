@@ -5,6 +5,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
+import '../../../support/async_settle.dart';
 
 void main() {
   // Tile i of the row: four equal tiles, 8 dp apart, the row's full height.
@@ -63,7 +64,7 @@ void main() {
         await host.h.settle();
       });
       await tester.pump();
-      await host.letStreamsArrive(tester);
+      await settleIo(tester);
       await settle(tester);
     }
 

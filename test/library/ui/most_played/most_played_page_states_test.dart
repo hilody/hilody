@@ -14,14 +14,10 @@ import 'package:kanaru/src/playback/domain/now_playing.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../history/state/fake_history_store.dart';
 import 'most_played_harness.dart';
-
-Future<void> _settle(WidgetTester tester) async {
-  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-  await tester.pump();
-}
 
 void main() {
   group('with data', () {
@@ -104,7 +100,7 @@ void main() {
         ]),
       );
       await tester.tap(find.text('Song 3'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1);
       final call = h.playback.calls.single as PlayTracksCall;
       expect(call.tracks.map((t) => t.value), [1, 3, 4]);
       expect(call.startIndex, 1);
@@ -136,7 +132,7 @@ void main() {
         );
       }
       await tester.tap(find.text('Gone'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1);
       expect(h.playback.calls, isEmpty);
       expect(find.text('Không phát được bài này'), findsOneWidget);
     });
@@ -153,7 +149,7 @@ void main() {
       h.setNowPlaying(
         NowPlaying(entryId: 1, trackId: TrackId(2), playing: true),
       );
-      await _settle(tester);
+      await settleIo(tester, rounds: 1);
       await tester.pump(const Duration(milliseconds: 300));
       expect(current('Song 2'), isTrue);
       expect(current('Song 1'), isFalse);
@@ -165,7 +161,7 @@ void main() {
         top: topList([topEntry(1), topEntry(2)]),
       );
       await tester.longPress(find.text('Song 2'));
-      await _settle(tester);
+      await settleIo(tester, rounds: 1);
       expect(h.container.read(librarySelectionProvider).ids.single.value, 2);
       expect(h.playback.calls, isEmpty);
     });
@@ -245,7 +241,7 @@ void main() {
                 .read(mostPlayedRangeProvider)
                 .withPreset(MostPlayedPreset.days7),
           );
-      await _settle(tester);
+      await settleIo(tester, rounds: 1);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       expect(find.text('Song 1'), findsOneWidget);
       ButtonStyleButton play() => tester.widget<ButtonStyleButton>(
@@ -256,7 +252,7 @@ void main() {
       );
       expect(play().onPressed, isNull, reason: 'Play waits for the new list');
       gate.complete();
-      await _settle(tester);
+      await settleIo(tester, rounds: 1);
       await tester.pumpAndSettle();
       expect(find.byType(LinearProgressIndicator), findsNothing);
       expect(play().onPressed, isNotNull);

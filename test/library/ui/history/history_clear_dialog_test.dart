@@ -10,6 +10,7 @@ import 'package:kanaru/src/library/ui/history/history_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../history/state/fake_history_store.dart';
 import '../menus/menu_pump.dart';
@@ -78,11 +79,6 @@ Finder get _cancel => find.widgetWithText(TextButton, 'Huỷ');
 
 bool _enabled(WidgetTester tester, Finder f) =>
     isSemantics(isEnabled: true).matches(tester.getSemantics(f), {});
-
-Future<void> _settleClear(WidgetTester tester) async {
-  await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-  await tester.pumpAndSettle();
-}
 
 void main() {
   testWidgets('shows the four options with the count of each', (tester) async {
@@ -160,7 +156,7 @@ void main() {
     await tester.tap(find.text('Toàn bộ'));
     await tester.pump();
     await tester.tap(_clear);
-    await _settleClear(tester);
+    await settleIo(tester, rounds: 1, andSettle: true);
     expect(recorder.calls, [
       (from: null, to: ClearScope.all.bounds(testToday).to),
     ]);
@@ -175,7 +171,7 @@ void main() {
     await tester.tap(find.text('7 ngày qua'));
     await tester.pump();
     await tester.tap(_clear);
-    await _settleClear(tester);
+    await settleIo(tester, rounds: 1, andSettle: true);
     final b = ClearScope.week.bounds(testToday);
     expect(recorder.calls, [(from: b.from, to: b.to)]);
   });
@@ -197,7 +193,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Xoá lịch sử?'), findsOneWidget);
     recorder.gate!.complete();
-    await _settleClear(tester);
+    await settleIo(tester, rounds: 1, andSettle: true);
     expect(find.text('Xoá lịch sử?'), findsNothing);
     expect(find.text('Đã xoá 12 lượt nghe'), findsOneWidget);
   });
@@ -219,7 +215,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Xoá lịch sử?'), findsNothing);
     recorder.gate!.complete();
-    await _settleClear(tester);
+    await settleIo(tester, rounds: 1, andSettle: true);
     expect(find.text('Đã xoá 7 lượt nghe'), findsOneWidget);
   });
 
@@ -230,7 +226,7 @@ void main() {
     await tester.tap(find.text('Toàn bộ'));
     await tester.pump();
     await tester.tap(_clear);
-    await _settleClear(tester);
+    await settleIo(tester, rounds: 1, andSettle: true);
     expect(recorder.calls, hasLength(1));
     expect(find.text('Không xoá được lịch sử'), findsOneWidget);
     expect(find.textContaining('Đã xoá'), findsNothing);
@@ -269,7 +265,7 @@ void main() {
     await tester.pump();
     expect(_enabled(tester, _clear), isFalse);
     await tester.tap(find.text('Thử lại'));
-    await _settleClear(tester);
+    await settleIo(tester, rounds: 1, andSettle: true);
     expect(find.text('Không đếm được số lượt nghe'), findsNothing);
     expect(_in('12 lượt nghe'), findsOneWidget);
     expect(_enabled(tester, _clear), isTrue);

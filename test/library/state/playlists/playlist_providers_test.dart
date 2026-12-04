@@ -11,6 +11,7 @@ import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../support/memory_settings_store.dart';
 import 'playlist_test_support.dart';
 
@@ -61,7 +62,7 @@ void main() {
     addTearDown(a.close);
     addTearDown(b.close);
     store.summaries.add(sums([summary(uid: 'x', name: 'X')]));
-    await waitFor(() => a.read().hasValue, what: 'summaries');
+    await until(() => a.read().hasValue, what: 'summaries');
     expect(a.read().value!.single.uid, 'x');
     expect(b.read().value!.uid, 'favorites');
     expect(store.summaryListens, 1);
@@ -78,7 +79,7 @@ void main() {
           summary(uid: 'a', name: 'Alpha', updatedAt: 9),
         ]),
       );
-      await waitFor(() => sub.read().hasValue, what: 'summaries');
+      await until(() => sub.read().hasValue, what: 'summaries');
       expect(sub.read().value!.map((s) => s.uid), ['a', 'b']); // newest first
       await c
           .read(libraryListViewsProvider.notifier)
@@ -112,7 +113,7 @@ void main() {
       );
       addTearDown(first.close);
       addTearDown(second.close);
-      await waitFor(() => first.read().hasValue, what: 'membership');
+      await until(() => first.read().hasValue, what: 'membership');
       expect(first.read().value, {'p': 2});
       expect(store.counted, hasLength(1));
     },

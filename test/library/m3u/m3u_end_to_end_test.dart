@@ -21,6 +21,7 @@ import 'package:kanaru/src/platform/state/file_manager_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 import '../../support/fake_document_picker.dart';
 import '../../support/fake_playback_commands.dart';
 import '../../support/fake_scan_commands.dart';
@@ -111,31 +112,19 @@ Future<void> _openFabImport(WidgetTester t) async {
   await t.tap(find.text(l10n.playlistFabImport));
 }
 
-/// Real-time wait (the flows do database and file work) until [done].
-Future<void> _until(WidgetTester t, bool Function() done, String what) async {
-  final end = DateTime.now().add(const Duration(seconds: 10));
-  while (!done()) {
-    if (DateTime.now().isAfter(end)) fail('timed out waiting for $what');
-    await t.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
-    );
-    await t.pump(const Duration(milliseconds: 16));
-  }
-}
-
 void main() {
   pageTest('FAB › import M3U creates the playlist and toasts', (t) async {
     final p = await _pumpPage(t);
     final l10n = pageL10n(t);
     _pickList(p, '#EXTM3U\n${p.music}/a.mp3\n${p.music}/b.mp3\n');
     await _openFabImport(t);
-    await _until(
+    await pumpUntil(
       t,
       () => find
           .text(l10n.playlistM3uImported(2, 'Road trip'))
           .evaluate()
           .isNotEmpty,
-      'the import toast',
+      what: 'the import toast',
     );
     final lists = await t.runAsync(
       () => p.h.fixture.repo.watchSummaries().first,
@@ -186,13 +175,13 @@ void main() {
     );
 
     gate.complete();
-    await _until(
+    await pumpUntil(
       t,
       () => find
           .text(l10n.playlistM3uImported(1, 'Road trip'))
           .evaluate()
           .isNotEmpty,
-      'the import toast',
+      what: 'the import toast',
     );
     expect(
       find.text(l10n.m3uImportProgressTitle('Road trip.m3u')),
@@ -215,10 +204,10 @@ void main() {
       ];
       await p.h.fixture.repo.createPlaylist(name: 'Mix', tracks: ids);
     });
-    await _until(
+    await pumpUntil(
       t,
       () => find.text('Mix').evaluate().isNotEmpty,
-      'the playlist',
+      what: 'the playlist',
     );
     p.picker.onCreate = (name) async =>
         SaveTarget(name: name, handle: out, localPath: out, exists: false);
@@ -228,14 +217,14 @@ void main() {
     await t.tap(find.text(l10n.libraryMenuAdvanced));
     await settlePage(t);
     await t.tap(find.text(l10n.playlistMenuExportM3u));
-    await _until(t, () => File(out).existsSync(), 'the exported file');
-    await _until(
+    await pumpUntil(t, () => File(out).existsSync(), what: 'the exported file');
+    await pumpUntil(
       t,
       () => find
           .text(l10n.playlistM3uExported(2, 'Mix.m3u8'))
           .evaluate()
           .isNotEmpty,
-      'the export toast',
+      what: 'the export toast',
     );
     final text = File(out).readAsStringSync();
     expect(text, contains('${p.music}/a.mp3'));

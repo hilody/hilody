@@ -17,12 +17,6 @@ PackageController _controller(
   onInstalledAfterClose: late,
 );
 
-Future<void> _settle() async {
-  for (var i = 0; i < 5; i++) {
-    await Future<void>.delayed(Duration.zero);
-  }
-}
-
 void main() {
   test(
     'a failing streaming check ends in the failed phase, token dropped',
@@ -58,7 +52,7 @@ void main() {
     final c = _controller(ops, late: seen.add);
     await c.prepare();
     final running = c.confirm();
-    await _settle();
+    await pumpEventQueue(times: 5);
     c.dispose();
     gate.complete(const Installed('id-demo', InstallOutcome.installed));
     await running;
@@ -74,7 +68,7 @@ void main() {
     final c = _controller(ops, late: seen.add);
     await c.prepare();
     final running = c.confirm();
-    await _settle();
+    await pumpEventQueue(times: 5);
     c.dispose();
     gate.completeError(StateError('boom'));
     await running;

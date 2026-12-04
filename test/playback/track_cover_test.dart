@@ -9,6 +9,7 @@ import 'package:kanaru/src/playback/state/cover_providers.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../support/async_settle.dart';
 import '../support/test_app_paths.dart';
 
 void main() {
@@ -48,7 +49,7 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(() => tester.pumpWidget(app(key)));
-    await _pumpUntil(tester, () => misses.isNotEmpty);
+    await pumpUntil(tester, () => misses.isNotEmpty, what: 'a cover miss');
     expect(misses, [key]);
     expect(find.byType(KCover), findsOneWidget);
     expect(tester.widget<KCover>(find.byType(KCover)).image, isNull);
@@ -74,31 +75,12 @@ void main() {
     )..createSync(recursive: true);
     file.writeAsBytesSync(const [0]);
     await tester.runAsync(() => tester.pumpWidget(app(key)));
-    await _pumpUntil(
+    await pumpUntil(
       tester,
       () => tester.widget<KCover>(find.byType(KCover)).image != null,
+      what: 'the cover image',
     );
     expect(tester.widget<KCover>(find.byType(KCover)).image, isNotNull);
     expect(misses, isEmpty);
   });
-}
-
-/// Lets real async work (file checks) run and pumps frames until [done] holds;
-/// fails after [timeout] instead of guessing a fixed delay.
-Future<void> _pumpUntil(
-  WidgetTester tester,
-  bool Function() done, {
-  Duration timeout = const Duration(seconds: 5),
-}) async {
-  final deadline = DateTime.now().add(timeout);
-  await tester.pump();
-  while (!done()) {
-    if (DateTime.now().isAfter(deadline)) {
-      fail('condition not met within $timeout');
-    }
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
-    );
-    await tester.pump();
-  }
 }
