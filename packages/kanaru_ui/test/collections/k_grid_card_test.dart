@@ -207,6 +207,36 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a semantics note is read by screen readers, never drawn', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final handle = tester.ensureSemantics();
+    Widget card({String? note}) => host(
+      SizedBox(
+        width: 180,
+        child: KGridCard(
+          title: 'T',
+          semanticsNote: note,
+          coverBuilder: (context, side) => SizedBox.square(dimension: side),
+          onTap: () {},
+        ),
+      ),
+    );
+    await tester.pumpWidget(card(note: 'Nguồn: Audius'));
+    expect(
+      tester.getSemantics(find.byType(KGridCard)).getSemanticsData().hint,
+      'Nguồn: Audius',
+    );
+    expect(find.text('Nguồn: Audius'), findsNothing);
+    await tester.pumpWidget(card());
+    expect(
+      tester.getSemantics(find.byType(KGridCard)).getSemanticsData().hint,
+      isEmpty,
+    );
+    handle.dispose();
+  });
+
   testWidgets('tap and long press reach the callbacks', (tester) async {
     useWindow(tester, const Size(400, 800));
     var taps = 0;

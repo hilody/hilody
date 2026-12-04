@@ -17,6 +17,7 @@ export 'src/widgets/anchored_panel_layout.dart' show KAnchorAlign;
 export 'src/widgets/k_anchored_panel.dart'
     show kAnchorRectOf, showKAnchoredPanel;
 export 'src/widgets/app_snack_bar.dart';
+export 'src/widgets/app_snack_bar_countdown.dart' show showCountdownSnackBar;
 export 'src/widgets/collections/collection_widgets.dart';
 export 'src/widgets/form/k_field_rows.dart';
 export 'src/widgets/form/k_number_spec.dart';
@@ -58,6 +59,7 @@ export 'src/widgets/k_list_row.dart';
 export 'src/widgets/k_marquee_text.dart' show KMarqueeText;
 export 'src/widgets/k_more_button.dart';
 export 'src/widgets/k_nav_row.dart';
+export 'src/widgets/k_online_badges.dart';
 export 'src/widgets/k_page.dart';
 export 'src/widgets/k_pill.dart' show KPill, KPillPlacement;
 export 'src/widgets/k_pressable.dart';

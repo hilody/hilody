@@ -75,6 +75,7 @@ class KMediaCard extends StatefulWidget {
     this.coverMark = true,
     this.announceSelected = true,
     this.dimmed = false,
+    this.semanticsNote,
     this.missing = false,
     this.editing = false,
     this.onTap,
@@ -155,6 +156,10 @@ class KMediaCard extends StatefulWidget {
 
   /// Unavailable item: dimmed, still tappable.
   final bool dimmed;
+
+  /// An extra sentence for screen readers only, never drawn (for example
+  /// "Nguồn: Audius" on an online row). Read after the card's label and value.
+  final String? semanticsNote;
 
   /// The item's file is gone: dashed outline, dimmed, [line3] in the error
   /// colour. Still tappable; combines with [selected] and [current].
@@ -395,6 +400,7 @@ class _KMediaCardState extends State<KMediaCard> {
         child: Semantics(
           selected: widget.announceSelected ? widget.selected : null,
           value: widget.current ? widget.currentLabel : null,
+          hint: widget.semanticsNote,
           child: card(
             KMediaCardFrame(
               background: background,

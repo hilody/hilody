@@ -36,6 +36,7 @@ class KGridCard extends StatelessWidget {
     this.selected = false,
     this.selecting = false,
     this.coverBadge,
+    this.semanticsNote,
     this.onTap,
     this.onLongPress,
     this.onMenu,
@@ -82,6 +83,10 @@ class KGridCard extends StatelessWidget {
   /// Small control at the cover's bottom-end corner, on a round backing the
   /// card draws (the song grid's heart). Null shows none.
   final Widget? coverBadge;
+
+  /// An extra sentence for screen readers only, never drawn (for example
+  /// "Nguồn: Audius" on an online card). Read after the label and value.
+  final String? semanticsNote;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -142,6 +147,7 @@ class KGridCard extends StatelessWidget {
       button: onTap != null,
       selected: filled && (selected || selecting) ? selected : null,
       value: current ? currentLabel : null,
+      hint: semanticsNote,
       customSemanticsActions: onMenu == null || menuLabel == null
           ? null
           : {CustomSemanticsAction(label: menuLabel): onMenu!},
