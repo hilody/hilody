@@ -113,11 +113,14 @@ class SeekStyleCardBody extends StatelessWidget {
                 child: ConstrainedBox(
                   // Two caption lines are always reserved, so cards of one
                   // row stay as tall as each other whether their caption
-                  // takes one line or two; a longer one still wraps.
+                  // takes one line or two; a longer one is clamped to two lines
+                  // with an ellipsis so no card grows taller.
                   constraints: BoxConstraints(minHeight: captionLines),
                   child: ExcludeSemantics(
                     child: Text(
                       caption,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: captionStyle,
                       strutStyle: StrutStyle.fromTextStyle(
                         captionStyle,

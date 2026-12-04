@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -327,6 +328,61 @@ void main() {
       final first = tester.getSize(cards.at(0)).height;
       expect(tester.getSize(cards.at(1)).height, first);
       expect(tester.getSize(cards.at(2)).height, first);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('a caption of three or more lines is clamped to two with an '
+        'ellipsis and the card keeps its height (text x$scale)', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 1600));
+      final long = List.filled(40, 'mô tả rất dài').join(' ');
+      KPreviewOption<int> option(int v, String caption) => KPreviewOption<int>(
+        value: v,
+        preview: const SizedBox(height: 40),
+        title: 'Kiểu $v',
+        caption: caption,
+        fallbackLabel: 'Kiểu dự phòng',
+        selectedHint: 'Kiểu $v, đang dùng',
+        onReselect: () {},
+      );
+      await tester.pumpWidget(
+        host(
+          SingleChildScrollView(
+            child: KPreviewCardGroup<int>(
+              selected: 0,
+              onChanged: (_) {},
+              options: [
+                option(0, 'Một\nHai'),
+                option(1, long),
+                option(2, 'Ngắn'),
+              ],
+            ),
+          ),
+          textScale: scale,
+        ),
+      );
+      final cards = find.byType(KSeekStyleCard);
+      final twoLines = tester.getSize(cards.at(0)).height;
+      expect(tester.getSize(cards.at(1)).height, twoLines);
+      expect(tester.getSize(cards.at(2)).height, twoLines);
+
+      final caption = find.descendant(
+        of: cards.at(1),
+        matching: find.byWidgetPredicate(
+          (w) => w is Text && w.data == long,
+          skipOffstage: false,
+        ),
+      );
+      final text = tester.widget<Text>(caption);
+      expect(text.maxLines, 2);
+      expect(text.overflow, TextOverflow.ellipsis);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: caption, matching: find.byType(RichText)),
+      );
+      expect(paragraph.didExceedMaxLines, isTrue);
       expect(tester.takeException(), isNull);
     });
   }
