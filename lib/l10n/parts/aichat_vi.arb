@@ -80,7 +80,7 @@
   "@aiChatGuideCloudTitle": {
     "description": "Title of the cloud option of the no-plugin guide."
   },
-  "aiChatGuideCloudBody": "Claude, Gemini, OpenAI… Cài plugin rồi nhập API key của bạn (lưu trong cài đặt của plugin).",
+  "aiChatGuideCloudBody": "Cài một plugin AI rồi nhập API key của bạn (lưu trong cài đặt của plugin).",
   "@aiChatGuideCloudBody": {
     "description": "Description of the cloud option of the no-plugin guide."
   },

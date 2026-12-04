@@ -715,7 +715,7 @@ Future<void> _livePath(WidgetTester tester) async {
   );
   expect(written, window.items.length);
   final entries = await readQueue(db, shuffled: false);
-  final playedIds = c.read(playedIdsProvider(key));
+  final playedIds = c.read(playedIdsProvider(SearchListKey(key)));
   expect(entries[window.index].trackId, playedIds[tapped.id]!.value);
 
   // Playback has no stream resolver for a plugin source yet: it skips the

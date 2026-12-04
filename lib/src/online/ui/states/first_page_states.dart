@@ -30,8 +30,14 @@ List<Widget> firstPageSlivers(
   required String sourceName,
   required VoidCallback onRetry,
 }) {
-  Widget fill(Widget child) =>
-      SliverFillRemaining(hasScrollBody: true, child: child);
+  Widget fill(Widget child) => SliverFillRemaining(
+    hasScrollBody: true,
+    // Centres the message above a floating dock.
+    child: Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+      child: child,
+    ),
+  );
   switch (view) {
     case SearchResults():
       return const [];

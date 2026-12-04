@@ -32,17 +32,12 @@ class ResultsSkeleton extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _SectionTitle(gutter: gutter),
-            for (var i = 0; i < rows; i++)
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: gutter),
-                child: SizedBox(
-                  key: rowKey,
-                  // Same height and cover as a real result row, so the page
-                  // does not jump when results arrive.
-                  height: KMediaCard.extentOf(scaler),
-                  child: const _SkeletonRow(),
-                ),
-              ),
+            // The library's loading rows, same inset and size as its lists.
+            KMediaCardSkeletonList(
+              key: rowKey,
+              rowCount: rows,
+              horizontalPadding: libraryRowGutter(context),
+            ),
             const KGap(KSpace.x3),
             _SectionTitle(gutter: gutter),
             SizedBox(
@@ -59,49 +54,6 @@ class ResultsSkeleton extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// One placeholder row: cover and two bars on the page background (no row
-/// tint), like the mockup's `.olsk`.
-class _SkeletonRow extends StatelessWidget {
-  const _SkeletonRow();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Row(
-      spacing: KSpace.x3,
-      children: [
-        SizedBox.square(
-          dimension: KMediaCard.coverSize,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: KMediaCard.coverRadius,
-            ),
-          ),
-        ),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              KSkeletonLine(
-                fontSize: 14,
-                widthFactor: 0.6,
-                color: scheme.surfaceContainerHighest,
-              ),
-              KSkeletonLine(
-                fontSize: 12,
-                widthFactor: 0.35,
-                color: scheme.surfaceContainerHighest,
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

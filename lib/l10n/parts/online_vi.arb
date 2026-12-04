@@ -9,7 +9,7 @@
     }
   },
   "onlineNoSourceTitle": "Chưa có nguồn trực tuyến nào.",
-  "onlineNoSourceMessage": "Cài một plugin nguồn nhạc (Audius, ZingMP3, Radio Browser…) để tìm và nghe nhạc trực tuyến.",
+  "onlineNoSourceMessage": "Cài một plugin nguồn nhạc để tìm và nghe nhạc trực tuyến.",
   "onlineAddSource": "Thêm nguồn nhạc",
   "onlineOfflineTitle": "Không có mạng.",
   "onlineOfflineMessage": "Trực tuyến cần mạng. Nhạc trong máy vẫn nghe được ở Thư viện.",
@@ -174,7 +174,7 @@
     }
   },
   "onlineRetryReady": "Có thể thử lại",
-  "onlineSourcesTitle": "Tiện ích",
+  "onlineSourcesTitle": "Plugin",
   "onlineSourcesCount": "· {count}",
   "@onlineSourcesCount": {
     "placeholders": {
@@ -185,8 +185,8 @@
   },
   "onlineSourcesStore": "Mở kho plugin",
   "onlineSourcesClose": "Đóng",
-  "onlineSourcesFilterHint": "Tìm tiện ích",
-  "onlineSourcesChips": "Loại tiện ích",
+  "onlineSourcesFilterHint": "Tìm plugin",
+  "onlineSourcesChips": "Loại plugin",
   "onlineSourcesChipMusic": "Nguồn nhạc",
   "onlineSourcesChipCloud": "Đám mây",
   "onlineSourcesInUse": "Đang dùng",
@@ -253,7 +253,7 @@
   "onlineSourcesCloudDropboxDesc": "Đăng nhập Dropbox",
   "onlineSourcesCloudOnedrive": "OneDrive",
   "onlineSourcesCloudOnedriveDesc": "Đăng nhập Microsoft",
-  "onlineSourcesButton": "Tiện ích: {source}",
+  "onlineSourcesButton": "Plugin: {source}",
   "@onlineSourcesButton": {
     "placeholders": {
       "source": {
@@ -261,5 +261,56 @@
       }
     }
   },
-  "onlineSourcesButtonNone": "Tiện ích: chưa có nguồn"
+  "onlineSourcesButtonNone": "Plugin: chưa có nguồn",
+  "onlineDiscoverTab": "Khám phá",
+  "onlineTabFailedTitle": "Không tải được “{tab}”.",
+  "@onlineTabFailedTitle": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineTabFailedMessage": "{source} không trả lời cho tab này. Các tab khác vẫn dùng được.",
+  "@onlineTabFailedMessage": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineTabRefreshFailed": "Không làm mới được “{tab}”.",
+  "@onlineTabRefreshFailed": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineNextPageFailed": "Không tải được trang tiếp theo.",
+  "onlineSectionFailedTitle": "Không tải được “{section}”.",
+  "@onlineSectionFailedTitle": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSectionFailedUntitled": "Không tải được phần này.",
+  "onlineEndOfList": "Hết danh sách",
+  "onlineManySongs": "{count}+ bài",
+  "@onlineManySongs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineTabEmpty": "Tab này chưa có nội dung.",
+  "onlineTabsBackTooltip": "Tab trước",
+  "onlineTabsForwardTooltip": "Tab sau",
+  "onlineTabsScrollBack": "Cuộn tab lùi",
+  "onlineTabsScrollForward": "Cuộn tab tới",
+  "onlineShelfScrollBack": "Cuộn lùi",
+  "onlineShelfScrollForward": "Cuộn tới"
 }

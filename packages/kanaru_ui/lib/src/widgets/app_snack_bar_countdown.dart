@@ -113,7 +113,6 @@ class _CountdownContentState extends State<_CountdownContent> {
           foregroundColor: color,
           disabledForegroundColor: color.withValues(alpha: 0.38),
           padding: const EdgeInsets.symmetric(horizontal: _barPadding),
-          textStyle: const TextStyle(fontWeight: FontWeight.w700),
         ),
         child: Text(widget.actionLabel),
       ),

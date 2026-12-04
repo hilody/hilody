@@ -8,7 +8,7 @@ class KEmpty extends StatelessWidget {
   const KEmpty({
     super.key,
     required this.icon,
-    required this.message,
+    this.message,
     this.messageIcon,
     this.messageIconLabel,
     this.title,
@@ -21,8 +21,9 @@ class KEmpty extends StatelessWidget {
 
   /// One sentence. When [messageIcon] is set, the first [iconToken] in it is
   /// replaced by that icon, drawn inline in the theme's accent colour (a
-  /// text glyph like a heart would come from the emoji font instead).
-  final String message;
+  /// text glyph like a heart would come from the emoji font instead). Null
+  /// draws no sentence, only the icon, [title] and actions.
+  final String? message;
 
   /// Icon drawn where [iconToken] stands in [message].
   final IconData? messageIcon;
@@ -77,7 +78,8 @@ class KEmpty extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-          Semantics(liveRegion: announce, child: _message(context, scheme)),
+          if (message != null)
+            Semantics(liveRegion: announce, child: _message(context, scheme)),
           ?action,
           if (actions.isNotEmpty)
             Wrap(
@@ -92,6 +94,7 @@ class KEmpty extends StatelessWidget {
   }
 
   Widget _message(BuildContext context, ColorScheme scheme) {
+    final message = this.message!;
     final style = Theme.of(context).textTheme.bodyLarge
         ?.copyWith(color: scheme.onSurfaceVariant);
     final at = message.indexOf(iconToken);

@@ -9360,7 +9360,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsTranslateNoPluginBody.
   ///
   /// In en, this message translates to:
-  /// **'Install a translation plugin (Google, DeepL, Gemini…) from the plugin store to translate lyrics.'**
+  /// **'Install a translation plugin from the plugin store to translate lyrics.'**
   String get lyricsTranslateNoPluginBody;
 
   /// No description provided for @lyricsTranslateOpenStore.
@@ -12894,7 +12894,7 @@ abstract class AppLocalizations {
   /// Description of the cloud option of the no-plugin guide.
   ///
   /// In en, this message translates to:
-  /// **'Claude, Gemini, OpenAI… Install a plugin, then enter your API key (kept in the plugin\'s settings).'**
+  /// **'Install an AI plugin, then enter your API key (kept in the plugin\'s settings).'**
   String get aiChatGuideCloudBody;
 
   /// Button that opens the plugin store on the AI chat plugins.
@@ -14334,7 +14334,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetServicesEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No AI service installed. AI chat needs an AI plugin (for example Gemini or OpenAI-compatible) and your own API key.'**
+  /// **'No AI service installed. AI chat needs an AI plugin and your own API key.'**
   String get aiSetServicesEmpty;
 
   /// No description provided for @aiSetServiceAdd.
@@ -15288,7 +15288,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineNoSourceMessage.
   ///
   /// In en, this message translates to:
-  /// **'Install a music source plugin (Audius, ZingMP3, Radio Browser…) to search and play music online.'**
+  /// **'Install a music source plugin to search and play music online.'**
   String get onlineNoSourceMessage;
 
   /// No description provided for @onlineAddSource.
@@ -15570,7 +15570,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSourcesTitle.
   ///
   /// In en, this message translates to:
-  /// **'Extensions'**
+  /// **'Plugins'**
   String get onlineSourcesTitle;
 
   /// No description provided for @onlineSourcesCount.
@@ -15594,13 +15594,13 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSourcesFilterHint.
   ///
   /// In en, this message translates to:
-  /// **'Search extensions'**
+  /// **'Search plugins'**
   String get onlineSourcesFilterHint;
 
   /// No description provided for @onlineSourcesChips.
   ///
   /// In en, this message translates to:
-  /// **'Extension type'**
+  /// **'Plugin type'**
   String get onlineSourcesChips;
 
   /// No description provided for @onlineSourcesChipMusic.
@@ -15792,14 +15792,110 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSourcesButton.
   ///
   /// In en, this message translates to:
-  /// **'Extensions: {source}'**
+  /// **'Plugin: {source}'**
   String onlineSourcesButton(String source);
 
   /// No description provided for @onlineSourcesButtonNone.
   ///
   /// In en, this message translates to:
-  /// **'Extensions: no source yet'**
+  /// **'Plugin: no source yet'**
   String get onlineSourcesButtonNone;
+
+  /// No description provided for @onlineDiscoverTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover'**
+  String get onlineDiscoverTab;
+
+  /// No description provided for @onlineTabFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load “{tab}”.'**
+  String onlineTabFailedTitle(String tab);
+
+  /// No description provided for @onlineTabFailedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} did not answer for this tab. The other tabs still work.'**
+  String onlineTabFailedMessage(String source);
+
+  /// No description provided for @onlineTabRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t refresh “{tab}”.'**
+  String onlineTabRefreshFailed(String tab);
+
+  /// No description provided for @onlineNextPageFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load the next page.'**
+  String get onlineNextPageFailed;
+
+  /// No description provided for @onlineSectionFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load “{section}”.'**
+  String onlineSectionFailedTitle(String section);
+
+  /// No description provided for @onlineSectionFailedUntitled.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load this section.'**
+  String get onlineSectionFailedUntitled;
+
+  /// No description provided for @onlineEndOfList.
+  ///
+  /// In en, this message translates to:
+  /// **'End of list'**
+  String get onlineEndOfList;
+
+  /// No description provided for @onlineManySongs.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1+ song} other{{count}+ songs}}'**
+  String onlineManySongs(int count);
+
+  /// No description provided for @onlineTabEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This tab has nothing yet.'**
+  String get onlineTabEmpty;
+
+  /// No description provided for @onlineTabsBackTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous tab'**
+  String get onlineTabsBackTooltip;
+
+  /// No description provided for @onlineTabsForwardTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next tab'**
+  String get onlineTabsForwardTooltip;
+
+  /// No description provided for @onlineTabsScrollBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll tabs back'**
+  String get onlineTabsScrollBack;
+
+  /// No description provided for @onlineTabsScrollForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll tabs forward'**
+  String get onlineTabsScrollForward;
+
+  /// No description provided for @onlineShelfScrollBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll back'**
+  String get onlineShelfScrollBack;
+
+  /// No description provided for @onlineShelfScrollForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll forward'**
+  String get onlineShelfScrollForward;
 }
 
 class _AppLocalizationsDelegate

@@ -17,7 +17,7 @@ import 'sources_sheet_header.dart';
 
 export 'sheet_result.dart';
 
-/// Opens the sources ("Tiện ích") side sheet and completes when it is gone.
+/// Opens the sources ("Plugin") side sheet and completes when it is gone.
 /// The opener refocuses its button only on [SourcesSheetResult.closed]: after
 /// [SourcesSheetResult.navigated] the user is on another page.
 Future<SourcesSheetResult> showOnlineSourcesSheet(BuildContext context) async {

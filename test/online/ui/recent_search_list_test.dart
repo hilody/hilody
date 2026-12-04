@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' show Size, TextButton;
+import 'package:flutter/widgets.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/domain/search_history/search_history.dart';
 import 'package:kanaru/src/library/state/search_history/search_history_provider.dart';
@@ -60,6 +61,27 @@ void main() {
     expect(h.history, isEmpty);
     expect(find.text('Tìm trên Audius.'), findsOneWidget);
     expect(find.byType(KEmpty), findsOneWidget);
+  });
+
+  testWidgets('Xoá tất cả sits on the heading row, not at the bottom', (
+    tester,
+  ) async {
+    await pumpOnline(tester, history: _recent);
+    final row = find.byKey(const ValueKey('online-recent-heading'));
+    expect(row, findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.text('Tìm gần đây')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: row, matching: find.text('Xoá tất cả')),
+      findsOneWidget,
+    );
+    expect(find.text('Xoá tất cả'), findsOneWidget);
+    final button = tester.getRect(find.text('Xoá tất cả'));
+    final lastRow = tester.getRect(find.text('Levitating'));
+    expect(button.bottom, lessThan(lastRow.top));
+    expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
   });
 
   testWidgets('row semantics carry the query', (tester) async {

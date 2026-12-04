@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../library/ui/selection/selection_inset.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../search/online_locations.dart';
 import '../search/online_source_gate.dart';
@@ -33,23 +34,38 @@ class OnlineSearchRoot extends ConsumerWidget {
         final desktop = FormFactor.of(context) == FormFactor.desktop;
         final gutter = desktop ? KLayout.gutterDesktop : KLayout.gutterMobile;
         if (missing != null && missing.isNotEmpty) {
-          return SingleChildScrollView(
-            padding: EdgeInsets.all(gutter),
-            child: OnlineFailureBand.needsConfig(
-              installId: installId,
-              sourceName: source,
-              fieldTitles: [for (final f in missing) f.title],
-            ),
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.all(gutter),
+                sliver: SliverToBoxAdapter(
+                  child: OnlineFailureBand.needsConfig(
+                    installId: installId,
+                    sourceName: source,
+                    fieldTitles: [for (final f in missing) f.title],
+                  ),
+                ),
+              ),
+              const SelectionInsetSliver(),
+            ],
           );
         }
-        return SingleChildScrollView(
-          padding: EdgeInsets.symmetric(horizontal: desktop ? gutter : 0),
-          child: RecentSearchList(
-            sourceName: source,
-            onOpen: (q) =>
-                openResults(context, ref, installId, q, viaInput: true),
-            onFill: (q) => context.push(OnlineLocations.input(installId, q: q)),
-          ),
+        return CustomScrollView(
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.symmetric(horizontal: desktop ? gutter : 0),
+              sliver: SliverToBoxAdapter(
+                child: RecentSearchList(
+                  sourceName: source,
+                  onOpen: (q) =>
+                      openResults(context, ref, installId, q, viaInput: true),
+                  onFill: (q) =>
+                      context.push(OnlineLocations.input(installId, q: q)),
+                ),
+              ),
+            ),
+            const SelectionInsetSliver(),
+          ],
         );
       },
     );

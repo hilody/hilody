@@ -5,10 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../library/ui/selection/selection_inset.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_search_controller.dart';
 import '../../state/search/online_search_state.dart';
-import '../../state/search/online_play.dart' show playedIdsProvider;
+import '../../state/search/online_play.dart'
+    show SearchListKey, playedIdsProvider;
 import '../../state/search/play_queue_cards.dart';
 import '../rows/online_section.dart';
 import '../states/failure_style.dart';
@@ -53,7 +55,8 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
     playOnlineCard(
       context,
       ref,
-      key: widget.searchKey,
+      installId: widget.searchKey.installId,
+      listKey: SearchListKey(widget.searchKey),
       sourceName: widget.sourceName,
       queue: _queue,
       index: index,
@@ -104,7 +107,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
     final l10n = AppLocalizations.of(context);
     // Keeps the "playing" mark alive for every row-less page too (a top
     // card or a shelf plays without any song row listening).
-    ref.watch(playedIdsProvider(widget.searchKey));
+    ref.watch(playedIdsProvider(SearchListKey(widget.searchKey)));
     final results = view is SearchResults ? view : null;
     _queue = results == null ? const [] : playQueueCards(results.sections);
     _leaveWhenGone(view);
@@ -156,7 +159,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
                   ...onlineSectionSlivers(
                     context,
                     section,
-                    searchKey: widget.searchKey,
+                    listKey: SearchListKey(widget.searchKey),
                     onPlay: _play,
                   ),
                 SliverToBoxAdapter(
@@ -167,6 +170,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
                     onRetry: _retry,
                   ),
                 ),
+                const SelectionInsetSliver(),
               ],
             ],
           ),

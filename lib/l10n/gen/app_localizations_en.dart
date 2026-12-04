@@ -6352,7 +6352,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsTranslateNoPluginBody =>
-      'Install a translation plugin (Google, DeepL, Gemini…) from the plugin store to translate lyrics.';
+      'Install a translation plugin from the plugin store to translate lyrics.';
 
   @override
   String get lyricsTranslateOpenStore => 'Open plugin store';
@@ -8653,7 +8653,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatGuideCloudBody =>
-      'Claude, Gemini, OpenAI… Install a plugin, then enter your API key (kept in the plugin\'s settings).';
+      'Install an AI plugin, then enter your API key (kept in the plugin\'s settings).';
 
   @override
   String get aiChatGuideCloudAction => 'Open the AI plugin store';
@@ -9800,7 +9800,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSetServicesEmpty =>
-      'No AI service installed. AI chat needs an AI plugin (for example Gemini or OpenAI-compatible) and your own API key.';
+      'No AI service installed. AI chat needs an AI plugin and your own API key.';
 
   @override
   String get aiSetServiceAdd => 'Add AI service';
@@ -10384,7 +10384,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineNoSourceMessage =>
-      'Install a music source plugin (Audius, ZingMP3, Radio Browser…) to search and play music online.';
+      'Install a music source plugin to search and play music online.';
 
   @override
   String get onlineAddSource => 'Add a music source';
@@ -10575,7 +10575,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineRetryReady => 'You can retry now';
 
   @override
-  String get onlineSourcesTitle => 'Extensions';
+  String get onlineSourcesTitle => 'Plugins';
 
   @override
   String onlineSourcesCount(int count) {
@@ -10589,10 +10589,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineSourcesClose => 'Close';
 
   @override
-  String get onlineSourcesFilterHint => 'Search extensions';
+  String get onlineSourcesFilterHint => 'Search plugins';
 
   @override
-  String get onlineSourcesChips => 'Extension type';
+  String get onlineSourcesChips => 'Plugin type';
 
   @override
   String get onlineSourcesChipMusic => 'Music sources';
@@ -10705,9 +10705,73 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String onlineSourcesButton(String source) {
-    return 'Extensions: $source';
+    return 'Plugin: $source';
   }
 
   @override
-  String get onlineSourcesButtonNone => 'Extensions: no source yet';
+  String get onlineSourcesButtonNone => 'Plugin: no source yet';
+
+  @override
+  String get onlineDiscoverTab => 'Discover';
+
+  @override
+  String onlineTabFailedTitle(String tab) {
+    return 'Couldn’t load “$tab”.';
+  }
+
+  @override
+  String onlineTabFailedMessage(String source) {
+    return '$source did not answer for this tab. The other tabs still work.';
+  }
+
+  @override
+  String onlineTabRefreshFailed(String tab) {
+    return 'Couldn’t refresh “$tab”.';
+  }
+
+  @override
+  String get onlineNextPageFailed => 'Couldn’t load the next page.';
+
+  @override
+  String onlineSectionFailedTitle(String section) {
+    return 'Couldn’t load “$section”.';
+  }
+
+  @override
+  String get onlineSectionFailedUntitled => 'Couldn’t load this section.';
+
+  @override
+  String get onlineEndOfList => 'End of list';
+
+  @override
+  String onlineManySongs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count+ songs',
+      one: '1+ song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onlineTabEmpty => 'This tab has nothing yet.';
+
+  @override
+  String get onlineTabsBackTooltip => 'Previous tab';
+
+  @override
+  String get onlineTabsForwardTooltip => 'Next tab';
+
+  @override
+  String get onlineTabsScrollBack => 'Scroll tabs back';
+
+  @override
+  String get onlineTabsScrollForward => 'Scroll tabs forward';
+
+  @override
+  String get onlineShelfScrollBack => 'Scroll back';
+
+  @override
+  String get onlineShelfScrollForward => 'Scroll forward';
 }

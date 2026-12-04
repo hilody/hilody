@@ -2,7 +2,7 @@
   "@@locale": "en",
   "aiSetServicesTitle": "AI services",
   "aiSetServicesHint": "Tap a service to open its plugin settings (API key, default model). New chats use the service you picked last in the chat.",
-  "aiSetServicesEmpty": "No AI service installed. AI chat needs an AI plugin (for example Gemini or OpenAI-compatible) and your own API key.",
+  "aiSetServicesEmpty": "No AI service installed. AI chat needs an AI plugin and your own API key.",
   "aiSetServiceAdd": "Add AI service",
   "aiSetServiceModelLastUsed": "{model} · last used",
   "@aiSetServiceModelLastUsed": {

@@ -4471,9 +4471,9 @@
       }
     }
   },
-  "lyricsTranslateNoPluginTitle": "Chưa có tiện ích dịch",
-  "lyricsTranslateNoPluginBody": "Cài một tiện ích dịch (Google, DeepL, Gemini…) từ kho tiện ích để dịch lời bài hát.",
-  "lyricsTranslateOpenStore": "Mở kho tiện ích",
+  "lyricsTranslateNoPluginTitle": "Chưa có plugin dịch",
+  "lyricsTranslateNoPluginBody": "Cài một plugin dịch từ kho plugin để dịch lời bài hát.",
+  "lyricsTranslateOpenStore": "Mở kho plugin",
   "lyricsTranslateServiceTitle": "Dịch vụ",
   "lyricsTranslateServiceUnset": "Chưa chọn dịch vụ",
   "lyricsTranslateServiceGone": "Dịch vụ mặc định đã bị gỡ, chọn dịch vụ khác",
@@ -4728,8 +4728,8 @@
   "lyricsTranslateScopeAll": "Mọi bài",
   "lyricsTranslateScopePro": "Chọn dịch vụ riêng cho bài hoặc hàng đợi: tính năng Pro",
   "lyricsTranslateServiceSection": "Dịch vụ",
-  "lyricsTranslateMoreServices": "Tải thêm tiện ích dịch",
-  "lyricsTranslateMoreServicesSub": "Mở kho tiện ích",
+  "lyricsTranslateMoreServices": "Tải thêm plugin dịch",
+  "lyricsTranslateMoreServicesSub": "Mở kho plugin",
   "lyricsTranslateTargetTitle": "Dịch sang",
   "lyricsTranslateTargetApp": "Theo ngôn ngữ ứng dụng",
   "lyricsTranslateTargetFailed": "Không lưu được ngôn ngữ",
@@ -6441,7 +6441,7 @@
   "@aiChatGuideCloudTitle": {
     "description": "Title of the cloud option of the no-plugin guide."
   },
-  "aiChatGuideCloudBody": "Claude, Gemini, OpenAI… Cài plugin rồi nhập API key của bạn (lưu trong cài đặt của plugin).",
+  "aiChatGuideCloudBody": "Cài một plugin AI rồi nhập API key của bạn (lưu trong cài đặt của plugin).",
   "@aiChatGuideCloudBody": {
     "description": "Description of the cloud option of the no-plugin guide."
   },
@@ -7804,7 +7804,7 @@
   },
   "aiSetServicesTitle": "Dịch vụ AI",
   "aiSetServicesHint": "Bấm một dịch vụ để mở cài đặt của plugin (API key, model mặc định). Cuộc mới dùng dịch vụ bạn chọn gần nhất trong chat.",
-  "aiSetServicesEmpty": "Chưa cài dịch vụ AI nào. Trò chuyện AI cần một plugin AI (vd. Gemini, OpenAI-compatible) và API key của bạn.",
+  "aiSetServicesEmpty": "Chưa cài dịch vụ AI nào. Trò chuyện AI cần một plugin AI và API key của bạn.",
   "aiSetServiceAdd": "Thêm dịch vụ AI",
   "aiSetServiceModelLastUsed": "{model} · dùng gần nhất",
   "@aiSetServiceModelLastUsed": {
@@ -8154,7 +8154,7 @@
     }
   },
   "onlineNoSourceTitle": "Chưa có nguồn trực tuyến nào.",
-  "onlineNoSourceMessage": "Cài một plugin nguồn nhạc (Audius, ZingMP3, Radio Browser…) để tìm và nghe nhạc trực tuyến.",
+  "onlineNoSourceMessage": "Cài một plugin nguồn nhạc để tìm và nghe nhạc trực tuyến.",
   "onlineAddSource": "Thêm nguồn nhạc",
   "onlineOfflineTitle": "Không có mạng.",
   "onlineOfflineMessage": "Trực tuyến cần mạng. Nhạc trong máy vẫn nghe được ở Thư viện.",
@@ -8319,7 +8319,7 @@
     }
   },
   "onlineRetryReady": "Có thể thử lại",
-  "onlineSourcesTitle": "Tiện ích",
+  "onlineSourcesTitle": "Plugin",
   "onlineSourcesCount": "· {count}",
   "@onlineSourcesCount": {
     "placeholders": {
@@ -8330,8 +8330,8 @@
   },
   "onlineSourcesStore": "Mở kho plugin",
   "onlineSourcesClose": "Đóng",
-  "onlineSourcesFilterHint": "Tìm tiện ích",
-  "onlineSourcesChips": "Loại tiện ích",
+  "onlineSourcesFilterHint": "Tìm plugin",
+  "onlineSourcesChips": "Loại plugin",
   "onlineSourcesChipMusic": "Nguồn nhạc",
   "onlineSourcesChipCloud": "Đám mây",
   "onlineSourcesInUse": "Đang dùng",
@@ -8398,7 +8398,7 @@
   "onlineSourcesCloudDropboxDesc": "Đăng nhập Dropbox",
   "onlineSourcesCloudOnedrive": "OneDrive",
   "onlineSourcesCloudOnedriveDesc": "Đăng nhập Microsoft",
-  "onlineSourcesButton": "Tiện ích: {source}",
+  "onlineSourcesButton": "Plugin: {source}",
   "@onlineSourcesButton": {
     "placeholders": {
       "source": {
@@ -8406,5 +8406,56 @@
       }
     }
   },
-  "onlineSourcesButtonNone": "Tiện ích: chưa có nguồn"
+  "onlineSourcesButtonNone": "Plugin: chưa có nguồn",
+  "onlineDiscoverTab": "Khám phá",
+  "onlineTabFailedTitle": "Không tải được “{tab}”.",
+  "@onlineTabFailedTitle": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineTabFailedMessage": "{source} không trả lời cho tab này. Các tab khác vẫn dùng được.",
+  "@onlineTabFailedMessage": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineTabRefreshFailed": "Không làm mới được “{tab}”.",
+  "@onlineTabRefreshFailed": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineNextPageFailed": "Không tải được trang tiếp theo.",
+  "onlineSectionFailedTitle": "Không tải được “{section}”.",
+  "@onlineSectionFailedTitle": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSectionFailedUntitled": "Không tải được phần này.",
+  "onlineEndOfList": "Hết danh sách",
+  "onlineManySongs": "{count}+ bài",
+  "@onlineManySongs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineTabEmpty": "Tab này chưa có nội dung.",
+  "onlineTabsBackTooltip": "Tab trước",
+  "onlineTabsForwardTooltip": "Tab sau",
+  "onlineTabsScrollBack": "Cuộn tab lùi",
+  "onlineTabsScrollForward": "Cuộn tab tới",
+  "onlineShelfScrollBack": "Cuộn lùi",
+  "onlineShelfScrollForward": "Cuộn tới"
 }

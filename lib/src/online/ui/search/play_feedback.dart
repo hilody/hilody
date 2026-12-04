@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
-import '../../state/search/online_search_controller.dart' show SearchKey;
 
 /// Plays the card at [index] of [queue] and tells the user when it did not
 /// work. The messenger and texts are taken before the first await; [mounted]
@@ -13,21 +12,24 @@ import '../../state/search/online_search_controller.dart' show SearchKey;
 Future<void> playOnlineCard(
   BuildContext context,
   WidgetRef ref, {
-  required SearchKey key,
+  required String installId,
+  required OnlineListKey listKey,
   required String sourceName,
   required List<OnlineCard> queue,
   required int index,
   required bool Function() mounted,
+  bool shuffle = false,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final failedText = AppLocalizations.of(context).libraryPlayFailed;
   final action = ref.read(onlinePlayActionProvider);
-  final played = ref.read(playedIdsProvider(key).notifier);
+  final played = ref.read(playedIdsProvider(listKey).notifier);
   final result = await action.playFrom(
-    key.installId,
+    installId,
     sourceName,
     queue,
     index,
+    shuffle: shuffle,
     onUpserted: (ids) {
       if (mounted()) played.record(ids);
     },

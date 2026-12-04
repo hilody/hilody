@@ -4507,7 +4507,7 @@
     }
   },
   "lyricsTranslateNoPluginTitle": "No translation plugin yet",
-  "lyricsTranslateNoPluginBody": "Install a translation plugin (Google, DeepL, Gemini…) from the plugin store to translate lyrics.",
+  "lyricsTranslateNoPluginBody": "Install a translation plugin from the plugin store to translate lyrics.",
   "lyricsTranslateOpenStore": "Open plugin store",
   "lyricsTranslateServiceTitle": "Service",
   "lyricsTranslateServiceUnset": "No service chosen",
@@ -6529,7 +6529,7 @@
   "@aiChatGuideCloudTitle": {
     "description": "Title of the cloud option of the no-plugin guide."
   },
-  "aiChatGuideCloudBody": "Claude, Gemini, OpenAI… Install a plugin, then enter your API key (kept in the plugin's settings).",
+  "aiChatGuideCloudBody": "Install an AI plugin, then enter your API key (kept in the plugin's settings).",
   "@aiChatGuideCloudBody": {
     "description": "Description of the cloud option of the no-plugin guide."
   },
@@ -7892,7 +7892,7 @@
   },
   "aiSetServicesTitle": "AI services",
   "aiSetServicesHint": "Tap a service to open its plugin settings (API key, default model). New chats use the service you picked last in the chat.",
-  "aiSetServicesEmpty": "No AI service installed. AI chat needs an AI plugin (for example Gemini or OpenAI-compatible) and your own API key.",
+  "aiSetServicesEmpty": "No AI service installed. AI chat needs an AI plugin and your own API key.",
   "aiSetServiceAdd": "Add AI service",
   "aiSetServiceModelLastUsed": "{model} · last used",
   "@aiSetServiceModelLastUsed": {
@@ -8294,7 +8294,7 @@
     }
   },
   "onlineNoSourceTitle": "No online sources yet.",
-  "onlineNoSourceMessage": "Install a music source plugin (Audius, ZingMP3, Radio Browser…) to search and play music online.",
+  "onlineNoSourceMessage": "Install a music source plugin to search and play music online.",
   "onlineAddSource": "Add a music source",
   "onlineOfflineTitle": "No network.",
   "onlineOfflineMessage": "Online needs a network. Music on this device still plays from Library.",
@@ -8459,7 +8459,7 @@
     }
   },
   "onlineRetryReady": "You can retry now",
-  "onlineSourcesTitle": "Extensions",
+  "onlineSourcesTitle": "Plugins",
   "onlineSourcesCount": "· {count}",
   "@onlineSourcesCount": {
     "placeholders": {
@@ -8470,8 +8470,8 @@
   },
   "onlineSourcesStore": "Open plugin store",
   "onlineSourcesClose": "Close",
-  "onlineSourcesFilterHint": "Search extensions",
-  "onlineSourcesChips": "Extension type",
+  "onlineSourcesFilterHint": "Search plugins",
+  "onlineSourcesChips": "Plugin type",
   "onlineSourcesChipMusic": "Music sources",
   "onlineSourcesChipCloud": "Cloud",
   "onlineSourcesInUse": "In use",
@@ -8538,7 +8538,7 @@
   "onlineSourcesCloudDropboxDesc": "Sign in with Dropbox",
   "onlineSourcesCloudOnedrive": "OneDrive",
   "onlineSourcesCloudOnedriveDesc": "Sign in with Microsoft",
-  "onlineSourcesButton": "Extensions: {source}",
+  "onlineSourcesButton": "Plugin: {source}",
   "@onlineSourcesButton": {
     "placeholders": {
       "source": {
@@ -8546,5 +8546,56 @@
       }
     }
   },
-  "onlineSourcesButtonNone": "Extensions: no source yet"
+  "onlineSourcesButtonNone": "Plugin: no source yet",
+  "onlineDiscoverTab": "Discover",
+  "onlineTabFailedTitle": "Couldn’t load “{tab}”.",
+  "@onlineTabFailedTitle": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineTabFailedMessage": "{source} did not answer for this tab. The other tabs still work.",
+  "@onlineTabFailedMessage": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineTabRefreshFailed": "Couldn’t refresh “{tab}”.",
+  "@onlineTabRefreshFailed": {
+    "placeholders": {
+      "tab": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineNextPageFailed": "Couldn’t load the next page.",
+  "onlineSectionFailedTitle": "Couldn’t load “{section}”.",
+  "@onlineSectionFailedTitle": {
+    "placeholders": {
+      "section": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSectionFailedUntitled": "Couldn’t load this section.",
+  "onlineEndOfList": "End of list",
+  "onlineManySongs": "{count, plural, =1{1+ song} other{{count}+ songs}}",
+  "@onlineManySongs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onlineTabEmpty": "This tab has nothing yet.",
+  "onlineTabsBackTooltip": "Previous tab",
+  "onlineTabsForwardTooltip": "Next tab",
+  "onlineTabsScrollBack": "Scroll tabs back",
+  "onlineTabsScrollForward": "Scroll tabs forward",
+  "onlineShelfScrollBack": "Scroll back",
+  "onlineShelfScrollForward": "Scroll forward"
 }

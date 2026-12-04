@@ -33,6 +33,7 @@ class FakePlay implements OnlinePlayAction {
     String sourceName,
     List<OnlineCard> cards,
     int tapped, {
+    bool shuffle = false,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
   }) async {
     calls.add((

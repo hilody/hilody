@@ -5888,14 +5888,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get lyricsTranslateNoPluginTitle => 'Chưa có tiện ích dịch';
+  String get lyricsTranslateNoPluginTitle => 'Chưa có plugin dịch';
 
   @override
   String get lyricsTranslateNoPluginBody =>
-      'Cài một tiện ích dịch (Google, DeepL, Gemini…) từ kho tiện ích để dịch lời bài hát.';
+      'Cài một plugin dịch từ kho plugin để dịch lời bài hát.';
 
   @override
-  String get lyricsTranslateOpenStore => 'Mở kho tiện ích';
+  String get lyricsTranslateOpenStore => 'Mở kho plugin';
 
   @override
   String get lyricsTranslateServiceTitle => 'Dịch vụ';
@@ -6159,10 +6159,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslateServiceSection => 'Dịch vụ';
 
   @override
-  String get lyricsTranslateMoreServices => 'Tải thêm tiện ích dịch';
+  String get lyricsTranslateMoreServices => 'Tải thêm plugin dịch';
 
   @override
-  String get lyricsTranslateMoreServicesSub => 'Mở kho tiện ích';
+  String get lyricsTranslateMoreServicesSub => 'Mở kho plugin';
 
   @override
   String get lyricsTranslateTargetTitle => 'Dịch sang';
@@ -8097,7 +8097,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatGuideCloudBody =>
-      'Claude, Gemini, OpenAI… Cài plugin rồi nhập API key của bạn (lưu trong cài đặt của plugin).';
+      'Cài một plugin AI rồi nhập API key của bạn (lưu trong cài đặt của plugin).';
 
   @override
   String get aiChatGuideCloudAction => 'Mở kho plugin AI';
@@ -9066,7 +9066,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetServicesEmpty =>
-      'Chưa cài dịch vụ AI nào. Trò chuyện AI cần một plugin AI (vd. Gemini, OpenAI-compatible) và API key của bạn.';
+      'Chưa cài dịch vụ AI nào. Trò chuyện AI cần một plugin AI và API key của bạn.';
 
   @override
   String get aiSetServiceAdd => 'Thêm dịch vụ AI';
@@ -9646,7 +9646,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineNoSourceMessage =>
-      'Cài một plugin nguồn nhạc (Audius, ZingMP3, Radio Browser…) để tìm và nghe nhạc trực tuyến.';
+      'Cài một plugin nguồn nhạc để tìm và nghe nhạc trực tuyến.';
 
   @override
   String get onlineAddSource => 'Thêm nguồn nhạc';
@@ -9833,7 +9833,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineRetryReady => 'Có thể thử lại';
 
   @override
-  String get onlineSourcesTitle => 'Tiện ích';
+  String get onlineSourcesTitle => 'Plugin';
 
   @override
   String onlineSourcesCount(int count) {
@@ -9847,10 +9847,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineSourcesClose => 'Đóng';
 
   @override
-  String get onlineSourcesFilterHint => 'Tìm tiện ích';
+  String get onlineSourcesFilterHint => 'Tìm plugin';
 
   @override
-  String get onlineSourcesChips => 'Loại tiện ích';
+  String get onlineSourcesChips => 'Loại plugin';
 
   @override
   String get onlineSourcesChipMusic => 'Nguồn nhạc';
@@ -9963,9 +9963,67 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String onlineSourcesButton(String source) {
-    return 'Tiện ích: $source';
+    return 'Plugin: $source';
   }
 
   @override
-  String get onlineSourcesButtonNone => 'Tiện ích: chưa có nguồn';
+  String get onlineSourcesButtonNone => 'Plugin: chưa có nguồn';
+
+  @override
+  String get onlineDiscoverTab => 'Khám phá';
+
+  @override
+  String onlineTabFailedTitle(String tab) {
+    return 'Không tải được “$tab”.';
+  }
+
+  @override
+  String onlineTabFailedMessage(String source) {
+    return '$source không trả lời cho tab này. Các tab khác vẫn dùng được.';
+  }
+
+  @override
+  String onlineTabRefreshFailed(String tab) {
+    return 'Không làm mới được “$tab”.';
+  }
+
+  @override
+  String get onlineNextPageFailed => 'Không tải được trang tiếp theo.';
+
+  @override
+  String onlineSectionFailedTitle(String section) {
+    return 'Không tải được “$section”.';
+  }
+
+  @override
+  String get onlineSectionFailedUntitled => 'Không tải được phần này.';
+
+  @override
+  String get onlineEndOfList => 'Hết danh sách';
+
+  @override
+  String onlineManySongs(int count) {
+    return '$count+ bài';
+  }
+
+  @override
+  String get onlineTabEmpty => 'Tab này chưa có nội dung.';
+
+  @override
+  String get onlineTabsBackTooltip => 'Tab trước';
+
+  @override
+  String get onlineTabsForwardTooltip => 'Tab sau';
+
+  @override
+  String get onlineTabsScrollBack => 'Cuộn tab lùi';
+
+  @override
+  String get onlineTabsScrollForward => 'Cuộn tab tới';
+
+  @override
+  String get onlineShelfScrollBack => 'Cuộn lùi';
+
+  @override
+  String get onlineShelfScrollForward => 'Cuộn tới';
 }

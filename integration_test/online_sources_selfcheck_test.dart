@@ -98,10 +98,10 @@ Future<void> _fit(WidgetTester tester, ShotShell shell) =>
     fitWindow(tester, shell);
 
 /// The sources button: the current source's avatar, or the puzzle piece with
-/// no source. Both are named "Tiện ích: ...".
+/// no source. Both are named "Plugin: ...".
 Finder get _sourcesButton => find
     .byWidgetPredicate(
-      (w) => w is KIconButton && w.tooltip.startsWith('Tiện ích'),
+      (w) => w is KIconButton && w.tooltip.startsWith('Plugin'),
     )
     .first;
 

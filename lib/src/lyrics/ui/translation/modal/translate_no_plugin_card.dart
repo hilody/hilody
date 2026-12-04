@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 
-/// "Chưa có tiện ích dịch": shown instead of the service rows when no
+/// "Chưa có plugin dịch": shown instead of the service rows when no
 /// translate plugin is installed. [onOpenStore] opens the plugin store on the
 /// translation plugins.
 class TranslateNoPluginCard extends StatelessWidget {

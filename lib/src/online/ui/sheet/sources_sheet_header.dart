@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 
-/// "Tiện ích · N", the plugin store button and ✕. The ✕ takes the first
+/// "Plugin · N", the plugin store button and ✕. The ✕ takes the first
 /// keyboard focus, so Enter / Esc / ↓ work as soon as the sheet opens.
 class SourcesSheetHeader extends StatelessWidget {
   const SourcesSheetHeader({

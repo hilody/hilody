@@ -8,7 +8,7 @@ import '../../lyrics_settings_link.dart';
 import 'translate_frame.dart';
 
 /// The plugin store filtered to translation plugins (`?kind=translate`),
-/// where "Mở kho tiện ích" and "Tải thêm tiện ích dịch" lead. The route
+/// where "Mở kho plugin" and "Tải thêm plugin dịch" lead. The route
 /// belongs to `screens/plugins`, which this module cannot import.
 const String translatePluginStoreLocation = '/settings/plugins?kind=translate';
 
@@ -35,7 +35,7 @@ String get translateSettingsLocation => lyricsTranslationSettingsLocation;
 String translatePluginPageLocation(String installId) =>
     pluginPageLocation(installId, section: pluginPageConfigSection);
 
-/// "Mở kho tiện ích" / "Tải thêm tiện ích dịch".
+/// "Mở kho plugin" / "Tải thêm plugin dịch".
 void openTranslateStore(
   BuildContext context,
   WidgetRef ref,
