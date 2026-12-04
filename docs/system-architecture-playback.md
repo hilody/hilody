@@ -83,6 +83,16 @@ in a list rebuilds every row on every change.
 contracts; their description is in
 [system-architecture-library.md](./system-architecture-library.md).
 
+`TrackInfo.remote` (`media/domain/remote_track_info.dart`: source id, install
+id, account, locator, cover link, song link) is set for a `remote` row whose
+source is a plugin with a `root` (also after the plugin is removed). It says
+which install the row came from, not whether it can play: playback decides
+that. `trackInfoFromRow` takes the source (`pluginSource`, required) from one
+query on `sources` per chunk, run only when the chunk holds remote rows; the
+live watcher does not follow `sources` (`kind`, `root`, `account` never
+change). A remote row's `format` is its `codec` only (null until audio info is
+stored), never derived from the locator.
+
 ## Cover colours (read side)
 
 `lib/src/playback/state/cover_providers.dart`:
