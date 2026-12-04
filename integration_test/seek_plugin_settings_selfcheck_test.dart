@@ -259,9 +259,25 @@ void main() {
       await tester.pump();
     }
 
+    /// The page's own vertical scrollable: the widest one (on desktop the
+    /// sidebar list comes first in the tree and is narrow).
+    Finder pageScrollable() {
+      final all = find.byType(Scrollable).evaluate().toList();
+      Element? best;
+      var bestWidth = -1.0;
+      for (final e in all) {
+        final w = (e.renderObject! as RenderBox).size.width;
+        if (w > bestWidth) {
+          bestWidth = w;
+          best = e;
+        }
+      }
+      return find.byWidget(best!.widget);
+    }
+
     Future<void> reveal(Finder finder, {Finder? within}) async {
       final scrollable = within == null
-          ? find.byType(Scrollable).first
+          ? pageScrollable()
           : find
                 .descendant(of: within, matching: find.byType(Scrollable))
                 .first;
@@ -826,7 +842,8 @@ void main() {
         );
         await shot('unreadable-chosen-group');
         // Xem trước notice (top of the page).
-        await tester.drag(find.byType(Scrollable).first, const Offset(0, 4000));
+        final pos = tester.state<ScrollableState>(pageScrollable()).position;
+        pos.jumpTo(pos.minScrollExtent);
         await settle();
         check(
           find
@@ -1023,17 +1040,24 @@ void main() {
         find.text(t.pluginsRemovePackage).evaluate().isNotEmpty,
         'remove dialog: package line missing',
       );
+      final dlg = find.byType(AlertDialog);
+      check(
+        find
+                .descendant(of: dlg, matching: find.byType(KSwitchRow))
+                .evaluate()
+                .isEmpty &&
+            find
+                .descendant(of: dlg, matching: find.byType(KCheckMark))
+                .evaluate()
+                .isEmpty,
+        'remove dialog has a "don\'t ask again" control',
+      );
       check(
         find
             .text('${t.pluginsRemoveSeekBars} ${t.pluginsRemoveSeekStar}')
             .evaluate()
             .isNotEmpty,
         'remove dialog: "Thanh tua về Vạch. ★ về Thanh phẳng." line missing',
-      );
-      check(
-        find.byType(KSwitchRow).evaluate().isEmpty &&
-            find.byType(KCheckMark).evaluate().isEmpty,
-        'remove dialog has a "don\'t ask again" control',
       );
       await shot('remove-dialog-both');
       // Cancel changes nothing.
@@ -1050,6 +1074,13 @@ void main() {
                 PluginFallback(ghostId),
         'remove cancel changed something',
       );
+      check(
+        find.byType(SeekBarPluginSheet).evaluate().isEmpty &&
+            router.routeInformationProvider.value.uri.path ==
+                SettingsPaths.seekBar,
+        'sheet still open or page left after remove cancel',
+      );
+      await openPluginSheet('ghost');
       await openRemoveDialog();
       await tapC(find.text(t.pluginsRemoveConfirm));
       await until(
