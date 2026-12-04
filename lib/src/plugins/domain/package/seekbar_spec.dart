@@ -140,8 +140,8 @@ final class SpriteThumb extends SeekbarThumb {
   final int paused;
 }
 
-/// A Lottie thumb. Parsed so the format is complete; install refuses it
-/// until the app can draw it.
+/// A Lottie thumb. Its file is held to `lottie_rules.dart` at install and at
+/// load.
 final class LottieThumb extends SeekbarThumb {
   const LottieThumb({
     required this.lottie,

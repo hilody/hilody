@@ -8272,6 +8272,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String pluginsReasonAssetLottie(String detail, String reason) {
+    return '$detail: this Lottie file breaks a limit ($reason)';
+  }
+
+  @override
   String get pluginsReasonAssetNote =>
       'Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.';
 

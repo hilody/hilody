@@ -76,6 +76,8 @@ String packageProblemText(AppLocalizations l10n, PackageProblem problem) {
     MissingScript() => l10n.pluginsReasonMissingScript(detail),
     ScriptNotUtf8() => l10n.pluginsReasonScriptNotUtf8(detail),
     MissingAsset() => l10n.pluginsReasonAssetMissing(detail),
+    InvalidAsset(:final reason) when detail.endsWith('.json') =>
+      l10n.pluginsReasonAssetLottie(detail, reason),
     InvalidAsset(:final reason) => switch (reason) {
       ImageProblem.format => l10n.pluginsReasonAssetFormat(detail),
       ImageProblem.animated => l10n.pluginsReasonAssetAnimated(detail),

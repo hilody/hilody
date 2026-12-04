@@ -1,6 +1,4 @@
 import 'json_read.dart';
-import 'package_problem.dart';
-import 'seekbar_features.dart';
 import 'seekbar_field_read.dart';
 import 'seekbar_limits.dart';
 import 'seekbar_spec.dart';
@@ -26,10 +24,9 @@ const _emitterKeys = {
   'fade',
 };
 
-/// Reads `seekbar.thumb`. Strict also refuses a Lottie thumb with
-/// `UnsupportedFeature('seekbar.thumb.lottie')` once the rest of the block
-/// reads cleanly: the app cannot draw it yet. Lenient: throws for a part that
-/// cannot be repaired; the caller drops it.
+/// Reads `seekbar.thumb`. A Lottie thumb's file is checked against the
+/// Lottie rules with the assets (`lottie_rules.dart`), not here. Lenient:
+/// throws for a part that cannot be repaired; the caller drops it.
 SeekbarThumb readSeekbarThumb(Object? value, SeekbarFields f) {
   const path = 'seekbar.thumb';
   final raw = asObject(value);
@@ -104,9 +101,6 @@ SeekbarThumb _lottie(
     pausedFrame = paused is int && paused >= 0
         ? paused
         : f.refuse('$path.paused', 0);
-  }
-  if (f.strict) {
-    throw const PackageProblemError(UnsupportedFeature(lottieFeature));
   }
   return LottieThumb(
     lottie: file,

@@ -1285,6 +1285,17 @@
       }
     }
   },
+  "pluginsReasonAssetLottie": "{detail}: tệp Lottie vượt giới hạn cho phép ({reason})",
+  "@pluginsReasonAssetLottie": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsReasonAssetNote": "Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa 2048 px; cả gói tối đa 1 MB.",
   "pluginsReasonLottie": "Cần bản Kanaru mới hơn để dùng hình động Lottie",
   "pluginsProblemNewerBodyLottie": "{name} dùng con trỏ hoạt ảnh Lottie, bản Kanaru này chưa hỗ trợ. Hãy cập nhật Kanaru rồi cài lại.",

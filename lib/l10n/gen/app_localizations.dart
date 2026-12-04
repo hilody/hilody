@@ -12291,6 +12291,12 @@ abstract class AppLocalizations {
   /// **'{detail}: the image cannot be used'**
   String pluginsReasonAssetOther(String detail);
 
+  /// No description provided for @pluginsReasonAssetLottie.
+  ///
+  /// In en, this message translates to:
+  /// **'{detail}: this Lottie file breaks a limit ({reason})'**
+  String pluginsReasonAssetLottie(String detail, String reason);
+
   /// No description provided for @pluginsReasonAssetNote.
   ///
   /// In en, this message translates to:

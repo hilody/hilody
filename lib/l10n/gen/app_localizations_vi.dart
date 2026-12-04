@@ -7735,6 +7735,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String pluginsReasonAssetLottie(String detail, String reason) {
+    return '$detail: tệp Lottie vượt giới hạn cho phép ($reason)';
+  }
+
+  @override
   String get pluginsReasonAssetNote =>
       'Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa 2048 px; cả gói tối đa 1 MB.';
 

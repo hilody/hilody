@@ -6103,6 +6103,17 @@
       }
     }
   },
+  "pluginsReasonAssetLottie": "{detail}: this Lottie file breaks a limit ({reason})",
+  "@pluginsReasonAssetLottie": {
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsReasonAssetNote": "Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.",
   "pluginsReasonLottie": "Needs a newer Kanaru to use the Lottie animation",
   "pluginsProblemNewerBodyLottie": "{name} uses an animated Lottie thumb, which this version of Kanaru does not support yet. Update Kanaru, then install it again.",
