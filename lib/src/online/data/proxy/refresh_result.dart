@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../../playback/domain/remote_playback.dart';
 import '../../domain/contract/stream_answer.dart';
 
@@ -38,8 +40,10 @@ final class RefreshAbandoned extends RefreshResult {
 
 /// Swaps the playthrough's state to [answer]. May await (HLS reloads its
 /// playlists), bounded by [deadline]; must make its swap in one synchronous
-/// step at its end, after its own ended / dead check. Null = adopted.
-typedef RefreshAdopt = Future<RemoteFailure?> Function(
+/// step at its end, after its own ended / dead check. Null = adopted. A
+/// callback with nothing to await returns synchronously, so the refresh bumps
+/// the generation in the same step as the swap.
+typedef RefreshAdopt = FutureOr<RemoteFailure?> Function(
   StreamAnswer answer,
   DateTime deadline,
 );

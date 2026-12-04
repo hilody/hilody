@@ -125,7 +125,7 @@ Future<void> r3EarlyExpiry(RefreshRig r) async {
   final lateMs = fresh.single.atMs - first.atMs;
   expect(
     lateMs,
-    inInclusiveRange(2800, 8000),
+    inInclusiveRange(2800, 5999),
     reason: 'early run after $lateMs ms',
   );
   final asked = _requests(r, 'd');

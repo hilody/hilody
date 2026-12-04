@@ -265,12 +265,10 @@ void main() {
       expect(await forbidden, isA<Refreshed>());
       expect(p.answerGen, 2);
       expect(adoptDeadlines, hasLength(1));
-      // The dropped run left the flight to the newer one: a joiner of the
-      // urgent run still shares it.
       expect(clock.pendingTimers, 0);
     });
 
-    test('an early answer that lands after the drop is not adopted', () async {
+    test('a joiner of the urgent run shares it after the drop', () async {
       final early = refresh.refresh(
         RefreshCause.early,
         deadline: inSeconds(40),
@@ -287,11 +285,52 @@ void main() {
       );
       await settle();
       expect(client.calls, hasLength(2));
-      client.calls[1].result.complete(_answer());
+      client.calls[1].result.complete(_answer(path: 'urgent'));
       expect(await forbidden, isA<Refreshed>());
       expect(await joiner, isA<Refreshed>());
       expect(await early, isA<RefreshAbandoned>());
       expect(adoptDeadlines, hasLength(1));
+    });
+
+    test('an early answer that lands after the drop is not adopted', () async {
+      final early = refresh.refresh(
+        RefreshCause.early,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      // The early answer is delivered and the 403 drops the run in the same
+      // turn: the run sees its answer only after it was cancelled.
+      client.calls[0].result.complete(_answer(path: 'early'));
+      final forbidden = refresh.refresh(
+        RefreshCause.forbidden,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      expect(await early, isA<RefreshAbandoned>());
+      expect(adoptDeadlines, isEmpty);
+      expect(p.answerGen, 1);
+      client.calls[1].result.complete(_answer(path: 'urgent'));
+      expect(await forbidden, isA<Refreshed>());
+      expect(adoptDeadlines, hasLength(1));
+      expect(p.answerGen, 2);
+    });
+
+    test('a 403 refused for lack of time leaves the early run alone', () async {
+      final early = refresh.refresh(
+        RefreshCause.early,
+        deadline: inSeconds(40),
+      );
+      await settle();
+      final forbidden = await refresh.refresh(
+        RefreshCause.forbidden,
+        deadline: inSeconds(7),
+      );
+      expect((forbidden as RefreshRefused).why, RefreshRefusal.noTime);
+      expect(client.calls, hasLength(1));
+      expect(client.calls.single.cancel!.isCancelled, isFalse);
+      client.calls.single.result.complete(_answer());
+      expect(await early, isA<Refreshed>());
+      expect(p.answerGen, 2);
     });
   });
 
@@ -564,6 +603,27 @@ void main() {
       await r;
       expect(p.validUntil, isNull);
     });
+  });
+
+  test('a synchronous adopt and the generation bump are one step', () async {
+    int? seen;
+    final sync = StreamRefresh(
+      p,
+      runs: client,
+      installs: installs,
+      clock: clock,
+      limits: const ProxyLimits(),
+      adopt: (answer, deadline) {
+        // Runs after the current synchronous block, before any later turn.
+        scheduleMicrotask(() => seen = p.answerGen);
+        return null;
+      },
+    );
+    final r = sync.refresh(RefreshCause.forbidden, deadline: inSeconds(40));
+    await settle();
+    client.calls.single.result.complete(_answer());
+    await r;
+    expect(seen, 2);
   });
 
   group('progressive adopt', () {

@@ -6,7 +6,7 @@ import 'refresh_result.dart';
 /// The progressive adopt: the new answer's url is followed from the origin
 /// at the next chunk (the splice guard checks the total there).
 RefreshAdopt adoptProgressive(Playthrough p, String sourceName) =>
-    (answer, deadline) async {
+    (answer, deadline) {
       if (answer.container == StreamContainer.hls) {
         return failureOfRefusal(
           ProxyRefusal.badAnswer,

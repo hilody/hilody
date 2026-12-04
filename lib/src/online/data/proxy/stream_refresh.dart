@@ -56,19 +56,12 @@ class StreamRefresh {
       return const RefreshRefused(RefreshRefusal.ended);
     }
     final flight = _flight;
-    if (flight != null) {
-      // A 403 never waits in the queue of a background run: that run is
-      // dropped and the 403 starts its own, urgent one.
-      if (cause != RefreshCause.forbidden ||
-          _flightCause != RefreshCause.early) {
-        return _bounded(flight, deadline);
-      }
-      _flightRun?.cancel();
-      _flight = null;
-      _flightCause = null;
-      _flightRun = null;
-    }
-    // Refusals first: a refusal spends nothing.
+    // A 403 drops a background run and starts its own urgent one, unless
+    // its own refresh is refused.
+    final dropsEarly =
+        cause == RefreshCause.forbidden && _flightCause == RefreshCause.early;
+    if (flight != null && !dropsEarly) return _bounded(flight, deadline);
+    // Refusals first: a refusal spends nothing, and cancels nothing.
     if (cause == RefreshCause.early) {
       if (_earlyGen == _p.answerGen) {
         return const RefreshRefused(RefreshRefusal.earlyDone);
@@ -78,6 +71,12 @@ class StreamRefresh {
     }
     if (deadline.difference(_clock.now()) < _limits.refreshReserve) {
       return const RefreshRefused(RefreshRefusal.noTime);
+    }
+    if (flight != null) {
+      _flightRun?.cancel();
+      _flight = null;
+      _flightCause = null;
+      _flightRun = null;
     }
     if (cause == RefreshCause.early) {
       _earlyGen = _p.answerGen;
@@ -176,7 +175,11 @@ class StreamRefresh {
         case ResolvedStream(:final answer):
           // A run dropped for a newer one never swaps its answer in.
           if (run.isCancelled) return const RefreshAbandoned();
-          final failure = await _adopt(answer, deadline);
+          // A sync adopt and the generation bump are one step.
+          final adopting = _adopt(answer, deadline);
+          final failure = adopting is Future<RemoteFailure?>
+              ? await adopting
+              : adopting;
           if (p.ended || p.dead != null || p.token.isCancelled) {
             return const RefreshAbandoned();
           }

@@ -15,8 +15,6 @@ import 'support/proxy_world.dart';
 import 'support/rig_checks.dart';
 import 'support/sniff_bytes.dart';
 
-/// An expired link mid-track: one fresh resolve per incident, then the body
-/// goes on from the byte it had reached.
 /// Passes every refresh through and notes its cause.
 class _Spy implements StreamRefresh {
   _Spy(this.inner);
@@ -34,6 +32,8 @@ class _Spy implements StreamRefresh {
   }
 }
 
+/// An expired link mid-track: one fresh resolve per incident, then the body
+/// goes on from the byte it had reached.
 void main() {
   final pr = PumpHarness();
   final logs = RigLogs();

@@ -134,7 +134,7 @@ void main() {
       () async {
         await pr.start(
           data: mp3Stream(size),
-          limits: pumpLimits,
+          limits: manualLimits,
           clock: ManualOpenClock(),
         );
         final u = await pr.opened();
