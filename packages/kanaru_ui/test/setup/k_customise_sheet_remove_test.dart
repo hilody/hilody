@@ -64,4 +64,47 @@ void main() {
       throwsAssertionError,
     );
   });
+
+  testWidgets('a lone remove button sits at the far end, like beside reset', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        KCustomiseSheetFrame(
+          title: 't',
+          closeTooltip: 'Đóng',
+          onClose: () {},
+          removeTooltip: 'Gỡ plugin',
+          onRemove: () {},
+          children: const [Text('x')],
+        ),
+      ),
+    );
+    final button = tester.getRect(byIconButton('Gỡ plugin'));
+    // Right edge of the body (24 dp padding inside the 400 dp window).
+    expect(button.right, closeTo(400 - 24, 12));
+    expect(button.left, greaterThan(200));
+  });
+
+  testWidgets('a lazy sheet list builds only the rows near the top', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final built = <int>[];
+    await tester.pumpWidget(
+      host(
+        KSheetLazyList(
+          itemCount: 100,
+          itemBuilder: (context, i) {
+            built.add(i);
+            return const SizedBox(height: 100);
+          },
+        ),
+      ),
+    );
+    expect(built, isNotEmpty);
+    expect(built.length, lessThan(20));
+    expect(tester.getSize(find.byType(KSheetLazyList)).height, 480);
+  });
 }

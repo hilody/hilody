@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
 import 'package:kanaru/src/plugins/state/install_ops.dart';
 import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
+import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
@@ -28,6 +29,7 @@ Future<SettingsHarness> _open(
   // The "Customise" button opens the style in use, which is Bars while the
   // plugin cannot be read: that plugin's own sheet opens from its card.
   bool fromCard = false,
+  FakeInstalledSeekStyles? fake,
 }) async {
   final h = await pumpSettings(
     tester,
@@ -279,5 +281,92 @@ void main() {
   testWidgets('200 % text: the plugin sheet has no overflow', (tester) async {
     await _open(tester, 'neon', textScale: 2);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the sheet closes itself when its plugin disappears', (
+    tester,
+  ) async {
+    final fake = FakeInstalledSeekStyles([sampleStyle('neon')]);
+    final h = await _open(tester, 'neon', fake: fake);
+    expect(find.text('Customise · Neon'), findsOneWidget);
+    // Reached through the container: the notifier the page built.
+    (h.container.read(
+      installedSeekStylesProvider.notifier,
+    ) as FakeInstalledSeekStyles).emit(const []);
+    await tester.pumpAndSettle();
+    expect(find.text('Customise · Neon'), findsNothing);
+  });
+
+  RemovePreview previewOf(String slug, String name) => RemovePreview(
+    installId: sampleId(slug),
+    name: name,
+    author: 'kanaru313',
+    version: 1,
+    kind: PluginKind.seekbar,
+  );
+
+  testWidgets('🗑, confirm: the toast and the page are on Thanh tua', (
+    tester,
+  ) async {
+    final ops = FakeInstallOps()..preview = previewOf('neon', 'Neon');
+    final h = await _open(
+      tester,
+      'neon',
+      overrides: [installOpsProvider.overrideWithValue(ops)],
+    );
+    // The flow reads the raw store: the stored choice names the plugin.
+    await h.store.write('playback.seek_bar_style', _key('neon'));
+    await tester.ensureVisible(byIconButton('Remove plugin'));
+    await tester.tap(byIconButton('Remove plugin'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(ops.removed, [sampleId('neon')]);
+    expect(find.textContaining('Removed Neon'), findsOneWidget);
+    expect(find.text('Customise · Neon'), findsNothing);
+    expect(find.text('Seek bar'), findsWidgets);
+    expect(h.store.read('playback.seek_bar_style'), 'bars');
+  });
+
+  testWidgets('🗑 from a sheet opened over the full list closes both', (
+    tester,
+  ) async {
+    final ops = FakeInstallOps()..preview = previewOf('neon', 'Neon');
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.seekBar,
+      size: const Size(400, 900),
+      reduceMotion: true,
+      scaffold: true,
+      overrides: [
+        FakeInstalledSeekStyles([
+          for (final s in [
+            ...sampleSlugs().where((s) => s != 'neon').take(6),
+            'neon',
+          ])
+            sampleStyle(s),
+        ]).asOverride,
+        seekSkinNever,
+        mainStyleIs('neon'),
+        installOpsProvider.overrideWithValue(ops),
+      ],
+    );
+    for (var i = 0; i < 2; i++) {
+      await tester.ensureVisible(find.text('All styles from plugins (7)'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('All styles from plugins (7)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Styles from plugins (7)'), findsOneWidget);
+    // The chosen card again opens its own sheet over the list.
+    await tester.tap(find.text('Neon').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Customise · Neon'), findsOneWidget);
+    await tester.ensureVisible(byIconButton('Remove plugin'));
+    await tester.tap(byIconButton('Remove plugin'));
+    await tester.pumpAndSettle();
+    expect(find.text('Styles from plugins (7)'), findsNothing);
+    expect(find.text('Customise · Neon'), findsNothing);
+    expect(find.text('Remove Neon?'), findsOneWidget);
   });
 }

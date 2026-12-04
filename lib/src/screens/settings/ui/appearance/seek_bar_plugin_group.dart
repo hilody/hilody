@@ -16,6 +16,14 @@ import 'seek_bar_all_plugins_sheet.dart';
 import 'seek_bar_draw_views.dart';
 import 'seek_bar_preview_clock.dart';
 
+/// Opens the sheet of a plugin. [listSheet] is the context of the "all
+/// plugins" sheet it was opened from, which closes with it when the plugin is
+/// removed, so the question and the toast come up on the page.
+typedef SeekTuneCallback = void Function(
+  InstalledSeekStyle plugin, {
+  BuildContext? listSheet,
+});
+
 /// Most plugin cards the page shows; the rest are behind "Tất cả kiểu từ
 /// plugin".
 const int seekPluginCardCap = 6;
@@ -90,17 +98,18 @@ class SeekBarPluginGroup extends ConsumerWidget {
   final SeekPreviewClock clock;
 
   /// Opens the sheet of [plugin] (the style in use, or an unreadable one).
-  final void Function(InstalledSeekStyle plugin) onTune;
+  final SeekTuneCallback onTune;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final installed = ref.watch(installedSeekStylesProvider);
-    if (!installed.hasValue && !installed.hasError) {
+    // Loading, or the list could not be read: nothing, never "no plugins".
+    if (installed.hasError || !installed.hasValue) {
       return const SizedBox.shrink();
     }
-    final all = installed.value?.list ?? const <InstalledSeekStyle>[];
+    final all = installed.requireValue.list;
     final resolved = ref.watch(resolvedSeekStyleProvider);
     final tuning = ref.watch(seekStyleTuningProvider);
     final shown = resolved.shownMain;

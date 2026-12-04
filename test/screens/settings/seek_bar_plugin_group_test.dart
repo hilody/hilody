@@ -1,5 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncError, AsyncValue;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
+import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
@@ -305,4 +308,31 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(_allRow(24), findsOneWidget);
   });
+
+  testWidgets(
+    'a list that cannot be read shows no group, not the empty state',
+    (tester) async {
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.seekBar,
+        size: _tall,
+        reduceMotion: true,
+        overrides: [
+          installedSeekStylesProvider.overrideWith(_Failing.new),
+          seekSkinNever,
+        ],
+      );
+      expect(find.text('From plugins'), findsNothing);
+      expect(find.text('No seek bar styles from plugins yet.'), findsNothing);
+      expect(find.text('Open the plugin store'), findsNothing);
+      // The built-in cards still work.
+      expect(_cards(tester), hasLength(6));
+    },
+  );
+}
+
+class _Failing extends InstalledSeekStylesNotifier {
+  @override
+  AsyncValue<InstalledSeekStyles> build() =>
+      AsyncError(StateError('list failed'), StackTrace.empty);
 }

@@ -31,10 +31,9 @@ SeekStyleRender watchSeekRender(
     decoded: plugin == null
         ? null
         : ref.watch(
-            seekSkinProvider((
-              style: plugin,
-              dpr: MediaQuery.devicePixelRatioOf(context),
-            )),
+            seekSkinProvider(
+              seekSkinKey(plugin, MediaQuery.devicePixelRatioOf(context)),
+            ),
           ),
   );
 }

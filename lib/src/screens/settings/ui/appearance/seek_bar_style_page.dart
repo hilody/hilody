@@ -61,12 +61,14 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
     returnFocus: FocusManager.instance.primaryFocus,
   );
 
-  void _customisePlugin(InstalledSeekStyle plugin) => showSeekBarPluginSheet(
-    context,
-    installId: plugin.installId,
-    clock: _clock,
-    returnFocus: FocusManager.instance.primaryFocus,
-  );
+  void _customisePlugin(InstalledSeekStyle plugin, {BuildContext? listSheet}) =>
+      showSeekBarPluginSheet(
+        context,
+        installId: plugin.installId,
+        listSheet: listSheet,
+        clock: _clock,
+        returnFocus: FocusManager.instance.primaryFocus,
+      );
 
   /// The sheet of the style in use (the plugin's, or the built-in one that is
   /// drawn: Vạch while a plugin cannot be read).

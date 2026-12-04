@@ -165,7 +165,10 @@ class KCustomiseSheetFrame extends StatelessWidget {
                   const KGap(KSpace.x3),
                   // Wraps at large text: the remove button drops under reset.
                   Wrap(
-                    alignment: WrapAlignment.spaceBetween,
+                    // A lone remove button sits at the far end, as with reset.
+                    alignment: resetLabel == null
+                        ? WrapAlignment.end
+                        : WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     runSpacing: KSpace.x2,
                     children: [

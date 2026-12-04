@@ -18,7 +18,7 @@ import 'seek_bar_preview_clock.dart';
 Future<void> showSeekBarAllPluginsSheet(
   BuildContext context, {
   required SeekPreviewClock clock,
-  required void Function(InstalledSeekStyle plugin) onTune,
+  required SeekTuneCallback onTune,
   FocusNode? returnFocus,
 }) => showKAdaptiveSheet<void>(
   context,
@@ -36,7 +36,7 @@ class SeekBarAllPluginsSheet extends ConsumerWidget {
   });
 
   final SeekPreviewClock clock;
-  final void Function(InstalledSeekStyle plugin) onTune;
+  final SeekTuneCallback onTune;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -52,7 +52,6 @@ class SeekBarAllPluginsSheet extends ConsumerWidget {
       MediaQuery.textScalerOf(context).scale(1),
     ).clamp(1, 2);
     final rows = (list.length / columns).ceil();
-    final height = MediaQuery.sizeOf(context).height * 0.6;
     return KCustomiseSheetFrame(
       title: l10n.settingsSeekBarAllPluginsTitle(list.length),
       closeTooltip: l10n.settingsSeekBarCustomiseClose,
@@ -60,34 +59,32 @@ class SeekBarAllPluginsSheet extends ConsumerWidget {
       caption: l10n.settingsSeekBarAllPluginsCaption,
       children: [
         const KGap(KSpace.x3),
-        SizedBox(
-          height: height,
-          child: ValueListenableBuilder<bool>(
-            valueListenable: clock.playingListenable,
-            builder: (context, playing, _) => ListView.builder(
-              itemCount: rows,
-              itemBuilder: (context, row) => Padding(
-                padding: const EdgeInsets.only(bottom: KSpace.x3),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var c = 0; c < columns; c++) ...[
-                      if (c > 0) const KGap(KSpace.x3),
-                      Expanded(
-                        child: row * columns + c < list.length
-                            ? _card(
-                                ref,
-                                l10n,
-                                list[row * columns + c],
-                                resolved,
-                                tuning,
-                                playing,
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ],
+        ValueListenableBuilder<bool>(
+          valueListenable: clock.playingListenable,
+          builder: (context, playing, _) => KSheetLazyList(
+            itemCount: rows,
+            itemBuilder: (context, row) => Padding(
+              padding: const EdgeInsets.only(bottom: KSpace.x3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var c = 0; c < columns; c++) ...[
+                    if (c > 0) const KGap(KSpace.x3),
+                    Expanded(
+                      child: row * columns + c < list.length
+                          ? _card(
+                              context,
+                              ref,
+                              l10n,
+                              list[row * columns + c],
+                              resolved,
+                              tuning,
+                              playing,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           ),
@@ -97,6 +94,7 @@ class SeekBarAllPluginsSheet extends ConsumerWidget {
   }
 
   Widget _card(
+    BuildContext context,
     WidgetRef ref,
     AppLocalizations l10n,
     InstalledSeekStyle plugin,
@@ -110,7 +108,7 @@ class SeekBarAllPluginsSheet extends ConsumerWidget {
       resolved: resolved,
       tuning: tuning,
       playing: playing,
-      onTune: onTune,
+      onTune: (p) => onTune(p, listSheet: context),
     );
     final id = plugin.installId;
     final shown = resolved.shownMain;
@@ -127,7 +125,7 @@ class SeekBarAllPluginsSheet extends ConsumerWidget {
       // The sheet stays open: a tap uses the style, a second tap tunes it.
       onTap: () {
         if (option.unreadable || selected) {
-          onTune(plugin);
+          onTune(plugin, listSheet: context);
         } else {
           ref.read(seekStyleChoiceProvider.notifier).set(PluginSeekStyle(id));
         }

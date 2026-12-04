@@ -27,6 +27,7 @@ Future<void> showSeekBarPluginSheet(
   BuildContext pageContext, {
   required String installId,
   required SeekPreviewClock clock,
+  BuildContext? listSheet,
   FocusNode? returnFocus,
 }) => showKAdaptiveSheet<void>(
   pageContext,
@@ -35,6 +36,7 @@ Future<void> showSeekBarPluginSheet(
     installId: installId,
     clock: clock,
     pageContext: pageContext,
+    listSheet: listSheet,
   ),
 );
 
@@ -49,17 +51,31 @@ class SeekBarPluginSheet extends ConsumerWidget {
     required this.installId,
     required this.clock,
     required this.pageContext,
+    this.listSheet,
   });
 
   final String installId;
   final SeekPreviewClock clock;
   final BuildContext pageContext;
 
+  /// The "all plugins" sheet this one was opened over, closed with it on
+  /// remove so the dialog and the toast are on the page.
+  final BuildContext? listSheet;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final plugin = ref.watch(
       installedSeekStylesProvider.select((a) => a.value?.byId[installId]),
+    );
+    // The plugin left while its sheet was open (removed elsewhere): close.
+    ref.listen(
+      installedSeekStylesProvider.select((a) => a.value?.byId[installId]),
+      (previous, next) {
+        if (previous != null && next == null && context.mounted) {
+          Navigator.of(context).maybePop();
+        }
+      },
     );
     if (plugin == null) return const SizedBox.shrink();
     final frame = Builder(
@@ -78,6 +94,8 @@ class SeekBarPluginSheet extends ConsumerWidget {
   void _remove(BuildContext context, WidgetRef ref) {
     final ops = ref.read(installOpsProvider);
     Navigator.of(context).pop();
+    final list = listSheet;
+    if (list != null && list.mounted) Navigator.of(list).pop();
     if (pageContext.mounted) removePluginFlow(pageContext, ops, installId);
   }
 
