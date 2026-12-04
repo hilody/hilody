@@ -23,6 +23,7 @@ import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_previews.dart
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 
+import '../../playback/support/seek_style_fixtures.dart';
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
 import '../plugins/support/plugin_fixtures.dart';
@@ -169,6 +170,8 @@ void main() {
       tester,
       location: SettingsPaths.seekBar,
       reduceMotion: true,
+      // The real list never leaves loading under the quiet plugin overrides.
+      overrides: [FakeInstalledSeekStyles(const []).asOverride],
     );
     expect(find.text('Seek bar style'), findsOneWidget);
     expect(find.text('Built-in'), findsOneWidget);
