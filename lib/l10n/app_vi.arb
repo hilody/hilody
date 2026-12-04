@@ -8212,7 +8212,14 @@
   },
   "onlineSectionFailedUntitled": "Không tải được phần này.",
   "onlineEndOfList": "Hết danh sách",
-  "onlineManySongs": "100+ bài",
+  "onlineManySongs": "{count}+ bài",
+  "@onlineManySongs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "onlineTabEmpty": "Tab này chưa có nội dung.",
   "onlineTabsBackTooltip": "Tab trước",
   "onlineTabsForwardTooltip": "Tab sau",

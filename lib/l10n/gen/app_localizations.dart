@@ -15462,8 +15462,8 @@ abstract class AppLocalizations {
   /// No description provided for @onlineManySongs.
   ///
   /// In en, this message translates to:
-  /// **'100+ songs'**
-  String get onlineManySongs;
+  /// **'{count, plural, =1{1+ song} other{{count}+ songs}}'**
+  String onlineManySongs(int count);
 
   /// No description provided for @onlineTabEmpty.
   ///

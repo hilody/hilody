@@ -66,29 +66,39 @@ void main() {
     expect(find.text('3 bài'), findsOneWidget);
   });
 
-  testWidgets('the bar says 100+ while pages remain', (tester) async {
-    await pumpTab(tester, readyPage(loadedFlat(songs(3), next: 'p2')));
-    expect(find.text('100+ bài'), findsOneWidget);
+  testWidgets('the bar says N+ while pages remain', (tester) async {
+    await pumpTab(tester, readyPage(loadedFlat(songs(20), next: 'p2')));
+    expect(find.text('20+ bài'), findsOneWidget);
+    expect(find.text('20 bài'), findsNothing);
   });
 
-  testWidgets('a short list with more pages still says 100+', (tester) async {
+  testWidgets('a single song with more pages says 1+', (tester) async {
     await pumpTab(tester, readyPage(loadedFlat(songs(1), next: 'p2')));
-    expect(find.text('100+ bài'), findsOneWidget);
+    expect(find.text('1+ bài'), findsOneWidget);
     expect(find.text('1 bài'), findsNothing);
-  });
-
-  testWidgets('a long list with more pages says 100+, not its count', (
-    tester,
-  ) async {
-    await pumpTab(tester, readyPage(loadedFlat(songs(120), next: 'p2')));
-    expect(find.text('100+ bài'), findsOneWidget);
-    expect(find.text('120 bài'), findsNothing);
   });
 
   testWidgets('an ended list of 120 shows the exact count', (tester) async {
     await pumpTab(tester, readyPage(loadedFlat(songs(120))));
     expect(find.text('120 bài'), findsOneWidget);
-    expect(find.text('100+ bài'), findsNothing);
+    expect(find.textContaining('+'), findsNothing);
+  });
+
+  testWidgets('the N+ count grows as pages load, then turns exact', (
+    tester,
+  ) async {
+    final page = await pumpTab(
+      tester,
+      readyPage(loadedFlat(songs(20), next: 'p2')),
+      height: 2000,
+    );
+    expect(find.text('20+ bài'), findsOneWidget);
+    page.emit(loadedFlat(songs(40), next: 'p3'));
+    await tester.pump();
+    expect(find.text('40+ bài'), findsOneWidget);
+    page.emit(loadedFlat(songs(45)));
+    await tester.pump();
+    expect(find.text('45 bài'), findsOneWidget);
   });
 
   testWidgets('the footer loads more while a next page exists', (tester) async {

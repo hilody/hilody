@@ -10489,7 +10489,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineEndOfList => 'End of list';
 
   @override
-  String get onlineManySongs => '100+ songs';
+  String onlineManySongs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count+ songs',
+      one: '1+ song',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get onlineTabEmpty => 'This tab has nothing yet.';

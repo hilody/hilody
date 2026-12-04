@@ -7,8 +7,8 @@ import '../../../library/ui/browse/play_shuffle_buttons.dart';
 
 /// The `[▶] [⤮] · N bài` bar above the rows of a flat track tab: the same
 /// buttons as every track list. [count] is the number of rows loaded;
-/// [more] (a `next` page exists) shows "100+ bài" whatever [count] is; once the
-/// list has ended the exact count shows ("N bài"). The buttons are off
+/// [more] (a `next` page exists) shows "N+ bài" (N grows as pages load); once
+/// the list has ended the exact count shows ("N bài"). The buttons are off
 /// while there is nothing to play.
 class TabPlayBar extends StatelessWidget {
   const TabPlayBar({
@@ -28,7 +28,9 @@ class TabPlayBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final label = more ? l10n.onlineManySongs : l10n.librarySongCount(count);
+    final label = more
+        ? l10n.onlineManySongs(count)
+        : l10n.librarySongCount(count);
     return Padding(
       // ▶ sits 8 from the cover edge, like the bar of the songs list.
       padding: EdgeInsets.symmetric(horizontal: libraryBarGutter(context)),

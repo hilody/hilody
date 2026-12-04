@@ -9749,7 +9749,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineEndOfList => 'Hết danh sách';
 
   @override
-  String get onlineManySongs => '100+ bài';
+  String onlineManySongs(int count) {
+    return '$count+ bài';
+  }
 
   @override
   String get onlineTabEmpty => 'Tab này chưa có nội dung.';
