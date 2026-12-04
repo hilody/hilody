@@ -71,6 +71,26 @@ void main() {
     expect(find.text('100+ bài'), findsOneWidget);
   });
 
+  testWidgets('a short list with more pages still says 100+', (tester) async {
+    await pumpTab(tester, readyPage(loadedFlat(songs(1), next: 'p2')));
+    expect(find.text('100+ bài'), findsOneWidget);
+    expect(find.text('1 bài'), findsNothing);
+  });
+
+  testWidgets('a long list with more pages says 100+, not its count', (
+    tester,
+  ) async {
+    await pumpTab(tester, readyPage(loadedFlat(songs(120), next: 'p2')));
+    expect(find.text('100+ bài'), findsOneWidget);
+    expect(find.text('120 bài'), findsNothing);
+  });
+
+  testWidgets('an ended list of 120 shows the exact count', (tester) async {
+    await pumpTab(tester, readyPage(loadedFlat(songs(120))));
+    expect(find.text('120 bài'), findsOneWidget);
+    expect(find.text('100+ bài'), findsNothing);
+  });
+
   testWidgets('the footer loads more while a next page exists', (tester) async {
     await pumpTab(
       tester,

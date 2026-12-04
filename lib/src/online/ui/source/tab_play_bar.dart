@@ -7,7 +7,8 @@ import '../../../library/ui/browse/play_shuffle_buttons.dart';
 
 /// The `[▶] [⤮] · N bài` bar above the rows of a flat track tab: the same
 /// buttons as every track list. [count] is the number of rows loaded;
-/// [more] says pages are still to come ("100+ bài"). The buttons are off
+/// [more] (a `next` page exists) shows "100+ bài" whatever [count] is; once the
+/// list has ended the exact count shows ("N bài"). The buttons are off
 /// while there is nothing to play.
 class TabPlayBar extends StatelessWidget {
   const TabPlayBar({
