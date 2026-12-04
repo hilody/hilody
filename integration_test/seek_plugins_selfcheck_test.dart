@@ -6,7 +6,8 @@ import 'dart:ui' as ui;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter/scheduler.dart' show FrameTiming, SchedulerBinding;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show DeviceOrientation, LogicalKeyboardKey, SystemChrome;
 import 'package:flutter/widgets.dart' hide RepeatMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -268,6 +269,28 @@ void main() {
 
     // Observations for the report that are not pass / fail.
     void finding(String what) => debugPrint('$_p FINDING $what');
+
+    // The phone must be upright: a sideways phone gives another layout.
+    if (Platform.isAndroid) {
+      await SystemChrome.setPreferredOrientations(const [
+        DeviceOrientation.portraitUp,
+      ]);
+      final deadline = DateTime.now().add(const Duration(seconds: 15));
+      while (tester.view.physicalSize.height <=
+              tester.view.physicalSize.width &&
+          DateTime.now().isBefore(deadline)) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        await tester.pump();
+      }
+      final size = tester.view.physicalSize;
+      check(size.height > size.width, 'the phone is still sideways: $size');
+      debugPrint('$_p view after orientation lock: $size');
+      if (size.height <= size.width) {
+        await SystemChrome.setPreferredOrientations(const []);
+        expect(problems, isEmpty, reason: problems.join('\n'));
+        return;
+      }
+    }
 
     final shotRoot = Platform.environment['SHOT_DIR'];
     OffsetLayer layer() =>
@@ -1360,6 +1383,9 @@ void main() {
         await removedState('android', page);
       }
     } finally {
+      if (Platform.isAndroid) {
+        await SystemChrome.setPreferredOrientations(const []);
+      }
       // The manifest back, whatever happened; then every plugin this run added
       // goes, and the choices return to what they were.
       if (original != null) {
