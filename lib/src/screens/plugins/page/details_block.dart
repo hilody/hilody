@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -14,7 +16,8 @@ import '../../../plugins/state/store_view_models.dart';
 import '../../settings/ui/soon_row.dart';
 import '../common/plugin_labels.dart';
 import '../common/seekbar_facts.dart';
-import '../install/source_card.dart' show formatPackageSize;
+import '../common/seekbar_facts_card.dart';
+import '../common/seekbar_facts_dialog.dart';
 import 'details_info_row.dart';
 
 /// "Chi tiết": label over a selectable value for where it came from, who it
@@ -58,25 +61,20 @@ class DetailsBlock extends ConsumerWidget {
             lines: [DetailLine(manifest.license)],
           ),
         DetailsInfoRow(label: l10n.pluginsPageType, lines: [_type(l10n)]),
-        if (seekbar && manifest?.seekbar != null)
-          DetailsInfoRow(
-            label: l10n.pluginsSkFactPackage,
-            lines: [DetailLine(_package(l10n, ref))],
-          ),
+        if (seekbar && manifest?.seekbar != null) ...[
+          const Divider(height: 1),
+          _factsRow(context, l10n, ref),
+        ],
         if (!seekbar) ..._soonRows(l10n),
       ],
     );
   }
 
-  /// "plugin.json + 1 ảnh PNG · 18 KB · không có mã"; the size is left out
-  /// while it loads or when the folder cannot be read.
-  String _package(AppLocalizations l10n, WidgetRef ref) {
-    final files = seekbarFilesText(
-      l10n,
-      referencedAssets(data.manifest!.seekbar!),
-    );
+  /// The size of the package folder; null while it loads or when it cannot
+  /// be read.
+  int? _bytes(WidgetRef ref) {
     final dir = data.row.packageDir;
-    final bytes = dir == null
+    return dir == null
         ? null
         : ref
               .watch(
@@ -86,10 +84,30 @@ class DetailsBlock extends ConsumerWidget {
                 )),
               )
               .value;
-    return l10n.pluginsSkPackageNoCode(
-      bytes == null
-          ? files
-          : l10n.pluginsSkPackageSize(files, formatPackageSize(bytes)),
+  }
+
+  /// "Dữ kiện tĩnh ›": the summary line and the box with the same card as the
+  /// install screen. Not "Hỏi AI": there is no code to read.
+  Widget _factsRow(BuildContext context, AppLocalizations l10n, WidgetRef ref) {
+    final spec = data.manifest!.seekbar!;
+    final names = referencedAssets(spec);
+    final bytes = _bytes(ref);
+    return SetupRowFrame(
+      leading: const Icon(KIcons.clipping),
+      title: Text(l10n.pluginsPkgFacts),
+      subtitle: Text(seekbarFactsSummary(l10n, names, bytes)),
+      trailing: const Icon(KIcons.forward),
+      onTap: () => unawaited(
+        showSeekbarFacts(
+          context,
+          name: data.row.name,
+          version: data.manifest!.version,
+          spec: spec,
+          assetNames: names,
+          sizeBytes: bytes,
+          sha256: data.row.packageSha256,
+        ),
+      ),
     );
   }
 

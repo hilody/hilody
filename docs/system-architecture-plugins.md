@@ -104,9 +104,18 @@ is at most 72 dp tall, `translateY = (baseline - 0.5) * bandHeight`. Authors: th
 section of the `kanaru-plugins` README. Use in settings: `plugin:<installId>`
 values, read by `playback/state/seek_plugin_use_provider.dart` (chosen and
 fallback) and resolved by `resolvedSeekStyleProvider` (see the playback
-document, Seek bar plugin styles). The plugin page and install screen show the static facts
-(`screens/plugins/common/seekbar_facts.dart`,
-`install/seekbar_facts_block.dart`).
+document, Seek bar plugin styles). The install screen and a "Dữ kiện tĩnh ›" row of the plugin
+page (a dialog, "installed package") show one facts card (`common/seekbar_facts_card.dart`:
+hosts, code, image / animation, size, base, sha line; no "Hỏi AI"). Both also show "Xem trước"
+(`common/seekbar_preview_block.dart`): the real 72 dp band on its own clock, no input, no slider
+semantics, one still frame under reduced motion; the page decodes the skin through
+`seekSkinProvider(seekSkinKey(style, dpr))` (density rounded to 0.25, clamped 1..4), the
+install screen through `packageSkinProvider`. Installing a seekbar plugin does not choose it:
+the snack bar offers "Dùng ngay", which writes `playback.seek_bar_style = plugin:<id>`.
+Removing one (`remove/remove_flow.dart`, from the store, the plugin page or the style sheet's
+🗑) reads the settings after the delete and writes style → ★ → tuning entry (Vạch / Thanh
+phẳng for the ones that named it); the flow never navigates, the caller decides where to stand.
+Store, installed and update rows keep the plugin name on one line with an ellipsis.
 
 Package layout: `plugin.json`, optional `icon.png`, and `assets/<name>.png|webp`
 (`^assets/[A-Za-z0-9_.-]{1,64}\.(png|webp)$`; a Lottie `.json` is named the

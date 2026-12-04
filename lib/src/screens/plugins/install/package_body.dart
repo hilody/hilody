@@ -7,6 +7,7 @@ import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/package/plugin_manifest.dart';
 import '../../settings/ui/soon_row.dart';
 import '../common/hosts_block.dart';
+import '../common/seekbar_preview_block.dart';
 import 'package_controller.dart';
 import 'package_band.dart';
 import 'install_progress.dart';
@@ -70,7 +71,15 @@ class PackageBody extends StatelessWidget {
         if (!newHosts.contains(host)) host,
     ];
     final seekbar = manifest.kind == PluginKind.seekbar;
+    final spec = manifest.seekbar;
     return [
+      // A seek bar package shows what it draws before its description.
+      if (seekbar && spec != null)
+        PackageSeekbarPreview(
+          spec: spec,
+          assets: held.package.assets,
+          name: manifest.name,
+        ),
       if (!update && manifest.description.isNotEmpty)
         Text(
           manifest.description,
