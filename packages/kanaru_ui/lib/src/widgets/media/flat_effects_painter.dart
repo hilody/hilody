@@ -63,7 +63,10 @@ class FlatSeekPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final glow = look.glowSigma;
     if (glow > 0) {
-      canvas.saveLayer(Offset.zero & size, seekGlowLayerPaint(glow, primary));
+      canvas.saveLayer(
+        seekGlowBounds(size, glow),
+        seekGlowLayerPaint(glow, primary),
+      );
       _paintBody(canvas, size);
       canvas.restore();
     }

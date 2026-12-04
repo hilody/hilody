@@ -118,12 +118,6 @@ void main() {
     }
   });
 
-  testWidgets('a glow never copies the track widget', (tester) async {
-    await tester.pumpWidget(layer(const KSeekSkin(glow: 8)));
-    expect(find.byKey(_trackKey), findsOneWidget);
-    expect(find.byType(ImageFiltered), findsNothing);
-  });
-
   testWidgets('the overlay repaints on its own: ticks leave the track alone', (
     tester,
   ) async {

@@ -121,7 +121,7 @@ class WaveformBandPainter extends CustomPainter {
     final glow = style.look.glowSigma;
     if (glow > 0) {
       canvas.saveLayer(
-        Offset.zero & size,
+        seekGlowBounds(size, glow),
         seekGlowLayerPaint(glow, style.palette.primary),
       );
       _paintBody(canvas, size);

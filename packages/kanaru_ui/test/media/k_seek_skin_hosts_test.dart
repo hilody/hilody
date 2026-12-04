@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:kanaru_ui/src/widgets/media/seek_focus_line_painter.dart';
 import 'package:kanaru_ui/src/widgets/media/skin_overlay_painter.dart';
@@ -19,9 +21,15 @@ const _style = KSeekSkinStyle(
 /// Counts the layers a painter opens.
 class _LayerCounter implements Canvas {
   int layers = 0;
+  Rect? bounds;
+  Paint? paint;
 
   @override
-  void saveLayer(Rect? bounds, Paint paint) => layers++;
+  void saveLayer(Rect? bounds, Paint paint) {
+    layers++;
+    this.bounds = bounds;
+    this.paint = paint;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -238,5 +246,129 @@ void main() {
       findsNothing,
     );
     expect(tester.getSize(line).height, seekBandHeight);
+  });
+
+  group('the glow pass', () {
+    const red = Color(0xFFFF0000);
+    const size = Size(300, seekBandHeight);
+
+    /// What the painter opens as its glow layer.
+    _LayerCounter drawn(CustomPainter painter) {
+      final canvas = _LayerCounter();
+      painter.paint(canvas, size);
+      return canvas;
+    }
+
+    void expectGlow(_LayerCounter c, double sigma) {
+      expect(c.layers, 1);
+      expect(
+        c.paint!.colorFilter,
+        ColorFilter.mode(red.withValues(alpha: 0.9), BlendMode.srcIn),
+      );
+      expect(
+        c.paint!.imageFilter,
+        ImageFilter.blur(
+          sigmaX: sigma,
+          sigmaY: sigma,
+          tileMode: TileMode.decal,
+        ),
+      );
+      // Wider than the box by 3 sigma, so the halo is not cut inside it.
+      expect(c.bounds, Rect.fromLTRB(-3 * sigma, 0, 300 + 3 * sigma, 72));
+    }
+
+    CustomPainter painterIn(WidgetTester tester, Finder within) => tester
+        .widget<CustomPaint>(
+          find.descendant(of: within, matching: find.byType(CustomPaint)).first,
+        )
+        .painter!;
+
+    const state = KSeekState(
+      progress: 0.4,
+      width: 300,
+      active: false,
+      seekable: true,
+    );
+
+    testWidgets('squiggle: colour A at 0.9, sigma, widened bounds', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          const SizedBox(
+            height: seekBandHeight,
+            child: KSquiggleTrack(
+              state: state,
+              look: KSquiggleLook(
+                glowSigma: 4,
+                colors: KSeekColors(a: red, b: red),
+              ),
+            ),
+          ),
+        ),
+      );
+      expectGlow(drawn(painterIn(tester, find.byType(KSquiggleTrack))), 4);
+    });
+
+    testWidgets('flat: colour A at 0.9, sigma, widened bounds', (tester) async {
+      await tester.pumpWidget(
+        host(
+          const SizedBox(
+            height: seekBandHeight,
+            child: KFlatSeekTrack(
+              state: state,
+              look: KFlatLook(
+                glowSigma: 4,
+                colors: KSeekColors(a: red, b: red),
+              ),
+            ),
+          ),
+        ),
+      );
+      expectGlow(drawn(painterIn(tester, find.byType(KFlatSeekTrack))), 4);
+    });
+
+    testWidgets('waveform: colour A at 0.9 and sigma', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          KWaveformSeekBar(
+            position: const Duration(seconds: 10),
+            duration: const Duration(minutes: 3),
+            onSeek: (_) {},
+            look: const KWaveLook(
+              glowSigma: 3,
+              colors: KSeekColors(a: red, b: red),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 2));
+      final c = drawn(
+        tester.widget<CustomPaint>(find.byKey(waveformBandKey)).painter!,
+      );
+      expect(c.layers, 1);
+      expect(
+        c.paint!.colorFilter,
+        ColorFilter.mode(red.withValues(alpha: 0.9), BlendMode.srcIn),
+      );
+    });
+
+    testWidgets('a sigma beyond the cap is held to it', (tester) async {
+      await tester.pumpWidget(
+        host(
+          const SizedBox(
+            height: seekBandHeight,
+            child: KFlatSeekTrack(
+              state: state,
+              look: KFlatLook(
+                glowSigma: 100,
+                colors: KSeekColors(a: red, b: red),
+              ),
+            ),
+          ),
+        ),
+      );
+      expectGlow(drawn(painterIn(tester, find.byType(KFlatSeekTrack))), 8);
+    });
   });
 }

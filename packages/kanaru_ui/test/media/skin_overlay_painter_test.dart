@@ -163,6 +163,7 @@ void main() {
     final alive = pool.count;
 
     clock.energy = 0.5;
+    clock.time += 0.2; // frames pass while paused; a life is 3 s
     final half = _Canvas();
     painter(
       skin,
@@ -170,7 +171,7 @@ void main() {
       clock: clock,
       playing: false,
     ).paint(half, _band);
-    expect(pool.count, lessThanOrEqualTo(alive)); // none dropped while paused
+    expect(pool.count, alive); // none dropped while paused, none died yet
     expect(half.alphas, isNotEmpty);
     expect(half.alphas.every((a) => (a - 0.5).abs() < 1e-3), isTrue);
 
