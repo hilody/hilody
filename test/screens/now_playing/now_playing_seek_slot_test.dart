@@ -10,6 +10,7 @@ import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/playback_views.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
 import 'package:kanaru/src/playback/domain/seek_paint.dart';
+import 'package:kanaru/src/playback/domain/seek_style_choice.dart';
 import 'package:kanaru/src/playback/domain/waveform.dart';
 import 'package:kanaru/src/playback/state/playback_position_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
@@ -237,7 +238,9 @@ void main() {
           tester,
         ) async {
           final host = await _pump(tester, width, waveform: _playing);
-          await host.container.read(seekBarStyleProvider.notifier).set(style);
+          await host.container
+              .read(seekStyleChoiceProvider.notifier)
+              .set(BuiltinSeekStyle(style));
           await settleIo(tester);
           await tester.pump(const Duration(milliseconds: 300));
           expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);

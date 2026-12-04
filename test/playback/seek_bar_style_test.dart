@@ -9,6 +9,7 @@ import 'package:kanaru/src/playback/domain/playback_views.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
 import 'package:kanaru/src/playback/domain/seek_paint.dart';
+import 'package:kanaru/src/playback/domain/seek_style_choice.dart';
 import 'package:kanaru/src/playback/domain/seek_style_tuning.dart';
 import 'package:kanaru/src/playback/domain/waveform.dart';
 import 'package:kanaru/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
@@ -124,7 +125,11 @@ void main() {
       overrides: [
         _fourMinutes,
         waveform.override,
-        _startsAt(seekBarStyleProvider, seekBarStyleSetting, SeekBarStyle.flat),
+        _startsAt(
+          seekStyleChoiceProvider,
+          seekStyleChoiceSetting,
+          BuiltinSeekStyle(SeekBarStyle.flat),
+        ),
       ],
     );
     await settleIo(tester);
@@ -143,8 +148,8 @@ void main() {
         overrides: [_fourMinutes, waveform.override],
       );
       await host.container
-          .read(seekBarStyleProvider.notifier)
-          .set(SeekBarStyle.flat);
+          .read(seekStyleChoiceProvider.notifier)
+          .set(BuiltinSeekStyle(SeekBarStyle.flat));
       await settleIo(tester);
       await tester.pump();
       expect(find.byType(KWaveformSeekBar), findsNothing);
@@ -152,8 +157,8 @@ void main() {
       // Switching back to the waveform started it exactly when it was needed.
       final before = waveform.started;
       await host.container
-          .read(seekBarStyleProvider.notifier)
-          .set(SeekBarStyle.bars);
+          .read(seekStyleChoiceProvider.notifier)
+          .set(BuiltinSeekStyle(SeekBarStyle.bars));
       await settleIo(tester);
       await tester.pump();
       expect(waveform.started, before + 1);
@@ -174,9 +179,9 @@ void main() {
           _fourMinutes,
           waveform.override,
           _startsAt(
-            seekBarStyleProvider,
-            seekBarStyleSetting,
-            SeekBarStyle.squiggle,
+            seekStyleChoiceProvider,
+            seekStyleChoiceSetting,
+            BuiltinSeekStyle(SeekBarStyle.squiggle),
           ),
           _tuned('squiggle', options.toJson()),
         ],
@@ -196,11 +201,15 @@ void main() {
       overrides: [
         _fourMinutes,
         waveform.override,
-        _startsAt(seekBarStyleProvider, seekBarStyleSetting, SeekBarStyle.flat),
         _startsAt(
-          seekBarFallbackProvider,
-          seekBarFallbackSetting,
-          SeekBarFallback.squiggle,
+          seekStyleChoiceProvider,
+          seekStyleChoiceSetting,
+          BuiltinSeekStyle(SeekBarStyle.flat),
+        ),
+        _startsAt(
+          seekFallbackChoiceProvider,
+          seekFallbackChoiceSetting,
+          BuiltinFallback(SeekBarFallback.squiggle),
         ),
         _tuned(
           'squiggle',
@@ -224,9 +233,9 @@ void main() {
         _fourMinutes,
         waveform.override,
         _startsAt(
-          seekBarFallbackProvider,
-          seekBarFallbackSetting,
-          SeekBarFallback.squiggle,
+          seekFallbackChoiceProvider,
+          seekFallbackChoiceSetting,
+          BuiltinFallback(SeekBarFallback.squiggle),
         ),
         _tuned(
           'squiggle',
@@ -279,9 +288,9 @@ void main() {
         _fourMinutes,
         waveform.override,
         _startsAt(
-          seekBarStyleProvider,
-          seekBarStyleSetting,
-          SeekBarStyle.squiggle,
+          seekStyleChoiceProvider,
+          seekStyleChoiceSetting,
+          BuiltinSeekStyle(SeekBarStyle.squiggle),
         ),
         _tuned(
           'squiggle',
@@ -306,7 +315,11 @@ void main() {
         const Align(child: PlaybackWaveformSeekBar()),
         overrides: [
           _fourMinutes,
-          _startsAt(seekBarStyleProvider, seekBarStyleSetting, style),
+          _startsAt(
+            seekStyleChoiceProvider,
+            seekStyleChoiceSetting,
+            BuiltinSeekStyle(style),
+          ),
         ],
       );
       await settleIo(tester);
@@ -337,7 +350,11 @@ void main() {
         overrides: [
           _fourMinutes,
           _CountingWaveform(status: WaveformStatus.none).override,
-          _startsAt(seekBarFallbackProvider, seekBarFallbackSetting, fallback),
+          _startsAt(
+            seekFallbackChoiceProvider,
+            seekFallbackChoiceSetting,
+            BuiltinFallback(fallback),
+          ),
         ],
       );
       await settleIo(tester);
@@ -374,7 +391,11 @@ void main() {
           const Align(child: PlaybackWaveformSeekBar()),
           overrides: [
             _fourMinutes,
-            _startsAt(seekBarStyleProvider, seekBarStyleSetting, style),
+            _startsAt(
+              seekStyleChoiceProvider,
+              seekStyleChoiceSetting,
+              BuiltinSeekStyle(style),
+            ),
             _startsAt(seekPaintProvider, seekPaintSetting, custom),
           ],
         );
@@ -415,9 +436,9 @@ void main() {
             _fourMinutes,
             _CountingWaveform(status: WaveformStatus.none).override,
             _startsAt(
-              seekBarFallbackProvider,
-              seekBarFallbackSetting,
-              fallback,
+              seekFallbackChoiceProvider,
+              seekFallbackChoiceSetting,
+              BuiltinFallback(fallback),
             ),
             _startsAt(seekPaintProvider, seekPaintSetting, custom),
           ],

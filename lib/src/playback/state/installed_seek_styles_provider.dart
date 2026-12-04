@@ -6,6 +6,7 @@ import '../../plugins/domain/package/plugin_kind.dart';
 import '../../plugins/state/alerts_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
 import '../domain/plugin_seek_style.dart';
+import '../domain/seek_bar_style.dart';
 import '../domain/seek_style_resolver.dart';
 import 'seek_bar_style_provider.dart';
 
@@ -100,4 +101,25 @@ final resolvedSeekStyleProvider = Provider<ResolvedSeekStyles>((ref) {
         ? installed.requireValue.byId
         : null,
   );
+});
+
+/// The fallback style that is shown (and marked ★) on the style page: what
+/// the resolver draws as the ★, reduced to the built-in kind it is based on
+/// (a plugin ★ is flat or squiggle based; an unreadable one is Thanh phẳng).
+/// While a stored plugin ★ is pending it is the stored built-in value. Every
+/// write still compares against `seekBarFallbackProvider`, never this one.
+final seekBarFallbackShownProvider = Provider<SeekBarFallback>((ref) {
+  final shown = ref.watch(
+    resolvedSeekStyleProvider.select((r) => r.shownFallback),
+  );
+  final base = switch (shown) {
+    DrawnBuiltin(:final style) => style,
+    DrawnPlugin(:final plugin) => plugin.base,
+    null => null,
+  };
+  return switch (base) {
+    SeekBarStyle.squiggle => SeekBarFallback.squiggle,
+    SeekBarStyle.flat => SeekBarFallback.flat,
+    _ => ref.watch(seekBarFallbackProvider),
+  };
 });

@@ -19,6 +19,7 @@ import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
 import 'package:kanaru/src/playback/domain/seek_paint.dart';
 import 'package:kanaru/src/playback/ui/seek_bar_look.dart' show seekColoursOf;
+import 'package:kanaru/src/playback/domain/seek_style_choice.dart';
 import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/playback/ui/play_pause_button.dart';
@@ -289,7 +290,9 @@ void main() {
         tester,
         lyrics: LyricsShown(syncedLyrics(40)),
       );
-      await host.container.read(seekBarStyleProvider.notifier).set(style);
+      await host.container
+          .read(seekStyleChoiceProvider.notifier)
+          .set(BuiltinSeekStyle(style));
       await _pumpFor(tester);
       final slot = find.descendant(
         of: find.byType(LyricsScreen),

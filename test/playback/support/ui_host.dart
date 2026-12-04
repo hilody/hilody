@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/async_settle.dart';
 import '../../support/player_phase_override.dart';
 import 'controller_harness.dart';
+import 'seek_style_fixtures.dart' show FakeInstalledSeekStyles;
 import 'sleep_timer_harness.dart' show sleepTickerOverride;
 
 /// A widget under test wired to a real [PlayerController] on an in-memory
@@ -57,6 +58,10 @@ Future<UiHost> pumpWithPlayer(
   Widget child, {
   bool play = true,
   List<Override> overrides = const [],
+
+  /// The installed seek bar plugins (default: none), so the bar never needs
+  /// the plugin stack.
+  FakeInstalledSeekStyles? seekStyles,
   Size size = const Size(400, 800),
   Brightness brightness = Brightness.light,
   double textScale = 1,
@@ -75,6 +80,7 @@ Future<UiHost> pumpWithPlayer(
       sleepTickerOverride(h),
       appDatabaseProvider.overrideWithValue(h.db),
       settingsStoreProvider.overrideWithValue(h.settings),
+      (seekStyles ?? FakeInstalledSeekStyles(const [])).asOverride,
       ...overrides,
     ],
   );
