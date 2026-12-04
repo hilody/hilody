@@ -1,11 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart' show OffsetLayer, RenderParagraph;
-import 'package:flutter/services.dart'
-    show DeviceOrientation, LogicalKeyboardKey, SystemChrome;
+import 'package:flutter/services.dart' show DeviceOrientation, SystemChrome;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -33,6 +33,7 @@ import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/screens/plugins/common/seekbar_preview_block.dart';
 import 'package:kanaru/src/screens/plugins/install/package_flow.dart';
 import 'package:kanaru/src/screens/plugins/plugin_paths.dart';
+import 'package:kanaru/src/screens/plugins/store/store_page.dart';
 import 'package:kanaru/src/screens/plugins/store/store_row.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru/src/screens/settings/state/display_settings.dart';
@@ -287,6 +288,22 @@ void main() {
           timeout: Duration(seconds: secs),
         );
 
+    /// Like [until], but a timeout is a recorded problem, not the end of the
+    /// run: the caller skips what depends on it.
+    Future<bool> soft(
+      bool Function() cond,
+      String what, {
+      int secs = 20,
+    }) async {
+      try {
+        await until(cond, what, secs: secs);
+        return true;
+      } on TestFailure catch (e) {
+        check(false, '${e.message}');
+        return false;
+      }
+    }
+
     Future<void> setScale(double scale) async {
       final big = scale > 1.5;
       tester.platformDispatcher.textScaleFactorTestValue = big ? 1.4 : scale;
@@ -431,8 +448,14 @@ void main() {
             w is KIconButton &&
             w.tooltip == l10n().settingsSeekBarCustomiseClose,
       );
-      await tapC(close);
-      await until(() => frame().evaluate().isEmpty, 'the sheet to close');
+      // Two sheets can be open (all plugins, then one plugin): the top one is
+      // the last in the tree.
+      final before = close.evaluate().length;
+      await tapC(close.last);
+      await until(
+        () => close.evaluate().length == before - 1,
+        'the sheet to close',
+      );
       await settle();
     }
 
@@ -489,11 +512,16 @@ void main() {
         await shot('0-empty');
         await tapC(find.text(t.settingsSeekBarOpenStore));
         await settle();
-        final at = router.routeInformationProvider.value.uri.toString();
-        debugPrint('$_p empty state button went to $at');
+        // `push` does not change the router's URI: look at the page itself.
+        final store = find.byType(StorePage);
+        debugPrint(
+          '$_p empty state button: store page shown=${store.evaluate().isNotEmpty}'
+          ' kind=${store.evaluate().isEmpty ? null : tester.widget<StorePage>(store).kind}',
+        );
         check(
-          at.contains('/settings/plugins') && at.contains('kind=seekbar'),
-          '0 plugins: "Mở Kho plugin" opened $at',
+          store.evaluate().isNotEmpty &&
+              tester.widget<StorePage>(store).kind == 'seekbar',
+          '0 plugins: "Mở Kho plugin" did not open the store on kind=seekbar',
         );
         await shot('0-store-seekbar');
       } else {
@@ -902,8 +930,7 @@ void main() {
           '★ picker: plugin rows (Plugin · nền …) missing',
         );
         await shot('star-picker-plugins');
-        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-        await settle();
+        await closeSheet();
         // Break the ★ plugin.
         await (db.update(
           db.plugins,
@@ -1063,7 +1090,12 @@ void main() {
       );
       check(
         find
-            .text(t.pluginsRemovedNote(ghost, t.pluginsRemoveSeekStar))
+            .text(
+              t.pluginsRemovedNote(
+                ghost,
+                '${t.pluginsRemoveSeekBars} ${t.pluginsRemoveSeekStar}',
+              ),
+            )
             .evaluate()
             .isNotEmpty,
         'remove toast "Đã gỡ … ★ về Thanh phẳng." missing',
@@ -1074,12 +1106,12 @@ void main() {
       // -- Kho / Đã cài rows with long names ------------------------------------------
       router.go(PluginPaths.storeForKind('seekbar'));
       await settle();
-      await until(
+      final rowsShown = await soft(
         () => find.byType(StoreRowFrame).evaluate().isNotEmpty,
-        'the store rows',
+        'the store rows (Đã cài) of the seekbar Kho',
       );
       await settle();
-      for (final s in ['longa', 'longb']) {
+      for (final s in rowsShown ? ['longa', 'longb'] : <String>[]) {
         final n = nameOf(s);
         final text = find.descendant(
           of: find.byType(StoreRowFrame),
@@ -1100,60 +1132,63 @@ void main() {
       final fishId = ids['fish']!;
       router.go(PluginPaths.plugin(fishId));
       await settle();
-      await until(
+      final pageOk = await soft(
         () => find.byType(InstalledSeekbarPreview).evaluate().isNotEmpty,
         'the Xem trước block on the plugin page',
       );
-      await settle();
-      await shot('plugin-page-top');
-      await reveal(find.text(t.pluginsPkgFacts));
-      check(
-        find.text(t.pluginsPkgFacts).evaluate().isNotEmpty,
-        'plugin page: "Dữ kiện tĩnh ›" row missing',
-      );
-      await shot('plugin-page-facts-row');
-      await tapC(find.text(t.pluginsPkgFacts));
-      await settle();
-      await shot('plugin-page-facts-dialog');
-      final closeFacts = find.byWidgetPredicate(
-        (w) => w is KIconButton && w.tooltip == t.pluginsPkgClose,
-      );
-      if (closeFacts.evaluate().isNotEmpty) {
-        await tapC(closeFacts);
-      } else {
-        check(false, 'facts dialog has no close button');
+      if (pageOk) {
+        await settle();
+        await shot('plugin-page-top');
+        await reveal(find.text(t.pluginsPkgFacts));
+        check(
+          find.text(t.pluginsPkgFacts).evaluate().isNotEmpty,
+          'plugin page: "Dữ kiện tĩnh ›" row missing',
+        );
+        await shot('plugin-page-facts-row');
+        await tapC(find.text(t.pluginsPkgFacts));
+        await settle();
+        await shot('plugin-page-facts-dialog');
+        final closeFacts = find.byWidgetPredicate(
+          (w) => w is KIconButton && w.tooltip == t.pluginsPkgClose,
+        );
+        if (closeFacts.evaluate().isNotEmpty) {
+          await tapC(closeFacts);
+        } else {
+          check(false, 'facts dialog has no close button');
+        }
+        await settle();
+        final fish = nameOf('fish');
+        await tapC(
+          find.byWidgetPredicate(
+            (w) =>
+                w is KIconButton && w.tooltip == t.pluginsRemoveTooltip(fish),
+          ),
+        );
+        await until(
+          () => find.text(t.pluginsRemoveTitle(fish)).evaluate().isNotEmpty,
+          'the remove dialog from the plugin page',
+        );
+        await settle();
+        await shot('plugin-page-remove-dialog');
+        await tapC(find.text(t.pluginsRemoveConfirm));
+        await until(
+          () => !list().any((p) => p.installId == fishId),
+          'Fish to be removed',
+        );
+        await settle();
+        addedHere.remove(fishId);
+        ids.remove('fish');
+        final back = router.routeInformationProvider.value.uri.path;
+        check(
+          back.startsWith(PluginPaths.store) && !back.contains('/p/'),
+          'remove from the plugin page: now at $back (expected the Kho)',
+        );
+        check(
+          find.text(t.pluginsRemoved(fish)).evaluate().isNotEmpty,
+          'remove toast "Đã gỡ $fish" missing',
+        );
+        await shot('plugin-page-remove-toast');
       }
-      await settle();
-      final fish = nameOf('fish');
-      await tapC(
-        find.byWidgetPredicate(
-          (w) => w is KIconButton && w.tooltip == t.pluginsRemoveTooltip(fish),
-        ),
-      );
-      await until(
-        () => find.text(t.pluginsRemoveTitle(fish)).evaluate().isNotEmpty,
-        'the remove dialog from the plugin page',
-      );
-      await settle();
-      await shot('plugin-page-remove-dialog');
-      await tapC(find.text(t.pluginsRemoveConfirm));
-      await until(
-        () => !list().any((p) => p.installId == fishId),
-        'Fish to be removed',
-      );
-      await settle();
-      addedHere.remove(fishId);
-      ids.remove('fish');
-      final back = router.routeInformationProvider.value.uri.path;
-      check(
-        back.startsWith(PluginPaths.store) && !back.contains('/p/'),
-        'remove from the plugin page: now at $back (expected the Kho)',
-      );
-      check(
-        find.text(t.pluginsRemoved(fish)).evaluate().isNotEmpty,
-        'remove toast "Đã gỡ $fish" missing',
-      );
-      await shot('plugin-page-remove-toast');
 
       // -- install screen: Xem trước, facts, snackbar Dùng ngay ----------------------------
       await setChoice(const BuiltinSeekStyle(SeekBarStyle.bars));
@@ -1173,50 +1208,54 @@ void main() {
         container.read(installOpsProvider),
         picker,
       );
-      await until(
+      final installOk = await soft(
         () => find.text(t.pluginsPkgInstall).evaluate().isNotEmpty,
         'the install screen',
         secs: 30,
       );
-      await settle();
-      check(
-        find.byType(PackageSeekbarPreview).evaluate().isNotEmpty,
-        'install screen: Xem trước block missing',
-      );
-      check(
-        find.text(t.pluginsPkgFacts).evaluate().isNotEmpty,
-        'install screen: "Dữ kiện tĩnh" card missing',
-      );
-      await shot('install-screen');
-      await tapC(find.text(t.pluginsPkgInstall));
-      await until(
-        () => find.text(t.pluginsPkgUseNow).evaluate().isNotEmpty,
-        'the install snackbar with "Dùng ngay"',
-        secs: 30,
-      );
-      await settle();
-      await shot('install-snackbar-use-now');
-      check(
-        container.read(seekStyleChoiceProvider) ==
-            const BuiltinSeekStyle(SeekBarStyle.bars),
-        'install chose the style by itself',
-      );
-      await tapC(find.text(t.pluginsPkgUseNow));
-      await settle();
-      final fresh = list().where(
-        (p) => p.name == 'Matrix' || p.installId.contains('matrix'),
-      );
-      if (fresh.isNotEmpty) {
-        addedHere.add(fresh.first.installId);
-        ids['matrix'] = fresh.first.installId;
+      if (installOk) {
+        await settle();
+        check(
+          find.byType(PackageSeekbarPreview).evaluate().isNotEmpty,
+          'install screen: Xem trước block missing',
+        );
+        check(
+          find.text(t.pluginsPkgFacts).evaluate().isNotEmpty,
+          'install screen: "Dữ kiện tĩnh" card missing',
+        );
+        await shot('install-screen');
+        await tapC(find.text(t.pluginsPkgInstall));
+        await until(
+          () => find.text(t.pluginsPkgUseNow).evaluate().isNotEmpty,
+          'the install snackbar with "Dùng ngay"',
+          secs: 30,
+        );
+        await settle();
+        await shot('install-snackbar-use-now');
+        check(
+          container.read(seekStyleChoiceProvider) ==
+              const BuiltinSeekStyle(SeekBarStyle.bars),
+          'install chose the style by itself',
+        );
+        await tapC(find.text(t.pluginsPkgUseNow));
+        await settle();
+        // The id comes from the package, so it is the one removed above.
+        if (list().any((p) => p.installId == matrixId)) {
+          addedHere.add(matrixId);
+          ids['matrix'] = matrixId;
+        }
+        check(
+          container.read(seekStyleChoiceProvider).wire.startsWith('plugin:'),
+          '"Dùng ngay" did not store a plugin style '
+          '(${container.read(seekStyleChoiceProvider).wire})',
+        );
+        await shot('install-use-now-done');
       }
-      check(
-        container.read(seekStyleChoiceProvider).wire.startsWith('plugin:'),
-        '"Dùng ngay" did not store a plugin style '
-        '(${container.read(seekStyleChoiceProvider).wire})',
-      );
-      await shot('install-use-now-done');
-      await done;
+      if (installOk) {
+        await done;
+      } else {
+        unawaited(done);
+      }
 
       // -- 200 % text -------------------------------------------------------------------
       await setScale(2);
