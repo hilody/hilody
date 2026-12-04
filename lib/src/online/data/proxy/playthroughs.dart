@@ -7,6 +7,7 @@ import '../../../playback/data/remote_open_coordinator.dart'
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
 import '../run/streaming_run_client.dart';
+import 'failure_log.dart';
 import 'failure_memory.dart';
 import 'install_view.dart';
 import 'lock_gate.dart';
@@ -39,6 +40,7 @@ class Playthroughs {
     this.clock = const SystemOpenClock(),
     this.limits = const ProxyLimits(),
     this.onCut = _noCut,
+    this.failureLog,
   });
 
   final ProxyToken token;
@@ -49,12 +51,15 @@ class Playthroughs {
   final FailureMemory memory;
   final OpenClock clock;
   final ProxyLimits limits;
-  final void Function(String url, int offset, RemoteFailure failure) onCut;
+  final void Function(Playthrough p, int offset, RemoteFailure failure) onCut;
+
+  /// Where an open's failure is written to the plugin log; null writes none.
+  final ProxyFailureLog? failureLog;
 
   final _live = <String, Playthrough>{};
   var _seq = 0;
   var _closed = false;
-  static void _noCut(String u, int o, RemoteFailure f) {}
+  static void _noCut(Playthrough p, int o, RemoteFailure f) {}
   bool get isClosed => _closed;
   int get count => _live.length;
   int nextSeq() => _seq++; // a new open episode number
@@ -69,7 +74,18 @@ class Playthroughs {
     }
   }
 
-  Playthrough begin(String url, ProxyTarget t, InstallView view, OpenCall c) {
+  Playthrough begin(
+    String url,
+    ProxyTarget t,
+    InstallView view,
+    OpenCall c, {
+    bool prepared = false,
+  }) {
+    // The engine wants this URL now: a stale prefetch still opening must not
+    // keep the install's run lane.
+    if (!prepared) {
+      endPrepares(t.installId, resolvingOnly: true, exceptUrl: url);
+    }
     final p = Playthrough(
       url: url,
       installId: t.installId,
@@ -83,8 +99,10 @@ class Playthroughs {
       },
     );
     p.seq = c.seq;
+    p.prepared = prepared;
     _live[url] = p;
-    memory.hold(url, p);
+    // A prepared playthrough holds nothing until the engine counts it.
+    if (!prepared) memory.hold(url, p);
     if (_live.length > 16) _log.warning('Many playthroughs');
     unawaited(_work(p, view, c.left));
     return p;
@@ -106,12 +124,20 @@ class Playthroughs {
         limits: limits,
         clock: clock,
         left: left,
+        urgent: !p.prepared,
+        beforeUrgent: () =>
+            endPrepares(p.installId, resolvingOnly: true, exceptUrl: p.url),
       );
     } on Object catch (e) {
       _log.warning('The shared open threw (${e.runtimeType})');
       out = OpenFailed(
         plainFailure(RemoteFailureKind.busy, p.installId, view.name),
       );
+    }
+    if (out is OpenDone && p.prepared && !p.ended) {
+      p.keepTimer = clock.timer(limits.prepareKeep, () {
+        if (p.prepareOnly) p.end();
+      });
     }
     if (!p.opened.isCompleted) p.opened.complete(out);
     // A failed open is discarded at once: the next call starts afresh.

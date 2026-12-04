@@ -38,6 +38,9 @@ class ProxyLimits {
     this.refreshReserve = const Duration(seconds: 8),
     this.reconnectDelay = const Duration(milliseconds: 500),
     this.reconnectDelayCap = const Duration(seconds: 4),
+    this.prepareKeep = const Duration(minutes: 2),
+    this.preparedPerInstall = 1,
+    this.streamRunsPerInstall = 2,
   });
 
   // Sizes.
@@ -115,6 +118,16 @@ class ProxyLimits {
   /// [reconnectDelayCap].
   final Duration reconnectDelay;
   final Duration reconnectDelayCap;
+
+  // Prepare.
+  /// How long a prepared stream the engine never opened is kept.
+  final Duration prepareKeep;
+
+  /// Prepared playthroughs one install keeps.
+  final int preparedPerInstall;
+
+  /// Playthroughs of one install that may still be opening (resolving).
+  final int streamRunsPerInstall;
 
   /// Upstream requests one playthrough may make: four per chunk (head,
   /// redirects, one retry) plus a fixed allowance.

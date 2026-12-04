@@ -79,8 +79,8 @@ class HlsRig {
       memory: w.memory,
       clock: w.clock,
       limits: limits,
-      onCut: (url, offset, failure) =>
-          w.cuts.add((url: url, offset: offset, failure: failure)),
+      onCut: (p, offset, failure) =>
+          w.cuts.add((url: p.url, offset: offset, failure: failure)),
     );
     rig.handler = ProxyHandler(
       hub: w.playthroughs,

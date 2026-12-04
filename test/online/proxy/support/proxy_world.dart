@@ -128,8 +128,8 @@ class ProxyWorld {
       memory: memory,
       clock: clock,
       limits: limits,
-      onCut: (url, offset, failure) =>
-          cuts.add((url: url, offset: offset, failure: failure)),
+      onCut: (p, offset, failure) =>
+          cuts.add((url: p.url, offset: offset, failure: failure)),
     );
     await watcher.ready;
   }

@@ -471,4 +471,51 @@ void main() {
       expect(await events(), isEmpty);
     });
   });
+
+  group('reportProxyFailure', () {
+    Future<List<RunLogEvent>> eventsWhenWritten() async {
+      await r.runner.lastRejectionLogged;
+      await h.logs.whenIdle();
+      return events();
+    }
+
+    test(
+      'writes an event of the given kind and keeps the app log host-free',
+      () async {
+        await start();
+        final lines = <String>[];
+        final sub = Logger.root.onRecord.listen(
+          (rec) => lines.add(rec.message),
+        );
+        final oldLevel = Logger.root.level;
+        addTearDown(() => Logger.root.level = oldLevel);
+        Logger.root.level = Level.ALL;
+        r.runner.reportProxyFailure(
+          demoPluginId,
+          kind: 'server',
+          message: 'proxy http-403 (cdn.example.test)',
+        );
+        final e = (await eventsWhenWritten()).single;
+        await sub.cancel();
+        expect(e.kind, 'server');
+        expect(e.script, 'stream');
+        expect(e.message, 'proxy http-403 (cdn.example.test)');
+        final app = lines.singleWhere((l) => l.startsWith('Proxy stream'));
+        expect(app, contains('kind=server'));
+        expect(app, contains('plugin=$demoPluginId'));
+        expect(app, isNot(contains('cdn.example.test')));
+        expect(app, isNot(contains('403')));
+      },
+    );
+
+    test('a plugin that is not live writes nothing', () async {
+      await start();
+      final ghost = 'plugin-${'0' * 32}';
+      r.runner.reportProxyFailure(ghost, kind: 'server', message: 'proxy x');
+      await r.runner.lastRejectionLogged;
+      await h.logs.whenIdle();
+      expect(await reader.readLog(ghost), isEmpty);
+      expect(await events(), isEmpty);
+    });
+  });
 }

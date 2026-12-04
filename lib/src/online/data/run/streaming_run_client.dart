@@ -99,6 +99,7 @@ class StreamingRunClient {
         timeout: streamRunTimeout,
         kinds: const {PluginKind.streaming},
         logInput: false,
+        urgent: urgent,
       ),
       priority: true,
       urgent: urgent,
@@ -114,6 +115,13 @@ class StreamingRunClient {
       ),
     );
   }
+
+  /// Writes a proxy-side stream failure to the plugin's run log.
+  void reportProxyFailure(
+    String installId, {
+    required String kind,
+    required String message,
+  }) => _runner.reportProxyFailure(installId, kind: kind, message: message);
 
   Future<OnlineResult<List<String>>> autocomplete(
     String installId,

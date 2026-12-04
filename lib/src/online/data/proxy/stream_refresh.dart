@@ -20,9 +20,8 @@ export 'refresh_result.dart';
 final _log = Logger('online.proxy');
 
 /// Re-resolves the stream of one playthrough with `fresh`. Single flight:
-/// callers during a run share it, each bounded by its own deadline. Every
-/// run has its own [RunCancel], linked to the playthrough and unlinked when
-/// it ends.
+/// callers share a run, each bounded by its own deadline. Every run has its
+/// own [RunCancel], linked to the playthrough while it runs.
 class StreamRefresh {
   StreamRefresh(
     this._p, {
@@ -31,6 +30,7 @@ class StreamRefresh {
     required this._clock,
     required this._limits,
     required this._adopt,
+    this._beforeUrgent,
   });
 
   final Playthrough _p;
@@ -40,14 +40,16 @@ class StreamRefresh {
   final ProxyLimits _limits;
   final RefreshAdopt _adopt;
 
+  /// Runs before a forbidden refresh starts its urgent run.
+  final void Function()? _beforeUrgent;
+
   Future<RefreshResult>? _flight;
   RefreshCause? _flightCause;
   RunCancel? _flightRun;
   int _reactive = 0;
   int _earlyGen = -1;
 
-  /// Starts or joins the run. The result arrives by [deadline] at the latest
-  /// (`noTime` when it passes; the shared run goes on for other callers).
+  /// Starts or joins the run; `noTime` at [deadline] (the run goes on).
   Future<RefreshResult> refresh(
     RefreshCause cause, {
     required DateTime deadline,
@@ -56,8 +58,7 @@ class StreamRefresh {
       return const RefreshRefused(RefreshRefusal.ended);
     }
     final flight = _flight;
-    // A 403 drops a background run and starts its own urgent one, unless
-    // its own refresh is refused.
+    // A 403 drops a background run for its own urgent one (if not refused).
     final dropsEarly =
         cause == RefreshCause.forbidden && _flightCause == RefreshCause.early;
     if (flight != null && !dropsEarly) return _bounded(flight, deadline);
@@ -83,6 +84,7 @@ class StreamRefresh {
     } else {
       _reactive++;
     }
+    if (cause == RefreshCause.forbidden) _beforeUrgent?.call();
     final run = RunCancel();
     late final Future<RefreshResult> started;
     started = _run(cause, deadline, run).whenComplete(() {
@@ -98,8 +100,7 @@ class StreamRefresh {
     return _bounded(started, deadline);
   }
 
-  /// [shared] or `noTime` at [deadline], whichever comes first. Its timer
-  /// is cancelled when it is no longer needed.
+  /// [shared] or `noTime` at [deadline], whichever comes first.
   Future<RefreshResult> _bounded(
     Future<RefreshResult> shared,
     DateTime deadline,

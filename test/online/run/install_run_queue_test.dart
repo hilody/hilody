@@ -245,6 +245,34 @@ void main() {
       await Future.wait([long, urgent]);
     });
 
+    test('an urgent waiter goes ahead of a queued non-urgent priority one, '
+        'urgent ones keep their order', () async {
+      final order = <String>[];
+      final gate = Completer<void>();
+      final first = queue.run('a', (_) async {
+        await gate.future;
+        return 0;
+      });
+      Future<QueueResult<int>> add(String n, {required bool urgent}) =>
+          queue.run(
+            'a',
+            (_) async {
+              order.add(n);
+              return 0;
+            },
+            priority: true,
+            urgent: urgent,
+          );
+      final all = [
+        add('prefetch', urgent: false),
+        add('u1', urgent: true),
+        add('u2', urgent: true),
+      ];
+      gate.complete();
+      await Future.wait([first, ...all]);
+      expect(order, ['u1', 'u2', 'prefetch']);
+    });
+
     test('a cut body runs again after the urgent waiter, before the '
         'waiters queued earlier', () async {
       final order = <String>[];

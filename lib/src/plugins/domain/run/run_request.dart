@@ -32,6 +32,7 @@ class PluginRunRequest {
     bool? logInput,
     this.stream,
     this.persistStorage = true,
+    this.urgent = false,
   }) : logInput = logInput ?? _loggedInputScripts.contains(script);
 
   final String installId;
@@ -70,4 +71,8 @@ class PluginRunRequest {
   /// False: the run starts with empty storage and what it writes is never
   /// saved (chat runs).
   final bool persistStorage;
+
+  /// The current track needs this run now: priority admission, bounded by
+  /// `urgentAdmissionWait`, then `RunBusy`.
+  final bool urgent;
 }

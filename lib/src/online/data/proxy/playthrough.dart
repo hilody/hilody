@@ -52,8 +52,8 @@ class Playthrough {
   final ProxyLimits limits;
   final OpenClock clock;
 
-  /// Called when a body of this URL is cut after [offset] bytes.
-  final void Function(String url, int offset, RemoteFailure failure) onCut;
+  /// Called when a body of this playthrough is cut after [offset] bytes.
+  final void Function(Playthrough p, int offset, RemoteFailure failure) onCut;
   final void Function(Playthrough) _onEnded;
 
   /// The shared open; completes once.
@@ -97,6 +97,17 @@ class Playthrough {
   int refs = 0;
 
   bool ended = false;
+
+  /// Warmed by `prepare`, not yet counted by the engine: it holds no failure
+  /// record and is never served. Cleared by the first counted call.
+  bool prepared = false;
+
+  /// Ends an unused prepared playthrough; cancelled by [end] and by the first
+  /// counted call.
+  Timer? keepTimer;
+
+  /// Prepared and nobody counts or waits for it.
+  bool get prepareOnly => prepared && refs == 0 && waiters == 0;
 
   /// The newest call that counted: failures found while serving are recorded
   /// in its episode, so a lock or removal is not replaced by a milder one.
@@ -159,6 +170,8 @@ class Playthrough {
     if (ended) return;
     ended = true;
     closing = true;
+    keepTimer?.cancel();
+    keepTimer = null;
     cancelWork();
     if (!opened.isCompleted) {
       cancelledByUs = true;
