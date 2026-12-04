@@ -73,7 +73,11 @@ class SeekBarPluginSheet extends ConsumerWidget {
       installedSeekStylesProvider.select((a) => a.value?.byId[installId]),
       (previous, next) {
         if (previous != null && next == null && context.mounted) {
-          Navigator.of(context).maybePop();
+          // Only this sheet's own route: a dialog above it stays.
+          final route = ModalRoute.of(context);
+          if (route != null && route.isActive) {
+            Navigator.of(context).removeRoute(route);
+          }
         }
       },
     );
