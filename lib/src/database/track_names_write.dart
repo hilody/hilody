@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 
 const _chunk = 500;
 
@@ -97,7 +98,7 @@ Future<void> writeTrackNamesBatch(
         continue;
       }
       final old = stored[e.key] ?? const <TrackName>[];
-      if (_sameList(old, e.value)) continue;
+      if (listEquals(old, e.value)) continue;
       if (old.isNotEmpty) deletes.add(e.key);
       rewrite.add(e.key);
     }
@@ -133,14 +134,6 @@ Future<void> writeTrackNamesBatch(
       );
     }
   }
-}
-
-bool _sameList(List<TrackName> a, List<TrackName> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i].key != b[i].key || a[i].name != b[i].name) return false;
-  }
-  return true;
 }
 
 Future<Map<int, List<TrackName>>> _readStored(
