@@ -204,10 +204,13 @@ void main() {
       tester,
       outcome: find.text('Imported “Nunito” · tap to use'),
     );
-    // The second import ends with nothing new on screen: fixed budget.
+    // Let the first announcement time out, so the second one is a new event.
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
-    await importThroughDialog(tester);
+    await importThroughDialog(
+      tester,
+      outcome: find.text('Imported “Nunito” · tap to use'),
+    );
     expect(find.text('Imported “Nunito” · tap to use'), findsOneWidget);
     expect(find.byType(FontChoiceRow), findsNWidgets(3 + 1 + 7));
   });
