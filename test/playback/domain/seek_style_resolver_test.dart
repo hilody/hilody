@@ -97,7 +97,7 @@ void main() {
       final r = _resolve(PluginSeekStyle(_id(1)), builtinFlat, null);
       expect(r.shownMain, isNull);
       expect(r.mainPending, isTrue);
-      expect(r.pending, isTrue);
+      expect(r.mainPending, isTrue);
       expect(r.unreadableMain, isNull);
       expect(
         drawnNeedsWaveform(r.shownMain, SquiggleSeekOptions.defaults),

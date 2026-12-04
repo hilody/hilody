@@ -15,7 +15,9 @@ final _log = Logger('seek_styles');
 /// installed plugins or their alerts load for the first time; an error when
 /// the plugin list cannot be read. Later reloads of the alerts (a new plugin
 /// installed) keep the last list instead of going back to loading, so Now
-/// Playing does not hold its band again.
+/// Playing does not hold its band again. (A plugin removed while another
+/// plugin's config loads leaves the list only when that load ends; the first
+/// load waits for every plugin's config stream, of any kind.)
 ///
 /// A plugin is unreadable when its manifest no longer parses, or the app's
 /// own broken-plugin detection (`pluginAlertsProvider`) flags it (broken,
@@ -31,6 +33,9 @@ final installedSeekStylesProvider =
 class InstalledSeekStylesNotifier
     extends Notifier<AsyncValue<InstalledSeekStyles>> {
   InstalledSeekStyles? _last;
+
+  /// The reason last logged per plugin, so a rebuild logs nothing new.
+  final _logged = <String, UnreadableReason>{};
 
   @override
   AsyncValue<InstalledSeekStyles> build() {
@@ -56,7 +61,10 @@ class InstalledSeekStylesNotifier
           : flagged.contains(PluginAlert.reinstallFromFile)
           ? UnreadableReason.reinstallFromFile
           : null;
-      if (reason != null) {
+      if (reason == null) {
+        _logged.remove(row.installId);
+      } else if (_logged[row.installId] != reason) {
+        _logged[row.installId] = reason;
         _log.info('A seek bar plugin cannot be drawn: ${reason.name}');
       }
       styles.add(

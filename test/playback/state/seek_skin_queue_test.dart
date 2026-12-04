@@ -61,4 +61,16 @@ void main() {
     expect(await ok, 7);
     expect(queue.running, 0);
   });
+
+  test('a job that throws synchronously frees its slot', () async {
+    final queue = SeekSkinQueue(limit: 1);
+    final bad = queue.run<int>(
+      () => throw StateError('sync'),
+      isCancelled: () => false,
+    );
+    final ok = queue.run(() async => 3, isCancelled: () => false);
+    await expectLater(bad, throwsStateError);
+    expect(await ok, 3);
+    expect(queue.running, 0);
+  });
 }

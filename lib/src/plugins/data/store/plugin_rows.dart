@@ -211,8 +211,16 @@ class PluginRows {
     if (cached != null && cached.updatedAt == row.updatedAt) {
       return cached.manifest;
     }
-    final manifest = parseManifest(row.manifestJson)
-        .fold<PluginManifest?>((m) => m, (_) => null);
+    // A stored seekbar block is read leniently when the strict check no
+    // longer accepts it (a newer or older build wrote it): the plugin then
+    // draws with defaults instead of becoming unreadable.
+    final manifest = parseManifest(row.manifestJson).fold<PluginManifest?>(
+      (m) => m,
+      (_) => parseManifest(
+        row.manifestJson,
+        lenientSeekbar: true,
+      ).fold<PluginManifest?>((m) => m, (_) => null),
+    );
     if (manifest == null) _log.warning('A stored plugin.json does not parse');
     _manifests[row.installId] = (updatedAt: row.updatedAt, manifest: manifest);
     return manifest;

@@ -8,7 +8,7 @@ import '../../plugins/domain/package/seekbar_assets.dart';
 import '../../plugins/domain/package/seekbar_spec.dart';
 import '../../plugins/state/plugin_store_providers.dart';
 import '../data/seek_skin_loader.dart';
-import 'installed_seek_styles_provider.dart';
+import '../domain/plugin_seek_style.dart';
 import 'seek_skin_queue.dart';
 
 final _log = Logger('seek_skin');
@@ -132,23 +132,25 @@ final seekSkinLoaderProvider = Provider<SeekSkinLoader>(
   (ref) => const SeekSkinLoader(),
 );
 
-/// What identifies one decoded skin: the package (an update changes
-/// [packageDir], so a new key) and the pixel density it is decoded for.
-typedef SeekSkinKey = ({String installId, String packageDir, double dpr});
+/// What identifies one decoded skin: the installed style the resolver chose
+/// (its equality covers the package folder and revision, so an update is a new
+/// key) and the pixel density it is decoded for. A key can only be built from
+/// a style that is already loaded, so the provider never reads the plugin list.
+typedef SeekSkinKey = ({InstalledSeekStyle style, double dpr});
 
 Duration? _noRetry(int count, Object error) => null;
 
 /// The decoded images of an installed plugin's skin.
 ///
-/// Never rebuilds: it reads the plugin list and the files with `ref.read`, so
-/// an install or a removal elsewhere cannot dispose images a painter still
-/// holds. Decodes wait in the shared queue (two at a time) and a job whose
+/// Never rebuilds: it reads only its key and the files, so an install or a
+/// removal elsewhere cannot dispose images a painter still holds. Decodes wait
+/// in the shared queue (two at a time) and a job whose
 /// provider was disposed meanwhile never starts; images that arrive after the
 /// dispose are disposed at once. Consumers use the value only while
 /// `hasValue && !isLoading`. An unreadable plugin, a missing package or a
-/// failed read gives a skin without images, never an error. Ask for it only
-/// once `resolvedSeekStyleProvider` is no longer pending: the plugin list is
-/// read once, at build.
+/// failed read (any exception) gives a skin without images, never an error. A
+/// timed-out decode is not retried while the provider lives (the thumb stays
+/// missing until it is listened to again).
 final seekSkinProvider = FutureProvider.autoDispose
     .family<DecodedSkin, SeekSkinKey>((ref, key) async {
       var disposed = false;
@@ -157,15 +159,10 @@ final seekSkinProvider = FutureProvider.autoDispose
         disposed = true;
         held?.dispose();
       });
-      final style = ref
-          .read(installedSeekStylesProvider)
-          .value
-          ?.byId[key.installId];
-      final spec = style?.spec;
-      if (style == null ||
-          spec == null ||
-          !style.isReadable ||
-          style.packageDir != key.packageDir) {
+      final style = key.style;
+      final spec = style.spec;
+      final packageDir = style.packageDir;
+      if (spec == null || !style.isReadable || packageDir == null) {
         return DecodedSkin();
       }
       final files = ref.read(pluginFilesProvider);
@@ -176,11 +173,13 @@ final seekSkinProvider = FutureProvider.autoDispose
         for (final path in referencedAssets(spec)) {
           final name = assetNameOf(path);
           if (name == null || name.endsWith('.json')) continue;
-          final bytes = await files.readAssetAt(
-            key.installId,
-            key.packageDir,
-            name,
-          );
+          Uint8List? bytes;
+          try {
+            bytes = await files.readAssetAt(style.installId, packageDir, name);
+          } on Object catch (e) {
+            // Any read failure is a missing image, never an error state.
+            _log.warning('A skin asset read failed: ${e.runtimeType}');
+          }
           if (bytes == null) {
             _log.warning('A skin asset could not be read');
           } else {

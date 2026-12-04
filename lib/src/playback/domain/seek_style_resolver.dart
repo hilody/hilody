@@ -62,9 +62,13 @@ class ResolvedSeekStyles {
   final InstalledSeekStyle? unreadableMain;
   final InstalledSeekStyle? unreadableFallback;
 
+  /// The main style is a stored plugin and the installed plugins still load:
+  /// Now Playing holds its band on this alone.
   bool get mainPending => shownMain == null;
+
+  /// The ★ is a stored plugin and the plugins still load: only matters while
+  /// a song has no waveform; never holds the band.
   bool get fallbackPending => shownFallback == null;
-  bool get pending => mainPending || fallbackPending;
 
   @override
   bool operator ==(Object other) =>

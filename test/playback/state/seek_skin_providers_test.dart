@@ -8,6 +8,7 @@ import 'package:kanaru/src/plugins/domain/package/package_reader.dart';
 import 'package:kanaru/src/plugins/domain/package/plugin_package.dart';
 import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
 import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:kanaru/src/playback/state/seek_skin_providers.dart';
 
@@ -24,8 +25,17 @@ class _Installed {
   final String packageDir;
   final PluginPackage package;
 
-  SeekSkinKey key([double dpr = 2]) =>
-      (installId: id, packageDir: packageDir, dpr: dpr);
+  InstalledSeekStyle style({UnreadableReason? unreadable}) =>
+      InstalledSeekStyle(
+        installId: id,
+        packageDir: packageDir,
+        name: id,
+        revision: 1,
+        spec: package.manifest.seekbar,
+        unreadable: unreadable,
+      );
+
+  SeekSkinKey key([double dpr = 2]) => (style: style(), dpr: dpr);
 }
 
 void main() {
@@ -152,11 +162,16 @@ void main() {
       waiting.close();
       final dropped = subs.last;
       dropped.close();
+      // autoDispose runs on a later turn: let both dropped skins dispose.
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       codec.release();
       for (var i = 0; i < 40; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
       expect(codec.maxInFlight, 2, reason: 'never more than two decodes');
+      // rocket decodes thumb + emitter, snail only its thumb: a dropped job
+      // never reaches the codec at all (car and cat are never decoded).
+      expect(codec.calls, 3, reason: 'only a and b were decoded');
       // Skins a and b are held; c and d were dropped without a decode or were
       // disposed: only a and b keep images.
       final heldImages = [
@@ -175,35 +190,18 @@ void main() {
     },
   );
 
-  test('an unreadable plugin or a stale package gives an empty skin, no '
-      'decode', () async {
-    final p = await install('rocket');
-    await ready();
-    final stale = await h.container.read(
-      seekSkinProvider((installId: p.id, packageDir: 'v9-9', dpr: 2)).future,
-    );
-    expect(stale.thumb, isNull);
-    final unknownProvider = seekSkinProvider((
-      installId: repoInstallId(_url, 'nope'),
-      packageDir: p.packageDir,
-      dpr: 2,
-    ));
-    h.addListener(h.container.listen(unknownProvider, (_, _) {}));
-    final unknown = await h.container.read(unknownProvider.future);
-    expect(unknown.emitter, isNull);
-    expect(codec.calls, 0);
-  });
-
   test('an unreadable plugin has an empty skin, nothing decoded', () async {
     final p = await install('rocket');
-    await h.db.customStatement(
-      "UPDATE plugins SET manifest_json = 'not json' WHERE install_id = ?",
-      [p.id],
-    );
-    await ready();
-    final skin = await skinOf(p);
-    expect(skin.thumb, isNull);
-    expect(skin.emitter, isNull);
+    for (final reason in UnreadableReason.values) {
+      final provider = seekSkinProvider((
+        style: p.style(unreadable: reason),
+        dpr: 2,
+      ));
+      h.addListener(h.container.listen(provider, (_, _) {}));
+      final skin = await h.container.read(provider.future);
+      expect(skin.thumb, isNull);
+      expect(skin.emitter, isNull);
+    }
     expect(codec.calls, 0);
   });
 

@@ -30,10 +30,14 @@ class SeekSkinQueue {
         return;
       }
       _running++;
-      job().then(done.complete, onError: done.completeError).whenComplete(() {
-        _running--;
-        _next();
-      });
+      // Future.sync: a job that throws before its first await still frees
+      // its slot.
+      Future.sync(job)
+          .then(done.complete, onError: done.completeError)
+          .whenComplete(() {
+            _running--;
+            _next();
+          });
     }
 
     if (_running < limit) {

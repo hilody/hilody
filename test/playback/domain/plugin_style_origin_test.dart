@@ -3,6 +3,7 @@ import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
 import 'package:kanaru/src/playback/domain/plugin_style_origin.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/domain/seek_style_tuning.dart';
 import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart' as spec;
 
 const _sprite = spec.SpriteThumb(
@@ -232,5 +233,60 @@ void main() {
     }
     expect(seekBaseOf(_spec(const spec.SquigTrack())), SeekBarStyle.squiggle);
     expect(seekBaseOf(_spec(const spec.FlatTrack())), SeekBarStyle.flat);
+  });
+
+  group('the one entry point applies origin and locks together', () {
+    const id = 'plugin-0123456789abcdef0123456789abcdef';
+    const key = 'plugin:$id';
+
+    test('wave: stored feedback never applies, density does', () {
+      final o = pluginOrigin(
+        _spec(const spec.WaveTrack(kind: spec.WaveKind.bars)),
+      );
+      final stored = SeekStyleTuning.fromJson({
+        key: {'feedback': 'jelly', 'density': 'dense'},
+      });
+      final options = o.waveOptions(stored, id);
+      expect(options.feedback, WaveFeedback.off);
+      expect(options.density, WaveDensity.dense);
+      // A write of a locked key stores nothing.
+      expect(
+        o.withValue(SeekStyleTuning.empty, id, 'feedback', 'lens'),
+        SeekStyleTuning.empty,
+      );
+      expect(
+        o
+            .withValue(SeekStyleTuning.empty, id, 'density', 'loose')
+            .toJson()[key],
+        {'density': 'loose'},
+      );
+    });
+
+    test('flat with an image thumb: effect and thumb locked', () {
+      final o = pluginOrigin(_spec(const spec.FlatTrack(), thumb: _sprite));
+      final stored = SeekStyleTuning.fromJson({
+        key: {'effect': 'comet', 'thumb': 'dot', 'thickness': 'thick'},
+      });
+      final options = o.flatOptions(stored, id);
+      expect(options.effect, FlatEffect.off);
+      expect(options.thumb, SeekThumb.none);
+      expect(options.thickness, FlatThickness.thick);
+      expect(o.changedKeys(stored, id), ['thickness']);
+    });
+
+    test('colour is mine only for a plugin with own colours', () {
+      final stored = SeekStyleTuning.fromJson({
+        key: {'colour': 'mine'},
+      });
+      final own = pluginOrigin(
+        _spec(const spec.FlatTrack(), primary: const spec.SkinRgbColor(1)),
+      );
+      expect(own.usesMyColour(stored, id), isTrue);
+      expect(
+        pluginOrigin(_spec(const spec.FlatTrack())).usesMyColour(stored, id),
+        isFalse,
+      );
+      expect(own.withoutKey(stored, id, 'colour'), SeekStyleTuning.empty);
+    });
   });
 }
