@@ -15180,7 +15180,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSourcesTitle.
   ///
   /// In en, this message translates to:
-  /// **'Extensions'**
+  /// **'Plugins'**
   String get onlineSourcesTitle;
 
   /// No description provided for @onlineSourcesCount.
@@ -15204,13 +15204,13 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSourcesFilterHint.
   ///
   /// In en, this message translates to:
-  /// **'Search extensions'**
+  /// **'Search plugins'**
   String get onlineSourcesFilterHint;
 
   /// No description provided for @onlineSourcesChips.
   ///
   /// In en, this message translates to:
-  /// **'Extension type'**
+  /// **'Plugin type'**
   String get onlineSourcesChips;
 
   /// No description provided for @onlineSourcesChipMusic.
@@ -15402,13 +15402,13 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSourcesButton.
   ///
   /// In en, this message translates to:
-  /// **'Extensions: {source}'**
+  /// **'Plugins: {source}'**
   String onlineSourcesButton(String source);
 
   /// No description provided for @onlineSourcesButtonNone.
   ///
   /// In en, this message translates to:
-  /// **'Extensions: no source yet'**
+  /// **'Plugins: no source yet'**
   String get onlineSourcesButtonNone;
 
   /// No description provided for @onlineDiscoverTab.

@@ -16,7 +16,7 @@ void main() {
     expect(searchButton, findsNothing);
     expect(
       find.byWidgetPredicate(
-        (w) => w is KIconButton && w.tooltip == 'Tiện ích: Audius',
+        (w) => w is KIconButton && w.tooltip == 'Plugin: Audius',
       ),
       findsOneWidget,
     );

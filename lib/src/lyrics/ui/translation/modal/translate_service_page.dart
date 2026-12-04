@@ -13,7 +13,7 @@ import 'translate_service_row.dart';
 
 /// "Dịch vụ dịch": what is sent (behind the ⓘ of the title), "Áp dụng cho", the
 /// installed translate plugins as icon rows (one choice, tint only) and
-/// "Tải thêm tiện ích dịch". Choosing a service closes the page.
+/// "Tải thêm plugin dịch". Choosing a service closes the page.
 class TranslateServicePage extends ConsumerWidget {
   const TranslateServicePage({super.key, required this.control});
 

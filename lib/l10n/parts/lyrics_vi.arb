@@ -801,9 +801,9 @@
       }
     }
   },
-  "lyricsTranslateNoPluginTitle": "Chưa có tiện ích dịch",
-  "lyricsTranslateNoPluginBody": "Cài một plugin dịch từ kho tiện ích để dịch lời bài hát.",
-  "lyricsTranslateOpenStore": "Mở kho tiện ích",
+  "lyricsTranslateNoPluginTitle": "Chưa có plugin dịch",
+  "lyricsTranslateNoPluginBody": "Cài một plugin dịch từ kho plugin để dịch lời bài hát.",
+  "lyricsTranslateOpenStore": "Mở kho plugin",
   "lyricsTranslateServiceTitle": "Dịch vụ",
   "lyricsTranslateServiceUnset": "Chưa chọn dịch vụ",
   "lyricsTranslateServiceGone": "Dịch vụ mặc định đã bị gỡ, chọn dịch vụ khác",
@@ -1058,8 +1058,8 @@
   "lyricsTranslateScopeAll": "Mọi bài",
   "lyricsTranslateScopePro": "Chọn dịch vụ riêng cho bài hoặc hàng đợi: tính năng Pro",
   "lyricsTranslateServiceSection": "Dịch vụ",
-  "lyricsTranslateMoreServices": "Tải thêm tiện ích dịch",
-  "lyricsTranslateMoreServicesSub": "Mở kho tiện ích",
+  "lyricsTranslateMoreServices": "Tải thêm plugin dịch",
+  "lyricsTranslateMoreServicesSub": "Mở kho plugin",
   "lyricsTranslateTargetTitle": "Dịch sang",
   "lyricsTranslateTargetApp": "Theo ngôn ngữ ứng dụng",
   "lyricsTranslateTargetFailed": "Không lưu được ngôn ngữ",

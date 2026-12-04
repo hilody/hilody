@@ -13,7 +13,7 @@ import 'online_ui_support.dart';
 
 const _secondId = 'id-second';
 const _searchTip = 'Tìm trên Audius hoặc dán link';
-const _sourcesTip = 'Tiện ích: Audius';
+const _sourcesTip = 'Plugin: Audius';
 const _noSourceTitle = 'Chưa có nguồn trực tuyến nào.';
 
 PluginRow _row(String id, String name) =>
@@ -114,7 +114,7 @@ void main() {
     ) async {
       await _pump(tester, sources: const []);
       expect(iconButton(KIcons.extension), findsOneWidget);
-      await tester.tap(_button('Tiện ích: chưa có nguồn'));
+      await tester.tap(_button('Plugin: chưa có nguồn'));
       await tester.pumpAndSettle();
       expect(find.byType(SourcesSheetEmpty), findsOneWidget);
     });
@@ -153,7 +153,7 @@ void main() {
       await _pump(tester, current: sourceId);
       await tester.tap(_button(_sourcesTip));
       await tester.pumpAndSettle();
-      expect(find.text('Tiện ích · 1'), findsOneWidget);
+      expect(find.text('Plugin · 1'), findsOneWidget);
     });
   });
 
@@ -185,7 +185,7 @@ void main() {
 
       expect(find.text('Jamendo'), findsOneWidget);
       expect(find.text('Audius'), findsNothing);
-      expect(_button('Tiện ích: Jamendo'), findsOneWidget);
+      expect(_button('Plugin: Jamendo'), findsOneWidget);
       expect(
         tester.state<ScrollableState>(scrollable.first).position.pixels,
         0,

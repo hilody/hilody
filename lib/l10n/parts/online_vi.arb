@@ -174,7 +174,7 @@
     }
   },
   "onlineRetryReady": "Có thể thử lại",
-  "onlineSourcesTitle": "Tiện ích",
+  "onlineSourcesTitle": "Plugin",
   "onlineSourcesCount": "· {count}",
   "@onlineSourcesCount": {
     "placeholders": {
@@ -185,8 +185,8 @@
   },
   "onlineSourcesStore": "Mở kho plugin",
   "onlineSourcesClose": "Đóng",
-  "onlineSourcesFilterHint": "Tìm tiện ích",
-  "onlineSourcesChips": "Loại tiện ích",
+  "onlineSourcesFilterHint": "Tìm plugin",
+  "onlineSourcesChips": "Loại plugin",
   "onlineSourcesChipMusic": "Nguồn nhạc",
   "onlineSourcesChipCloud": "Đám mây",
   "onlineSourcesInUse": "Đang dùng",
@@ -253,7 +253,7 @@
   "onlineSourcesCloudDropboxDesc": "Đăng nhập Dropbox",
   "onlineSourcesCloudOnedrive": "OneDrive",
   "onlineSourcesCloudOnedriveDesc": "Đăng nhập Microsoft",
-  "onlineSourcesButton": "Tiện ích: {source}",
+  "onlineSourcesButton": "Plugin: {source}",
   "@onlineSourcesButton": {
     "placeholders": {
       "source": {
@@ -261,7 +261,7 @@
       }
     }
   },
-  "onlineSourcesButtonNone": "Tiện ích: chưa có nguồn",
+  "onlineSourcesButtonNone": "Plugin: chưa có nguồn",
   "onlineDiscoverTab": "Khám phá",
   "onlineTabFailedTitle": "Không tải được “{tab}”.",
   "@onlineTabFailedTitle": {

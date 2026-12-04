@@ -10320,7 +10320,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineRetryReady => 'You can retry now';
 
   @override
-  String get onlineSourcesTitle => 'Extensions';
+  String get onlineSourcesTitle => 'Plugins';
 
   @override
   String onlineSourcesCount(int count) {
@@ -10334,10 +10334,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineSourcesClose => 'Close';
 
   @override
-  String get onlineSourcesFilterHint => 'Search extensions';
+  String get onlineSourcesFilterHint => 'Search plugins';
 
   @override
-  String get onlineSourcesChips => 'Extension type';
+  String get onlineSourcesChips => 'Plugin type';
 
   @override
   String get onlineSourcesChipMusic => 'Music sources';
@@ -10450,11 +10450,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String onlineSourcesButton(String source) {
-    return 'Extensions: $source';
+    return 'Plugins: $source';
   }
 
   @override
-  String get onlineSourcesButtonNone => 'Extensions: no source yet';
+  String get onlineSourcesButtonNone => 'Plugins: no source yet';
 
   @override
   String get onlineDiscoverTab => 'Discover';

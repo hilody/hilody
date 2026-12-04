@@ -5722,14 +5722,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get lyricsTranslateNoPluginTitle => 'Chưa có tiện ích dịch';
+  String get lyricsTranslateNoPluginTitle => 'Chưa có plugin dịch';
 
   @override
   String get lyricsTranslateNoPluginBody =>
-      'Cài một plugin dịch từ kho tiện ích để dịch lời bài hát.';
+      'Cài một plugin dịch từ kho plugin để dịch lời bài hát.';
 
   @override
-  String get lyricsTranslateOpenStore => 'Mở kho tiện ích';
+  String get lyricsTranslateOpenStore => 'Mở kho plugin';
 
   @override
   String get lyricsTranslateServiceTitle => 'Dịch vụ';
@@ -5993,10 +5993,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslateServiceSection => 'Dịch vụ';
 
   @override
-  String get lyricsTranslateMoreServices => 'Tải thêm tiện ích dịch';
+  String get lyricsTranslateMoreServices => 'Tải thêm plugin dịch';
 
   @override
-  String get lyricsTranslateMoreServicesSub => 'Mở kho tiện ích';
+  String get lyricsTranslateMoreServicesSub => 'Mở kho plugin';
 
   @override
   String get lyricsTranslateTargetTitle => 'Dịch sang';
@@ -9580,7 +9580,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineRetryReady => 'Có thể thử lại';
 
   @override
-  String get onlineSourcesTitle => 'Tiện ích';
+  String get onlineSourcesTitle => 'Plugin';
 
   @override
   String onlineSourcesCount(int count) {
@@ -9594,10 +9594,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineSourcesClose => 'Đóng';
 
   @override
-  String get onlineSourcesFilterHint => 'Tìm tiện ích';
+  String get onlineSourcesFilterHint => 'Tìm plugin';
 
   @override
-  String get onlineSourcesChips => 'Loại tiện ích';
+  String get onlineSourcesChips => 'Loại plugin';
 
   @override
   String get onlineSourcesChipMusic => 'Nguồn nhạc';
@@ -9710,11 +9710,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String onlineSourcesButton(String source) {
-    return 'Tiện ích: $source';
+    return 'Plugin: $source';
   }
 
   @override
-  String get onlineSourcesButtonNone => 'Tiện ích: chưa có nguồn';
+  String get onlineSourcesButtonNone => 'Plugin: chưa có nguồn';
 
   @override
   String get onlineDiscoverTab => 'Khám phá';

@@ -174,7 +174,7 @@
     }
   },
   "onlineRetryReady": "You can retry now",
-  "onlineSourcesTitle": "Extensions",
+  "onlineSourcesTitle": "Plugins",
   "onlineSourcesCount": "· {count}",
   "@onlineSourcesCount": {
     "placeholders": {
@@ -185,8 +185,8 @@
   },
   "onlineSourcesStore": "Open plugin store",
   "onlineSourcesClose": "Close",
-  "onlineSourcesFilterHint": "Search extensions",
-  "onlineSourcesChips": "Extension type",
+  "onlineSourcesFilterHint": "Search plugins",
+  "onlineSourcesChips": "Plugin type",
   "onlineSourcesChipMusic": "Music sources",
   "onlineSourcesChipCloud": "Cloud",
   "onlineSourcesInUse": "In use",
@@ -253,7 +253,7 @@
   "onlineSourcesCloudDropboxDesc": "Sign in with Dropbox",
   "onlineSourcesCloudOnedrive": "OneDrive",
   "onlineSourcesCloudOnedriveDesc": "Sign in with Microsoft",
-  "onlineSourcesButton": "Extensions: {source}",
+  "onlineSourcesButton": "Plugins: {source}",
   "@onlineSourcesButton": {
     "placeholders": {
       "source": {
@@ -261,7 +261,7 @@
       }
     }
   },
-  "onlineSourcesButtonNone": "Extensions: no source yet",
+  "onlineSourcesButtonNone": "Plugins: no source yet",
   "onlineDiscoverTab": "Discover",
   "onlineTabFailedTitle": "Couldn’t load “{tab}”.",
   "@onlineTabFailedTitle": {
