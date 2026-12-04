@@ -109,6 +109,25 @@ class AppDatabase extends $AppDatabase {
   /// the database opened; prefer [openedConnection].
   DatabaseConnection get sharedConnection => connection;
 
+  /// Copies the pages of the `-wal` log into `kanaru.db` without waiting for
+  /// readers or writers (`PRAGMA wal_checkpoint(PASSIVE)`). SQLite only does it
+  /// by itself at 1000 pages, and the app is usually killed rather than
+  /// closed, so without this the main file stays tiny while every change sits
+  /// in the log. Runs on the database isolate through the existing
+  /// connection, so it never blocks the UI isolate. Returns null when the
+  /// database is not in WAL mode (in memory): nothing to do.
+  Future<WalCheckpoint?> checkpointWal() async {
+    final mode = await customSelect('PRAGMA journal_mode').getSingle();
+    if (mode.read<String>('journal_mode').toLowerCase() != 'wal') return null;
+    final row = await customSelect('PRAGMA wal_checkpoint(PASSIVE)')
+        .getSingle();
+    return WalCheckpoint(
+      busy: row.read<int>('busy') != 0,
+      logFrames: row.read<int>('log'),
+      checkpointedFrames: row.read<int>('checkpointed'),
+    );
+  }
+
   @override
   int get schemaVersion => 1;
 
@@ -137,6 +156,22 @@ class AppDatabase extends $AppDatabase {
       );
     },
   );
+}
+
+/// Result of [AppDatabase.checkpointWal]: [logFrames] pages are in the log,
+/// [checkpointedFrames] of them are now in the main file. [busy] is true when
+/// a reader or writer kept the checkpoint from finishing; the rest is done on
+/// the next one.
+class WalCheckpoint {
+  const WalCheckpoint({
+    required this.busy,
+    required this.logFrames,
+    required this.checkpointedFrames,
+  });
+
+  final bool busy;
+  final int logFrames;
+  final int checkpointedFrames;
 }
 
 /// The fresh in-memory copy the schema guard compares a file against. It is
