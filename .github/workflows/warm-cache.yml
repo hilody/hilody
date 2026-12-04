@@ -12,7 +12,8 @@ on:
 
 concurrency:
   group: warm-cache-${{ github.ref }}
-  cancel-in-progress: true
+  # A cancelled warm run saves nothing, so let a running one finish.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -53,10 +54,6 @@ jobs:
         with:
           toolchain: 1.99.1
           components: clippy, rustfmt
-
-      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
-        with:
-          tool: cargo-audit@0.22.2,cargo-deny@0.20.2
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:

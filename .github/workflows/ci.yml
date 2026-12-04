@@ -101,6 +101,7 @@ jobs:
       - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: cargo-audit@0.22.2,cargo-deny@0.20.2
+          fallback: none
 
       # PRs only restore; the cache is saved by warm-cache.yml on pushes to dev.
       # `shared-key` is identical there (the default key includes the job name), so both
