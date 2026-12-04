@@ -104,7 +104,7 @@ class _PackageSeekbarPreviewState extends State<PackageSeekbarPreview> {
   }
 }
 
-/// The card under the "Xem truoc" title: the band, 72 dp tall, empty while
+/// The card under the "Xem trước" title: the band, 72 dp tall, empty while
 /// there is nothing to draw.
 class _PreviewCard extends StatelessWidget {
   const _PreviewCard({this.child});
