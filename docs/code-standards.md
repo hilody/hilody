@@ -343,7 +343,7 @@ rebase conflict, take either side and run the two commands again.
 - New logic comes with tests for the main path and the failure cases.
 - `tool/check_reuse` has its own self-test (`tool/architecture_lint/test/check_reuse_test.dart`): a rule without a canary file, or a pattern that no longer matches it, fails `tool/check`.
 - Run the narrowest tests while working, `tool/check --rust` before a PR.
-- Repeat / flake-proof runs go to CI, never to local loops: add the label `repeat-tests` to the PR. It repeats the PR's changed `test/**/*_test.dart` files (default 20 runs over 4 runners); `.github/repeat-tests.txt`, read only when the PR changes it, adds files (e.g. users of a changed test support file) and sets `runs: <1..50>` (`tool/repeat_tests.sh`, `.github/workflows/repeat-tests.yml`).
+- Repeat / flake-proof runs go to CI, never to local loops: add the label `repeat-tests` to the PR. It repeats the PR's changed `test/**/*_test.dart` files (default 20 runs over 4 runners, rounded up to a multiple of 4; `packages/kanaru_ui` tests are not covered); `.github/repeat-tests.txt`, read only when the PR changes it, adds files (e.g. users of a changed test support file) and sets `runs: <1..50>` (`tool/repeat_tests.sh`, `.github/workflows/repeat-tests.yml`).
 - Tests of a seed check the real provider type, and a seed is not shipped:
   its owner lane deletes it and tests the real body.
 - With `material_ui`, `find.byTooltip` does not match its `Tooltip`; use a

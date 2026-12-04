@@ -5,26 +5,33 @@
 #
 #   tool/repeat_tests.sh select <base> <head>
 #       Prints "runs <n>" then one test file per line: `test/**/*_test.dart`
+#       (also directly under test/; `packages/*/test` is not covered)
 #       added/modified/renamed between <base>...<head>, plus the paths listed in
 #       .github/repeat-tests.txt, but only when that file is in the diff itself.
 #       List file: one path per line, `#` comments, optional first entry `runs: <1..50>`.
-#       Exit 1 on a bad list entry or when nothing is left to repeat.
+#       Every selected path (diff or list) must match ^test/[A-Za-z0-9_./-]+_test\.dart$,
+#       else exit 1 (no spaces, no shell metacharacters ever reach `flutter test`).
+#       Exit 1 also when nothing is left to repeat.
 #   tool/repeat_tests.sh plan <runs> [runners]
 #       Prints `per=<runs per runner>` and `matrix=<json>` (runners default 4,
-#       never more than runs; per * runners >= runs).
+#       never more than runs; per * runners >= runs), and `total=<per * runners>`,
+#       the number of runs that really execute (summary checks it).
 #   tool/repeat_tests.sh run <runs> <files...>
 #       Runs `flutter test` <runs> times, never stopping at a red run. Writes
 #       $REPEAT_OUT (default repeat-results) with runs.tsv (run, exit) and
 #       failures.tsv (run, file, test) and a summary.md; exit 1 if any run was red.
+#       Each run is limited to $REPEAT_TIMEOUT (default 20m); a timeout is a red run.
 #       Needs `flutter gen-l10n` done and jq.
-#   tool/repeat_tests.sh summary <dir> <files...>
+#   tool/repeat_tests.sh summary <dir> <expected-total> <files...>
 #       Merges the runs.tsv / failures.tsv found under <dir> into markdown on
-#       stdout (green / red runs per file); exit 1 if any run was red.
+#       stdout (green / red runs per file); exit 1 if any run was red or fewer
+#       than <expected-total> runs were recorded (missing artifacts).
 set -euo pipefail
 
 LIST=.github/repeat-tests.txt
 DEFAULT_RUNS=20
 DEFAULT_RUNNERS=4
+PATH_RE='^test/[A-Za-z0-9_./-]+_test\.dart$'
 
 die() { echo "::error::$*" >&2; exit 1; }
 
@@ -32,21 +39,25 @@ cmd_select() {
   local base=${1:?base} head=${2:?head}
   local runs=$DEFAULT_RUNS
   local -a files=()
-  mapfile -t files < <(git diff --name-only --diff-filter=AMR "$base...$head" -- 'test/**/*_test.dart')
+  # NUL-separated (no C-quoting); ':(glob)' so `**/` also matches test/x_test.dart.
+  mapfile -d '' -t files < <(git diff -z --name-only --diff-filter=AMR "$base...$head" -- ':(glob)test/**/*_test.dart')
+  local f
+  for f in "${files[@]}"; do
+    [[ $f =~ $PATH_RE ]] || die "changed test path '$f' has characters outside [A-Za-z0-9_./-]; rename it"
+  done
 
   # Support files under test/ changed: their users are not guessed.
-  if git diff --name-only --diff-filter=AMRD "$base...$head" -- test/ | grep -v '_test\.dart$' | grep -q .; then
+  if git diff -z --name-only --diff-filter=AMRD "$base...$head" -- test/ | grep -zv '_test\.dart$' | grep -qz .; then
     echo "::notice::A non-test file under test/ changed; its users are not guessed. List them in $LIST." >&2
   fi
 
   # The list is read only when this PR changes it, so a stale copy on dev is inert.
   if git diff --name-only --diff-filter=AMR "$base...$head" -- "$LIST" | grep -q .; then
-    local line n=0 first=1 path
-    while IFS= read -r line; do
+    local line first=1 path
+    while IFS= read -r line || [ -n "$line" ]; do
       line=${line%%#*}
       line=$(printf '%s' "$line" | tr -d '\r' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
       [ -n "$line" ] || continue
-      n=$((n + 1))
       if [ "$first" = 1 ] && [[ $line =~ ^runs:[[:space:]]*([0-9]+)$ ]]; then
         runs=${BASH_REMATCH[1]}
         { [ "$runs" -ge 1 ] && [ "$runs" -le 50 ]; } || die "$LIST: runs must be 1..50, got $runs"
@@ -55,7 +66,7 @@ cmd_select() {
       fi
       first=0
       path=$line
-      [[ $path =~ ^test/[A-Za-z0-9_./-]+_test\.dart$ ]] || die "$LIST: '$path' must be a test/**/*_test.dart path"
+      [[ $path =~ $PATH_RE ]] || die "$LIST: '$path' must be a test/**/*_test.dart path"
       git cat-file -e "$head:$path" 2>/dev/null || die "$LIST: '$path' does not exist in $head"
       files+=("$path")
     done < <(git show "$head:$LIST")
@@ -70,7 +81,9 @@ cmd_plan() {
   local runs=${1:?runs} runners=${2:-$DEFAULT_RUNNERS}
   [[ $runs =~ ^[0-9]+$ ]] && [ "$runs" -ge 1 ] || die "bad runs: $runs"
   [ "$runners" -le "$runs" ] || runners=$runs
-  echo "per=$(((runs + runners - 1) / runners))"
+  local per=$(((runs + runners - 1) / runners))
+  echo "per=$per"
+  echo "total=$((per * runners))"
   local m="" i
   for ((i = 1; i <= runners; i++)); do m+="${m:+,}$i"; done
   echo "matrix={\"runner\":[$m]}"
@@ -78,8 +91,10 @@ cmd_plan() {
 
 # jq: failing tests of one json report as "<file>\t<test name>" (loading errors included).
 # shellcheck disable=SC2016
+# suite.path is absolute (verified on Flutter 3.47.4): $ws is stripped so it equals the
+# relative path of the files list.
 FAILED_JQ='
-  (map(select(.type=="suite") | {key:(.suite.id|tostring), value:.suite.path}) | from_entries) as $suite
+  (map(select(.type=="suite") | {key:(.suite.id|tostring), value:(.suite.path | ltrimstr($ws + "/"))}) | from_entries) as $suite
   | (map(select(.type=="testStart") | {key:(.test.id|tostring), value:.test}) | from_entries) as $t
   | map(select(.type=="testDone" and .hidden!=true and (.result=="error" or .result=="failure")))
   | .[] | $t[(.testID|tostring)] as $x
@@ -94,14 +109,18 @@ cmd_run() {
   for ((i = 1; i <= runs; i++)); do
     echo "::group::run $label.$i of $runs"
     rc=0
-    flutter test --reporter expanded --file-reporter "json:$out/run-$i.json" "$@" || rc=$?
+    timeout "${REPEAT_TIMEOUT:-20m}" flutter test --reporter expanded --file-reporter "json:$out/run-$i.json" "$@" || rc=$?
     echo "::endgroup::"
     printf '%s.%s\t%s\n' "$label" "$i" "$rc" >> "$out/runs.tsv"
     if [ "$rc" -ne 0 ]; then
       red=1
       local before; before=$(wc -l < "$out/failures.tsv")
-      jq -rs "$FAILED_JQ" "$out/run-$i.json" 2>/dev/null | sort -u \
-        | awk -F'\t' -v r="$label.$i" '{print r "\t" $1 "\t" $2}' >> "$out/failures.tsv" || true
+      if [ "$rc" -eq 124 ]; then
+        printf '%s.%s\t*\t(timeout after %s)\n' "$label" "$i" "${REPEAT_TIMEOUT:-20m}" >> "$out/failures.tsv"
+      else
+        jq -rs --arg ws "$PWD" "$FAILED_JQ" "$out/run-$i.json" 2>/dev/null | sort -u \
+          | awk -F'\t' -v r="$label.$i" '{print r "\t" $1 "\t" $2}' >> "$out/failures.tsv" || true
+      fi
       # Nonzero exit with nothing parsed (crash, timeout): never lose the red run.
       if [ "$(wc -l < "$out/failures.tsv")" = "$before" ]; then
         printf '%s.%s\t*\t(exit %s, no failing test parsed)\n' "$label" "$i" "$rc" >> "$out/failures.tsv"
@@ -109,12 +128,13 @@ cmd_run() {
     fi
     command rm -f "$out/run-$i.json"
   done
-  cmd_summary "$out" "$@" | tee "$out/summary.md" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+  cmd_summary "$out" "$runs" "$@" | tee "$out/summary.md" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
   [ "$red" = 0 ]
 }
 
 cmd_summary() {
-  local dir=${1:?dir}; shift
+  local dir=${1:?dir} expected=${2:?expected-total}; shift 2
+  [[ $expected =~ ^[0-9]+$ ]] || die "bad expected total: $expected"
   tsvs() { find "$dir" -name "$1" -exec cat {} + ; }
   local total red f
   total=$(tsvs runs.tsv | grep -c . || true)
@@ -137,6 +157,12 @@ cmd_summary() {
     echo "|---|---|---|"
     tsvs failures.tsv | sort -V | awk -F'\t' '{print "| " $1 " | `" $2 "` | " $3 " |"}'
   fi
+  if [ "$total" -lt "$expected" ]; then
+    echo
+    echo "**Only $total of $expected expected runs were recorded (missing artifacts or a runner died).**"
+    echo "::error::only $total of $expected expected runs recorded" >&2
+    return 1
+  fi
   [ "$red" = 0 ]
 }
 
@@ -145,5 +171,5 @@ case ${1:-} in
   plan) shift; cmd_plan "$@" ;;
   run) shift; cmd_run "$@" ;;
   summary) shift; cmd_summary "$@" ;;
-  *) echo "usage: tool/repeat_tests.sh select <base> <head> | plan <runs> [runners] | run <runs> <files...> | summary <dir> <files...>" >&2; exit 2 ;;
+  *) echo "usage: tool/repeat_tests.sh select <base> <head> | plan <runs> [runners] | run <runs> <files...> | summary <dir> <expected-total> <files...>" >&2; exit 2 ;;
 esac
