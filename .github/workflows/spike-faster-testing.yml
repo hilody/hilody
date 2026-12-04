@@ -1,0 +1,92 @@
+# Throwaway spike (never merged): measures `flutter test --experimental-faster-testing`
+# per shard. Every arm x shard is its own job on a cold runner. See
+# plans/261203-2200-test-suite-rework/phase-01-faster-testing-spike.md.
+name: Spike faster-testing
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [spike/faster-testing]
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: app ${{ matrix.arm }} ${{ matrix.shard }}/6
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        arm: [plain, flag, flag-j4]
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      OUT: ${{ github.workspace }}/spike-out
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: ./.github/actions/flutter-setup
+
+      - name: App tests (${{ matrix.arm }})
+        env:
+          ARM: ${{ matrix.arm }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mkdir -p "$OUT"
+          case "$ARM" in
+            plain) extra=() ;;
+            flag) dart tool/package_config_abs.dart; extra=(--experimental-faster-testing) ;;
+            flag-j4) dart tool/package_config_abs.dart; extra=(--experimental-faster-testing -j 4) ;;
+            *) echo "bad arm $ARM" >&2; exit 2 ;;
+          esac
+          /usr/bin/time -v -o "$OUT/$ARM-$SHARD.time" \
+            tool/check app-tests "$SHARD/6" -- --no-pub "${extra[@]}" \
+            --file-reporter "json:$OUT/$ARM-$SHARD.json"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: app-${{ matrix.arm }}-${{ matrix.shard }}-attempt${{ github.run_attempt }}
+          path: spike-out/
+          if-no-files-found: warn
+
+  ui:
+    name: ui ${{ matrix.arm }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        arm: [ui-plain, ui-flag]
+    env:
+      OUT: ${{ github.workspace }}/spike-out
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: ./.github/actions/flutter-setup
+
+      # kanaru_ui is a workspace member: it shares the root package_config.json.
+      - name: kanaru_ui tests (${{ matrix.arm }})
+        env:
+          ARM: ${{ matrix.arm }}
+        run: |
+          mkdir -p "$OUT"
+          case "$ARM" in
+            ui-plain) extra=() ;;
+            ui-flag) dart tool/package_config_abs.dart; extra=(--experimental-faster-testing) ;;
+            *) echo "bad arm $ARM" >&2; exit 2 ;;
+          esac
+          cd packages/kanaru_ui
+          /usr/bin/time -v -o "$OUT/$ARM.time" \
+            flutter test --no-pub "${extra[@]}" \
+            --file-reporter "json:$OUT/$ARM.json"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: ${{ matrix.arm }}-attempt${{ github.run_attempt }}
+          path: spike-out/
+          if-no-files-found: warn
