@@ -1421,5 +1421,9 @@
   "pluginsSkFactsDialogSub": "{name} · bản {version} · gói đang cài",
   "@pluginsSkFactsDialogSub": {"placeholders": {"name": {"type": "String"}, "version": {"type": "int"}}},
   "pluginsSkFactsSummary": "{package} · không có cờ",
-  "@pluginsSkFactsSummary": {"placeholders": {"package": {"type": "String"}}}
+  "@pluginsSkFactsSummary": {"placeholders": {"package": {"type": "String"}}},
+  "pluginsSkUseGone": "{name} không còn được cài",
+  "@pluginsSkUseGone": {"placeholders": {"name": {"type": "String"}}},
+  "pluginsSkUseFailed": "Không chọn được {name}",
+  "@pluginsSkUseFailed": {"placeholders": {"name": {"type": "String"}}}
 }

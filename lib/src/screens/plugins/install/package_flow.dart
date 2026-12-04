@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../platform/domain/document_picker.dart';
 import '../../../playback/domain/seek_style_choice.dart';
+import '../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../playback/state/seek_bar_style_provider.dart';
 import '../../../plugins/domain/install/prepare_result.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
@@ -100,12 +101,19 @@ Future<void> _useSeekStyle(
   AppLocalizations l10n,
   PackageInstalled installed,
 ) async {
+  // Removed while the snack bar was up: choosing it would store a stale id.
+  final styles = container.read(installedSeekStylesProvider).value;
+  if (styles != null && !styles.byId.containsKey(installed.installId)) {
+    showAppSnackBarOn(messenger, l10n.pluginsSkUseGone(installed.name));
+    return;
+  }
   try {
     await container
         .read(seekStyleChoiceProvider.notifier)
         .set(PluginSeekStyle(installed.installId));
   } on Object catch (e) {
     _log.warning('Could not choose the installed seek bar style: $e');
+    showAppSnackBarOn(messenger, l10n.pluginsSkUseFailed(installed.name));
     return;
   }
   showAppSnackBarOn(messenger, l10n.pluginsSkUsed(installed.name));

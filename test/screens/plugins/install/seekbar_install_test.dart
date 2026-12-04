@@ -5,16 +5,21 @@ import 'package:flutter/widgets.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/playback/domain/plugin_seek_style.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
+import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:kanaru/src/plugins/domain/install/prepare_result.dart';
 import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
 import 'package:kanaru/src/screens/plugins/install/install_progress.dart';
 import 'package:kanaru/src/screens/plugins/install/package_flow.dart';
 import 'package:kanaru/src/screens/plugins/install/source_card.dart'
     show formatPackageSize;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncData, AsyncValue;
 import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
 
 import '../../../support/memory_settings_store.dart';
+import '../support/failing_settings_store.dart';
 import '../support/install_fixtures.dart';
 import '../support/seekbar_fixtures.dart';
 
@@ -25,6 +30,12 @@ void _open(BuildContext context, FakeInstallOps ops) => installFromRepository(
   name: 'Neon',
   kind: PluginKind.seekbar,
 );
+
+class _NoStyles extends InstalledSeekStylesNotifier {
+  @override
+  AsyncValue<InstalledSeekStyles> build() =>
+      AsyncData(InstalledSeekStyles(const []));
+}
 
 void main() {
   for (final (name, size) in [('narrow', narrowWindow), ('wide', wideWindow)]) {
@@ -174,6 +185,49 @@ void main() {
         await tester.pumpAndSettle();
         expect(store.read(seekBarStyleSetting.key), 'plugin:id-demo');
         expect(find.text('Seek bar: Neon'), findsOneWidget);
+      });
+
+      testWidgets('Use now after the plugin was removed writes nothing and '
+          'says so', (tester) async {
+        final store = MemorySettingsStore();
+        final ops = FakeInstallOps()..onPrepare = () async => Ok(heldSeekbar());
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          reduceMotion: true,
+          settings: store,
+          overrides: [installedSeekStylesProvider.overrideWith(_NoStyles.new)],
+          onTap: (c) => _open(c, ops),
+        );
+        await tester.tap(find.text('Install'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Use now'));
+        await tester.pumpAndSettle();
+        expect(find.text('Neon is no longer installed'), findsOneWidget);
+        expect(store.read(seekBarStyleSetting.key), isNull);
+        expect(find.text('Seek bar: Neon'), findsNothing);
+      });
+
+      testWidgets('a failed save of Use now is shown, not only logged', (
+        tester,
+      ) async {
+        final store = FailingSettingsStore(failKey: seekBarStyleSetting.key);
+        final ops = FakeInstallOps()..onPrepare = () async => Ok(heldSeekbar());
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          reduceMotion: true,
+          settings: store,
+          onTap: (c) => _open(c, ops),
+        );
+        await tester.tap(find.text('Install'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Use now'));
+        await tester.pumpAndSettle();
+        expect(find.text('Couldn’t choose Neon'), findsOneWidget);
+        expect(find.text('Seek bar: Neon'), findsNothing);
       });
 
       testWidgets('while loading the line names images, not scripts', (

@@ -97,33 +97,38 @@ String? _seekNote(AppLocalizations l10n, SeekPluginUse use) {
   return parts.isEmpty ? null : parts.join(' ');
 }
 
-/// After the plugin is gone: reads what the settings say now and puts Vạch /
-/// Thanh phẳng where they named it, then drops its tuning entry. Returns what
-/// it found. A failed write is logged and the next one still runs: the
-/// resolver stands in for a missing plugin anyway.
+/// After the plugin is gone: puts Vạch / Thanh phẳng where the settings name
+/// it, then drops its tuning entry. Each setting is read again right before
+/// its own write, so an edit made while an earlier write saves is kept.
+/// Returns what was actually written (the toast says only that); a failed
+/// write is logged and the next one still runs: the resolver stands in for a
+/// missing plugin anyway.
 Future<SeekPluginUse> _resetSeekSettings(
   ProviderContainer container,
   String installId,
 ) async {
-  final use = container.refresh(seekPluginUseProvider(installId));
-  Future<void> attempt(String what, Future<void> Function() write) async {
+  Future<bool> attempt(String what, Future<void> Function() write) async {
     try {
       await write();
+      return true;
     } on Object catch (e) {
       _log.warning('Could not reset $what after a seek bar plugin removal: $e');
+      return false;
     }
   }
 
-  if (use.chosen) {
-    await attempt(
+  var chosen = false;
+  var fallback = false;
+  if (container.refresh(seekPluginUseProvider(installId)).chosen) {
+    chosen = await attempt(
       'the style',
       () => container
           .read(seekStyleChoiceProvider.notifier)
           .set(const BuiltinSeekStyle(SeekBarStyle.bars)),
     );
   }
-  if (use.fallback) {
-    await attempt(
+  if (container.refresh(seekPluginUseProvider(installId)).fallback) {
+    fallback = await attempt(
       'the fallback',
       () => container
           .read(seekFallbackChoiceProvider.notifier)
@@ -136,7 +141,7 @@ Future<SeekPluginUse> _resetSeekSettings(
         .read(seekStyleTuningProvider.notifier)
         .update((t) => t.withoutStyle(PluginStyleOrigin.tuningId(installId))),
   );
-  return use;
+  return SeekPluginUse(chosen: chosen, fallback: fallback);
 }
 
 /// [read], or [fallback] when it fails: the numbers of the dialog are

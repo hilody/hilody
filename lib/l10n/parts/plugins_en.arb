@@ -1421,5 +1421,9 @@
   "pluginsSkFactsDialogSub": "{name} · version {version} · installed package",
   "@pluginsSkFactsDialogSub": {"placeholders": {"name": {"type": "String"}, "version": {"type": "int"}}},
   "pluginsSkFactsSummary": "{package} · no flags",
-  "@pluginsSkFactsSummary": {"placeholders": {"package": {"type": "String"}}}
+  "@pluginsSkFactsSummary": {"placeholders": {"package": {"type": "String"}}},
+  "pluginsSkUseGone": "{name} is no longer installed",
+  "@pluginsSkUseGone": {"placeholders": {"name": {"type": "String"}}},
+  "pluginsSkUseFailed": "Couldn’t choose {name}",
+  "@pluginsSkUseFailed": {"placeholders": {"name": {"type": "String"}}}
 }

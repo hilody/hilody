@@ -8,6 +8,7 @@ import 'package:kanaru/src/playback/domain/seek_style_tuning.dart';
 import 'package:kanaru/src/screens/plugins/remove/remove_flow.dart';
 
 import '../../../support/memory_settings_store.dart';
+import '../support/failing_settings_store.dart';
 import '../support/install_fixtures.dart';
 
 const _id = 'plugin-00000000000000000000000000000001';
@@ -34,11 +35,12 @@ class _Ops extends FakeInstallOps {
 }
 
 Future<MemorySettingsStore> _store({
+  MemorySettingsStore? into,
   String? style,
   String? star,
   bool tuned = true,
 }) async {
-  final store = MemorySettingsStore();
+  final store = into ?? MemorySettingsStore();
   if (style != null) await store.write(seekBarStyleSetting.key, style);
   if (star != null) await store.write(seekBarFallbackSetting.key, star);
   if (tuned) {
@@ -175,6 +177,66 @@ void main() {
     expect(store.read(seekBarStyleSetting.key), 'bars');
     expect(
       find.text('Removed Neon. Seek bar goes back to Bars.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('an edit of the ★ made while the style saves is kept', (
+    tester,
+  ) async {
+    late FailingSettingsStore store;
+    store = FailingSettingsStore(
+      beforeWrite: (key, value) async {
+        // Someone moves ★ to another style just as Vạch is being saved.
+        if (key == seekBarStyleSetting.key && value == 'bars') {
+          await store.write(seekBarFallbackSetting.key, 'squiggle');
+        }
+      },
+    );
+    await _store(into: store, style: _wanted, star: _wanted);
+    await _pump(tester, store);
+    await _confirm(tester);
+    expect(store.read(seekBarStyleSetting.key), 'bars');
+    expect(store.read(seekBarFallbackSetting.key), 'squiggle');
+    expect(
+      find.text('Removed Neon. Seek bar goes back to Bars.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a style write that throws does not stop the rest, and the '
+      'toast says only what was written', (tester) async {
+    final store = FailingSettingsStore();
+    await _store(into: store, style: _wanted, star: _wanted);
+    store.failKey = seekBarStyleSetting.key;
+    bool? done;
+    await _pump(tester, store, onDone: (d) => done = d);
+    await _confirm(tester);
+    expect(done, isTrue);
+    expect(store.read(seekBarStyleSetting.key), _wanted);
+    expect(store.read(seekBarFallbackSetting.key), 'flat');
+    final tuning = SeekStyleTuning.fromJson(
+      store.read(seekStyleTuningSetting.key),
+    );
+    expect(tuning.toJson().keys, ['bars']);
+    expect(find.text('Removed Neon. ★ goes back to Flat bar.'), findsOneWidget);
+  });
+
+  testWidgets('a plugin that was already gone is reset too', (tester) async {
+    final store = await _store(style: _wanted, star: _wanted);
+    final ops = await _pump(tester, store);
+    ops.removeResult = RemoveResult.alreadyRemoved;
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    await _confirm(tester);
+    expect(store.read(seekBarStyleSetting.key), 'bars');
+    expect(store.read(seekBarFallbackSetting.key), 'flat');
+    expect(
+      find.text(
+        'Removed Neon. Seek bar goes back to Bars. ★ goes back to Flat bar.',
+      ),
       findsOneWidget,
     );
   });
