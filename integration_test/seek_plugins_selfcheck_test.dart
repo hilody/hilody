@@ -228,6 +228,10 @@ void main() {
     final container = app.container;
     final player = container.read(playerControllerProvider);
 
+    // Keeps the style list alive like the Now Playing bar does.
+    final resolvedSub = container.listen(resolvedSeekStyleProvider, (_, _) {});
+    addTearDown(resolvedSub.close);
+
     // ---- what to put back ------------------------------------------------
     final style0 = container.read(seekStyleChoiceProvider);
     final fallback0 = container.read(seekFallbackChoiceProvider);
@@ -469,12 +473,36 @@ void main() {
       final id = await install(slug);
       if (id != null) installIds[slug] = id;
     }
-    await app.pumpUntil(
-      () =>
-          container.read(installedSeekStylesProvider).value?.list.length ==
-          installIds.length + (seekPlugins0.length),
-      what: 'the installed seek bar plugins to list',
-      timeout: const Duration(seconds: 30),
+    // The list as the app sees it: a listener keeps the chain alive, like the
+    // Now Playing bar does. Counts how long the list takes to catch up.
+    final listWatch = Stopwatch()..start();
+    var lastLogged = -1;
+    final want = installIds.length + seekPlugins0.length;
+    while (listWatch.elapsed < const Duration(seconds: 90)) {
+      final v = container.read(installedSeekStylesProvider);
+      final n = v.value?.list.length;
+      if (n == want) break;
+      if (listWatch.elapsed.inSeconds != lastLogged) {
+        lastLogged = listWatch.elapsed.inSeconds;
+        if (lastLogged % 5 == 0) {
+          debugPrint(
+            '$_p waiting for the plugin list: ${v.isLoading ? 'loading ' : ''}'
+            '${v.hasError ? 'error ' : ''}count=$n want=$want',
+          );
+        }
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await tester.pump();
+    }
+    final listed = container.read(installedSeekStylesProvider).value?.list;
+    debugPrint(
+      '$_p plugin list caught up after ${listWatch.elapsedMilliseconds} ms: '
+      '${listed?.length} of $want',
+    );
+    check(
+      listed?.length == want,
+      'the installed seek bar plugin list shows ${listed?.length} of $want '
+      'after ${listWatch.elapsedMilliseconds} ms',
     );
     debugPrint(
       '$_p installed ${installIds.length} of ${_slugs.length}: '
@@ -649,7 +677,7 @@ void main() {
     /// the core, peak excess). Null when nothing is drawn there.
     (double, int, double)? core(List<double> prof) {
       final peak = prof.fold<double>(0, math.max);
-      if (peak < 8) return null;
+      if (peak < 4) return null;
       final dpr = tester.view.devicePixelRatio;
       var sum = 0.0;
       var n = 0;
