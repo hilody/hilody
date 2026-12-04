@@ -3,9 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/state/plugin_store_providers.dart';
+import '../../domain/contract/source_scripts.dart';
 import '../../domain/source/source_list.dart';
+import '../../state/browse/browse_key.dart';
+import '../../state/online_browse_providers.dart';
 import '../../state/source/online_sources_provider.dart';
 import '../sheet/online_sources_sheet.dart';
+import '../source/source_page.dart';
+import '../source/source_page_states.dart';
 import 'no_source_page.dart';
 import 'online_root_header.dart';
 import 'online_search_root.dart';
@@ -75,27 +81,76 @@ class _OnlineSourceRootState extends ConsumerState<OnlineSourceRoot> {
         child: const SizedBox.shrink(),
       );
     }
-    return _currentSource(current);
+    return _CurrentSource(
+      current: current,
+      onSources: _openSheet,
+      sourcesFocus: _sourcesFocus,
+    );
   }
+}
 
-  Widget _currentSource(SourceRowData current) => OnlineRootFrame(
-    title: current.name,
-    actions: [
-      OnlineSearchButton(
-        installId: current.installId,
-        sourceName: current.name,
-      ),
-      OnlineSourcesButton(
-        installId: current.installId,
-        sourceName: current.name,
-        onPressed: _openSheet,
-        focusNode: _sourcesFocus,
-      ),
-    ],
-    // A new key scrolls the body back to the top on a switch.
-    child: KeyedSubtree(
-      key: ValueKey(current.installId),
-      child: OnlineSearchRoot(installId: current.installId),
-    ),
-  );
+/// The frame and body of the current source, chosen by what its scripts
+/// declare: `home` gives the source page, anything else the search root, and
+/// while the scripts load only the bare frame (no flash of the search root).
+class _CurrentSource extends ConsumerWidget {
+  const _CurrentSource({
+    required this.current,
+    required this.onSources,
+    required this.sourcesFocus,
+  });
+
+  final SourceRowData current;
+  final VoidCallback onSources;
+  final FocusNode sourcesFocus;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final id = current.installId;
+    final scripts = ref.watch(onlineSourceScriptsProvider(id));
+    final rowState = ref.watch(installedPluginProvider(id));
+    final row = rowState.value;
+    final declaresHome =
+        scripts is SourceReady && scripts.scripts.capabilities.home;
+    final BrowseKey? pageKey = declaresHome && row != null
+        ? (
+            installId: id,
+            installedAt: row.installedAt,
+            packageSha256: row.packageSha256,
+          )
+        : null;
+    // Bare only while something is still loading; a `home` source whose row
+    // is gone or failed to read falls back to the search root.
+    final loading =
+        scripts is SourceScriptsLoading ||
+        (declaresHome && rowState.isLoading && row == null);
+    // Reading it only when the page exists: it never creates a controller
+    // for a source without `home`.
+    final blocked =
+        pageKey != null && ref.watch(sourcePageBlocksSearchProvider(pageKey));
+    final Widget body = pageKey != null
+        ? SourcePage(
+            key: ValueKey(pageKey),
+            pageKey: pageKey,
+            sourceName: current.name,
+          )
+        : loading
+        ? const SizedBox.shrink()
+        : OnlineSearchRoot(installId: id);
+    return OnlineRootFrame(
+      title: current.name,
+      actions: [
+        if (!blocked)
+          OnlineSearchButton(installId: id, sourceName: current.name),
+        OnlineSourcesButton(
+          installId: id,
+          sourceName: current.name,
+          onPressed: onSources,
+          focusNode: sourcesFocus,
+        ),
+      ],
+      // A new key scrolls the body back to the top on a switch; a new
+      // install generation re-keys the page itself (its own key).
+      child: KeyedSubtree(key: ValueKey(id), child: body),
+    );
+  }
 }

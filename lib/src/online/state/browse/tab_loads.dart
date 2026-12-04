@@ -22,9 +22,15 @@ class TabLoads extends LazyLoads {
     required super.lastTitle,
   });
 
-  /// Loads the next page of the flat list of tab [i]; also retries a page
-  /// that failed.
-  void loadNext(int i) {
+  /// Loads the next page of the flat list of tab [i], only when nothing
+  /// ran or failed there: a failed page waits for [retryNext], so scrolling
+  /// never asks again by itself.
+  void loadNext(int i) => _startNext(i, retry: false);
+
+  /// Asks again for the next page of tab [i] that failed.
+  void retryNext(int i) => _startNext(i, retry: true);
+
+  void _startNext(int i, {required bool retry}) {
     final s = ready;
     final tab = s?.tabs[i];
     final state = tab?.state;
@@ -32,7 +38,8 @@ class TabLoads extends LazyLoads {
     if (s == null || state is! TabLoaded || call == null) return;
     final token = state.next;
     if (token == null || state.content is! TabFlat) return;
-    if (state.paging is PagingLoading) return;
+    final paging = state.paging;
+    if (retry ? paging is! PagingFailed : paging is! PagingIdle) return;
     page = s.withTab(i, state.copyWith(paging: const PagingLoading()));
     enqueue<PageRead>(
       i,
@@ -160,7 +167,7 @@ class TabLoads extends LazyLoads {
     } else if (tab is TabLoaded) {
       final paging = tab.paging;
       if (paging is PagingFailed && isConfigFailure(paging.failure)) {
-        loadNext(s.selected);
+        retryNext(s.selected);
       }
     }
   }

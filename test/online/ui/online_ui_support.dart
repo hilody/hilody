@@ -120,9 +120,14 @@ class FakeSuggest extends SuggestController {
 /// Manifests by install id for the sources list; every source parses and
 /// offers search and stream.
 class OnlineTestRows extends Fake implements PluginRows {
+  OnlineTestRows([Map<String, Object?>? script])
+    : _script = script ?? {'search': 's.js', 'stream': 't.js'};
+
+  final Map<String, Object?> _script;
+
   @override
   PluginManifest? manifestOf(PluginRow row) =>
-      parseOk(streamingManifest(script: {'search': 's.js', 'stream': 't.js'}));
+      parseOk(streamingManifest(script: _script));
 }
 
 /// The fake source as an installed row (install id [sourceId]).
@@ -163,6 +168,8 @@ Future<OnlineHarness> pumpOnline(
   List<String> history = const [],
   List<String> suggestions = const [],
   AsyncValue<PluginRow?>? plugin,
+  Override? pluginOverride,
+  PluginRows? rows,
   Widget? Function(BuildContext)? rootBody,
   List<Override> overrides = const [],
   FakeSearch? search,
@@ -197,14 +204,15 @@ Future<OnlineHarness> pumpOnline(
       installedPluginsProvider.overrideWith(
         (ref) => installed ?? Stream.value([audiusInstalled()]),
       ),
-      pluginRowsProvider.overrideWithValue(OnlineTestRows()),
+      pluginRowsProvider.overrideWithValue(rows ?? OnlineTestRows()),
       pluginActivityProvider.overrideWith(
         (ref) => activity ?? Stream.value(const PluginActivitySnapshot()),
       ),
       pluginStreamingUnlockedProvider.overrideWithValue(unlocked),
       pluginIconProvider.overrideWith((ref, id) async => null),
-      installedPluginProvider(sourceId)
-          .overrideWithValue(plugin ?? AsyncData(audius())),
+      pluginOverride ??
+          installedPluginProvider(sourceId)
+              .overrideWithValue(plugin ?? AsyncData(audius())),
       pluginConfigStatusProvider.overrideWith(
         (ref, id) => ref.watch(testConfigStatus),
       ),

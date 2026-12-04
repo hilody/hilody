@@ -40,6 +40,28 @@ void main() {
       await settle();
       expect(rig.client.pages, hasLength(3));
     });
+
+    test(
+      'scrolling after a failed page makes no new run until retry',
+      () async {
+        final rig = BrowseRig();
+        await rig.openTabs(['A']);
+        rig.client.pages[0].answer(pageOk(flatPage(['a'], next: 'n1')));
+        await settle();
+        rig.controller.loadMore();
+        await settle();
+        rig.client.pages[1].answer(failed(OnlineFailureKind.server));
+        await settle();
+        rig.controller.loadMore();
+        rig.controller.loadMore();
+        await settle();
+        expect(rig.client.pages, hasLength(2));
+        expect(rig.loaded(0).rowsLoaded, 1);
+        rig.controller.retry();
+        await settle();
+        expect(rig.client.pages, hasLength(3));
+      },
+    );
   });
 
   group('paging another tab than the selected one', () {

@@ -164,7 +164,7 @@ class SourcePageController extends Notifier<SourcePageState> {
       } else if (tabState is TabLoaded) {
         final paging = tabState.paging;
         if (paging is PagingFailed && !waiting(paging.retryAt)) {
-          loads.loadNext(at);
+          loads.retryNext(at);
         }
       }
     }
