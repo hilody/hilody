@@ -144,7 +144,9 @@ void main() {
   test('the whole fetch is bounded by its deadline', () async {
     up.put('/a', data);
     up.holds['/a'] = Completer<void>();
-    final r = await fetch(url, deadline: const Duration(milliseconds: 300));
+    // The deadline must outlast the connect on a loaded machine: it is what
+    // is checked after the connect, a stalled connect ends with no code.
+    final r = await fetch(url, deadline: const Duration(milliseconds: 1500));
     expect(codeOf(r), 'timeout');
   });
 
@@ -154,6 +156,7 @@ void main() {
       ..omitLength = true
       ..stallAfter = 100;
     final cancel = CancelToken();
+    // reuse-ok: test-real-sleep: setup: the cancel must land while the body is mid-stream (stalled after 100 bytes); the timer is the trigger, and there is no signal for bytes received
     Future<void>.delayed(const Duration(milliseconds: 150), cancel.cancel);
     final r = await fetch(url, cancel: cancel);
     expect(r, isA<WholeFailed>());

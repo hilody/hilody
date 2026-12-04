@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show TableUpdate, UpdateKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:kanaru/src/library/state/history/history_providers.dart';
 import 'package:kanaru/src/library/state/history/history_year_selection.dart';
 import 'package:kanaru/src/library/state/history/local_day_provider.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../database/support/test_db.dart';
 import '../data/history_fixture.dart';
 import 'fake_history_store.dart';
@@ -197,6 +199,7 @@ void main() {
       var emissions = 0;
       real.listen(historyYearProvider(2026), (_, _) => emissions++);
       expect((await real.read(historyYearProvider(2026).future)).length, 1);
+      // reuse-ok: test-real-sleep: setup: lets the first load and its debounce window pass so base counts only later emissions
       await Future<void>.delayed(const Duration(milliseconds: 300));
       final base = emissions;
 
@@ -204,11 +207,16 @@ void main() {
         'UPDATE play_log SET listened_ms = ? WHERE id = ?',
         [5000, id],
       );
+      // customStatement does not notify by itself: say what a checkpoint is.
+      db.notifyUpdates({
+        const TableUpdate('play_log', kind: UpdateKind.update),
+      });
+      // reuse-ok: test-real-sleep: negative-past-interval: outlasts the play-log debounce (250 ms, history_watch.dart); a re-read caused by the checkpoint would have fired
       await Future<void>.delayed(const Duration(milliseconds: 600));
       expect(emissions, base, reason: 'a checkpoint is not a change');
 
       await addPlay(db, ids.first, playedAt: ms(2026, 11, 2));
-      await Future<void>.delayed(const Duration(milliseconds: 600));
+      await until(() => emissions > base, what: 'the insert re-reads');
       expect((await real.read(historyYearProvider(2026).future)).length, 2);
       expect(emissions, greaterThan(base));
     });

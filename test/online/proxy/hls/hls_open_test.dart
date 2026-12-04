@@ -5,6 +5,7 @@ import 'package:kanaru/src/online/data/proxy/hls/hls_open.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
 import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
 
+import '../../../support/async_settle.dart';
 import '../support/rig_checks.dart';
 import 'support/fmp4_builder.dart';
 import 'support/hls_fixtures.dart';
@@ -119,10 +120,18 @@ void main() {
       up.put('/init.mp4', buildInit());
       up.holds['/audio.m3u8'] = Completer<void>();
       final cancel = CancelToken();
-      Future<void>.delayed(const Duration(milliseconds: 150), cancel.cancel);
+      // Cancel once the chain reached the held playlist request.
+      expect(up.hits('/audio.m3u8'), 0);
+      unawaited(
+        until(
+          () => up.hits('/audio.m3u8') > 0,
+          what: 'the chain reached the audio playlist',
+        ).then((_) => cancel.cancel()),
+      );
       final r = await open(cancel: cancel);
       expect(failureCode(r), isNull);
       up.holds['/audio.m3u8']!.complete();
+      // reuse-ok: test-real-sleep: negative-wait: a request after the cancel would need time to be sent; nothing positive to wait for
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(up.hits('/init.mp4'), 0);
       expect(await up.settledSockets(), 0);

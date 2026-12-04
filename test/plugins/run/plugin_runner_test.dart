@@ -250,6 +250,7 @@ void main() {
         // The first run holds the only slot for longer than the second run's
         // whole deadline.
         if (++calls == 1) {
+          // reuse-ok: test-real-sleep: simulated-latency: the first run holds the only slot longer than the second run's whole 30 ms deadline
           await Future<void>.delayed(const Duration(milliseconds: 200));
         }
         return FakePluginEngine.okResult();
@@ -535,6 +536,7 @@ void main() {
   group('admission', () {
     test('12 queued runs: at most 4 at once, in order, none busy', () async {
       final engine = FakePluginEngine((req, _) async {
+        // reuse-ok: test-real-sleep: simulated-latency: a plugin script that takes a moment, so queued runs overlap
         await Future<void>.delayed(const Duration(milliseconds: 15));
         return FakePluginEngine.okResult();
       });

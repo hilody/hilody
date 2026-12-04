@@ -10,6 +10,7 @@ import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
 import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
 import 'package:kanaru/src/plugins/domain/net/plugin_fetch_rules.dart';
 
+import '../../support/async_settle.dart';
 import 'net_test_support.dart';
 
 void main() {
@@ -164,12 +165,18 @@ void main() {
   });
 
   group('body cap', () {
+    // 4 MiB over TLS in one process takes seconds on a loaded machine (four
+    // copies of the suite at once ran it past the 5 s `deadline` of the other
+    // tests). The test is about the cap, not speed, so its deadline is far
+    // away; the cap is what ends the exchange.
+    const bodyDeadline = Duration(seconds: 25);
+
     test('exactly 4 MiB arrives', () async {
       tls.handler = (r) async {
         r.response.add(Uint8List(pluginMaxResponseBytes));
         await r.response.close();
       };
-      final answer = await ok(client().send(request(), deadline: deadline));
+      final answer = await ok(client().send(request(), deadline: bodyDeadline));
       expect(answer.body, hasLength(pluginMaxResponseBytes));
     });
 
@@ -179,7 +186,7 @@ void main() {
         await r.response.close();
       };
       expect(
-        await failed(client().send(request(), deadline: deadline)),
+        await failed(client().send(request(), deadline: bodyDeadline)),
         PluginHttpFailure.tooLarge,
       );
     });
@@ -188,6 +195,7 @@ void main() {
   group('deadline', () {
     test('a slow answer inside a larger deadline arrives', () async {
       tls.handler = (r) async {
+        // reuse-ok: test-real-sleep: simulated-latency: a slow server inside a 4 s deadline
         await Future<void>.delayed(const Duration(milliseconds: 600));
         r.response.write('late');
         await r.response.close();
@@ -207,7 +215,9 @@ void main() {
       };
       final clock = Stopwatch()..start();
       final failure = await failed(
-        client().send(request(), deadline: const Duration(milliseconds: 400)),
+        // Long enough for the TLS connect on a loaded machine: a deadline
+        // that passes before the connect ends is a connectTimeout.
+        client().send(request(), deadline: const Duration(milliseconds: 1500)),
       );
       expect(failure, PluginHttpFailure.timeout);
       expect(clock.elapsed, lessThan(const Duration(seconds: 3)));
@@ -340,7 +350,9 @@ void main() {
 
     test('a socket that connects after a cancel is never used', () async {
       final release = Completer<void>();
+      var dialing = false;
       Future<ConnectionTask<Socket>> slowDial(InternetAddress a, int p) async {
+        dialing = true;
         await release.future;
         return Socket.startConnect(InternetAddress.loopbackIPv4, tls.port);
       }
@@ -352,10 +364,12 @@ void main() {
       );
       final cancel = CancelToken();
       final call = slow.send(request(), deadline: deadline, cancel: cancel);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(dialing, isFalse);
+      await until(() => dialing, what: 'the call reached the dial');
       cancel.cancel();
       release.complete();
       expect(await failed(call), PluginHttpFailure.cancelled);
+      // reuse-ok: test-real-sleep: negative-wait: a request on the socket that connected after the cancel would need time to arrive; nothing positive to wait for
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(tls.requests, isEmpty);
     });

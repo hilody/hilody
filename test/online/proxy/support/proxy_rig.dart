@@ -120,6 +120,9 @@ class ProxyRig {
   /// reads until the server closes.
   Future<RigAnswer> rawRequest(String text) async {
     final socket = await Socket.connect(InternetAddress.loopbackIPv4, port);
+    // Write errors (a reset) also reach `done`; the read below already
+    // reports them as a short or empty answer.
+    socket.done.ignore();
     socket.write(text);
     final all = BytesBuilder(copy: false);
     await socket

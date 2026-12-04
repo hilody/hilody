@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/platform/data/linux_window_close_guard.dart';
 
+import '../support/async_settle.dart';
+
 class _FakeWindow implements WindowManagerAdapter {
   _FakeWindow(this.log);
   final List<String> log;
@@ -85,7 +87,11 @@ void main() {
     window.destroyGate = Completer<void>();
     await guard.install(() async {});
     window.close!();
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(log, isNot(contains('exit0')));
+    await until(
+      () => log.contains('exit0'),
+      what: 'exit after the 50 ms destroy timeout',
+    );
     expect(log.last, 'exit0');
     expect(log.where((e) => e == 'exit0'), hasLength(1));
   });

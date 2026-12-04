@@ -16,21 +16,30 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import '../menus/menu_fixtures.dart';
 
 const _remove = 'Remove from playlist';
 
-/// Waits for a menu that was asked for to have loaded. The test has no
-/// database, so an attempt ends in the load-failed toast: its absence proves
-/// no menu was asked for.
+/// Gives a menu attempt time to show. The test has no database, so an
+/// attempt ends in the load-failed toast; the callers check it is absent, so
+/// there is nothing to wait for.
 Future<void> _settleMenuAttempt(WidgetTester tester) async {
   await tester.runAsync(
+    // reuse-ok: test-real-sleep: negative-wait: no toast is the expected result, a wrong menu attempt needs time to show it
     () => Future<void>.delayed(const Duration(milliseconds: 100)),
   );
   await tester.pump();
 }
+
+/// Waits for the load-failed toast of a menu that was asked for.
+Future<void> _awaitMenuAttempt(WidgetTester tester) => pumpUntil(
+  tester,
+  () => _menuAttempted.evaluate().isNotEmpty,
+  what: 'the menu attempt (load-failed toast)',
+);
 
 final _menuAttempted = find.text(AppLocalizationsEn().libraryMenuLoadFailed);
 
@@ -264,8 +273,9 @@ void main() {
       tester,
     ) async {
       await _pump(tester, edit: ValueNotifier(null), width: 1400);
+      expect(_menuAttempted, findsNothing);
       await tester.tap(find.byType(KMediaCard), buttons: kSecondaryButton);
-      await _settleMenuAttempt(tester);
+      await _awaitMenuAttempt(tester);
       expect(_menuAttempted, findsOneWidget);
     });
 

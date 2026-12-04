@@ -534,6 +534,7 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
       final rig = await newRig(port, level: MPVLogLevel.v, sink: verbose);
       await rig.engine.load(remote(1, url), play: true);
       await rig.rec.waitFor<EngineLoaded>((e) => e.token.entryId == 1);
+      // reuse-ok: test-real-sleep: negative-wait: real mpv keeps logging after load; the leak check below needs its lines to have arrived
       await Future<void>.delayed(const Duration(seconds: 1));
       expect(verbose, isNotEmpty, reason: 'the verbose log must have lines');
       expect(
@@ -631,6 +632,7 @@ void _remoteLoopbackGroup(Directory Function() tempDir) {
       final rig = await newRig(port);
       await rig.engine.load(remote(1, url), play: true);
       await rig.rec.waitFor<EngineLoaded>((e) => e.token.entryId == 1);
+      // reuse-ok: test-real-sleep: clock-under-test: real mpv fills its demuxer cache over wall time; the cache properties read below are what is measured
       await Future<void>.delayed(const Duration(seconds: 5));
       final props = [
         'demuxer-cache-state',

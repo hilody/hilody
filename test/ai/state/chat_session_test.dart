@@ -278,6 +278,7 @@ void main() {
 
     var deleted = false;
     final deleting = t.session.delete(id).then((_) => deleted = true);
+    // reuse-ok: test-real-sleep: negative-wait: the delete must stay pending while the tool runs; a wrong early delete needs time to land
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(deleted, isFalse, reason: 'the tool is still running');
     expect(await t.store.conversation(id), isNotNull);
@@ -375,10 +376,12 @@ void main() {
     // Inside the interval: shown live, not written.
     t.engine.lastOnEvent!('{"t":"text","d":"def"}');
     await until(() => live.length == 2);
+    // reuse-ok: test-real-sleep: negative-wait: a write inside the flush interval would need time to land
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(await stored(), 'abc');
 
     // After the interval the next delta writes everything received so far.
+    // reuse-ok: test-real-sleep: negative-past-interval: outlasts liveFlushInterval (1 s, loop_driver.dart); the next delta must write again
     await Future<void>.delayed(const Duration(milliseconds: 1000));
     t.engine.lastOnEvent!('{"t":"text","d":"ghi"}');
     await until(() async => await stored() == 'abcdefghi');

@@ -25,6 +25,7 @@ import 'package:kanaru/src/playback/domain/now_playing.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/async_settle.dart';
 import '../../support/fake_playback_commands.dart';
 import '../browse/support/library_fixture.dart';
 import 'support/library_harness.dart';
@@ -383,6 +384,7 @@ void main() {
       tester.state<ScrollableState>(list).position.jumpTo(offset);
       await tester.pump();
       await tester.runAsync(
+        // reuse-ok: test-real-sleep: setup: a beat per scroll step for the page reads in flight; the check below is about placeholders that must never be on screen, so there is no single result to wait for
         () => Future<void>.delayed(const Duration(milliseconds: 15)),
       );
       await tester.pump();
@@ -567,9 +569,12 @@ void swipeTests() {
       tester,
     ) async {
       final (h, playback, _) = await _pumpSwipe(tester, ['Alpha', 'Bravo']);
+      expect(find.byType(KOverlayPageScope), findsNothing);
       await _dragRow(tester, 'Alpha', 200);
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      await pumpUntil(
+        tester,
+        () => find.byType(KOverlayPageScope).evaluate().isNotEmpty,
+        what: 'the info page of the song',
       );
       await tester.pumpAndSettle();
       // The info route straight over the list: no menu under it.
