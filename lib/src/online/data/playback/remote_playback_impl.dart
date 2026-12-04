@@ -46,11 +46,7 @@ class OnlineRemotePlayback implements RemotePlayback {
       rows,
       onDrop: (id) => playthroughs.dropInstall(id),
     );
-    final failureLog = ProxyFailureLog(
-      clock: clock,
-      write: (id, kind, message) =>
-          runs.reportProxyFailure(id, kind: kind, message: message),
-    );
+    final failureLog = ProxyFailureLog.forRuns(runs, clock);
     playthroughs = Playthroughs(
       token: token,
       installs: watcher,
@@ -61,14 +57,7 @@ class OnlineRemotePlayback implements RemotePlayback {
       clock: clock,
       limits: limits,
       failureLog: failureLog,
-      onCut: (url, offset, failure) {
-        final p = playthroughs.lookup(url);
-        failureLog.note(
-          url,
-          failure,
-          host: p?.target?.url.host ?? p?.answer?.url.host,
-        );
-      },
+      onCut: failureLog.noteCut,
     );
     final handler = ProxyHandler(
       hub: playthroughs,
@@ -95,8 +84,7 @@ class OnlineRemotePlayback implements RemotePlayback {
   late final LoopbackListener listener;
   var _closed = false;
 
-  /// Starts the server when it is not up. A failed bind is logged (the type
-  /// only); the next call tries again.
+  /// Starts the server when down; a failed bind is logged (type only).
   void _bind() {
     if (_closed || listener.isUp) return;
     listener.start().then(
@@ -113,10 +101,9 @@ class OnlineRemotePlayback implements RemotePlayback {
     bind: _bind,
   );
 
-  /// In-memory lookup: it never runs a script, never queries the database
-  /// and never registers the URL. It may wait up to `readyWait` for the first
-  /// rows snapshot and the first bind; without them no URL can be formed (the
-  /// URL carries the install's generation and a port).
+  /// In-memory lookup: runs no script, queries no database, registers no
+  /// URL. May wait up to `readyWait` for the first rows snapshot and bind
+  /// (the URL carries the install's generation and a port).
   @override
   Future<Playable> urlFor(RemoteTrackRef ref) async {
     const remote = Unplayable(UnplayableReason.remote);
@@ -151,8 +138,7 @@ class OnlineRemotePlayback implements RemotePlayback {
     );
   }
 
-  /// Binds again first when the server is down; when it still cannot bind,
-  /// the failure is recorded (source busy) and the answer is null.
+  /// Binds again when down; still down: records busy and answers null.
   @override
   Future<RemoteOpenOptions?> openOptionsFor(
     Uri uri, {

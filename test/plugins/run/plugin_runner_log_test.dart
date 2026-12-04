@@ -487,6 +487,8 @@ void main() {
         final sub = Logger.root.onRecord.listen(
           (rec) => lines.add(rec.message),
         );
+        final oldLevel = Logger.root.level;
+        addTearDown(() => Logger.root.level = oldLevel);
         Logger.root.level = Level.ALL;
         r.runner.reportProxyFailure(
           demoPluginId,

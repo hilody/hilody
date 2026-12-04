@@ -47,6 +47,14 @@ extension PlaythroughChecks on Playthroughs {
       .where((p) => p.installId == installId && !p.opened.isCompleted)
       .length;
 
+  /// Prepare-only playthroughs of [installId] still opening.
+  int resolvingPrepares(String installId) => _live.values
+      .where(
+        (p) =>
+            p.installId == installId && p.prepareOnly && !p.opened.isCompleted,
+      )
+      .length;
+
   /// Ends the prepare-only playthroughs of [installId] (cancelling a run in
   /// flight, recording nothing). [resolvingOnly] spares the opened ones;
   /// [exceptUrl] is spared too.

@@ -160,14 +160,41 @@ void main() {
       },
     );
 
-    test('a newcomer cannot take a free slot past a priority waiter', () async {
+    test(
+      'a released slot goes to the priority waiter, not a newcomer',
+      () async {
+        final admission = RunAdmission(slots: 1);
+        final held = (await admission.acquire())!;
+        final p = admission.acquire(priority: true);
+        held.release();
+        // Arrives in the same tick as the release.
+        final newcomer = admission.acquire();
+        final slot = (await p)!;
+        expect(admission.inUse, 1);
+        expect(admission.waiting, 1);
+        slot.release();
+        (await newcomer)!.release();
+        expect(admission.inUse, 0);
+      },
+    );
+
+    test('a priority grant racing the timer never leaks the slot', () async {
       final admission = RunAdmission(slots: 1);
       final held = (await admission.acquire())!;
-      final p = admission.acquire(priority: true);
+      final waiting = admission.acquireWithin(
+        const Duration(milliseconds: 20),
+        priority: true,
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
       held.release();
-      final slot = (await p)!;
-      expect(admission.inUse, 1);
-      slot.release();
+      final result = await waiting;
+      if (result is AdmissionTimedOut) {
+        expect(admission.inUse, 0);
+      } else {
+        expect(admission.inUse, 1);
+        (result as AdmissionGranted).slot.release();
+        expect(admission.inUse, 0);
+      }
     });
 
     test('timeout: busy, nothing held, queue back as before', () async {

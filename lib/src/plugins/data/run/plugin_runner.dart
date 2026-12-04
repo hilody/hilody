@@ -149,8 +149,8 @@ class PluginRunner {
 
   var _lastRejection = Future<void>.value();
 
-  /// Completes when the run log work of the latest [reportRejectedOutput]
-  /// call has finished (the event is queued for its file). For tests; callers
+  /// Completes when the run log work of the latest [reportRejectedOutput] or
+  /// [reportProxyFailure] call has finished (the event is queued for its file). For tests; callers
   /// never wait for it.
   Future<void> get lastRejectionLogged => _lastRejection;
 

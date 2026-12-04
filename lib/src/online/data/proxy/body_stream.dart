@@ -143,7 +143,7 @@ abstract class BodyStream with BodyPace {
       'cut ${p.installId} ${failure.code ?? failure.kind.name} at $_pos',
     );
     try {
-      p.onCut(p.url, _pos, failure);
+      p.onCut(p, _pos, failure);
     } on Object catch (e) {
       _log.warning('cut hook failed (${e.runtimeType})');
     }

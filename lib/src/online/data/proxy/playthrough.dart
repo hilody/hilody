@@ -52,8 +52,8 @@ class Playthrough {
   final ProxyLimits limits;
   final OpenClock clock;
 
-  /// Called when a body of this URL is cut after [offset] bytes.
-  final void Function(String url, int offset, RemoteFailure failure) onCut;
+  /// Called when a body of this playthrough is cut after [offset] bytes.
+  final void Function(Playthrough p, int offset, RemoteFailure failure) onCut;
   final void Function(Playthrough) _onEnded;
 
   /// The shared open; completes once.

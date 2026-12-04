@@ -51,7 +51,7 @@ class Playthroughs {
   final FailureMemory memory;
   final OpenClock clock;
   final ProxyLimits limits;
-  final void Function(String url, int offset, RemoteFailure failure) onCut;
+  final void Function(Playthrough p, int offset, RemoteFailure failure) onCut;
 
   /// Where an open's failure is written to the plugin log; null writes none.
   final ProxyFailureLog? failureLog;
@@ -59,7 +59,7 @@ class Playthroughs {
   final _live = <String, Playthrough>{};
   var _seq = 0;
   var _closed = false;
-  static void _noCut(String u, int o, RemoteFailure f) {}
+  static void _noCut(Playthrough p, int o, RemoteFailure f) {}
   bool get isClosed => _closed;
   int get count => _live.length;
   int nextSeq() => _seq++; // a new open episode number
@@ -125,6 +125,8 @@ class Playthroughs {
         clock: clock,
         left: left,
         urgent: !p.prepared,
+        beforeUrgent: () =>
+            endPrepares(p.installId, resolvingOnly: true, exceptUrl: p.url),
       );
     } on Object catch (e) {
       _log.warning('The shared open threw (${e.runtimeType})');

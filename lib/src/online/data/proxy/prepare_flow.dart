@@ -33,11 +33,13 @@ class PrepareFlow {
     final view = r.view(t);
     if (view == null || gateRefusal(first) != null) return;
 
-    r.makeRoomForPrepare(t.installId);
-    if (r.resolving(t.installId) >= r.limits.streamRunsPerInstall) {
+    // Count only what stays: older resolving prepares are about to end.
+    if (r.resolving(t.installId) - r.resolvingPrepares(t.installId) >=
+        r.limits.streamRunsPerInstall) {
       _log.info('prepare ${t.installId} capped');
       return;
     }
+    r.makeRoomForPrepare(t.installId);
     // Nobody abandons a prepare; the normal deadline bounds the open.
     final call = OpenCall(
       r.nextSeq(),
