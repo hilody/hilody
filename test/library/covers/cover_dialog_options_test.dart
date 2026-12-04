@@ -182,6 +182,7 @@ void main() {
         albumDetailProvider.overrideWith((ref, k) async* {
           inFlight++;
           if (inFlight > peak) peak = inFlight;
+          // reuse-ok: test-real-sleep: simulated-latency: an album read that takes time, so overlapping reads would raise the peak
           await Future<void>.delayed(const Duration(milliseconds: 5));
           inFlight--;
           yield _album(

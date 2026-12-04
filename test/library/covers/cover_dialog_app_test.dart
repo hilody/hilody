@@ -21,18 +21,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../database/support/test_db.dart';
 import '../../support/app_harness.dart';
+import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'cover_test_support.dart';
 
-/// Lets the database answer (real time) and the routes animate (fake time).
+/// Lets the in-memory database answer (real event loop) and the routes
+/// animate (fake time).
 Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 4; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
-    await tester.pump(const Duration(milliseconds: 600));
-  }
-  await tester.pumpAndSettle();
+  await settleIo(
+    tester,
+    rounds: 4,
+    step: const Duration(milliseconds: 600),
+    andSettle: true,
+  );
 }
 
 /// Closes the app, then runs out the custom cover files' keep-alive timers.

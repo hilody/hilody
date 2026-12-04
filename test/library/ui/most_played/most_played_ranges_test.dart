@@ -104,12 +104,7 @@ void main() {
         ),
       ),
     );
-    for (var i = 0; i < 4; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    await settleIo(tester, rounds: 4, step: const Duration(milliseconds: 100));
     expect(_chosen(tester, '6 tháng'), isTrue);
     expect(_chosen(tester, '30 ngày'), isFalse);
     expect(find.text('Top 250'), findsOneWidget);

@@ -13,6 +13,7 @@ import 'package:kanaru/src/library/state/browse/list_prefs_providers.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../support/async_settle.dart';
 import '../../support/fake_playback_commands.dart';
 import '../browse/support/library_fixture.dart';
 import 'support/library_harness.dart';
@@ -164,11 +165,14 @@ void main() {
         .read(libraryListViewsProvider.notifier)
         .setView(BrowseList.genres, CollectionView.list);
     await tester.pump();
+    expect(playback.calls, isEmpty);
     await tester.tap(byIconButton('Play').at(1)); // Jazz
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    await pumpUntil(
+      tester,
+      () => playback.calls.isNotEmpty,
+      what: 'play request',
     );
-    await tester.pump();
+    await settleIo(tester, rounds: 1); // a duplicate play would land here
     final call = playback.calls.single as PlayTracksCall;
     expect(call.context, genrePlayContext(groupKey('Jazz'), 'Jazz'));
     expect(call.context.kind, PlayContextKind.genre);
@@ -196,11 +200,14 @@ void main() {
       item: genreDetailItem(groupKey('Jazz')),
     ), SortOrder.by(SortCriterion.title, descending: true));
     await tester.pump();
+    expect(playback.calls, isEmpty);
     await tester.tap(byIconButton('Play').at(1)); // Jazz
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    await pumpUntil(
+      tester,
+      () => playback.calls.isNotEmpty,
+      what: 'play request',
     );
-    await tester.pump();
+    await settleIo(tester, rounds: 1); // a duplicate play would land here
     final call = playback.calls.single as PlayTracksCall;
     final scope = SongScope.genre(groupKey('Jazz'));
     final ascending = await songIds(

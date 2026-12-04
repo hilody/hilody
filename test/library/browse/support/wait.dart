@@ -1,3 +1,5 @@
+import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
+
 import '../../../support/async_settle.dart';
 
 /// Waits until the provider under test has finished a load after the write:
@@ -6,7 +8,7 @@ import '../../../support/async_settle.dart';
 /// one event later.
 Future<void> afterLoad(int Function() loads, {required int after}) async {
   await until(() => loads() > after, what: 'load of the provider under test');
-  await Future<void>.delayed(const Duration(milliseconds: 10));
+  await pumpEventQueue();
 }
 
 /// For "nothing loads" assertions, where there is no load to count: waits
@@ -18,5 +20,6 @@ Future<void> afterSiblingReload(
   required int after,
 }) async {
   await until(() => revisions.length > after, what: 'sibling reload');
+  // reuse-ok: test-real-sleep: toolkit: the short beat of this helper, a negative check follows in the caller
   await Future<void>.delayed(const Duration(milliseconds: 60));
 }

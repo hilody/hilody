@@ -214,9 +214,7 @@ void main() {
       await confirmFromPage(t, h);
       var waited = Duration.zero;
       while (h.store.deleteCalls == 0 && waited < const Duration(seconds: 2)) {
-        await t.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 5)),
-        );
+        await t.runAsync(() => Future<void>.delayed(Duration.zero));
         await t.pump(const Duration(milliseconds: 16));
         waited += const Duration(milliseconds: 16);
       }

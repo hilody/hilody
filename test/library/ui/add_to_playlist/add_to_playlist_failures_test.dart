@@ -153,10 +153,13 @@ void main() {
 
     expect(title, findsNothing);
     expect(env.store.addCalls, 2);
+    expect(env.store.addsLanded, 0);
+    expect((await env.held(tester, a)).length, lessThan(3));
     gate.complete();
-    await pumpFlowUntil(tester, () => env.store.addCalls == 2);
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    await pumpFlowUntil(
+      tester,
+      () => env.store.addsLanded == 1,
+      reason: 'the late write lands',
     );
     expect((await env.held(tester, a)).length, 3);
     expect(env.store.addCalls, 2);

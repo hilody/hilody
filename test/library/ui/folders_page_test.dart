@@ -15,6 +15,7 @@ import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/async_settle.dart';
 import '../../support/fake_playback_commands.dart';
 import '../browse/support/library_fixture.dart';
 import 'support/library_harness.dart';
@@ -412,6 +413,7 @@ void main() {
     final (h, folder) = await _single(tester, playback: playback);
     final rows = tester.widgetList<FolderTile>(find.byType(FolderTile));
     final vpop = rows.toList().indexWhere((r) => r.title.contains('V-Pop'));
+    expect(playback.calls, isEmpty);
     await tester.tap(
       find
           .descendant(
@@ -420,10 +422,12 @@ void main() {
           )
           .at(vpop),
     );
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    await pumpUntil(
+      tester,
+      () => playback.calls.isNotEmpty,
+      what: 'play request',
     );
-    await tester.pump();
+    await settleIo(tester, rounds: 1); // a duplicate play would land here
     final call = playback.calls.single as PlayTracksCall;
     expect(call.tracks.length, 2);
     // The merged chain "V-Pop › Singles › Deep" plays as its page's Play does:
@@ -453,11 +457,14 @@ void main() {
     await h.settle(tester, rounds: 2);
     final rows = tester.widgetList<FolderTile>(find.byType(FolderTile));
     final root = rows.toList().indexWhere((r) => r.title == 'Music');
+    expect(playback.calls, isEmpty);
     await tester.tap(byIconButton('Play').at(root));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    await pumpUntil(
+      tester,
+      () => playback.calls.isNotEmpty,
+      what: 'play request',
     );
-    await tester.pump();
+    await settleIo(tester, rounds: 1); // a duplicate play would land here
     final call = playback.calls.single as PlayTracksCall;
     // Only loose.flac sits directly in Music; the tree view would send 5.
     expect(call.tracks.length, 1);

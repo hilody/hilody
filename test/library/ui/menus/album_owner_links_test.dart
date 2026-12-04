@@ -10,6 +10,7 @@ import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../browse/support/library_fixture.dart';
 import 'menu_fixtures.dart';
@@ -71,9 +72,8 @@ void main() {
         (_, _) {},
       );
       addTearDown(sub.close);
-      for (var i = 0; i < 300 && sub.read().isLoading; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+      expect(sub.read().isLoading, isTrue);
+      await until(() => !sub.read().isLoading, what: 'the artist name loads');
       final name = sub.read().value;
       expect(name, 'Bob');
       final spec = await artistMenuSpec(

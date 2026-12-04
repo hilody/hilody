@@ -42,8 +42,7 @@ Future<ShownCover> _read(List<Override> overrides, [String? auto]) async {
   addTearDown(container.dispose);
   final query = auto == null ? _query() : _query(auto);
   final sub = container.listen(shownCoverProvider(query), (_, _) {});
-  await Future<void>.delayed(const Duration(milliseconds: 5));
-  await Future<void>.delayed(const Duration(milliseconds: 5));
+  await pumpEventQueue();
   final value = sub.read();
   sub.close();
   return value;
@@ -66,8 +65,7 @@ void main() {
       );
       addTearDown(container.dispose);
       final sub = container.listen(shownCoverProvider(_query(null)), (_, _) {});
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await pumpEventQueue();
       expect(sub.read(), const ShownAutomaticCover(null));
     });
 
@@ -177,12 +175,17 @@ void main() {
       (_, _) {},
     );
     index.add(const {});
-    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await pumpEventQueue();
     // A cover is chosen: the file is not read yet.
     index.add({'album-1'});
-    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await pumpEventQueue();
+    expect(
+      seen.whereType<ShownCustomCover>(),
+      isEmpty,
+      reason: 'file not sent',
+    );
     files.add(file);
-    await Future<void>.delayed(const Duration(milliseconds: 5));
+    await pumpEventQueue();
     expect(seen.whereType<ShownCoverLoading>(), isEmpty);
     expect(seen.last, ShownCustomCover(_customKey, file));
   });

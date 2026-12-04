@@ -22,6 +22,7 @@ import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../support/async_settle.dart';
 import '../../support/fake_cover_importer.dart';
 import 'support/detail_fixture.dart';
 import 'support/library_harness.dart';
@@ -260,18 +261,19 @@ void main() {
       automaticCoverKey: 'aaaaaaaaaaaaaaaa',
     );
     final first = _Shown(h.container, id, 'aaaaaaaaaaaaaaaa');
-    // File reads run in real time.
-    for (
-      var i = 0;
-      i < 20 &&
-          h.container.read(shownCoverProvider(query)) is! ShownCustomCover;
-      i++
-    ) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await h.settle(tester, rounds: 1);
-    }
+    expect(
+      h.container.read(shownCoverProvider(query)),
+      isNot(isA<ShownCustomCover>()),
+    );
+    // File reads run in real time; the real time bound trips first, the fake
+    // backstop only keeps the loop finite.
+    await pumpUntil(
+      tester,
+      () => h.container.read(shownCoverProvider(query)) is ShownCustomCover,
+      step: const Duration(milliseconds: 100),
+      maxFake: const Duration(minutes: 30),
+      what: 'the custom cover file answers',
+    );
     expect(
       h.container.read(shownCoverProvider(query)),
       isA<ShownCustomCover>(),

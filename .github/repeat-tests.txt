@@ -5,20 +5,44 @@
 # One test path per line (test/**/*_test.dart); use it for users of a changed test
 # support file, which the workflow does not guess.
 runs: 20
-# Users of the test support files this PR changes (proxy_rig, hls_rig,
-# remote_loopback, fake_plugin_engine and what imports them).
-test/ai/data/chat_turn_runner_test.dart
-test/online/proxy/hls/hls_fresh_open_test.dart
-test/online/proxy/hls/hls_playthrough_test.dart
-test/online/proxy/hls/hls_segment_fetch_test.dart
-test/online/proxy/open_fresh_test.dart
-test/online/proxy/proxy_server_answers_test.dart
-test/online/proxy/proxy_server_test.dart
-test/plugins/data/installer_test.dart
-test/plugins/data/plugin_storage_store_test.dart
-test/plugins/data/remover_test.dart
-test/plugins/run/fake_plugin_engine_test.dart
-test/plugins/run/plugin_runner_log_test.dart
-test/plugins/run/plugin_runner_storage_test.dart
-test/plugins/run/run_log_recorder_stream_test.dart
-test/plugins/run/seekbar_run_test.dart
+# Users of the test support files this PR changes (library_harness, wait,
+# cover_test_support, gated_playlist_store and what imports them) that are not
+# changed test files themselves.
+test/library/browse/folder_providers_test.dart
+test/library/browse/song_list_providers_test.dart
+test/library/covers/album_cover_candidates_test.dart
+test/library/covers/cover_dialog_controller_test.dart
+test/library/covers/cover_dialog_options_states_test.dart
+test/library/covers/cover_dialog_save_test.dart
+test/library/ui/add_to_playlist/add_to_playlist_flow_test.dart
+test/library/ui/album_page_test.dart
+test/library/ui/artist_page_test.dart
+test/library/ui/browse/list_filter_back_test.dart
+test/library/ui/detail_tint_test.dart
+test/library/ui/detail_title_test.dart
+test/library/ui/group_page_test.dart
+test/library/ui/hover_clip_test.dart
+test/library/ui/info/open_song_info_test.dart
+test/library/ui/languages_page_test.dart
+test/library/ui/large_text_test.dart
+test/library/ui/library_list_scaffold_test.dart
+test/library/ui/library_routes_test.dart
+test/library/ui/library_tab_swipe_test.dart
+test/library/ui/list_sort_dialog_test.dart
+test/library/ui/menus/cover_entry_points_test.dart
+test/library/ui/menus/open_menu_test.dart
+test/library/ui/playlists/playlist_page_states_test.dart
+test/library/ui/see_all_page_test.dart
+test/library/ui/selection/selection_back_test.dart
+test/library/ui/selection/selection_gestures_test.dart
+test/library/ui/selection/selection_panel_add_test.dart
+test/library/ui/selection/selection_panel_swipe_test.dart
+test/library/ui/selection/selection_panel_text_scale_test.dart
+test/library/ui/selection/selection_play_pin_test.dart
+test/library/ui/songs/song_alt_enter_test.dart
+test/library/ui/songs/song_tile_history_params_test.dart
+test/library/ui/songs/song_tile_menu_forwarding_test.dart
+test/library/ui/songs_grid_test.dart
+test/library/ui/songs_page_test.dart
+test/screens/now_playing/now_playing_add_to_playlist_test.dart
+test/screens/now_playing/queue_save_test.dart

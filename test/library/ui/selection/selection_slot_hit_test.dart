@@ -10,6 +10,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/app_harness.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../database/support/test_db.dart' show addSource;
 import '../../browse/support/library_fixture.dart';
@@ -45,12 +46,7 @@ Future<({ProviderContainer container, FakePlaybackCommands playback})> _app(
   }
   GoRouter.of(tester.element(find.byType(Scaffold).first)).go('/library/songs');
   await tester.pumpAndSettle();
-  for (var i = 0; i < 4; i++) {
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 30)),
-    );
-    await tester.pump(const Duration(seconds: 2));
-  }
+  await settleIo(tester, rounds: 4, step: const Duration(seconds: 2));
   return (container: container, playback: playback);
 }
 
@@ -139,12 +135,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    for (var i = 0; i < 3; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 30)),
-      );
-      await tester.pump(const Duration(seconds: 2));
-    }
+    await settleIo(tester, rounds: 3, step: const Duration(seconds: 2));
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);

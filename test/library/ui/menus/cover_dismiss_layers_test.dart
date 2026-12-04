@@ -25,6 +25,7 @@ import 'package:kanaru/src/platform/state/image_file_picker_provider.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../covers/cover_test_support.dart';
 import 'menu_fakes.dart';
@@ -269,13 +270,13 @@ void main() {
       final image = pickedFile(dir, 'pic.png');
       cover.sizes[image.file.path] = (w: 100, h: 100);
       picker.next = image;
+      expect(cover.previews, isEmpty);
       await tester.tap(find.textContaining('Choose image'));
-      for (var i = 0; i < 5; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-      }
+      await pumpUntil(
+        tester,
+        () => cover.previews.isNotEmpty,
+        what: 'the picked image is read',
+      );
       await pumpMenu(tester);
       // The save waits on the gate; the user dismisses the dialog meanwhile.
       cover.gate = Completer<void>();
@@ -284,9 +285,12 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump(const Duration(milliseconds: 40));
       // Finishes while the dialog is still animating out.
+      expect(cover.changes, isEmpty);
       cover.gate!.complete();
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      await pumpUntil(
+        tester,
+        () => cover.changes.isNotEmpty,
+        what: 'the save went through',
       );
       await tester.pump(const Duration(milliseconds: 20));
       await pumpMenu(tester);

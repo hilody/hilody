@@ -106,6 +106,7 @@ void main() {
     final sub = query(
       load: () async {
         loads++;
+        // reuse-ok: test-real-sleep: simulated-latency: the load itself takes `work` on the fake clock (testWidgets), the throttle counts from its end
         await Future<void>.delayed(work);
         return loads;
       },
@@ -133,6 +134,7 @@ void main() {
         () => changes.stream,
         () async {
           loads++;
+          // reuse-ok: test-real-sleep: simulated-latency: the load itself takes `work` on the fake clock (testWidgets), the throttle counts from its end
           await Future<void>.delayed(work);
           clock = clock.add(work);
           return loads;
@@ -161,6 +163,7 @@ void main() {
       () => changes.stream,
       () async {
         loads++;
+        // reuse-ok: test-real-sleep: simulated-latency: the load itself takes `work` on the fake clock (testWidgets), the throttle counts from its end
         await Future<void>.delayed(work);
         clock = clock.add(work);
         return loads;
@@ -186,6 +189,7 @@ void main() {
       () => changes.stream,
       () async {
         loads++;
+        // reuse-ok: test-real-sleep: simulated-latency: the load itself takes `work` on the fake clock (testWidgets), the throttle counts from its end
         await Future<void>.delayed(work);
         clock = clock.add(work);
         return loads;
