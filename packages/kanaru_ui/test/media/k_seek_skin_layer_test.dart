@@ -3,7 +3,19 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
+
+import 'package:kanaru_ui/src/widgets/media/skin_overlay_painter.dart';
+import 'package:kanaru_ui/src/widgets/media/skin_particles.dart';
+
 import 'support_skin_images.dart';
+
+class _CountingPainter extends CustomPainter {
+  int count = 0;
+  @override
+  void paint(Canvas canvas, Size size) => count++;
+  @override
+  bool shouldRepaint(_CountingPainter old) => false;
+}
 
 const _state = KSeekState(
   progress: 0.4,
@@ -106,15 +118,74 @@ void main() {
     }
   });
 
-  testWidgets('glow draws a blurred copy under the track; none at 0', (
-    tester,
-  ) async {
+  testWidgets('a glow never copies the track widget', (tester) async {
     await tester.pumpWidget(layer(const KSeekSkin(glow: 8)));
-    expect(find.byKey(_trackKey), findsNWidgets(2));
-    expect(find.byType(ImageFiltered), findsOneWidget);
-    await tester.pumpWidget(layer(const KSeekSkin()));
     expect(find.byKey(_trackKey), findsOneWidget);
     expect(find.byType(ImageFiltered), findsNothing);
+  });
+
+  testWidgets('the overlay repaints on its own: ticks leave the track alone', (
+    tester,
+  ) async {
+    final counting = _CountingPainter();
+    await tester.pumpWidget(
+      host(
+        Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 300,
+            height: seekBandHeight,
+            child: KSeekSkinLayer(
+              style: KSeekSkinStyle(
+                skin: KSeekSkin(thumb: thumb, emitter: emitter),
+                colours: _colours,
+              ),
+              state: _state,
+              playing: true,
+              track: CustomPaint(painter: counting),
+            ),
+          ),
+        ),
+      ),
+    );
+    final first = counting.count;
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(tester.binding.transientCallbackCount, greaterThan(0));
+    expect(counting.count, first);
+  });
+
+  testWidgets('a new emitter image drops the old particles', (tester) async {
+    final other = KSkinEmitter(
+      image: await tester.runAsync(() => skinTestImage(4, 4)) as dynamic,
+      size: const Size(6, 6),
+      rate: 10,
+    );
+    SkinParticles pool() => tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .map((c) => c.painter)
+        .whereType<SkinOverlayPainter>()
+        .single
+        .particles;
+    await tester.pumpWidget(
+      layer(
+        KSeekSkin(
+          emitter: KSkinEmitter(
+            image: emitter.image,
+            size: emitter.size,
+            rate: 20,
+          ),
+        ),
+        playing: true,
+      ),
+    );
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(pool().count, greaterThan(0));
+    await tester.pumpWidget(layer(KSeekSkin(emitter: other), playing: true));
+    expect(pool().count, 0);
   });
 
   testWidgets('the underlay is not shifted', (tester) async {

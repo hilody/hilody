@@ -44,6 +44,20 @@ final class KSkinFixedColor extends KSkinColor {
   int get hashCode => color.hashCode;
 }
 
+/// Where the colours of a skin come from (the three rows of the colour rule).
+enum KSkinColourSource {
+  /// The plugin declares `#hex` colours and the user kept "Của plugin".
+  plugin,
+
+  /// The plugin declares colours and the user chose "Màu của tôi": `#hex`
+  /// tints take the page's colour A too.
+  mine,
+
+  /// No own colours (none declared, or only roles): the page's colours;
+  /// `#hex` tints stay fixed.
+  page,
+}
+
 /// Limits of what a skin may draw, applied again at paint.
 const double skinBaselineMin = 0.2;
 const double skinBaselineMax = 0.9;
@@ -96,6 +110,23 @@ abstract interface class KSkinThumb {
 
 final Paint _scratch = Paint();
 
+final Map<int, ColorFilter> _tintFilters = {};
+
+/// The `srcIn` filter of [tint], kept so a frame allocates none (a skin has a
+/// handful of tints).
+ColorFilter? skinTintFilter(Color? tint) {
+  if (tint == null) return null;
+  if (_tintFilters.length > 16) _tintFilters.clear();
+  return _tintFilters[tint.toARGB32()] ??= ColorFilter.mode(
+    tint,
+    BlendMode.srcIn,
+  );
+}
+
+/// Particle velocity and spin limits, the same as the plugin loader's.
+const double skinVelocityLimit = 200;
+const double skinSpinLimit = 720;
+
 /// A strip of [frames] equal frames in one image, looped at [fps] while
 /// playing; [pausedFrame] shows otherwise. The image belongs to the owner.
 class KSpriteThumb implements KSkinThumb {
@@ -147,9 +178,7 @@ class KSpriteThumb implements KSkinThumb {
     final width = image.width / frames;
     _scratch
       ..color = const Color(0xFFFFFFFF)
-      ..colorFilter = tint == null
-          ? null
-          : ColorFilter.mode(tint, BlendMode.srcIn)
+      ..colorFilter = skinTintFilter(tint)
       ..filterQuality = FilterQuality.medium;
     canvas.drawImageRect(
       image,
@@ -262,24 +291,25 @@ Color _appRole(KSkinRole role, ColorScheme app) => switch (role) {
   KSkinRole.onSurfaceVariant => app.onSurfaceVariant,
 };
 
-/// Resolves the colours of [skin].
+/// Resolves the colours of [skin] for [source].
 ///
-/// [page] is the page's colours, already toned. [own] is true when the plugin
-/// declares `#hex` colours and the user kept "Của plugin": then the track is
+/// [page] is the page's colours, already toned. With [KSkinColourSource.plugin]
+/// (the plugin declares `#hex` colours and the user kept "Của plugin")  the track is
 /// the plugin's (a role against [app], `#hex` fixed; B falls back to the app
 /// `tertiary`), tint roles `primary` map to its primary and `secondary` /
-/// `tertiary` to its secondary (else its primary). Otherwise ("Màu của tôi",
-/// no colours, or colours that are only roles) the track is [page]; roles map
-/// to `page.a` / `page.b`, and `#hex` tints stay fixed unless [mine] says the
-/// user chose "Màu của tôi" over the plugin's colours (then `page.a`).
+/// `tertiary` to its secondary (else its primary). With [KSkinColourSource.mine]
+/// or [KSkinColourSource.page] the track is [page]; roles map to `page.a` /
+/// `page.b`, and `#hex` tints stay fixed under `page` and take `page.a` under
+/// `mine`.
 /// `onSurface` / `onSurfaceVariant` always come from [app].
 KResolvedSkinColours resolveSkinColours(
   KSeekSkin skin,
   ColorScheme app,
   KSeekColors page, {
-  required bool own,
-  bool mine = false,
+  required KSkinColourSource source,
 }) {
+  final own = source == KSkinColourSource.plugin;
+  final mine = source == KSkinColourSource.mine;
   late final Color Function(KSkinColor) tint;
   late final KSeekColors track;
   if (own) {

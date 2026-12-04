@@ -1,4 +1,8 @@
 import 'dart:typed_data';
+
+import 'seek_focus_line_painter.dart';
+import 'seek_glow.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
@@ -114,6 +118,19 @@ class WaveformBandPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final glow = style.look.glowSigma;
+    if (glow > 0) {
+      canvas.saveLayer(
+        Offset.zero & size,
+        seekGlowLayerPaint(glow, style.palette.primary),
+      );
+      _paintBody(canvas, size);
+      canvas.restore();
+    }
+    _paintBody(canvas, size);
+  }
+
+  void _paintBody(Canvas canvas, Size size) {
     final direct = heights;
     // One outline for both layers of a line drawn directly.
     final line = pictures == null && style.kind == KSeekKind.line
@@ -145,10 +162,7 @@ class WaveformBandPainter extends CustomPainter {
       );
     }
     if (focusLine) {
-      canvas.drawRect(
-        Rect.fromLTWH(at - 0.75, 2, 1.5, size.height - 4),
-        Paint()..color = focusColor,
-      );
+      paintSeekFocusLine(canvas, size, at, focusColor);
     }
   }
 

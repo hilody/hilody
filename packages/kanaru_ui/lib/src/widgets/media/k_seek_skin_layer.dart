@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:material_ui/material_ui.dart';
 
 import 'k_seek_skin.dart';
@@ -13,7 +11,9 @@ import 'skin_particles.dart';
 /// particles on top. It has no input and no semantics of its own: the host's
 /// gesture area keeps both.
 ///
-/// [track] already draws with the resolved colours (`colours.track`). The
+/// [track] already draws with the resolved colours (`colours.track`) and, for
+/// a glow, a look with `glowSigma: skin.glowSigma` (each painter draws the
+/// glow pass itself). The
 /// layer clips to its own box (the band) so a glow, a particle or a thumb
 /// never leaves it. [underlay] (the ★ fallback of a waveform bar) sits below
 /// and is not moved. [inset] is the room each side of the time axis in this
@@ -65,6 +65,13 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
   @override
   void didUpdateWidget(KSeekSkinLayer old) {
     super.didUpdateWidget(old);
+    // Particles of another skin must not live on with the new image.
+    if (!identical(
+      old.style.skin.emitter?.image,
+      widget.style.skin.emitter?.image,
+    )) {
+      _particles.clear();
+    }
     _configure();
   }
 
@@ -85,35 +92,6 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
     super.dispose();
   }
 
-  Widget _glow(KSeekSkin skin, Color colour) {
-    final sigma = skin.glowSigma;
-    if (sigma <= 0) return widget.track;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        IgnorePointer(
-          child: ExcludeSemantics(
-            child: ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(
-                sigmaX: sigma,
-                sigmaY: sigma,
-                tileMode: TileMode.decal,
-              ),
-              child: ColorFiltered(
-                colorFilter: ColorFilter.mode(
-                  colour.withValues(alpha: 0.9),
-                  BlendMode.srcIn,
-                ),
-                child: widget.track,
-              ),
-            ),
-          ),
-        ),
-        widget.track,
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final skin = widget.style.skin;
@@ -130,22 +108,24 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
             child: Stack(
               fit: StackFit.expand,
               children: [
-                _glow(skin, colours.track.a),
+                widget.track,
                 if (hasOverlay)
-                  IgnorePointer(
-                    child: ExcludeSemantics(
-                      child: CustomPaint(
-                        painter: SkinOverlayPainter(
-                          skin: skin,
-                          thumbTint: colours.thumbTint,
-                          emitterTint: colours.emitterTint,
-                          progress: widget.state.progress,
-                          inset: widget.inset,
-                          playing: widget.playing,
-                          motion: motion,
-                          showThumb: widget.state.seekable,
-                          particles: _particles,
-                          clock: _clock,
+                  RepaintBoundary(
+                    child: IgnorePointer(
+                      child: ExcludeSemantics(
+                        child: CustomPaint(
+                          painter: SkinOverlayPainter(
+                            skin: skin,
+                            thumbTint: colours.thumbTint,
+                            emitterTint: colours.emitterTint,
+                            progress: widget.state.progress,
+                            inset: widget.inset,
+                            playing: widget.playing,
+                            motion: motion,
+                            showThumb: widget.state.seekable,
+                            particles: _particles,
+                            clock: _clock,
+                          ),
                         ),
                       ),
                     ),

@@ -13,11 +13,13 @@ import 'support_skin_images.dart';
 class _Canvas implements Canvas {
   final List<Rect> dsts = [];
   final List<Color?> tints = [];
+  final List<double> alphas = [];
   int saves = 0;
 
   @override
   void drawImageRect(ui.Image image, Rect src, Rect dst, Paint paint) {
     dsts.add(dst);
+    alphas.add(paint.color.a);
     tints.add((paint.colorFilter == null) ? null : const Color(0x01000000));
   }
 
@@ -138,23 +140,49 @@ void main() {
     expect(still.dsts, isEmpty);
   });
 
-  testWidgets('no particle drops while paused, and none stay once the '
-      'energy has faded', (tester) async {
+  testWidgets('pausing fades the particles with the energy and empties the '
+      'pool at 0', (tester) async {
     final skin = KSeekSkin(
-      emitter: KSkinEmitter(image: image, size: const Size(8, 8), rate: 20),
+      emitter: KSkinEmitter(
+        image: image,
+        size: const Size(8, 8),
+        rate: 20,
+        life: const (3, 3),
+        fade: false,
+      ),
     );
     final pool = SkinParticles();
-    final clock = SeekClock(tester)..configure(target: 0, usesTime: false);
+    final clock = SeekClock(tester)
+      ..configure(target: 1, usesTime: false, instant: true);
     addTearDown(clock.dispose);
     for (var i = 0; i < 30; i++) {
       clock.time += 0.05;
-      painter(
-        skin,
-        particles: pool,
-        clock: clock,
-        playing: false,
-      ).paint(_Canvas(), _band);
+      painter(skin, particles: pool, clock: clock).paint(_Canvas(), _band);
     }
+    expect(pool.count, greaterThan(0));
+    final alive = pool.count;
+
+    clock.energy = 0.5;
+    final half = _Canvas();
+    painter(
+      skin,
+      particles: pool,
+      clock: clock,
+      playing: false,
+    ).paint(half, _band);
+    expect(pool.count, lessThanOrEqualTo(alive)); // none dropped while paused
+    expect(half.alphas, isNotEmpty);
+    expect(half.alphas.every((a) => (a - 0.5).abs() < 1e-3), isTrue);
+
+    clock.energy = 0;
+    final none = _Canvas();
+    painter(
+      skin,
+      particles: pool,
+      clock: clock,
+      playing: false,
+    ).paint(none, _band);
     expect(pool.count, 0);
+    expect(none.dsts, isEmpty);
   });
 }

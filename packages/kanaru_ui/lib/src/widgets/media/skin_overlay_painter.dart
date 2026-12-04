@@ -55,11 +55,13 @@ class SkinOverlayPainter extends CustomPainter {
     final thumb = skin.thumb;
     if (thumb == null) return null;
     final capped = capSkinSize(thumb.size);
+    final ax = thumb.anchor.dx.clamp(0.0, 1.0);
+    final ay = thumb.anchor.dy.clamp(0.0, 1.0);
     final x = inset + (size.width - 2 * inset) * progress.clamp(0.0, 1.0);
     final cy = size.height / 2;
     return Rect.fromLTWH(
-      x - thumb.anchor.dx * capped.width,
-      cy - thumb.anchor.dy * capped.height,
+      x - ax * capped.width,
+      cy - ay * capped.height,
       capped.width,
       capped.height,
     );
@@ -104,9 +106,7 @@ class SkinOverlayPainter extends CustomPainter {
     particles.step(dt, emitter, spawn: spawn, x: x, y: size.height / 2);
     final capped = capSkinSize(emitter.size);
     final tint = emitterTint;
-    _particlePaint.colorFilter = tint == null
-        ? null
-        : ColorFilter.mode(tint, BlendMode.srcIn);
+    _particlePaint.colorFilter = skinTintFilter(tint);
     final image = emitter.image;
     final src = Rect.fromLTWH(
       0,

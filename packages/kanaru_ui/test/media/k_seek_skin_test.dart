@@ -53,7 +53,16 @@ void main() {
     KSeekSkin skin, {
     required bool own,
     bool mine = false,
-  }) => resolveSkinColours(skin, app, _page, own: own, mine: mine);
+  }) => resolveSkinColours(
+    skin,
+    app,
+    _page,
+    source: own
+        ? KSkinColourSource.plugin
+        : mine
+        ? KSkinColourSource.mine
+        : KSkinColourSource.page,
+  );
 
   group('own colours (Của plugin)', () {
     test(
@@ -147,7 +156,12 @@ void main() {
         ),
       );
       const other = KSeekColors(a: Color(0xFF00AA00), b: Color(0xFF0000AA));
-      final r = resolveSkinColours(skin, app, other, own: false);
+      final r = resolveSkinColours(
+        skin,
+        app,
+        other,
+        source: KSkinColourSource.page,
+      );
       expect(r.thumbTint, other.a);
       expect(r.emitterTint, _hex);
     });

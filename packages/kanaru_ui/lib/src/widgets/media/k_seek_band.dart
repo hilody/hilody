@@ -88,21 +88,24 @@ class KSeekBand extends StatelessWidget {
   Widget _band(BuildContext context, KSeekState state) {
     final inner = insetSeekState(state, seekInset);
     final style = skin;
-    final drawn = track(context, inner);
+    final drawn = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: seekInset),
+      child: track(context, inner),
+    );
+    // A skin clips at the band edge, not at the inner box (the head x still
+    // runs over the inner width, hence the inset).
     return RepaintBoundary(
       child: ClipRect(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: seekInset),
-          child: style == null
-              ? drawn
-              : KSeekSkinLayer(
-                  style: style,
-                  state: inner,
-                  playing: playing,
-                  animate: animateSkin,
-                  track: drawn,
-                ),
-        ),
+        child: style == null
+            ? drawn
+            : KSeekSkinLayer(
+                style: style,
+                state: state,
+                inset: seekInset,
+                playing: playing,
+                animate: animateSkin,
+                track: drawn,
+              ),
       ),
     );
   }

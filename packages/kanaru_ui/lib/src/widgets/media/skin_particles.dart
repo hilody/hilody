@@ -83,12 +83,14 @@ class SkinParticles {
       final life = _in(emitter.life).clamp(skinMinLife, skinMaxLife);
       data[o] = x;
       data[o + 1] = y;
-      data[o + 2] = _in(emitter.velocityX);
-      data[o + 3] = _in(emitter.velocityY);
+      data[o + 2] = _in(emitter.velocityX)
+          .clamp(-skinVelocityLimit, skinVelocityLimit);
+      data[o + 3] = _in(emitter.velocityY)
+          .clamp(-skinVelocityLimit, skinVelocityLimit);
       data[o + 4] = 0;
       data[o + 5] = life;
       data[o + 6] = 0;
-      data[o + 7] = _in(emitter.spin);
+      data[o + 7] = _in(emitter.spin).clamp(-skinSpinLimit, skinSpinLimit);
       count++;
     }
   }

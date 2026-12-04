@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'seek_focus_line_painter.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_motion.dart';
@@ -138,7 +140,7 @@ class WaveformBandFrames {
       inset: seekInset,
       devicePixelRatio: dpr,
       style: style,
-      focusColor: scheme.onSurface.withValues(alpha: 0.7),
+      focusColor: seekFocusLineColor(scheme),
       focusLine: showFocusLine && state.keyboardFocus && !state.dragging,
       opacity: 1 - fade,
       pictures: steady && !direct

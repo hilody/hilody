@@ -357,8 +357,7 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
                     painter: SeekFocusLinePainter(
                       progress: state.progress,
                       inset: seekInset,
-                      color: Theme.of(context).colorScheme.onSurface
-                          .withValues(alpha: 0.7),
+                      color: seekFocusLineColor(Theme.of(context).colorScheme),
                     ),
                   ),
                 ),

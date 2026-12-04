@@ -1,4 +1,7 @@
 import 'dart:math' as math;
+
+import 'seek_glow.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -58,6 +61,16 @@ class FlatSeekPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final glow = look.glowSigma;
+    if (glow > 0) {
+      canvas.saveLayer(Offset.zero & size, seekGlowLayerPaint(glow, primary));
+      _paintBody(canvas, size);
+      canvas.restore();
+    }
+    _paintBody(canvas, size);
+  }
+
+  void _paintBody(Canvas canvas, Size size) {
     _c.bind(primary, tertiary);
     final geo = FlatGeometry(
       size: size,
