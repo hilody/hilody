@@ -57,6 +57,7 @@ class KInlineNotice extends StatelessWidget {
     required this.icon,
     required this.message,
     this.title,
+    this.emphasis,
     this.tone = KInlineNoticeTone.normal,
     this.actionLabel,
     this.onAction,
@@ -104,6 +105,10 @@ class KInlineNotice extends StatelessWidget {
   final IconData icon;
   final String message;
   final String? title;
+
+  /// A name inside [message] to show in bold (every occurrence). Ignored when
+  /// null, empty or not part of the message; the message is then plain.
+  final String? emphasis;
   final KInlineNoticeTone tone;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -221,7 +226,10 @@ class KInlineNotice extends StatelessWidget {
               ),
             ),
           if (message.isNotEmpty)
-            Text(message, style: textTheme?.copyWith(color: foreground)),
+            Text.rich(
+              _messageSpan(message, emphasis),
+              style: textTheme?.copyWith(color: foreground),
+            ),
         ],
       ),
     );
@@ -328,4 +336,29 @@ class KInlineNotice extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [message] as a span; each occurrence of [emphasis] is bold.
+TextSpan _messageSpan(String message, String? emphasis) {
+  if (emphasis == null || emphasis.isEmpty || !message.contains(emphasis)) {
+    return TextSpan(text: message);
+  }
+  final children = <TextSpan>[];
+  var from = 0;
+  while (true) {
+    final at = message.indexOf(emphasis, from);
+    if (at < 0) break;
+    if (at > from) children.add(TextSpan(text: message.substring(from, at)));
+    children.add(
+      TextSpan(
+        text: emphasis,
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+    );
+    from = at + emphasis.length;
+  }
+  if (from < message.length) {
+    children.add(TextSpan(text: message.substring(from)));
+  }
+  return TextSpan(children: children);
 }
