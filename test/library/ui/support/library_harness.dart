@@ -96,7 +96,9 @@ class LibraryHarness {
   /// Runs the pending reloads: past the throttle of the lists. The in-memory
   /// database answers on the real event loop, the throttle waits in fake
   /// time, so each round runs the real event loop once and then the fake
-  /// clock.
+  /// clock. This drains in-memory work only: it gives real file I/O no real
+  /// time, so a test that waits on a file (stat, read, decode) must wait on
+  /// the result with `pumpUntil`, never with more rounds of this.
   Future<void> settle(WidgetTester tester, {int rounds = 5}) async {
     // A reload waits as long as the last load took in real time (at most
     // 5 s), so each round moves the fake clock well past the interval.

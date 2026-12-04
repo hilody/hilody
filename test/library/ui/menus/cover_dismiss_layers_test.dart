@@ -294,7 +294,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 20));
       await pumpMenu(tester);
-      expect(cover.changes, hasLength(1), reason: 'the save went through');
+      expect(cover.changes, hasLength(1), reason: 'exactly one save');
       expect(find.byType(CoverDialog), findsNothing);
       expect(find.byType(MenuHeaderView), findsOneWidget);
       expect(routes.live.length, base + 1);

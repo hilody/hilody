@@ -57,6 +57,38 @@ Future<LibraryHarness> _pump(
   return h;
 }
 
+/// Waits for [done] (a cover change). The store's chain waits on the lists'
+/// throttled reloads in fake time and reads files in real time, so each round
+/// steps the fake clock and lets the real event loop run. Callers then wait
+/// for what they assert; no fixed number of rounds stands in for the file I/O.
+Future<void> _untilDone(WidgetTester tester, Future<void> done) async {
+  var finished = false;
+  unawaited(done.whenComplete(() => finished = true));
+  await pumpUntil(
+    tester,
+    () => finished,
+    step: const Duration(seconds: 2),
+    maxFake: const Duration(minutes: 2),
+    what: 'cover change done',
+  );
+  await done;
+}
+
+/// Waits until exactly [count] [T] covers on screen show a custom file.
+Future<void> _untilCustom<T extends Widget>(WidgetTester tester, int count) =>
+    pumpUntil(
+      tester,
+      () => _images<T>(tester).where(_isCustom).length == count,
+      what: '$count custom $T cover(s) shown',
+    );
+
+/// Waits until the page tint palette is exactly [color].
+Future<void> _untilTint(WidgetTester tester, Color color) =>
+    pumpUntil(tester, () {
+      final palette = _tintPalette(tester);
+      return palette != null && palette.length == 1 && palette.first == color;
+    }, what: 'page tint is $color');
+
 /// Gives the album or artist [itemKey] a custom cover, as the picker will.
 Future<void> _choose(
   WidgetTester tester,
@@ -70,13 +102,7 @@ Future<void> _choose(
       .read(customCoverControllerProvider)
       .changeCover(kind, itemKey, CoverChoice.file(src))
       .then((change) => change.release());
-  var finished = false;
-  unawaited(done.whenComplete(() => finished = true));
-  for (var i = 0; i < 20 && !finished; i++) {
-    await h.settle(tester, rounds: 1);
-  }
-  await done;
-  await h.settle(tester, rounds: 4);
+  await _untilDone(tester, done);
 }
 
 Future<void> _remove(
@@ -90,13 +116,7 @@ Future<void> _remove(
   final done = h.container
       .read(customCoverControllerProvider)
       .removeCover(kind, itemKey);
-  var finished = false;
-  unawaited(done.whenComplete(() => finished = true));
-  for (var i = 0; i < 20 && !finished; i++) {
-    await h.settle(tester, rounds: 1);
-  }
-  await done;
-  await h.settle(tester, rounds: 3);
+  await _untilDone(tester, done);
 }
 
 /// Image of the [KCover] inside each [T] on screen, in order.
@@ -155,6 +175,7 @@ void main() {
     final h = await _pump(tester);
     expect(_images<AlbumCover>(tester).where(_isCustom), isEmpty);
     await _choose(tester, h, CustomCoverKind.album, albumId('Blue', 'Zed'));
+    await _untilCustom<AlbumCover>(tester, 1);
     final images = _images<AlbumCover>(tester);
     expect(images.where(_isCustom), hasLength(1));
     // Albums come newest first: Amber, Blue, Coral. Blue is the second.
@@ -169,8 +190,10 @@ void main() {
     final h = await _pump(tester);
     final id = albumId('Blue', 'Zed');
     await _choose(tester, h, CustomCoverKind.album, id);
+    await _untilCustom<AlbumCover>(tester, 1);
     expect(_images<AlbumCover>(tester).where(_isCustom), hasLength(1));
     await _remove(tester, h, CustomCoverKind.album, id);
+    await _untilCustom<AlbumCover>(tester, 0);
     expect(_images<AlbumCover>(tester).where(_isCustom), isEmpty);
     await unmountApp(tester);
   });
@@ -180,6 +203,7 @@ void main() {
     await tester.tap(byIconButton('List'));
     await h.settle(tester, rounds: 1);
     await _choose(tester, h, CustomCoverKind.album, albumId('Coral', 'Xi'));
+    await _untilCustom<AlbumCover>(tester, 1);
     expect(_images<AlbumCover>(tester).where(_isCustom), hasLength(1));
     await unmountApp(tester);
   });
@@ -188,6 +212,7 @@ void main() {
     final h = await _pump(tester, initial: '/library/artists');
     expect(_images<ArtistCover>(tester).where(_isCustom), isEmpty);
     await _choose(tester, h, CustomCoverKind.artist, _zed);
+    await _untilCustom<ArtistCover>(tester, 1);
     expect(_images<ArtistCover>(tester).where(_isCustom), hasLength(1));
     final round = tester
         .widgetList<KCover>(
@@ -210,8 +235,10 @@ void main() {
     await h.settle(tester);
     expect(_images<AlbumCover>(tester).where(_isCustom), isEmpty);
     await _choose(tester, h, CustomCoverKind.album, id);
+    await _untilCustom<AlbumCover>(tester, 1);
     expect(_images<AlbumCover>(tester).where(_isCustom), hasLength(1));
     await _remove(tester, h, CustomCoverKind.album, id);
+    await _untilCustom<AlbumCover>(tester, 0);
     expect(_images<AlbumCover>(tester).where(_isCustom), isEmpty);
     await unmountApp(tester);
   });
@@ -231,9 +258,11 @@ void main() {
     final shown = _Shown(h.container, id, 'aaaaaaaaaaaaaaaa');
     expect(_tintPalette(tester), [_trackTint]);
     await _choose(tester, h, CustomCoverKind.album, id);
+    await _untilTint(tester, _customTint);
     expect(_tintPalette(tester), [_customTint]);
     final storedKey = await customCoverKey(h.db, 'album', id);
     await _remove(tester, h, CustomCoverKind.album, id);
+    await _untilTint(tester, _trackTint);
     expect(_tintPalette(tester), [_trackTint]);
     shown.close();
     // The picture (and so the tint key) never went through a skeleton, and
@@ -265,8 +294,8 @@ void main() {
       h.container.read(shownCoverProvider(query)),
       isNot(isA<ShownCustomCover>()),
     );
-    // File reads run in real time; the real time bound trips first, the fake
-    // backstop only keeps the loop finite.
+    // File reads run in real time; whichever bound trips first (real time or
+    // the fake backstop) fails the test.
     await pumpUntil(
       tester,
       () => h.container.read(shownCoverProvider(query)) is ShownCustomCover,
@@ -323,6 +352,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await h.settle(tester);
     await _choose(tester, h, CustomCoverKind.artist, _zed);
+    await _untilCustom<ArtistCover>(tester, 1);
     expect(_images<ArtistCover>(tester).where(_isCustom), hasLength(1));
     await unmountApp(tester);
   });
@@ -340,6 +370,11 @@ void main() {
     );
     expect(built, isEmpty);
     await _choose(tester, h, CustomCoverKind.album, albumId('Blue', 'Zed'));
+    await pumpUntil(
+      tester,
+      () => built.isNotEmpty,
+      what: 'the custom cover file stream opened',
+    );
     // Only the one album that has a custom cover opens its file stream.
     expect(built.map((i) => i.itemKey).toSet(), {albumId('Blue', 'Zed')});
     // The three tiles share one index stream per kind.
@@ -384,7 +419,6 @@ void main() {
     }
     final blueKey = albumId('Blue', 'Zed');
     await setCustomCover(h.db, 'album', blueKey, hash);
-    await h.settle(tester, rounds: 4);
     final blue = find.byWidgetPredicate(
       (w) => w is AlbumCover && w.itemKey == blueKey,
     );
@@ -393,13 +427,23 @@ void main() {
       matching: find.byType(TrackCover),
     );
     final blueFile = find.descendant(of: blue, matching: find.byType(KCover));
+    // The file answers in real time: wait for the result, not for rounds.
+    await pumpUntil(
+      tester,
+      () =>
+          blueFile.evaluate().isNotEmpty &&
+          _isCustom(tester.widget<KCover>(blueFile).image),
+      what: 'the custom file shown in Blue tile',
+    );
     expect(blueFile, findsOneWidget);
     expect(_isCustom(tester.widget<KCover>(blueFile).image), isTrue);
-    // The decode fails in real time: poll until the error frame shows the
-    // source cover inside Blue's tile (bounded).
-    for (var i = 0; i < 80 && blueSource.evaluate().isEmpty; i++) {
-      await h.settle(tester, rounds: 1);
-    }
+    // The decode fails in real time: wait until the error frame shows the
+    // source cover inside Blue's tile.
+    await pumpUntil(
+      tester,
+      () => blueSource.evaluate().isNotEmpty,
+      what: 'decode failure falls back',
+    );
     expect(blueSource, findsOneWidget);
     await unmountApp(tester);
   });
@@ -432,6 +476,11 @@ void main() {
       }
     });
     await _choose(tester, h, CustomCoverKind.album, blue);
+    await pumpUntil(
+      tester,
+      () => blueFlips > 0,
+      what: 'Blue cover answer flips',
+    );
     expect(blueFlips, greaterThan(0));
     expect(amberFlips, 0);
     await unmountApp(tester);

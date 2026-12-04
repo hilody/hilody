@@ -204,8 +204,8 @@ void main() {
   }
 
   /// Waits until the picture has decoded and finished its one fade-in. The
-  /// real image decode ignores the fake clock; the real time bound trips
-  /// first, the fake backstop only keeps the loop finite.
+  /// real image decode ignores the fake clock; whichever bound (real time or
+  /// the fake backstop) trips first fails the test.
   Future<void> untilPainted(WidgetTester tester) => pumpUntil(
     tester,
     () =>
