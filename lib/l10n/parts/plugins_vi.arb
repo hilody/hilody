@@ -1285,7 +1285,7 @@
       }
     }
   },
-  "pluginsReasonAssetLottie": "{detail}: tệp Lottie vượt giới hạn cho phép ({reason})",
+  "pluginsReasonAssetLottie": "{detail}: tệp Lottie {reason, select, format{không phải JSON Lottie hợp lệ hoặc lớn hơn 256 KB} depth{lồng nhau quá 32 cấp} nodes{có hơn 20.000 giá trị} frameRate{cần tốc độ khung hình từ 1 đến 60} duration{phải dài từ 1 đến 300 khung hình} canvas{cần rộng và cao từ 1 đến 1024} threeD{dùng lớp 3D, chưa được hỗ trợ} assets{dùng ảnh, precomp, phông hoặc chữ, chưa được hỗ trợ} layers{phải có từ 1 đến 20 lớp} layerType{dùng loại lớp chưa được hỗ trợ (chỉ lớp hình và lớp rỗng)} matte{dùng matte, chưa được hỗ trợ} effects{dùng hiệu ứng lớp, chưa được hỗ trợ} expression{dùng biểu thức, chưa được hỗ trợ} shape{dùng loại hình chưa được hỗ trợ (kể cả repeater và merge)} starPoints{có ngôi sao hơn 64 cánh} layerIndex{cần chỉ số lớp là số nguyên và không trùng} parent{có lớp trỏ tới lớp cha không tồn tại} parentCycle{có các lớp là cha của nhau thành vòng} recolor{khai hơn 8 nhóm recolor, hoặc nhóm không có trong tệp} paused{có khung tạm dừng nằm ngoài hoạt ảnh} slots{dùng slot, chưa được hỗ trợ} dash{dùng nét đứt, chưa được hỗ trợ} gradient{có gradient hơn 16 điểm màu} key{có thiết lập mà app không biết} number{có số quá lớn} decode{không đọc được thành hoạt ảnh Lottie} other{vượt giới hạn}}",
   "@pluginsReasonAssetLottie": {
     "placeholders": {
       "detail": {

@@ -390,7 +390,7 @@ void main() {
         );
         expect(
           find.text(
-            'assets/vinyl.json: this Lottie file breaks a limit (parent-cycle)',
+            'assets/vinyl.json: this Lottie file has layers that are each other\'s parent',
           ),
           findsOneWidget,
         );
