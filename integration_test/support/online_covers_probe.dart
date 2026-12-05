@@ -21,10 +21,33 @@ const servedPluginsRepository = 'http://localhost:8765/plugins.json';
 /// One `SELFCHECK:` line, the marker the driver greps for in the run log.
 void selfcheck(String line) => debugPrint('SELFCHECK: $line');
 
-/// Adds the served plugins repository (once) and installs Audius from it.
-/// Returns the install id and the repository id the caller removes again
+/// Plugins the self-check can run on: slug -> display name. Only plugins
+/// that search without user config and whose manifest `hosts` allow their
+/// artwork hosts (`*.sndcdn.com`, `*.jamendo.com`). Audius is not listed: its
+/// artwork lives on content nodes its manifest does not allow.
+const coversPlugins = {'soundcloud': 'SoundCloud', 'jamendo': 'Jamendo'};
+
+/// The plugin slug of this run: `--dart-define=COVERS_PLUGIN=<slug>`.
+const coversPluginSlug = String.fromEnvironment(
+  'COVERS_PLUGIN',
+  defaultValue: 'soundcloud',
+);
+
+/// Display name of [coversPluginSlug].
+String get coversPluginName {
+  final name = coversPlugins[coversPluginSlug];
+  if (name == null) {
+    throw ArgumentError(
+      'COVERS_PLUGIN=$coversPluginSlug unknown; use ${coversPlugins.keys}',
+    );
+  }
+  return name;
+}
+
+/// Adds the served plugins repository (once) and installs the plugin
+/// [coversPluginSlug] from it. Returns the install id and the repository id the caller removes again
 /// when [addedRepo] is true.
-Future<({String installId, int repoId, bool addedRepo})> installAudius(
+Future<({String installId, int repoId, bool addedRepo})> installCoversPlugin(
   ProviderContainer c,
 ) async {
   final services = c.read(pluginServicesProvider);
@@ -48,17 +71,23 @@ Future<({String installId, int repoId, bool addedRepo})> installAudius(
         '(and `adb reverse tcp:8765 tcp:8765` on the phone)?',
       );
   }
-  final prepared = await services.held.prepareFromRepo(repoId, 'audius').result;
+  final prepared = await services.held
+      .prepareFromRepo(repoId, coversPluginSlug)
+      .result;
   final held = switch (prepared) {
     Ok(:final value) => value,
-    Err(:final error) => throw TestFailure('Audius package not ready: $error'),
+    Err(:final error) => throw TestFailure(
+      '$coversPluginName package not ready: $error',
+    ),
   };
   final installed = await c
       .read(pluginActionsProvider)
       .installer
       .install(held.token);
   if (installed is! Installed) {
-    throw TestFailure('Audius install ended as ${installed.runtimeType}');
+    throw TestFailure(
+      '$coversPluginName install ended as ${installed.runtimeType}',
+    );
   }
   return (installId: held.installId, repoId: repoId, addedRepo: addedRepo);
 }

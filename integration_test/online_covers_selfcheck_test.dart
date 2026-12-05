@@ -30,7 +30,8 @@ import 'support/harness.dart';
 import 'support/online_covers_probe.dart';
 import 'support/online_search_shots.dart';
 
-/// Device self-check of plugin covers (live): install Audius from the served
+/// Device self-check of plugin covers (live): install the plugin (SoundCloud, or
+/// `COVERS_PLUGIN=jamendo`) from the served
 /// plugins clone, search "Shape of You", play the first row, then prove the
 /// Rust importer wrote the `<itemKey>.<coverKey>.{thumb,full}.jpg` pair under
 /// `online-covers/<group>/`, that the mini player / player bar, Now Playing
@@ -41,6 +42,8 @@ import 'support/online_search_shots.dart';
 /// - `LIVE=1`: required; without it the test is skipped. Needs the plugins
 ///   clone served at `http://localhost:8765/plugins.json` (on the phone also
 ///   `adb reverse tcp:8765 tcp:8765`) and network.
+/// - `COVERS_PLUGIN`: `soundcloud` (default) or `jamendo`; both search
+///   without user config and allow their artwork hosts in the manifest.
 /// - `SHOT_DIR`: folder that gets `{mobile,desktop}/covers-*-light.png`.
 ///   Without it every PNG is printed as `KSHOT` lines.
 ///
@@ -48,7 +51,7 @@ import 'support/online_search_shots.dart';
 /// they are compared with the mockups by eye. Rows of search results still
 /// show placeholders in the first cover PR: the results shot records that.
 ///
-/// What changes on the device: the Audius plugin is installed, played and
+/// What changes on the device: the plugin is installed, played and
 /// removed again; the played song stays in the library as a favourite row
 /// (its plugin is gone, the row stays); the served repository is removed
 /// again when this run added it.
@@ -76,9 +79,9 @@ Future<void> _run(WidgetTester tester) async {
   final app = await startKanaru(tester);
   final c = app.container;
   final router = c.read(routerProvider);
-  final repo = await installAudius(c);
+  final repo = await installCoversPlugin(c);
   final installId = repo.installId;
-  selfcheck('1 plugin installed: Audius install=$installId');
+  selfcheck('1 plugin installed: $coversPluginName install=$installId');
   var ok = false;
   try {
     // ---- 1. search, results page (placeholders expected in this PR) ----
@@ -97,7 +100,7 @@ Future<void> _run(WidgetTester tester) async {
         }
         return find.byType(OnlineSongRow).evaluate().isNotEmpty;
       },
-      what: 'Audius results for "$query"',
+      what: '$coversPluginName results for "$query"',
       timeout: const Duration(seconds: 60),
     );
     await saveShot(tester, main, Brightness.light, 'covers-1-results');
@@ -115,9 +118,16 @@ Future<void> _run(WidgetTester tester) async {
     );
     final trackId = c.read(nowPlayingProvider).value!.trackId!;
     final db = c.read(appDatabaseProvider);
-    final locator = (await (db.select(
+    final row = await (db.select(
       db.tracks,
-    )..where((t) => t.id.equals(trackId.value))).getSingle()).locator;
+    )..where((t) => t.id.equals(trackId.value))).getSingle();
+    final locator = row.locator;
+    expect(
+      row.coverUrl,
+      isNotNull,
+      reason: 'the plugin gave no cover link the manifest hosts allow',
+    );
+    selfcheck('2 cover link host: ${Uri.tryParse(row.coverUrl!)?.host}');
     final itemKey = remoteCoverItemKey(
       RemoteCoverRef(
         installId: installId,
@@ -126,8 +136,13 @@ Future<void> _run(WidgetTester tester) async {
       ),
     );
     final covers = c.read(remoteCoversProvider);
+    // groupOf is a snapshot of the install watcher: wait for it to know us.
+    await app.pumpUntil(
+      () => covers.groupOf(installId).isNotEmpty,
+      what: 'the cover cache to know the install',
+      timeout: const Duration(seconds: 10),
+    );
     final group = covers.groupOf(installId);
-    expect(group, isNotEmpty, reason: 'a live install has a cover group');
     final root = c.read(onlineCoversRootProvider);
     final groupDir = Directory('${root.path}/$group');
     selfcheck('2 playing; waiting for the pair in ${groupDir.path}');
@@ -289,7 +304,7 @@ Future<void> _run(WidgetTester tester) async {
       if (ok) throw TestFailure('removing the test repository failed: $e');
       selfcheck('removing the test repository failed: $e');
     }
-    // A leftover Audius install (a failed run) is removed as well.
+    // A leftover install of the plugin (a failed run) is removed as well.
     try {
       await c.read(pluginActionsProvider).remover.remove(installId);
     } on Object catch (e) {
