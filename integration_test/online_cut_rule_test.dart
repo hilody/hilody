@@ -11,10 +11,11 @@ import 'support/online_refresh_rig.dart';
 /// real engine (libmpv) against the hermetic https fixture of
 /// `online_proxy_refresh_test.dart`.
 ///
+/// R6b: the network is gone while a track opens: pause on it, offline notice.
 /// R6: the network goes away (the fresh run fails offline): playback pauses on
 /// the cut track at the cut with one notice, and Retry resumes near the cut.
-/// R7: a track-level cut with a remote next: `TrackFailed`, the next entry
-/// plays, mpv's advance is kept, no end is reported.
+/// R7: a track-level cut with a remote next, reached by playing on: `TrackFailed`,
+/// the next entry plays, mpv's advance is kept (opened once), no end is reported.
 ///
 /// Run (Linux): `it-prepare.sh <ref> linux online_cut_rule_test.dart`, then
 /// `it-run.sh <artifact>`.
@@ -26,8 +27,9 @@ void main() {
       tester,
     ) async {
       final rig = await RefreshRig.start(tester);
+      await r6bCutWhileOpening(rig);
       await r6NetworkCut(rig);
       await r7TrackCutWithRemoteNext(rig);
-    }, timeout: const Timeout(Duration(minutes: 6)));
+    }, timeout: const Timeout(Duration(minutes: 8)));
   });
 }

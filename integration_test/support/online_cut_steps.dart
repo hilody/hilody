@@ -19,12 +19,14 @@ Duration _gap(Duration a, Duration b) => (a - b).abs();
 Future<void> r6NetworkCut(RefreshRig r) async {
   final f = r.remotes['f']!;
   final next = TrackId(r.localIds['IT Sylt Tag']!);
-  r.rules.goodRequests['f'] = 3;
   r.rules.failFresh.add('f');
   r.notices.clear();
   r.trackEnds.clear();
   await r.play([f, next]);
   await r.playsFor(f, const Duration(seconds: 1), 'F before the cut');
+  // Armed only now: the player's probe and reopen are over, so the 403 (and
+  // the failed fresh run) cut the body F plays from, not its open.
+  r.rules.goodRequests['f'] = _requestsOf(r, 'f');
   await r.until(
     () => r.logs.any((l) => l.startsWith('online.proxy: cut ')),
     'the proxy to cut F',
@@ -74,18 +76,20 @@ Future<void> r6NetworkCut(RefreshRig r) async {
   );
 }
 
-/// A track cut while the next entry is remote too: mpv's own advance is kept
-/// (no jump that resolves the next again), the cut track is skipped with a
-/// `TrackFailed` and never reports an end.
+/// A track cut while the next entry is remote too, reaching the cut by
+/// playing on (no seek): mpv uses up what the proxy served, its own advance to
+/// the handed next is kept (no jump that resolves the next again), the cut
+/// track is skipped with a `TrackFailed` and never reports an end. The next
+/// is therefore opened exactly once.
 Future<void> r7TrackCutWithRemoteNext(RefreshRig r) async {
   final g = r.remotes['g']!;
   final h = r.remotes['h']!;
-  r.rules.goodRequests['g'] = 3;
   r.rules.refuseFresh.add('g');
   r.notices.clear();
   r.trackEnds.clear();
   await r.play([g, h]);
   await r.playsFor(g, const Duration(seconds: 1), 'G before the cut');
+  r.rules.goodRequests['g'] = _requestsOf(r, 'g');
   final cutLine = RegExp(r'^online\.proxy: cut \S+ http-403 at \d+');
   await r.until(
     () => r.logs.any(cutLine.hasMatch),
@@ -93,11 +97,10 @@ Future<void> r7TrackCutWithRemoteNext(RefreshRig r) async {
   );
   final entry = r.app.container.read(nowPlayingProvider).value?.entryId;
   expect(entry, isNotNull, reason: r.diag());
-  await r.seek(_at(0.5));
   await r.until(
     () => r.notices.whereType<TrackFailed>().isNotEmpty,
-    'a TrackFailed notice for G',
-    timeout: const Duration(seconds: 20),
+    'a TrackFailed notice for G once mpv used up the served part',
+    timeout: const Duration(seconds: 150),
   );
   expect(r.notices.whereType<TrackFailed>().first.code, 'http-403');
   await r.playsFor(h, const Duration(milliseconds: 300), 'H after G');
@@ -107,9 +110,42 @@ Future<void> r7TrackCutWithRemoteNext(RefreshRig r) async {
     reason: '${r.trackEnds}',
   );
   final opens = r.world.spy.of('h').length;
-  expect(opens, inInclusiveRange(1, 2), reason: 'H opened $opens times');
-  r.note(
-    'R7: TrackFailed for G, H plays; H opened $opens time(s) '
-    '(${opens == 1 ? "mpv advance kept" : "the stall path jumped"})',
-  );
+  expect(opens, 1, reason: 'H opened $opens times: mpv advance not kept');
+  r.note('R7: TrackFailed for G, H plays; H opened once (mpv advance kept)');
 }
+
+/// The network is gone while a track opens: the cut lands in mpv's open
+/// (probe, tail, reopen). The app pauses on the track with one offline
+/// notice; it never skips, ends or goes silent.
+Future<void> r6bCutWhileOpening(RefreshRig r) async {
+  final i = r.remotes['i']!;
+  final next = TrackId(r.localIds['IT Sylt Tag']!);
+  r.rules.goodRequests['i'] = 3;
+  r.rules.failFresh.add('i');
+  r.notices.clear();
+  r.trackEnds.clear();
+  await r.play([i, next]);
+  await r.until(
+    () => r.notices.whereType<PlaybackPaused>().isNotEmpty,
+    'a pause notice for a track cut while opening',
+    timeout: const Duration(seconds: 30),
+  );
+  expect(
+    r.notices.whereType<PlaybackPaused>().single,
+    isA<PausedOffline>(),
+    reason: r.diag(),
+  );
+  expect(r.nowId(), i, reason: r.diag());
+  expect(
+    r.app.container.read(playerControllerProvider).intent,
+    PlayIntent.paused,
+  );
+  expect(r.notices.whereType<TrackFailed>(), isEmpty, reason: '${r.notices}');
+  expect(r.trackEnds, isEmpty, reason: '${r.trackEnds}');
+  r.rules.failFresh.remove('i');
+  r.note('R6b: cut while opening paused on I with PausedOffline');
+}
+
+/// Requests the fixture has answered for [item] so far.
+int _requestsOf(RefreshRig r, String item) =>
+    r.world.main.requests.where((q) => q.path == '/$item.mp3').length;

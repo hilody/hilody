@@ -102,7 +102,7 @@ class RefreshRig {
     world.main.forbidUnless((r) => rules.check(world.main, r), {'ok'});
     final writer = c.read(onlineTrackWriterProvider);
     remotes = {};
-    for (final item in ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) {
+    for (final item in ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i']) {
       remotes[item] = (await writer.upsertCards(install, [
         track(item, title: 'IT refresh $item', duration: mainBodyLength),
       ])).single;
@@ -158,7 +158,14 @@ class RefreshRig {
     bool Function() cond,
     String what, {
     Duration timeout = const Duration(seconds: 40),
-  }) => app.pumpUntil(cond, what: '$what [${diag()}]', timeout: timeout);
+  }) async {
+    try {
+      await app.pumpUntil(cond, what: what, timeout: timeout);
+    } on TestFailure catch (e) {
+      // The state is read when the wait fails, not when it starts.
+      throw TestFailure('${e.message} [${diag()}]');
+    }
+  }
 
   Future<void> playsFor(TrackId id, Duration atLeast, String what) =>
       until(() => advancing(id, atLeast), '$what to play for $atLeast');

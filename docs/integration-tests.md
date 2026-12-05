@@ -96,13 +96,16 @@ Both build items from `RefreshRig` and read the controller's notices and
   proxy holds an `http-403` record; after a seek to 50 % the track is skipped
   with a `TrackFailed` (`http-403`), the next entry plays within 20 s, and no
   `TrackEnd` is reported for the cut entry.
+- **R6b** (`online_cut_rule_test`): the network is gone while a track opens:
+  playback pauses on it with one `PausedOffline` (intent paused, no
+  `TrackFailed`, no `TrackEnd`).
 - **R6** (`online_cut_rule_test`): the fresh run fails as a network error: the
   proxy records an offline cut, playback pauses on the track at the cut with
   one `PausedOffline` (intent paused, no `TrackEnd`, no `TrackFailed`), and
   Retry resumes near the cut.
-- **R7** (`online_cut_rule_test`): a track-level cut with a remote next:
-  `TrackFailed`, the next plays, no `TrackEnd`; the next is opened once when
-  mpv's own advance is kept, twice at most when the stall check jumped.
+- **R7** (`online_cut_rule_test`): a track-level cut with a remote next,
+  reached by playing on (no seek): `TrackFailed`, the next plays, no
+  `TrackEnd`; the next is opened exactly once (mpv's own advance is kept).
 - `online_hls_test` step 5: a crafted bad segment cuts the track and shows one
   `TrackFailed`, the next entry plays.
 
