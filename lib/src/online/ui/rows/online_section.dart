@@ -8,13 +8,15 @@ import '../../state/search/online_play.dart' show OnlineListKey;
 import 'online_card_open.dart' show PlayCard;
 import 'online_song_row.dart';
 import 'online_top_result_card.dart';
+import 'section_see_all_title.dart';
 import 'shelf_cards.dart';
 
 export 'online_card_open.dart' show PlayCard;
 
 /// The slivers of one section: `top` a card, `list` rows (at most
-/// [maxListRows] when given), `shelf` a sideways shelf. Plain text titles, no
-/// "see all" arrow. [listKey] names the list a played card belongs to.
+/// [maxListRows] when given), `shelf` a sideways shelf. A titled `list`
+/// section cut to [maxListRows] gets the `›` of [onSeeAll] (null: none).
+/// [listKey] names the list a played card belongs to.
 /// [onPlay] plays a track of a `top` or `list` section with the page's queue;
 /// a shelf plays its own tracks (see [shelfSlivers]). [showPlays] adds the play
 /// count to a list row's third line when the plugin gave one (an artist's
@@ -25,6 +27,7 @@ List<Widget> onlineSectionSlivers(
   required OnlineListKey listKey,
   required PlayCard onPlay,
   int? maxListRows,
+  VoidCallback? onSeeAll,
   bool showPlays = false,
 }) {
   final l10n = AppLocalizations.of(context);
@@ -51,7 +54,14 @@ List<Widget> onlineSectionSlivers(
           ? section.cards
           : section.cards.take(maxListRows).toList();
       return [
-        if (section.title != null) sectionTitleSliver(section.title!, gutter),
+        if (section.title != null)
+          sectionTitleSliver(
+            section.title!,
+            gutter,
+            onSeeAll: maxListRows != null && section.cards.length > maxListRows
+                ? onSeeAll
+                : null,
+          ),
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: libraryRowGutter(context)),
           sliver: SliverFixedExtentList(
@@ -77,26 +87,23 @@ List<Widget> onlineSectionSlivers(
 }
 
 /// Title row of a section, shared with the lazy section's placeholders.
-Widget sectionTitleSliver(String text, double gutter) => SliverPadding(
+/// With [onSeeAll] the title opens the section's Xem tất cả page and a `›`
+/// button sits at its end.
+Widget sectionTitleSliver(
+  String text,
+  double gutter, {
+  VoidCallback? onSeeAll,
+}) => SliverPadding(
   padding: EdgeInsets.symmetric(horizontal: gutter),
   sliver: SliverToBoxAdapter(
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: KLayout.minTarget),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Builder(
-          builder: (context) => Semantics(
-            header: true,
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ),
-      ),
+      child: onSeeAll == null
+          ? Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SectionTitleText(text),
+            )
+          : SectionSeeAllTitle(text: text, onSeeAll: onSeeAll),
     ),
   ),
 );

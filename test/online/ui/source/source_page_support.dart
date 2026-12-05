@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
@@ -100,6 +101,7 @@ Future<FakePage> pumpTab(
   Color? seed,
   math.Random? random,
   List<Override> overrides = const [],
+  bool withRouter = false,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
@@ -115,35 +117,67 @@ Future<FakePage> pumpTab(
     ],
   );
   addTearDown(container.dispose);
+  final tab = Scaffold(
+    body: TabPage(
+      pageKey: pageKey,
+      index: index,
+      sourceName: 'Audius',
+      random: random,
+    ),
+  );
+  final theme = seed == null
+      ? buildKanaruTheme(brightness: brightness)
+      : buildKanaruTheme(brightness: brightness, seed: seed);
+  const locale = Locale('vi');
+  final delegates = [
+    AppLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
+  ];
+  Widget scaled(BuildContext context, Widget? child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(
+      textScaler: TextScaler.linear(textScale),
+      disableAnimations: disableAnimations,
+    ),
+    child: child!,
+  );
+  // With a router a push lands on a stub that prints the location it got.
+  final router = withRouter
+      ? GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => tab,
+              routes: [
+                GoRoute(
+                  path: 'online/source/:installId/more',
+                  builder: (_, state) => Text('see all ${state.uri}'),
+                ),
+              ],
+            ),
+          ],
+        )
+      : null;
+  addTearDown(() => router?.dispose());
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
-      child: MaterialApp(
-        theme: seed == null
-            ? buildKanaruTheme(brightness: brightness)
-            : buildKanaruTheme(brightness: brightness, seed: seed),
-        locale: const Locale('vi'),
-        localizationsDelegates: [
-          AppLocalizations.delegate,
-          ...GlobalMaterialLocalizations.delegates,
-        ],
-        supportedLocales: AppLocalizations.supportedLocales,
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(textScale),
-            disableAnimations: disableAnimations,
-          ),
-          child: child!,
-        ),
-        home: Scaffold(
-          body: TabPage(
-            pageKey: pageKey,
-            index: index,
-            sourceName: 'Audius',
-            random: random,
-          ),
-        ),
-      ),
+      child: router == null
+          ? MaterialApp(
+              theme: theme,
+              locale: locale,
+              localizationsDelegates: delegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: scaled,
+              home: tab,
+            )
+          : MaterialApp.router(
+              theme: theme,
+              locale: locale,
+              localizationsDelegates: delegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: scaled,
+              routerConfig: router,
+            ),
     ),
   );
   await tester.pump();

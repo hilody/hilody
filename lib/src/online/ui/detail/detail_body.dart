@@ -11,6 +11,7 @@ import '../../../library/ui/browse/library_list_scaffold.dart'
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart';
+import '../../state/browse/browse_queue.dart' show browseListRows;
 import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_queue.dart';
 import '../../state/detail/detail_state.dart';
@@ -131,13 +132,15 @@ class _DetailBodyState extends ConsumerState<DetailBody>
             showAlbum: detailKey.kind != OnlineCardKind.album,
             onPlay: playRow,
           ),
-        for (final section in loaded.sections)
+        for (var i = 0; i < loaded.sections.length; i++)
           ...onlineSectionSlivers(
             context,
-            section,
+            loaded.sections[i],
             listKey: listKey,
-            onPlay: (card) => playInSection(section, card),
-            maxListRows: isArtistPage ? detailSectionRows : null,
+            onPlay: (card) => playInSection(loaded.sections[i], card),
+            maxListRows: isArtistPage ? browseListRows : null,
+            // Only an artist page cuts its lists, so only it has a `›`.
+            onSeeAll: isArtistPage ? () => openSeeAll(i) : null,
             showPlays: isArtistPage,
           ),
         DetailPagingFooter(

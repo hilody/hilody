@@ -4,6 +4,8 @@ import 'package:kanaru/src/online/state/browse/tab_state.dart';
 import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
 import 'package:material_ui/material_ui.dart' show CustomScrollView;
 
+import '../../../../packages/kanaru_ui/test/support/finders.dart'
+    show byIconButton;
 import 'source_page_support.dart';
 
 TabLoaded _sixLazy({Map<int, LazyState> lazy = const {}}) => loadedSections([
@@ -132,5 +134,38 @@ void main() {
     expect(page.lazyDropped.toSet().difference({0}), isEmpty);
     expect(page.lazyAsked, isNot(contains(0)));
     expect(find.text('Other 0'), findsOneWidget);
+  });
+
+  testWidgets('a lazy section loaded with six rows has the arrow', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedSections(
+          [lazySection('Hot'), lazySection('Cold')],
+          lazy: {0: LazyLoaded(songs(6)), 1: LazyLoaded(songs(5))},
+        ),
+      ),
+      height: 2000,
+      withRouter: true,
+    );
+    expect(byIconButton('Xem tất cả'), findsOneWidget);
+    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('see all /online/source/audius/more?from=tab&tab=0&s=0'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a lazy section still loading has no arrow', (tester) async {
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedSections([lazySection('Hot')], lazy: {0: const LazyLoading()}),
+      ),
+    );
+    expect(byIconButton('Xem tất cả'), findsNothing);
   });
 }

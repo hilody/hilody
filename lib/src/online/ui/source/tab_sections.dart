@@ -16,7 +16,8 @@ bool sectionsHaveContent(List<PageSection> sections) =>
 /// with no cards is dropped; a lazy one asks for its cards from layout
 /// through [onNeeded] / [onGone] / [onRetry] (called with its index in
 /// [sections]). With [skipLazy] a lazy section is not drawn, and the others
-/// keep their index.
+/// keep their index. [onSeeAll] (given the section's index) opens the Xem
+/// tất cả page of a `list` section cut to [browseListRows].
 List<Widget> tabSectionSlivers(
   BuildContext context,
   TabLoaded tab,
@@ -26,14 +27,16 @@ List<Widget> tabSectionSlivers(
   required void Function(int section) onNeeded,
   required void Function(int section) onGone,
   required void Function(int section) onRetry,
+  void Function(int section)? onSeeAll,
   bool skipLazy = false,
 }) {
-  List<Widget> slivers(PageSection section) => onlineSectionSlivers(
+  List<Widget> slivers(PageSection section, int i) => onlineSectionSlivers(
     context,
     section,
     listKey: listKey,
     onPlay: onPlay,
     maxListRows: browseListRows,
+    onSeeAll: onSeeAll == null ? null : () => onSeeAll(i),
   );
   return [
     for (var i = 0; i < sections.length; i++)
@@ -53,9 +56,10 @@ List<Widget> tabSectionSlivers(
                 cards: cards,
                 ranked: sections[i].ranked,
               ),
+              i,
             ),
           ),
       ] else if (sections[i].cards.isNotEmpty)
-        ...slivers(sections[i]),
+        ...slivers(sections[i], i),
   ];
 }

@@ -1,4 +1,5 @@
 import '../../domain/contract/item_ref.dart';
+import '../../state/see_all/see_all_ref.dart';
 
 /// Paths of the online pages. Used only inside `online/`.
 abstract final class OnlineLocations {
@@ -22,6 +23,7 @@ abstract final class OnlineLocations {
   static const albumPattern = 'source/:installId/album/:id';
   static const playlistPattern = 'source/:installId/playlist/:id';
   static const artistPattern = 'source/:installId/artist/:id';
+  static const seeAllPattern = 'source/:installId/more';
 
   /// The album page of [id] on one install. The id is one path part, so `/`,
   /// `%`, `?` and `#` in it stay inside it; the router decodes it once.
@@ -35,4 +37,9 @@ abstract final class OnlineLocations {
   /// The artist page of [id] on one install.
   static String artist(String installId, String id) =>
       '$root/source/${Uri.encodeComponent(installId)}/artist/${encodeItemId(id)}';
+
+  /// The Xem tất cả page of [ref] on one install; the query names the owner.
+  static String seeAll(String installId, SeeAllRef ref) =>
+      '$root/source/${Uri.encodeComponent(installId)}/more?'
+      '${Uri(queryParameters: ref.toQuery()).query}';
 }

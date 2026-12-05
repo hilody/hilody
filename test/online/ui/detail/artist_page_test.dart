@@ -7,6 +7,8 @@ import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../online_ui_support.dart' show sourceId;
+import '../../../../packages/kanaru_ui/test/support/finders.dart'
+    show byIconButton;
 import 'detail_support.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('vi'));
@@ -102,11 +104,12 @@ void main() {
     ]);
   });
 
-  testWidgets('a list section shows five rows with plays, no arrow', (
+  testWidgets('a list section shows five rows with plays and `›`', (
     tester,
   ) async {
     final h = await _open(tester);
     expect(find.text('Bài nổi bật'), findsOneWidget);
+    expect(byIconButton('Xem tất cả'), findsOneWidget);
     expect(find.byType(KMediaCard), findsNWidgets(5));
     // The compact number format puts its own kind of space in the text.
     expect(
@@ -119,6 +122,32 @@ void main() {
     final call = h.play.calls.single;
     expect(call.cards, hasLength(5));
     expect(call.tapped, 1);
+  });
+
+  testWidgets('`›` and the title open Xem tất cả of that section', (
+    tester,
+  ) async {
+    final h = await _open(tester);
+    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.pumpAndSettle();
+    expect(h.location, '/online/source/$sourceId/more');
+    // The page lists all seven rows.
+    expect(find.byType(KMediaCard), findsNWidgets(7));
+    expect(find.text('7 bài'), findsOneWidget);
+  });
+
+  testWidgets('a section of five rows or a shelf has no `›`', (tester) async {
+    await _open(
+      tester,
+      sections: [
+        PageSection(
+          title: 'Bài nổi bật',
+          layout: SectionLayout.list,
+          cards: [for (var i = 0; i < 5; i++) _hit(i)],
+        ),
+      ],
+    );
+    expect(byIconButton('Xem tất cả'), findsNothing);
   });
 
   testWidgets('the artist\'s own tracks are plain rows with covers', (

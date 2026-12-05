@@ -30,6 +30,7 @@ class LazyCallbacks {
 /// then the room under a selection bar. Without [lazy] a lazy section is not
 /// drawn (its cards can never arrive).
 ///
+/// [onSeeAll] opens the Xem tất cả page of a cut section by its index.
 /// [title] names the page in the refresh band's text. The scroll view and its
 /// storage key stay with the caller.
 List<Widget> tabBodySlivers(
@@ -44,6 +45,7 @@ List<Widget> tabBodySlivers(
   required VoidCallback onPlayAll,
   required VoidCallback onShuffle,
   required VoidCallback onRetry,
+  void Function(int section)? onSeeAll,
   LazyCallbacks? lazy,
 }) {
   final refresh = tab.refreshFailure;
@@ -54,6 +56,7 @@ List<Widget> tabBodySlivers(
       sections,
       listKey: listKey,
       onPlay: onPlay,
+      onSeeAll: onSeeAll,
       lazy: lazy,
     ),
     TabFlat flat =>
@@ -105,6 +108,7 @@ List<Widget> _sectionSlivers(
   List<PageSection> sections, {
   required OnlineListKey listKey,
   required PlayCard onPlay,
+  required void Function(int section)? onSeeAll,
   required LazyCallbacks? lazy,
 }) {
   // Without lazy callbacks a lazy section is not drawn, so it cannot count
@@ -122,6 +126,7 @@ List<Widget> _sectionSlivers(
     sections,
     listKey: listKey,
     onPlay: onPlay,
+    onSeeAll: onSeeAll,
     onNeeded: lazy?.onNeeded ?? (_) {},
     onGone: lazy?.onGone ?? (_) {},
     onRetry: lazy?.onRetry ?? (_) {},

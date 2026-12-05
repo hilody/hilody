@@ -1,9 +1,11 @@
 import '../browse/browse_key.dart';
 import '../detail/detail_key.dart';
+import '../see_all/see_all_ref.dart';
 import 'online_search_controller.dart' show SearchKey;
 
 /// Which list a play started from, for the "playing" mark: a search results
-/// page, one tab of a source page or an album / artist page. Value equality.
+/// page, one tab of a source page, an album / artist page or a Xem tất cả
+/// page. Value equality.
 sealed class OnlineListKey {
   const OnlineListKey();
 
@@ -59,4 +61,22 @@ final class DetailListKey extends OnlineListKey {
 
   @override
   int get hashCode => Object.hash(DetailListKey, detail);
+}
+
+/// A Xem tất cả page: its rows and its play-all queue share one mark.
+final class SeeAllListKey extends OnlineListKey {
+  const SeeAllListKey(this.ref, this.page);
+
+  final SeeAllRef ref;
+  final BrowseKey page;
+
+  @override
+  String get installId => page.installId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SeeAllListKey && other.ref == ref && other.page == page;
+
+  @override
+  int get hashCode => Object.hash(SeeAllListKey, ref, page);
 }

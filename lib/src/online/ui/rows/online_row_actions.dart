@@ -6,6 +6,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import '../../../library/ui/menus/more_button.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
+import '../../state/see_all/see_all_ref.dart';
 import '../menus/online_menu_present.dart';
 
 /// The artist whose page lists [listKey]'s rows, so the song menu on it never
@@ -13,6 +14,7 @@ import '../menus/online_menu_present.dart';
 String? ownArtistOf(OnlineListKey listKey) => switch (listKey) {
   DetailListKey(:final detail) when detail.kind == OnlineCardKind.artist =>
     detail.id,
+  SeeAllListKey(ref: ArtistSeeAll(:final id)) => id,
   _ => null,
 };
 

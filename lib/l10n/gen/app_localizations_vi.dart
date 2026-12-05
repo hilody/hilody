@@ -10010,6 +10010,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineSectionFailedUntitled => 'Không tải được phần này.';
 
   @override
+  String onlineSeeAllOf(String title) {
+    return 'Xem tất cả: $title';
+  }
+
+  @override
   String get onlineEndOfList => 'Hết danh sách';
 
   @override

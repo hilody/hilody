@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -12,7 +13,9 @@ import '../../state/browse/source_page_state.dart';
 import '../../state/browse/tab_state.dart';
 import '../../state/search/online_play.dart'
     show BrowseListKey, playedIdsProvider;
+import '../../state/see_all/see_all_ref.dart';
 import '../../state/search/play_queue_cards.dart' show indexOfCard;
+import '../search/online_locations.dart';
 import '../search/play_feedback.dart';
 import '../states/results_skeleton.dart';
 import 'tab_failure_view.dart';
@@ -156,6 +159,9 @@ class _TabPageState extends ConsumerState<TabPage> {
           onPlayAll: () => _playAt(0),
           onShuffle: _shuffle,
           onRetry: _retry,
+          onSeeAll: (section) => context.push(
+            OnlineLocations.seeAll(installId, TabSeeAll(widget.index, section)),
+          ),
           lazy: LazyCallbacks(
             onNeeded: (i) => _controller.requestLazy(widget.index, i),
             onGone: (i) => _controller.dropLazy(widget.index, i),

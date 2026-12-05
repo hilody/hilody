@@ -19,6 +19,7 @@ import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/ui/detail/detail_hint.dart';
 import 'package:kanaru/src/online/ui/detail/online_detail_routes.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
+import 'package:kanaru/src/online/ui/see_all/online_see_all_routes.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/plugins/data/install/plugin_activity.dart';
@@ -168,7 +169,7 @@ Future<DetailHarness> pumpDetail(
       GoRoute(
         path: '/online',
         builder: (_, _) => const Text('online stub'),
-        routes: onlineDetailRoutes(),
+        routes: [...onlineDetailRoutes(), ...onlineSeeAllRoutes()],
       ),
       ...extraRoutes,
     ],

@@ -1,0 +1,82 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/online/state/see_all/see_all_ref.dart';
+import 'package:kanaru/src/online/ui/search/online_locations.dart';
+
+/// The query the router hands over for [ref]'s location.
+Map<String, String> _queryOf(SeeAllRef ref) =>
+    Uri.parse(OnlineLocations.seeAll('id-demo', ref)).queryParameters;
+
+void main() {
+  group('round trip', () {
+    const ids = [
+      'plain',
+      'a/b',
+      '100%',
+      '%2F',
+      'what?',
+      'a#b',
+      'a+b',
+      'a&b=c',
+      'two words',
+      'Đừng làm trái tim anh đau',
+      '日本語',
+    ];
+    for (final id in ids) {
+      test('artist id "$id"', () {
+        final ref = ArtistSeeAll(id, 3);
+        expect(seeAllRefOf(_queryOf(ref)), ref);
+      });
+    }
+
+    test('tab', () {
+      const ref = TabSeeAll(19, 19);
+      expect(seeAllRefOf(_queryOf(ref)), ref);
+    });
+  });
+
+  group('refused', () {
+    final bad = <String, Map<String, String>>{
+      'no from': {'tab': '0', 's': '0'},
+      'unknown from': {'from': 'album', 'tab': '0', 's': '0'},
+      'genre (not built here)': {'from': 'genre', 'in': 'x', 's': '0'},
+      'tab 20': {'from': 'tab', 'tab': '20', 's': '0'},
+      'section 20': {'from': 'tab', 'tab': '0', 's': '20'},
+      'negative tab': {'from': 'tab', 'tab': '-1', 's': '0'},
+      'negative section': {'from': 'tab', 'tab': '0', 's': '-1'},
+      'missing tab': {'from': 'tab', 's': '0'},
+      'missing section': {'from': 'tab', 'tab': '0'},
+      'not a number': {'from': 'tab', 'tab': 'a', 's': '0'},
+      'signed': {'from': 'tab', 'tab': '+1', 's': '0'},
+      'artist without id': {'from': 'artist', 's': '0'},
+      'artist empty id': {'from': 'artist', 'id': '', 's': '0'},
+      'artist id with a control char': {
+        'from': 'artist',
+        'id': 'a\nb',
+        's': '0',
+      },
+      'artist id too long': {'from': 'artist', 'id': 'a' * 201, 's': '0'},
+    };
+    bad.forEach((name, query) {
+      test(name, () => expect(seeAllRefOf(query), isNull));
+    });
+  });
+
+  test('equal refs are equal and hash alike', () {
+    expect(const TabSeeAll(1, 2), const TabSeeAll(1, 2));
+    expect(const TabSeeAll(1, 2).hashCode, const TabSeeAll(1, 2).hashCode);
+    expect(const ArtistSeeAll('a', 2), const ArtistSeeAll('a', 2));
+    expect(
+      const ArtistSeeAll('a', 2).hashCode,
+      const ArtistSeeAll('a', 2).hashCode,
+    );
+    expect(const TabSeeAll(1, 2), isNot(const TabSeeAll(2, 1)));
+    expect(const TabSeeAll(0, 0), isNot(const ArtistSeeAll('0', 0)));
+  });
+
+  test('the location is one path part and a query', () {
+    expect(
+      OnlineLocations.seeAll('id-demo', const TabSeeAll(1, 2)),
+      '/online/source/id-demo/more?from=tab&tab=1&s=2',
+    );
+  });
+}
