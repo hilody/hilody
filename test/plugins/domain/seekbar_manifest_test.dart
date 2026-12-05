@@ -187,12 +187,14 @@ void main() {
       });
     }
 
-    test('vinyl is refused as an unsupported feature', () {
-      final text = File('test/plugins/fixtures/seekbar/manifests/vinyl.json')
-          .readAsStringSync();
-      final problem = _problem(text);
-      expect(problem, isA<UnsupportedFeature>());
-      expect(problem.detail, 'seekbar.thumb.lottie');
+    test('vinyl parses with its Lottie thumb', () {
+      final m = _ok(
+        jsonDecode(
+          File('test/plugins/fixtures/seekbar/manifests/vinyl.json')
+              .readAsStringSync(),
+        ) as Map<String, Object?>,
+      );
+      expect(m.seekbar!.thumb, isA<LottieThumb>());
     });
   });
 }

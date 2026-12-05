@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart' show Offset, Rect, Size;
@@ -105,6 +106,30 @@ void main() {
       expect(runner.thumb!.size, const Size(32, 32));
       expect(runner.thumb!.anchor, const Offset(0.5, 0.95));
     });
+
+    test(
+      'a Lottie thumb takes the plugin settings and shares the parse',
+      () async {
+        final parsed = (await KLottieThumb.decode(
+          File('test/plugins/fixtures/lottie/valid_vinyl.json')
+              .readAsBytesSync(),
+        ))!;
+        final decoded = DecodedSkin(lottie: parsed);
+        final vinyl = sampleStyle('vinyl').spec!;
+        final skin = skinOf(vinyl, decoded);
+        final thumb = skin.thumb! as KLottieThumb;
+        expect(thumb.size, const Size(30, 30));
+        expect(thumb.anchor, const Offset(0.5, 0.5));
+        expect(thumb.recolor, {
+          'label': const KSkinRoleColor(KSkinRole.primary),
+        });
+        expect(thumb.pausedFrame, isNull, reason: 'freeze');
+        expect(thumb.animated, isTrue);
+        // The same parse, so a rebuild of the skin builds no new drawable.
+        expect(thumb.frameCount, parsed.frameCount);
+        expect(skinOf(vinyl, DecodedSkin()).thumb, isNull);
+      },
+    );
 
     test('a missing, disposed or Lottie image leaves its decor out', () async {
       final runner = sampleStyle('runner').spec!;

@@ -1,4 +1,4 @@
-/// The detail of `UnsupportedFeature` for a Lottie thumb: the package is valid
-/// but this app cannot draw it yet. One name, shared by the reader that raises
-/// it and the dialogs that explain it.
+/// The detail of `UnsupportedFeature` for a Lottie thumb. The app draws
+/// Lottie now, so no reader raises it; the dialogs still explain it for a
+/// problem from another source (a catalog or a later format feature).
 const lottieFeature = 'seekbar.thumb.lottie';

@@ -18,7 +18,7 @@ Map<String, Object?> seekbarEntry([Map<String, Object?> over = const {}]) => {
 
 void main() {
   test('the published seekbar entries are all kept, none need a newer app '
-      'except the Lottie one', () {
+      '(the Lottie one included)', () {
     final json = jsonDecode(
       File('test/plugins/fixtures/seekbar/catalog_seekbar.json')
           .readAsStringSync(),
@@ -29,7 +29,7 @@ void main() {
     for (final e in catalog.entries) {
       expect(e.kind, PluginKind.seekbar);
       expect(e.hosts, isEmpty);
-      expect(e.needsNewerApp, e.slug == 'vinyl', reason: e.slug);
+      expect(e.needsNewerApp, isFalse, reason: e.slug);
     }
     expect(catalog.entries.singleWhere((e) => e.slug == 'vinyl').features, [
       'seekbar.lottie',
@@ -72,7 +72,7 @@ void main() {
   });
 
   group('features', () {
-    test('an unsupported feature counts as needing a newer app', () {
+    test('seekbar.lottie is supported', () {
       final e = okCatalog(
         catalogJson([
           seekbarEntry({
@@ -81,6 +81,19 @@ void main() {
         ]),
       ).entries.single;
       expect(e.features, ['seekbar.lottie']);
+      expect(e.needsNewerApp, isFalse);
+      expect(e.kind, PluginKind.seekbar);
+    });
+
+    test('an unsupported feature counts as needing a newer app', () {
+      final e = okCatalog(
+        catalogJson([
+          seekbarEntry({
+            'features': ['seekbar.future'],
+          }),
+        ]),
+      ).entries.single;
+      expect(e.features, ['seekbar.future']);
       expect(e.needsNewerApp, isTrue);
       expect(e.kind, PluginKind.seekbar);
     });

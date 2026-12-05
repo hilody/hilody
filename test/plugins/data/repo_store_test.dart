@@ -205,7 +205,7 @@ void main() {
           }),
           entryJson({
             'slug': 'vinyl',
-            'features': ['seekbar.lottie'],
+            'features': ['seekbar.future'],
           }),
         ]),
       );
@@ -228,7 +228,7 @@ void main() {
       expect(back.entries[1].sha256, 'a' * 64);
       expect(back.entries[1].size, 1234);
       expect(back.entries[1].languages, catalog.entries[1].languages);
-      expect(back.entries[2].features, ['seekbar.lottie']);
+      expect(back.entries[2].features, ['seekbar.future']);
       expect(back.entries[2].needsNewerApp, isTrue);
       expect(back.entries[0].features, isEmpty);
     });

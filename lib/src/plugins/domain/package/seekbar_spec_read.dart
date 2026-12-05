@@ -12,7 +12,7 @@ const _topKeys = {'track', 'colors', 'baseline', 'glow', 'thumb', 'emitter'};
 ///
 /// [strict] (install): the first wrong value stops with
 /// `InvalidManifest('seekbar.<path>')`; an unknown key at any level is wrong
-/// too; a Lottie thumb stops with `UnsupportedFeature`. Not strict (load):
+/// too. Not strict (load):
 /// never throws; unknown keys are ignored, numbers are clamped, a thumb or
 /// emitter that cannot be read is dropped, an unreadable track becomes a flat
 /// one.

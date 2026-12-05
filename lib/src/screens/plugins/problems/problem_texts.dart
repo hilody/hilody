@@ -76,6 +76,8 @@ String packageProblemText(AppLocalizations l10n, PackageProblem problem) {
     MissingScript() => l10n.pluginsReasonMissingScript(detail),
     ScriptNotUtf8() => l10n.pluginsReasonScriptNotUtf8(detail),
     MissingAsset() => l10n.pluginsReasonAssetMissing(detail),
+    InvalidAsset(:final reason) when detail.endsWith('.json') =>
+      l10n.pluginsReasonAssetLottie(detail, lottieReasonToken(reason)),
     InvalidAsset(:final reason) => switch (reason) {
       ImageProblem.format => l10n.pluginsReasonAssetFormat(detail),
       ImageProblem.animated => l10n.pluginsReasonAssetAnimated(detail),
@@ -106,3 +108,36 @@ bool hasHostReason(InstallProblem problem) => problem.reasons.any(
           r.problem is SharedHostingWildcard ||
           r.problem is TooManyWildcardHosts),
 );
+
+/// The select token of a Lottie rule code (`parent-cycle` to `parentCycle`);
+/// a code the texts do not know gives `other`.
+String lottieReasonToken(String code) => switch (code) {
+  'frame-rate' => 'frameRate',
+  '3d' => 'threeD',
+  'star-points' => 'starPoints',
+  'layer-type' => 'layerType',
+  'layer-index' => 'layerIndex',
+  'parent-cycle' => 'parentCycle',
+  'format' ||
+  'depth' ||
+  'nodes' ||
+  'duration' ||
+  'canvas' ||
+  'assets' ||
+  'layers' ||
+  'matte' ||
+  'effects' ||
+  'expression' ||
+  'shape' ||
+  'parent' ||
+  'recolor' ||
+  'paused' ||
+  'slots' ||
+  'dash' ||
+  'gradient' ||
+  'key' ||
+  'number' ||
+  'easing' ||
+  'decode' => code,
+  _ => 'other',
+};

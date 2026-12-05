@@ -30,11 +30,11 @@ void main() {
   setUp(() => h = InstallHarness());
   tearDown(() => h.dispose());
 
-  final samples = _samples().where((f) => _slug(f) != 'vinyl').toList();
+  final samples = _samples();
 
-  test('there are 21 installable samples and the Lottie one', () {
-    expect(samples, hasLength(21));
-    expect(_samples().map(_slug), contains('vinyl'));
+  test('there are 22 installable samples, the Lottie one included', () {
+    expect(samples, hasLength(22));
+    expect(samples.map(_slug), contains('vinyl'));
   });
 
   for (final file in samples) {
@@ -89,16 +89,6 @@ void main() {
           .toSet();
       expect(package.assets.keys.toSet(), names, reason: _slug(file));
     }
-  });
-
-  test('the Lottie sample is refused as a feature this app cannot run', () {
-    final zip = File('$_zips/vinyl.zip').readAsBytesSync();
-    final problem = switch (readPackage(zip)) {
-      Ok() => fail('accepted'),
-      Err(:final error) => error,
-    };
-    expect(problem, isA<UnsupportedFeature>());
-    expect(problem.detail, 'seekbar.thumb.lottie');
   });
 
   test('a sample with code added is not installed', () async {

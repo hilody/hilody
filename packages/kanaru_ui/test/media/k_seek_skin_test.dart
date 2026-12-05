@@ -33,6 +33,7 @@ class _Thumb implements KSkinThumb {
     required bool playing,
     required bool motion,
     Color? tint,
+    Map<String, Color> recolorColours = const {},
   }) {}
 }
 

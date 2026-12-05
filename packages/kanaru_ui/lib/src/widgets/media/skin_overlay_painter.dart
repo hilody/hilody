@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 
 import 'k_seek_skin.dart';
@@ -20,6 +21,7 @@ class SkinOverlayPainter extends CustomPainter {
     required this.skin,
     required this.thumbTint,
     required this.emitterTint,
+    this.thumbRecolor = const {},
     required this.progress,
     required this.inset,
     required this.playing,
@@ -32,6 +34,9 @@ class SkinOverlayPainter extends CustomPainter {
   final KSeekSkin skin;
   final Color? thumbTint;
   final Color? emitterTint;
+
+  /// Resolved colours of the thumb's recolor names (an animated vector thumb).
+  final Map<String, Color> thumbRecolor;
 
   /// 0..1 over the width minus [inset] at each side.
   final double progress;
@@ -83,6 +88,7 @@ class SkinOverlayPainter extends CustomPainter {
         playing: playing,
         motion: motion,
         tint: thumbTint,
+        recolorColours: thumbRecolor,
       );
     }
   }
@@ -139,6 +145,7 @@ class SkinOverlayPainter extends CustomPainter {
       old.skin != skin ||
       old.thumbTint != thumbTint ||
       old.emitterTint != emitterTint ||
+      !mapEquals(old.thumbRecolor, thumbRecolor) ||
       old.progress != progress ||
       old.inset != inset ||
       old.playing != playing ||

@@ -1,8 +1,13 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/data/seek_skin_loader.dart';
 import 'package:kanaru/src/plugins/domain/package/image_header.dart';
+import 'package:kanaru/src/plugins/domain/package/lottie_rules.dart';
+import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart';
 
 import '../../plugins/fixtures/image_bytes.dart';
 import '../support/fake_skin_codec.dart';
@@ -157,6 +162,97 @@ void main() {
         dpr: 1,
       );
       expect((w, h), (8, 8));
+    });
+  });
+
+  group('decodeLottie runs the rules before the parser', () {
+    const thumb = LottieThumb(
+      lottie: 'assets/a.json',
+      width: 30,
+      height: 30,
+      anchorX: 0.5,
+      anchorY: 0.5,
+      recolor: {'label': SkinRoleColor(SkinRole.primary)},
+    );
+    Uint8List fixture(String name) =>
+        File('test/plugins/fixtures/lottie/$name.json').readAsBytesSync();
+    final loader = FakeCodecFactory().loader();
+
+    test('a valid file is parsed', () async {
+      final r = await loader.decodeLottie(thumb, fixture('valid_vinyl'));
+      expect(r, isA<SkinLottieDecoded>());
+      expect((r as SkinLottieDecoded).thumb.frameCount, 60);
+    });
+
+    final refused = <String, String>{
+      'matte': LottieProblem.matte,
+      'expression': LottieProblem.expression,
+      'image_layer': LottieProblem.layerType,
+      'precomp': LottieProblem.assets,
+      'deep_nesting': LottieProblem.depth,
+      'nodes_20001': LottieProblem.nodes,
+      'frames_301': LottieProblem.duration,
+      'repeater_1e5': LottieProblem.shape,
+      'star_pt_1e5': LottieProblem.starPoints,
+      'star_pt_e': LottieProblem.starPoints,
+      'slots': LottieProblem.slots,
+      'dash_huge': LottieProblem.dash,
+      'gradient_p_17': LottieProblem.gradient,
+      'gradient_p_1e9': LottieProblem.number,
+      'number_huge': LottieProblem.number,
+      'unknown_shape_key': LottieProblem.key,
+      'dup_ty_rp': LottieProblem.key,
+      'parent_cycle': LottieProblem.parentCycle,
+      'duplicate_ind': LottieProblem.layerIndex,
+      'parent_missing': LottieProblem.parent,
+      'merge_mm': LottieProblem.shape,
+    };
+    refused.forEach((name, reason) {
+      test('$name is refused as $reason, never parsed', () async {
+        final r = await loader.decodeLottie(thumb, fixture(name));
+        expect((r as SkinLottieRefused).reason, reason);
+      });
+    });
+
+    test(
+      'bytes that pass the rules but cannot be parsed give decode',
+      () async {
+        // Valid per the rules is valid JSON, so force a parser failure by a
+        // composition the parser rejects: no `layers` content it understands.
+        final r = await loader.decodeLottie(
+          thumb,
+          Uint8List.fromList('{"fr":30}'.codeUnits),
+        );
+        expect(r, isA<SkinLottieRefused>());
+      },
+    );
+
+    test('a duplicate layers key parses only the checked layers', () async {
+      final r = await loader.decodeLottie(thumb, fixture('dup_layers'));
+      // The original holds a hidden layer first; the parser must not see it.
+      expect((r as SkinLottieDecoded).thumb.layerCount, 1);
+    });
+
+    test('the largest file the rules allow: check and parse times', () async {
+      final root = jsonDecode(
+        utf8.decode(fixture('valid_vinyl')),
+      ) as Map<String, dynamic>;
+      final keyframes = [
+        for (var i = 0; i < 4000; i++)
+          {
+            't': i % 60,
+            's': [i % 360],
+          },
+      ];
+      final layer = (root['layers'] as List).first as Map<String, dynamic>;
+      (layer['ks'] as Map)['r'] = {'a': 1, 'k': keyframes};
+      final big = Uint8List.fromList(utf8.encode(jsonEncode(root)));
+      final watch = Stopwatch()..start();
+      final r = await loader.decodeLottie(thumb, big);
+      final ms = watch.elapsedMilliseconds;
+      // No timing assertion: the number is for the self-check report.
+      debugPrint('lottie ${big.length} bytes: check + parse $ms ms');
+      expect(r, isA<SkinLottieDecoded>());
     });
   });
 }

@@ -7,7 +7,7 @@ export '../package/plugin_kind.dart';
 /// Format features of a package this app can handle, as a catalog entry's
 /// `features` names them. An entry naming another one is listed as needing a
 /// newer app.
-const supportedPluginFeatures = <String>{};
+const supportedPluginFeatures = <String>{'seekbar.lottie'};
 
 /// Most feature names one entry may list, and the longest name.
 const maxEntryFeatures = 8;

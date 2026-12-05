@@ -36,6 +36,7 @@ class SeekBarPluginColourNotice extends ConsumerWidget {
         message: mine
             ? l10n.settingsSeekBarColourNoticeMine(plugin.name)
             : l10n.settingsSeekBarColourNoticeOwn(plugin.name),
+        emphasis: plugin.name,
         actionLabel: mine
             ? l10n.settingsSeekBarColourNoticeBack(plugin.name)
             : l10n.settingsSeekBarColourNoticeUse(plugin.name),

@@ -119,12 +119,37 @@ Store, installed and update rows keep the plugin name on one line with an ellips
 
 Package layout: `plugin.json`, optional `icon.png`, and `assets/<name>.png|webp`
 (`^assets/[A-Za-z0-9_.-]{1,64}\.(png|webp)$`; a Lottie `.json` is named the
-same way). Only the assets the spec references are kept (`seekbar_assets.dart`,
+same way; its rules are below). Only the assets the spec references are kept (`seekbar_assets.dart`,
 `referencedAssets`); other entries are never inflated. Image rules
 (`image_header.dart`, header only, no decode): PNG or WebP signature checked,
 not animated (APNG `acTL`, animated WebP refused), at most 2048 px a side, at
 most 512 KiB each. The zip and the unpacked total are at most 1 MiB
 (`package_limits.dart`). A seekbar zip with any `src/*.js` is refused.
+
+**Lottie thumb** (`thumb.lottie`, `lottie_rules.dart`, pure Dart, runs in the
+`readPackage` isolate at install and again at load): `checkLottie(bytes,
+recolor:, pausedFrame:)` returns the first broken rule (`LottieProblem`) or
+null, before any Lottie parser sees the file. Limits: file <= 256 KiB, UTF-8
+JSON object, depth <= 32, <= 20 000 values (counted while walking, aborts
+early), `fr` 1-60, `ip < op` and `op - ip <= 300`, `w` / `h` 1-1024, `ddd` 0,
+`assets` / `fonts` / `chars` empty, 1-20 layers of type null (3) or shape (4),
+no mattes (`tt`, `td`), no effects (`ef`), no expressions (a key `x` holding a
+string). Render-time bounds, because the parser trusts numbers: shape items
+only `gr sh rc el sr fl st gf gs tr tm` (a repeater `rp` copies by one number
+the node count cannot bound; merge `mm` is refused too), star `pt` <= 64 (static
+or in every keyframe), every layer `ind` an integer and unique, every `parent`
+an existing `ind`, no parent cycle (lottie-flutter walks parents without cycle
+detection, so a cycle would freeze the UI isolate on every frame). `recolor` has
+at most 8 names of 1-64 characters, each the `nm` of at least one `gr` item;
+`paused` is an integer in `[0, op - ip)` or `"freeze"`. Keyframe easing handles `i` / `o` have `x` in 0..1 and `y` in -1..2 (every array entry) and a file holds at most 64 distinct pairs. The reason: the `lottie` package keeps every interpolator it builds in a global cache for the life of the process, and a curve with a huge `y` makes a draw cost seconds; the caps bound both the cache (64 curves per file) and the per-frame cost. Beyond this the rules also whitelist keys (root, layer, transform, shape per type, property, keyframe), refuse `slots` / `sid` and dashed strokes, cap gradient stops at 16 and every number at 1e5, and `checkLottieFull` returns the canonical bytes that the parser must get instead of the original file. At install a broken file
+is `InvalidAsset(path, reason)` (the dialog names the reason). At load
+(`SeekSkinLoader.decodeLottie`) the same rules run first, so a plugin installed
+before a rule existed cannot reach the renderer with a repeater or a cycle; a
+file that fails is dropped, the base skin is drawn and the reason is in
+`DecodedSkin.problems`. The `lottie` package (3.8.2, MIT, pure Dart) is a
+`kanaru_ui` dependency only (`architecture.yaml` `domain_forbidden`); the app
+passes bytes to `KLottieThumb.decode` and never imports it. Package upgrades
+(4.x) are a deliberate change: pinned `^3.8.2`.
 
 ### Config schema
 
@@ -269,8 +294,7 @@ catalog after redirects; relative `path` and `icon` resolve against it.
   `path` (false drops the entry) and `icon` (false drops the icon).
 - `features?`: at most 8 names of 1 to 40 characters (`seekbar.lottie` for a
   Lottie thumb). A feature the app does not support
-  (`supportedPluginFeatures`, empty now: `seekbar.lottie` is not supported
-  yet) makes the entry "needs a newer Kanaru", like a newer `apiVersion`.
+  (`supportedPluginFeatures`, now `{seekbar.lottie}`) makes the entry "needs a newer Kanaru", like a newer `apiVersion`.
 - **Newer app**: an entry whose `apiVersion` is above the supported one, or
   whose `type` is not one of the known kinds, or that names an unsupported
   feature, is kept with

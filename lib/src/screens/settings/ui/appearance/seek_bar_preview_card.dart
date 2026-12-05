@@ -149,14 +149,15 @@ class SeekPreviewCard extends ConsumerWidget {
     final pending = resolved.mainPending || draw.draw == null;
     final name = seekBarDrawnTitle(l10n, resolved.shownMain);
     final unreadable = resolved.unreadableMain;
-    final notices = <(IconData, String)>[
+    final notices = <(IconData, String, String?)>[
       if (!pending && unreadable != null)
         (
           KIcons.errorCircle,
           l10n.settingsSeekBarNoticeUnreadable(unreadable.name),
+          unreadable.name,
         ),
       if (MediaQuery.disableAnimationsOf(context))
-        (KIcons.info, l10n.settingsSeekBarNoticeReduceMotion),
+        (KIcons.info, l10n.settingsSeekBarNoticeReduceMotion, null),
       if (!pending && draw.fallbackShown)
         (
           KIcons.info,
@@ -164,6 +165,7 @@ class SeekPreviewCard extends ConsumerWidget {
             seekBarDrawnTitle(l10n, draw.draw!.drawn),
             name,
           ),
+          null,
         ),
     ];
     return Column(
@@ -198,11 +200,12 @@ class SeekPreviewCard extends ConsumerWidget {
             ),
           ),
         ),
-        for (final (icon, message) in notices) ...[
+        for (final (icon, message, emphasis) in notices) ...[
           const KGap(KSpace.x2),
           KInlineNotice(
             icon: icon,
             message: message,
+            emphasis: emphasis,
             tone: icon == KIcons.errorCircle
                 ? KInlineNoticeTone.error
                 : KInlineNoticeTone.normal,

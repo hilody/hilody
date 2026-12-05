@@ -501,10 +501,12 @@ void main() {
       'paused': 'freeze',
     };
 
-    test('strict refuses it as an unsupported feature', () {
-      final problem = strictProblem(block((b) => b['thumb'] = lottie));
-      expect(problem, isA<UnsupportedFeature>());
-      expect(problem.detail, 'seekbar.thumb.lottie');
+    test('strict reads it; its file is checked with the assets', () {
+      final spec = readSeekbarSpec(
+        block((b) => b['thumb'] = lottie),
+        strict: true,
+      );
+      expect(spec.thumb, isA<LottieThumb>());
     });
 
     test('a broken lottie thumb reports its own problem first', () {

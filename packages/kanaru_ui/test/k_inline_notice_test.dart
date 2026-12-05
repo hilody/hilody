@@ -933,4 +933,64 @@ void main() {
     expect(text.style?.color, scheme.onSecondaryContainer);
     handle.dispose();
   });
+
+  group('emphasis', () {
+    /// The bold runs of the notice's message, in order.
+    List<String> boldRuns(WidgetTester tester, String message) {
+      final text = tester.widget<Text>(find.text(message));
+      final runs = <String>[];
+      text.textSpan!.visitChildren((span) {
+        if (span is TextSpan &&
+            span.style?.fontWeight == FontWeight.w700 &&
+            span.text != null) {
+          runs.add(span.text!);
+        }
+        return true;
+      });
+      return runs;
+    }
+
+    Widget emphasised(String message, String? emphasis) => host(
+      KInlineNotice(icon: KIcons.info, message: message, emphasis: emphasis),
+    );
+
+    testWidgets('the named part is bold, the rest plain', (tester) async {
+      const message = 'Neon has its own colours.';
+      await tester.pumpWidget(emphasised(message, 'Neon'));
+      expect(boldRuns(tester, message), ['Neon']);
+      // Read as one sentence.
+      expect(find.text(message), findsOneWidget);
+    });
+
+    testWidgets('every occurrence is bold', (tester) async {
+      const message = 'Use Neon for Neon.';
+      await tester.pumpWidget(emphasised(message, 'Neon'));
+      expect(boldRuns(tester, message), ['Neon', 'Neon']);
+    });
+
+    testWidgets(
+      'no emphasis, empty emphasis or one the message lacks is plain',
+      (tester) async {
+        const message = 'Neon has its own colours.';
+        for (final emphasis in <String?>[null, '', 'Vinyl']) {
+          await tester.pumpWidget(emphasised(message, emphasis));
+          expect(boldRuns(tester, message), isEmpty, reason: '$emphasis');
+        }
+      },
+    );
+
+    testWidgets('only whole words are bold', (tester) async {
+      const message = 'Neon and Neo: Neon is not Neo\'s.';
+      await tester.pumpWidget(emphasised(message, 'Neo'));
+      expect(boldRuns(tester, message), ['Neo', 'Neo']);
+      const vi = 'Của Neon, của a, a.';
+      await tester.pumpWidget(emphasised(vi, 'a'));
+      expect(boldRuns(tester, vi), ['a', 'a']);
+    });
+
+    testWidgets('the whole message can be the emphasis', (tester) async {
+      await tester.pumpWidget(emphasised('Neon', 'Neon'));
+      expect(boldRuns(tester, 'Neon'), ['Neon']);
+    });
+  });
 }

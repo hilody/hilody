@@ -1318,6 +1318,11 @@ void main() {
         await removeAllHere();
         await waitCount(others.length);
         if (!Platform.isAndroid) {
+          // A plugin's id comes from its package, so the first pass leaves
+          // `plugin:<neon>` stored and the second pass would reinstall Neon
+          // already chosen (a re-tap of the chosen card opens its sheet over
+          // the notice). Put the style, ★ and tuning back first.
+          await resetSettings();
           tester.view.physicalSize = const Size(412, 915);
           await settle();
           shell = 'm412';

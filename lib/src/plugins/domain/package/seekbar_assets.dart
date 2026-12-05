@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'image_header.dart';
+import 'lottie_rules.dart';
 import 'package_limits.dart';
 import 'package_problem.dart';
 import 'seekbar_spec.dart';
@@ -64,6 +65,13 @@ Map<String, Uint8List> readSeekbarAssets({
   return Map.unmodifiable(assets);
 }
 
+/// The first Lottie rule [thumb]'s file [bytes] breaks, or null.
+String? lottieProblemOf(LottieThumb thumb, Uint8List bytes) => checkLottie(
+  bytes,
+  recolor: thumb.recolor.keys,
+  pausedFrame: thumb.pausedFrame,
+);
+
 /// Checks the images [spec] names by header only (never decoded): format,
 /// extension, size, and that a sprite's width divides by its frame count.
 /// Throws [PackageProblemError] naming the asset.
@@ -74,7 +82,16 @@ void checkSeekbarAssets(SeekbarSpec spec, Map<String, Uint8List> assets) {
     if (name == null || data == null) {
       throw PackageProblemError(MissingAsset(path));
     }
-    if (name.endsWith('.json')) continue;
+    if (name.endsWith('.json')) {
+      final thumb = spec.thumb;
+      final problem = thumb is LottieThumb && thumb.lottie == path
+          ? lottieProblemOf(thumb, data)
+          : null;
+      if (problem != null) {
+        throw PackageProblemError(InvalidAsset(path, problem));
+      }
+      continue;
+    }
     final header = readImageHeader(name, data);
     if (header.problem != null) {
       throw PackageProblemError(InvalidAsset(path, header.problem!));

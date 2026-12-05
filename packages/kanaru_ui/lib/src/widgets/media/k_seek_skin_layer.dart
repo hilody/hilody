@@ -118,6 +118,7 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
                             skin: skin,
                             thumbTint: colours.thumbTint,
                             emitterTint: colours.emitterTint,
+                            thumbRecolor: colours.recolor,
                             progress: widget.state.progress,
                             inset: widget.inset,
                             playing: widget.playing,
