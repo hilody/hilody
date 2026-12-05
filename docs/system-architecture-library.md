@@ -1045,6 +1045,7 @@ both shells. The builders are pure functions of loaded data (no
 | File | Role |
 |---|---|
 | `menu_origin.dart` | `MenuOrigin`: `list`, `album(key)`, `artist(key)`, `genre(key)`, `language(code)`, `folder(sourceId, key)`, `playlist(uid)`, `own`. `MenuOrigin.ofScope(scope)` gives the origin of the songs of a list. It travels page -> tile -> builder |
+| `song_menu_header.dart` | `songMenuHeader`: the head of every song menu (library row, plugin row, online card). Local: "artists · album". Remote: artist (or "Không rõ nghệ sĩ") + note "<source> · m:ss", or "Plugin đã gỡ · <source>" (`libraryMenuPluginGone`); the source name is `TrackLinks.sourceName` (`sources.name`, read by `trackLinks`), remote is decided by `TrackAvailability.remote`, not by `TrackInfo.remote` (null once the plugin is gone) |
 | `menu_model.dart` | `MenuSpec` (header, groups, `advanced` groups, named `pages`, `queueIds`, `origin`), `MenuItemSpec` (id, icon, title, subtitle, `hint`, `action` or `page` or `chips`, `trailing`, `enabled`, `soon`, `danger`, `pro`), `MenuHeader` (`autoCoverKeys`, `note`, `action`), `MenuEnv` (l10n, `canReveal`, folder paths, Trash wording); re-exports `menu_actions.dart` |
 | `menu_actions.dart` | `MenuAction` (`go`, `favorite`, `exclude`, `copy`, `reveal`, `select`, `play`, `run`) and its cases |
 | `link_rows.dart` | The "Go to ..." rules in one place (below) |

@@ -2514,6 +2514,12 @@ abstract class AppLocalizations {
   /// **'Song info'**
   String get libraryMenuSongInfo;
 
+  /// No description provided for @libraryMenuPluginGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin removed · {source}'**
+  String libraryMenuPluginGone(String source);
+
   /// No description provided for @libraryInfoFormat.
   ///
   /// In en, this message translates to:

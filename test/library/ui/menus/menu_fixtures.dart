@@ -76,6 +76,7 @@ TrackLinks trackLinks({
   List<String> albumArtists = const [],
   String? album = 'Blue',
   String folder = 'Blue',
+  String? sourceName,
 }) => TrackLinks(
   albumKey: album == null ? null : albumKeyOf(album, 'Miles'),
   albumTitle: album,
@@ -83,6 +84,7 @@ TrackLinks trackLinks({
   albumArtists: [for (final a in albumArtists) artistRef(a)],
   folder: folderRef(folder, songs: 5),
   filePath: '/home/u/Music/Blue/1.flac',
+  sourceName: sourceName,
 );
 
 List<TrackId> trackIds(int count) => [

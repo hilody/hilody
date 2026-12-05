@@ -1503,6 +1503,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryMenuSongInfo => 'Thông tin bài';
 
   @override
+  String libraryMenuPluginGone(String source) {
+    return 'Plugin đã gỡ · $source';
+  }
+
+  @override
   String get libraryInfoFormat => 'Định dạng';
 
   @override

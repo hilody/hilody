@@ -1094,6 +1094,14 @@
   "libraryMenuRevealFailed": "Could not open the file manager",
   "libraryMenuLoadFailed": "Could not open the menu",
   "libraryMenuSongInfo": "Song info",
+  "libraryMenuPluginGone": "Plugin removed · {source}",
+  "@libraryMenuPluginGone": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "libraryInfoFormat": "Format",
   "libraryInfoBitrate": "Bitrate",
   "libraryInfoBitrateValue": "{kbps} kbps",

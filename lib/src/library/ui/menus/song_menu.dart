@@ -10,6 +10,7 @@ import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
+import 'song_menu_header.dart';
 
 /// Everything the menu of one song shows, loaded before it opens.
 class SongMenuData {
@@ -106,16 +107,21 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
   final advanced = <List<MenuItemSpec>>[if (!remote) removeRows(env, 1)];
 
   return MenuSpec(
-    header: MenuHeader(
-      image: MenuImage.track,
+    header: songMenuHeader(
+      l10n,
       title: info.title,
-      subtitle: [
-        links.artists.isEmpty
-            ? info.artist
-            : links.artists.map((a) => a.name).join(', '),
-        info.album,
-      ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
       art: TrackArt.of(info),
+      artist: links.artists.isEmpty
+          ? info.artist
+          : links.artists.map((a) => a.name).join(', '),
+      album: info.album,
+      remote: remote,
+      sourceName: links.sourceName,
+      duration: info.durationMs == null
+          ? null
+          : Duration(milliseconds: info.durationMs!),
+      // A row of a removed plugin has no plugin install any more.
+      pluginGone: remote && info.remote == null,
     ),
     groups: withAdvanced(
       [

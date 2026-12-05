@@ -71,7 +71,11 @@ class MenuRig {
   MenuRig({
     this.capabilities = const OnlineCapabilities(album: true, artist: true),
     this.copyable = true,
+    this.customWriter,
   });
+
+  /// Replaces [writer] as the track writer when a test needs to wait or fail.
+  final OnlineTrackWriter? customWriter;
 
   OnlineCapabilities capabilities;
   bool copyable;
@@ -100,7 +104,7 @@ class MenuRig {
     installedPluginProvider(sourceId).overrideWithValue(AsyncData(audius())),
     onlineCapabilitiesProvider(sourceId).overrideWithValue(capabilities),
     onlineFavoriteLocatorsProvider(sourceId).overrideWith((ref) => _stream()),
-    onlineTrackWriterProvider.overrideWithValue(writer),
+    onlineTrackWriterProvider.overrideWithValue(customWriter ?? writer),
     onlineFavoriteActionProvider.overrideWithValue(favoriteAction),
     favoritesControllerProvider.overrideWithValue(favorites),
     copyableLinkProvider.overrideWith((ref, key) async => copyable),

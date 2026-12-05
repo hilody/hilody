@@ -88,6 +88,7 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
       row.readNullable<String>('mount_root'),
       row.read<String>('locator'),
     ),
+    sourceName: row.read<String>('source_name'),
   );
 }
 
