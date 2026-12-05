@@ -58,8 +58,11 @@ List<Widget> flatTabSlivers(
           spacing: albumCardSpacing,
           footerExtent: KGridCard.footerExtent(scaler),
           padding: EdgeInsets.symmetric(horizontal: gutter),
-          itemBuilder: (_, i) =>
-              OnlineCardTile(card: cards[i], installId: installId),
+          itemBuilder: (_, i) => OnlineCardTile(
+            card: cards[i],
+            listKey: listKey,
+            onPlay: onPlay,
+          ),
         ),
       ),
       footer,
@@ -84,9 +87,8 @@ List<Widget> flatTabSlivers(
             card: cards[i],
             listKey: listKey,
             rank: flat.ranked ? i + 1 : null,
-            onPlay: cards[i].kind == OnlineCardKind.track
-                ? () => onPlay(cards[i])
-                : null,
+            // The row decides by kind: only a track plays.
+            onPlay: () => onPlay(cards[i]),
           ),
           childCount: cards.length,
         ),

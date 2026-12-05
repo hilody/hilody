@@ -6,6 +6,7 @@ import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
+import 'package:kanaru/src/online/ui/detail/detail_hint.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_open.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
 import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
@@ -19,6 +20,7 @@ import '../results_test_support.dart'
     show albumCard, artistCard, playlistCard, searchKey;
 
 const _caps = OnlineCapabilities(album: true, artist: true, playlist: true);
+const _listKey = SearchListKey(searchKey);
 
 Future<GoRouter> _pump(
   WidgetTester tester,
@@ -84,7 +86,7 @@ void main() {
     OnlineCard card(OnlineCardKind kind, [String id = 'x']) =>
         OnlineCard(kind: kind, id: id, title: 't');
 
-    test('album and artist cards open their page when declared', () {
+    test('album, playlist and artist cards open their page when declared', () {
       expect(
         onlineCardPage(card(OnlineCardKind.album, 'a/b'), sourceId, _caps),
         '/online/source/$sourceId/album/a%2Fb',
@@ -93,12 +95,20 @@ void main() {
         onlineCardPage(card(OnlineCardKind.artist), sourceId, _caps),
         '/online/source/$sourceId/artist/x',
       );
+      expect(
+        onlineCardPage(card(OnlineCardKind.playlist, 'a b/c'), sourceId, _caps),
+        '/online/source/$sourceId/playlist/a%20b%2Fc',
+      );
     });
 
-    test('nothing for a track, a playlist, a missing script or a bad id', () {
+    test('nothing for a track, a missing script or a bad id', () {
       expect(onlineCardPage(card(OnlineCardKind.track), sourceId, _caps), null);
       expect(
-        onlineCardPage(card(OnlineCardKind.playlist), sourceId, _caps),
+        onlineCardPage(
+          card(OnlineCardKind.playlist),
+          sourceId,
+          const OnlineCapabilities(album: true, artist: true),
+        ),
         null,
       );
       expect(
@@ -123,39 +133,50 @@ void main() {
     final extras = <Object?>[];
     await _pump(
       tester,
-      (_) => const _Cell(OnlineCardTile(card: albumCard, installId: sourceId)),
+      (_) => const _Cell(OnlineCardTile(card: albumCard, listKey: _listKey)),
       extras: extras,
     );
     await tester.tap(find.text('After Hours'));
     await tester.pumpAndSettle();
     expect(find.text('page album'), findsOneWidget);
-    expect(extras, ['After Hours']);
+    final hint = extras.single! as DetailHint;
+    expect(hint.title, 'After Hours');
+    expect(hint.owner, 'The Weeknd');
   });
 
   testWidgets('an artist tile opens the artist page', (tester) async {
     await _pump(
       tester,
-      (_) => const _Cell(OnlineCardTile(card: artistCard, installId: sourceId)),
+      (_) => const _Cell(OnlineCardTile(card: artistCard, listKey: _listKey)),
     );
     await tester.tap(find.text('Dua Lipa'));
     await tester.pumpAndSettle();
     expect(find.text('page artist'), findsOneWidget);
   });
 
-  testWidgets('a playlist tile and a tile of a plugin without the script do '
-      'nothing', (tester) async {
+  testWidgets('a playlist tile opens the playlist page with its name', (
+    tester,
+  ) async {
+    final extras = <Object?>[];
     await _pump(
       tester,
-      (_) =>
-          const _Cell(OnlineCardTile(card: playlistCard, installId: sourceId)),
+      (_) => const _Cell(OnlineCardTile(card: playlistCard, listKey: _listKey)),
+      extras: extras,
     );
     await tester.tap(find.text("Today's Top Hits"));
     await tester.pumpAndSettle();
-    expect(find.textContaining('page '), findsNothing);
-    await tester.pumpWidget(const SizedBox());
+    expect(find.text('page playlist'), findsOneWidget);
+    final hint = extras.single! as DetailHint;
+    expect(hint.title, "Today's Top Hits");
+    expect(hint.owner, isNull);
+  });
+
+  testWidgets('a tile of a plugin without the script does nothing', (
+    tester,
+  ) async {
     await _pump(
       tester,
-      (_) => const _Cell(OnlineCardTile(card: albumCard, installId: sourceId)),
+      (_) => const _Cell(OnlineCardTile(card: albumCard, listKey: _listKey)),
       caps: const OnlineCapabilities(),
     );
     await tester.tap(find.text('After Hours'));
@@ -168,15 +189,7 @@ void main() {
   ) async {
     await _pump(
       tester,
-      (_) => OnlineCardOpen(
-        card: albumCard,
-        installId: sourceId,
-        builder: (_, onOpen) => OnlineTopResultCard(
-          installId: 'inst',
-          card: albumCard,
-          onOpen: onOpen,
-        ),
-      ),
+      (_) => const OnlineTopResultCard(card: albumCard, listKey: _listKey),
     );
     expect(find.text('Phát'), findsNothing);
     await tester.tap(find.text('After Hours'));
@@ -184,7 +197,7 @@ void main() {
     expect(find.text('page album'), findsOneWidget);
   });
 
-  testWidgets('a non-track row opens its page, a playlist row does not', (
+  testWidgets('a non-track row opens its page, a playlist row too', (
     tester,
   ) async {
     await _pump(
@@ -207,6 +220,6 @@ void main() {
     );
     await tester.tap(find.text("Today's Top Hits"));
     await tester.pumpAndSettle();
-    expect(find.textContaining('page '), findsNothing);
+    expect(find.text('page playlist'), findsOneWidget);
   });
 }

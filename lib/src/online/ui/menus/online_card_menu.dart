@@ -7,8 +7,8 @@ import '../../../media/domain/track_art.dart';
 import '../../domain/contract/online_card.dart';
 import '../rows/online_card_cover.dart' show onlineCardCoverRef;
 
-/// What the rows of an album or artist card menu do once chosen. The menu has
-/// closed by then.
+/// What the rows of an album, playlist or artist card menu do once chosen.
+/// The menu has closed by then.
 class OnlineCardMenuActions {
   const OnlineCardMenuActions({
     required this.play,
@@ -21,13 +21,14 @@ class OnlineCardMenuActions {
   final Future<void> Function(BuildContext context) shuffle;
   final Future<void> Function(BuildContext context) copyLink;
 
-  /// Saves the album as a playlist; null for a card that cannot be.
+  /// Saves the album or playlist as a playlist; null for a card that cannot
+  /// be.
   final Future<void> Function(BuildContext context)? save;
 }
 
-/// The menu of an album or artist card, as plain data. The third line of the
-/// header is the source. Playing needs a fetch, so it happens after the menu
-/// is chosen, never while it is built.
+/// The menu of an album, playlist or artist card, as plain data. The third
+/// line of the header is the source. Playing needs a fetch, so it happens
+/// after the menu is chosen, never while it is built.
 MenuSpec buildOnlineCardMenu({
   required AppLocalizations l10n,
   required String installId,
@@ -36,11 +37,14 @@ MenuSpec buildOnlineCardMenu({
   required bool canCopyLink,
   required OnlineCardMenuActions actions,
 }) {
-  final artist = card.kind == OnlineCardKind.artist;
   final save = actions.save;
   return MenuSpec(
     header: MenuHeader(
-      image: artist ? MenuImage.artist : MenuImage.album,
+      image: switch (card.kind) {
+        OnlineCardKind.artist => MenuImage.artist,
+        OnlineCardKind.playlist => MenuImage.playlist,
+        _ => MenuImage.album,
+      },
       title: card.title,
       subtitle: card.artist,
       note: sourceName,

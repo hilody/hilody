@@ -17,15 +17,20 @@ abstract final class OnlineLocations {
   static String results(String installId, String q) =>
       '${input(installId)}/results?q=${Uri.encodeQueryComponent(q)}';
 
-  /// Route patterns under `/online` of the album and artist pages; `:id` is
-  /// the plugin's id, encoded once by the location.
+  /// Route patterns under `/online` of the album, playlist and artist pages;
+  /// `:id` is the plugin's id, encoded once by the location.
   static const albumPattern = 'source/:installId/album/:id';
+  static const playlistPattern = 'source/:installId/playlist/:id';
   static const artistPattern = 'source/:installId/artist/:id';
 
   /// The album page of [id] on one install. The id is one path part, so `/`,
   /// `%`, `?` and `#` in it stay inside it; the router decodes it once.
   static String album(String installId, String id) =>
       '$root/source/${Uri.encodeComponent(installId)}/album/${encodeItemId(id)}';
+
+  /// The playlist page of [id] on one install.
+  static String playlist(String installId, String id) =>
+      '$root/source/${Uri.encodeComponent(installId)}/playlist/${encodeItemId(id)}';
 
   /// The artist page of [id] on one install.
   static String artist(String installId, String id) =>

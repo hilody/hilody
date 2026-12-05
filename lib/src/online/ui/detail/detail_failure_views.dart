@@ -10,8 +10,8 @@ import '../states/online_failure_band.dart';
 import '../states/online_failure_view.dart';
 import '../states/online_icons.dart';
 
-/// The failure of the first page of an album or artist page, under the
-/// header. [name] is what the page is called ("After Hours"): the gone view
+/// The failure of the first page of an album, playlist or artist page, under
+/// the header. [name] is what the page is called ("After Hours"): the gone view
 /// and the retry view say it. [onRetry] tries the first page again.
 class DetailFailedView extends StatelessWidget {
   const DetailFailedView({

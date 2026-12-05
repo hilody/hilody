@@ -4,7 +4,7 @@ import '../../domain/contract/online_page.dart';
 import '../../domain/failure/online_failure.dart';
 import '../search/online_search_state.dart' show PagingIdle, PagingState;
 
-/// What an album or artist page shows.
+/// What an album, playlist or artist page shows.
 sealed class DetailState {
   const DetailState();
 }

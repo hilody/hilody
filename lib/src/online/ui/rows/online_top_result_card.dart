@@ -3,30 +3,31 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/contract/online_card.dart';
+import '../../state/search/online_list_key.dart' show OnlineListKey;
 import 'online_card_cover.dart';
 import 'online_card_kind_label.dart';
+import 'online_card_open.dart';
+import 'online_top_result_text.dart';
 
 /// The "top result" card of a results page: cover, title, "kind · artist" and
-/// a [Phát] button. [onPlay] null = a card that does nothing (not a track):
-/// no button, no ripple, no tap action (unless [onOpen]), still focusable.
+/// a [Phát] button. What the card does is [OnlineCardActions]' rule: a track
+/// plays with [onPlay] (the card and the button) and opens the song menu; an
+/// album, playlist or artist opens its page. A card that does nothing has no
+/// button, no ripple and no tap action, but is still focusable.
 ///
 /// Mobile puts the button on a row under the text (indented to the text
 /// start); desktop puts it beside the text.
 class OnlineTopResultCard extends StatefulWidget {
   const OnlineTopResultCard({
     super.key,
-    required this.installId,
     required this.card,
+    required this.listKey,
     this.onPlay,
-    this.onOpen,
   });
 
-  final String installId;
   final OnlineCard card;
-  final VoidCallback? onPlay;
-
-  /// Opens the card's own page; the card's tap when it has no [onPlay].
-  final VoidCallback? onOpen;
+  final OnlineListKey listKey;
+  final PlayCard? onPlay;
 
   static const double _cover = 72;
 
@@ -73,19 +74,24 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => OnlineCardActions(
+    card: widget.card,
+    listKey: widget.listKey,
+    onPlay: widget.onPlay,
+    builder: _surface,
+  );
+
+  Widget _surface(BuildContext context, VoidCallback? tap) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final card = widget.card;
-    final onPlay = widget.onPlay;
-    final tap = onPlay ?? widget.onOpen;
     final artist = card.artist;
     final kind = onlineCardKindLabel(l10n, card.kind);
-    final button = onPlay == null
+    final button = card.kind != OnlineCardKind.track || tap == null
         ? null
         : FilledButton.icon(
-            onPressed: onPlay,
+            onPressed: tap,
             icon: Icon(KIcons.play, size: KIconSize.xs),
             label: Text(l10n.onlinePlay),
             style: FilledButton.styleFrom(
@@ -96,13 +102,13 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
       spacing: KSpace.x4,
       children: [
         OnlineCardCover(
-          installId: widget.installId,
+          installId: widget.listKey.installId,
           card: card,
           dimension: OnlineTopResultCard._cover,
           radius: KMediaCard.coverRadius,
         ),
         Expanded(
-          child: _Text(
+          child: OnlineTopResultText(
             card.title,
             artist == null ? kind : l10n.onlineKindLine(kind, artist),
           ),
@@ -161,40 +167,5 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
             child: framed,
           )
         : framed;
-  }
-}
-
-class _Text extends StatelessWidget {
-  const _Text(this.title, this.subtitle);
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        Text(
-          subtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    );
   }
 }

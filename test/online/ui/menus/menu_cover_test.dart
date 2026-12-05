@@ -16,6 +16,8 @@ import '../../state/browse/browse_fixtures.dart' show browseKey;
 import '../online_ui_support.dart' show sourceId;
 import 'menu_support.dart';
 
+const _listKey = SearchListKey((installId: sourceId, query: 'q'));
+
 const _files = RemoteCoverFiles(
   thumbPath: '/covers/t.jpg',
   fullPath: '/covers/f.jpg',
@@ -89,7 +91,7 @@ void main() {
       SizedBox(
         width: 180,
         height: 260,
-        child: OnlineCardTile(card: _artist, installId: sourceId),
+        child: OnlineCardTile(card: _artist, listKey: _listKey),
       ),
       extra: [remoteCoversProvider.overrideWithValue(covers)],
     );
@@ -114,7 +116,7 @@ void main() {
       SizedBox(
         width: 180,
         height: 260,
-        child: OnlineCardTile(card: _album, installId: sourceId),
+        child: OnlineCardTile(card: _album, listKey: _listKey),
       ),
       extra: [remoteCoversProvider.overrideWithValue(covers)],
     );

@@ -17,10 +17,10 @@ import '../search/online_play.dart';
 
 final _log = Logger('online.fetch_play');
 
-/// The track cards a play of an album, playlist or artist page queues, from the first
-/// page of its answer only: an album's or playlist's `tracks`; an artist's `tracks`, then
-/// the track cards of its `list` and `top` sections (shelves hold other
-/// things). A repeated id counts once, the first wins.
+/// The track cards a play of an album, playlist or artist page queues, from
+/// the first page of its answer only: an album's or playlist's `tracks`; an
+/// artist's `tracks`, then the track cards of its `list` and `top` sections
+/// (shelves hold other things). A repeated id counts once, the first wins.
 List<OnlineCard> detailPlayCards(OnlineCardKind kind, OnlineDetail detail) {
   final seen = <String>{};
   return [
@@ -76,7 +76,7 @@ class OnlineCardLoader {
   }
 }
 
-/// Plays an album or artist card: fetches its tracks, then plays them.
+/// Plays an album, playlist or artist card: fetches its tracks, then plays.
 class OnlineFetchPlay {
   OnlineFetchPlay({
     required this.loader,

@@ -25,21 +25,26 @@ import 'detail_hero.dart';
 import 'detail_hero_actions.dart';
 import 'detail_paging_footer.dart';
 
-/// A loaded album or artist page: the hero, the `tracks` rows, the plugin's
-/// sections in its order and the paging footer. Reaching the end of the
-/// rows asks for the next page.
+/// A loaded album, playlist or artist page: the hero, the `tracks` rows, the
+/// plugin's sections in its order and the paging footer. Reaching the end of
+/// the rows asks for the next page.
 class DetailBody extends ConsumerStatefulWidget {
   const DetailBody({
     super.key,
     required this.detailKey,
     required this.loaded,
     required this.sourceName,
+    this.ownerHint,
     this.random,
   });
 
   final DetailKey detailKey;
   final DetailLoaded loaded;
   final String sourceName;
+
+  /// The tapped card's owner: a playlist hero's second line when the plugin
+  /// names none.
+  final String? ownerHint;
 
   /// Picks the track shuffle starts at; a test gives a seeded one.
   final math.Random? random;
@@ -81,6 +86,7 @@ class _DetailBodyState extends ConsumerState<DetailBody>
         detailKey: detailKey,
         loaded: loaded,
         sourceName: widget.sourceName,
+        ownerHint: widget.ownerHint,
         canOpenArtist: canOpenArtist,
         actions: DetailHeroActions(
           artist: isArtistPage,
@@ -109,8 +115,8 @@ class _DetailBodyState extends ConsumerState<DetailBody>
         ),
       ),
       slivers: [
-        // An artist's own tracks sit under a section heading; an album's
-        // numbered rows follow the hero directly.
+        // An artist's own tracks sit under a section heading; an album's or
+        // playlist's numbered rows follow the hero directly.
         if (isArtistPage && loaded.rows.isNotEmpty)
           sectionTitleSliver(
             AppLocalizations.of(context).onlineTopSongsTitle,

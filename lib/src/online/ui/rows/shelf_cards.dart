@@ -1,0 +1,88 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/browse/library_list_scaffold.dart';
+import '../../../plugins/state/plugin_store_providers.dart';
+import '../../domain/contract/online_card.dart';
+import '../../domain/contract/online_page.dart';
+import '../../state/search/online_list_key.dart';
+import '../search/play_feedback.dart';
+import 'online_card_tile.dart';
+
+/// The tracks of a shelf in order, a repeated id counted once: the queue a
+/// tap on one of its track cards plays (the page's own queue holds no shelf).
+List<OnlineCard> shelfTracks(PageSection section) {
+  final seen = <String>{};
+  return [
+    for (final c in section.cards)
+      if (c.kind == OnlineCardKind.track && seen.add(c.id)) c,
+  ];
+}
+
+/// The sliver of a `shelf` section: a sideways row of [OnlineCardTile]s. A
+/// track card plays the shelf's tracks from it on [listKey].
+List<Widget> shelfSlivers(
+  BuildContext context,
+  PageSection section, {
+  required OnlineListKey listKey,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final desktop = FormFactor.of(context) == FormFactor.desktop;
+  final width = desktop ? 150.0 : 128.0;
+  final scaler = MediaQuery.textScalerOf(context);
+  final queue = shelfTracks(section);
+  return [
+    SliverPadding(
+      padding: const EdgeInsets.only(bottom: KSpace.x3),
+      sliver: SliverToBoxAdapter(
+        child: KShelf(
+          title: section.title ?? '',
+          itemCount: section.cards.length,
+          itemWidth: width,
+          height: width + KGridCard.footerExtent(scaler),
+          padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
+          scrollBackLabel: l10n.onlineShelfScrollBack,
+          scrollForwardLabel: l10n.onlineShelfScrollForward,
+          itemBuilder: (_, i) => Consumer(
+            builder: (context, ref, _) => OnlineCardTile(
+              card: section.cards[i],
+              listKey: listKey,
+              onPlay: (card) => _playShelf(context, ref, listKey, queue, card),
+            ),
+          ),
+        ),
+      ),
+    ),
+  ];
+}
+
+void _playShelf(
+  BuildContext context,
+  WidgetRef ref,
+  OnlineListKey listKey,
+  List<OnlineCard> queue,
+  OnlineCard card,
+) {
+  final index = queue.indexWhere((c) => c.id == card.id);
+  final name = ref.read(installedPluginProvider(listKey.installId)).value?.name;
+  if (index < 0 || name == null) {
+    showAppSnackBar(context, AppLocalizations.of(context).libraryPlayFailed);
+    return;
+  }
+  unawaited(
+    playOnlineCard(
+      context,
+      ref,
+      installId: listKey.installId,
+      listKey: listKey,
+      sourceName: name,
+      queue: queue,
+      index: index,
+      mounted: () => context.mounted,
+    ),
+  );
+}

@@ -16,6 +16,7 @@ import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/online_browse_providers.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
+import 'package:kanaru/src/online/ui/detail/detail_hint.dart';
 import 'package:kanaru/src/online/ui/detail/online_detail_routes.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
@@ -75,6 +76,7 @@ class DetailPlay implements OnlinePlayAction {
 }
 
 const bothPages = OnlineCapabilities(album: true, artist: true);
+const allPages = OnlineCapabilities(album: true, artist: true, playlist: true);
 
 class DetailHarness {
   DetailHarness(this.container, this.router, this.client, this.play);
@@ -110,6 +112,7 @@ Future<DetailHarness> pumpDetail(
   OnlineCardKind kind = OnlineCardKind.album,
   String id = 'alb-1',
   String? nameHint,
+  String? ownerHint,
   double width = 412,
   double height = 800,
   double textScale = 1,
@@ -195,10 +198,16 @@ Future<DetailHarness> pumpDetail(
   );
   await tester.pumpAndSettle();
   if (open) {
-    final location = kind == OnlineCardKind.album
-        ? OnlineLocations.album(sourceId, id)
-        : OnlineLocations.artist(sourceId, id);
-    unawaited(router.push(location, extra: nameHint));
+    final location = switch (kind) {
+      OnlineCardKind.album => OnlineLocations.album(sourceId, id),
+      OnlineCardKind.playlist => OnlineLocations.playlist(sourceId, id),
+      _ => OnlineLocations.artist(sourceId, id),
+    };
+    // A card hint carries the owner; a bare name is the artist chip's push.
+    final extra = ownerHint == null
+        ? nameHint
+        : DetailHint(title: nameHint ?? '', owner: ownerHint);
+    unawaited(router.push(location, extra: extra));
     await tester.pump();
     // The page slides in.
     await tester.pump(const Duration(seconds: 1));

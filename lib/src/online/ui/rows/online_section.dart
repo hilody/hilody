@@ -3,22 +3,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
-import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_page.dart';
 import '../../state/search/online_play.dart' show OnlineListKey;
-import 'online_card_open.dart';
-import 'online_card_tile.dart';
+import 'online_card_open.dart' show PlayCard;
 import 'online_song_row.dart';
 import 'online_top_result_card.dart';
+import 'shelf_cards.dart';
 
-/// Starts playing [card] (a track) with the page's queue.
-typedef PlayCard = void Function(OnlineCard card);
+export 'online_card_open.dart' show PlayCard;
 
 /// The slivers of one section: `top` a card, `list` rows (at most
 /// [maxListRows] when given), `shelf` a sideways shelf. Plain text titles, no
-/// "see all" arrow. [listKey] names the list a played row belongs to.
-/// [showPlays] adds the play count to a list row's third line when the
-/// plugin gave one (an artist's top tracks).
+/// "see all" arrow. [listKey] names the list a played card belongs to.
+/// [onPlay] plays a track of a `top` or `list` section with the page's queue;
+/// a shelf plays its own tracks (see [shelfSlivers]). [showPlays] adds the play
+/// count to a list row's third line when the plugin gave one (an artist's
+/// top tracks).
 List<Widget> onlineSectionSlivers(
   BuildContext context,
   PageSection section, {
@@ -29,8 +29,6 @@ List<Widget> onlineSectionSlivers(
 }) {
   final l10n = AppLocalizations.of(context);
   final gutter = libraryGutter(context);
-  VoidCallback? playOf(OnlineCard c) =>
-      c.kind == OnlineCardKind.track ? () => onPlay(c) : null;
   switch (section.layout) {
     case SectionLayout.top:
       return [
@@ -40,15 +38,10 @@ List<Widget> onlineSectionSlivers(
           sliver: SliverList.separated(
             itemCount: section.cards.length,
             separatorBuilder: (_, _) => const KGap(KSpace.x2),
-            itemBuilder: (_, i) => OnlineCardOpen(
+            itemBuilder: (_, i) => OnlineTopResultCard(
               card: section.cards[i],
-              installId: listKey.installId,
-              builder: (_, onOpen) => OnlineTopResultCard(
-                installId: listKey.installId,
-                card: section.cards[i],
-                onPlay: playOf(section.cards[i]),
-                onOpen: onOpen,
-              ),
+              listKey: listKey,
+              onPlay: onPlay,
             ),
           ),
         ),
@@ -70,7 +63,8 @@ List<Widget> onlineSectionSlivers(
                 listKey: listKey,
                 rank: section.ranked ? i + 1 : null,
                 showPlays: showPlays,
-                onPlay: playOf(cards[i]),
+                // The row decides by kind: only a track plays.
+                onPlay: () => onPlay(cards[i]),
               ),
               childCount: cards.length,
             ),
@@ -78,29 +72,7 @@ List<Widget> onlineSectionSlivers(
         ),
       ];
     case SectionLayout.shelf:
-      final desktop = FormFactor.of(context) == FormFactor.desktop;
-      final width = desktop ? 150.0 : 128.0;
-      final scaler = MediaQuery.textScalerOf(context);
-      return [
-        SliverPadding(
-          padding: const EdgeInsets.only(bottom: KSpace.x3),
-          sliver: SliverToBoxAdapter(
-            child: KShelf(
-              title: section.title ?? '',
-              itemCount: section.cards.length,
-              itemWidth: width,
-              height: width + KGridCard.footerExtent(scaler),
-              padding: EdgeInsets.symmetric(horizontal: gutter),
-              scrollBackLabel: l10n.onlineShelfScrollBack,
-              scrollForwardLabel: l10n.onlineShelfScrollForward,
-              itemBuilder: (_, i) => OnlineCardTile(
-                card: section.cards[i],
-                installId: listKey.installId,
-              ),
-            ),
-          ),
-        ),
-      ];
+      return shelfSlivers(context, section, listKey: listKey);
   }
 }
 

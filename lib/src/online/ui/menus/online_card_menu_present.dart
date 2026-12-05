@@ -17,12 +17,12 @@ import '../../state/actions/online_fetch_play.dart';
 import '../../state/search/online_play.dart';
 import 'online_card_menu.dart';
 import 'online_menu_actions.dart';
-import 'online_album_save.dart';
+import 'online_card_save.dart';
 import 'online_menu_footer.dart';
 
-/// Opens the menu of an album or artist card. Playing and queueing fetch the
-/// page first; that run is cancelled when the page the menu was opened on is
-/// popped. A card whose plugin cannot open it has no menu.
+/// Opens the menu of an album, playlist or artist card. Playing and queueing
+/// fetch the page first; that run is cancelled when the page the menu was
+/// opened on is popped. A card whose plugin cannot open it has no menu.
 Future<void> openOnlineCardMenu(
   BuildContext context, {
   required OnlineCard card,
@@ -42,6 +42,10 @@ Future<void> openOnlineCardMenu(
       card.webUrl,
     ).timeout(menuLoadLimit);
     final acts = OnlineMenuActions(container, installId);
+    // An album or playlist holds tracks to save; an artist does not.
+    final savesAsPlaylist =
+        card.kind == OnlineCardKind.album ||
+        card.kind == OnlineCardKind.playlist;
 
     Future<void> play(BuildContext ctx, {required bool shuffle}) async {
       final failed = AppLocalizations.of(ctx).libraryPlayFailed;
@@ -74,8 +78,8 @@ Future<void> openOnlineCardMenu(
         play: (ctx) => play(ctx, shuffle: false),
         shuffle: (ctx) => play(ctx, shuffle: true),
         copyLink: (ctx) => acts.copyLink(ctx, card.webUrl!),
-        save: card.kind == OnlineCardKind.album
-            ? (ctx) => saveAlbumCard(
+        save: savesAsPlaylist
+            ? (ctx) => saveDetailCard(
                 container,
                 ctx,
                 installId: installId,
@@ -86,7 +90,7 @@ Future<void> openOnlineCardMenu(
             : null,
       ),
     );
-    Future<void> queueAlbum({required bool next}) async {
+    Future<void> queueCard({required bool next}) async {
       final loaded = await container
           .read(onlineCardLoaderProvider)
           .load(installId, card.kind, card.id, cancel: cancel);
@@ -100,20 +104,20 @@ Future<void> openOnlineCardMenu(
 
     final page = renderMenu(spec, l10n, runner);
     return (
-      card.kind == OnlineCardKind.album
+      savesAsPlaylist
           ? menuPageWithFooter(page, [
               onlineQueueButton(
                 l10n,
                 next: true,
                 press: () {
-                  unawaited(queueAlbum(next: true));
+                  unawaited(queueCard(next: true));
                 },
               ),
               onlineQueueButton(
                 l10n,
                 next: false,
                 press: () {
-                  unawaited(queueAlbum(next: false));
+                  unawaited(queueCard(next: false));
                 },
               ),
             ])
