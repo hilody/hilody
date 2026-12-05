@@ -16,6 +16,7 @@ import 'package:kanaru/src/ai/domain/tools/tool_env.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
 import 'loop_fixtures.dart';
+import '../../../support/async_settle.dart';
 
 FakeTool writeTool(
   String name, {
@@ -105,7 +106,10 @@ void main() {
     );
     final first = await rig.driver.send([const TextPart('one')]);
     expect(first, isA<DriverStarted>());
-    await settle();
+    await until(
+      () => rig.driver.turnState == TurnState.streaming,
+      what: 'turn state streaming',
+    );
     expect(rig.driver.turnState, TurnState.streaming);
 
     final second = await rig.driver.send([const TextPart('two')]);
@@ -205,7 +209,10 @@ void main() {
         ],
       );
       final started = await rig.driver.send([const TextPart('go')]);
-      await settle();
+      await until(
+        () => rig.driver.turnState == TurnState.runningTools,
+        what: 'turn state runningTools',
+      );
       expect(rig.driver.turnState, TurnState.runningTools);
 
       // A plugin or model switch stops the turn first.

@@ -13,6 +13,7 @@ import 'package:kanaru/src/ai/domain/permission.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
 import 'loop_fixtures.dart';
+import '../../../support/async_settle.dart';
 
 /// A store that counts the reads of whole transcripts (the ones with blobs).
 class _SpyStore extends LoopStoreAdapter {
@@ -178,7 +179,10 @@ void main() {
         ],
       );
       await rig.driver.send([const TextPart('go')]);
-      await settle();
+      await until(
+        () => rig.driver.turnState == TurnState.streaming,
+        what: 'turn state streaming',
+      );
       expect(rig.driver.turnState, TurnState.streaming);
 
       final seen = <AiMessageState>[];
