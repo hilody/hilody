@@ -4,7 +4,17 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/foundation/format/duration_clock.dart';
+import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
+import 'package:kanaru/src/library/domain/playlists/playlist_models.dart'
+    show PlaylistSummary;
 import 'package:kanaru/src/library/state/favorites_providers.dart';
+import 'package:kanaru/src/library/state/playlists/playlist_providers.dart';
+import 'package:kanaru/src/library/ui/browse/library_labels.dart'
+    show formatTotalDuration;
+import 'package:kanaru/src/library/ui/menus/more_button.dart';
+import 'package:kanaru/src/library/ui/playlists/page/playlist_hero.dart';
+import 'package:kanaru/src/library/ui/songs/song_tile.dart';
 import 'package:kanaru/src/library/ui/library_locations.dart';
 import 'package:kanaru/src/media/domain/remote_covers.dart';
 import 'package:kanaru/src/media/state/remote_covers_provider.dart';
@@ -13,7 +23,9 @@ import 'package:kanaru/src/online/state/search/online_search_controller.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
+import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/plugins/data/install/remover.dart' show RemoveResult;
 import 'package:kanaru/src/plugins/domain/install/repo_results.dart';
@@ -22,10 +34,18 @@ import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/screens/now_playing/now_playing_path.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
+import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
+import 'package:kanaru/src/shell/ui/desktop_now_playing_overlay.dart';
+import 'package:kanaru/src/shell/ui/desktop_shell.dart';
+import 'package:kanaru/src/shell/ui/mobile_shell.dart';
 import 'package:kanaru/src/shell/ui/player_bar.dart';
 import 'package:flutter/widgets.dart' show Scrollable;
+import 'package:kanaru_ui/kanaru_ui.dart' show KEqualizerIcon;
 import 'package:material_ui/material_ui.dart' show Brightness;
 
+import '../test/support/icon_button_finders.dart';
 import 'support/harness.dart';
 import 'support/online_covers_probe.dart';
 import 'support/online_search_shots.dart';
@@ -42,8 +62,10 @@ import 'support/online_search_shots.dart';
 /// - `LIVE=1`: required; without it the test is skipped. Needs the plugins
 ///   clone served at `http://localhost:8765/plugins.json` (on the phone also
 ///   `adb reverse tcp:8765 tcp:8765`) and network.
-/// - `COVERS_PLUGIN`: `soundcloud` (default) or `jamendo`; both search
-///   without user config and allow their artwork hosts in the manifest.
+/// - `COVERS_PLUGIN`: `soundcloud` (default), `jamendo` or `youtube`; all
+///   search without user config and allow their artwork hosts in the manifest
+///   (`i.ytimg.com` for YouTube). Use `youtube` to exercise the duration
+///   fallback: its cards may carry no duration.
 /// - `SHOT_DIR`: folder that gets `{mobile,desktop}/covers-*-light.png`.
 ///   Without it every PNG is printed as `KSHOT` lines.
 ///
@@ -69,6 +91,9 @@ void main() {
 }
 
 Future<void> _run(WidgetTester tester) async {
+  // A tap that misses its target fails at once instead of timing out later.
+  WidgetController.hitTestWarningShouldBeFatal = true;
+  addTearDown(() => WidgetController.hitTestWarningShouldBeFatal = false);
   // The phone keeps its own window; Linux gets a desktop window first and a
   // mobile one for the player and Now Playing shots.
   final main = Platform.isLinux ? desktopShell : mobileShell;
@@ -88,9 +113,9 @@ Future<void> _run(WidgetTester tester) async {
     const query = 'Shape of You';
     final key = (installId: installId, query: query);
     router.go('/online');
-    await tester.pumpAndSettle();
+    await pumpFor(tester);
     unawaited(router.push(OnlineLocations.input(installId)));
-    await tester.pumpAndSettle();
+    await pumpFor(tester);
     unawaited(router.push(OnlineLocations.results(installId, query)));
     await app.pumpUntil(
       () {
@@ -122,6 +147,7 @@ Future<void> _run(WidgetTester tester) async {
       db.tracks,
     )..where((t) => t.id.equals(trackId.value))).getSingle();
     final locator = row.locator;
+    final durationAtPlay = row.durationMs;
     expect(
       row.coverUrl,
       isNotNull,
@@ -164,10 +190,42 @@ Future<void> _run(WidgetTester tester) async {
       '${pair.full.lengthSync()} B',
     );
 
+    // ---- 2b. duration: the card's, or the engine's written by the fallback ----
+    int? storedMs;
+    final durationDeadline = DateTime.now().add(const Duration(seconds: 15));
+    while (DateTime.now().isBefore(durationDeadline)) {
+      final r = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(trackId.value))).getSingle();
+      if ((r.durationMs ?? 0) > 0) {
+        storedMs = r.durationMs;
+        break;
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    expect(
+      storedMs,
+      isNotNull,
+      reason: 'tracks.duration_ms still null/0 15 s after playback loaded',
+    );
+    final info = await c.read(trackInfoProvider(trackId).future);
+    expect(info?.durationMs, storedMs, reason: 'TrackInfo.durationMs');
+    selfcheck(
+      '2b duration $storedMs ms; at play start the row had '
+      '${durationAtPlay ?? 'NULL'} -> '
+      '${(durationAtPlay ?? 0) > 0 ? 'CARD duration (or already filled)' : 'FALLBACK wrote the engine duration'}',
+    );
+
+    // Audio keeps animations running (seek bar, equalizer, marquee); the
+    // rest of the run looks at a paused player.
+    await pausePlayback(app);
+    selfcheck('2c playback paused for the surface checks');
+
     // ---- 3. surfaces: player bar / mini player, Now Playing ----
     // Leave the results page so the bar is the only player surface.
     router.go('/library/songs');
-    await tester.pumpAndSettle();
+    await pumpFor(tester);
     final barScope = Platform.isLinux
         ? find.byType(PlayerBar)
         : find.byType(MiniPlayer);
@@ -186,7 +244,7 @@ Future<void> _run(WidgetTester tester) async {
 
     if (Platform.isLinux) {
       await fitWindow(tester, mobileShell);
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       await app.pumpUntil(
         () => remoteCoversShown(scope: find.byType(MiniPlayer)) >= 1,
         what: 'the mini player drawing the plugin cover (mobile window)',
@@ -197,7 +255,7 @@ Future<void> _run(WidgetTester tester) async {
     }
     final shell = Platform.isLinux ? mobileShell : main;
     unawaited(router.push(nowPlayingPath));
-    await tester.pumpAndSettle();
+    await pumpFor(tester);
     final nowPlaying = find.byType(NowPlayingPage);
     await app.pumpUntil(
       () => remoteCoversShown(scope: nowPlaying) >= 1,
@@ -212,7 +270,7 @@ Future<void> _run(WidgetTester tester) async {
     );
     if (Platform.isLinux) {
       await fitWindow(tester, desktopShell);
-      await tester.pumpAndSettle();
+      await pumpFor(tester);
       await saveShot(
         tester,
         desktopShell,
@@ -222,7 +280,7 @@ Future<void> _run(WidgetTester tester) async {
       selfcheck('3 Now Playing desktop shot taken (queue panel in it)');
     }
     router.go('/library/songs');
-    await tester.pumpAndSettle();
+    await pumpFor(tester);
     selfcheck('3 queue sheet/menu not opened by this test: check by hand');
 
     // ---- 4. media session art ----
@@ -247,7 +305,7 @@ Future<void> _run(WidgetTester tester) async {
     // ---- 5. favourite the song, open Yêu thích ----
     await c.read(favoritesControllerProvider).setFavorite([trackId], true);
     unawaited(router.push(LibraryLocations.playlist('favorites')));
-    await tester.pumpAndSettle();
+    await pumpFor(tester);
     final lists = find.byType(Scrollable);
     await app.pumpUntil(
       () => remoteCoversShown(scope: lists) >= 1,
@@ -259,9 +317,192 @@ Future<void> _run(WidgetTester tester) async {
       '5 favourites: ${remoteCoversShown(scope: lists)} / '
       '${remoteCoversTotal(scope: lists)} row covers drawn',
     );
-    router.pop();
-    await tester.pumpAndSettle();
 
+    // 5a. duration on the row and in the header total
+    final l10n = appL10n(tester);
+    final clock = formatClock(Duration(milliseconds: storedMs!));
+    final rowTime = find.descendant(
+      of: find.byType(SongTile),
+      matching: find.text(clock),
+    );
+    await app.pumpUntil(
+      () => rowTime.evaluate().isNotEmpty,
+      what: 'the favourites row showing its time "$clock"',
+      timeout: const Duration(seconds: 15),
+    );
+    final total = heroTotalText(find.byType(PlaylistHero));
+    expect(total, isNotNull, reason: 'favourites header has no total line');
+    expect(
+      total,
+      isNot(formatTotalDuration(l10n, 0)),
+      reason: 'favourites header total is zero',
+    );
+    await saveShot(tester, main, Brightness.light, 'covers-5-duration');
+    selfcheck('5a row time "$clock" shown; header total "$total"');
+
+    // 5b. row mark vs mini player / player bar (logged, not asserted: the
+    // pause glyph is a pending design decision)
+    final barNow = Platform.isLinux
+        ? find.byType(PlayerBar)
+        : find.byType(MiniPlayer);
+    String marks(String when) {
+      final eq = find
+          .descendant(
+            of: find.byType(SongTile),
+            matching: find.byType(KEqualizerIcon),
+          )
+          .evaluate()
+          .map((e) => (e.widget as KEqualizerIcon).playing)
+          .toList();
+      final pauseBtn = find
+          .descendant(of: barNow, matching: byAnyIconButton(l10n.playbackPause))
+          .evaluate()
+          .length;
+      final playBtn = find
+          .descendant(of: barNow, matching: byAnyIconButton(l10n.playbackPlay))
+          .evaluate()
+          .length;
+      return '5b $when: engine playing=${c.read(isPlayingProvider)}; row '
+          'equalizer.playing=$eq; bar shows pause-button=$pauseBtn '
+          'play-button=$playBtn';
+    }
+
+    await c.read(playerControllerProvider).play();
+    await app.pumpUntil(
+      () => c.read(isPlayingProvider),
+      what: 'the player to resume',
+      timeout: const Duration(seconds: 10),
+    );
+    await pumpFor(tester, const Duration(milliseconds: 400));
+    selfcheck(marks('playing'));
+    await pausePlayback(app);
+    await pumpFor(tester, const Duration(milliseconds: 400));
+    selfcheck(marks('paused'));
+    await saveShot(tester, main, Brightness.light, 'covers-5-paused');
+
+    // Steps 5c to 5e run on the desktop shell: put the window back at its
+    // size explicitly (step 3 left it mobile-sized on a failed path).
+    if (Platform.isLinux) await fitWindow(tester, desktopShell);
+    selfcheck(
+      '5c window ${tester.view.physicalSize.width.round()}x'
+      '${tester.view.physicalSize.height.round()} '
+      'DesktopShell=${find.byType(DesktopShell).evaluate().length} '
+      'MobileShell=${find.byType(MobileShell).evaluate().length}',
+    );
+
+    // 5c. ⋮ of the favourites row
+    final rowMenu = await openMenuExpectNoGoneNotice(
+      app,
+      tester,
+      find.descendant(
+        of: find.byType(SongTile),
+        matching: find.byType(LibraryMoreButton),
+      ),
+      what: 'favourites row',
+    );
+    selfcheck(
+      '5c favourites row menu opened, rows seen: $rowMenu; no gone notice',
+    );
+    router.pop();
+    await pumpFor(tester);
+
+    // 5d. ⋮ of Now Playing. Desktop shows it as an overlay panel opened
+    // through the panel provider; the mobile page is the /now-playing route.
+    final npPanel = c.read(nowPlayingPanelProvider.notifier);
+    // Decide by the shell that is showing, not by the platform.
+    final desktopShowing = find.byType(DesktopShell).evaluate().isNotEmpty;
+    if (desktopShowing) {
+      npPanel.open();
+    } else {
+      unawaited(router.push(nowPlayingPath));
+    }
+    // KIconButton keeps its tooltip out of semantics: find.byTooltip never
+    // matches it. Scope to the header: the queue panel has "More" buttons too.
+    final moreButton = find.descendant(
+      of: desktopShowing
+          ? find.byType(DesktopNowPlayingHeader)
+          : find.byType(NowPlayingHeader),
+      matching: byIconButton(l10n.playbackMore),
+    );
+    try {
+      await app.pumpUntil(
+        () => moreButton.evaluate().isNotEmpty,
+        what: 'the Now Playing ⋮ button',
+        timeout: const Duration(seconds: 10),
+      );
+      // Desktop: the screen exists from the first frame of its slide-in, a
+      // full height below the window; tap only once it has covered the region.
+      if (desktopShowing) {
+        await app.pumpUntil(
+          () => c.read(nowPlayingPanelProvider).covered,
+          what: 'Now Playing to finish sliding in',
+          timeout: const Duration(seconds: 10),
+        );
+      }
+    } on TestFailure {
+      selfcheck(
+        '5d NP ⋮ missing: desktopShowing=$desktopShowing window='
+        '${tester.view.physicalSize} header='
+        '${find.byType(DesktopNowPlayingHeader).evaluate().length} '
+        'DesktopNowPlaying=${find.byType(DesktopNowPlaying).evaluate().length} '
+        'location=${router.state.uri} panelOpen='
+        '${c.read(nowPlayingPanelProvider).open} '
+        'NowPlayingPage=${find.byType(NowPlayingPage).evaluate().length} '
+        'DesktopNowPlayingOverlay='
+        '${find.byType(DesktopNowPlayingOverlay).evaluate().length}',
+      );
+      rethrow;
+    }
+    final npMenu = await openMenuExpectNoGoneNotice(
+      app,
+      tester,
+      moreButton,
+      what: 'Now Playing',
+    );
+    selfcheck('5d Now Playing menu opened, rows seen: $npMenu; no gone notice');
+    if (desktopShowing) {
+      npPanel.close();
+    } else {
+      router.pop();
+    }
+    await pumpFor(tester);
+
+    // 5e. Yêu thích is not in the Playlists list (sidebar on desktop, hub
+    // tile on mobile); its cover is drawn by the hero of its own page.
+    // Nothing watches the summary here, so it would not load unless this
+    // test listens to it.
+    final favSub = c.listen(favoritesSummaryProvider, (_, _) {});
+    final PlaylistSummary? favSummary;
+    try {
+      await app.pumpUntil(
+        () => favSub.read().value != null,
+        what: 'the Favorites summary to load',
+        timeout: const Duration(seconds: 10),
+      );
+      favSummary = favSub.read().value;
+    } finally {
+      favSub.close();
+    }
+    expect(
+      favSummary?.autoCoverRemotes,
+      isNotEmpty,
+      reason: 'Favorites summary carries no remote cover origin',
+    );
+    router.go(LibraryLocations.playlist(PlaylistUids.favorites));
+    await pumpFor(tester);
+    final favHero = find.byType(PlaylistHero);
+    await app.pumpUntil(
+      () => remoteCoversShown(scope: favHero) >= 1,
+      what: 'the Favorites hero drawing the remote cover (not the placeholder)',
+      timeout: const Duration(seconds: 15),
+    );
+    await saveShot(tester, main, Brightness.light, 'covers-5-favourites-hero');
+    selfcheck(
+      '5e favourites hero: ${remoteCoversShown(scope: favHero)} / '
+      '${remoteCoversTotal(scope: favHero)} remote covers drawn',
+    );
+
+    await pausePlayback(app);
     // ---- 6. remove the plugin: folder gone, placeholder back ----
     final removed = await c
         .read(pluginActionsProvider)
