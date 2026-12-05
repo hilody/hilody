@@ -77,13 +77,17 @@ void main() {
   ) async {
     // The online hero never sets framedCover, so the cover is built once.
     final (covers, h) = await _openWith(tester, OnlineCardKind.album, 'alb-1');
-    expect(covers.loads, hasLength(1));
-    expect(covers.held, 1);
+    // The track rows draw their own covers (kind track); count the hero's.
+    final hero = covers.loads.where(
+      (l) => l.ref.kind == RemoteCoverKind.album && l.ref.itemId == 'alb-1',
+    );
+    expect(hero, hasLength(1));
+    expect(hero.where((l) => !l.released), hasLength(1));
     h.router.pop();
     await tester.pumpAndSettle();
     await tester.pump();
     expect(find.text('online stub'), findsOneWidget);
     expect(covers.held, 0);
-    expect(covers.released, 1);
+    expect(hero.every((l) => l.released), isTrue);
   });
 }
