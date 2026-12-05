@@ -1,6 +1,7 @@
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/gen/app_localizations.dart';
 import '../../state/detail/detail_state.dart';
 import '../../state/search/online_search_state.dart' show SearchResults;
 import '../search/paging_footer.dart';
@@ -81,6 +82,7 @@ class _DetailPagingFooterState extends State<DetailPagingFooter> {
         searchKey: (installId: widget.installId, query: ''),
         sourceName: widget.sourceName,
         onRetry: widget.onRetry,
+        failedMessage: AppLocalizations.of(context).onlineNextPageFailed,
       ),
     ),
   );

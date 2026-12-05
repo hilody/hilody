@@ -15813,6 +15813,18 @@ abstract class AppLocalizations {
   /// **'End of list'**
   String get onlineEndOfList;
 
+  /// No description provided for @onlineTopSongsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Top songs'**
+  String get onlineTopSongsTitle;
+
+  /// No description provided for @onlineDetailSongCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song} other{{count} songs}}'**
+  String onlineDetailSongCount(int count);
+
   /// No description provided for @onlineManySongs.
   ///
   /// In en, this message translates to:

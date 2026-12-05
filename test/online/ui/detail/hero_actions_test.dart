@@ -213,7 +213,8 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(r.clipboard, [_link]);
-    expect(find.text(_l10n.onlineMenuLinkCopied), findsOneWidget);
+    expect(find.text(_l10n.onlineLinkCopied), findsOneWidget);
+    expect(find.text(_l10n.onlineMenuLinkCopied), findsNothing);
   });
 
   testWidgets('a link that fails the rule (a key in it) has no button', (

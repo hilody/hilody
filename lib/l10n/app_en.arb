@@ -8559,11 +8559,22 @@
   },
   "onlineSectionFailedUntitled": "Couldn’t load this section.",
   "onlineEndOfList": "End of list",
+  "onlineTopSongsTitle": "Top songs",
+  "onlineDetailSongCount": "{count, plural, =1{1 song} other{{count} songs}}",
+  "@onlineDetailSongCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "onlineManySongs": "{count, plural, =1{1+ song} other{{count}+ songs}}",
   "@onlineManySongs": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },

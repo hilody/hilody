@@ -25,9 +25,11 @@ String albumLine3(
     '${l10n.onlineKindAlbum} · $sourceName',
     if (header.year != null) '${header.year}',
     if (total != null)
-      l10n.librarySongCount(total)
+      l10n.onlineDetailSongCount(total)
     else if (loaded > 0)
-      hasNext ? l10n.onlineManySongs(loaded) : l10n.librarySongCount(loaded),
+      hasNext
+          ? l10n.onlineManySongs(loaded)
+          : l10n.onlineDetailSongCount(loaded),
     if (complete)
       formatTotalDuration(
         l10n,

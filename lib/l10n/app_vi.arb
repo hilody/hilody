@@ -8419,11 +8419,22 @@
   },
   "onlineSectionFailedUntitled": "Không tải được phần này.",
   "onlineEndOfList": "Hết danh sách",
+  "onlineTopSongsTitle": "Bài nổi bật",
+  "onlineDetailSongCount": "{count, plural, other{{count} bài}}",
+  "@onlineDetailSongCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "onlineManySongs": "{count}+ bài",
   "@onlineManySongs": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },

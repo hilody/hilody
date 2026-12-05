@@ -115,6 +115,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Alone Again'), findsOneWidget);
+    expect(find.text(_l10n.onlineNextPageFailed), findsOneWidget);
     expect(find.text(_l10n.onlineRetry), findsOneWidget);
     await tester.tap(find.text(_l10n.onlineRetry));
     await tester.pump();

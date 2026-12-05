@@ -54,6 +54,13 @@ void main() {
     );
   });
 
+  test('counts from 1000 on use the locale thousands separator', () {
+    const head = DetailHeader(title: 'x', trackCount: 2400);
+    expect(_line(_vi, head: head), 'Album · Audius · 2.400 bài');
+    expect(_line(_en, head: head), 'Album · Audius · 2,400 songs');
+    expect(_line(_vi, rows: 1200, next: true), 'Album · Audius · 1.200+ bài');
+  });
+
   test('nothing loaded and no count: only the source part', () {
     expect(_line(_vi), 'Album · Audius');
   });

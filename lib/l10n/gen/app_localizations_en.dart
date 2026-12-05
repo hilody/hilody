@@ -10751,11 +10751,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineEndOfList => 'End of list';
 
   @override
-  String onlineManySongs(int count) {
+  String get onlineTopSongsTitle => 'Top songs';
+
+  @override
+  String onlineDetailSongCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count+ songs',
+      other: '$countString songs',
+      one: '1 song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String onlineManySongs(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString+ songs',
       one: '1+ song',
     );
     return '$_temp0';

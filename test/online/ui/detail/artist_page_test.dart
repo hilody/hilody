@@ -118,6 +118,7 @@ void main() {
       sections: const [],
     );
     expect(find.byType(KMediaCard), findsNWidgets(2));
+    expect(find.text(_l10n.onlineTopSongsTitle), findsOneWidget);
     await tester.tap(find.text('Too Late'));
     await tester.pump();
     expect(h.play.calls.single.cards.map((c) => c.id), ['t0', 't1']);

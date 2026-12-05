@@ -17,12 +17,17 @@ class PagingFooter extends StatelessWidget {
     required this.searchKey,
     required this.sourceName,
     required this.onRetry,
+    this.failedMessage,
   });
 
   final SearchResults results;
   final SearchKey searchKey;
   final String sourceName;
   final VoidCallback onRetry;
+
+  /// Replaces the failure's own text in the compact band (detail pages say
+  /// "Không tải được trang tiếp theo.", as the flat tabs do).
+  final String? failedMessage;
 
   @override
   Widget build(BuildContext context) {
@@ -38,6 +43,7 @@ class PagingFooter extends StatelessWidget {
         padding: const EdgeInsets.all(KSpace.x4),
         child: OnlineFailureBand(
           compact: true,
+          compactMessage: failedMessage,
           failure: paging.failure,
           retryAt: paging.retryAt,
           span: paging.span,

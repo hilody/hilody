@@ -10008,8 +10008,29 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineEndOfList => 'Hết danh sách';
 
   @override
+  String get onlineTopSongsTitle => 'Bài nổi bật';
+
+  @override
+  String onlineDetailSongCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString bài',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String onlineManySongs(int count) {
-    return '$count+ bài';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString+ bài';
   }
 
   @override

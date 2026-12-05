@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/browse/library_list_scaffold.dart'
+    show libraryGutter;
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/online_card.dart';
@@ -160,12 +163,20 @@ class _DetailBodyState extends ConsumerState<DetailBody> {
                     ),
                   ),
             onCopyLink: canCopy
-                ? () => unawaited(_acts.copyLink(context, webUrl))
+                ? () =>
+                      unawaited(_acts.copyLink(context, webUrl, fromPage: true))
                 : null,
           ),
         ),
       ),
       slivers: [
+        // An artist's own tracks sit under a section heading; an album's
+        // numbered rows follow the hero directly.
+        if (_artist && loaded.rows.isNotEmpty)
+          sectionTitleSliver(
+            AppLocalizations.of(context).onlineTopSongsTitle,
+            libraryGutter(context),
+          ),
         if (loaded.rows.isNotEmpty)
           detailTrackRows(
             context,
