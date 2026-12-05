@@ -6,6 +6,7 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_page.dart';
 import '../../state/search/online_play.dart' show OnlineListKey;
+import 'online_card_open.dart';
 import 'online_card_tile.dart';
 import 'online_song_row.dart';
 import 'online_top_result_card.dart';
@@ -16,12 +17,15 @@ typedef PlayCard = void Function(OnlineCard card);
 /// The slivers of one section: `top` a card, `list` rows (at most
 /// [maxListRows] when given), `shelf` a sideways shelf. Plain text titles, no
 /// "see all" arrow. [listKey] names the list a played row belongs to.
+/// [showPlays] adds the play count to a list row's second line when the
+/// plugin gave one (an artist's top tracks).
 List<Widget> onlineSectionSlivers(
   BuildContext context,
   PageSection section, {
   required OnlineListKey listKey,
   required PlayCard onPlay,
   int? maxListRows,
+  bool showPlays = false,
 }) {
   final l10n = AppLocalizations.of(context);
   final gutter = libraryGutter(context);
@@ -36,9 +40,14 @@ List<Widget> onlineSectionSlivers(
           sliver: SliverList.separated(
             itemCount: section.cards.length,
             separatorBuilder: (_, _) => const KGap(KSpace.x2),
-            itemBuilder: (_, i) => OnlineTopResultCard(
+            itemBuilder: (_, i) => OnlineCardOpen(
               card: section.cards[i],
-              onPlay: playOf(section.cards[i]),
+              installId: listKey.installId,
+              builder: (_, onOpen) => OnlineTopResultCard(
+                card: section.cards[i],
+                onPlay: playOf(section.cards[i]),
+                onOpen: onOpen,
+              ),
             ),
           ),
         ),
@@ -59,6 +68,7 @@ List<Widget> onlineSectionSlivers(
                 card: cards[i],
                 listKey: listKey,
                 rank: section.ranked ? i + 1 : null,
+                showPlays: showPlays,
                 onPlay: playOf(cards[i]),
               ),
               childCount: cards.length,
@@ -82,7 +92,10 @@ List<Widget> onlineSectionSlivers(
               padding: EdgeInsets.symmetric(horizontal: gutter),
               scrollBackLabel: l10n.onlineShelfScrollBack,
               scrollForwardLabel: l10n.onlineShelfScrollForward,
-              itemBuilder: (_, i) => OnlineCardTile(card: section.cards[i]),
+              itemBuilder: (_, i) => OnlineCardTile(
+                card: section.cards[i],
+                installId: listKey.installId,
+              ),
             ),
           ),
         ),

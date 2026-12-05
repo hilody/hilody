@@ -89,12 +89,18 @@ final onlinePlayActionProvider = Provider<OnlinePlayAction>(
 /// page, one tab of a source page or an album / artist page. Value equality.
 sealed class OnlineListKey {
   const OnlineListKey();
+
+  /// The install whose page the list is on.
+  String get installId;
 }
 
 final class SearchListKey extends OnlineListKey {
   const SearchListKey(this.search);
 
   final SearchKey search;
+
+  @override
+  String get installId => search.installId;
 
   @override
   bool operator ==(Object other) =>
@@ -111,6 +117,9 @@ final class BrowseListKey extends OnlineListKey {
   final int tab;
 
   @override
+  String get installId => page.installId;
+
+  @override
   bool operator ==(Object other) =>
       other is BrowseListKey && other.page == page && other.tab == tab;
 
@@ -123,6 +132,9 @@ final class DetailListKey extends OnlineListKey {
   const DetailListKey(this.detail);
 
   final DetailKey detail;
+
+  @override
+  String get installId => detail.browse.installId;
 
   @override
   bool operator ==(Object other) =>

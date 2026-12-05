@@ -10058,8 +10058,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String onlinePlaysCount(int count) {
-    final intl.NumberFormat countNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.compact(
+      locale: localeName,
+    );
     final String countString = countNumberFormat.format(count);
 
     return '$countString lượt nghe';

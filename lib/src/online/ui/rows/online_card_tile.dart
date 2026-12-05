@@ -2,27 +2,38 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/contract/online_card.dart';
+import 'online_card_open.dart';
 
-/// A card of a `shelf` section: placeholder cover, title, artist or
-/// subtitle. It does nothing on tap (pages for albums, playlists and artists
-/// come later); artists are round.
+/// A card of a `shelf` section or a grid: placeholder cover, title, artist or
+/// subtitle. An album or artist card of a plugin that declares the matching
+/// page opens it on tap; other cards do nothing. Artists are round.
 class OnlineCardTile extends StatelessWidget {
-  const OnlineCardTile({super.key, required this.card});
+  const OnlineCardTile({
+    super.key,
+    required this.card,
+    required this.installId,
+  });
 
   final OnlineCard card;
+  final String installId;
 
   @override
   Widget build(BuildContext context) {
     final round = card.kind == OnlineCardKind.artist;
-    return KGridCard(
-      circle: round,
-      title: card.title,
-      subtitle: card.artist ?? card.subtitle,
-      coverBuilder: (context, side) => KCover(
-        image: null,
-        size: side,
-        placeholderSeed: card.id,
+    return OnlineCardOpen(
+      card: card,
+      installId: installId,
+      builder: (context, onOpen) => KGridCard(
         circle: round,
+        title: card.title,
+        subtitle: card.artist ?? card.subtitle,
+        onTap: onOpen,
+        coverBuilder: (context, side) => KCover(
+          image: null,
+          size: side,
+          placeholderSeed: card.id,
+          circle: round,
+        ),
       ),
     );
   }

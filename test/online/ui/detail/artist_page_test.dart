@@ -1,0 +1,148 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:kanaru/src/online/domain/contract/online_detail.dart';
+import 'package:kanaru/src/online/domain/contract/online_page.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+
+import '../online_ui_support.dart' show sourceId;
+import 'detail_support.dart';
+
+final _l10n = lookupAppLocalizations(const Locale('vi'));
+
+const _head = DetailHeader(
+  title: 'The Weeknd',
+  subtitle: 'Canadian singer',
+  description: 'Abel Tesfaye, born in Toronto.',
+);
+
+OnlineCard _hit(int i) => albumSong(i + 10, plays: i == 0 ? 12000000 : null);
+
+Future<DetailHarness> _open(
+  WidgetTester tester, {
+  List<OnlineCard> tracks = const [],
+  List<PageSection>? sections,
+  double width = 412,
+}) async {
+  final h = await pumpDetail(
+    tester,
+    kind: OnlineCardKind.artist,
+    id: 'ar1',
+    nameHint: 'The Weeknd',
+    width: width,
+  );
+  await h.answer(
+    tester,
+    answerWith(
+      head: _head,
+      tracks: tracks,
+      sections:
+          sections ??
+          [
+            PageSection(
+              title: 'Bài nổi bật',
+              layout: SectionLayout.list,
+              cards: [for (var i = 0; i < 7; i++) _hit(i)],
+            ),
+            const PageSection(
+              title: 'Album',
+              layout: SectionLayout.shelf,
+              cards: [
+                OnlineCard(
+                  kind: OnlineCardKind.album,
+                  id: 'al1',
+                  title: 'After Hours',
+                ),
+              ],
+            ),
+          ],
+    ),
+  );
+  return h;
+}
+
+void main() {
+  testWidgets('a round hero, "Nghệ sĩ · Audius" and the subtitle', (
+    tester,
+  ) async {
+    await _open(tester);
+    expect(tester.widget<KDetailHero>(find.byType(KDetailHero)).circle, isTrue);
+    expect(find.text('Nghệ sĩ · Audius'), findsOneWidget);
+    expect(find.text('Canadian singer'), findsOneWidget);
+    expect(find.text('Abel Tesfaye, born in Toronto.'), findsOneWidget);
+    expect(find.text(_l10n.onlineSourceLine('Audius')), findsOneWidget);
+  });
+
+  testWidgets('the row has shuffle only; it plays tracks, then list tracks', (
+    tester,
+  ) async {
+    final h = await _open(tester, tracks: [albumSong(0), albumSong(1)]);
+    expect(find.byTooltip(_l10n.libraryPlay), findsNothing);
+    await tester.tap(find.byTooltip(_l10n.libraryShuffle));
+    await tester.pump();
+    final call = h.play.calls.single;
+    expect(call.shuffle, isTrue);
+    expect(call.cards.map((c) => c.id), [
+      't0',
+      't1',
+      for (var i = 0; i < 7; i++) 't${i + 10}',
+    ]);
+  });
+
+  testWidgets('a list section shows five rows with plays, no arrow', (
+    tester,
+  ) async {
+    final h = await _open(tester);
+    expect(find.text('Bài nổi bật'), findsOneWidget);
+    expect(find.byType(KMediaCard), findsNWidgets(5));
+    // The compact number format puts its own kind of space in the text.
+    expect(
+      find.textContaining(_l10n.onlinePlaysCount(12000000)),
+      findsOneWidget,
+    );
+    // A tap plays the section's shown rows.
+    await tester.tap(find.text('Scared To Live 11'));
+    await tester.pump();
+    final call = h.play.calls.single;
+    expect(call.cards, hasLength(5));
+    expect(call.tapped, 1);
+  });
+
+  testWidgets('the artist\'s own tracks are plain rows with covers', (
+    tester,
+  ) async {
+    final h = await _open(
+      tester,
+      tracks: [albumSong(0), albumSong(1)],
+      sections: const [],
+    );
+    expect(find.byType(KMediaCard), findsNWidgets(2));
+    await tester.tap(find.text('Too Late'));
+    await tester.pump();
+    expect(h.play.calls.single.cards.map((c) => c.id), ['t0', 't1']);
+  });
+
+  testWidgets('an album card of the shelf opens its page', (tester) async {
+    final h = await _open(
+      tester,
+      sections: const [
+        PageSection(
+          title: 'Album',
+          layout: SectionLayout.shelf,
+          cards: [
+            OnlineCard(
+              kind: OnlineCardKind.album,
+              id: 'al1',
+              title: 'After Hours',
+            ),
+          ],
+        ),
+      ],
+    );
+    await tester.tap(find.text('After Hours'));
+    await tester.pump();
+    await tester.pump();
+    expect(h.location, '/online/source/$sourceId/album/al1');
+  });
+}

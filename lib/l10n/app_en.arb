@@ -8593,7 +8593,7 @@
     "placeholders": {
       "count": {
         "type": "int",
-        "format": "decimalPattern"
+        "format": "compact"
       }
     }
   },

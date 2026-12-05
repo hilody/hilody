@@ -1,0 +1,282 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
+import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:kanaru/src/online/domain/contract/online_detail.dart';
+import 'package:kanaru/src/online/domain/contract/online_page.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+
+import '../online_ui_support.dart' show iconButton, sourceId;
+import 'detail_support.dart';
+
+final _l10n = lookupAppLocalizations(const Locale('vi'));
+
+const _head = DetailHeader(
+  title: 'After Hours',
+  artists: [CardRef(id: 'ar1', name: 'The Weeknd')],
+  year: 2020,
+  trackCount: 4,
+);
+
+List<OnlineCard> _tracks(int n) => [
+  for (var i = 0; i < n; i++) albumSong(i, lyrics: i == 1),
+];
+
+Future<DetailHarness> _open(
+  WidgetTester tester, {
+  int rows = 4,
+  String? next,
+  List<PageSection> sections = const [],
+  DetailHeader head = _head,
+  double width = 412,
+  double textScale = 1,
+}) async {
+  final h = await pumpDetail(
+    tester,
+    nameHint: 'After Hours',
+    width: width,
+    textScale: textScale,
+  );
+  await h.answer(
+    tester,
+    answerWith(
+      head: head,
+      tracks: _tracks(rows),
+      next: next,
+      sections: sections,
+    ),
+  );
+  return h;
+}
+
+void main() {
+  testWidgets('while loading it shows the skeleton and an empty header', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpDetail(tester, nameHint: 'After Hours');
+    expect(find.bySemanticsLabel(_l10n.onlineLoading), findsOneWidget);
+    expect(find.text('After Hours'), findsNothing);
+    expect(find.byType(KMediaCardSkeletonList), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('the hero says what the album is and who made it', (
+    tester,
+  ) async {
+    await _open(tester);
+    expect(find.text('After Hours'), findsOneWidget);
+    expect(find.text('The Weeknd'), findsWidgets);
+    // Source, year, count and the length (every row is loaded with one).
+    expect(
+      find.text('Album · Audius · 2020 · 4 bài · 12 phút'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the length waits until every page is loaded', (tester) async {
+    await _open(tester, next: 'n1');
+    expect(find.text('Album · Audius · 2020 · 4 bài'), findsOneWidget);
+  });
+
+  testWidgets('rows are numbered, tag lyrics and play from the tapped one', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final h = await _open(tester);
+    // A row is read "number. title ...".
+    expect(
+      tester.getSemantics(find.text('Alone Again')).label,
+      startsWith('1.'),
+    );
+    expect(
+      tester.getSemantics(find.text('Scared To Live')).label,
+      startsWith('4.'),
+    );
+    expect(find.text(_l10n.onlineLyricsBadge), findsOneWidget);
+    expect(find.byType(KCover), findsWidgets);
+    await tester.tap(find.text('Too Late'));
+    await tester.pump();
+    final call = h.play.calls.single;
+    expect(call.tapped, 1);
+    expect(call.cards.map((c) => c.id), ['t0', 't1', 't2', 't3']);
+    expect(call.shuffle, isFalse);
+    handle.dispose();
+  });
+
+  testWidgets('the hero plays from the top and shuffles from a random row', (
+    tester,
+  ) async {
+    final h = await _open(tester);
+    await tester.tap(find.byTooltip(_l10n.libraryPlay));
+    await tester.pump();
+    await tester.tap(find.byTooltip(_l10n.libraryShuffle));
+    await tester.pump();
+    expect(h.play.calls.first.tapped, 0);
+    expect(h.play.calls.first.shuffle, isFalse);
+    expect(h.play.calls.last.shuffle, isTrue);
+    expect(h.play.calls.last.cards, hasLength(4));
+  });
+
+  testWidgets('play and shuffle are off while no track is loaded', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _open(
+      tester,
+      rows: 0,
+      sections: [
+        PageSection(
+          title: 'Album khác',
+          layout: SectionLayout.shelf,
+          cards: const [
+            OnlineCard(kind: OnlineCardKind.album, id: 'a2', title: 'Starboy'),
+          ],
+        ),
+      ],
+    );
+    for (final label in [_l10n.libraryPlay, _l10n.libraryShuffle]) {
+      expect(
+        tester.getSemantics(find.byTooltip(label)),
+        isSemantics(
+          tooltip: label,
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: false,
+        ),
+      );
+    }
+    handle.dispose();
+  });
+
+  testWidgets('the artist name opens the artist page', (tester) async {
+    final h = await _open(tester);
+    await tester.tap(find.text('The Weeknd').first);
+    await tester.pump();
+    await tester.pump();
+    expect(h.location, '/online/source/$sourceId/artist/ar1');
+  });
+
+  testWidgets('without the artist script the name is plain text', (
+    tester,
+  ) async {
+    final h = await pumpDetail(
+      tester,
+      nameHint: 'After Hours',
+      capabilities: const OnlineCapabilities(album: true),
+    );
+    await h.answer(tester, answerWith(head: _head, tracks: _tracks(2)));
+    await tester.tap(find.text('The Weeknd').first);
+    await tester.pump();
+    expect(h.location, '/online/source/$sourceId/album/alb-1');
+  });
+
+  testWidgets('sections come after the rows and a repeat of them is gone', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      rows: 2,
+      sections: [
+        PageSection(
+          title: 'Repeat',
+          layout: SectionLayout.list,
+          cards: _tracks(2),
+        ),
+        PageSection(
+          title: 'Album khác của The Weeknd',
+          layout: SectionLayout.shelf,
+          cards: const [
+            OnlineCard(kind: OnlineCardKind.album, id: 'a2', title: 'Starboy'),
+          ],
+        ),
+      ],
+    );
+    expect(find.text('Repeat'), findsNothing);
+    expect(find.text('Album khác của The Weeknd'), findsOneWidget);
+    expect(find.text('Starboy'), findsOneWidget);
+  });
+
+  testWidgets('the next page loads near the end; no end-of-list line', (
+    tester,
+  ) async {
+    final h = await _open(tester, next: 'n1');
+    expect(find.text(_l10n.onlineLoadingMore), findsOneWidget);
+    // The short list is inside one viewport of its end: the page asks.
+    final second = h.client.details.last;
+    expect(second.next, 'n1');
+    second.answer(
+      answerWith(
+        head: _head,
+        tracks: [for (var i = 4; i < 6; i++) albumSong(i)],
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Alone Again 4'), findsOneWidget);
+    expect(find.text(_l10n.onlineLoadingMore), findsNothing);
+    expect(find.text('Hết danh sách'), findsNothing);
+  });
+
+  for (final width in [412.0, 1280.0]) {
+    testWidgets('a long list at ${width.round()} dp asks for one page only '
+        'until the list is scrolled near its end', (tester) async {
+      final h = await _open(tester, rows: 60, next: 'n1', width: width);
+      await tester.pump();
+      expect(h.client.details, hasLength(1));
+      await tester.drag(
+        find.byType(CustomScrollView).last,
+        const Offset(0, -20000),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(h.client.details, hasLength(2));
+      expect(h.client.details.last.next, 'n1');
+    });
+  }
+
+  testWidgets('a wide window keeps the hero in the 320 dp column', (
+    tester,
+  ) async {
+    await _open(tester, width: 1280, rows: 3);
+    expect(tester.getSize(find.byType(KDetailHero)).width, 320);
+  });
+
+  testWidgets('a long Vietnamese name at 200 % wraps without overflow', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      textScale: 2,
+      head: const DetailHeader(
+        title: 'Những bản tình ca đẹp nhất của thập niên chín mươi',
+        artists: [CardRef(id: 'ar1', name: 'Nghệ sĩ có một cái tên rất dài')],
+        description:
+            'Một album được thu âm trong nhiều năm, gồm những bài hát.',
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the name moves to the header once it scrolls away', (
+    tester,
+  ) async {
+    await _open(tester, rows: 30);
+    final inHeader = find.descendant(
+      of: find.byType(PageHeader),
+      matching: find.text('After Hours'),
+    );
+    expect(inHeader, findsNothing);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -700));
+    await tester.pumpAndSettle();
+    expect(inHeader, findsOneWidget);
+  });
+
+  testWidgets('back returns to the page below', (tester) async {
+    final h = await _open(tester);
+    await tester.tap(iconButton(KIcons.back));
+    await tester.pumpAndSettle();
+    expect(h.location, '/online');
+  });
+}
