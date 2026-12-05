@@ -112,6 +112,10 @@ void main() {
       );
       final l10n = pageL10n(t);
       await _openMenu(t, 'Alpha');
+      // The sheet keeps clear of the gesture band, so the row can sit below
+      // the visible part of the menu: scroll the menu to it first.
+      await t.ensureVisible(find.text(l10n.libraryMenuAddToPlaylist));
+      await t.pump();
       await t.tap(find.text(l10n.libraryMenuAddToPlaylist));
       await settlePlaylistPage(t);
       expect(find.text(l10n.playlistPickerTitle), findsOneWidget);
