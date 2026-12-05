@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,8 +15,7 @@ import '../../../../playback/state/seek_bar_style_provider.dart';
 /// Undo only applies while the style still has no stored change, so a later
 /// edit of the user is never overwritten.
 void resetSeekStyle(
-  BuildContext context,
-  WidgetRef ref, {
+  BuildContext context, {
   required String tuningId,
   required String name,
   required bool plugin,

@@ -71,7 +71,6 @@ class SeekBarStyleSheet extends ConsumerWidget {
         onReset: rows.isChanged
             ? () => resetSeekStyle(
                 context,
-                ref,
                 tuningId: style.name,
                 name: name,
                 plugin: false,

@@ -183,7 +183,6 @@ class SeekBarPluginSheet extends ConsumerWidget {
       onReset: changed
           ? () => resetSeekStyle(
               context,
-              ref,
               tuningId: PluginStyleOrigin.tuningId(installId),
               name: plugin.name,
               plugin: true,
