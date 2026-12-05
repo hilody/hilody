@@ -25,6 +25,7 @@ Map<String, Object?> albumCard(int i) => {
   'kind': 'album',
   'id': 'alb-$i',
   'title': const ['After Hours', 'Dawn FM', 'Starboy', 'Beauty Behind'][i % 4],
+  'webUrl': 'https://audius.example/the-weeknd/albums/$i',
   'subtitle': const [
     'The Weeknd · 2020',
     'The Weeknd · 2022',
@@ -36,6 +37,7 @@ Map<String, Object?> albumCard(int i) => {
 Map<String, Object?> artistCard(int i) => {
   'kind': 'artist',
   'id': 'art-$i',
+  'webUrl': 'https://audius.example/artists/$i',
   'title': const [
     'The Weeknd',
     'Ed Sheeran',
@@ -64,6 +66,7 @@ Map<String, Object?> track(String prefix, int i, {bool plays = false}) {
         : '$title (${i ~/ _albumTracks.length})',
     'artist': 'The Weeknd',
     'durationMs': seconds * 1000,
+    'webUrl': 'https://audius.example/the-weeknd/$prefix-$i',
     'hasLyrics': i % 3 == 0,
     'albums': [
       {'id': 'alb-0', 'title': 'After Hours'},
