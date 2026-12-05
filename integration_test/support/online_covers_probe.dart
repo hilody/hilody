@@ -171,32 +171,70 @@ Iterable<Element> _remoteCovers(Finder? scope) {
   );
 }
 
-/// The `mpris:artUrl` of Kanaru's MPRIS player through `playerctl`, or null
-/// when this is not Linux, `playerctl` is missing or no Kanaru player is on
-/// the bus (the caller then logs it for the driver to check by hand).
+/// The `mpris:artUrl` of Kanaru's MPRIS player, or null when this is not
+/// Linux or no Kanaru player is readable (the caller then logs it for the
+/// driver to check by hand). Tries `playerctl` first, then `busctl --user`.
 Future<String?> mprisArtUrl(WidgetTester tester) async {
   if (!Platform.isLinux) return null;
   return tester.runAsync<String?>(() async {
-    try {
-      final list = await Process.run('playerctl', ['-l']);
-      if (list.exitCode != 0) return null;
-      final names = (list.stdout as String)
-          .split('\n')
-          .map((s) => s.trim())
-          .where((s) => s.toLowerCase().contains('kanaru'));
-      for (final name in names) {
-        final art = await Process.run('playerctl', [
-          '-p',
-          name,
-          'metadata',
-          'mpris:artUrl',
-        ]);
-        final url = (art.stdout as String).trim();
-        if (art.exitCode == 0 && url.isNotEmpty) return url;
-      }
-      return null;
-    } on ProcessException {
-      return null;
-    }
+    return await _artViaPlayerctl() ?? await _artViaBusctl();
   });
+}
+
+Future<String?> _artViaPlayerctl() async {
+  try {
+    final list = await Process.run('playerctl', ['-l']);
+    if (list.exitCode != 0) return null;
+    final names = (list.stdout as String)
+        .split('\n')
+        .map((s) => s.trim())
+        .where((s) => s.toLowerCase().contains('kanaru'));
+    for (final name in names) {
+      final art = await Process.run('playerctl', [
+        '-p',
+        name,
+        'metadata',
+        'mpris:artUrl',
+      ]);
+      final url = (art.stdout as String).trim();
+      if (art.exitCode == 0 && url.isNotEmpty) return url;
+    }
+  } on ProcessException {
+    // playerctl not installed: the caller falls back to busctl.
+  }
+  return null;
+}
+
+/// Reads the art over D-Bus: lists `org.mpris.MediaPlayer2.*` names on the
+/// session bus, then `busctl --user get-property ... Metadata` (output like
+/// `a{sv} 3 "mpris:artUrl" s "file:///..." ...`).
+Future<String?> _artViaBusctl() async {
+  try {
+    final list = await Process.run('busctl', ['--user', '--no-pager', 'list']);
+    if (list.exitCode != 0) return null;
+    final names = <String>{
+      for (final m in RegExp(
+        r'org\.mpris\.MediaPlayer2\.\S+',
+      ).allMatches(list.stdout as String))
+        m.group(0)!,
+    }.where((n) => n.toLowerCase().contains('kanaru'));
+    for (final name in names) {
+      final res = await Process.run('busctl', [
+        '--user',
+        'get-property',
+        name,
+        '/org/mpris/MediaPlayer2',
+        'org.mpris.MediaPlayer2.Player',
+        'Metadata',
+      ]);
+      if (res.exitCode != 0) continue;
+      final m = RegExp(r'"mpris:artUrl"\s+s\s+"([^"]*)"')
+          .firstMatch(res.stdout as String);
+      final url = m?.group(1) ?? '';
+      if (url.isNotEmpty) return url;
+    }
+  } on ProcessException {
+    // busctl missing: no reader available.
+  }
+  return null;
 }

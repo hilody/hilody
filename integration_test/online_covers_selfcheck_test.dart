@@ -221,7 +221,7 @@ Future<void> _run(WidgetTester tester) async {
       );
       selfcheck('3 Now Playing desktop shot taken (queue panel in it)');
     }
-    router.pop();
+    router.go('/library/songs');
     await tester.pumpAndSettle();
     selfcheck('3 queue sheet/menu not opened by this test: check by hand');
 
@@ -231,7 +231,7 @@ Future<void> _run(WidgetTester tester) async {
     if (art == null) {
       selfcheck(
         '4 media session: not readable from the app. Linux: run '
-        '`playerctl metadata mpris:artUrl` now (expect file://$root4/...); '
+        '`playerctl metadata mpris:artUrl` (or busctl --user) now (expect file://$root4/...); '
         'Android: `adb shell dumpsys media_session | grep -i -A3 metadata`',
       );
     } else {
