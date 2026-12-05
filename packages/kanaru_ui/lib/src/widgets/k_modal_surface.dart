@@ -59,7 +59,8 @@ Future<T?> kShowDialogCard<T>(
 /// (the box shrinks with the keyboard; with no text field it changes nothing),
 /// and exactly that much when [fixedHeight]. [bottomGap] sits under the
 /// content, above the keyboard. [keyboardAware] false leaves the sheet as it
-/// is while the keyboard is up (no shrinking, no extra padding). [scrimAlpha] null keeps the theme scrim.
+/// is while the keyboard is up (no shrinking); it pads the bottom by the
+/// largest system bottom inset plus [bottomGap]. [scrimAlpha] null keeps the theme scrim.
 /// Internal to kanaru_ui (not exported).
 Future<T?> kShowBottomSheet<T>(
   BuildContext context, {
@@ -94,13 +95,19 @@ Future<T?> kShowBottomSheet<T>(
       // The keyboard shrinks the room the content may use.
       if (!keyboardAware) {
         // The route's safe area leaves the bottom alone: the last row must
-        // clear the system navigation bar.
+        // clear the system navigation area. Gesture navigation reports it
+        // differently per phone (padding, view padding or gesture insets,
+        // and MIUI full-screen gestures report none at all), so take the
+        // largest and keep [bottomGap] as the floor.
+        final media = MediaQuery.of(context);
+        final system = math.max(
+          media.padding.bottom,
+          math.max(media.viewPadding.bottom, media.systemGestureInsets.bottom),
+        );
         return KRowEdgesScope(
           edges: KRowEdges.fullBleed,
           child: Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.paddingOf(context).bottom,
-            ),
+            padding: EdgeInsets.only(bottom: system + bottomGap),
             child: builder(context),
           ),
         );

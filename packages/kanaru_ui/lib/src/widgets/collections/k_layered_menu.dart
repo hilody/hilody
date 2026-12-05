@@ -47,7 +47,9 @@ Future<void> showKLayeredMenu(
       context,
       builder: body,
       maxHeight: height,
-      bottomGap: 0,
+      // Some phones report no bottom inset at all (MIUI full-screen
+      // gestures): the gap keeps the last row off the gesture area.
+      bottomGap: KSpace.x6,
       keyboardAware: false,
     );
   }
