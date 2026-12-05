@@ -377,4 +377,29 @@ void main() {
       expect(t.withoutKey(id, 'stroke', origin: flatOrigin), _empty);
     });
   });
+
+  group('entryOf / withEntry (undo of a reset)', () {
+    test('entryOf is null without changes, else a copy of them', () {
+      final t = _empty.withValue('bars', 'density', 'dense');
+      expect(_empty.entryOf('bars'), isNull);
+      expect(t.entryOf('bars'), {'density': 'dense'});
+      expect(() => t.entryOf('bars')!['x'] = 'y', throwsUnsupportedError);
+    });
+
+    test('withEntry puts the exact values back after withoutStyle', () {
+      final t = _empty
+          .withValue('bars', 'density', 'dense')
+          .withValue('bars', 'rest', 'outline')
+          .withValue('dots', 'density', 'loose');
+      final entry = t.entryOf('bars');
+      final reset = t.withoutStyle('bars');
+      expect(reset.entryOf('bars'), isNull);
+      expect(reset.withEntry('bars', entry), t);
+    });
+
+    test('a null entry removes the style', () {
+      final t = _empty.withValue('bars', 'density', 'dense');
+      expect(t.withEntry('bars', null), _empty);
+    });
+  });
 }

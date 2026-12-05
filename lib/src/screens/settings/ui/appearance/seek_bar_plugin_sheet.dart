@@ -17,6 +17,7 @@ import '../../../plugins/remove/remove_flow.dart';
 import 'seek_bar_preview_card.dart';
 import 'seek_bar_preview_clock.dart';
 import 'seek_bar_style_labels.dart';
+import 'seek_bar_style_reset.dart';
 import 'seek_bar_style_rows.dart';
 
 /// Opens the sheet of the installed plugin [installId] (bottom sheet on the
@@ -43,8 +44,9 @@ Future<void> showSeekBarPluginSheet(
 /// "Tuỳ chỉnh · {plugin}": the plugin variant of the style sheet. Màu (own
 /// colours or the page's), the rows of its base with the plugin's own values
 /// as the origin, rows the plugin fixes locked with their reason, the ★
-/// switch for a flat or squiggle base, "reset all to the plugin" and 🗑.
-/// A plugin that cannot be read gets the reason and the 🗑 only.
+/// switch for a flat or squiggle base, the ↺ in the header (the whole plugin
+/// back to its own values) and 🗑 alone at the bottom. A plugin that cannot be
+/// read gets the reason and the 🗑 only (nothing to reset).
 class SeekBarPluginSheet extends ConsumerWidget {
   const SeekBarPluginSheet({
     super.key,
@@ -87,12 +89,8 @@ class SeekBarPluginSheet extends ConsumerWidget {
           ? _readable(context, ref, l10n, plugin)
           : _unreadable(context, ref, l10n, plugin),
     );
-    // The side sheet is a route above the root scaffold: it gets a messenger
-    // of its own (see the built-in sheet).
-    if (FormFactor.of(context) != FormFactor.desktop) return frame;
-    return ScaffoldMessenger(
-      child: Scaffold(backgroundColor: Colors.transparent, body: frame),
-    );
+    // The toast (with Hoàn tác) must show over the sheet, bottom or side.
+    return KSheetToastHost(child: frame);
   }
 
   void _remove(BuildContext context, WidgetRef ref) {
@@ -164,8 +162,6 @@ class SeekBarPluginSheet extends ConsumerWidget {
       write: (key, value) => notifier.update(
         (t) => origin.withValue(t, installId, key, value.name),
       ),
-      reset: (key) =>
-          notifier.update((t) => origin.withoutKey(t, installId, key)),
     );
     final changed = origin.changedKeys(tuning, installId).isNotEmpty;
     final author = plugin.author;
@@ -179,17 +175,15 @@ class SeekBarPluginSheet extends ConsumerWidget {
       subline: author == null || author.isEmpty
           ? l10n.settingsSeekBarSublinePlugin(base)
           : l10n.settingsSeekBarSublinePluginBy(base, author),
-      resetLabel: l10n.settingsSeekBarResetAllPlugin,
-      resetEnabled: changed,
-      onReset: () {
-        notifier.update(
-          (t) => t.withoutStyle(PluginStyleOrigin.tuningId(installId)),
-        );
-        showAppSnackBar(
-          context,
-          l10n.settingsSeekBarResetAllPluginDone(plugin.name),
-        );
-      },
+      resetTooltip: l10n.settingsSeekBarResetPluginTooltip(plugin.name),
+      onReset: changed
+          ? () => resetSeekStyle(
+              context,
+              tuningId: PluginStyleOrigin.tuningId(installId),
+              name: plugin.name,
+              plugin: true,
+            )
+          : null,
       removeTooltip: l10n.settingsSeekBarRemovePlugin,
       onRemove: () => _remove(context, ref),
       children: [
@@ -242,12 +236,6 @@ class SeekBarPluginSheet extends ConsumerWidget {
       onChanged: (v) => notifier.update(
         (t) => origin.withValue(t, installId, 'colour', v ? 'mine' : 'plugin'),
       ),
-      resetLabel: mine ? l10n.settingsSeekBarColourBackToPlugin : null,
-      onReset: mine
-          ? () => notifier.update(
-              (t) => origin.withoutKey(t, installId, 'colour'),
-            )
-          : null,
       segments: [
         KSegment<bool>(
           value: false,
@@ -291,7 +279,7 @@ class SeekBarPluginSheet extends ConsumerWidget {
                 if (ref.read(seekFallbackChoiceProvider) != target) {
                   notifier.set(target);
                 }
-                showAppSnackBar(
+                KSheetToastHost.show(
                   context,
                   l10n.settingsSeekBarFallbackMoved(plugin.name),
                 );

@@ -88,17 +88,32 @@
   "settingsSeekBarDescMirror": "Bars standing on a baseline, with a reflection below.",
   "settingsSeekBarDescSquiggle": "A wavy line that follows the track, no waveform needed.",
   "settingsSeekBarDescFlat": "The familiar straight bar, no waveform needed.",
-  "settingsSeekBarRowReset": "Back to default ({value})",
-  "@settingsSeekBarRowReset": {
+  "settingsSeekBarResetTooltip": "Reset {style} to default",
+  "@settingsSeekBarResetTooltip": {
     "placeholders": {
-      "value": {
+      "style": {
         "type": "String"
       }
     }
   },
-  "settingsSeekBarResetAll": "Reset all to default",
-  "settingsSeekBarResetAllDone": "{style} reset to default.",
-  "@settingsSeekBarResetAllDone": {
+  "settingsSeekBarResetPluginTooltip": "Reset {style} to the plugin's",
+  "@settingsSeekBarResetPluginTooltip": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarResetDone": "{style} set to default.",
+  "@settingsSeekBarResetDone": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarResetPluginDone": "{style} set to the plugin's.",
+  "@settingsSeekBarResetPluginDone": {
     "placeholders": {
       "style": {
         "type": "String"
@@ -679,57 +694,7 @@
   "settingsSeekBarColourMine": "My colour",
   "settingsSeekBarColourOwnDesc": "Keeps the colours the plugin sets. Changing the colour on the Seek bar page does not affect this style.",
   "settingsSeekBarColourMineDesc": "Uses the Colour section of the Seek bar page. The options below do not change.",
-  "settingsSeekBarColourBackToPlugin": "Back to the plugin's",
   "settingsSeekBarColourRoleOnly": "This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.",
-  "settingsSeekBarColourNoticeOwn": "{plugin} uses its own colours from the plugin, so the colours below do not apply to it yet.",
-  "@settingsSeekBarColourNoticeOwn": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarColourNoticeUse": "Use the colours below for {plugin}",
-  "@settingsSeekBarColourNoticeUse": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarColourNoticeMine": "{plugin} uses the colours below instead of the plugin's.",
-  "@settingsSeekBarColourNoticeMine": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarColourNoticeBack": "Give {plugin} its plugin colours back",
-  "@settingsSeekBarColourNoticeBack": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarRowResetPlugin": "Back to the plugin's ({value})",
-  "@settingsSeekBarRowResetPlugin": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarResetAllPlugin": "Reset all to the plugin's",
-  "settingsSeekBarResetAllPluginDone": "{plugin} reset to the plugin's.",
-  "@settingsSeekBarResetAllPluginDone": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarRemovePlugin": "Remove plugin",
   "settingsSeekBarLockedOff": "Off",
   "settingsSeekBarLockedImage": "Plugin image",

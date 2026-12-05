@@ -9,22 +9,20 @@ import '../../../../playback/domain/seek_style_tuning.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
 
 /// The parameter rows of one built-in style, each a [KSegmentedRow] over the
-/// stored tuning. A row that differs from the style's origin gets its own
-/// "back to default (value)" button; [write] and [reset] change one key.
+/// stored tuning; [write] changes one key. Resetting is the sheet header's one
+/// ↺, never a row's.
 ///
 /// [SeekStyleRows.plugin] builds the rows of a plugin style instead: its
-/// origin is what the plugin declares, a row the plugin fixes is a locked
-/// row with its reason, and the reset button says "Về gốc plugin".
+/// origin is what the plugin declares and a row the plugin fixes is a locked
+/// row with its reason.
 class SeekStyleRows {
   SeekStyleRows({
     required this.l10n,
     required this.style,
     required this.tuning,
     required this.write,
-    required this.reset,
   }) : plugin = null,
        installId = null,
-       _origin = seekOriginOf(style.name) ?? const {},
        _changed = tuning
            .changedKeys(style.name, seekOriginOf(style.name) ?? const {})
            .toSet();
@@ -35,9 +33,7 @@ class SeekStyleRows {
     required String this.installId,
     required this.tuning,
     required this.write,
-    required this.reset,
   }) : style = plugin.base,
-       _origin = plugin.values,
        _changed = plugin.changedKeys(tuning, installId).toSet();
 
   final AppLocalizations l10n;
@@ -48,9 +44,7 @@ class SeekStyleRows {
   final PluginStyleOrigin? plugin;
   final String? installId;
   final void Function(String key, Enum value) write;
-  final void Function(String key) reset;
 
-  final Map<String, String> _origin;
   final Set<String> _changed;
 
   /// Whether the style differs from its origin in any row.
@@ -190,26 +184,11 @@ class SeekStyleRows {
         ),
       );
     }
-    final changed = _changed.contains(key);
-    // The label of the origin value; its raw name if it is not listed.
-    final originLabel =
-        labels.entries
-            .where((e) => e.key.name == _origin[key])
-            .map((e) => e.value)
-            .firstOrNull ??
-        _origin[key] ??
-        '';
     return KSegmentedRow<T>(
       title: title,
       value: value,
       description: description,
       onChanged: (v) => write(key, v),
-      resetLabel: !changed
-          ? null
-          : plugin == null
-          ? l10n.settingsSeekBarRowReset(originLabel)
-          : l10n.settingsSeekBarRowResetPlugin(originLabel),
-      onReset: changed ? () => reset(key) : null,
       segments: [
         for (final e in labels.entries)
           KSegment<T>(value: e.key, label: e.value),

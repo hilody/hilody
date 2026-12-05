@@ -15,6 +15,7 @@ export 'k_customise_sheet_frame.dart';
 export 'k_locked_row.dart' show KLockedRow, KLockedValue;
 export 'k_seek_style_card.dart';
 export 'k_sheet_lazy_list.dart';
+export 'k_sheet_toast_host.dart';
 export 'preview_card.dart';
 export 'progress_notice_card.dart';
 export 'reorderable_toggle_list.dart';

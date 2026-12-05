@@ -49,7 +49,6 @@ import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
 import 'package:kanaru/src/screens/settings/state/display_settings.dart';
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_group.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_notice.dart';
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_sheet.dart';
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -1023,18 +1022,6 @@ void main() {
           finding('$prefix: Xem trước shows no Lottie thumb (not required)');
         }
 
-        // Màu notice: vinyl has no own colours, so none.
-        final colourNotice = find.descendant(
-          of: find.byType(SeekBarPluginColourNotice),
-          matching: find.byType(KInlineNotice),
-        );
-        await reveal(find.byType(SeekBarPluginColourNotice));
-        check(
-          colourNotice.evaluate().isEmpty,
-          '$prefix: Màu notice shown for vinyl (no own colours)',
-        );
-        await shot('$prefix-colour-vinyl-no-notice');
-
         // The Con trỏ row of the vinyl sheet.
         await reveal(cardTitled(nameOf('vinyl')));
         await tapC(cardTitled(nameOf('vinyl')));
@@ -1096,31 +1083,12 @@ void main() {
         );
         await settle();
 
-        // Màu notice with a bold name: Neon has own colours.
+        // Neon has own colours; the Màu section shows no notice for it.
         if (ids.containsKey('neon')) {
           final neon = nameOf('neon');
           await choose('neon');
           await openPage();
-          await reveal(find.byType(SeekBarPluginColourNotice));
-          final n = find.descendant(
-            of: find.byType(SeekBarPluginColourNotice),
-            matching: find.byType(KInlineNotice),
-          );
-          check(n.evaluate().isNotEmpty, '$prefix: Màu notice missing (Neon)');
-          if (n.evaluate().isNotEmpty) {
-            final w = tester.widget<KInlineNotice>(n.first);
-            final bold = _boldName(tester, n.first, neon);
-            note(
-              '$prefix Màu notice: emphasis="${w.emphasis}" bold=$bold '
-              'message="${w.message}"',
-            );
-            check(
-              w.emphasis == neon,
-              '$prefix: Màu notice emphasis ${w.emphasis}',
-            );
-            check(bold, '$prefix: Màu notice name is not bold');
-          }
-          await shot('$prefix-colour-notice-neon');
+          await shot('$prefix-colour-neon-no-notice');
 
           // Xem trước notice: Neon unreadable.
           final row = await (db.select(

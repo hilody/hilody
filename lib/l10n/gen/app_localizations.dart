@@ -4702,23 +4702,29 @@ abstract class AppLocalizations {
   /// **'The familiar straight bar, no waveform needed.'**
   String get settingsSeekBarDescFlat;
 
-  /// No description provided for @settingsSeekBarRowReset.
+  /// No description provided for @settingsSeekBarResetTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Back to default ({value})'**
-  String settingsSeekBarRowReset(String value);
+  /// **'Reset {style} to default'**
+  String settingsSeekBarResetTooltip(String style);
 
-  /// No description provided for @settingsSeekBarResetAll.
+  /// No description provided for @settingsSeekBarResetPluginTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Reset all to default'**
-  String get settingsSeekBarResetAll;
+  /// **'Reset {style} to the plugin\'s'**
+  String settingsSeekBarResetPluginTooltip(String style);
 
-  /// No description provided for @settingsSeekBarResetAllDone.
+  /// No description provided for @settingsSeekBarResetDone.
   ///
   /// In en, this message translates to:
-  /// **'{style} reset to default.'**
-  String settingsSeekBarResetAllDone(String style);
+  /// **'{style} set to default.'**
+  String settingsSeekBarResetDone(String style);
+
+  /// No description provided for @settingsSeekBarResetPluginDone.
+  ///
+  /// In en, this message translates to:
+  /// **'{style} set to the plugin\'s.'**
+  String settingsSeekBarResetPluginDone(String style);
 
   /// No description provided for @settingsSeekBarFallbackSwitch.
   ///
@@ -6148,59 +6154,11 @@ abstract class AppLocalizations {
   /// **'Uses the Colour section of the Seek bar page. The options below do not change.'**
   String get settingsSeekBarColourMineDesc;
 
-  /// No description provided for @settingsSeekBarColourBackToPlugin.
-  ///
-  /// In en, this message translates to:
-  /// **'Back to the plugin\'s'**
-  String get settingsSeekBarColourBackToPlugin;
-
   /// No description provided for @settingsSeekBarColourRoleOnly.
   ///
   /// In en, this message translates to:
   /// **'This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.'**
   String get settingsSeekBarColourRoleOnly;
-
-  /// No description provided for @settingsSeekBarColourNoticeOwn.
-  ///
-  /// In en, this message translates to:
-  /// **'{plugin} uses its own colours from the plugin, so the colours below do not apply to it yet.'**
-  String settingsSeekBarColourNoticeOwn(String plugin);
-
-  /// No description provided for @settingsSeekBarColourNoticeUse.
-  ///
-  /// In en, this message translates to:
-  /// **'Use the colours below for {plugin}'**
-  String settingsSeekBarColourNoticeUse(String plugin);
-
-  /// No description provided for @settingsSeekBarColourNoticeMine.
-  ///
-  /// In en, this message translates to:
-  /// **'{plugin} uses the colours below instead of the plugin\'s.'**
-  String settingsSeekBarColourNoticeMine(String plugin);
-
-  /// No description provided for @settingsSeekBarColourNoticeBack.
-  ///
-  /// In en, this message translates to:
-  /// **'Give {plugin} its plugin colours back'**
-  String settingsSeekBarColourNoticeBack(String plugin);
-
-  /// No description provided for @settingsSeekBarRowResetPlugin.
-  ///
-  /// In en, this message translates to:
-  /// **'Back to the plugin\'s ({value})'**
-  String settingsSeekBarRowResetPlugin(String value);
-
-  /// No description provided for @settingsSeekBarResetAllPlugin.
-  ///
-  /// In en, this message translates to:
-  /// **'Reset all to the plugin\'s'**
-  String get settingsSeekBarResetAllPlugin;
-
-  /// No description provided for @settingsSeekBarResetAllPluginDone.
-  ///
-  /// In en, this message translates to:
-  /// **'{plugin} reset to the plugin\'s.'**
-  String settingsSeekBarResetAllPluginDone(String plugin);
 
   /// No description provided for @settingsSeekBarRemovePlugin.
   ///
