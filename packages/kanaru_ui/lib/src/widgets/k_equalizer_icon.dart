@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
 
-/// Animated equalizer bars while [playing]; a static pause glyph when paused.
+/// Animated equalizer bars while [playing]; a static play glyph when paused.
 /// With reduced motion the bars are drawn still.
 class KEqualizerIcon extends StatefulWidget {
   const KEqualizerIcon({
@@ -60,7 +60,7 @@ class _KEqualizerIconState extends State<KEqualizerIcon>
   Widget build(BuildContext context) {
     final color = widget.color ?? Theme.of(context).colorScheme.primary;
     if (!widget.playing) {
-      return Icon(KIcons.pause, size: widget.size, color: color);
+      return Icon(KIcons.play, size: widget.size, color: color);
     }
     return RepaintBoundary(
       child: CustomPaint(
