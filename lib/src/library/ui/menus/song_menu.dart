@@ -53,7 +53,10 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
     for (final a in refs) LinkTarget(a.name, LibraryLocations.artist(a.key)),
   ];
 
-  final goAlbum = _goAlbum(data, origin, env);
+  // A plugin (remote) song has no library album, artist links, folder or
+  // file: those rows and the file actions are left out, not shown dead.
+  final remote = info.status == TrackAvailability.remote;
+  final goAlbum = remote ? null : _goAlbum(data, origin, env);
   final artists = artistTargets(links.artists);
   final artistRow = linkRow(
     id: MenuItemId.goArtist,
@@ -99,7 +102,7 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
     )!.item;
   }
 
-  final advanced = <List<MenuItemSpec>>[removeRows(env, 1)];
+  final advanced = <List<MenuItemSpec>>[if (!remote) removeRows(env, 1)];
 
   return MenuSpec(
     header: MenuHeader(
@@ -117,7 +120,7 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
     ),
     groups: withAdvanced(
       [
-        [?goAlbum, artistRow, ?albumArtistRow, folderRow],
+        if (!remote) [?goAlbum, artistRow, ?albumArtistRow, folderRow],
         [lyricsSourceRow(l10n, data.lyricsLabel, data.openLyrics)],
         [
           addToPlaylistRow(
@@ -134,7 +137,8 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
                 : l10n.libraryFavoriteAdd,
             action: MenuAction.favorite([id], on: !data.favorite),
           ),
-          soonRow(MenuItemId.edit, KIcons.edit, l10n.libraryMenuEditSong),
+          if (!remote)
+            soonRow(MenuItemId.edit, KIcons.edit, l10n.libraryMenuEditSong),
           MenuItemSpec(
             MenuItemId.select,
             icon: data.selected ? KIcons.deselect : KIcons.select,
@@ -143,20 +147,21 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
                 : l10n.libraryMenuSelect,
             action: MenuAction.select(id, on: !data.selected),
           ),
-          askAiRow(
-            env,
-            l10n.libraryMenuAskAiSong,
-            AskAiTarget.song(
-              AskAiTrack(
-                id: id.value,
-                title: info.title,
-                artist: info.artists.isEmpty
-                    ? info.artist ?? ''
-                    : info.artists.join(', '),
-                album: info.album,
+          if (!remote)
+            askAiRow(
+              env,
+              l10n.libraryMenuAskAiSong,
+              AskAiTarget.song(
+                AskAiTrack(
+                  id: id.value,
+                  title: info.title,
+                  artist: info.artists.isEmpty
+                      ? info.artist ?? ''
+                      : info.artists.join(', '),
+                  album: info.album,
+                ),
               ),
             ),
-          ),
         ],
       ],
       advanced,

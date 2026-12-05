@@ -59,6 +59,7 @@ class PlaylistHero extends ConsumerWidget {
       coverBuilder: (context, side, radius) => PlaylistCover(
         uid: uid,
         autoCoverKeys: summary.autoCoverKeys,
+        autoCoverRemotes: summary.autoCoverRemotes,
         dimension: side,
         radius: radius,
       ),

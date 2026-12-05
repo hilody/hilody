@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 
+import '../../../media/domain/remote_track_info.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../media/domain/track_playable.dart';
@@ -52,8 +53,10 @@ class PlaylistSummary {
     required this.createdAt,
     required this.updatedAt,
     required List<String> autoCoverKeys,
+    List<RemoteTrackInfo> autoCoverRemotes = const [],
     this.savedQueue,
-  }) : autoCoverKeys = List.unmodifiable(autoCoverKeys);
+  }) : autoCoverKeys = List.unmodifiable(autoCoverKeys),
+       autoCoverRemotes = List.unmodifiable(autoCoverRemotes);
 
   /// Integer id the AI chat uses (`playlists.id`). Favorites is always `0`
   /// ([favoritesPlaylistId]), also before its row exists, so the real row id
@@ -75,6 +78,10 @@ class PlaylistSummary {
   /// 0..4 cover keys of the automatic cover (`pickAutoCoverKeys`).
   final List<String> autoCoverKeys;
 
+  /// Plugin songs whose remote covers fill the slots [autoCoverKeys] leaves
+  /// (0..4 together with the keys); drawn after the local covers.
+  final List<RemoteTrackInfo> autoCoverRemotes;
+
   /// Set only for a saved queue; part of the equality so a page that watches
   /// it sees a new `savedAt` (the queue was played again).
   final SavedQueueInfo? savedQueue;
@@ -92,7 +99,11 @@ class PlaylistSummary {
       other.createdAt == createdAt &&
       other.updatedAt == updatedAt &&
       other.savedQueue == savedQueue &&
-      const ListEquality<String>().equals(other.autoCoverKeys, autoCoverKeys);
+      const ListEquality<String>().equals(other.autoCoverKeys, autoCoverKeys) &&
+      const ListEquality<RemoteTrackInfo>().equals(
+        other.autoCoverRemotes,
+        autoCoverRemotes,
+      );
 
   @override
   int get hashCode => Object.hash(
@@ -107,6 +118,7 @@ class PlaylistSummary {
     updatedAt,
     savedQueue,
     Object.hashAll(autoCoverKeys),
+    Object.hashAll(autoCoverRemotes),
   );
 
   @override

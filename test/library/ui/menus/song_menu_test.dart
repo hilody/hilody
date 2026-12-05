@@ -7,6 +7,7 @@ import 'package:kanaru/src/library/ui/menus/menu_origin.dart';
 import 'package:kanaru/src/library/ui/menus/song_menu.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show KIcons;
 
 import 'menu_fixtures.dart';
@@ -101,6 +102,35 @@ void main() {
     expect(spec.queueIds, [TrackId(1)]);
     expect(spec.header.title, 'So What');
     expect(spec.header.subtitle, 'Miles · Blue');
+  });
+
+  test('a remote song keeps only the actions that work for it', () {
+    final base = trackInfo();
+    final spec = buildSongMenu(
+      SongMenuData(
+        info: TrackInfo(
+          id: base.id,
+          title: base.title,
+          status: TrackAvailability.remote,
+          relPath: 'yt-1',
+          artist: 'Miles',
+          // No `remote`: the plugin source may be gone; the status decides.
+        ),
+        links: trackLinks(artists: const [], album: null, folder: ''),
+        favorite: true,
+        selected: false,
+      ),
+      const MenuOrigin.list(),
+      env(),
+    );
+    expect(rowIds(spec.groups), [
+      MenuItemId.lyrics,
+      MenuItemId.playlist,
+      MenuItemId.favorite,
+      MenuItemId.select,
+    ]);
+    expect(spec.advanced.expand((g) => g), isEmpty);
+    expect(spec.queueIds, [TrackId(1)]);
   });
 
   test('the lyrics source row is a group of its own after Go to', () {

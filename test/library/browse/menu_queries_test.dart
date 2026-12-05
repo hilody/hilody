@@ -115,6 +115,16 @@ void main() {
       final hidden = await add('h.flac', status: TrackStatus.hidden);
       expect(await trackLinks(db, TrackId(hidden)), isNull);
       expect(await trackLinks(db, const TrackId(999)), isNull);
+      final missing = await add('m.flac', status: TrackStatus.missing);
+      expect(await trackLinks(db, TrackId(missing)), isNull);
+    });
+
+    test('a remote row has links, with no album, artist or file path', () async {
+      final id = await add('yt-abc', status: TrackStatus.remote);
+      final l = await trackLinks(db, TrackId(id));
+      expect(l, isNotNull);
+      expect(l!.artists, isEmpty);
+      expect(l.filePath, isNull);
     });
   });
 
@@ -164,10 +174,15 @@ void main() {
         durationMs: 5,
         status: TrackStatus.hidden,
       );
+      final remote = await add(
+        'yt-1',
+        durationMs: 3,
+        status: TrackStatus.remote,
+      );
       final r = await selectionDuration(db, [
-        for (final i in [a, b, none, hidden, 999]) TrackId(i),
+        for (final i in [a, b, none, hidden, 999, remote]) TrackId(i),
       ]);
-      expect(r.durationMs, 120);
+      expect(r.durationMs, 123);
       expect(r.absent, [TrackId(hidden), const TrackId(999)]);
     });
 

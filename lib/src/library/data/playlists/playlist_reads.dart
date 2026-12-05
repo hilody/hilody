@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../../database/database.dart';
+import '../../../media/domain/remote_track_info.dart';
 import '../../../media/domain/track_id.dart';
+import '../../../media/domain/track_info.dart';
 import '../../../playback/data/track_info_rows.dart';
 import '../../domain/playlists/playlist_cover_rule.dart';
 import '../../domain/playlists/playlist_ids.dart';
@@ -11,6 +13,13 @@ import '../../domain/playlists/playlist_models.dart';
 import 'playlist_sql.dart';
 
 const _coverCandidates = 64;
+
+/// A song can give the mosaic a cover: a local cover, or a plugin song with a
+/// remote cover link (its file comes from the remote covers port).
+const _hasCoverSql =
+    "(t.cover_key IS NOT NULL OR (t.status = 'remote' AND t.cover_url IS NOT NULL "
+    "AND EXISTS (SELECT 1 FROM sources ps WHERE ps.id = t.source_id "
+    "AND ps.kind = 'plugin' AND ps.root IS NOT NULL)))";
 
 PlaylistSummary _emptyFavorites() => PlaylistSummary(
   id: favoritesPlaylistId,
@@ -50,14 +59,16 @@ const playlistStatsSql =
     (SELECT e.track_id FROM playlist_entries e
       WHERE e.playlist_id = p.id AND e.deleted_at IS NULL)
       AND (p.kind IS NOT 'favorites' OR t.dup_hidden = 0)) AS dur,
-  (SELECT json_group_array(json_array(x.cover_key, x.grp)
+  (SELECT json_group_array(json_array(x.cover_key, x.grp, x.rid)
             ORDER BY x.sk, x.eu) FROM
     (SELECT t.cover_key AS cover_key,
        COALESCE(t.album_artist_key || '|' || t.album_title_key,
-                't' || t.id) AS grp, e.sort_key AS sk, e.uid AS eu
+                't' || t.id) AS grp,
+       CASE WHEN t.cover_key IS NULL THEN t.id END AS rid,
+       e.sort_key AS sk, e.uid AS eu
      FROM playlist_entries e JOIN tracks t ON t.id = e.track_id
      WHERE e.playlist_id = p.id AND e.deleted_at IS NULL
-       AND t.cover_key IS NOT NULL
+       AND $_hasCoverSql
        AND (p.kind IS NOT 'favorites' OR t.dup_hidden = 0)
      ORDER BY e.sort_key, e.uid LIMIT $_coverCandidates) x) AS covers
 ''';
@@ -72,20 +83,81 @@ WHERE p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites')
 ORDER BY p.created_at, p.id
 ''';
 
+/// The cover candidates in the `covers` column of [playlistStatsSql].
+List<AutoCoverCandidate> coverCandidatesOf(QueryRow r) =>
+    ((jsonDecode(r.read<String>('covers')) as List).cast<List<Object?>>())
+        .map(
+          (c) => (
+            group: c[1] as String,
+            coverKey: c[0] as String?,
+            remoteTrackId: c[2] as int?,
+          ),
+        )
+        .toList();
+
+/// Track ids whose remote covers the automatic cover of [candidates] draws.
+List<int> remoteCoverIdsOf(List<AutoCoverCandidate> candidates) {
+  final keys = pickAutoCoverKeys(
+    candidates.map((c) => (group: c.group, coverKey: c.coverKey)),
+  );
+  return pickAutoRemoteIds(candidates, localCount: keys.length);
+}
+
+/// Origin (install id, locator, cover link) of the plugin rows [ids], by track
+/// id, in one query per 500 ids and none for no id. A row whose plugin source
+/// is gone is absent, as in `TrackInfo.remote`.
+Future<Map<int, RemoteTrackInfo>> remoteCoverOrigins(
+  AppDatabase db,
+  Iterable<int> ids,
+) async {
+  final unique = ids.toSet().toList();
+  final out = <int, RemoteTrackInfo>{};
+  for (var i = 0; i < unique.length; i += 500) {
+    final chunk = unique.sublist(
+      i,
+      i + 500 > unique.length ? unique.length : i + 500,
+    );
+    final rows = await db
+        .customSelect(
+          'SELECT t.id, t.source_id, s.root, s.account, t.locator, '
+          't.cover_url, t.web_url FROM tracks t JOIN sources s '
+          "ON s.id = t.source_id AND s.kind = 'plugin' AND s.root IS NOT NULL "
+          "WHERE t.status = 'remote' "
+          'AND t.id IN (${List.filled(chunk.length, '?').join(',')})',
+          variables: [for (final id in chunk) Variable.withInt(id)],
+          readsFrom: {db.tracks, db.sources},
+        )
+        .get();
+    for (final r in rows) {
+      out[r.read<int>('id')] = RemoteTrackInfo(
+        sourceId: r.read<int>('source_id'),
+        installId: r.read<String>('root'),
+        account: r.readNullable<String>('account'),
+        locator: r.read<String>('locator'),
+        coverUrl: r.readNullable<String>('cover_url'),
+        webUrl: r.readNullable<String>('web_url'),
+      );
+    }
+  }
+  return out;
+}
+
 /// A [PlaylistSummary] from a row of [summarySql]-shaped columns (`uid`,
 /// `name`, `description`, `created_at`, `updated_at`, `cnt`, `dur`, `covers`
 /// of [playlistStatsSql]). [covers] replaces the row's own cover candidates
-/// (Favorites).
+/// (Favorites); [origins] resolves the remote ids of [remoteCoverIdsOf].
 PlaylistSummary summaryOfRow(
   QueryRow r, {
   bool isFavorites = false,
   SavedQueueInfo? savedQueue,
-  Iterable<({String group, String? coverKey})>? covers,
+  List<AutoCoverCandidate>? covers,
+  Map<int, RemoteTrackInfo> origins = const {},
 }) {
-  final candidates =
-      covers ??
-      ((jsonDecode(r.read<String>('covers')) as List).cast<List<Object?>>())
-          .map((c) => (group: c[1] as String, coverKey: c[0] as String?));
+  final candidates = covers ?? coverCandidatesOf(r);
+  final keys = pickAutoCoverKeys(
+    candidates.map((c) => (group: c.group, coverKey: c.coverKey)),
+  );
+  final remotes = [for (final id in remoteCoverIdsOf(candidates)) ?origins[id]];
   return PlaylistSummary(
     id: isFavorites ? favoritesPlaylistId : r.read<int>('id'),
     uid: r.read<String>('uid'),
@@ -96,7 +168,8 @@ PlaylistSummary summaryOfRow(
     durationMs: r.read<int>('dur'),
     createdAt: r.read<int>('created_at'),
     updatedAt: r.read<int>('updated_at'),
-    autoCoverKeys: pickAutoCoverKeys(candidates),
+    autoCoverKeys: keys,
+    autoCoverRemotes: remotes,
     savedQueue: savedQueue,
   );
 }
@@ -109,22 +182,22 @@ const favoriteCoverSql =
     '''
 SELECT t.cover_key AS cover_key,
   COALESCE(t.album_artist_key || '|' || t.album_title_key,
-           't' || t.id) AS grp
+           't' || t.id) AS grp,
+  CASE WHEN t.cover_key IS NULL THEN t.id END AS rid
 FROM playlist_entries e JOIN tracks t ON t.id = e.track_id
 WHERE e.playlist_id = (SELECT id FROM playlists WHERE uid = ?)
-  AND e.deleted_at IS NULL AND t.cover_key IS NOT NULL AND t.dup_hidden = 0
+  AND e.deleted_at IS NULL AND $_hasCoverSql AND t.dup_hidden = 0
 ORDER BY e.added_at DESC, e.sort_key, e.uid LIMIT $_coverCandidates
 ''';
 
-/// All user playlists plus Favorites, from one query.
+/// All user playlists plus Favorites, from one query; the remote covers of
+/// every summary are resolved together in one more.
 Future<PlaylistSummaries> loadSummaries(AppDatabase db) async {
   final rows = await db.customSelect(summarySql).get();
-  final playlists = <PlaylistSummary>[];
-  PlaylistSummary? favorites;
+  final read = <({QueryRow row, bool fav, List<AutoCoverCandidate> covers})>[];
   for (final r in rows) {
-    final isFavorites =
-        r.readNullable<String>('kind') == PlaylistKind.favorites;
-    final favoriteCovers = isFavorites
+    final fav = r.readNullable<String>('kind') == PlaylistKind.favorites;
+    final covers = fav
         ? (await db
                   .customSelect(
                     favoriteCoverSql,
@@ -135,11 +208,26 @@ Future<PlaylistSummaries> loadSummaries(AppDatabase db) async {
                 (c) => (
                   group: c.read<String>('grp'),
                   coverKey: c.readNullable<String>('cover_key'),
+                  remoteTrackId: c.readNullable<int>('rid'),
                 ),
               )
-        : null;
-    final s = summaryOfRow(r, isFavorites: isFavorites, covers: favoriteCovers);
-    if (isFavorites) {
+              .toList()
+        : coverCandidatesOf(r);
+    read.add((row: r, fav: fav, covers: covers));
+  }
+  final origins = await remoteCoverOrigins(db, [
+    for (final x in read) ...remoteCoverIdsOf(x.covers),
+  ]);
+  final playlists = <PlaylistSummary>[];
+  PlaylistSummary? favorites;
+  for (final x in read) {
+    final s = summaryOfRow(
+      x.row,
+      isFavorites: x.fav,
+      covers: x.covers,
+      origins: origins,
+    );
+    if (x.fav) {
       favorites = s;
     } else {
       playlists.add(s);
@@ -206,6 +294,29 @@ Future<PlaylistDetail?> loadDetail(
           info: info,
         ),
   ];
+  final candidates = [
+    for (final e in (isFavorites ? _newestFirst(entries, addedAt) : entries))
+      if (e.info.coverKey != null ||
+          (e.info.status == TrackAvailability.remote &&
+              e.info.remote?.coverUrl != null))
+        (
+          group: e.info.albumKey == null
+              ? 't${e.info.id.value}'
+              : '${e.info.albumKey!.artistKey}|${e.info.albumKey!.titleKey}',
+          coverKey: e.info.coverKey,
+          remoteTrackId: e.info.coverKey == null ? e.info.id.value : null,
+        ),
+  ].take(_coverCandidates).toList();
+  final coverKeys = pickAutoCoverKeys(
+    candidates.map((c) => (group: c.group, coverKey: c.coverKey)),
+  );
+  final coverRemotes = [
+    for (final id in pickAutoRemoteIds(
+      candidates,
+      localCount: coverKeys.length,
+    ))
+      ?byId[TrackId(id)]?.remote,
+  ];
   final distinct = <TrackId, int>{
     for (final e in entries) e.info.id: e.info.durationMs ?? 0,
   };
@@ -229,20 +340,8 @@ Future<PlaylistDetail?> loadDetail(
               contextLabel: p.readNullable<String>('context_label'),
             )
           : null,
-      autoCoverKeys: pickAutoCoverKeys(
-        (isFavorites ? _newestFirst(entries, addedAt) : entries)
-            .where((e) => e.info.coverKey != null)
-            .take(_coverCandidates)
-            .map((e) {
-              final k = e.info.albumKey;
-              return (
-                group: k == null
-                    ? 't${e.info.id.value}'
-                    : '${k.artistKey}|${k.titleKey}',
-                coverKey: e.info.coverKey,
-              );
-            }),
-      ),
+      autoCoverKeys: coverKeys,
+      autoCoverRemotes: coverRemotes,
     ),
     entries: entries,
   );

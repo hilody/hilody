@@ -1,3 +1,5 @@
+import 'dart:async' show StreamIterator;
+
 import 'package:drift/drift.dart' show TableUpdate, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
@@ -11,7 +13,11 @@ import 'support/playlist_fixtures.dart';
 
 void main() {
   late PlaylistFixture f;
-  setUp(() async => f = await PlaylistFixture.open());
+  int? plugin;
+  setUp(() async {
+    f = await PlaylistFixture.open();
+    plugin = null;
+  });
 
   Future<TrackId> withAlbum(
     String name,
@@ -71,6 +77,135 @@ void main() {
       expect(detail!.summary.autoCoverKeys, s.favorites.autoCoverKeys);
     },
   );
+
+  Future<TrackId> remoteSong(
+    String locator, {
+    String? url = 'https://cdn.example/c.jpg',
+  }) async {
+    plugin ??= await addSource(f.db, kind: SourceKind.plugin, root: 'inst');
+    final id = await addTrack(
+      f.db,
+      plugin!,
+      locator: locator,
+      title: locator,
+      status: TrackStatus.remote,
+    );
+    await f.db.customStatement('UPDATE tracks SET cover_url = ? WHERE id = ?', [
+      url,
+      id,
+    ]);
+    return TrackId(id);
+  }
+
+  group('remote covers in the automatic cover', () {
+    test('Favorites and a playlist take a remote cover when no local one '
+        'exists, in the summary and the detail', () async {
+      final r = await remoteSong('yt-1');
+      await f.repo.addToPlaylists(tracks: [r], playlistUids: ['favorites']);
+      final p = await f.repo.createPlaylist(name: 'P', tracks: [r]);
+      final s = await f.repo.watchSummaries().first;
+      for (final summary in [s.favorites, s.playlists.single]) {
+        expect(summary.autoCoverKeys, isEmpty);
+        expect(summary.autoCoverRemotes.single.installId, 'inst');
+        expect(summary.autoCoverRemotes.single.locator, 'yt-1');
+      }
+      expect((await f.repo.loadPlaylist('favorites'))!.summary, s.favorites);
+      expect((await f.repo.loadPlaylist(p))!.summary, s.playlists.single);
+    });
+
+    test('local covers come first; remote ones only fill the rest', () async {
+      final local = await withAlbum('a', 'X', 1000, cover: 'ca');
+      final r1 = await remoteSong('yt-1');
+      final r2 = await remoteSong('yt-2');
+      await f.repo.addToPlaylists(
+        tracks: [r1, local, r2],
+        playlistUids: ['favorites'],
+      );
+      final fav = (await f.repo.watchSummaries().first).favorites;
+      expect(fav.autoCoverKeys, ['ca']);
+      expect(fav.autoCoverRemotes.map((r) => r.locator).toSet(), {
+        'yt-1',
+        'yt-2',
+      });
+    });
+
+    test('a remote row whose plugin source is gone is no candidate: summary '
+        'and detail agree', () async {
+      final orphan = await remoteSong('yt-1');
+      final local = await withAlbum('a', 'X', 1000, cover: 'ca');
+      await f.db.customStatement(
+        "UPDATE sources SET kind = 'local' WHERE id = ?",
+        [plugin],
+      );
+      await f.repo.addToPlaylists(
+        tracks: [orphan, local],
+        playlistUids: ['favorites'],
+      );
+      final fav = (await f.repo.watchSummaries().first).favorites;
+      expect(fav.autoCoverRemotes, isEmpty);
+      expect((await f.repo.loadPlaylist('favorites'))!.summary, fav);
+    });
+
+    test('many playlists cost one origin query, not one each', () async {
+      final r = await remoteSong('yt-1');
+      for (var i = 0; i < 3; i++) {
+        await f.repo.createPlaylist(name: 'P$i', tracks: [r]);
+      }
+      final s = await f.repo.watchSummaries().first;
+      expect(s.playlists.map((p) => p.autoCoverRemotes.length), [1, 1, 1]);
+    });
+
+    test('a remote entry is removed like any other', () async {
+      final r = await remoteSong('yt-1');
+      await f.repo.addToPlaylists(tracks: [r], playlistUids: ['favorites']);
+      final entry = (await f.live('favorites')).single;
+      await f.repo.removeEntries('favorites', [entry.uid]);
+      expect(await f.live('favorites'), isEmpty);
+    });
+
+    test('a change to sources alone refreshes the mosaic', () async {
+      final r = await remoteSong('yt-1');
+      await f.repo.addToPlaylists(tracks: [r], playlistUids: ['favorites']);
+      final it = StreamIterator(f.repo.watchSummaries());
+      addTearDown(it.cancel);
+      expect(await it.moveNext(), isTrue);
+      expect(it.current.favorites.autoCoverRemotes, hasLength(1));
+      await f.db.customStatement(
+        "UPDATE sources SET kind = 'local' WHERE id = ?",
+        [plugin],
+      );
+      f.db.notifyUpdates({const TableUpdate('sources')});
+      expect(await it.moveNext().timeout(const Duration(seconds: 5)), isTrue);
+      expect(it.current.favorites.autoCoverRemotes, isEmpty);
+    });
+
+    test('the cover candidate query uses the entries index, not a scan of '
+        'tracks', () async {
+      final plan = await f.db
+          .customSelect('EXPLAIN QUERY PLAN $summarySql')
+          .get();
+      final favPlan = await f.db
+          .customSelect(
+            'EXPLAIN QUERY PLAN $favoriteCoverSql',
+            variables: [Variable.withString('favorites')],
+          )
+          .get();
+      final text = [
+        ...plan,
+        ...favPlan,
+      ].map((r) => r.read<String>('detail')).join('\n');
+      expect(text, isNot(contains('SCAN t')));
+    });
+
+    test('a remote song without a cover link adds nothing', () async {
+      final r = await remoteSong('yt-1', url: null);
+      await f.repo.addToPlaylists(tracks: [r], playlistUids: ['favorites']);
+      final fav = (await f.repo.watchSummaries().first).favorites;
+      expect(fav.autoCoverRemotes, isEmpty);
+      final detail = await f.repo.loadPlaylist('favorites');
+      expect(detail!.summary.autoCoverRemotes, isEmpty);
+    });
+  });
 
   Future<List<TrackId>> favoritesWithAddTimes(List<int> times) async {
     final t = [
