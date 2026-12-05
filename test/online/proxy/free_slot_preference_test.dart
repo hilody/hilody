@@ -85,6 +85,7 @@ void main() {
 
     a = await install('older');
     // `installed_at` is a millisecond clock: B must be strictly newer.
+    // reuse-ok: test-real-sleep: setup: installed_at is a millisecond clock of the real database rows: the second install must be strictly newer
     await Future<void>.delayed(const Duration(milliseconds: 5));
     b = await install('newer');
   });

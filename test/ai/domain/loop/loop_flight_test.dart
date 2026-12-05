@@ -60,6 +60,7 @@ class _AnswerBeforeRead extends LoopStoreAdapter {
   }
 }
 
+// reuse-ok: test-real-sleep: setup: lets the in-memory loop run on to its next waiting point; the fake runner has no signal for it
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
 
 void main() {

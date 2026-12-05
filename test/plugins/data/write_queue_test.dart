@@ -12,6 +12,7 @@ void main() {
     final log = <String>[];
     Future<void> job(String name, int ms) async {
       log.add('start $name');
+      // reuse-ok: test-real-sleep: simulated-latency: a job that takes [ms] so the queue order is visible
       await Future<void>.delayed(Duration(milliseconds: ms));
       log.add('end $name');
     }
@@ -32,6 +33,7 @@ void main() {
       log.add('sweep');
     });
     final later = queue.run(() async => log.add('install'));
+    // reuse-ok: test-real-sleep: negative-wait: the second job must not start before the first ends; the log check follows
     await Future<void>.delayed(const Duration(milliseconds: 10));
     expect(log, isEmpty);
     gate.complete();
@@ -67,6 +69,7 @@ void main() {
     var runs = 0;
     Future<int> job() async {
       runs++;
+      // reuse-ok: test-real-sleep: simulated-latency: a job that takes 10 ms so a second call overlaps it
       await Future<void>.delayed(const Duration(milliseconds: 10));
       return runs;
     }
@@ -113,6 +116,7 @@ void main() {
     final queue = queue0();
     final done = <int>[];
     final a = queue.run(() async {
+      // reuse-ok: test-real-sleep: simulated-latency: a queued job that takes 10 ms before the next one may start
       await Future<void>.delayed(const Duration(milliseconds: 10));
       done.add(1);
     });

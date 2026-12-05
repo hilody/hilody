@@ -57,6 +57,7 @@ void main() {
   test('waits for the duration to appear', () async {
     final m = _Mpv({});
     final done = run(m, const Duration(seconds: 5));
+    // reuse-ok: test-real-sleep: negative-wait: no seek may be sent before the duration appears; the check follows
     await Future<void>.delayed(const Duration(milliseconds: 10));
     expect(m.commands, isEmpty);
     m.props['duration'] = '60';

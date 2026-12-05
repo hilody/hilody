@@ -26,6 +26,7 @@ Future<void> _key(
     if (modifier != null) await tester.sendKeyDownEvent(modifier);
     await tester.sendKeyDownEvent(key);
     if (repeat) {
+      // reuse-ok: test-real-sleep: clock-under-test: the key repeat must come after desktopSeekRepeatInterval of real time
       await Future<void>.delayed(desktopSeekRepeatInterval);
       await tester.sendKeyRepeatEvent(key);
     }

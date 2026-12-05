@@ -250,6 +250,7 @@ class FixtureUpstream {
       response.add(Uint8List.sublistView(slice, at, next));
       await response.flush();
       if (pauseBetweenPieces > Duration.zero) {
+        // reuse-ok: test-real-sleep: simulated-latency: the fixture server pauses between pieces, as a slow upstream
         await Future<void>.delayed(pauseBetweenPieces);
       }
     }

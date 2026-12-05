@@ -8,9 +8,12 @@ import 'package:kanaru/src/platform/data/local_files/mount_points.dart';
 import 'package:kanaru/src/platform/data/local_files/walk_isolate.dart';
 import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
 
+import '../support/async_settle.dart';
+
 /// Walk entry that never returns, like a hung mount: only a kill ends it.
 void _blockedWalk(WalkMessage message) {
   while (true) {
+    // reuse-ok: test-real-sleep: simulated-latency: the walk entry that never returns, like a hung mount (runs in its own isolate)
     sleep(const Duration(milliseconds: 20));
   }
 }
@@ -333,9 +336,12 @@ void main() {
         expect(second.unreachableReason, UnreachableReason.busy);
         expect(runner.spawned, 1);
 
-        for (var i = 0; i < 100 && runner.isBusy(root); i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        }
+        await until(
+          () => !runner.isBusy(root),
+          timeout: const Duration(seconds: 5),
+          interval: const Duration(milliseconds: 50),
+          what: 'the blocked walk to release the root',
+        );
         expect(runner.isBusy(root), isFalse);
       },
     );

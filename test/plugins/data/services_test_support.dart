@@ -115,6 +115,7 @@ class FakeChecker implements ScriptChecker {
   @override
   Future<ScriptProblem?> check(String fileName, String source) async {
     checked.add(fileName);
+    // reuse-ok: test-real-sleep: simulated-latency: the fake script checker takes [delay], set by the tests that overlap checks
     if (delay > Duration.zero) await Future<void>.delayed(delay);
     if (throwWith != null) throw throwWith!;
     return problems[fileName];

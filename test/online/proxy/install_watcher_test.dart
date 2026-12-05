@@ -29,6 +29,7 @@ void main() {
   var tick = 1000;
 
   Future<void> settle() =>
+      // reuse-ok: test-real-sleep: negative-wait: lets the live-rows stream reach the watcher; its callers check that nothing was dropped or what changed
       Future<void>.delayed(const Duration(milliseconds: 50));
 
   setUp(() async {

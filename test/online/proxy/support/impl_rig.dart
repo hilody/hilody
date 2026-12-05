@@ -12,6 +12,7 @@ import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
 
+import '../../../support/async_settle.dart';
 import 'proxy_net.dart';
 import 'proxy_world.dart';
 
@@ -130,9 +131,11 @@ class ImplRig {
     client.close(force: true);
     await port.close();
     await w.close();
-    for (var i = 0; i < 100 && _dialer.openSockets > 0; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
+    await until(
+      () => _dialer.openSockets == 0,
+      timeout: const Duration(seconds: 2),
+      what: 'the upstream sockets to close',
+    );
     expect(_dialer.openSockets, 0, reason: 'an upstream socket is still open');
   }
 }

@@ -140,6 +140,7 @@ void main() {
       sub.resume();
       await settle();
       expect(runner.callsOf(install, 'search'), 1);
+      // reuse-ok: test-real-sleep: negative-wait: no retry may have been scheduled; the retryAt check follows
       await Future<void>.delayed(const Duration(milliseconds: 20));
       expect(as<SearchFailed>(view()).retryAt, first);
     });
@@ -162,27 +163,30 @@ void main() {
       expect(view(), isA<SearchFailed>());
     });
 
-    test('retry after a failed first page loads again with a new run', () async {
-      final tokens = <RunCancel?>[];
-      var n = 0;
-      runner.on(install, 'search', (_, cancel) {
-        tokens.add(cancel);
-        return n++ == 0
-            ? const RunScriptError(RunErrorKind.server, 'm')
-            : pageJson(list: songs([1]));
-      });
-      open();
-      await settle();
-      expect(view(), isA<SearchFailed>());
-      c.read(onlineSourceSearchProvider(_q).notifier).retry();
-      expect(view(), isA<SearchLoading>());
-      await settle();
-      expect(view(), isA<SearchResults>());
-      expect(tokens.length, 2);
-      // The queue gives each run its own token, unlinked when the run ends;
-      // the first run had already failed, so only the new run's token counts.
-      expect(tokens.last!.isCancelled, isFalse);
-    });
+    test(
+      'retry after a failed first page loads again with a new run',
+      () async {
+        final tokens = <RunCancel?>[];
+        var n = 0;
+        runner.on(install, 'search', (_, cancel) {
+          tokens.add(cancel);
+          return n++ == 0
+              ? const RunScriptError(RunErrorKind.server, 'm')
+              : pageJson(list: songs([1]));
+        });
+        open();
+        await settle();
+        expect(view(), isA<SearchFailed>());
+        c.read(onlineSourceSearchProvider(_q).notifier).retry();
+        expect(view(), isA<SearchLoading>());
+        await settle();
+        expect(view(), isA<SearchResults>());
+        expect(tokens.length, 2);
+        // The queue gives each run its own token, unlinked when the run ends;
+        // the first run had already failed, so only the new run's token counts.
+        expect(tokens.last!.isCancelled, isFalse);
+      },
+    );
 
     test('pluginChanged is retried once silently, then fails', () async {
       runner.answerInOrder(install, 'search', [

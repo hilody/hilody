@@ -10,6 +10,7 @@ import 'package:kanaru/src/plugins/domain/package/lottie_rules.dart';
 import 'package:kanaru/src/plugins/domain/package/seekbar_spec.dart';
 
 import '../../plugins/fixtures/image_bytes.dart';
+import '../../support/async_settle.dart';
 import '../support/fake_skin_codec.dart';
 
 Future<SkinImageResult> _decode(
@@ -95,10 +96,12 @@ void main() {
     );
     expect((r as SkinImageRefused).reason, 'timeout');
     f.release();
-    for (var i = 0; i < 20 && f.created.isEmpty; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await until(
+      () => f.created.isNotEmpty,
+      timeout: const Duration(seconds: 2),
+      what: 'the late decode to finish',
+    );
+    await pumpEventQueue();
     expect(f.created, hasLength(1));
     expect(f.live, 0, reason: 'the late image is disposed, not leaked');
   });

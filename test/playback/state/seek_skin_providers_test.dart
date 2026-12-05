@@ -15,6 +15,7 @@ import 'package:kanaru/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:kanaru/src/playback/state/seek_skin_providers.dart';
 
 import '../../plugins/state/state_test_support.dart';
+import '../../support/async_settle.dart';
 import '../support/fake_skin_codec.dart';
 
 const _zips = 'test/plugins/fixtures/seekbar/zips';
@@ -126,14 +127,17 @@ void main() {
     await ready();
     codec.hold = true;
     final sub = h.container.listen(seekSkinProvider(p.key()), (_, _) {});
-    for (var i = 0; i < 20 && codec.heldCount == 0; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-    }
+    await until(
+      () => codec.heldCount > 0,
+      timeout: const Duration(seconds: 2),
+      what: 'the decode to be held',
+    );
     expect(codec.heldCount, 1);
     sub.close();
     await Future<void>.delayed(Duration.zero);
     codec.release();
     for (var i = 0; i < 20; i++) {
+      // reuse-ok: test-real-sleep: negative-wait: the released decode must leave no live image; live and calls are checked after the loop
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
     expect(codec.live, 0);
@@ -153,21 +157,26 @@ void main() {
         for (final p in [a, b, c])
           h.container.listen(seekSkinProvider(p.key()), (_, _) {}),
       ];
-      for (var i = 0; i < 20 && codec.heldCount < 2; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
+      await until(
+        () => codec.heldCount >= 2,
+        timeout: const Duration(seconds: 2),
+        what: 'two decodes to be held',
+      );
       expect(codec.heldCount, 2);
       expect(codec.maxInFlight, 2);
       // A fourth waits too, then is dropped before a slot is free.
       final waiting = h.container.listen(seekSkinProvider(d.key()), (_, _) {});
+      // reuse-ok: test-real-sleep: negative-wait: a fourth skin must not start decoding while both slots are held; the cap check follows
       await Future<void>.delayed(const Duration(milliseconds: 20));
       waiting.close();
       final dropped = subs.last;
       dropped.close();
       // autoDispose runs on a later turn: let both dropped skins dispose.
+      // reuse-ok: test-real-sleep: setup: autoDispose of the dropped skins runs on a later turn; no signal to poll
       await Future<void>.delayed(const Duration(milliseconds: 20));
       codec.release();
       for (var i = 0; i < 40; i++) {
+        // reuse-ok: test-real-sleep: negative-wait: the cap must hold while the remaining skins finish; maxInFlight is checked after the loop
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
       expect(codec.maxInFlight, 2, reason: 'never more than two decodes');

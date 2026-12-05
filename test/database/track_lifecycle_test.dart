@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 
+import '../support/async_settle.dart';
 import 'support/test_db.dart';
 
 void main() {
@@ -176,10 +177,12 @@ void main() {
         )..where((t) => t.sourceId.equals(source))).watch().map(
           (rows) => rows.where((t) => t.status == TrackStatus.hidden).length,
         );
-    final done = expectLater(stream, emitsInOrder([0, 2, 0]));
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final seen = <int>[];
+    final sub = stream.listen(seen.add);
+    addTearDown(sub.cancel);
+    await until(() => seen.isNotEmpty, what: 'the first emission');
     await removeSource(db, source, 50);
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await until(() => seen.length >= 2, what: 'the emission after removal');
     await reviveSource(
       db,
       source,
@@ -189,6 +192,7 @@ void main() {
       configJson: '{}',
       credentialRef: null,
     );
-    await done;
+    await until(() => seen.length >= 3, what: 'the emission after revival');
+    expect(seen, [0, 2, 0]);
   });
 }

@@ -27,6 +27,7 @@ FakeTool writeTool(
   onRun: onRun,
 );
 
+// reuse-ok: test-real-sleep: setup: lets the in-memory loop run on to its next waiting point; the fake runner has no signal for it
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
 
 void main() {
@@ -126,6 +127,7 @@ void main() {
           writeTool(
             'play_tracks',
             onRun: (_, _) async {
+              // reuse-ok: test-real-sleep: simulated-latency: the fake tool takes 30 ms, so the two Allows overlap in time
               await Future<void>.delayed(const Duration(milliseconds: 30));
               order.add('play_tracks');
               return ToolOutcome.ok('{}');
@@ -582,6 +584,7 @@ void main() {
         script: [
           (ctl) async {
             ctl.onDelta('a');
+            // reuse-ok: test-real-sleep: simulated-latency: the fake plugin spaces its two stream deltas by 5 ms
             await Future<void>.delayed(const Duration(milliseconds: 5));
             ctl.onDelta('b');
             return RunOk(replyJson('ab'), pluginVersion: '4');

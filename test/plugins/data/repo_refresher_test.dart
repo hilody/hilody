@@ -228,6 +228,7 @@ void main() {
           await addRepo('r$i.example.com');
         }
         fetcher.answer = (_) async {
+          // reuse-ok: test-real-sleep: simulated-latency: the fake fetcher answers after 15 ms, so a second refresh overlaps
           await Future<void>.delayed(const Duration(milliseconds: 15));
           return served(catalogBytes(['new']));
         };

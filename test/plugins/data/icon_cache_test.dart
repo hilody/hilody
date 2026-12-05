@@ -15,6 +15,7 @@ import 'package:kanaru/src/plugins/domain/net/fetch_failure.dart';
 import 'package:kanaru/src/plugins/domain/net/net_policy.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 import '../fixtures/catalog_support.dart';
 import '../fixtures/zip_builders.dart';
 import 'services_test_support.dart';
@@ -214,7 +215,7 @@ void main() {
       final all = Future.wait([
         for (var i = 0; i < 10; i++) icons.catalogIcon(repo, entry('s$i')),
       ]);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await until(() => fetcher.running == 3, what: 'three fetches in flight');
       expect(fetcher.running, 3);
       gate.complete();
       final got = await all;

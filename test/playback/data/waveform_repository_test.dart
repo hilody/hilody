@@ -9,6 +9,8 @@ import 'package:kanaru/src/playback/domain/waveform.dart';
 import 'package:kanaru/src/rust/api/error.dart';
 import 'package:path/path.dart' as p;
 
+import '../../support/async_settle.dart';
+
 NativeError _error(NativeErrorKind kind, {bool transient = false}) =>
     NativeError(kind: kind, detail: 'x', transient: transient);
 
@@ -130,7 +132,8 @@ void main() {
     late _Native native;
     native = _Native(() => pending.future);
     final job = repo(native).load(song.path);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(native.starts, 0);
+    await until(() => native.starts == 1, what: 'the native job to start');
     expect(native.starts, 1);
     job.cancel();
     expect(native.cancels, 1);
@@ -232,10 +235,14 @@ void main() {
     test('runs once per repository, at the first load', () async {
       final c = WaveformCache(cache.dir, maxFiles: 2, keepFiles: 1);
       await fill(c, 4);
+      expect(c.dir.listSync().whereType<File>().length, 4);
       final native = _Native(() async => _ready());
       final r = WaveformRepository(cache: c, start: native.call);
       await load(r);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await until(
+        () => c.dir.listSync().whereType<File>().length <= 2,
+        what: 'the first load to sweep the old files',
+      );
       // 4 old files swept to 1, plus the newly written one.
       expect(c.dir.listSync().whereType<File>().length, lessThanOrEqualTo(2));
     });
@@ -264,6 +271,7 @@ void main() {
       final other = File(p.join(tmp.path, 'other.flac'))..writeAsBytesSync([9]);
       final a = r.load(song.path);
       final b = r.load(other.path).result;
+      // reuse-ok: test-real-sleep: negative-wait: the second load must not start a native job while the first is pending; the count check follows
       await Future<void>.delayed(const Duration(milliseconds: 30));
       expect(native.starts, 1);
       first.complete(_ready(4));
@@ -278,8 +286,9 @@ void main() {
       final r = repo(native);
       final other = File(p.join(tmp.path, 'other.flac'))..writeAsBytesSync([9]);
       r.load(song.path);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await until(() => native.starts == 1, what: 'the first job to start');
       final waiting = r.load(other.path);
+      // reuse-ok: test-real-sleep: setup: lets the second load queue behind the first job before it is cancelled
       await Future<void>.delayed(const Duration(milliseconds: 20));
       waiting.cancel();
       expect(await waiting.result, isA<RetryLater>());

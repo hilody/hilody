@@ -182,6 +182,7 @@ void main() {
     expect(_ids(tester), expected);
     for (var i = 0; i < 20; i++) {
       await tester.runAsync(
+        // reuse-ok: test-real-sleep: negative-wait: every frame while the real controller works must still show the new order; read per frame
         () => Future<void>.delayed(const Duration(milliseconds: 5)),
       );
       await tester.pump();

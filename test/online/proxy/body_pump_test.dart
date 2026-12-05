@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 
+import '../../support/async_settle.dart';
 import 'support/pump_harness.dart';
 import 'support/rig_checks.dart';
 import 'support/sniff_bytes.dart';
@@ -40,7 +41,10 @@ void main() {
     test('after headKeep the head is fetched again and checked', () async {
       final u = await pr.opened();
       final h = pr.headOf(u);
-      await Future<void>.delayed(const Duration(milliseconds: 380));
+      await until(
+        () => pr.w.playthroughs.lookup(pr.w.key(u))!.head == null,
+        what: 'the head to be released after headKeep',
+      );
       expect(pr.w.playthroughs.lookup(pr.w.key(u))!.head, isNull);
       final got = await pr.drain(pr.pumpOf(u));
       expect(got.bytes, pr.body);
@@ -50,7 +54,10 @@ void main() {
 
     test('a range inside the released head is checked too', () async {
       final u = await pr.opened();
-      await Future<void>.delayed(const Duration(milliseconds: 380));
+      await until(
+        () => pr.w.playthroughs.lookup(pr.w.key(u))!.head == null,
+        what: 'the head to be released after headKeep',
+      );
       final got = await pr.drain(pr.pumpOf(u, from: 100, end: 199));
       expect(got.bytes, pr.body.sublist(100, 200));
     });
@@ -72,7 +79,10 @@ void main() {
       'a head that changed upstream is cut and none of it is sent',
       () async {
         final u = await pr.opened();
-        await Future<void>.delayed(const Duration(milliseconds: 380));
+        await until(
+          () => pr.w.playthroughs.lookup(pr.w.key(u))!.head == null,
+          what: 'the head to be released after headKeep',
+        );
         pr.body[10] ^= 0xFF;
         final got = await pr.drain(pr.pumpOf(u));
         expect(got.cut, isTrue);

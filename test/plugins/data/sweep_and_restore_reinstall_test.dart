@@ -6,6 +6,7 @@ import 'package:kanaru/src/plugins/data/install/sweep_and_restore.dart';
 import 'package:kanaru/src/plugins/domain/install/install_id.dart';
 import 'package:kanaru/src/plugins/domain/install/install_result.dart';
 
+import '../../support/async_settle.dart';
 import '../domain/plugin_test_support.dart';
 import '../fixtures/zip_builders.dart';
 import 'install_test_support.dart';
@@ -248,10 +249,12 @@ void main() {
       () async {
         final slow = Completer<void>();
         var first = true;
+        var writing = false;
         final s = InstallHarness(
           writeFile: (file, bytes) async {
             if (first) {
               first = false;
+              writing = true;
               await slow.future;
             }
             await file.writeAsBytes(bytes);
@@ -261,9 +264,11 @@ void main() {
         await s.queue.startup;
         final held = await s.prepareFile(InstallHarness.zipOf());
 
+        expect(writing, isFalse);
         final install = s.actions.installer.install(held.token);
-        await Future<void>.delayed(const Duration(milliseconds: 20));
+        await until(() => writing, what: 'the install to start writing');
         final sweep = s.queue.run(s.sweeper.sweep);
+        // reuse-ok: test-real-sleep: negative-wait: the sweep waits behind the stalled install and must not delete its folder; checked after the install ends
         await Future<void>.delayed(const Duration(milliseconds: 20));
         slow.complete();
 

@@ -6,6 +6,7 @@ import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
 import 'package:kanaru/src/playback/data/remote_open_coordinator.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 
+import '../../../support/async_settle.dart';
 import 'proxy_world.dart';
 import 'sniff_bytes.dart';
 
@@ -92,9 +93,11 @@ class PumpHarness {
   Future<void> close() async {
     if (!_started) return;
     await w.close();
-    for (var i = 0; i < 100 && w.dialer.openSockets > 0; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
+    await until(
+      () => w.dialer.openSockets == 0,
+      timeout: const Duration(seconds: 2),
+      what: 'the upstream sockets to close',
+    );
     expect(w.dialer.openSockets, 0, reason: 'an upstream socket is open');
   }
 
