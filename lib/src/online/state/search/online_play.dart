@@ -10,6 +10,7 @@ import '../../data/tracks/online_track_writer.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/tracks/play_window.dart';
 import '../browse/browse_key.dart';
+import '../detail/detail_key.dart';
 import '../online_data_providers.dart';
 import 'online_search_controller.dart' show SearchKey;
 
@@ -85,7 +86,7 @@ final onlinePlayActionProvider = Provider<OnlinePlayAction>(
 );
 
 /// Which list a play started from, for the "playing" mark: a search results
-/// page or one tab of a source page. Value equality.
+/// page, one tab of a source page or an album / artist page. Value equality.
 sealed class OnlineListKey {
   const OnlineListKey();
 }
@@ -115,6 +116,20 @@ final class BrowseListKey extends OnlineListKey {
 
   @override
   int get hashCode => Object.hash(BrowseListKey, page, tab);
+}
+
+/// An album or artist page: its rows and its play-all queue share one mark.
+final class DetailListKey extends OnlineListKey {
+  const DetailListKey(this.detail);
+
+  final DetailKey detail;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DetailListKey && other.detail == detail;
+
+  @override
+  int get hashCode => Object.hash(DetailListKey, detail);
 }
 
 /// Card id to library track id, from the last play on a list: lets the page
