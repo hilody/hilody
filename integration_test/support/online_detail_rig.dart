@@ -47,10 +47,19 @@ import 'online_search_shots.dart';
 /// Plays nothing: records what a page asks to play and publishes the card as
 /// the current track, so the playing row shows its equalizer.
 class PlayRecorder implements OnlinePlayAction {
-  PlayRecorder(this._now);
-
-  final StreamController<NowPlaying> _now;
   final calls = <({List<OnlineCard> cards, int tapped, bool shuffle})>[];
+  final _changes = StreamController<NowPlaying>.broadcast();
+  NowPlaying? _last;
+
+  /// The player's state: the last one first (a row that starts listening
+  /// after the tap still sees it), then every change.
+  Stream<NowPlaying> get nowPlaying async* {
+    final last = _last;
+    if (last != null) yield last;
+    yield* _changes.stream;
+  }
+
+  Future<void> close() => _changes.close();
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -67,15 +76,15 @@ class PlayRecorder implements OnlinePlayAction {
     calls.add((cards: cards, tapped: tapped, shuffle: shuffle));
     final id = TrackId(500 + tapped);
     onUpserted?.call({cards[tapped].id: id});
-    _now.add(
-      NowPlaying(
-        entryId: 1,
-        trackId: id,
-        playing: true,
-        index: tapped,
-        length: cards.length,
-      ),
+    final now = NowPlaying(
+      entryId: 1,
+      trackId: id,
+      playing: true,
+      index: tapped,
+      length: cards.length,
     );
+    _last = now;
+    _changes.add(now);
     return OnlinePlayResult.played;
   }
 }
@@ -136,9 +145,8 @@ Future<DetailRig> openDetailRig(
 }) async {
   await tester.pumpWidget(const SizedBox());
   final script = DetailScript(variant, gate: gate);
-  final now = StreamController<NowPlaying>.broadcast();
-  addTearDown(now.close);
-  final play = PlayRecorder(now);
+  final play = PlayRecorder();
+  addTearDown(play.close);
   final saver = FakeSavePlaylist();
   final favorite = FavoriteRecorder();
   final clipboard = <String>[];
@@ -196,7 +204,7 @@ Future<DetailRig> openDetailRig(
       onlineCapabilitiesProvider(
         sourceId,
       ).overrideWithValue(OnlineCapabilities.fromScripts(detailScripts.keys)),
-      nowPlayingProvider.overrideWith((ref) => now.stream),
+      nowPlayingProvider.overrideWith((ref) => play.nowPlaying),
       onlinePlayActionProvider.overrideWithValue(play),
       onlineTrackWriterProvider.overrideWithValue(CountingWriter()),
       onlineFavoriteActionProvider.overrideWithValue(favorite),

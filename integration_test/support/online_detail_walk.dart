@@ -47,6 +47,11 @@ Future<void> walkDetailPages(
   expect(rig.play.calls.single.tapped, 1);
   expect(rig.play.calls.single.cards, hasLength(14));
   await pumpFor(tester, 400);
+  // The tapped row is the one marked as playing (the wave replaces its number).
+  expect(
+    find.byWidgetPredicate((w) => w is KMediaCard && w.current),
+    findsOneWidget,
+  );
   await shot('11-album-playing');
 
   // ♥ on a row asks the favourite action once.
