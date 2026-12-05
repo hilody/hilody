@@ -9,7 +9,7 @@ import 'tables.dart';
 /// Most saved queues kept; saving one more drops the oldest.
 const savedQueueLimit = 20;
 
-/// A queue with fewer tracks (after the local filter) is not worth saving.
+/// A queue with fewer saveable tracks (after the filter) is not worth saving.
 const savedQueueMinTracks = 2;
 
 /// Neutral `playlists.name` of a saved queue. The UI never shows it: it names
@@ -41,18 +41,21 @@ const _nextSavedAt =
 /// Saves [trackIds] (play order, repeats kept) as the newest saved queue, in
 /// one transaction:
 ///
-/// 1. keeps ids of local tracks that are `present` or `missing` (a `hidden`
-///    track is dropped, so is an id that no longer exists: the orphan GC may
-///    have removed it), in order;
+/// 1. keeps ids of tracks whose status is `present`, `missing` or `remote`,
+///    whatever their source (a `hidden` track is dropped, so is an id that no
+///    longer exists: the orphan GC may have removed it), in order. The app
+///    decides playability from the status, so a future network source is kept
+///    too. An online track whose plugin was removed is kept like in a
+///    playlist; the player answers it as unplayable when the queue is restored;
 /// 2. fewer than [savedQueueMinTracks] left: [SavedQueueOutcome.tooShort];
 /// 3. some saved queue (any of the at most [savedQueueLimit]) holds the same
-///    playable (`present`) track ids in the same order, or in the same order
-///    as [userOrderIds] (filtered like [trackIds]); `missing` tracks are
-///    ignored on both sides, so a queue replayed without them is still found:
-///    the newest such row is moved to the front
-///    instead and keeps its entries ([SavedQueueOutcome.touched]). With
-///    shuffle on, [trackIds] is the play order and [userOrderIds] the order
-///    before shuffling, so replaying a saved queue shuffled finds it again;
+///    playable (`present` or `remote`) track ids in the same order, or in the
+///    same order as [userOrderIds] (filtered like [trackIds]); `missing`
+///    tracks are ignored on both sides, so a queue replayed without them is
+///    still found: the newest such row is moved to the front instead and
+///    keeps its entries ([SavedQueueOutcome.touched]). With shuffle on,
+///    [trackIds] is the play order and [userOrderIds] the order before
+///    shuffling, so replaying a saved queue shuffled finds it again;
 /// 4. otherwise inserts a row plus its entries and prunes to
 ///    [savedQueueLimit] ([SavedQueueOutcome.saved]).
 ///
@@ -88,19 +91,19 @@ Future<SavedQueueOutcome> recordSavedQueue(
     // track went missing or hidden since it was saved (or that is replayed
     // without it) is still recognised. With fewer than two playable ids left,
     // the full saveable ids are compared against every stored entry instead.
-    final presentIds = [
+    final playableIds = [
       for (final k in kept)
-        if (k.present) k.id,
+        if (k.playable) k.id,
     ];
-    final playableOnly = presentIds.length >= savedQueueMinTracks;
+    final playableOnly = playableIds.length >= savedQueueMinTracks;
     final match = await _matchingSavedQueueId(
       db,
-      playableOnly ? presentIds : keptIds,
+      playableOnly ? playableIds : keptIds,
       userKept == null
           ? null
           : [
               for (final k in userKept)
-                if (!playableOnly || k.present) k.id,
+                if (!playableOnly || k.playable) k.id,
             ],
       playableOnly: playableOnly,
     );
@@ -156,10 +159,11 @@ Future<bool> touchSavedQueue(AppDatabase db, String uid, {required int now}) =>
       null,
     ).then((n) => n > 0);
 
-/// Ids of [trackIds] that are local and `present` / `missing`, in order,
-/// repeats kept, with whether each is `present`. Unknown ids drop out through
-/// the join.
-Future<List<({int id, bool present})>> _saveable(
+/// Ids of [trackIds] whose status is `present`, `missing` or `remote`, in
+/// order, repeats kept, with whether each is playable (not `missing`). The
+/// source is not looked at, as everywhere else the status decides. Unknown
+/// ids drop out through the join.
+Future<List<({int id, bool playable})>> _saveable(
   AppDatabase db,
   List<int> trackIds,
 ) async {
@@ -167,22 +171,22 @@ Future<List<({int id, bool present})>> _saveable(
       .customSelect(
         'SELECT t.id AS id, t.status AS status FROM json_each(?) j '
         'JOIN tracks t ON t.id = j.value '
-        'JOIN sources s ON s.id = t.source_id '
-        "WHERE s.kind = 'local' AND t.status IN ('present', 'missing') "
+        "WHERE t.status IN ('present', 'missing', 'remote') "
         'ORDER BY j.key',
         variables: [jsonList(trackIds)],
       )
       .get();
   return [
     for (final r in rows)
-      (id: r.read<int>('id'), present: r.read<String>('status') == 'present'),
+      (id: r.read<int>('id'), playable: r.read<String>('status') != 'missing'),
   ];
 }
 
-/// Newest saved queue whose `present` entries, in `sort_key, uid` order, equal
-/// [kept] or [userKept] (null: not compared), or null. [kept] and [userKept]
-/// hold playable ids only when [playableOnly], else every saveable id and
-/// every stored entry; fewer than [savedQueueMinTracks] never match.
+/// Newest saved queue whose playable (`present` / `remote`) entries, in
+/// `sort_key, uid` order, equal [kept] or [userKept] (null: not compared), or
+/// null. [kept] and [userKept] hold playable ids only when [playableOnly],
+/// else every saveable id and every stored entry; fewer than
+/// [savedQueueMinTracks] never match.
 /// Candidates are every queue row (at most [savedQueueLimit]), prefiltered by
 /// playable entry count; the order is compared as one JSON array in order
 /// against the JSON of the ids (both compact, so equal lists give equal text).
@@ -201,7 +205,7 @@ Future<int?> _matchingSavedQueueId(
   final live =
       'FROM playlist_entries e JOIN tracks t ON t.id = e.track_id '
       'WHERE e.playlist_id = p.id AND e.deleted_at IS NULL'
-      "${playableOnly ? " AND t.status = 'present'" : ''}";
+      "${playableOnly ? " AND t.status IN ('present', 'remote')" : ''}";
   final rows = await db
       .customSelect(
         'SELECT x.id AS id FROM ('

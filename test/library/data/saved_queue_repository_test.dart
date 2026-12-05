@@ -4,6 +4,7 @@ import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/playlists/playlist_sql.dart';
 import 'package:kanaru/src/library/data/saved_queues/saved_queue_repository.dart';
 
+import '../../database/support/test_db.dart';
 import '../../support/async_settle.dart';
 import '../playlists/support/playlist_fixtures.dart';
 
@@ -85,6 +86,50 @@ void main() {
     // Export reads a queue through the playlist store.
     expect((await f.repo.loadPlaylist(await uidAt(10)))!.entries, hasLength(3));
   });
+
+  test(
+    'online songs restore in saved order, also after the plugin is removed',
+    () async {
+      final a = (await f.track('a')).value;
+      final plugin = await addSource(f.db, kind: SourceKind.plugin, name: 'p');
+      final r1 = await addTrack(
+        f.db,
+        plugin,
+        locator: 'r1',
+        status: TrackStatus.remote,
+      );
+      final r2 = await addTrack(
+        f.db,
+        plugin,
+        locator: 'r2',
+        status: TrackStatus.remote,
+      );
+      await save([r1, a, r2, r1], at: 10);
+      final uid = await uidAt(10);
+
+      var d = (await repo.watchSavedQueue(uid).first)!;
+      expect(d.entries.map((e) => e.info.id.value), [r1, a, r2, r1]);
+      expect(d.playableIds.map((i) => i.value), [r1, a, r2, r1]);
+      expect(d.unavailableCount, 0);
+
+      // Removing the plugin tombstones its source; remote rows stay and the
+      // saved queue (FK RESTRICT) keeps listing them in order.
+      await removeSource(f.db, plugin, 50);
+      expect(
+        (await f.db
+                .customSelect(
+                  'SELECT deleted_at AS d FROM sources WHERE id = ?',
+                  variables: [Variable.withInt(plugin)],
+                )
+                .getSingle())
+            .read<int>('d'),
+        50,
+      );
+      d = (await repo.watchSavedQueue(uid).first)!;
+      expect(d.entries.map((e) => e.info.id.value), [r1, a, r2, r1]);
+      expect(d.unavailableCount, 0);
+    },
+  );
 
   test('a watched queue sees a new saved_at after touch', () async {
     final a = (await f.track('a')).value;

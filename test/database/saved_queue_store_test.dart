@@ -57,8 +57,11 @@ void main() {
       r.read<int>('track_id'),
   ];
 
+  Future<int> remoteTrack(int plugin, String locator) =>
+      addTrack(db, plugin, locator: locator, status: TrackStatus.remote);
+
   test(
-    'fewer than two local tracks: nothing written, no notification',
+    'fewer than two saveable tracks: nothing written, no notification',
     () async {
       final seen = <Object>[];
       final sub = db
@@ -68,14 +71,16 @@ void main() {
           .listen(seen.add);
       expect(await save([t[0]]), SavedQueueOutcome.tooShort);
       expect(await save(const []), SavedQueueOutcome.tooShort);
-      final plugin = await addSource(db, kind: SourceKind.plugin, name: 'p');
-      final remote = await addTrack(
+      final hidden = await addTrack(
         db,
-        plugin,
-        locator: 'r',
-        status: TrackStatus.remote,
+        src,
+        locator: 'h',
+        status: TrackStatus.hidden,
       );
-      expect(await save([t[0], remote]), SavedQueueOutcome.tooShort);
+      final plugin = await addSource(db, kind: SourceKind.plugin, name: 'p');
+      final remote = await remoteTrack(plugin, 'r');
+      expect(await save([t[0], hidden, 99999]), SavedQueueOutcome.tooShort);
+      expect(await save([remote, hidden]), SavedQueueOutcome.tooShort);
       await Future<void>.delayed(Duration.zero);
       await sub.cancel();
       expect(await count('SELECT COUNT(*) AS c FROM playlists'), 0);
@@ -83,30 +88,90 @@ void main() {
     },
   );
 
-  test('keeps local present/missing in order, drops the rest', () async {
+  test(
+    'keeps local present/missing and remote in order, drops the rest',
+    () async {
+      final plugin = await addSource(db, kind: SourceKind.plugin, name: 'p');
+      final remote = await remoteTrack(plugin, 'r');
+      final hidden = await addTrack(
+        db,
+        src,
+        locator: 'h',
+        status: TrackStatus.hidden,
+      );
+      final missing = await addTrack(
+        db,
+        src,
+        locator: 'm',
+        status: TrackStatus.missing,
+      );
+      final out = await save([
+        t[1],
+        remote,
+        hidden,
+        missing,
+        99999,
+        t[1],
+        t[0],
+      ]);
+      expect(out, SavedQueueOutcome.saved);
+      final q = await queues();
+      expect(await tracksOf(q.single.id), [t[1], remote, missing, t[1], t[0]]);
+    },
+  );
+
+  test('a mixed queue keeps online songs in order, repeats kept', () async {
     final plugin = await addSource(db, kind: SourceKind.plugin, name: 'p');
-    final remote = await addTrack(
-      db,
-      plugin,
-      locator: 'r',
-      status: TrackStatus.remote,
+    final r1 = await remoteTrack(plugin, 'r1');
+    final r2 = await remoteTrack(plugin, 'r2');
+    final ids = [t[0], r1, t[1], r2, r1, t[0]];
+    expect(await save(ids), SavedQueueOutcome.saved);
+    expect(await tracksOf((await queues()).single.id), ids);
+  });
+
+  test('a queue of only online songs is saved', () async {
+    final plugin = await addSource(db, kind: SourceKind.plugin, name: 'p');
+    final r1 = await remoteTrack(plugin, 'r1');
+    final r2 = await remoteTrack(plugin, 'r2');
+    expect(await save([r1, r2]), SavedQueueOutcome.saved);
+    expect(await tracksOf((await queues()).single.id), [r1, r2]);
+    // Replaying it finds the row (remote counts as playable when matching).
+    expect(await save([r1, r2], now: 2000), SavedQueueOutcome.touched);
+    expect(await count('SELECT COUNT(*) AS c FROM playlists'), 1);
+  });
+
+  test('replaying a mixed queue touches it, shuffled too', () async {
+    final plugin = await addSource(db, kind: SourceKind.plugin, name: 'p');
+    final r1 = await remoteTrack(plugin, 'r1');
+    final r2 = await remoteTrack(plugin, 'r2');
+    final user = [t[0], r1, t[1], r2];
+    expect(await save(user), SavedQueueOutcome.saved);
+    expect(await save(user, now: 2000), SavedQueueOutcome.touched);
+    final shuffled = [r2, t[1], t[0], r1];
+    expect(
+      await save(shuffled, userOrder: user, now: 3000),
+      SavedQueueOutcome.touched,
     );
-    final hidden = await addTrack(
-      db,
-      src,
-      locator: 'h',
-      status: TrackStatus.hidden,
+    // A different online song is a different queue.
+    final r3 = await remoteTrack(plugin, 'r3');
+    expect(
+      await save([t[0], r1, t[1], r3], now: 4000),
+      SavedQueueOutcome.saved,
     );
-    final missing = await addTrack(
-      db,
-      src,
-      locator: 'm',
-      status: TrackStatus.missing,
-    );
-    final out = await save([t[1], remote, hidden, missing, 99999, t[1], t[0]]);
-    expect(out, SavedQueueOutcome.saved);
-    final q = await queues();
-    expect(await tracksOf(q.single.id), [t[1], missing, t[1], t[0]]);
+    expect(await count('SELECT COUNT(*) AS c FROM playlists'), 2);
+  });
+
+  test('a queue saves and replays after its plugin was removed', () async {
+    final plugin = await addSource(db, kind: SourceKind.plugin, name: 'p');
+    final r1 = await remoteTrack(plugin, 'r1');
+    final r2 = await remoteTrack(plugin, 'r2');
+    await removeSource(db, plugin, 50);
+    final ids = [t[0], r1, r2];
+    expect(await save(ids), SavedQueueOutcome.saved);
+    expect(await tracksOf((await queues()).single.id), ids);
+    expect(await save(ids, now: 2000), SavedQueueOutcome.touched);
+    expect(await save([r1, r2], now: 3000), SavedQueueOutcome.saved);
+    expect(await count('SELECT COUNT(*) AS c FROM playlists'), 2);
   });
 
   test('a saved row has kind, name, context and entries', () async {
@@ -470,6 +535,23 @@ void main() {
     await db.customStatement("DELETE FROM playlists WHERE kind = 'queue'");
     expect(await collectOrphanTracks(db, now: now), 1);
     expect(await count('SELECT COUNT(*) AS c FROM tracks WHERE id = $m'), 0);
+  });
+
+  test('a saved queue pins its old remote row from the orphan GC', () async {
+    final plugin = await addSource(db, kind: SourceKind.plugin, name: 'p');
+    final r = await addAgedTrack(
+      db,
+      plugin,
+      'old',
+      TrackStatus.remote,
+      at: 1000,
+    );
+    expect(await save([t[0], r], now: 10), SavedQueueOutcome.saved);
+    final now = 1000 + remoteGraceMs + 1;
+    expect(await collectOrphanTracks(db, now: now), 0);
+    expect(await count('SELECT COUNT(*) AS c FROM tracks WHERE id = $r'), 1);
+    await db.customStatement("DELETE FROM playlists WHERE kind = 'queue'");
+    expect(await collectOrphanTracks(db, now: now), 1);
   });
 
   test('10 000 tracks save in one statement', () async {
