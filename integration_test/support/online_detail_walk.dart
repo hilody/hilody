@@ -125,9 +125,22 @@ Future<void> walkDetailPages(
   await shot('22-card-menu-artist');
   await closeOverlay(tester, find.text(l10n.onlineMenuCopyLink));
 
-  // Back goes artist, album, source page.
+  // Back to the album page; "Đi tới nghệ sĩ" of a row opens the page of that
+  // very artist, so its title is the artist named on the row.
   rig.router.pop();
   await pumpFor(tester, 700);
+  await scrollPage(tester, -4000);
+  final title = await goToArtistFromRowMenu(
+    tester,
+    songRows.at(2),
+    'The Weeknd',
+  );
+  expect(title?.toLowerCase(), 'the weeknd');
+  await shot('23-go-to-artist');
+  rig.router.pop();
+  await pumpFor(tester, 700);
+
+  // Back goes album, source page.
   rig.router.pop();
   await pumpFor(tester, 700);
   expect(
