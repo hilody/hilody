@@ -188,6 +188,22 @@ void main() {
     expect(tester.getSize(find.byType(Scrollable).last).height, listBefore);
   });
 
+  testWidgets('mobile sheet keeps its rows above the system navigation bar', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpWidget(host(_opener(_page(footer: false))));
+    await _open(tester);
+    final last = tester.getRect(find.text('Advanced'));
+    expect(last.bottom, lessThanOrEqualTo(800 - 48));
+    // The last row is tappable, not covered by the bar.
+    await tester.tap(find.text('Advanced'));
+    await tester.pumpAndSettle();
+    expect(find.text('Advanced page'), findsOneWidget);
+  });
+
   testWidgets('desktop is a 400 wide dialog of at most 640 on a 45 % barrier', (
     tester,
   ) async {

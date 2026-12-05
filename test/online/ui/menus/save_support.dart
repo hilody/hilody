@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/state/actions/online_save_playlist.dart';
 
@@ -8,6 +10,9 @@ class FakeSavePlaylist implements OnlineSavePlaylist {
   final undone = <String>[];
   bool undoFails = false;
   bool saveFails = false;
+
+  /// When set, a save waits for it before it answers.
+  Completer<void>? gate;
 
   @override
   Future<SavePlaylistResult> save(
@@ -21,6 +26,7 @@ class FakeSavePlaylist implements OnlineSavePlaylist {
       fallback: fallbackName,
       ids: [for (final c in cards) c.id],
     ));
+    await gate?.future;
     if (saveFails) return const PlaylistNotSaved();
     return PlaylistSaved(
       uid: 'uid-${saved.length}',

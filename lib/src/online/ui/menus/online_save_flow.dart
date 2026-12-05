@@ -14,6 +14,7 @@ import '../../domain/paging/card_page_merge.dart' show maxPagedRows;
 import '../../state/actions/online_save_playlist.dart';
 import '../../state/actions/save_install_guard.dart';
 import '../../state/actions/save_all_loader.dart';
+import '../../state/detail/detail_key.dart';
 import '../../state/online_browse_providers.dart';
 import '../rows/online_card_kind_label.dart';
 import 'save_playlist_dialog.dart';
@@ -28,6 +29,25 @@ final _log = Logger('online.save_flow');
 /// the scrim write nothing. [root] is the root navigator's context and
 /// [container] the app's: both outlive the page the user pressed on.
 Future<void> saveAsNewPlaylist(
+  ProviderContainer container,
+  BuildContext root,
+  SaveSnapshot snapshot,
+) async {
+  // One save per page at a time: a second trigger while it runs (a double
+  // tap, a tap on the closing menu) writes nothing.
+  final saving = _saving[container] ??= <DetailKey>{};
+  if (!saving.add(snapshot.key)) return;
+  try {
+    await _saveAsNewPlaylist(container, root, snapshot);
+  } finally {
+    saving.remove(snapshot.key);
+  }
+}
+
+/// Pages whose save is running now, per app container.
+final _saving = Expando<Set<DetailKey>>('online saves running');
+
+Future<void> _saveAsNewPlaylist(
   ProviderContainer container,
   BuildContext root,
   SaveSnapshot snapshot,

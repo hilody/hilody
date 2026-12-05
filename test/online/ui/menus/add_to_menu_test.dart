@@ -128,6 +128,38 @@ void main() {
     expect(artist.writer.written.single, ['t0', 't1', 's1']);
   });
 
+  testWidgets('two quick taps on "save as new playlist" save once, and the '
+      'page below stays open', (tester) async {
+    final saver = FakeSavePlaylist();
+    await _open(tester, MenuRig(), saver, _loaded(3));
+    await tester.tap(find.text(_en.onlineSaveAsNewPlaylist));
+    // The sheet is still animating away: its rows are still on screen.
+    await tester.pump(const Duration(milliseconds: 40));
+    await tester.tap(
+      find.text(_en.onlineSaveAsNewPlaylist),
+      warnIfMissed: false,
+    );
+    await settleMenu(tester);
+    expect(saver.saved, hasLength(1));
+    expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('a save for the page that is still running is not started '
+      'twice', (tester) async {
+    final saver = FakeSavePlaylist()..gate = Completer<void>();
+    final rig = MenuRig();
+    await _open(tester, rig, saver, _loaded(3));
+    await tester.tap(find.text(_en.onlineSaveAsNewPlaylist));
+    await settleMenu(tester);
+    await tester.tap(find.text('open'));
+    await settleMenu(tester);
+    await tester.tap(find.text(_en.onlineSaveAsNewPlaylist));
+    await settleMenu(tester);
+    saver.gate!.complete();
+    await settleMenu(tester);
+    expect(saver.saved, hasLength(1));
+  });
+
   testWidgets('save as new playlist with nothing left to page saves at once '
       'with an undo', (tester) async {
     final saver = FakeSavePlaylist();

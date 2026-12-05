@@ -93,9 +93,16 @@ Future<T?> kShowBottomSheet<T>(
     builder: (context) {
       // The keyboard shrinks the room the content may use.
       if (!keyboardAware) {
+        // The route's safe area leaves the bottom alone: the last row must
+        // clear the system navigation bar.
         return KRowEdgesScope(
           edges: KRowEdges.fullBleed,
-          child: builder(context),
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.paddingOf(context).bottom,
+            ),
+            child: builder(context),
+          ),
         );
       }
       final keyboard = MediaQuery.viewInsetsOf(context).bottom;
