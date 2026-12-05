@@ -1,0 +1,173 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/widgets.dart' show Element;
+
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/playback/ui/track_cover.dart';
+import 'package:kanaru/src/plugins/domain/catalog/repo_url.dart';
+import 'package:kanaru/src/plugins/domain/install/install_result.dart';
+import 'package:kanaru/src/plugins/domain/install/repo_results.dart';
+import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
+import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
+import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KCover;
+
+const servedPluginsRepository = 'http://localhost:8765/plugins.json';
+
+/// One `SELFCHECK:` line, the marker the driver greps for in the run log.
+void selfcheck(String line) => debugPrint('SELFCHECK: $line');
+
+/// Adds the served plugins repository (once) and installs Audius from it.
+/// Returns the install id and the repository id the caller removes again
+/// when [addedRepo] is true.
+Future<({String installId, int repoId, bool addedRepo})> installAudius(
+  ProviderContainer c,
+) async {
+  final services = c.read(pluginServicesProvider);
+  final added = await services.repos.add(servedPluginsRepository);
+  final int repoId;
+  var addedRepo = false;
+  switch (added) {
+    case RepoAdded(repoId: final id):
+      repoId = id;
+      addedRepo = true;
+    case RepoAddFailed(error: RepoError.duplicate):
+      repoId =
+          (await c
+                  .read(pluginRepoRowsProvider)
+                  .byUrl(canonicalRepoUrl(servedPluginsRepository)!))!
+              .id;
+    case RepoAddFailed(:final error):
+      throw TestFailure(
+        'repository $servedPluginsRepository refused ($error); is '
+        '`python3 -m http.server 8765` running in the plugins clone '
+        '(and `adb reverse tcp:8765 tcp:8765` on the phone)?',
+      );
+  }
+  final prepared = await services.held.prepareFromRepo(repoId, 'audius').result;
+  final held = switch (prepared) {
+    Ok(:final value) => value,
+    Err(:final error) => throw TestFailure('Audius package not ready: $error'),
+  };
+  final installed = await c
+      .read(pluginActionsProvider)
+      .installer
+      .install(held.token);
+  if (installed is! Installed) {
+    throw TestFailure('Audius install ended as ${installed.runtimeType}');
+  }
+  return (installId: held.installId, repoId: repoId, addedRepo: addedRepo);
+}
+
+/// The thumb and full JPEG of the item [itemKey] inside [group], or null
+/// until both exist. Files are `<itemKey>.<coverKey>.{thumb,full}.jpg`.
+({File thumb, File full})? coverPair(Directory group, String itemKey) {
+  if (!group.existsSync()) return null;
+  for (final e in group.listSync().whereType<File>()) {
+    final name = e.uri.pathSegments.last;
+    if (!name.startsWith('$itemKey.') || !name.endsWith('.thumb.jpg')) {
+      continue;
+    }
+    final full = File(
+      '${e.path.substring(0, e.path.length - '.thumb.jpg'.length)}.full.jpg',
+    );
+    if (full.existsSync()) return (thumb: e, full: full);
+  }
+  return null;
+}
+
+/// True when [file] starts with the JPEG marker FF D8.
+bool hasJpegMagic(File file) {
+  final raf = file.openSync();
+  try {
+    final head = raf.readSync(2);
+    return head.length == 2 && head[0] == 0xFF && head[1] == 0xD8;
+  } finally {
+    raf.closeSync();
+  }
+}
+
+/// Decoded width and height of [file] (real async work: runs outside the
+/// test's fake zone).
+Future<({int width, int height})> imageSize(
+  WidgetTester tester,
+  File file,
+) async {
+  final size = await tester.runAsync(() async {
+    final codec = await ui.instantiateImageCodec(await file.readAsBytes());
+    try {
+      final frame = await codec.getNextFrame();
+      final image = frame.image;
+      final out = (width: image.width, height: image.height);
+      image.dispose();
+      return out;
+    } finally {
+      codec.dispose();
+    }
+  });
+  return size!;
+}
+
+/// How many plugin-song covers under [scope] (the whole tree when null)
+/// draw an image rather than the placeholder: a [TrackCover] with `remote`
+/// set whose [KCover] has a non-null image. State, not pixels.
+int remoteCoversShown({Finder? scope}) {
+  var shown = 0;
+  for (final element in _remoteCovers(scope)) {
+    final cover = find.descendant(
+      of: find.byElementPredicate((e) => e == element),
+      matching: find.byType(KCover),
+    );
+    final hasImage = cover.evaluate().any(
+      (e) => (e.widget as KCover).image != null,
+    );
+    if (hasImage) shown++;
+  }
+  return shown;
+}
+
+/// How many plugin-song covers exist under [scope] (placeholders included).
+int remoteCoversTotal({Finder? scope}) => _remoteCovers(scope).length;
+
+Iterable<Element> _remoteCovers(Finder? scope) {
+  final covers = scope == null
+      ? find.byType(TrackCover)
+      : find.descendant(of: scope, matching: find.byType(TrackCover));
+  return covers.evaluate().where(
+    (e) => (e.widget as TrackCover).remote != null,
+  );
+}
+
+/// The `mpris:artUrl` of Kanaru's MPRIS player through `playerctl`, or null
+/// when this is not Linux, `playerctl` is missing or no Kanaru player is on
+/// the bus (the caller then logs it for the driver to check by hand).
+Future<String?> mprisArtUrl(WidgetTester tester) async {
+  if (!Platform.isLinux) return null;
+  return tester.runAsync<String?>(() async {
+    try {
+      final list = await Process.run('playerctl', ['-l']);
+      if (list.exitCode != 0) return null;
+      final names = (list.stdout as String)
+          .split('\n')
+          .map((s) => s.trim())
+          .where((s) => s.toLowerCase().contains('kanaru'));
+      for (final name in names) {
+        final art = await Process.run('playerctl', [
+          '-p',
+          name,
+          'metadata',
+          'mpris:artUrl',
+        ]);
+        final url = (art.stdout as String).trim();
+        if (art.exitCode == 0 && url.isNotEmpty) return url;
+      }
+      return null;
+    } on ProcessException {
+      return null;
+    }
+  });
+}
