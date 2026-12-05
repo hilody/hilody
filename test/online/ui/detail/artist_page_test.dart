@@ -63,7 +63,9 @@ Future<DetailHarness> _open(
 }
 
 void main() {
-  testWidgets('a track without plays or line3 shows its album', (tester) async {
+  testWidgets('a track without plays or subtitle shows its album', (
+    tester,
+  ) async {
     await _open(
       tester,
       tracks: [albumSong(0, album: 'Dawn FM')],

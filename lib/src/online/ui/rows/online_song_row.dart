@@ -53,12 +53,12 @@ class OnlineSongRow extends ConsumerWidget {
   /// chooses numbered rows over covers.
   final int? position;
 
-  /// Third line of a track: the play count when the plugin gave one and the
-  /// card has no `line3` of its own.
+  /// Third line of a track that has no subtitle: the play count when the
+  /// plugin gave one.
   final bool showPlays;
 
-  /// Third line of a track that has neither `line3` nor a shown play count:
-  /// its album name. Off on an album's own page, where it would repeat.
+  /// Third line of a track that has neither a subtitle nor a shown play
+  /// count: its album name. Off on an album's own page, where it would repeat.
   final bool showAlbum;
 
   /// Null for a card that is not a track.
@@ -89,10 +89,13 @@ class OnlineSongRow extends ConsumerWidget {
     final round = card.kind == OnlineCardKind.artist;
     final track = card.kind == OnlineCardKind.track;
     final plays = card.plays;
-    final line2 = card.artist ?? card.subtitle;
+    // One plugin field per line: line 2 is the artist, line 3 the subtitle.
+    final line2 = track
+        ? (card.artist ?? l10n.libraryInfoUnknownArtist)
+        : card.artist;
     final line3 = !track
-        ? null
-        : card.line3 ??
+        ? card.subtitle
+        : card.subtitle ??
               (showPlays && plays != null
                   ? l10n.onlinePlaysCount(plays)
                   : null) ??
@@ -102,7 +105,7 @@ class OnlineSongRow extends ConsumerWidget {
       titleLabel: (number != null || position != null) && card.hasLyrics
           ? l10n.onlineLyricsBadge
           : null,
-      line2: line2 == null || line2.isEmpty ? null : line2,
+      line2: line2,
       line3: line3,
       leading: position == null ? _cover(playing) : null,
       position: position,

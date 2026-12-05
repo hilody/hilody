@@ -224,7 +224,7 @@ OnlineCard albumSong(
   int? plays,
   Duration? duration = const Duration(minutes: 3),
   String? album,
-  String? line3,
+  String? subtitle,
 }) => OnlineCard(
   kind: OnlineCardKind.track,
   id: 't$i',
@@ -237,7 +237,7 @@ OnlineCard albumSong(
   hasLyrics: lyrics,
   plays: plays,
   album: album == null ? null : CardRef(name: album),
-  line3: line3,
+  subtitle: subtitle,
 );
 
 Future<void> key(WidgetTester tester, LogicalKeyboardKey k) async {

@@ -57,35 +57,11 @@ void main() {
     expect(readCard(card()).$1!.album, isNull);
   });
 
-  group('line3', () {
-    test('is read and cleaned', () {
-      expect(readCard(card({'line3': ' 2017\u0000 '})).$1!.line3, '2017');
-    });
-
-    test('is cut at 60 code points with an ellipsis', () {
-      final c = readCard(card({'line3': 'a' * 60})).$1!;
-      expect(c.line3, 'a' * 60);
-      final cut = readCard(card({'line3': 'b' * 61})).$1!.line3!;
-      expect(cut, '${'b' * 59}…');
-      expect(cut.runes.length, 60);
-    });
-
-    test('a cut ending in a space has no space before the ellipsis', () {
-      final cut = readCard(card({'line3': '${'a' * 58} ${'b' * 10}'})).$1!.line3;
-      expect(cut, '${'a' * 58}…');
-    });
-
-    test('a string of emoji is cut on whole characters', () {
-      final cut = readCard(card({'line3': '🎵' * 70})).$1!.line3!;
-      expect(cut, '${'🎵' * 59}…');
-      expect(cut.runes.length, 60);
-    });
-
-    test('non-string or blank reads as absent', () {
-      for (final v in [5, true, '', '  ', '\u0000', null, <String>[]]) {
-        expect(readCard(card({'line3': v})).$1!.line3, isNull, reason: '$v');
-      }
-    });
+  test('a card without an artist is kept; subtitle is cut over 300', () {
+    final c = readCard(card({'subtitle': '1,2 Tr lượt xem'})).$1!;
+    expect(c.artist, isNull);
+    expect(c.subtitle, '1,2 Tr lượt xem');
+    expect(readCard(card({'subtitle': 'a' * 301})).$1!.subtitle, isNull);
   });
 
   test('missing kind is a track; unknown kinds are dropped', () {

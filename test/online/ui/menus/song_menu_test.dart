@@ -32,11 +32,14 @@ OnlineCard _song({
   Duration? duration = const Duration(minutes: 3, seconds: 20),
   List<CardRef> artists = const [CardRef(id: 'the-weeknd', name: 'The Weeknd')],
   String? webUrl = 'https://music.audius.co/the-weeknd/blinding-lights',
+  String? artist = 'The Weeknd',
+  String? subtitle,
 }) => OnlineCard(
   kind: OnlineCardKind.track,
   id: _cardId,
   title: 'Blinding Lights',
-  artist: 'The Weeknd',
+  artist: artist,
+  subtitle: subtitle,
   artists: artists,
   duration: duration,
   webUrl: webUrl,
@@ -155,6 +158,20 @@ void main() {
     await tester.pump();
     await _openMore(tester);
     expect(find.text(_en.libraryFavoriteRemove), findsOneWidget);
+  });
+
+  testWidgets('the header of a song without artist says so, not the subtitle', (
+    tester,
+  ) async {
+    final rig = MenuRig();
+    await rig.pump(
+      tester,
+      _row(_song(artist: null, artists: const [], subtitle: 'plugin subtitle')),
+    );
+    await _openMore(tester);
+    // Row line 2 and the menu header; the subtitle is only the row's line 3.
+    expect(find.text(_en.libraryInfoUnknownArtist), findsNWidgets(2));
+    expect(find.text('plugin subtitle'), findsOneWidget);
   });
 
   testWidgets('no artist page, no artist id, or no link leave their rows out', (

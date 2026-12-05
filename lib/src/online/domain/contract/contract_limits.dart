@@ -8,7 +8,6 @@ const maxIdRunes = 200;
 const maxTitleRunes = 300;
 const maxArtistRunes = 200;
 const maxSubtitleRunes = 300;
-const maxLine3Runes = 60;
 const maxSectionTitleRunes = 100;
 const maxSections = 20;
 const maxFilters = 20;
