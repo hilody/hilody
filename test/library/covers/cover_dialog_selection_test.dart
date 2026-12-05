@@ -51,7 +51,7 @@ void main() {
   }) async {
     final options = CoverDialogOptions(
       itemName: 'Mix',
-      automaticCoverKeys: const [],
+      automaticCovers: const [],
       current: hasCurrent
           ? (
               thumb: File('${dir.path}/cur-thumb.jpg'),

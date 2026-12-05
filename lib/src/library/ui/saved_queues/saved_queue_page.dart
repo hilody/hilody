@@ -42,7 +42,10 @@ class SavedQueuePage extends ConsumerWidget {
     return HistoryPageFrame.layout(
       title: name,
       showBack: true,
-      tint: watchCoverTint(ref, detail.summary.autoCoverKeys.firstOrNull),
+      tint: watchCoverTint(
+        ref,
+        detail.summary.autoCovers.firstOrNull?.coverKey,
+      ),
       header: SavedQueueHero(detail: detail, name: name),
       slivers: savedQueueSlivers(context, detail),
     );

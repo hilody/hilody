@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../../lyrics/ui/lyrics_card.dart';
 import '../../../../media/domain/cover_files.dart';
+import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../playback/domain/repeat_mode.dart';
 import '../../../../playback/state/playing_cover_colors.dart';
@@ -232,11 +233,9 @@ class _Cover extends ConsumerWidget {
           source: flight,
           piece: FlightPiece.cover,
           child: TrackCover(
-            coverKey: loaded?.coverKey,
-            seed: loaded?.coverSeed ?? '',
+            art: TrackArt.ofOrNone(loaded),
             size: CoverSize.full,
             dimension: side,
-            remote: loaded?.remote,
           ),
         ),
       ),

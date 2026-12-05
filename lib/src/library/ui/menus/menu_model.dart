@@ -2,8 +2,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show IconData;
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../media/domain/remote_covers.dart';
-import '../../../media/domain/remote_track_info.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/browse/menu_targets.dart';
 import 'ask_ai_entry.dart';
@@ -194,12 +193,9 @@ class MenuHeader {
     required this.title,
     this.subtitle,
     this.itemKey = '',
-    this.coverKey,
-    this.remote,
-    this.remoteCover,
-    this.seed = '',
+    this.art,
     this.tileIcon,
-    this.autoCoverKeys = const [],
+    this.autoCovers = const [],
     this.note,
     this.action,
   });
@@ -210,25 +206,17 @@ class MenuHeader {
 
   /// Encoded key of the album or artist (where its custom cover is stored).
   final String itemKey;
-  final String? coverKey;
 
-  /// Where a plugin's song came from: its cover shows when it has no
-  /// [coverKey].
-  final RemoteTrackInfo? remote;
-
-  /// The plugin item (album, artist, playlist or song card) whose cover
-  /// shows when there is no local one ([coverKey] null); null = none.
-  final RemoteCoverRef? remoteCover;
-
-  /// Seeds the placeholder colours.
-  final String seed;
+  /// The picture: a track's or plugin item's art, the local cover of an album
+  /// or artist, or the seed of a tile's colours; null = none.
+  final TrackArt? art;
 
   /// Icon of a [MenuImage.tile].
   final IconData? tileIcon;
 
-  /// Cover keys of the first tracks of a playlist ([MenuImage.playlist]):
-  /// the automatic cover when it has no custom one.
-  final List<String> autoCoverKeys;
+  /// Pictures of the first tracks of a playlist ([MenuImage.playlist]): the
+  /// automatic cover when it has no custom one.
+  final List<TrackArt> autoCovers;
 
   /// Third line under the subtitle, one line with an ellipsis (a playlist's
   /// description); null = none.

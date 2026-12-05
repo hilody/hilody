@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../../../media/domain/track_art.dart';
+
 /// Ids of the rows of the cover dialog. A suggestion's id carries its album.
 abstract final class CoverRowIds {
   static const automatic = 'automatic';
@@ -47,7 +49,7 @@ class CoverSuggestion {
 class CoverDialogOptions {
   const CoverDialogOptions({
     required this.itemName,
-    required this.automaticCoverKeys,
+    required this.automaticCovers,
     required this.current,
     required this.suggestions,
   });
@@ -55,9 +57,9 @@ class CoverDialogOptions {
   /// Album title, artist name or playlist name ('' when the item is gone).
   final String itemName;
 
-  /// Song cover keys of the automatic cover: none (placeholder), one for an
-  /// album or artist, up to 4 for a playlist.
-  final List<String> automaticCoverKeys;
+  /// Art of the automatic cover: none (placeholder), one for an album or
+  /// artist, up to 4 for a playlist (plugin songs included).
+  final List<TrackArt> automaticCovers;
 
   /// The item's custom cover; null when it has none or its files are gone.
   final CurrentCover? current;

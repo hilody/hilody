@@ -5,6 +5,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_playable.dart';
 import '../../domain/history/history_models.dart';
 import '../../domain/playlists/playlist_cover_rule.dart';
@@ -16,38 +17,28 @@ import '../playlist_common/playlist_cover.dart' show playlistCoverFileSize;
 import 'history_labels.dart';
 import 'history_menus.dart';
 
-/// Cover keys of the hero's automatic cover: the most recent distinct albums
+/// Pictures of the hero's automatic cover: the most recent distinct albums
 /// among [plays] (newest first, at most four; songs whose file is gone are
-/// skipped), picked by the playlist rule. One key shows one cover, 2 to 4 a
-/// mosaic, none a placeholder.
-List<String> historyCoverKeys(List<HistoryPlay> plays) => pickAutoCoverKeys(
-  plays.where((p) => isPlayableTrack(p.track)).map((p) {
-    final album = p.track.albumKey;
-    return (
-      group: album == null
-          ? 't${p.track.id.value}'
-          : '${album.artistKey}|${album.titleKey}',
-      coverKey: p.track.coverKey,
-    );
-  }),
-);
+/// skipped), picked by the playlist rule; plugin songs fill the slots local
+/// covers leave. One picture shows one cover, 2 to 4 a mosaic, none a
+/// placeholder.
+List<TrackArt> historyCovers(List<HistoryPlay> plays) => autoCoverArtsOfTracks([
+  for (final p in plays)
+    if (isPlayableTrack(p.track)) p.track,
+], seed: 'history');
 
 /// Top of the History page: the framed cover (a mosaic of the latest albums,
 /// as a playlist's automatic cover), "History", `N plays`,
 /// `M songs · since dd/mm/yyyy`, and `[▶ Play] [shuffle] [⋮]`. The hero shows
-/// from the overview alone: [coverKeys] is empty until the newest year is read.
+/// from the overview alone: [covers] is empty until the newest year is read.
 class HistoryHero extends ConsumerStatefulWidget {
-  const HistoryHero({
-    super.key,
-    required this.overview,
-    required this.coverKeys,
-  });
+  const HistoryHero({super.key, required this.overview, required this.covers});
 
   final HistoryOverview overview;
 
-  /// Keys of the cover ([historyCoverKeys] of the newest year); empty until
+  /// Pictures of the cover ([historyCovers] of the newest year); empty until
   /// that year is read.
-  final List<String> coverKeys;
+  final List<TrackArt> covers;
 
   @override
   ConsumerState<HistoryHero> createState() => _HistoryHeroState();
@@ -79,16 +70,16 @@ class _HistoryHeroState extends ConsumerState<HistoryHero> {
     final l10n = AppLocalizations.of(context);
     final overview = widget.overview;
     final since = overview.since;
-    final keys = widget.coverKeys;
+    final covers = widget.covers;
     final enabled = overview.plays > 0 && !_serving;
     return KDetailHero(
       framedCover: true,
       coverBuilder: (context, side, radius) => ExcludeSemantics(
         child: autoCoverArt(
-          keys: keys,
+          covers: covers,
           seed: 'history',
           size: playlistCoverFileSize(
-            keys.length > 1 ? side / 2 : side,
+            covers.length > 1 ? side / 2 : side,
             MediaQuery.devicePixelRatioOf(context),
           ),
           dimension: side,

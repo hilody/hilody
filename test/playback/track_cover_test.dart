@@ -16,6 +16,8 @@ import '../support/async_settle.dart';
 import '../support/fake_remote_covers.dart';
 import '../support/test_app_paths.dart';
 
+import 'package:kanaru/src/media/domain/track_art.dart';
+
 void main() {
   const key = 'ab/0123456789abcdef0123456789abcdef';
   late Directory cache;
@@ -41,8 +43,7 @@ void main() {
     child: Directionality(
       textDirection: TextDirection.ltr,
       child: TrackCover(
-        coverKey: coverKey,
-        seed: 'album',
+        art: TrackArt.local(coverKey: coverKey, seed: 'album'),
         size: CoverSize.thumb,
         dimension: 48,
       ),
@@ -116,11 +117,12 @@ void main() {
         textDirection: TextDirection.ltr,
         child: show
             ? TrackCover(
-                coverKey: coverKey,
-                seed: 'album',
+                art: TrackArt.remote(
+                  remoteCoverOfTrack(remote),
+                  seed: 'album',
+                ).withCoverKey(coverKey),
                 size: size,
                 dimension: 48,
-                remote: remote,
               )
             : const SizedBox(),
       ),

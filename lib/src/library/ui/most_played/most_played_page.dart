@@ -41,16 +41,16 @@ class MostPlayedPage extends ConsumerWidget {
       );
     }
     final shown = data ?? const MostPlayed(entries: [], songs: 0, plays: 0);
-    final coverKeys = mostPlayedCoverKeys(shown.entries);
+    final covers = mostPlayedCovers(shown.entries);
     return HistoryPageFrame.layout(
       title: l10n.libraryNavMostPlayed,
-      tint: watchCoverTint(ref, coverKeys.firstOrNull),
+      tint: watchCoverTint(ref, covers.firstOrNull?.coverKey),
       header: MostPlayedHero(
         data: shown,
         range: range,
         today: today,
         stale: state.stale || data == null,
-        coverKeys: coverKeys,
+        covers: covers,
         showTotals: data != null,
       ),
       slivers: [

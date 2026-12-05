@@ -4,6 +4,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../../library/ui/menus/menu_model.dart';
+import '../../../media/domain/track_art.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_capabilities.dart';
 import '../rows/online_card_cover.dart' show onlineCardCoverRef;
@@ -68,8 +69,7 @@ MenuSpec buildOnlineSongMenu({
       note: duration == null
           ? sourceName
           : '$sourceName · ${formatClock(duration)}',
-      remoteCover: onlineCardCoverRef(installId, card),
-      seed: card.id,
+      art: TrackArt.remote(onlineCardCoverRef(installId, card), seed: card.id),
     ),
     groups: [
       [

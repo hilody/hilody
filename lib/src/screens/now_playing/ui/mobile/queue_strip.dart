@@ -5,6 +5,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../media/domain/cover_files.dart';
+import '../../../../media/domain/track_art.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/track_info_providers.dart';
 import '../../../../playback/ui/flight_source.dart';
@@ -33,11 +34,9 @@ class StripCover extends ConsumerWidget {
     final id = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
     final info = id == null ? null : ref.watch(trackInfoProvider(id)).value;
     return TrackCover(
-      coverKey: info?.coverKey,
-      seed: info?.coverSeed ?? '',
+      art: TrackArt.ofOrNone(info),
       size: rect.width > 120 ? CoverSize.full : CoverSize.thumb,
       dimension: rect.width,
-      remote: info?.remote,
       radius:
           BorderRadius.lerp(
             _stripCoverRadius,

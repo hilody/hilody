@@ -10,6 +10,7 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import '../../database/support/test_db.dart';
 import '../../support/async_settle.dart';
 import 'support/playlist_fixtures.dart';
+import '../../support/track_art_support.dart';
 
 void main() {
   late PlaylistFixture f;
@@ -47,7 +48,7 @@ void main() {
       expect(sp.uid, p);
       expect(sp.trackCount, 3);
       expect(sp.durationMs, 7000);
-      expect(sp.autoCoverKeys, ['ca', 'cc']);
+      expect(sp.autoCovers.localKeys, ['ca', 'cc']);
       expect(s.favorites.isFavorites, isTrue);
       expect(s.favorites.trackCount, 1);
     },
@@ -72,9 +73,12 @@ void main() {
       f.db.notifyUpdates({const TableUpdate('playlist_entries')});
       final s = await f.repo.watchSummaries().first;
       // t5 shares Album4 with t4: the newer cover (c5) wins, c4 is skipped.
-      expect(s.favorites.autoCoverKeys, ['c5', 'c3', 'c2', 'c1']);
+      expect(s.favorites.autoCovers.localKeys, ['c5', 'c3', 'c2', 'c1']);
       final detail = await f.repo.loadPlaylist('favorites');
-      expect(detail!.summary.autoCoverKeys, s.favorites.autoCoverKeys);
+      expect(
+        detail!.summary.autoCovers.localKeys,
+        s.favorites.autoCovers.localKeys,
+      );
     },
   );
 
@@ -105,9 +109,9 @@ void main() {
       final p = await f.repo.createPlaylist(name: 'P', tracks: [r]);
       final s = await f.repo.watchSummaries().first;
       for (final summary in [s.favorites, s.playlists.single]) {
-        expect(summary.autoCoverKeys, isEmpty);
-        expect(summary.autoCoverRemotes.single.installId, 'inst');
-        expect(summary.autoCoverRemotes.single.locator, 'yt-1');
+        expect(summary.autoCovers.localKeys, isEmpty);
+        expect(summary.autoCovers.remoteRefs.single.installId, 'inst');
+        expect(summary.autoCovers.remoteRefs.single.itemId, 'yt-1');
       }
       expect((await f.repo.loadPlaylist('favorites'))!.summary, s.favorites);
       expect((await f.repo.loadPlaylist(p))!.summary, s.playlists.single);
@@ -122,8 +126,8 @@ void main() {
         playlistUids: ['favorites'],
       );
       final fav = (await f.repo.watchSummaries().first).favorites;
-      expect(fav.autoCoverKeys, ['ca']);
-      expect(fav.autoCoverRemotes.map((r) => r.locator).toSet(), {
+      expect(fav.autoCovers.localKeys, ['ca']);
+      expect(fav.autoCovers.remoteRefs.map((r) => r.itemId).toSet(), {
         'yt-1',
         'yt-2',
       });
@@ -142,7 +146,7 @@ void main() {
         playlistUids: ['favorites'],
       );
       final fav = (await f.repo.watchSummaries().first).favorites;
-      expect(fav.autoCoverRemotes, isEmpty);
+      expect(fav.autoCovers.remoteRefs, isEmpty);
       expect((await f.repo.loadPlaylist('favorites'))!.summary, fav);
     });
 
@@ -152,7 +156,7 @@ void main() {
         await f.repo.createPlaylist(name: 'P$i', tracks: [r]);
       }
       final s = await f.repo.watchSummaries().first;
-      expect(s.playlists.map((p) => p.autoCoverRemotes.length), [1, 1, 1]);
+      expect(s.playlists.map((p) => p.autoCovers.remoteRefs.length), [1, 1, 1]);
     });
 
     test('a remote entry is removed like any other', () async {
@@ -169,14 +173,14 @@ void main() {
       final it = StreamIterator(f.repo.watchSummaries());
       addTearDown(it.cancel);
       expect(await it.moveNext(), isTrue);
-      expect(it.current.favorites.autoCoverRemotes, hasLength(1));
+      expect(it.current.favorites.autoCovers.remoteRefs, hasLength(1));
       await f.db.customStatement(
         "UPDATE sources SET kind = 'local' WHERE id = ?",
         [plugin],
       );
       f.db.notifyUpdates({const TableUpdate('sources')});
       expect(await it.moveNext().timeout(const Duration(seconds: 5)), isTrue);
-      expect(it.current.favorites.autoCoverRemotes, isEmpty);
+      expect(it.current.favorites.autoCovers.remoteRefs, isEmpty);
     });
 
     test('the cover candidate query uses the entries index, not a scan of '
@@ -201,9 +205,9 @@ void main() {
       final r = await remoteSong('yt-1', url: null);
       await f.repo.addToPlaylists(tracks: [r], playlistUids: ['favorites']);
       final fav = (await f.repo.watchSummaries().first).favorites;
-      expect(fav.autoCoverRemotes, isEmpty);
+      expect(fav.autoCovers.remoteRefs, isEmpty);
       final detail = await f.repo.loadPlaylist('favorites');
-      expect(detail!.summary.autoCoverRemotes, isEmpty);
+      expect(detail!.summary.autoCovers.remoteRefs, isEmpty);
     });
   });
 
@@ -227,7 +231,7 @@ void main() {
     () async {
       await favoritesWithAddTimes([10, 20, 30, 40, 50]);
       final before =
-          (await f.repo.watchSummaries().first).favorites.autoCoverKeys;
+          (await f.repo.watchSummaries().first).favorites.autoCovers.localKeys;
       expect(before, ['c4', 'c3', 'c2', 'c1']);
       // Move the last entry of the list (the newest favourite) to the front.
       final live = await f.live('favorites');
@@ -237,10 +241,10 @@ void main() {
       );
       expect((await f.live('favorites')).first.uid, live.last.uid);
       final after =
-          (await f.repo.watchSummaries().first).favorites.autoCoverKeys;
+          (await f.repo.watchSummaries().first).favorites.autoCovers.localKeys;
       expect(after, before);
       expect(
-        (await f.repo.loadPlaylist('favorites'))!.summary.autoCoverKeys,
+        (await f.repo.loadPlaylist('favorites'))!.summary.autoCovers.localKeys,
         before,
       );
     },
@@ -249,10 +253,10 @@ void main() {
   test('Favorites cover keys: equal add times keep list order', () async {
     await favoritesWithAddTimes([5, 5, 5, 5]);
     final s = await f.repo.watchSummaries().first;
-    expect(s.favorites.autoCoverKeys, ['c0', 'c1', 'c2', 'c3']);
+    expect(s.favorites.autoCovers.localKeys, ['c0', 'c1', 'c2', 'c3']);
     expect(
-      (await f.repo.loadPlaylist('favorites'))!.summary.autoCoverKeys,
-      s.favorites.autoCoverKeys,
+      (await f.repo.loadPlaylist('favorites'))!.summary.autoCovers.localKeys,
+      s.favorites.autoCovers.localKeys,
     );
   });
 
@@ -275,7 +279,7 @@ void main() {
     final sw = Stopwatch()..start();
     final s = await f.repo.watchSummaries().first;
     sw.stop();
-    expect(s.favorites.autoCoverKeys, ['cs']);
+    expect(s.favorites.autoCovers.localKeys, ['cs']);
     expect(sw.elapsedMilliseconds, lessThan(2000));
   });
 
@@ -317,14 +321,14 @@ void main() {
     final sub = f.repo.watchSummaries().listen(seen.add);
     addTearDown(sub.cancel);
     await until(() => seen.length == 1);
-    expect(seen.single.playlists.single.autoCoverKeys, ['old']);
+    expect(seen.single.playlists.single.autoCovers.localKeys, ['old']);
     await f.db.customStatement(
       "UPDATE tracks SET cover_key = 'new' WHERE id = ?",
       [a.value],
     );
     f.db.notifyUpdates({const TableUpdate('tracks')});
     await until(() => seen.length == 2);
-    expect(seen.last.playlists.single.autoCoverKeys, ['new']);
+    expect(seen.last.playlists.single.autoCovers.localKeys, ['new']);
   });
 
   test('a track write outside every playlist emits nothing new', () async {

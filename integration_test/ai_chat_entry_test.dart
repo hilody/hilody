@@ -109,7 +109,7 @@ PlaylistDetail _playlist(String uid, String name, {bool favorites = false}) =>
         durationMs: 0,
         createdAt: 1,
         updatedAt: 1,
-        autoCoverKeys: const [],
+        autoCovers: const [],
       ),
       entries: const [],
     );

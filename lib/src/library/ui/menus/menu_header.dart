@@ -1,13 +1,11 @@
 import 'dart:async';
-import 'dart:io' show File;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../media/domain/cover_files.dart';
 import '../../../media/domain/remote_covers.dart';
-import '../../../media/state/remote_covers_provider.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../browse/item_covers.dart';
 import '../playlist_common/playlist_cover.dart';
@@ -113,17 +111,19 @@ class MenuHeaderView extends StatelessWidget {
 
   Widget _image(BuildContext context, double side) {
     final radius = BorderRadius.circular(12);
-    final remoteCover = header.remoteCover;
-    if (remoteCover != null && header.coverKey == null) {
+    final art = header.art;
+    // A plugin item (a song, album, artist or playlist card) has no library
+    // row: its picture is drawn by the one track-picture widget.
+    if (art != null && art.remote != null && art.coverKey == null) {
       return ExcludeSemantics(
-        child: _RemoteHeaderCover(
-          cover: remoteCover,
-          seed: header.seed,
-          side: side,
+        child: TrackCover(
+          art: art,
+          size: CoverSize.thumb,
+          dimension: side,
           radius: radius,
           circle:
               header.image == MenuImage.artist ||
-              remoteCover.kind == RemoteCoverKind.artist,
+              art.remote?.kind == RemoteCoverKind.artist,
         ),
       );
     }
@@ -131,18 +131,16 @@ class MenuHeaderView extends StatelessWidget {
       case MenuImage.track:
         return ExcludeSemantics(
           child: TrackCover(
-            coverKey: header.coverKey,
-            seed: header.seed,
+            art: art ?? TrackArt.none,
             size: CoverSize.thumb,
             dimension: side,
             radius: radius,
-            remote: header.remote,
           ),
         );
       case MenuImage.album:
         return AlbumCover(
           itemKey: header.itemKey,
-          coverKey: header.coverKey,
+          coverKey: art?.coverKey,
           dimension: side,
           radius: radius,
         );
@@ -150,12 +148,12 @@ class MenuHeaderView extends StatelessWidget {
         return ArtistCover(
           itemKey: header.itemKey,
           name: header.title,
-          coverKey: header.coverKey,
+          coverKey: art?.coverKey,
           dimension: side,
         );
       case MenuImage.tile:
         final colors = KCoverPlaceholderColors.of(
-          header.seed,
+          art?.seed ?? '',
           Theme.of(context).brightness,
         );
         return _IconTile(
@@ -167,7 +165,7 @@ class MenuHeaderView extends StatelessWidget {
       case MenuImage.playlist:
         return PlaylistCover(
           uid: header.itemKey,
-          autoCoverKeys: header.autoCoverKeys,
+          autoCovers: header.autoCovers,
           dimension: side,
           radius: radius,
         );
@@ -209,38 +207,4 @@ class _IconTile extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// The cover of a plugin's item in a menu header: the thumbnail once it is on
-/// disk, the placeholder (coloured from [seed]) until then.
-class _RemoteHeaderCover extends ConsumerWidget {
-  const _RemoteHeaderCover({
-    required this.cover,
-    required this.seed,
-    required this.side,
-    required this.radius,
-    required this.circle,
-  });
-
-  final RemoteCoverRef cover;
-  final String seed;
-  final double side;
-  final BorderRadius radius;
-  final bool circle;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final result = ref.watch(remoteCoverProvider((ref: cover, urgent: false)));
-    File? file;
-    if (result.value case RemoteCoverFiles(:final thumbPath)) {
-      file = File(thumbPath);
-    }
-    return KCover(
-      image: file == null ? null : FileImage(file),
-      size: side,
-      placeholderSeed: seed,
-      radius: radius,
-      circle: circle,
-    );
-  }
 }

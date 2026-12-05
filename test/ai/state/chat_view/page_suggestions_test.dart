@@ -49,7 +49,7 @@ ProviderContainer _container({bool playing = true, String? title}) {
               durationMs: 0,
               createdAt: 1,
               updatedAt: 1,
-              autoCoverKeys: const [],
+              autoCovers: const [],
             ),
             entries: const [],
           ),

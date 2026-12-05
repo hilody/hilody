@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_lines.dart';
 import '../../../domain/playlists/playlist_models.dart';
 import '../../menus/menu_model.dart';
@@ -69,7 +70,8 @@ Future<void> openMissingEntryMenu(
         trackArtistLine(info),
         l10n.playlistNotInLibrary,
       ].where((s) => s.isNotEmpty).join(' · '),
-      seed: info.coverSeed,
+      // Not in the library: the placeholder, no cover.
+      art: TrackArt.local(coverKey: null, seed: info.coverSeed),
     ),
     groups: [
       playlistEntryMenuGroup(

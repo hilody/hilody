@@ -151,12 +151,17 @@ stored), never derived from the locator.
 same key within 60 s, keeps the newest 256 keys while nobody listens, and
 exposes them as `misses`. The scanner listens and re-extracts the cover.
 
-`TrackCover(remote:)` (`RemoteTrackInfo?`): a track without a valid `coverKey` that came from a plugin
+`TrackCover(art:)` (`TrackArt`, `media/domain/track_art.dart`): one value for where a picture comes
+from. `TrackArt.of(TrackInfo)` carries the local key, the seed and (plugin song) the remote ref;
+`TrackArt.local` is for album / folder / artist art that never has a remote; `TrackArt.remote` for a
+plugin card; `TrackArt.none` is the placeholder. There is no constructor with an optional remote, so a
+surface cannot forget it. A track without a valid `coverKey` that came from a plugin
 watches `remoteCoverProvider((ref: remoteCoverOfTrack(remote), urgent: size == CoverSize.full))` and
 shows the cached `thumb` (256 px) file, or the `full` one for `CoverSize.full`; until then, or on none,
 the placeholder. A local cover always wins and the port is not read for it. Call sites that show a
-song pass `remote:` (song tile cover, song menu header, Now Playing mobile and desktop, queue strip,
-lyrics screen header). Fetch, cache and failure rules: [system-architecture-online.md](./system-architecture-online.md) § Covers.
+song pass `TrackArt.of(info)` (every track surface: tiles, grid, selection row, song info hero, track
+history hero, AI rows, menu header, Now Playing, queue, mini player, player bar). The media-session
+(notification) art path works on `RemoteTrackInfo` and applies the same local-wins rule on its own. Fetch, cache and failure rules: [system-architecture-online.md](./system-architecture-online.md) § Covers.
 
 ## Queue table
 

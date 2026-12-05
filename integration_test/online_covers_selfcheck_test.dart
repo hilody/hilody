@@ -484,7 +484,7 @@ Future<void> _run(WidgetTester tester) async {
       favSub.close();
     }
     expect(
-      favSummary?.autoCoverRemotes,
+      favSummary?.autoCovers.where((a) => a.remote != null),
       isNotEmpty,
       reason: 'Favorites summary carries no remote cover origin',
     );

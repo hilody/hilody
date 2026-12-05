@@ -106,7 +106,7 @@ void main() {
     });
     await settleIo(tester);
     final cover = tester.widget<TrackCover>(find.byType(TrackCover));
-    expect(cover.seed, AlbumKey('artist', 'album').encode());
+    expect(cover.art.seed, AlbumKey('artist', 'album').encode());
   });
 
   testWidgets('a plugin song shows the thumb file of the covers port', (

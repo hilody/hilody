@@ -7,41 +7,37 @@ import 'package:path/path.dart' as p;
 
 import '../../media/domain/cover_files.dart';
 import '../../media/domain/remote_covers.dart';
-import '../../media/domain/remote_track_info.dart';
+import '../../media/domain/track_art.dart';
 import '../../media/state/remote_covers_provider.dart';
 import '../../platform/state/platform_providers.dart';
 import '../state/cover_providers.dart';
 
 /// Cover of a track from the cache folder. Falls back to the placeholder
-/// (coloured from [seed]: album key or title) when the key is null, malformed
+/// (coloured from [TrackArt.seed]: album key or title) when the key is null, malformed
 /// or its file is gone. A valid key whose file is missing is reported once to
 /// [coverMissesProvider] so the scanner can extract it again. After the
 /// covers are extracted the widget stays on the placeholder until it is
 /// rebuilt with a new key or remounted.
 ///
-/// A track without a valid [coverKey] that came from a plugin ([remote]) shows
-/// the cover the remote covers port holds for it (the 256 px file, or the
+/// An art without a valid cover key that came from a plugin ([TrackArt.remote])
+/// shows the cover the remote covers port holds for it (the 256 px file, or the
 /// 1024 px one for [CoverSize.full]); a local cover always wins and the port
 /// is not read for it.
 class TrackCover extends ConsumerStatefulWidget {
   const TrackCover({
     super.key,
-    required this.coverKey,
-    required this.seed,
+    required this.art,
     required this.size,
     required this.dimension,
     this.radius,
     this.circle = false,
-    this.remote,
   });
 
-  final String? coverKey;
-  final String seed;
+  final TrackArt art;
   final CoverSize size;
   final double dimension;
   final BorderRadius? radius;
   final bool circle;
-  final RemoteTrackInfo? remote;
 
   @override
   ConsumerState<TrackCover> createState() => _TrackCoverState();
@@ -61,11 +57,13 @@ class _TrackCoverState extends ConsumerState<TrackCover> {
   @override
   void didUpdateWidget(TrackCover old) {
     super.didUpdateWidget(old);
-    if (old.coverKey != widget.coverKey || old.size != widget.size) _resolve();
+    if (old.art.coverKey != widget.art.coverKey || old.size != widget.size) {
+      _resolve();
+    }
   }
 
   void _resolve() {
-    final key = widget.coverKey;
+    final key = widget.art.coverKey;
     final ticket = ++_check;
     _missing = false;
     if (key == null || !isCoverKey(key)) {
@@ -87,11 +85,11 @@ class _TrackCoverState extends ConsumerState<TrackCover> {
   @override
   Widget build(BuildContext context) {
     var file = _missing ? null : _file;
-    final remote = widget.remote;
+    final remote = widget.art.remote;
     if (_file == null && remote != null) {
       final result = ref.watch(
         remoteCoverProvider((
-          ref: remoteCoverOfTrack(remote),
+          ref: remote,
           urgent: widget.size == CoverSize.full,
         )),
       );
@@ -105,7 +103,7 @@ class _TrackCoverState extends ConsumerState<TrackCover> {
     return KCover(
       image: file == null ? null : FileImage(file),
       size: widget.dimension,
-      placeholderSeed: widget.seed,
+      placeholderSeed: widget.art.seed,
       radius: widget.radius,
       circle: widget.circle,
     );

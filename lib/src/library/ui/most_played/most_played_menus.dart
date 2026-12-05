@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_playable.dart';
 import '../../domain/history/history_models.dart';
@@ -82,7 +83,7 @@ MenuSpec buildMostPlayedMenu(
     header: MenuHeader(
       image: MenuImage.tile,
       tileIcon: KIcons.mostPlayed,
-      seed: 'most-played',
+      art: TrackArt.local(coverKey: null, seed: 'most-played'),
       title: l10n.libraryNavMostPlayed,
       subtitle: mostPlayedRangeLine(l10n, range, today),
     ),

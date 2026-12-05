@@ -1,3 +1,8 @@
+import '../../../media/domain/remote_covers.dart';
+import '../../../media/domain/remote_track_info.dart';
+import '../../../media/domain/track_art.dart';
+import '../../../media/domain/track_info.dart';
+
 /// Cover keys for a playlist's automatic cover: walks [inOrder] (playlist
 /// order), groups tracks by [group] (an album, or one track without album),
 /// skips tracks with no cover, and returns the cover key of the first
@@ -56,4 +61,56 @@ List<int> pickAutoRemoteIds(
     ids.add(id);
   }
   return ids;
+}
+
+/// The art of an automatic cover: [keys] (local covers) first, then the plugin
+/// songs [remotes] that fill the slots left; every picture is seeded with
+/// [seed] (the collection's), so a missing file shows the same placeholder
+/// whichever kind it was.
+List<TrackArt> autoCoverArts({
+  required List<String> keys,
+  List<RemoteTrackInfo> remotes = const [],
+  required String seed,
+  int limit = 4,
+}) => [
+  for (final k in keys) TrackArt.local(coverKey: k, seed: seed),
+  for (final r in remotes) TrackArt.remote(remoteCoverOfTrack(r), seed: seed),
+].take(limit).toList();
+
+/// The automatic cover of [tracks] (in cover order): the first [candidateLimit]
+/// songs that have a local cover or a remote one are grouped by album, local
+/// covers are picked by [pickAutoCoverKeys], and plugin songs fill the slots
+/// left ([pickAutoRemoteIds]). Every picture carries [seed].
+List<TrackArt> autoCoverArtsOfTracks(
+  Iterable<TrackInfo> tracks, {
+  required String seed,
+  int? candidateLimit,
+}) {
+  var candidates = [
+    for (final t in tracks)
+      if (t.coverKey != null ||
+          (t.status == TrackAvailability.remote && t.remote?.coverUrl != null))
+        (
+          group: t.albumKey == null
+              ? 't${t.id.value}'
+              : '${t.albumKey!.artistKey}|${t.albumKey!.titleKey}',
+          coverKey: t.coverKey,
+          remoteTrackId: t.coverKey == null ? t.id.value : null,
+        ),
+  ];
+  if (candidateLimit != null) {
+    candidates = candidates.take(candidateLimit).toList();
+  }
+  final keys = pickAutoCoverKeys(
+    candidates.map((c) => (group: c.group, coverKey: c.coverKey)),
+  );
+  final byId = {for (final t in tracks) t.id.value: t};
+  return autoCoverArts(
+    keys: keys,
+    remotes: [
+      for (final id in pickAutoRemoteIds(candidates, localCount: keys.length))
+        ?byId[id]?.remote,
+    ],
+    seed: seed,
+  );
 }

@@ -46,7 +46,7 @@ void main() {
     }
     final options = CoverDialogOptions(
       itemName: 'Mix',
-      automaticCoverKeys: const [],
+      automaticCovers: const [],
       current: null,
       suggestions: [
         for (final n in ['Alpha', 'Beta'])

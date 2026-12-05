@@ -9,6 +9,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/state/browse/song_list_providers.dart'
     show trackRowLoaderProvider;
 import '../../../media/domain/cover_files.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../playback/ui/track_cover.dart';
@@ -282,8 +283,10 @@ class _SongLine extends StatelessWidget {
       child: Row(
         children: [
           TrackCover(
-            coverKey: info?.coverKey,
-            seed: info?.coverSeed ?? '${track.trackId}',
+            art: switch (info) {
+              final row? => TrackArt.of(row),
+              null => TrackArt.local(coverKey: null, seed: '${track.trackId}'),
+            },
             size: CoverSize.thumb,
             dimension: KIconSize.xl,
             radius: KRadius.xs,

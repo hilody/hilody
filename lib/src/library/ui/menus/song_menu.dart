@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/browse/menu_targets.dart';
@@ -114,9 +115,7 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
             : links.artists.map((a) => a.name).join(', '),
         info.album,
       ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
-      coverKey: info.coverKey,
-      remote: info.remote,
-      seed: info.coverSeed,
+      art: TrackArt.of(info),
     ),
     groups: withAdvanced(
       [

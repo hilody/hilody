@@ -10,6 +10,7 @@ import '../../../../lyrics/ui/lyrics_for_track_modal.dart';
 import '../../../../lyrics/ui/lyrics_source_button.dart';
 import '../../../../lyrics/ui/translation/translate_entry.dart';
 import '../../../../media/domain/cover_files.dart';
+import '../../../../media/domain/track_art.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/track_info_providers.dart';
 import '../../../../playback/ui/track_cover.dart';
@@ -48,12 +49,10 @@ class LyricsScreenHeader extends ConsumerWidget {
               onPressed: onClose,
             ),
             TrackCover(
-              coverKey: info?.coverKey,
-              seed: info?.coverSeed ?? '',
+              art: TrackArt.ofOrNone(info),
               size: CoverSize.thumb,
               dimension: KSpace.x8,
               radius: KRadius.xs,
-              remote: info?.remote,
             ),
             Expanded(
               child: Column(

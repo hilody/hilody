@@ -178,7 +178,7 @@ Iterable<Element> _remoteCovers(Finder? scope) {
       ? find.byType(TrackCover)
       : find.descendant(of: scope, matching: find.byType(TrackCover));
   return covers.evaluate().where(
-    (e) => (e.widget as TrackCover).remote != null,
+    (e) => (e.widget as TrackCover).art.remote != null,
   );
 }
 

@@ -87,7 +87,6 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
       subtitle: data.flat
           ? l10n.librarySongCount(data.directIds.length)
           : l10n.libraryFolderCounts(data.ids.length, data.subfolders),
-      seed: data.key,
     ),
     groups: withAdvanced(
       [

@@ -99,7 +99,7 @@ Future<List<TrackInfo>> loadTrackInfos(AppDatabase db, List<TrackId> ids);
 
 ### Cover widget
 
-`lib/src/playback/ui/track_cover.dart`: `TrackCover({coverKey, seed, size, dimension, radius, circle})`.
+`lib/src/playback/ui/track_cover.dart`: `TrackCover({art, size, dimension, radius, circle})` (`art` is a `TrackArt`).
 `size` is `CoverSize.thumb` for tiles and `CoverSize.full` for Now Playing. The
 placeholder colour comes from `seed` (album key or title). A missing file is
 reported to `coverMissesProvider`. The widget does not read the file path from
@@ -153,7 +153,7 @@ state `library/state/playlists/`. A repository on the existing `playlists` and
 - **Domain.** `PlaylistUids.favorites` (equals the database's
   `favoritesPlaylistUid`), name and description rules (`cleanPlaylistName`,
   `checkPlaylistName`, `capPlaylistName`; limits in graphemes), `PlaylistSummary`
-  (counts, duration, `updatedAt`, up to four `autoCoverKeys`), `PlaylistDetail`
+  (counts, duration, `updatedAt`, up to four `autoCovers`: `List<TrackArt>`, local covers first, then plugin songs), `PlaylistDetail`
   (entries in order, `unavailableCount`, `duplicateCount`, `playableIds`),
   `PlaylistEntryView` (`available` = track not missing or hidden), the result
   types (`PlaylistUpdate`, `PlaylistMove`: "unchanged" and "gone" are never one
@@ -263,7 +263,7 @@ state `library/state/playlists/`. A repository on the existing `playlists` and
   points (`m3uAvailable` / `importM3u` / `exportM3u` / `M3uImportProgressSliver` in
   `m3u/m3u_entry_points.dart`) were seeds and are now real: see "Add to playlist"
   and "M3U import and export" below.
-- **`PlaylistCover({uid, autoCoverKeys, dimension, radius, automaticOnly})`**:
+- **`PlaylistCover({uid, autoCovers, dimension, radius, automaticOnly})`**:
   Favorites has no custom cover. It always shows its automatic cover (no heart tile; the hub shortcut tile is an icon tile, not a `PlaylistCover`); its keys are the distinct albums of the 4 most recently added favourites, newest first (`added_at`, in `playlist_reads.dart`), and the page tint comes from the first key (`watchCoverTint`). Others
   show the custom cover when there is one, else the automatic one: 2 to 4 keys
   in a `KCoverMosaic`, 1 key as that cover, none as a neutral tile (`surfaceContainerHighest`, playlist icon in `onSurfaceVariant` at 0.42 of the side). `automaticOnly` skips the custom cover (the Edit preview). Size
@@ -290,7 +290,7 @@ state `library/state/playlists/`. A repository on the existing `playlists` and
   menu first. `MenuSpec.origin` (kept for rows that depend on the page; `copyWith`
   replaces the groups), `MenuOrigin.playlist(uid)` (`PlaylistOrigin`),
   `MenuItemSpec.hint` (the row's accessible description, never the subtitle),
-  `MenuImage.playlist` with `MenuHeader.autoCoverKeys`, `note` (third line, one
+  `MenuImage.playlist` with `MenuHeader.autoCovers` (`List<TrackArt>`); a header's single picture is `MenuHeader.art`, `note` (third line, one
   line, ellipsis) and `action` (a `MenuTrailingSpec` icon button at the header's
   end, e.g. "change cover"). `MenuItemId` has the playlist ids
   (`playlistMoveUp` ... `playlistAskAi`). `openMenu(context, build, {viaKeyboard})`

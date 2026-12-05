@@ -37,7 +37,7 @@ PlaylistDetail _detail(List<PlaylistEntryView> entries) => PlaylistDetail(
     durationMs: 0,
     createdAt: 0,
     updatedAt: 0,
-    autoCoverKeys: const [],
+    autoCovers: const [],
   ),
   entries: entries,
 );

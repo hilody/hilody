@@ -1,6 +1,7 @@
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../media/domain/play_context.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/ask_ai_target.dart';
 import '../browse/library_labels.dart';
@@ -33,7 +34,7 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
       image: MenuImage.tile,
       title: l10n.libraryMenuSelectionTitle(count),
       subtitle: formatTotalDuration(l10n, data.durationMs),
-      seed: 'selection',
+      art: TrackArt.local(coverKey: null, seed: 'selection'),
       tileIcon: KIcons.multiSelect,
     ),
     groups: withAdvanced(

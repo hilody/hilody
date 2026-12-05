@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../media/domain/cover_files.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/ui/track_cover.dart';
@@ -53,12 +54,10 @@ class SongTileCover extends StatelessWidget {
           )
         else
           TrackCover(
-            coverKey: info.coverKey,
-            seed: info.coverSeed,
+            art: TrackArt.of(info),
             size: CoverSize.thumb,
             dimension: KMediaCard.coverSize,
             radius: radius,
-            remote: info.remote,
           ),
         if (current && !missing)
           const Positioned.fill(child: SongPlayingOverlay(radius: radius)),

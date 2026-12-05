@@ -215,8 +215,7 @@ class AddToPlaylistPickerContent {
       value: s.uid,
       cover: PlaylistCover(
         uid: s.uid,
-        autoCoverKeys: s.autoCoverKeys,
-        autoCoverRemotes: s.autoCoverRemotes,
+        autoCovers: s.autoCovers,
         dimension: _tile,
       ),
       mediaTitle: name,

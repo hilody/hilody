@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_playable.dart';
 import '../../domain/history/history_days.dart';
 import '../../domain/history/history_models.dart';
@@ -51,7 +52,7 @@ MenuSpec buildHistoryDayMenu(
     header: MenuHeader(
       image: MenuImage.tile,
       tileIcon: KIcons.dateAdded,
-      seed: full,
+      art: TrackArt.local(coverKey: null, seed: full),
       title: label,
       subtitle: historyDayStats(l10n, day),
     ),

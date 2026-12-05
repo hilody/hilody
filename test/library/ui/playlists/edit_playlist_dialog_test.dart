@@ -353,7 +353,7 @@ void main() {
         coverDialogOptionsProvider.overrideWith(
           (ref, i) async => CoverDialogOptions(
             itemName: 'Mix',
-            automaticCoverKeys: const [],
+            automaticCovers: const [],
             current: (
               thumb: File('/none/thumb.jpg'),
               full: File('/none/full.jpg'),
@@ -450,7 +450,7 @@ void main() {
             coverDialogOptionsProvider.overrideWith(
               (ref, i) async => const CoverDialogOptions(
                 itemName: 'Mix',
-                automaticCoverKeys: [],
+                automaticCovers: [],
                 current: null,
                 suggestions: [],
               ),

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/cover_files.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../media/domain/track_lines.dart';
 import '../../domain/queue_state.dart';
@@ -245,12 +246,10 @@ class _Cover extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     const radius = KMediaCard.coverRadius;
     final cover = TrackCover(
-      coverKey: info?.coverKey,
-      seed: info?.coverSeed ?? '',
+      art: TrackArt.ofOrNone(info),
       size: CoverSize.thumb,
       dimension: KMediaCard.coverSize,
       radius: radius,
-      remote: info?.remote,
     );
     if (!current) return cover;
     final scheme = Theme.of(context).colorScheme;

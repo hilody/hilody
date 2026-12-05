@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/menus/menu_model.dart';
+import '../../../media/domain/track_art.dart';
 import '../../domain/contract/online_card.dart';
 import '../rows/online_card_cover.dart' show onlineCardCoverRef;
 
@@ -43,8 +44,7 @@ MenuSpec buildOnlineCardMenu({
       title: card.title,
       subtitle: card.artist,
       note: sourceName,
-      remoteCover: onlineCardCoverRef(installId, card),
-      seed: card.id,
+      art: TrackArt.remote(onlineCardCoverRef(installId, card), seed: card.id),
     ),
     groups: [
       [

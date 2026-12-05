@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/cover_files.dart';
+import '../../media/domain/track_art.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/state/playing_cover_colors.dart';
 import '../../playback/state/track_info_providers.dart';
@@ -118,12 +119,10 @@ class _TrackPart extends ConsumerWidget {
             radius: KRadius.xs,
             onTap: () => ref.read(nowPlayingPanelProvider.notifier).open(),
             child: TrackCover(
-              coverKey: info?.coverKey,
-              seed: info?.coverSeed ?? '',
+              art: TrackArt.ofOrNone(info),
               size: CoverSize.thumb,
               dimension: 58,
               radius: KRadius.xs,
-              remote: info?.remote,
             ),
           ),
         ),

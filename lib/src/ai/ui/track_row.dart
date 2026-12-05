@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/cover_files.dart';
+import '../../media/domain/track_art.dart';
 import '../../media/domain/track_id.dart';
 import '../../media/domain/track_info.dart';
 import '../../playback/state/track_info_providers.dart';
@@ -103,8 +104,7 @@ class _Row extends ConsumerWidget {
             child: Row(
               children: [
                 TrackCover(
-                  coverKey: info.coverKey,
-                  seed: info.coverSeed,
+                  art: TrackArt.of(info),
                   size: CoverSize.thumb,
                   dimension: chatTrackCover,
                   radius: KRadius.xs,

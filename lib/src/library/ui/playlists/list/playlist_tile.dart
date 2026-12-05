@@ -41,8 +41,7 @@ class PlaylistTile extends ConsumerWidget {
         line3: line3,
         leading: PlaylistCover(
           uid: playlist.uid,
-          autoCoverKeys: playlist.autoCoverKeys,
-          autoCoverRemotes: playlist.autoCoverRemotes,
+          autoCovers: playlist.autoCovers,
           dimension: KMediaCard.coverSize,
           radius: KMediaCard.coverRadius,
         ),

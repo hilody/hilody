@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../media/domain/track_art.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../../state/covers/cover_dialog_options.dart';
 import '../../state/custom_cover_providers.dart';
@@ -39,7 +40,7 @@ class AutomaticCoverArt extends StatelessWidget {
     if (kind == CustomCoverKind.playlist) {
       return PlaylistCover(
         uid: itemKey,
-        autoCoverKeys: options.automaticCoverKeys,
+        autoCovers: options.automaticCovers,
         dimension: dimension,
         radius: radius,
         automaticOnly: true,
@@ -47,8 +48,12 @@ class AutomaticCoverArt extends StatelessWidget {
     }
     final artist = kind == CustomCoverKind.artist;
     return TrackCover(
-      coverKey: options.automaticCoverKeys.firstOrNull,
-      seed: artist && options.itemName.isNotEmpty ? options.itemName : itemKey,
+      art: TrackArt.local(
+        coverKey: options.automaticCovers.firstOrNull?.coverKey,
+        seed: artist && options.itemName.isNotEmpty
+            ? options.itemName
+            : itemKey,
+      ),
       size: playlistCoverFileSize(
         dimension,
         MediaQuery.devicePixelRatioOf(context),
