@@ -66,6 +66,7 @@ Future<void> openOnlineCardMenu(
 
     final spec = buildOnlineCardMenu(
       l10n: l10n,
+      installId: installId,
       card: card,
       sourceName: source,
       canCopyLink: canCopy,

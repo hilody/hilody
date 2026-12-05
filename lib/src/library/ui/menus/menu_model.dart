@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show IconData;
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/remote_covers.dart';
 import '../../../media/domain/remote_track_info.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/browse/menu_targets.dart';
@@ -195,6 +196,7 @@ class MenuHeader {
     this.itemKey = '',
     this.coverKey,
     this.remote,
+    this.remoteCover,
     this.seed = '',
     this.tileIcon,
     this.autoCoverKeys = const [],
@@ -213,6 +215,10 @@ class MenuHeader {
   /// Where a plugin's song came from: its cover shows when it has no
   /// [coverKey].
   final RemoteTrackInfo? remote;
+
+  /// The plugin item (album, artist, playlist or song card) whose cover
+  /// shows when there is no local one ([coverKey] null); null = none.
+  final RemoteCoverRef? remoteCover;
 
   /// Seeds the placeholder colours.
   final String seed;

@@ -1,9 +1,13 @@
 import 'dart:async';
+import 'dart:io' show File;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../media/domain/cover_files.dart';
+import '../../../media/domain/remote_covers.dart';
+import '../../../media/state/remote_covers_provider.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../browse/item_covers.dart';
 import '../playlist_common/playlist_cover.dart';
@@ -109,6 +113,20 @@ class MenuHeaderView extends StatelessWidget {
 
   Widget _image(BuildContext context, double side) {
     final radius = BorderRadius.circular(12);
+    final remoteCover = header.remoteCover;
+    if (remoteCover != null && header.coverKey == null) {
+      return ExcludeSemantics(
+        child: _RemoteHeaderCover(
+          cover: remoteCover,
+          seed: header.seed,
+          side: side,
+          radius: radius,
+          circle:
+              header.image == MenuImage.artist ||
+              remoteCover.kind == RemoteCoverKind.artist,
+        ),
+      );
+    }
     switch (header.image) {
       case MenuImage.track:
         return ExcludeSemantics(
@@ -191,4 +209,38 @@ class _IconTile extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The cover of a plugin's item in a menu header: the thumbnail once it is on
+/// disk, the placeholder (coloured from [seed]) until then.
+class _RemoteHeaderCover extends ConsumerWidget {
+  const _RemoteHeaderCover({
+    required this.cover,
+    required this.seed,
+    required this.side,
+    required this.radius,
+    required this.circle,
+  });
+
+  final RemoteCoverRef cover;
+  final String seed;
+  final double side;
+  final BorderRadius radius;
+  final bool circle;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final result = ref.watch(remoteCoverProvider((ref: cover, urgent: false)));
+    File? file;
+    if (result.value case RemoteCoverFiles(:final thumbPath)) {
+      file = File(thumbPath);
+    }
+    return KCover(
+      image: file == null ? null : FileImage(file),
+      size: side,
+      placeholderSeed: seed,
+      radius: radius,
+      circle: circle,
+    );
+  }
 }

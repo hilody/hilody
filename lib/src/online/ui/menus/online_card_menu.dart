@@ -4,6 +4,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../domain/contract/online_card.dart';
+import '../rows/online_card_cover.dart' show onlineCardCoverRef;
 
 /// What the rows of an album or artist card menu do once chosen. The menu has
 /// closed by then.
@@ -28,6 +29,7 @@ class OnlineCardMenuActions {
 /// is chosen, never while it is built.
 MenuSpec buildOnlineCardMenu({
   required AppLocalizations l10n,
+  required String installId,
   required OnlineCard card,
   required String sourceName,
   required bool canCopyLink,
@@ -41,6 +43,7 @@ MenuSpec buildOnlineCardMenu({
       title: card.title,
       subtitle: card.artist ?? card.subtitle,
       note: sourceName,
+      remoteCover: onlineCardCoverRef(installId, card),
       seed: card.id,
     ),
     groups: [
