@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:kanaru/src/online/data/run/online_browse_client.dart';
 import 'package:kanaru/src/online/domain/contract/declared_scripts.dart';
+import 'package:kanaru/src/online/domain/contract/genre_list.dart';
 import 'package:kanaru/src/online/domain/contract/home_answer.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/domain/contract/script_call.dart';
@@ -59,6 +60,10 @@ class FakeBrowse implements OnlineBrowseClient {
       .where((c) => c.kind == 'lazy')
       .toList();
 
+  /// The `genre` (list of genres) runs, in call order.
+  List<FakeCall<GenreListRead>> get genreLists =>
+      calls.whereType<FakeCall<GenreListRead>>().toList();
+
   /// The runs that were submitted and not answered.
   int get open => calls.where((c) => !c.answered).length;
 
@@ -100,6 +105,20 @@ class FakeBrowse implements OnlineBrowseClient {
       'lazy',
       cancel,
       script: call,
+      ignoreCancel: ignoreCancel,
+    );
+    calls.add(c);
+    return c.future;
+  }
+
+  @override
+  Future<OnlineResult<GenreListRead>> genres(
+    DeclaredScripts scripts, {
+    required RunCancel cancel,
+  }) {
+    final c = FakeCall<GenreListRead>(
+      'genres',
+      cancel,
       ignoreCancel: ignoreCancel,
     );
     calls.add(c);

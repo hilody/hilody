@@ -93,6 +93,14 @@ class FakeDetailBrowse extends FakeBrowse {
   }) => _add('album', id, next, cancel).future;
 
   @override
+  Future<OnlineResult<DetailRead>> playlist(
+    DeclaredScripts scripts,
+    String id, {
+    String? next,
+    required RunCancel cancel,
+  }) => _add('playlist', id, next, cancel).future;
+
+  @override
   Future<OnlineResult<DetailRead>> artist(
     DeclaredScripts scripts,
     String id, {

@@ -14,7 +14,9 @@ bool sectionsHaveContent(List<PageSection> sections) =>
 
 /// The slivers of a tab made of sections, in the plugin's order. A section
 /// with no cards is dropped; a lazy one asks for its cards from layout
-/// through [onNeeded] / [onGone] / [onRetry] (called with its index).
+/// through [onNeeded] / [onGone] / [onRetry] (called with its index in
+/// [sections]). With [skipLazy] a lazy section is not drawn, and the others
+/// keep their index.
 List<Widget> tabSectionSlivers(
   BuildContext context,
   TabLoaded tab,
@@ -24,6 +26,7 @@ List<Widget> tabSectionSlivers(
   required void Function(int section) onNeeded,
   required void Function(int section) onGone,
   required void Function(int section) onRetry,
+  bool skipLazy = false,
 }) {
   List<Widget> slivers(PageSection section) => onlineSectionSlivers(
     context,
@@ -34,24 +37,25 @@ List<Widget> tabSectionSlivers(
   );
   return [
     for (var i = 0; i < sections.length; i++)
-      if (sections[i].lazy != null)
-        LazySection(
-          key: ValueKey('lazy-$i'),
-          section: sections[i],
-          state: tab.lazy[i],
-          onNeeded: () => onNeeded(i),
-          onGone: () => onGone(i),
-          onRetry: () => onRetry(i),
-          loaded: (cards) => slivers(
-            PageSection(
-              title: sections[i].title,
-              layout: sections[i].layout,
-              cards: cards,
-              ranked: sections[i].ranked,
+      if (sections[i].lazy != null) ...[
+        if (!skipLazy)
+          LazySection(
+            key: ValueKey('lazy-$i'),
+            section: sections[i],
+            state: tab.lazy[i],
+            onNeeded: () => onNeeded(i),
+            onGone: () => onGone(i),
+            onRetry: () => onRetry(i),
+            loaded: (cards) => slivers(
+              PageSection(
+                title: sections[i].title,
+                layout: sections[i].layout,
+                cards: cards,
+                ranked: sections[i].ranked,
+              ),
             ),
           ),
-        )
-      else if (sections[i].cards.isNotEmpty)
+      ] else if (sections[i].cards.isNotEmpty)
         ...slivers(sections[i]),
   ];
 }
