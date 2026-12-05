@@ -17,7 +17,7 @@ typedef PlayCard = void Function(OnlineCard card);
 /// The slivers of one section: `top` a card, `list` rows (at most
 /// [maxListRows] when given), `shelf` a sideways shelf. Plain text titles, no
 /// "see all" arrow. [listKey] names the list a played row belongs to.
-/// [showPlays] adds the play count to a list row's second line when the
+/// [showPlays] adds the play count to a list row's third line when the
 /// plugin gave one (an artist's top tracks).
 List<Widget> onlineSectionSlivers(
   BuildContext context,

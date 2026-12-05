@@ -183,6 +183,7 @@ class _DetailBodyState extends ConsumerState<DetailBody> {
             loaded.rows,
             listKey: listKey,
             numbered: !_artist,
+            showAlbum: _key.kind != OnlineCardKind.album,
             onPlay: _playRow,
           ),
         for (final section in loaded.sections)

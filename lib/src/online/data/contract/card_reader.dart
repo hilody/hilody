@@ -29,6 +29,17 @@ String? cleanedText(Object? value, int max) {
   return text;
 }
 
+/// The `line3` of a card: a cleaned string, cut to [maxLine3Runes] code points
+/// with a trailing "…"; null when absent, not a string or blank.
+String? cardLine3(Object? value) {
+  if (value is! String) return null;
+  final text = cleanText(value);
+  if (text.isEmpty) return null;
+  final runes = text.runes;
+  if (runes.length <= maxLine3Runes) return text;
+  return '${String.fromCharCodes(runes.take(maxLine3Runes - 1))}…';
+}
+
 /// The card, or the fixed reason it is dropped. Optional fields that break a
 /// rule read as absent; they never drop the card.
 (OnlineCard?, String?) readCard(Object? raw) {
@@ -66,6 +77,7 @@ String? cleanedText(Object? value, int max) {
       webUrl: httpsLink(raw['webUrl']),
       plays: _plays(raw['plays']),
       hasLyrics: raw['hasLyrics'] == true,
+      line3: cardLine3(raw['line3']),
     ),
     null,
   );

@@ -27,6 +27,7 @@ class OnlineSongRow extends ConsumerWidget {
     this.number,
     this.position,
     this.showPlays = false,
+    this.showAlbum = true,
     this.onPlay,
   }) : assert(
          (rank == null ? 0 : 1) +
@@ -52,8 +53,13 @@ class OnlineSongRow extends ConsumerWidget {
   /// chooses numbered rows over covers.
   final int? position;
 
-  /// Appends "· N lượt nghe" to the second line when the plugin gave a count.
+  /// Third line of a track: the play count when the plugin gave one and the
+  /// card has no `line3` of its own.
   final bool showPlays;
+
+  /// Third line of a track that has neither `line3` nor a shown play count:
+  /// its album name. Off on an album's own page, where it would repeat.
+  final bool showAlbum;
 
   /// Null for a card that is not a track.
   final VoidCallback? onPlay;
@@ -83,16 +89,21 @@ class OnlineSongRow extends ConsumerWidget {
     final round = card.kind == OnlineCardKind.artist;
     final track = card.kind == OnlineCardKind.track;
     final plays = card.plays;
-    final line2 = [
-      card.artist ?? card.subtitle,
-      if (showPlays && plays != null) l10n.onlinePlaysCount(plays),
-    ].whereType<String>().join(' · ');
+    final line2 = card.artist ?? card.subtitle;
+    final line3 = !track
+        ? null
+        : card.line3 ??
+              (showPlays && plays != null
+                  ? l10n.onlinePlaysCount(plays)
+                  : null) ??
+              (showAlbum ? card.album?.name : null);
     return KMediaCard(
       title: card.title,
       titleLabel: (number != null || position != null) && card.hasLyrics
           ? l10n.onlineLyricsBadge
           : null,
-      line2: line2.isEmpty ? null : line2,
+      line2: line2 == null || line2.isEmpty ? null : line2,
+      line3: line3,
       leading: position == null ? _cover(playing) : null,
       position: position,
       circleLeading: round,

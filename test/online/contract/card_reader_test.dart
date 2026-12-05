@@ -57,6 +57,26 @@ void main() {
     expect(readCard(card()).$1!.album, isNull);
   });
 
+  group('line3', () {
+    test('is read and cleaned', () {
+      expect(readCard(card({'line3': ' 2017\u0000 '})).$1!.line3, '2017');
+    });
+
+    test('is cut at 60 code points with an ellipsis', () {
+      final c = readCard(card({'line3': 'a' * 60})).$1!;
+      expect(c.line3, 'a' * 60);
+      final cut = readCard(card({'line3': 'b' * 61})).$1!.line3!;
+      expect(cut, '${'b' * 59}…');
+      expect(cut.runes.length, 60);
+    });
+
+    test('non-string or blank reads as absent', () {
+      for (final v in [5, true, '', '  ', '\u0000', null, <String>[]]) {
+        expect(readCard(card({'line3': v})).$1!.line3, isNull, reason: '$v');
+      }
+    });
+  });
+
   test('missing kind is a track; unknown kinds are dropped', () {
     expect(readCard(card()).$1!.kind, OnlineCardKind.track);
     expect(readCard(card({'kind': 'genre'})).$2, 'unknown kind');

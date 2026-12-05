@@ -56,6 +56,9 @@ Future<ProviderContainer> _pump(
   return container;
 }
 
+AppLocalizations _l10n(WidgetTester tester) =>
+    AppLocalizations.of(tester.element(find.byType(Scaffold)));
+
 void main() {
   testWidgets('a track row shows title, artist, length and plays on tap', (
     tester,
@@ -74,6 +77,75 @@ void main() {
     expect(find.text('3:20'), findsOneWidget);
     await tester.tap(find.text('Shape of You'));
     expect(plays, 1);
+  });
+
+  OnlineCard withExtras({String? line3, int? plays, String? album}) =>
+      OnlineCard(
+        kind: OnlineCardKind.track,
+        id: 'x',
+        title: 'Blinding Lights',
+        artist: 'The Weeknd',
+        album: album == null ? null : CardRef(name: album),
+        plays: plays,
+        line3: line3,
+      );
+
+  Future<void> pumpRow(
+    WidgetTester tester,
+    OnlineCard card, {
+    bool showPlays = false,
+    bool showAlbum = true,
+  }) => _pump(
+    tester,
+    OnlineSongRow(
+      card: card,
+      listKey: const SearchListKey(searchKey),
+      showPlays: showPlays,
+      showAlbum: showAlbum,
+      onPlay: () {},
+    ),
+  );
+
+  testWidgets('the plugin line3 is the third line', (tester) async {
+    await pumpRow(tester, withExtras(line3: '2020', album: 'After Hours'));
+    expect(find.text('2020'), findsOneWidget);
+    expect(find.text('After Hours'), findsNothing);
+    expect(find.text('The Weeknd'), findsOneWidget);
+  });
+
+  testWidgets('without line3 the third line is the album', (tester) async {
+    await pumpRow(tester, withExtras(album: 'After Hours'));
+    expect(find.text('After Hours'), findsOneWidget);
+  });
+
+  testWidgets('an album page shows no third line', (tester) async {
+    await pumpRow(tester, withExtras(album: 'After Hours'), showAlbum: false);
+    expect(find.text('After Hours'), findsNothing);
+  });
+
+  testWidgets('plays are on line 3, not on line 2', (tester) async {
+    await pumpRow(
+      tester,
+      withExtras(plays: 12000000, album: 'After Hours'),
+      showPlays: true,
+    );
+    final text = find.textContaining(_l10n(tester).onlinePlaysCount(12000000));
+    expect(text, findsOneWidget);
+    expect(find.text('The Weeknd'), findsOneWidget);
+    expect(find.text('After Hours'), findsNothing);
+  });
+
+  testWidgets('line3 wins over plays', (tester) async {
+    await pumpRow(
+      tester,
+      withExtras(line3: '2020', plays: 12000000),
+      showPlays: true,
+    );
+    expect(find.text('2020'), findsOneWidget);
+    expect(
+      find.textContaining(_l10n(tester).onlinePlaysCount(12000000)),
+      findsNothing,
+    );
   });
 
   testWidgets('a ranked row shows its position on the cover', (tester) async {

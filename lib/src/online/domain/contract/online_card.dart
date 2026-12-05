@@ -37,6 +37,7 @@ class OnlineCard {
     this.webUrl,
     this.plays,
     this.hasLyrics = false,
+    this.line3,
   });
 
   final OnlineCardKind kind;
@@ -54,6 +55,9 @@ class OnlineCard {
   final int? plays;
   final bool hasLyrics;
 
+  /// A short line the plugin wants on the third line of a track row.
+  final String? line3;
+
   @override
   bool operator ==(Object other) =>
       other is OnlineCard &&
@@ -68,7 +72,8 @@ class OnlineCard {
       other.artworkUrl == artworkUrl &&
       other.webUrl == webUrl &&
       other.plays == plays &&
-      other.hasLyrics == hasLyrics;
+      other.hasLyrics == hasLyrics &&
+      other.line3 == line3;
 
   @override
   int get hashCode => Object.hash(
@@ -84,6 +89,7 @@ class OnlineCard {
     webUrl,
     plays,
     hasLyrics,
+    line3,
   );
 
   /// No titles or URLs: cards end up in logs.
