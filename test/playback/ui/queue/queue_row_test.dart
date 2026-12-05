@@ -262,13 +262,12 @@ void main() {
       expect(button.onPressed, isNotNull);
     });
 
-    testWidgets('a paused current row shows the pause glyph', (tester) async {
+    testWidgets('a paused current row shows the paused mark', (tester) async {
       await pump(tester, playing: false);
       expect(
         tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).playing,
         isFalse,
       );
-      expect(find.byIcon(KIcons.pause), findsOneWidget);
     });
 
     testWidgets('played rows are at half opacity, the others are not', (

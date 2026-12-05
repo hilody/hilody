@@ -1025,7 +1025,7 @@ to the list as hooks (`QueueRowMenu`, `QueueRowFavorite`, `QueueRowSelection`). 
   duration over the host's ♥ (`QueueRowFavorite`, null = none), then the drag handle and a ⋮ (`KMoreButton`, always
   visible). The handle is the card's `accessory`, right before ⋮, on both shells (cursor grab on desktop); it is a
   `ReorderableDragStartListener` that swallows taps and has no long-press of its own. Current = the `KRowColors.playingGradient` (`primaryContainer` to `tertiaryContainer`)
-  (icons take the card ink) plus `KEqualizerIcon` over the cover under a scrim (pause glyph when paused), announced as
+  (icons take the card ink) plus `KEqualizerIcon` over the cover under a scrim (play glyph when paused), announced as
   "Now playing"; other rows have the neutral `KRowColors.fill`; played rows are dimmed to 50 %; tap plays (the current row ignores it); Enter plays and Delete removes a focused desktop row.
   Both shells: a long press on the row selects it (light tick on mobile; while selecting it toggles, so it also deselects; the
   screen-reader action reads "Select" / "Deselect"), except one that starts on the handle (a custom long-press
