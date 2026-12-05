@@ -244,10 +244,25 @@ void main() {
       await settle();
     }
 
+    /// The page's own vertical scrollable: the widest one (on desktop the
+    /// sidebar list comes first in the tree and is narrow).
+    Finder pageScrollable() {
+      Element? best;
+      var bestWidth = -1.0;
+      for (final e in find.byType(Scrollable).evaluate()) {
+        final w = (e.renderObject! as RenderBox).size.width;
+        if (w > bestWidth) {
+          bestWidth = w;
+          best = e;
+        }
+      }
+      return find.byWidget(best!.widget);
+    }
+
     /// Brings [finder] on screen, scrolling the lazy list when it is not built.
     Future<void> reveal(Finder finder, {Finder? within}) async {
       final scrollable = within == null
-          ? find.byType(Scrollable).first
+          ? pageScrollable()
           : find
                 .descendant(of: within, matching: find.byType(Scrollable))
                 .first;
@@ -444,7 +459,7 @@ void main() {
     /// The reduce-motion notice, and a screen with the preview block.
     Future<void> noticeState(String prefix) async {
       await openPage();
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+      await tester.drag(pageScrollable(), const Offset(0, 2000));
       await settle();
       final notice = find.text(l10n().settingsSeekBarNoticeReduceMotion);
       check(notice.evaluate().isEmpty, '$prefix: reduce-motion notice w/o it');
