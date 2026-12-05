@@ -3,10 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../layout/form_factor.dart';
 import '../app_snack_bar.dart';
 
-/// Height of the strip a bottom sheet lends to a toast at 100 % text (a
-/// floating snack bar with an action and its margin); it grows with the text
-/// scale.
-const double _toastStripHeight = 96;
+/// Floating snack bar metrics the strip height is derived from: margin round
+/// the bar, padding inside it, room for the action, and spare pixels.
+const double _barMargin = 16;
+const double _barPaddingStart = 16;
+const double _barPaddingVertical = 14;
+const double _actionPadding = 24;
+const double _minBarHeight = 48;
+const double _spare = 8;
 
 /// Gives a modal sheet a [ScaffoldMessenger] of its own, so a toast shown
 /// from inside the sheet with [KSheetToastHost.show] (an undo toast, say) is
@@ -17,7 +21,13 @@ const double _toastStripHeight = 96;
 /// Mobile bottom sheet (sized to its content, so it cannot be a Scaffold
 /// body, which would fill the sheet to its maximum height): a transparent
 /// scaffold is laid over the bottom of the sheet only while a toast is up
-/// (a scaffold takes touches, so it must not sit there otherwise).
+/// (a scaffold takes touches, so it must not sit there otherwise). The strip
+/// is as tall as the toast needs: the message is measured at the current text
+/// scale and the sheet's width, so a long message at 200 % text fits.
+///
+/// Inside a mobile host use [KSheetToastHost.show]: a plain `showAppSnackBar`
+/// goes to the host's messenger, which has no scaffold until a toast mounts
+/// the strip, so it queues and never shows.
 class KSheetToastHost extends StatefulWidget {
   const KSheetToastHost({super.key, required this.child});
 
@@ -51,6 +61,7 @@ class KSheetToastHost extends StatefulWidget {
 class _KSheetToastHostState extends State<KSheetToastHost> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   bool _toastUp = false;
+  double _stripHeight = 0;
 
   /// Counts toasts, so the close of a replaced one does not drop the strip
   /// under the toast that replaced it.
@@ -58,6 +69,7 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
 
   void _show(String message, {String? actionLabel, VoidCallback? onAction}) {
     final mine = ++_latest;
+    _stripHeight = _measure(message, actionLabel);
     void present() {
       final messenger = _messenger.currentState;
       if (!mounted || messenger == null || mine != _latest) return;
@@ -73,14 +85,55 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
       });
     }
 
-    if (_toastUp || FormFactor.of(context) == FormFactor.desktop) {
-      _toastUp = true;
+    if (FormFactor.of(context) == FormFactor.desktop) {
       present();
+      return;
+    }
+    if (_toastUp) {
+      // A replacing toast may need another height.
+      setState(() {});
+      WidgetsBinding.instance.addPostFrameCallback((_) => present());
       return;
     }
     // The strip's scaffold must be in the tree before a toast can show.
     setState(() => _toastUp = true);
     WidgetsBinding.instance.addPostFrameCallback((_) => present());
+  }
+
+  /// Height of the floating snack bar for [message] (and its action) at the
+  /// current text scale and this host's width, with its margin.
+  double _measure(String message, String? actionLabel) {
+    final theme = Theme.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final width = (context.size?.width ?? MediaQuery.sizeOf(context).width);
+    double textWidth(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+      )..layout();
+      return painter.width;
+    }
+
+    final style =
+        theme.snackBarTheme.contentTextStyle ?? theme.textTheme.bodyMedium;
+    final action = actionLabel == null
+        ? 0.0
+        : textWidth(actionLabel, theme.textTheme.labelLarge) +
+              2 * _actionPadding;
+    final available =
+        (width - 2 * _barMargin - _barPaddingStart - _barPaddingStart - action)
+            .clamp(40.0, double.infinity);
+    final painter = TextPainter(
+      text: TextSpan(text: message, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout(maxWidth: available);
+    final bar = (painter.height + 2 * _barPaddingVertical).clamp(
+      _minBarHeight,
+      double.infinity,
+    );
+    return bar + 2 * _barMargin + _spare;
   }
 
   @override
@@ -94,7 +147,6 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
         ),
       );
     }
-    final scale = MediaQuery.textScalerOf(context).scale(1);
     return ScaffoldMessenger(
       key: _messenger,
       child: Stack(
@@ -105,7 +157,7 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
               left: 0,
               right: 0,
               bottom: 0,
-              height: _toastStripHeight * scale.clamp(1, 2.5),
+              height: _stripHeight,
               child: const Scaffold(
                 backgroundColor: Colors.transparent,
                 body: SizedBox.shrink(),
