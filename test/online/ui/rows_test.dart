@@ -56,6 +56,9 @@ Future<ProviderContainer> _pump(
   return container;
 }
 
+AppLocalizations _l10n(WidgetTester tester) =>
+    AppLocalizations.of(tester.element(find.byType(Scaffold)));
+
 void main() {
   testWidgets('a track row shows title, artist, length and plays on tap', (
     tester,
@@ -74,6 +77,143 @@ void main() {
     expect(find.text('3:20'), findsOneWidget);
     await tester.tap(find.text('Shape of You'));
     expect(plays, 1);
+  });
+
+  OnlineCard withExtras({
+    String? artist = 'The Weeknd',
+    String? subtitle,
+    int? plays,
+    String? album,
+  }) => OnlineCard(
+    kind: OnlineCardKind.track,
+    id: 'x',
+    title: 'Blinding Lights',
+    artist: artist,
+    subtitle: subtitle,
+    album: album == null ? null : CardRef(name: album),
+    plays: plays,
+  );
+
+  Future<void> pumpRow(
+    WidgetTester tester,
+    OnlineCard card, {
+    bool showPlays = false,
+    bool showAlbum = true,
+  }) => _pump(
+    tester,
+    OnlineSongRow(
+      card: card,
+      listKey: const SearchListKey(searchKey),
+      showPlays: showPlays,
+      showAlbum: showAlbum,
+      onPlay: () {},
+    ),
+  );
+
+  testWidgets('a track: artist on line 2, subtitle on line 3', (tester) async {
+    await pumpRow(
+      tester,
+      withExtras(subtitle: '1,2 Tr lượt xem', album: 'After Hours'),
+    );
+    expect(find.text('The Weeknd'), findsOneWidget);
+    expect(find.text('1,2 Tr lượt xem'), findsOneWidget);
+    expect(find.text('After Hours'), findsNothing);
+  });
+
+  testWidgets('a track without subtitle shows its album on line 3', (
+    tester,
+  ) async {
+    await pumpRow(tester, withExtras(album: 'After Hours'));
+    expect(find.text('After Hours'), findsOneWidget);
+  });
+
+  testWidgets('an album page shows no third line', (tester) async {
+    await pumpRow(tester, withExtras(album: 'After Hours'), showAlbum: false);
+    expect(find.text('After Hours'), findsNothing);
+  });
+
+  testWidgets('a track without artist says so; the subtitle stays on line 3', (
+    tester,
+  ) async {
+    await pumpRow(tester, withExtras(artist: null, subtitle: 'Hybrid Factory'));
+    expect(find.text(_l10n(tester).libraryInfoUnknownArtist), findsOneWidget);
+    expect(find.text('Hybrid Factory'), findsOneWidget);
+  });
+
+  for (final kind in [
+    OnlineCardKind.album,
+    OnlineCardKind.playlist,
+    OnlineCardKind.artist,
+  ]) {
+    testWidgets(
+      'a ${kind.name} row: artist line 2, subtitle line 3, no album',
+      (tester) async {
+        await _pump(
+          tester,
+          OnlineSongRow(
+            card: OnlineCard(
+              kind: kind,
+              id: 'k',
+              title: 'Dawn FM',
+              artist: 'The Weeknd',
+              subtitle: '2022',
+              album: const CardRef(name: 'After Hours'),
+            ),
+            listKey: const SearchListKey(searchKey),
+            onPlay: () {},
+          ),
+        );
+        expect(find.text('Dawn FM'), findsOneWidget);
+        expect(find.text('The Weeknd'), findsOneWidget);
+        expect(find.text('2022'), findsOneWidget);
+        expect(find.text('After Hours'), findsNothing);
+      },
+    );
+  }
+
+  testWidgets('a non-track row without artist still shows its subtitle', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      OnlineSongRow(
+        card: const OnlineCard(
+          kind: OnlineCardKind.album,
+          id: 'k',
+          title: 'Dawn FM',
+          subtitle: '2022',
+        ),
+        listKey: const SearchListKey(searchKey),
+        onPlay: () {},
+      ),
+    );
+    expect(find.text('2022'), findsOneWidget);
+    expect(find.text(_l10n(tester).libraryInfoUnknownArtist), findsNothing);
+  });
+
+  testWidgets('plays are on line 3 when there is no subtitle', (tester) async {
+    await pumpRow(
+      tester,
+      withExtras(plays: 12000000, album: 'After Hours'),
+      showPlays: true,
+    );
+    final text = find.textContaining(_l10n(tester).onlinePlaysCount(12000000));
+    expect(text, findsOneWidget);
+    expect(find.text('The Weeknd'), findsOneWidget);
+    expect(find.text('After Hours'), findsNothing);
+  });
+
+  testWidgets('the subtitle wins over plays', (tester) async {
+    await pumpRow(
+      tester,
+      withExtras(subtitle: '2020', plays: 12000000),
+      showPlays: true,
+    );
+    expect(find.text('2020'), findsOneWidget);
+    expect(
+      find.textContaining(_l10n(tester).onlinePlaysCount(12000000)),
+      findsNothing,
+    );
   });
 
   testWidgets('a ranked row shows its position on the cover', (tester) async {
@@ -258,6 +398,31 @@ void main() {
     expect((cover.image! as FileImage).file.path, files.thumbPath);
     expect(covers.loads.single.ref.kind, RemoteCoverKind.album);
   });
+
+  for (final artist in [null, 'The Weeknd']) {
+    testWidgets('a grid card with artist $artist never shows the subtitle', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        SizedBox(
+          width: 160,
+          child: OnlineCardTile(
+            installId: sourceId,
+            card: OnlineCard(
+              kind: OnlineCardKind.album,
+              id: 'al',
+              title: 'After Hours',
+              artist: artist,
+              subtitle: '2020',
+            ),
+          ),
+        ),
+      );
+      expect(find.text('2020'), findsNothing);
+      expect(find.text('The Weeknd'), findsNWidgets(artist == null ? 0 : 1));
+    });
+  }
 
   testWidgets('removing a row releases its load; a rebuild does not reload', (
     tester,

@@ -57,6 +57,13 @@ void main() {
     expect(readCard(card()).$1!.album, isNull);
   });
 
+  test('a card without an artist is kept; subtitle is cut over 300', () {
+    final c = readCard(card({'subtitle': '1,2 Tr lượt xem'})).$1!;
+    expect(c.artist, isNull);
+    expect(c.subtitle, '1,2 Tr lượt xem');
+    expect(readCard(card({'subtitle': 'a' * 301})).$1!.subtitle, isNull);
+  });
+
   test('missing kind is a track; unknown kinds are dropped', () {
     expect(readCard(card()).$1!.kind, OnlineCardKind.track);
     expect(readCard(card({'kind': 'genre'})).$2, 'unknown kind');

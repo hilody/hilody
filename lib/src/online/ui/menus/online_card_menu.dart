@@ -41,7 +41,7 @@ MenuSpec buildOnlineCardMenu({
     header: MenuHeader(
       image: artist ? MenuImage.artist : MenuImage.album,
       title: card.title,
-      subtitle: card.artist ?? card.subtitle,
+      subtitle: card.artist,
       note: sourceName,
       remoteCover: onlineCardCoverRef(installId, card),
       seed: card.id,

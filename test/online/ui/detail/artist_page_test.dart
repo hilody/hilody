@@ -63,6 +63,18 @@ Future<DetailHarness> _open(
 }
 
 void main() {
+  testWidgets('a track without plays or subtitle shows its album', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      tracks: [albumSong(0, album: 'Dawn FM')],
+      sections: const [],
+    );
+    expect(find.text('Alone Again'), findsOneWidget);
+    expect(find.text('Dawn FM'), findsOneWidget);
+  });
+
   testWidgets('a round hero, "Nghệ sĩ · Audius" and the subtitle', (
     tester,
   ) async {

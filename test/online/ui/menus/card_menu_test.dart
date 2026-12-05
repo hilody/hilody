@@ -85,6 +85,22 @@ void main() {
     expect(find.text(_en.onlineSaveAsPlaylist), findsNothing);
   });
 
+  testWidgets('the header shows no subtitle when the card has no artist', (
+    tester,
+  ) async {
+    const card = OnlineCard(
+      kind: OnlineCardKind.album,
+      id: 'dawn-fm',
+      title: 'Dawn FM',
+      subtitle: '2022 plugin subtitle',
+    );
+    final rig = MenuRig();
+    await rig.pump(tester, _tile(card));
+    await _openMenu(tester, card);
+    expect(find.text('Audius'), findsOneWidget);
+    expect(find.text('2022 plugin subtitle'), findsNothing);
+  });
+
   testWidgets('an artist card has no queue footer', (tester) async {
     final rig = MenuRig();
     await rig.pump(tester, _tile(_artist));

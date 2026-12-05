@@ -74,6 +74,10 @@ Readers (`data/contract/`): `readSearchOutput`, `readStreamOutput`, `readAutocom
 
 `auth` is source level on every script: a wrong login or key (Subsonic reports it from `stream`) fails every item, so one wrong password must not mark a whole queue bad. `stream` gets its own kind, `authRequired`, so the player can tell it from a failed search; a plugin that gates single items (age check, paid track) should report `unavailable` for them. A run of items that all end `authRequired` is one notice for the source, not one per item.
 
+## Row lines
+
+`OnlineSongRow` draws line 1 the title, one plugin field per line. Track cards: line 2 is `card.artist` only ("Không rõ nghệ sĩ" when missing, never the subtitle); line 3 is `card.subtitle`, else the play count when the page asks for it (`showPlays`, an artist's tracks) and the plugin gave one, else the album name (`showAlbum`, off on an album's own page). Album, playlist and artist cards in a row: line 2 `card.artist` (no line when missing), line 3 `card.subtitle`. Grid and shelf cards (`OnlineCardTile`) show `card.artist` only, a blank line when missing. Menu headers: the card menu `card.artist`, the song menu `card.artist` or "Không rõ nghệ sĩ"; neither shows the subtitle.
+
 ## Source rows
 
 One `sources` row (`kind = 'plugin'`) per streaming install, made by `ensurePluginSource` when a track is first written for it. The uid is `sourceUidForRemote('plugin', account, installId)`, `root` is the install id, there is no `source_mounts` row.

@@ -64,7 +64,7 @@ MenuSpec buildOnlineSongMenu({
     header: MenuHeader(
       image: MenuImage.track,
       title: card.title,
-      subtitle: card.artist,
+      subtitle: card.artist ?? l10n.libraryInfoUnknownArtist,
       note: duration == null
           ? sourceName
           : '$sourceName · ${formatClock(duration)}',
