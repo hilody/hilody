@@ -3192,16 +3192,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'The familiar straight bar, no waveform needed.';
 
   @override
-  String settingsSeekBarRowReset(String value) {
-    return 'Back to default ($value)';
+  String settingsSeekBarResetTooltip(String style) {
+    return 'Reset $style to default';
   }
 
   @override
-  String get settingsSeekBarResetAll => 'Reset all to default';
+  String settingsSeekBarResetPluginTooltip(String style) {
+    return 'Reset $style to the plugin\'s';
+  }
 
   @override
-  String settingsSeekBarResetAllDone(String style) {
-    return '$style reset to default.';
+  String settingsSeekBarResetDone(String style) {
+    return '$style set to default.';
+  }
+
+  @override
+  String settingsSeekBarResetPluginDone(String style) {
+    return '$style set to the plugin\'s.';
   }
 
   @override
@@ -4158,9 +4165,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Uses the Colour section of the Seek bar page. The options below do not change.';
 
   @override
-  String get settingsSeekBarColourBackToPlugin => 'Back to the plugin\'s';
-
-  @override
   String get settingsSeekBarColourRoleOnly =>
       'This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.';
 
@@ -4182,19 +4186,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String settingsSeekBarColourNoticeBack(String plugin) {
     return 'Give $plugin its plugin colours back';
-  }
-
-  @override
-  String settingsSeekBarRowResetPlugin(String value) {
-    return 'Back to the plugin\'s ($value)';
-  }
-
-  @override
-  String get settingsSeekBarResetAllPlugin => 'Reset all to the plugin\'s';
-
-  @override
-  String settingsSeekBarResetAllPluginDone(String plugin) {
-    return '$plugin reset to the plugin\'s.';
   }
 
   @override

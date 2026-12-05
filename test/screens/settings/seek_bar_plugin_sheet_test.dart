@@ -54,6 +54,13 @@ Future<SettingsHarness> _open(
   return h;
 }
 
+/// Whether the header ↺ is enabled (it dims while the style is at its origin).
+bool _resetEnabled(WidgetTester tester) =>
+    tester
+        .widget<KIconButton>(byIconButton('Reset Neon to the plugin\'s'))
+        .onPressed !=
+    null;
+
 Map<String, dynamic>? _tuning(SettingsHarness h, String slug) {
   final all = h.store.read('playback.seek_bar_tuning');
   return all is Map ? (all[_key(slug)] as Map?)?.cast<String, dynamic>() : null;
@@ -76,15 +83,17 @@ void main() {
         ),
         findsOneWidget,
       );
-      // Nothing to reset yet.
-      expect(find.text('Back to the plugin\'s'), findsNothing);
+      // Nothing to reset yet: the header icon is dim, no text reset anywhere.
+      expect(_resetEnabled(tester), isFalse);
       await tester.tap(find.text('My colour'));
       await tester.pumpAndSettle();
       expect(_tuning(h, 'neon'), {'colour': 'mine'});
-      expect(find.text('Back to the plugin\'s'), findsOneWidget);
-      await tester.tap(find.text('Back to the plugin\'s'));
+      expect(_resetEnabled(tester), isTrue, reason: 'My colour differs');
+      expect(find.text('Back to the plugin\'s'), findsNothing);
+      await tester.tap(find.text('The plugin\'s'));
       await tester.pumpAndSettle();
       expect(_tuning(h, 'neon'), isNull);
+      expect(_resetEnabled(tester), isFalse);
       await tester.tap(find.text('My colour'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('The plugin\'s'));
@@ -139,7 +148,7 @@ void main() {
       expect(find.text('Plugin Lottie'), findsOneWidget);
     });
 
-    testWidgets('a change is stored against the plugin origin and reset', (
+    testWidgets('a change is stored against the plugin origin, no row reset', (
       tester,
     ) async {
       final h = await _open(tester, 'neon');
@@ -147,34 +156,68 @@ void main() {
       await tester.tap(find.text('Medium').first);
       await tester.pumpAndSettle();
       expect(_tuning(h, 'neon'), {'density': 'mid'});
-      expect(find.text('Back to the plugin\'s (Loose)'), findsOneWidget);
-      await tester.tap(find.text('Back to the plugin\'s (Loose)'));
-      await tester.pumpAndSettle();
-      expect(_tuning(h, 'neon'), isNull);
+      expect(find.textContaining('Back to the plugin'), findsNothing);
+      expect(_resetEnabled(tester), isTrue);
     });
 
-    testWidgets('reset all also puts the colour back and says so', (
+    testWidgets('reset puts every key and the colour back and says so', (
       tester,
     ) async {
       final h = await _open(tester, 'neon');
-      final button = find.text('Reset all to the plugin\'s');
-      expect(
-        tester
-            .widget<KModalButton>(
-              find.widgetWithText(KModalButton, 'Reset all to the plugin\'s'),
-            )
-            .onPressed,
-        isNull,
-      );
+      expect(_resetEnabled(tester), isFalse);
       await tester.tap(find.text('My colour'));
       await tester.tap(find.text('Medium').first);
       await tester.pumpAndSettle();
       expect(_tuning(h, 'neon'), {'colour': 'mine', 'density': 'mid'});
-      await tester.ensureVisible(button);
-      await tester.tap(button);
+      await tester.tap(byIconButton('Reset Neon to the plugin\'s'));
       await tester.pumpAndSettle();
       expect(_tuning(h, 'neon'), isNull);
-      expect(find.text('Neon reset to the plugin\'s.'), findsOneWidget);
+      expect(find.text('Neon set to the plugin\'s.'), findsOneWidget);
+      expect(find.text('Reset all to the plugin\'s'), findsNothing);
+      expect(_resetEnabled(tester), isFalse);
+    });
+
+    testWidgets('Undo restores the exact previous values, once', (
+      tester,
+    ) async {
+      final h = await _open(tester, 'neon');
+      await tester.tap(find.text('My colour'));
+      await tester.tap(find.text('Medium').first);
+      await tester.pumpAndSettle();
+      final before = _tuning(h, 'neon');
+      await tester.tap(byIconButton('Reset Neon to the plugin\'s'));
+      await tester.pumpAndSettle();
+      expect(_tuning(h, 'neon'), isNull);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(_tuning(h, 'neon'), before);
+    });
+
+    testWidgets('Undo is skipped after the user edited since the reset', (
+      tester,
+    ) async {
+      final h = await _open(tester, 'neon');
+      await tester.tap(find.text('My colour'));
+      await tester.pumpAndSettle();
+      await tester.tap(byIconButton('Reset Neon to the plugin\'s'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Medium').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(_tuning(h, 'neon'), {'density': 'mid'});
+    });
+
+    testWidgets('the remove button stays alone at the bottom', (tester) async {
+      await _open(tester, 'neon');
+      expect(byIconButton('Remove plugin'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(KCustomiseSheetFrame),
+          matching: find.byType(KModalButton),
+        ),
+        findsNothing,
+      );
     });
   });
 
@@ -221,7 +264,7 @@ void main() {
           find.textContaining('Your choice of Neon is kept'),
           findsOneWidget,
         );
-        expect(find.text('Reset all to the plugin\'s'), findsNothing);
+        expect(byIconButton('Reset Neon to the plugin\'s'), findsNothing);
         expect(byIconButton('Remove plugin'), findsOneWidget);
       });
     }

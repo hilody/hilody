@@ -9,7 +9,7 @@ import '../support/host.dart';
 const _previewKey = ValueKey('preview');
 
 Widget _frame({
-  bool resetEnabled = true,
+  bool atOrigin = false,
   VoidCallback? onReset,
   VoidCallback? onClose,
   String? caption,
@@ -22,9 +22,8 @@ Widget _frame({
   onClose: onClose ?? () {},
   preview: const SizedBox(key: _previewKey, height: 56),
   caption: caption,
-  resetLabel: 'Đặt lại mặc định',
-  resetEnabled: resetEnabled,
-  onReset: onReset ?? () {},
+  resetTooltip: 'Đặt lại mặc định',
+  onReset: atOrigin ? null : (onReset ?? () {}),
   children: [
     for (var i = 0; i < rows; i++)
       KSegmentedRow<String>(
@@ -45,10 +44,10 @@ void main() {
     final handle = tester.ensureSemantics();
     var resets = 0;
     await tester.pumpWidget(
-      host(_frame(resetEnabled: false, onReset: () => resets++)),
+      host(_frame(atOrigin: true, onReset: () => resets++)),
     );
     expect(byEnabledState('Đặt lại mặc định', enabled: false), findsOneWidget);
-    await tester.tap(find.text('Đặt lại mặc định'));
+    await tester.tap(byIconButton('Đặt lại mặc định'));
     expect(resets, 0);
     handle.dispose();
   });
@@ -61,7 +60,7 @@ void main() {
     var resets = 0;
     await tester.pumpWidget(host(_frame(onReset: () => resets++)));
     expect(byEnabledState('Đặt lại mặc định', enabled: true), findsOneWidget);
-    await tester.tap(find.text('Đặt lại mặc định'));
+    await tester.tap(byIconButton('Đặt lại mặc định'));
     await tester.pump();
     expect(resets, 1);
     expect(find.byType(Dialog), findsNothing);
@@ -119,9 +118,7 @@ void main() {
           preview: const SizedBox(height: 56),
           caption: 'Vạch đứng.',
           subline: 'Kiểu có sẵn',
-          resetLabel: 'Đặt lại',
-          resetEnabled: false,
-          onReset: () {},
+          resetTooltip: 'Đặt lại',
           children: const [],
         ),
       ),
@@ -131,60 +128,23 @@ void main() {
     expect(subline.top, greaterThanOrEqualTo(caption.bottom));
   });
 
-  group('segmented row reset', () {
-    Widget row({VoidCallback? onReset, String? description}) =>
-        KSegmentedRow<String>(
-          title: 'Mật độ',
-          segments: const [
-            KSegment(value: 'a', label: 'Thưa'),
-            KSegment(value: 'b', label: 'Vừa'),
-          ],
-          value: 'b',
-          onChanged: (_) {},
-          resetLabel: onReset == null ? null : 'Về mặc định (Thưa)',
-          onReset: onReset,
-          description: description,
-        );
+  group('segmented row', () {
+    Widget row({String? description}) => KSegmentedRow<String>(
+      title: 'Mật độ',
+      segments: const [
+        KSegment(value: 'a', label: 'Thưa'),
+        KSegment(value: 'b', label: 'Vừa'),
+      ],
+      value: 'b',
+      onChanged: (_) {},
+      description: description,
+    );
 
-    testWidgets('no button without onReset', (tester) async {
+    testWidgets('has no reset button of its own', (tester) async {
       useWindow(tester, const Size(400, 800));
       await tester.pumpWidget(host(row()));
-      expect(find.text('Về mặc định (Thưa)'), findsNothing);
-    });
-
-    testWidgets('the button fires, is 32 high and sits on the title line', (
-      tester,
-    ) async {
-      useWindow(tester, const Size(400, 800));
-      final handle = tester.ensureSemantics();
-      var resets = 0;
-      await tester.pumpWidget(host(row(onReset: () => resets++)));
-      expect(find.bySemanticsLabel('Về mặc định (Thưa)'), findsOneWidget);
-      final button = tester.getRect(find.byType(TextButton));
-      expect(button.height, 32);
-      final title = tester.getRect(find.text('Mật độ'));
-      expect(button.center.dy, closeTo(title.center.dy, 4));
-      expect(button.right, greaterThan(title.right));
-      await tester.tap(find.text('Về mặc định (Thưa)'));
-      expect(resets, 1);
-      handle.dispose();
-    });
-
-    testWidgets('focus goes title row button, then the segments', (
-      tester,
-    ) async {
-      useWindow(tester, const Size(400, 800));
-      await tester.pumpWidget(host(row(onReset: () {})));
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-      await tester.pump();
-      final focused = FocusManager.instance.primaryFocus!.context!;
-      expect(
-        find.descendant(
-          of: find.byType(TextButton),
-          matching: find.byWidget(focused.widget),
-        ),
-        findsWidgets,
-      );
+      expect(find.byType(TextButton), findsNothing);
+      expect(find.byType(KIconButton), findsNothing);
     });
 
     testWidgets('the description shows under the control', (tester) async {
@@ -193,6 +153,76 @@ void main() {
       final bar = tester.getRect(find.byType(KSegmented<String>));
       final text = tester.getRect(find.text('Trôi đều.'));
       expect(text.top, greaterThanOrEqualTo(bar.bottom));
+    });
+  });
+
+  group('header reset', () {
+    testWidgets('sits left of the close button, on the title line', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(host(_frame()));
+      final reset = tester.getRect(byIconButton('Đặt lại mặc định'));
+      final close = tester.getRect(byIconButton('Đóng'));
+      final title = tester.getRect(find.text('Tuỳ chỉnh · Lượn'));
+      expect(reset.right, lessThanOrEqualTo(close.left));
+      expect(reset.center.dy, closeTo(close.center.dy, 1));
+      expect(title.right, lessThanOrEqualTo(reset.left));
+    });
+
+    testWidgets('no button without a tooltip, no text reset button at all', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(
+        host(
+          KCustomiseSheetFrame(
+            title: 't',
+            closeTooltip: 'Đóng',
+            onClose: () {},
+            children: const [Text('x')],
+          ),
+        ),
+      );
+      expect(find.byType(KIconButton), findsOneWidget);
+      expect(find.byType(KModalButton), findsNothing);
+    });
+
+    testWidgets('keyboard order: reset then close', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(host(_frame()));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: byIconButton('Đặt lại mặc định'),
+          matching: find.byWidget(
+            FocusManager.instance.primaryFocus!.context!.widget,
+          ),
+        ),
+        findsWidgets,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: byIconButton('Đóng'),
+          matching: find.byWidget(
+            FocusManager.instance.primaryFocus!.context!.widget,
+          ),
+        ),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('200 % text: title, reset and close fit without overflow', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(360, 600));
+      await tester.pumpWidget(host(_frame(), textScale: 2));
+      expect(tester.takeException(), isNull);
+      expect(byIconButton('Đặt lại mặc định').hitTestable(), findsOneWidget);
+      expect(byIconButton('Đóng').hitTestable(), findsOneWidget);
     });
   });
 
@@ -209,7 +239,7 @@ void main() {
     expect(size.width, lessThanOrEqualTo(420));
   });
 
-  testWidgets('200 % text: no overflow, the body scrolls to the reset', (
+  testWidgets('200 % text: no overflow, the body scrolls to the last row', (
     tester,
   ) async {
     useWindow(tester, const Size(400, 600));
@@ -218,11 +248,11 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     await tester.scrollUntilVisible(
-      find.text('Đặt lại mặc định'),
+      find.text('Chuyển động 3'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('Đặt lại mặc định').hitTestable(), findsOneWidget);
+    expect(find.text('Chuyển động 3').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

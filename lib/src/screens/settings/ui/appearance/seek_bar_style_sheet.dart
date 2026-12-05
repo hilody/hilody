@@ -12,6 +12,7 @@ import 'seek_bar_fallback_picker.dart' show seekFallbackOf;
 import 'seek_bar_preview_card.dart';
 import 'seek_bar_preview_clock.dart';
 import 'seek_bar_style_labels.dart';
+import 'seek_bar_style_reset.dart';
 import 'seek_bar_style_rows.dart';
 
 /// Opens the sheet of [style] (bottom sheet on the mobile shell, side sheet on
@@ -28,9 +29,9 @@ Future<void> showSeekBarStyleSheet(
 );
 
 /// "Tuỳ chỉnh · {kiểu}": the preview of that style, what it is, its own
-/// parameters (each with a reset to its default when changed), the ★ switch of
-/// the styles that can be the fallback, and "reset all". A change is written at
-/// once; the preview follows the stored value.
+/// parameters, the ★ switch of the styles that can be the fallback, and the ↺
+/// in the header that resets the whole style. A change is written at once; the
+/// preview follows the stored value.
 class SeekBarStyleSheet extends ConsumerWidget {
   const SeekBarStyleSheet({
     super.key,
@@ -55,7 +56,6 @@ class SeekBarStyleSheet extends ConsumerWidget {
       tuning: tuning,
       write: (key, value) =>
           notifier.update((t) => t.withValue(style.name, key, value.name)),
-      reset: (key) => notifier.update((t) => t.withoutKey(style.name, key)),
     );
     // The frame builds under its own context so a toast goes to the nearest
     // messenger (the sheet's own on desktop).
@@ -67,12 +67,16 @@ class SeekBarStyleSheet extends ConsumerWidget {
         preview: SeekDemoBar(clock: clock, style: style),
         caption: _description(l10n),
         subline: l10n.settingsSeekBarSheetSubline,
-        resetLabel: l10n.settingsSeekBarResetAll,
-        resetEnabled: rows.isChanged,
-        onReset: () {
-          notifier.update((t) => t.withoutStyle(style.name));
-          showAppSnackBar(context, l10n.settingsSeekBarResetAllDone(name));
-        },
+        resetTooltip: l10n.settingsSeekBarResetTooltip(name),
+        onReset: rows.isChanged
+            ? () => resetSeekStyle(
+                context,
+                ref,
+                tuningId: style.name,
+                name: name,
+                plugin: false,
+              )
+            : null,
         children: [...rows.build(), ?_fallbackSwitch(context, ref, l10n, name)],
       ),
     );

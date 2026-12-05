@@ -3,6 +3,7 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show Dialog, TextButton;
 import 'package:kanaru/src/playback/domain/seek_bar_options.dart';
 import 'package:kanaru/src/playback/domain/seek_bar_style.dart';
 import 'package:kanaru/src/playback/domain/seek_style_tuning.dart';
@@ -153,18 +154,21 @@ void main() {
     });
   }
 
-  testWidgets('reset writes the defaults and disables itself', (tester) async {
+  testWidgets('reset is dim at the origin, lit after a change, resets all', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     final h = await _open(tester, 'Bars');
-    expect(_button('Reset all to default', enabled: false), findsOneWidget);
+    expect(_button('Reset Bars to default', enabled: false), findsOneWidget);
     await _pick(tester, 'Outline');
-    expect(_button('Reset all to default', enabled: true), findsOneWidget);
-    await tester.tap(find.text('Reset all to default'));
+    expect(_button('Reset Bars to default', enabled: true), findsOneWidget);
+    await tester.tap(byIconButton('Reset Bars to default'));
     await tester.pumpAndSettle();
     expect(h.container.read(seekStyleTuningProvider), SeekStyleTuning.empty);
-    expect(_button('Reset all to default', enabled: false), findsOneWidget);
+    expect(_button('Reset Bars to default', enabled: false), findsOneWidget);
     // Still open: reset asks nothing and closes nothing.
     expect(find.text('Customise · Bars'), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
     semantics.dispose();
   });
 
@@ -181,7 +185,7 @@ void main() {
               .withValue('dots', 'density', 'loose'),
         );
     await _pick(tester, 'Dense');
-    await tester.tap(find.text('Reset all to default'));
+    await tester.tap(byIconButton('Reset Bars to default'));
     await tester.pumpAndSettle();
     final tuning = h.container.read(seekStyleTuningProvider);
     expect(waveOptionsOf(tuning, SeekBarStyle.bars), WaveSeekOptions.defaults);
@@ -200,51 +204,39 @@ void main() {
     );
   });
 
-  group('per-row reset', () {
-    testWidgets('a default style shows no row reset and reset all is off', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await _open(tester, 'Bars');
-      expect(find.textContaining('Back to default'), findsNothing);
-      expect(_button('Reset all to default', enabled: false), findsOneWidget);
-      semantics.dispose();
-    });
-
-    testWidgets('only the changed row shows its reset, and it drops one key', (
-      tester,
-    ) async {
+  group('no row reset, no bottom reset', () {
+    testWidgets('a changed row shows no reset text anywhere', (tester) async {
       final h = await _open(tester, 'Bars');
       await _pick(tester, 'Dense');
       await _pick(tester, 'Outline');
-      expect(find.text('Back to default (Medium)'), findsOneWidget);
-      expect(find.text('Back to default (Faded)'), findsOneWidget);
-      expect(find.text('Back to default (Off)'), findsNothing);
+      expect(find.textContaining('Back to default'), findsNothing);
+      expect(find.text('Reset all to default'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(KCustomiseSheetFrame),
+          matching: find.byType(TextButton),
+        ),
+        findsNothing,
+      );
       expect(h.store.read('playback.seek_bar_tuning'), {
         'bars': {'density': 'dense', 'rest': 'outline'},
       });
-      await tester.tap(find.text('Back to default (Medium)'));
-      await tester.pumpAndSettle();
-      expect(h.store.read('playback.seek_bar_tuning'), {
-        'bars': {'rest': 'outline'},
-      });
-      expect(find.text('Back to default (Medium)'), findsNothing);
-      expect(find.text('Back to default (Faded)'), findsOneWidget);
     });
 
-    testWidgets('picking the origin value again removes the reset', (
+    testWidgets('picking the origin value again dims the reset', (
       tester,
     ) async {
+      final semantics = tester.ensureSemantics();
       final h = await _open(tester, 'Bars');
       await _pick(tester, 'Dense');
+      expect(_button('Reset Bars to default', enabled: true), findsOneWidget);
       await _pick(tester, 'Medium');
-      expect(find.textContaining('Back to default'), findsNothing);
+      expect(_button('Reset Bars to default', enabled: false), findsOneWidget);
       expect(h.container.read(seekStyleTuningProvider), SeekStyleTuning.empty);
+      semantics.dispose();
     });
 
-    testWidgets('the flat bar has a Stroke row with its own reset', (
-      tester,
-    ) async {
+    testWidgets('the flat bar has a Stroke row', (tester) async {
       final h = await _open(tester, 'Flat bar');
       final sheet = find.byType(KCustomiseSheetFrame);
       for (final label in ['Solid', 'Dots', 'Dashes']) {
@@ -255,8 +247,7 @@ void main() {
       }
       await tester.tap(find.descendant(of: sheet, matching: find.text('Dots')));
       await tester.pumpAndSettle();
-      expect(find.text('Back to default (Solid)'), findsOneWidget);
-      expect(find.textContaining('Back to default'), findsOneWidget);
+      expect(find.textContaining('Back to default'), findsNothing);
       expect(h.store.read('playback.seek_bar_tuning'), {
         'flat': {'stroke': 'dots'},
       });
@@ -268,7 +259,7 @@ void main() {
     });
   });
 
-  group('reset all', () {
+  group('reset', () {
     testWidgets('removes the entry of the style only and says so', (
       tester,
     ) async {
@@ -277,13 +268,44 @@ void main() {
           .read(seekStyleTuningProvider.notifier)
           .update((t) => t.withValue('dots', 'density', 'loose'));
       await _pick(tester, 'Dense');
-      await tester.tap(find.text('Reset all to default'));
+      await tester.tap(byIconButton('Reset Bars to default'));
       await tester.pumpAndSettle();
       expect(h.store.read('playback.seek_bar_tuning'), {
         'dots': {'density': 'loose'},
       });
-      expect(find.text('Bars reset to default.'), findsOneWidget);
-      expect(find.textContaining('Back to default'), findsNothing);
+      expect(find.text('Bars set to default.'), findsOneWidget);
+    });
+
+    testWidgets('Undo puts the exact previous values back', (tester) async {
+      final h = await _open(tester, 'Bars');
+      await _pick(tester, 'Dense');
+      await _pick(tester, 'Outline');
+      final before = h.store.read('playback.seek_bar_tuning');
+      await tester.tap(byIconButton('Reset Bars to default'));
+      await tester.pumpAndSettle();
+      expect(h.container.read(seekStyleTuningProvider), SeekStyleTuning.empty);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.seek_bar_tuning'), before);
+      expect(h.container.read(seekStyleTuningProvider).entryOf('bars'), {
+        'density': 'dense',
+        'rest': 'outline',
+      });
+    });
+
+    testWidgets('Undo is skipped when the user edited after the reset', (
+      tester,
+    ) async {
+      final h = await _open(tester, 'Bars');
+      await _pick(tester, 'Dense');
+      await tester.tap(byIconButton('Reset Bars to default'));
+      await tester.pumpAndSettle();
+      await _pick(tester, 'Outline');
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.seek_bar_tuning'), {
+        'bars': {'rest': 'outline'},
+      });
     });
   });
 
@@ -338,7 +360,7 @@ void main() {
     });
   });
 
-  testWidgets('keyboard order: close, rows, the star switch, reset all', (
+  testWidgets('keyboard order: reset, close, rows, the star switch', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
@@ -357,16 +379,12 @@ void main() {
       await tester.pump();
       final l = label();
       if (l.isNotEmpty && (order.isEmpty || order.last != l)) order.add(l);
-      if (l.contains('Reset all')) break;
+      if (l.contains('Fallback style')) break;
     }
-    expect(order.first, 'Close');
-    expect(order.last, contains('Reset all'));
-    final star = order.indexWhere((l) => l.contains('Fallback style'));
-    expect(star, greaterThan(0));
-    expect(star, order.length - 2, reason: 'the switch is just before reset');
-    final rowReset = order.indexWhere((l) => l.contains('Back to default'));
-    expect(rowReset, greaterThan(order.indexOf('Close')));
-    expect(rowReset, lessThan(star));
+    expect(order.first, 'Reset Squiggle to default');
+    expect(order[1], 'Close');
+    expect(order.last, contains('Fallback style'));
+    expect(order.any((l) => l.contains('Back to default')), isFalse);
     semantics.dispose();
   });
 
@@ -405,14 +423,18 @@ void main() {
         );
 
     for (final scale in [1.0, 2.0]) {
-      testWidgets('flat bar at ${scale * 100} % text: reset all is reachable', (
+      testWidgets('flat bar at ${scale * 100} % text: the header reset works', (
         tester,
       ) async {
         final h = await openFromFooter(tester, SeekBarStyle.flat, scale);
+        await reach(tester, inSheet(find.text('Dots')));
         await tester.tap(inSheet(find.text('Dots')));
         await tester.pumpAndSettle();
-        await reach(tester, find.text('Reset all to default'));
-        await tester.tap(find.text('Reset all to default'));
+        expect(
+          h.container.read(seekStyleTuningProvider),
+          isNot(SeekStyleTuning.empty),
+        );
+        await tester.tap(byIconButton('Reset Flat bar to default'));
         await tester.pumpAndSettle();
         expect(
           h.container.read(seekStyleTuningProvider),
@@ -451,9 +473,9 @@ void main() {
   ) async {
     await _open(tester, 'Bars', size: const Size(1400, 1500));
     await _pick(tester, 'Dense');
-    await tester.tap(find.text('Reset all to default'));
+    await tester.tap(byIconButton('Reset Bars to default'));
     await tester.pumpAndSettle();
-    final toast = find.text('Bars reset to default.');
+    final toast = find.text('Bars set to default.');
     expect(toast, findsOneWidget);
     // Inside the side sheet's own area, not centred on the window under it.
     final sheet = tester.getRect(find.byType(KCustomiseSheetFrame));

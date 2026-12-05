@@ -2890,16 +2890,23 @@ class AppLocalizationsVi extends AppLocalizations {
       'Thanh thẳng quen thuộc, không cần dạng sóng.';
 
   @override
-  String settingsSeekBarRowReset(String value) {
-    return 'Về mặc định ($value)';
+  String settingsSeekBarResetTooltip(String style) {
+    return 'Đặt lại $style về mặc định';
   }
 
   @override
-  String get settingsSeekBarResetAll => 'Đặt lại tất cả về mặc định';
+  String settingsSeekBarResetPluginTooltip(String style) {
+    return 'Đặt lại $style về gốc plugin';
+  }
 
   @override
-  String settingsSeekBarResetAllDone(String style) {
-    return 'Đã đặt lại $style về mặc định.';
+  String settingsSeekBarResetDone(String style) {
+    return 'Đã đặt $style về mặc định.';
+  }
+
+  @override
+  String settingsSeekBarResetPluginDone(String style) {
+    return 'Đã đặt $style về gốc plugin.';
   }
 
   @override
@@ -3798,9 +3805,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.';
 
   @override
-  String get settingsSeekBarColourBackToPlugin => 'Về gốc plugin';
-
-  @override
   String get settingsSeekBarColourRoleOnly =>
       'Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.';
 
@@ -3822,19 +3826,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String settingsSeekBarColourNoticeBack(String plugin) {
     return 'Trả $plugin về màu plugin';
-  }
-
-  @override
-  String settingsSeekBarRowResetPlugin(String value) {
-    return 'Về gốc plugin ($value)';
-  }
-
-  @override
-  String get settingsSeekBarResetAllPlugin => 'Đặt lại tất cả về gốc plugin';
-
-  @override
-  String settingsSeekBarResetAllPluginDone(String plugin) {
-    return 'Đã đặt lại $plugin về gốc plugin.';
   }
 
   @override

@@ -51,22 +51,4 @@ void main() {
     expect(data.flagsCollection.isEnabled, Tristate.isFalse);
     handle.dispose();
   });
-
-  testWidgets('a locked row cannot carry a reset', (tester) async {
-    expect(
-      () => KSegmentedRow<String>(
-        title: 'x',
-        segments: const [
-          KSegment(value: 'a', label: 'A'),
-          KSegment(value: 'b', label: 'B'),
-        ],
-        value: 'a',
-        onChanged: (_) {},
-        resetLabel: 'Về gốc',
-        onReset: () {},
-        locked: _locked,
-      ),
-      throwsAssertionError,
-    );
-  });
 }

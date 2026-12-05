@@ -6,7 +6,7 @@ import '../support/finders.dart';
 import '../support/host.dart';
 
 void main() {
-  testWidgets('the remove button sits beside reset and runs onRemove', (
+  testWidgets('the remove button runs onRemove and is alone at the bottom', (
     tester,
   ) async {
     var removed = 0;
@@ -17,16 +17,14 @@ void main() {
           closeTooltip: 'Đóng',
           onClose: () {},
           preview: const SizedBox(height: 56),
-          resetLabel: 'Đặt lại tất cả về gốc plugin',
-          resetEnabled: false,
-          onReset: () {},
+          resetTooltip: 'Đặt lại Neon về gốc plugin',
           removeTooltip: 'Gỡ plugin',
           onRemove: () => removed++,
           children: const [],
         ),
       ),
     );
-    expect(find.text('Đặt lại tất cả về gốc plugin'), findsOneWidget);
+    expect(find.byType(KModalButton), findsNothing);
     await tester.tap(byIconButton('Gỡ plugin'));
     expect(removed, 1);
   });
@@ -52,22 +50,20 @@ void main() {
     },
   );
 
-  testWidgets('a reset needs both its label and its callback', (tester) async {
+  testWidgets('a reset callback needs its tooltip', (tester) async {
     expect(
       () => KCustomiseSheetFrame(
         title: 't',
         closeTooltip: 'Đóng',
         onClose: () {},
-        resetLabel: 'Đặt lại',
+        onReset: () {},
         children: const [],
       ),
       throwsAssertionError,
     );
   });
 
-  testWidgets('a lone remove button sits at the far end, like beside reset', (
-    tester,
-  ) async {
+  testWidgets('the remove button sits at the far end', (tester) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(
       host(

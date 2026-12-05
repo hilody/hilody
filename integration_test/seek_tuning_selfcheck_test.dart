@@ -38,7 +38,7 @@ const _p = 'SEEKTUNING-CHECK';
 
 /// Self-check of per-style seek bar tuning (Cài đặt › Giao diện › Thanh tua):
 /// the style cards with the passive ★ and ⚙, the "Dùng ★" row and picker, the
-/// sheet of every built-in style (↺ per row, Đặt lại tất cả, Nét, ★ switch),
+/// sheet of every built-in style (one ↺ in the header with Hoàn tác, Nét, ★ switch),
 /// the Xem trước footer and notices, and the flat bar's Chấm / Đoạn strokes in
 /// Now Playing (press, hover, mini player unchanged).
 ///
@@ -277,6 +277,7 @@ void main() {
         (w) => w.runtimeType.toString().startsWith('KSegmentedRow'),
       ),
     );
+    // The sheet has no per-row reset any more: this must stay empty.
     Finder rowReset(String title) =>
         find.descendant(of: segRow(title), matching: find.byIcon(KIcons.reset));
     Finder pick(String row, String label) =>
@@ -327,6 +328,16 @@ void main() {
     ];
 
     String name(SeekBarStyle s) => seekBarStyleTitle(l10n(), s);
+
+    // The one ↺ in the sheet header, found by its tooltip.
+    Finder headerReset(SeekBarStyle style) => find.byWidgetPredicate(
+      (w) =>
+          w is KIconButton &&
+          w.tooltip == l10n().settingsSeekBarResetTooltip(name(style)),
+      description: 'header reset',
+    );
+    bool headerResetOn(SeekBarStyle style) =>
+        tester.widget<KIconButton>(headerReset(style)).onPressed != null;
 
     // ---- states ---------------------------------------------------------
 
@@ -530,7 +541,8 @@ void main() {
       await setFallback(SeekBarFallback.flat);
     }
 
-    /// One sheet: changed row shows ↺, ↺ resets it, Đặt lại tất cả resets all.
+    /// One sheet: the header ↺ is dim at the origin, lit after an edit, resets
+    /// the whole style with a toast and Hoàn tác; no row has a reset.
     Future<void> sheetState(
       String prefix,
       SeekBarStyle style,
@@ -548,28 +560,22 @@ void main() {
             .isNotEmpty,
         '$tag: no title "Tuỳ chỉnh · ${name(style)}"',
       );
-      final resetAll = find.text(l10n().settingsSeekBarResetAll);
-      check(resetAll.evaluate().isNotEmpty, '$tag: no Đặt lại tất cả');
+      check(headerReset(style).evaluate().length == 1, '$tag: no header ↺');
+      check(!headerResetOn(style), '$tag: header ↺ lit at the origin');
       for (final (row, _) in edits) {
-        check(rowReset(row).evaluate().isEmpty, '$tag: ↺ on untouched "$row"');
+        check(rowReset(row).evaluate().isEmpty, '$tag: ↺ on row "$row"');
       }
       await shot('$tag-default');
 
-      // First edit: ↺ shows, resets that row only.
+      // First edit: the header ↺ lights, no row gets one.
       await tapC(pick(edits.first.$1, edits.first.$2));
       await settle();
       check(changed(style).length == 1, '$tag: ${changed(style)} after 1 edit');
-      check(
-        rowReset(edits.first.$1).evaluate().length == 1,
-        '$tag: no ↺ on the changed row',
-      );
+      check(headerResetOn(style), '$tag: header ↺ dim after an edit');
+      check(rowReset(edits.first.$1).evaluate().isEmpty, '$tag: a row has a ↺');
       await shot('$tag-changed');
-      await tapC(rowReset(edits.first.$1));
-      await settle();
-      check(changed(style).isEmpty, '$tag: ↺ left ${changed(style)}');
-      check(rowReset(edits.first.$1).evaluate().isEmpty, '$tag: ↺ stays');
 
-      // All edits, then Đặt lại tất cả with its toast.
+      // All edits, then the header ↺ with its toast.
       for (final (row, label) in edits) {
         await tapC(pick(row, label));
         await settle();
@@ -578,25 +584,32 @@ void main() {
         changed(style).length == edits.length,
         '$tag: ${changed(style)} after ${edits.length} edits',
       );
+      final before = tuning();
       await shot('$tag-all-changed');
-      await tapC(resetAll);
+      await tapC(headerReset(style));
       await settle();
-      check(changed(style).isEmpty, '$tag: reset all left ${changed(style)}');
+      check(changed(style).isEmpty, '$tag: reset left ${changed(style)}');
+      check(!headerResetOn(style), '$tag: header ↺ lit after the reset');
       check(
         find
-            .text(l10n().settingsSeekBarResetAllDone(name(style)))
+            .text(l10n().settingsSeekBarResetDone(name(style)))
             .evaluate()
             .isNotEmpty,
-        '$tag: no toast after Đặt lại tất cả',
+        '$tag: no toast after the reset',
       );
-      final toast = find.text(l10n().settingsSeekBarResetAllDone(name(style)));
+      final toast = find.text(l10n().settingsSeekBarResetDone(name(style)));
       if (toast.evaluate().isNotEmpty) {
         debugPrint(
           '$_p toast $tag rect=${tester.getRect(toast.first)} '
           'sheet=${tester.getRect(frame.first)}',
         );
       }
-      await shot('$tag-reset-all-toast');
+      await shot('$tag-reset-toast');
+      // Hoàn tác puts the exact previous values back.
+      await tapC(find.text(l10n().settingsSeekBarColourUndo));
+      await settle();
+      check(tuning() == before, '$tag: Hoàn tác did not restore the values');
+      check(headerResetOn(style), '$tag: header ↺ dim after Hoàn tác');
       drainErrors(tag);
     }
 
@@ -706,7 +719,7 @@ void main() {
         }
       }
       drainErrors('$prefix stroke');
-      await tapC(find.text(l10n().settingsSeekBarResetAll));
+      await tapC(headerReset(SeekBarStyle.flat));
       await settle();
       await closeSheet();
     }

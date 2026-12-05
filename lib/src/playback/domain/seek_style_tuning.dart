@@ -138,6 +138,25 @@ class SeekStyleTuning {
     Set<String> locked = const {},
   }) => _write(id, origin, locked, (entry) => entry.remove(key));
 
+  /// The stored changes of [id] (a copy), or null when it has none. With
+  /// [withEntry] it lets a reset be undone with the exact previous values.
+  Map<String, String>? entryOf(String id) {
+    final entry = _styles[id];
+    return entry == null ? null : Map.unmodifiable(entry);
+  }
+
+  /// [id] with the stored changes [entry] (as [entryOf] gave them) put back;
+  /// null removes the entry.
+  SeekStyleTuning withEntry(String id, Map<String, String>? entry) {
+    final styles = Map.of(_styles);
+    if (entry == null || entry.isEmpty) {
+      styles.remove(id);
+    } else {
+      styles[id] = Map.unmodifiable(entry);
+    }
+    return SeekStyleTuning._(styles);
+  }
+
   /// [id] back to its origin.
   SeekStyleTuning withoutStyle(String id) {
     if (!_styles.containsKey(id)) return this;

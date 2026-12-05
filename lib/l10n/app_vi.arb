@@ -2223,17 +2223,32 @@
   "settingsSeekBarDescMirror": "Vạch dựng trên đường nền, có bóng phản chiếu bên dưới.",
   "settingsSeekBarDescSquiggle": "Sóng lượn chạy theo bài, không cần dạng sóng.",
   "settingsSeekBarDescFlat": "Thanh thẳng quen thuộc, không cần dạng sóng.",
-  "settingsSeekBarRowReset": "Về mặc định ({value})",
-  "@settingsSeekBarRowReset": {
+  "settingsSeekBarResetTooltip": "Đặt lại {style} về mặc định",
+  "@settingsSeekBarResetTooltip": {
     "placeholders": {
-      "value": {
+      "style": {
         "type": "String"
       }
     }
   },
-  "settingsSeekBarResetAll": "Đặt lại tất cả về mặc định",
-  "settingsSeekBarResetAllDone": "Đã đặt lại {style} về mặc định.",
-  "@settingsSeekBarResetAllDone": {
+  "settingsSeekBarResetPluginTooltip": "Đặt lại {style} về gốc plugin",
+  "@settingsSeekBarResetPluginTooltip": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarResetDone": "Đã đặt {style} về mặc định.",
+  "@settingsSeekBarResetDone": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsSeekBarResetPluginDone": "Đã đặt {style} về gốc plugin.",
+  "@settingsSeekBarResetPluginDone": {
     "placeholders": {
       "style": {
         "type": "String"
@@ -2814,7 +2829,6 @@
   "settingsSeekBarColourMine": "Màu của tôi",
   "settingsSeekBarColourOwnDesc": "Giữ màu plugin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.",
   "settingsSeekBarColourMineDesc": "Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.",
-  "settingsSeekBarColourBackToPlugin": "Về gốc plugin",
   "settingsSeekBarColourRoleOnly": "Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.",
   "settingsSeekBarColourNoticeOwn": "{plugin} đang dùng màu riêng của plugin, nên màu dưới đây chưa áp cho nó.",
   "@settingsSeekBarColourNoticeOwn": {
@@ -2842,23 +2856,6 @@
   },
   "settingsSeekBarColourNoticeBack": "Trả {plugin} về màu plugin",
   "@settingsSeekBarColourNoticeBack": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarRowResetPlugin": "Về gốc plugin ({value})",
-  "@settingsSeekBarRowResetPlugin": {
-    "placeholders": {
-      "value": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarResetAllPlugin": "Đặt lại tất cả về gốc plugin",
-  "settingsSeekBarResetAllPluginDone": "Đã đặt lại {plugin} về gốc plugin.",
-  "@settingsSeekBarResetAllPluginDone": {
     "placeholders": {
       "plugin": {
         "type": "String"

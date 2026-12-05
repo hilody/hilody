@@ -638,41 +638,53 @@ void main() {
         ),
         'sheet Neon: Màu của tôi did not write colour',
       );
+      Finder headerReset() => find.byWidgetPredicate(
+        (w) =>
+            w is KIconButton &&
+            w.tooltip == t.settingsSeekBarResetPluginTooltip(neon),
+        description: 'header reset',
+      );
       check(
-        find.text(t.settingsSeekBarColourBackToPlugin).evaluate().isNotEmpty,
-        'sheet Neon: "Về gốc plugin" missing when colour is mine',
+        find.text('Về gốc plugin').evaluate().isEmpty,
+        'sheet Neon: a text reset is still there',
+      );
+      check(
+        tester.widget<KIconButton>(headerReset()).onPressed != null,
+        'sheet Neon: header ↺ dim while colour is mine',
       );
       await shot('sheet-neon-mine');
-      await tapC(find.text(t.settingsSeekBarColourBackToPlugin));
+      // "Của plugin" drops the colour by itself; the header ↺ dims again.
+      await tapC(find.text(t.settingsSeekBarColourOwn));
       await settle();
       check(
         !origin.usesMyColour(
           container.read(seekStyleTuningProvider),
           ids['neon']!,
         ),
-        'sheet Neon: "Về gốc plugin" did not drop colour',
+        'sheet Neon: "Của plugin" did not drop colour',
       );
-      // Change something so reset-all is live, then reset.
+      check(
+        tester.widget<KIconButton>(headerReset()).onPressed == null,
+        'sheet Neon: header ↺ lit at the origin',
+      );
+      // Change something so the header ↺ is live, then reset.
       await container
           .read(seekStyleTuningProvider.notifier)
           .update((x) => origin.withValue(x, ids['neon']!, 'colour', 'mine'));
       await settle();
       await scrollSheet(-3000);
       await shot('sheet-neon-bottom');
-      await tapC(find.text(t.settingsSeekBarResetAllPlugin));
+      await tapC(headerReset());
       await settle();
       check(
-        find
-            .text(t.settingsSeekBarResetAllPluginDone(neon))
-            .evaluate()
-            .isNotEmpty,
-        'sheet Neon: reset-all toast missing',
+        find.text(t.settingsSeekBarResetPluginDone(neon)).evaluate().isNotEmpty,
+        'sheet Neon: reset toast missing',
       );
       check(
         origin
             .changedKeys(container.read(seekStyleTuningProvider), ids['neon']!)
             .isEmpty,
-        'sheet Neon: reset-all left changes',
+        'sheet Neon: reset left changes',
       );
       await shot('sheet-neon-reset-toast');
       await closeSheet();
