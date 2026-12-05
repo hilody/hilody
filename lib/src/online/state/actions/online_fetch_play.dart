@@ -1,0 +1,154 @@
+import 'dart:math';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
+
+import '../../../library/state/play/play_requests.dart';
+import '../../../plugins/data/run/run_cancel.dart';
+import '../../data/run/online_browse_client.dart';
+import '../../domain/contract/online_card.dart';
+import '../../domain/contract/online_detail.dart';
+import '../../domain/contract/online_page.dart';
+import '../../domain/contract/source_scripts.dart';
+import '../../domain/failure/online_failure.dart';
+import '../online_browse_providers.dart';
+import '../search/online_play.dart';
+
+final _log = Logger('online.fetch_play');
+
+/// The track cards a play of an album or artist page queues, from the first
+/// page of its answer only: an album's `tracks`; an artist's `tracks`, then
+/// the track cards of its `list` and `top` sections (shelves hold other
+/// things). A repeated id counts once, the first wins.
+List<OnlineCard> detailPlayCards(OnlineCardKind kind, OnlineDetail detail) {
+  final seen = <String>{};
+  return [
+    for (final c in detail.tracks)
+      if (c.kind == OnlineCardKind.track && seen.add(c.id)) c,
+    if (kind == OnlineCardKind.artist)
+      for (final s in detail.sections)
+        if (s.layout != SectionLayout.shelf)
+          for (final c in s.cards)
+            if (c.kind == OnlineCardKind.track && seen.add(c.id)) c,
+  ];
+}
+
+/// Loads the playable cards of an album or artist card with one run of the
+/// plugin's `album` / `artist` script.
+class OnlineCardLoader {
+  OnlineCardLoader(this._client, this._scripts);
+
+  final OnlineBrowseClient _client;
+  final SourceScripts Function(String installId) _scripts;
+
+  /// [OnlineAbandoned] when [cancel] fired; [OnlineFailed] for a failed run,
+  /// an install whose scripts are not ready, or an id the plugin contract
+  /// refuses. An answer with no track is [OnlineOk] with an empty list.
+  Future<OnlineResult<List<OnlineCard>>> load(
+    String installId,
+    OnlineCardKind kind,
+    String id, {
+    required RunCancel cancel,
+  }) async {
+    final scripts = _scripts(installId);
+    if (scripts is! SourceReady) {
+      return const OnlineFailed(OnlineFailure(OnlineFailureKind.internal));
+    }
+    final OnlineResult<DetailRead> result;
+    try {
+      result = switch (kind) {
+        OnlineCardKind.album => await _client.album(
+          scripts.scripts,
+          id,
+          cancel: cancel,
+        ),
+        OnlineCardKind.artist => await _client.artist(
+          scripts.scripts,
+          id,
+          cancel: cancel,
+        ),
+        _ => throw ArgumentError('no page for ${kind.name}'),
+      };
+    } on ArgumentError {
+      // A bad id is refused before any run starts.
+      return const OnlineFailed(OnlineFailure(OnlineFailureKind.internal));
+    }
+    return switch (result) {
+      OnlineOk(:final value) => OnlineOk(detailPlayCards(kind, value.detail)),
+      OnlineFailed(:final failure) => OnlineFailed(failure),
+      OnlineAbandoned() => const OnlineAbandoned(),
+    };
+  }
+}
+
+/// Plays an album or artist card: fetches its tracks, then plays them.
+class OnlineFetchPlay {
+  OnlineFetchPlay({
+    required this.loader,
+    required this.requests,
+    required this.action,
+    Random? random,
+  }) : _random = random ?? Random();
+
+  final OnlineCardLoader loader;
+  final PlayRequests requests;
+  final OnlinePlayAction action;
+  final Random _random;
+
+  /// Takes its request number when called (before the first await), runs one
+  /// fetch and plays the result unless a newer play started meanwhile; then
+  /// it plays nothing and answers [OnlinePlayResult.superseded]. A failed or
+  /// empty fetch answers [OnlinePlayResult.failed]. [shuffle] starts from a
+  /// random track.
+  Future<OnlinePlayResult> play(
+    String installId,
+    String sourceName,
+    OnlineCardKind kind,
+    String id, {
+    required RunCancel cancel,
+    bool shuffle = false,
+  }) async {
+    // reuse-ok: play-request: fetch-then-play, number taken on press, isNewest right before playFrom
+    final request = requests.begin();
+    final OnlineResult<List<OnlineCard>> loaded;
+    try {
+      loaded = await loader.load(installId, kind, id, cancel: cancel);
+    } on Object catch (e) {
+      _log.warning('card fetch crashed: ${e.runtimeType}');
+      return requests.isNewest(request)
+          ? OnlinePlayResult.failed
+          : OnlinePlayResult.superseded;
+    }
+    if (!requests.isNewest(request)) return OnlinePlayResult.superseded;
+    switch (loaded) {
+      case OnlineAbandoned():
+        return OnlinePlayResult.superseded;
+      case OnlineFailed():
+        return OnlinePlayResult.failed;
+      case OnlineOk(:final value):
+        if (value.isEmpty) return OnlinePlayResult.failed;
+        return action.playFrom(
+          installId,
+          sourceName,
+          value,
+          shuffle ? _random.nextInt(value.length) : 0,
+          shuffle: shuffle,
+        );
+    }
+  }
+}
+
+final onlineCardLoaderProvider = Provider<OnlineCardLoader>(
+  (ref) => OnlineCardLoader(
+    ref.watch(onlineBrowseClientProvider),
+    (installId) => ref.read(onlineSourceScriptsProvider(installId)),
+  ),
+);
+
+final onlineFetchPlayProvider = Provider<OnlineFetchPlay>(
+  (ref) => OnlineFetchPlay(
+    loader: ref.watch(onlineCardLoaderProvider),
+    requests: ref.read(playRequestsProvider.notifier),
+    action: ref.watch(onlinePlayActionProvider),
+  ),
+);

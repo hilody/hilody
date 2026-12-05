@@ -188,6 +188,68 @@ void main() {
     expect(tester.getSize(find.byType(Scrollable).last).height, listBefore);
   });
 
+  // Bottom inset the last row must stay out of, per way a phone reports it:
+  // (padding, view padding, gesture insets) in dp (the test window is 1:1).
+  const bottomCases =
+      <String, (FakeViewPadding, FakeViewPadding, FakeViewPadding, double)>{
+        'button navigation': (
+          FakeViewPadding(bottom: 48),
+          FakeViewPadding(bottom: 48),
+          FakeViewPadding(),
+          48,
+        ),
+        'view padding only': (
+          FakeViewPadding(),
+          FakeViewPadding(bottom: 40),
+          FakeViewPadding(),
+          40,
+        ),
+        'gesture insets only': (
+          FakeViewPadding(),
+          FakeViewPadding(),
+          FakeViewPadding(bottom: 30),
+          30,
+        ),
+        // MIUI full-screen gestures report nothing: the floor gap remains.
+        'nothing reported': (
+          FakeViewPadding(),
+          FakeViewPadding(),
+          FakeViewPadding(),
+          0,
+        ),
+      };
+  for (final entry in bottomCases.entries) {
+    testWidgets(
+      'mobile sheet keeps its last row off the bottom: ${entry.key}',
+      (tester) async {
+        useWindow(tester, const Size(400, 800));
+        final (padding, viewPadding, gestures, inset) = entry.value;
+        tester.view.padding = padding;
+        tester.view.viewPadding = viewPadding;
+        tester.view.systemGestureInsets = gestures;
+        addTearDown(tester.view.resetPadding);
+        addTearDown(tester.view.resetViewPadding);
+        addTearDown(tester.view.resetSystemGestureInsets);
+        await tester.pumpWidget(host(_opener(_page(footer: false))));
+        await _open(tester);
+        // Scroll to the very end: the last row rests on the bottom padding.
+        await tester.scrollUntilVisible(
+          find.text('Advanced'),
+          200,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.drag(find.byType(ListView), const Offset(0, -2000));
+        await tester.pumpAndSettle();
+        final last = tester.getRect(find.text('Advanced'));
+        expect(last.bottom, lessThanOrEqualTo(800 - inset - KSpace.x6));
+        // The last row is tappable, not covered by the bar.
+        await tester.tap(find.text('Advanced'));
+        await tester.pumpAndSettle();
+        expect(find.text('Advanced page'), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets('desktop is a 400 wide dialog of at most 640 on a 45 % barrier', (
     tester,
   ) async {
@@ -342,7 +404,11 @@ void main() {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(host(_opener(_page())));
     await _open(tester);
-    await tester.ensureVisible(find.text('Advanced'));
+    await tester.scrollUntilVisible(
+      find.text('Advanced'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Advanced'));
     await tester.pumpAndSettle();
@@ -524,6 +590,8 @@ void main() {
     await _open(tester);
     await tester.drag(find.byType(ListView), const Offset(0, -1000));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Row 30'));
+    await tester.pumpAndSettle();
     final before = tester
         .state<ScrollableState>(find.byType(Scrollable))
         .position
@@ -605,6 +673,8 @@ void main() {
     await tester.pumpWidget(host(_opener(root, viaKeyboard: true)));
     await _open(tester);
     await tester.drag(find.byType(ListView), const Offset(0, -1000));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Row 30'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Row 30'));
     await tester.pumpAndSettle();

@@ -151,4 +151,105 @@ void main() {
       lessThanOrEqualTo(200.5),
     );
   });
+
+  group('leading', () {
+    const avatar = SizedBox.square(key: ValueKey('avatar'), dimension: 20);
+
+    Widget withLeading({VoidCallback? onTap, double scale = 1}) => host(
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 300,
+          child: KDetailLine(text: 'Artist', onTap: onTap, leading: avatar),
+        ),
+      ),
+      textScale: scale,
+    );
+
+    testWidgets('a tap on the avatar opens the link', (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(withLeading(onTap: () => taps++));
+      await tester.tap(find.byKey(const ValueKey('avatar')));
+      expect(taps, 1);
+    });
+
+    testWidgets('the avatar sits before the text, centred on the line', (
+      tester,
+    ) async {
+      await tester.pumpWidget(withLeading());
+      final a = tester.getRect(find.byKey(const ValueKey('avatar')));
+      final t = tester.getRect(find.text('Artist'));
+      expect(a.right, lessThan(t.left));
+      expect((a.center.dy - t.center.dy).abs(), lessThan(1));
+    });
+
+    testWidgets('screen readers still read only the text', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(withLeading(onTap: () {}));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Artist')),
+        isSemantics(
+          label: 'Artist',
+          isLink: true,
+          isButton: true,
+          isFocusable: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('no overflow at 200 % text', (tester) async {
+      await tester.pumpWidget(withLeading(onTap: () {}, scale: 2));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('right-to-left puts the avatar on the right', (tester) async {
+      await tester.pumpWidget(
+        host(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 300,
+                child: KDetailLine(text: 'Artist', leading: avatar),
+              ),
+            ),
+          ),
+        ),
+      );
+      final a = tester.getRect(find.byKey(const ValueKey('avatar')));
+      final t = tester.getRect(find.text('Artist'));
+      expect(a.left, greaterThan(t.right - 1));
+    });
+
+    testWidgets('the avatar shows the click cursor and taps like the link', (
+      tester,
+    ) async {
+      var taps = 0;
+      await tester.pumpWidget(withLeading(onTap: () => taps++));
+      await tester.tap(find.byKey(const ValueKey('avatar')));
+      expect(taps, 1);
+      final region = tester.widget<MouseRegion>(
+        find
+            .ancestor(
+              of: find.byKey(const ValueKey('avatar')),
+              matching: find.byType(MouseRegion),
+            )
+            .first,
+      );
+      expect(region.cursor, SystemMouseCursors.click);
+    });
+
+    testWidgets('null leading keeps the line as it was', (tester) async {
+      await tester.pumpWidget(host(_column(onTap: () {})));
+      final plain = tester.getRect(find.byType(KDetailLine));
+      final text = tester.getRect(find.text('Artist'));
+      expect(find.byKey(const ValueKey('avatar')), findsNothing);
+      // The text starts at the line's own left edge: nothing before it.
+      expect(text.left, plain.left);
+    });
+  });
 }

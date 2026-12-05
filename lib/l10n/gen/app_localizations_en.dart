@@ -10751,11 +10751,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineEndOfList => 'End of list';
 
   @override
-  String onlineManySongs(int count) {
+  String get onlineTopSongsTitle => 'Top songs';
+
+  @override
+  String onlineDetailSongCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count+ songs',
+      other: '$countString songs',
+      one: '1 song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String onlineManySongs(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString+ songs',
       one: '1+ song',
     );
     return '$_temp0';
@@ -10781,4 +10803,206 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineShelfScrollForward => 'Scroll forward';
+
+  @override
+  String get onlineKindRadio => 'Radio';
+
+  @override
+  String get onlineAddTo => 'Add to…';
+
+  @override
+  String get onlineCopyLink => 'Copy link';
+
+  @override
+  String get onlineLinkCopied => 'Link copied';
+
+  @override
+  String get onlineMenuCopyLink => 'Copy link';
+
+  @override
+  String get onlineMenuLinkCopied => 'Link copied';
+
+  @override
+  String onlineSourceLine(String source) {
+    return 'From $source · $source plugin';
+  }
+
+  @override
+  String onlinePlaysCount(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.compact(
+      locale: localeName,
+    );
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString plays',
+      one: '1 play',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get onlineLyricsBadge => 'Lyrics';
+
+  @override
+  String onlineGoToArtist(String name) {
+    return 'Go to artist: $name';
+  }
+
+  @override
+  String get onlineStartRadio => 'Start radio from this song';
+
+  @override
+  String onlineStartRadioHint(String source) {
+    return 'Songs like this one on $source';
+  }
+
+  @override
+  String get onlineAddToQueue => 'Queue';
+
+  @override
+  String get onlineAddToPlaylist => 'Your playlist…';
+
+  @override
+  String get onlineSaveAsNewPlaylist => 'Save as new playlist';
+
+  @override
+  String get onlineSaveAsPlaylist => 'Save as playlist';
+
+  @override
+  String get onlineSaveHint => 'Copy the songs into one of your playlists';
+
+  @override
+  String get onlineFavoriteAdded => 'Added to Favorites';
+
+  @override
+  String get onlineFavoriteRemoved => 'Removed from Favorites';
+
+  @override
+  String onlineSaveBody(String name, String source) {
+    return 'Kanaru loads every page of “$name” on $source before saving.';
+  }
+
+  @override
+  String onlineSaveProgress(int loaded, int total) {
+    final intl.NumberFormat loadedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String loadedString = loadedNumberFormat.format(loaded);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Loading $loadedString / $totalString songs';
+  }
+
+  @override
+  String onlineSaveProgressUnknown(int loaded) {
+    final intl.NumberFormat loadedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String loadedString = loadedNumberFormat.format(loaded);
+
+    return 'Loading $loadedString songs';
+  }
+
+  @override
+  String onlineSaveStopped(int loaded, int total) {
+    final intl.NumberFormat loadedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String loadedString = loadedNumberFormat.format(loaded);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Stopped at $loadedString / $totalString songs';
+  }
+
+  @override
+  String onlineSaveStoppedUnknown(int loaded) {
+    final intl.NumberFormat loadedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String loadedString = loadedNumberFormat.format(loaded);
+
+    return 'Stopped at $loadedString songs';
+  }
+
+  @override
+  String onlineSaveCap(int total, int cap) {
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+    final intl.NumberFormat capNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String capString = capNumberFormat.format(cap);
+
+    return 'The playlist has $totalString songs: Kanaru saves the first $capString.';
+  }
+
+  @override
+  String onlineSaveRateLimited(String source) {
+    return 'Could not load everything: $source reported too many requests (429). Nothing was saved.';
+  }
+
+  @override
+  String onlineSaveFailed(String source) {
+    return 'Could not load everything: $source did not answer. Nothing was saved.';
+  }
+
+  @override
+  String get onlineSaveBarLabel => 'Loading songs';
+
+  @override
+  String get onlineSaveCancel => 'Cancel';
+
+  @override
+  String get onlineSaveClose => 'Close';
+
+  @override
+  String get onlineSaveCancelled => 'Cancelled. Nothing was saved.';
+
+  @override
+  String get onlineSaveNothing => 'Nothing was saved';
+
+  @override
+  String get onlineSaveUndone => 'Deleted the playlist you just saved';
+
+  @override
+  String onlineSavedCapped(String name, int cap) {
+    final intl.NumberFormat capNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String capString = capNumberFormat.format(cap);
+
+    return 'Saved the first $capString songs as playlist “$name” (up to $capString songs per save).';
+  }
+
+  @override
+  String onlineSaved(String name, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString songs',
+      one: '1 song',
+    );
+    return 'Saved “$name” as a playlist ($_temp0)';
+  }
+
+  @override
+  String onlineSaveFallbackName(String kind, String source) {
+    return '$kind · $source';
+  }
+
+  @override
+  String onlineDetailGone(String name, String source) {
+    return '“$name” is no longer on $source.';
+  }
+
+  @override
+  String get onlineDetailEmpty => 'This page has no content yet.';
 }

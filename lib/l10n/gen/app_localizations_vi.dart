@@ -10008,8 +10008,29 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineEndOfList => 'Hết danh sách';
 
   @override
+  String get onlineTopSongsTitle => 'Bài nổi bật';
+
+  @override
+  String onlineDetailSongCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString bài',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String onlineManySongs(int count) {
-    return '$count+ bài';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString+ bài';
   }
 
   @override
@@ -10032,4 +10053,194 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineShelfScrollForward => 'Cuộn tới';
+
+  @override
+  String get onlineKindRadio => 'Radio';
+
+  @override
+  String get onlineAddTo => 'Thêm vào…';
+
+  @override
+  String get onlineCopyLink => 'Sao chép liên kết';
+
+  @override
+  String get onlineLinkCopied => 'Đã chép liên kết';
+
+  @override
+  String get onlineMenuCopyLink => 'Sao chép link';
+
+  @override
+  String get onlineMenuLinkCopied => 'Đã chép link';
+
+  @override
+  String onlineSourceLine(String source) {
+    return 'Từ $source · plugin $source';
+  }
+
+  @override
+  String onlinePlaysCount(int count) {
+    final intl.NumberFormat countNumberFormat = intl.NumberFormat.compact(
+      locale: localeName,
+    );
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString lượt nghe';
+  }
+
+  @override
+  String get onlineLyricsBadge => 'Lời';
+
+  @override
+  String onlineGoToArtist(String name) {
+    return 'Đi tới nghệ sĩ: $name';
+  }
+
+  @override
+  String get onlineStartRadio => 'Phát radio từ bài này';
+
+  @override
+  String onlineStartRadioHint(String source) {
+    return 'Bài giống bài này trên $source';
+  }
+
+  @override
+  String get onlineAddToQueue => 'Hàng đợi';
+
+  @override
+  String get onlineAddToPlaylist => 'Playlist của bạn…';
+
+  @override
+  String get onlineSaveAsNewPlaylist => 'Lưu thành playlist mới';
+
+  @override
+  String get onlineSaveAsPlaylist => 'Lưu thành playlist';
+
+  @override
+  String get onlineSaveHint => 'Chép các bài vào một playlist của bạn';
+
+  @override
+  String get onlineFavoriteAdded => 'Đã thêm vào Yêu thích';
+
+  @override
+  String get onlineFavoriteRemoved => 'Đã bỏ khỏi Yêu thích';
+
+  @override
+  String onlineSaveBody(String name, String source) {
+    return 'Kanaru tải hết các trang của “$name” trên $source rồi mới lưu.';
+  }
+
+  @override
+  String onlineSaveProgress(int loaded, int total) {
+    final intl.NumberFormat loadedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String loadedString = loadedNumberFormat.format(loaded);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Đang tải $loadedString / $totalString bài';
+  }
+
+  @override
+  String onlineSaveProgressUnknown(int loaded) {
+    final intl.NumberFormat loadedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String loadedString = loadedNumberFormat.format(loaded);
+
+    return 'Đang tải $loadedString bài';
+  }
+
+  @override
+  String onlineSaveStopped(int loaded, int total) {
+    final intl.NumberFormat loadedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String loadedString = loadedNumberFormat.format(loaded);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return 'Dừng ở $loadedString / $totalString bài';
+  }
+
+  @override
+  String onlineSaveStoppedUnknown(int loaded) {
+    final intl.NumberFormat loadedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String loadedString = loadedNumberFormat.format(loaded);
+
+    return 'Dừng ở $loadedString bài';
+  }
+
+  @override
+  String onlineSaveCap(int total, int cap) {
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+    final intl.NumberFormat capNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String capString = capNumberFormat.format(cap);
+
+    return 'Playlist có $totalString bài: Kanaru lưu $capString bài đầu.';
+  }
+
+  @override
+  String onlineSaveRateLimited(String source) {
+    return 'Không tải hết được: $source báo quá nhiều yêu cầu (429). Chưa lưu gì.';
+  }
+
+  @override
+  String onlineSaveFailed(String source) {
+    return 'Không tải hết được: $source không trả lời. Chưa lưu gì.';
+  }
+
+  @override
+  String get onlineSaveBarLabel => 'Đang tải bài';
+
+  @override
+  String get onlineSaveCancel => 'Huỷ';
+
+  @override
+  String get onlineSaveClose => 'Đóng';
+
+  @override
+  String get onlineSaveCancelled => 'Đã huỷ. Chưa lưu gì.';
+
+  @override
+  String get onlineSaveNothing => 'Chưa lưu gì';
+
+  @override
+  String get onlineSaveUndone => 'Đã xoá playlist vừa lưu';
+
+  @override
+  String onlineSavedCapped(String name, int cap) {
+    final intl.NumberFormat capNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String capString = capNumberFormat.format(cap);
+
+    return 'Đã lưu $capString bài đầu thành playlist “$name” (tối đa $capString bài mỗi lần lưu).';
+  }
+
+  @override
+  String onlineSaved(String name, int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Đã lưu “$name” thành playlist ($countString bài)';
+  }
+
+  @override
+  String onlineSaveFallbackName(String kind, String source) {
+    return '$kind · $source';
+  }
+
+  @override
+  String onlineDetailGone(String name, String source) {
+    return '“$name” không còn trên $source.';
+  }
+
+  @override
+  String get onlineDetailEmpty => 'Trang này chưa có nội dung.';
 }

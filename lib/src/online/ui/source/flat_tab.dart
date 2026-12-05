@@ -58,7 +58,8 @@ List<Widget> flatTabSlivers(
           spacing: albumCardSpacing,
           footerExtent: KGridCard.footerExtent(scaler),
           padding: EdgeInsets.symmetric(horizontal: gutter),
-          itemBuilder: (_, i) => OnlineCardTile(card: cards[i]),
+          itemBuilder: (_, i) =>
+              OnlineCardTile(card: cards[i], installId: installId),
         ),
       ),
       footer,

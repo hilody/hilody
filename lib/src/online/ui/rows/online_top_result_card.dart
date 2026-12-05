@@ -3,27 +3,27 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/contract/online_card.dart';
-
-/// Label of a card kind: "Bài hát", "Album", "Playlist", "Nghệ sĩ".
-String onlineCardKindLabel(AppLocalizations l10n, OnlineCardKind kind) =>
-    switch (kind) {
-      OnlineCardKind.track => l10n.onlineKindSong,
-      OnlineCardKind.album => l10n.onlineKindAlbum,
-      OnlineCardKind.playlist => l10n.onlineKindPlaylist,
-      OnlineCardKind.artist => l10n.onlineKindArtist,
-    };
+import 'online_card_kind_label.dart';
 
 /// The "top result" card of a results page: cover, title, "kind · artist" and
 /// a [Phát] button. [onPlay] null = a card that does nothing (not a track):
-/// no button, no ripple, no tap action, still focusable.
+/// no button, no ripple, no tap action (unless [onOpen]), still focusable.
 ///
 /// Mobile puts the button on a row under the text (indented to the text
 /// start); desktop puts it beside the text.
 class OnlineTopResultCard extends StatefulWidget {
-  const OnlineTopResultCard({super.key, required this.card, this.onPlay});
+  const OnlineTopResultCard({
+    super.key,
+    required this.card,
+    this.onPlay,
+    this.onOpen,
+  });
 
   final OnlineCard card;
   final VoidCallback? onPlay;
+
+  /// Opens the card's own page; the card's tap when it has no [onPlay].
+  final VoidCallback? onOpen;
 
   static const double _cover = 72;
 
@@ -76,6 +76,7 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final card = widget.card;
     final onPlay = widget.onPlay;
+    final tap = onPlay ?? widget.onOpen;
     final artist = card.artist;
     final kind = onlineCardKindLabel(l10n, card.kind);
     final button = onPlay == null
@@ -128,7 +129,7 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
     final framed = Focus(
       // With an action the surface's own ink takes focus; without one the
       // card still takes it so a keyboard user can land on it.
-      canRequestFocus: onPlay == null,
+      canRequestFocus: tap == null,
       child: KFocusRing(
         focused: _focused,
         radius: KRadius.lg,
@@ -139,7 +140,7 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
           borderRadius: KRadius.lg,
           clipBehavior: Clip.antiAlias,
           child: KPressable(
-            onTap: onPlay,
+            onTap: tap,
             radius: KRadius.lg,
             child: Padding(
               padding: const EdgeInsets.all(KSpace.x3),
@@ -150,7 +151,7 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
       ),
     );
     // A card that does nothing is read as one label (it has no button).
-    return onPlay == null
+    return tap == null
         ? Semantics(
             container: true,
             label: label,

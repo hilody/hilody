@@ -8419,11 +8419,22 @@
   },
   "onlineSectionFailedUntitled": "Không tải được phần này.",
   "onlineEndOfList": "Hết danh sách",
+  "onlineTopSongsTitle": "Bài nổi bật",
+  "onlineDetailSongCount": "{count, plural, other{{count} bài}}",
+  "@onlineDetailSongCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "onlineManySongs": "{count}+ bài",
   "@onlineManySongs": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -8433,5 +8444,190 @@
   "onlineTabsScrollBack": "Cuộn tab lùi",
   "onlineTabsScrollForward": "Cuộn tab tới",
   "onlineShelfScrollBack": "Cuộn lùi",
-  "onlineShelfScrollForward": "Cuộn tới"
+  "onlineShelfScrollForward": "Cuộn tới",
+  "onlineKindRadio": "Radio",
+  "onlineAddTo": "Thêm vào…",
+  "onlineCopyLink": "Sao chép liên kết",
+  "onlineLinkCopied": "Đã chép liên kết",
+  "onlineMenuCopyLink": "Sao chép link",
+  "onlineMenuLinkCopied": "Đã chép link",
+  "onlineSourceLine": "Từ {source} · plugin {source}",
+  "@onlineSourceLine": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlinePlaysCount": "{count} lượt nghe",
+  "@onlinePlaysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "compact"
+      }
+    }
+  },
+  "onlineLyricsBadge": "Lời",
+  "onlineGoToArtist": "Đi tới nghệ sĩ: {name}",
+  "@onlineGoToArtist": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineStartRadio": "Phát radio từ bài này",
+  "onlineStartRadioHint": "Bài giống bài này trên {source}",
+  "@onlineStartRadioHint": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToQueue": "Hàng đợi",
+  "onlineAddToPlaylist": "Playlist của bạn…",
+  "onlineSaveAsNewPlaylist": "Lưu thành playlist mới",
+  "onlineSaveAsPlaylist": "Lưu thành playlist",
+  "onlineSaveHint": "Chép các bài vào một playlist của bạn",
+  "onlineFavoriteAdded": "Đã thêm vào Yêu thích",
+  "onlineFavoriteRemoved": "Đã bỏ khỏi Yêu thích",
+  "onlineSaveBody": "Kanaru tải hết các trang của “{name}” trên {source} rồi mới lưu.",
+  "@onlineSaveBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSaveProgress": "Đang tải {loaded} / {total} bài",
+  "@onlineSaveProgress": {
+    "placeholders": {
+      "loaded": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaveProgressUnknown": "Đang tải {loaded} bài",
+  "@onlineSaveProgressUnknown": {
+    "placeholders": {
+      "loaded": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaveStopped": "Dừng ở {loaded} / {total} bài",
+  "@onlineSaveStopped": {
+    "placeholders": {
+      "loaded": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaveStoppedUnknown": "Dừng ở {loaded} bài",
+  "@onlineSaveStoppedUnknown": {
+    "placeholders": {
+      "loaded": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaveCap": "Playlist có {total} bài: Kanaru lưu {cap} bài đầu.",
+  "@onlineSaveCap": {
+    "placeholders": {
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaveRateLimited": "Không tải hết được: {source} báo quá nhiều yêu cầu (429). Chưa lưu gì.",
+  "@onlineSaveRateLimited": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSaveFailed": "Không tải hết được: {source} không trả lời. Chưa lưu gì.",
+  "@onlineSaveFailed": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSaveBarLabel": "Đang tải bài",
+  "onlineSaveCancel": "Huỷ",
+  "onlineSaveClose": "Đóng",
+  "onlineSaveCancelled": "Đã huỷ. Chưa lưu gì.",
+  "onlineSaveNothing": "Chưa lưu gì",
+  "onlineSaveUndone": "Đã xoá playlist vừa lưu",
+  "onlineSavedCapped": "Đã lưu {cap} bài đầu thành playlist “{name}” (tối đa {cap} bài mỗi lần lưu).",
+  "@onlineSavedCapped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaved": "Đã lưu “{name}” thành playlist ({count} bài)",
+  "@onlineSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaveFallbackName": "{kind} · {source}",
+  "@onlineSaveFallbackName": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineDetailGone": "“{name}” không còn trên {source}.",
+  "@onlineDetailGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineDetailEmpty": "Trang này chưa có nội dung."
 }

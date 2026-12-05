@@ -31,6 +31,14 @@ PlayShuffleButtons _buttons({
   labelled: labelled,
 );
 
+/// A button by its label, with or without an action (a button with one draws
+/// no tooltip widget).
+Finder _icon(String label) => find.byWidgetPredicate(
+  (w) =>
+      (w is KIconButton && w.tooltip == label) ||
+      (w is IconButton && w.tooltip == label),
+);
+
 Finder _node(String label) => find.bySemanticsLabel(label);
 
 SemanticsFinder _button(String label) => find.semantics.byLabel(label);
@@ -113,5 +121,69 @@ void main() {
     await tester.tap(find.byTooltip('Shuffle'));
     expect([played, shuffled], [1, 1]);
     handle.dispose();
+  });
+
+  group('intent params', () {
+    testWidgets('defaults keep a wrapping run with play and shuffle', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _host(_buttons(compact: false, onPlay: () {}, onShuffle: () {})),
+      );
+      expect(find.byType(Wrap), findsOneWidget);
+      expect(find.byTooltip('Play all'), findsOneWidget);
+      expect(find.byTooltip('Shuffle'), findsOneWidget);
+    });
+
+    testWidgets('shuffleOnly has no play and shuffle still fires', (
+      tester,
+    ) async {
+      var shuffled = 0;
+      for (final compact in [true, false]) {
+        await tester.pumpWidget(
+          _host(
+            PlayShuffleButtons(
+              playLabel: 'Play all',
+              onPlay: () {},
+              onShuffle: () => shuffled++,
+              compact: compact,
+              shuffleOnly: true,
+            ),
+          ),
+        );
+        expect(_icon('Play all'), findsNothing);
+        await tester.tap(_icon('Shuffle'));
+      }
+      expect(shuffled, 2);
+    });
+
+    testWidgets('oneLine is one row that does not wrap at 320 dp', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _host(
+          PlayShuffleButtons(
+            playLabel: 'Play all',
+            onPlay: () {},
+            onShuffle: () {},
+            compact: false,
+            oneLine: true,
+            trailing: [
+              for (var i = 0; i < 3; i++) const SizedBox.square(dimension: 48),
+            ],
+          ),
+        ),
+      );
+      expect(find.byType(Wrap), findsNothing);
+      expect(tester.takeException(), isNull);
+      final buttons = find.byType(IconButton);
+      final play = tester.getRect(buttons.at(0));
+      final shuffle = tester.getRect(buttons.at(1));
+      expect(shuffle.top, play.top);
+      expect(shuffle.left - play.right, PlayShuffleButtons.oneLineGap);
+    });
   });
 }

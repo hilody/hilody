@@ -12,6 +12,11 @@ import '../../../../l10n/gen/app_localizations.dart';
 /// row) they are Material buttons: [labelled] makes play a filled button with
 /// [playLabel], else a filled and a tonal icon button. A null callback
 /// disables its button.
+///
+/// [shuffleOnly] drops play and makes shuffle the filled button (an artist
+/// page has no single list to play from the top). [oneLine] keeps every button
+/// on one row with a 2 dp gap, never wrapping (a hero row that must fit 320 dp
+/// at any text size, since icon buttons do not grow with text).
 class PlayShuffleButtons extends StatelessWidget {
   const PlayShuffleButtons({
     super.key,
@@ -21,6 +26,8 @@ class PlayShuffleButtons extends StatelessWidget {
     this.compact = true,
     this.labelled = false,
     this.trailing = const [],
+    this.shuffleOnly = false,
+    this.oneLine = false,
   });
 
   final VoidCallback? onPlay;
@@ -37,16 +44,21 @@ class PlayShuffleButtons extends StatelessWidget {
   /// More buttons after shuffle (a page's ⋮), in the same wrapping run.
   final List<Widget> trailing;
 
+  /// No play button; shuffle is the filled one.
+  final bool shuffleOnly;
+
+  /// One non-wrapping row instead of a wrapping run.
+  final bool oneLine;
+
+  /// Gap between buttons of a [oneLine] row.
+  static const double oneLineGap = 2;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    // Wraps onto a second line when large text leaves no room side by side.
-    return Wrap(
-      spacing: compact ? 0 : KSpace.x2,
-      runSpacing: KSpace.x2,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (compact) ...[
+    final children = <Widget>[
+      if (compact) ...[
+        if (!shuffleOnly)
           KIconButton(
             tooltip: playLabel,
             onPressed: onPlay,
@@ -55,14 +67,15 @@ class PlayShuffleButtons extends StatelessWidget {
             emphasis: KIconEmphasis.primary,
             padding: const EdgeInsets.all(KSpace.x2),
           ),
-          KIconButton(
-            tooltip: l10n.libraryShuffle,
-            onPressed: onShuffle,
-            icon: KIcons.shuffle,
-            size: KIconSize.xs,
-            padding: const EdgeInsets.all(KSpace.x2),
-          ),
-        ] else ...[
+        KIconButton(
+          tooltip: l10n.libraryShuffle,
+          onPressed: onShuffle,
+          icon: KIcons.shuffle,
+          size: KIconSize.xs,
+          padding: const EdgeInsets.all(KSpace.x2),
+        ),
+      ] else ...[
+        if (!shuffleOnly)
           if (labelled)
             FilledButton.icon(
               onPressed: onPlay,
@@ -77,16 +90,35 @@ class PlayShuffleButtons extends StatelessWidget {
                 icon: const Icon(KIcons.play),
               ),
             ),
-          KIconButton.yieldSpace(
-            child: IconButton.filledTonal(
-              tooltip: l10n.libraryShuffle,
-              onPressed: onShuffle,
-              icon: const Icon(KIcons.shuffle),
-            ),
-          ),
-        ],
-        ...trailing,
+        KIconButton.yieldSpace(
+          child: shuffleOnly
+              ? IconButton.filled(
+                  tooltip: l10n.libraryShuffle,
+                  onPressed: onShuffle,
+                  icon: const Icon(KIcons.shuffle),
+                )
+              : IconButton.filledTonal(
+                  tooltip: l10n.libraryShuffle,
+                  onPressed: onShuffle,
+                  icon: const Icon(KIcons.shuffle),
+                ),
+        ),
       ],
+      ...trailing,
+    ];
+    if (oneLine) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: oneLineGap,
+        children: children,
+      );
+    }
+    // Wraps onto a second line when large text leaves no room side by side.
+    return Wrap(
+      spacing: compact ? 0 : KSpace.x2,
+      runSpacing: KSpace.x2,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: children,
     );
   }
 }

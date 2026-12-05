@@ -1,5 +1,6 @@
-/// Paths of the online search pages. Used only inside `online/`: no live
-/// navigation points at them yet.
+import '../../domain/contract/item_ref.dart';
+
+/// Paths of the online pages. Used only inside `online/`.
 abstract final class OnlineLocations {
   static const root = '/online';
 
@@ -15,4 +16,18 @@ abstract final class OnlineLocations {
   /// Results of [q] for one install.
   static String results(String installId, String q) =>
       '${input(installId)}/results?q=${Uri.encodeQueryComponent(q)}';
+
+  /// Route patterns under `/online` of the album and artist pages; `:id` is
+  /// the plugin's id, encoded once by the location.
+  static const albumPattern = 'source/:installId/album/:id';
+  static const artistPattern = 'source/:installId/artist/:id';
+
+  /// The album page of [id] on one install. The id is one path part, so `/`,
+  /// `%`, `?` and `#` in it stay inside it; the router decodes it once.
+  static String album(String installId, String id) =>
+      '$root/source/${Uri.encodeComponent(installId)}/album/${encodeItemId(id)}';
+
+  /// The artist page of [id] on one install.
+  static String artist(String installId, String id) =>
+      '$root/source/${Uri.encodeComponent(installId)}/artist/${encodeItemId(id)}';
 }

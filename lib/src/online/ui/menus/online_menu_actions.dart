@@ -1,0 +1,191 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart' show ScaffoldMessenger;
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/domain/playlists/playlist_models.dart';
+import '../../../library/ui/add_to_playlist/add_to_playlist.dart';
+import '../../../library/ui/menus/menu_action_runner.dart';
+import '../../../media/domain/track_id.dart';
+import '../../../plugins/data/run/run_cancel.dart';
+import '../../domain/contract/online_card.dart';
+import '../../domain/contract/source_scripts.dart';
+import '../../state/actions/online_favorite.dart';
+import '../../state/actions/online_radio.dart';
+import '../../state/actions/online_queue_actions.dart';
+import '../../state/online_browse_providers.dart';
+import '../../state/online_data_providers.dart';
+import '../../state/search/online_play.dart' show OnlinePlayResult;
+import '../search/online_locations.dart';
+
+export 'online_page_cancel.dart';
+
+final _log = Logger('online.menu');
+
+/// The actions behind the rows of the online menus. Each takes what it needs
+/// from the [container] when it runs, so a menu chosen after its page went
+/// away still works. Failures are logged (the type only: a message may hold
+/// a link) and shown as a toast.
+class OnlineMenuActions {
+  OnlineMenuActions(this.container, this.installId);
+
+  final ProviderContainer container;
+  final String installId;
+
+  /// Adds [card] to Favorites or takes it out, then says so.
+  Future<void> setFavorite(
+    BuildContext context,
+    OnlineCard card, {
+    required bool on,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await container
+          .read(onlineFavoriteActionProvider)
+          .set(installId, card, favorite: on);
+    } on Object catch (e) {
+      _log.warning('favourite failed: ${e.runtimeType}');
+      if (context.mounted) showAppSnackBar(context, l10n.libraryFavoriteFailed);
+      return;
+    }
+    if (context.mounted) {
+      showAppSnackBar(
+        context,
+        on ? l10n.onlineFavoriteAdded : l10n.onlineFavoriteRemoved,
+      );
+    }
+  }
+
+  /// Writes the row of [card], then opens the playlist picker for it. A
+  /// failed write throws: the menu runner logs it and shows its toast.
+  Future<void> addToPlaylist(BuildContext context, OnlineCard card) async {
+    final ids = await container.read(onlineTrackWriterProvider).upsertCards(
+      installId,
+      [card],
+    );
+    if (!context.mounted) return;
+    await showAddToPlaylist(
+      context,
+      AddToPlaylistRequest(tracks: ids, sourceLabel: card.title),
+    );
+  }
+
+  /// Writes the rows of [cards] (chunks of 200), then opens the playlist
+  /// picker for them. Nothing is written before this is called.
+  Future<void> addCardsToPlaylist(
+    BuildContext context,
+    List<OnlineCard> cards,
+    String label,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final List<TrackId> ids;
+    try {
+      ids = await container
+          .read(onlineQueueActionsProvider)
+          .upsert(installId, cards);
+    } on Object catch (e) {
+      _log.warning('playlist write failed: ${e.runtimeType}');
+      if (context.mounted) showAppSnackBar(context, l10n.playlistSaveFailed);
+      return;
+    }
+    if (!context.mounted) return;
+    await showAddToPlaylist(
+      context,
+      AddToPlaylistRequest(tracks: ids, sourceLabel: label),
+    );
+  }
+
+  /// Starts a radio from [seed] and says so when it did not work. [cancel]
+  /// ends the `related` run with the page the menu was opened on.
+  Future<void> radio(
+    BuildContext context,
+    OnlineCard seed,
+    String sourceName, {
+    required RunCancel cancel,
+  }) async {
+    final failed = AppLocalizations.of(context).libraryPlayFailed;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final scripts = container.read(onlineSourceScriptsProvider(installId));
+    final OnlinePlayResult result;
+    if (scripts is! SourceReady) {
+      result = OnlinePlayResult.failed;
+    } else {
+      result = await container
+          .read(onlineRadioProvider)
+          .start(installId, scripts.scripts, seed, sourceName, cancel: cancel);
+    }
+    if ((result == OnlinePlayResult.failed ||
+            result == OnlinePlayResult.refused) &&
+        messenger != null &&
+        messenger.mounted) {
+      showAppSnackBarOn(messenger, failed);
+    }
+  }
+
+  /// Opens the page of [artist] (an artist with a plugin id).
+  Future<void> goArtist(BuildContext context, CardRef artist) async {
+    final id = artist.id;
+    if (id == null) return;
+    unawaited(
+      GoRouter.of(
+        context,
+      ).push<void>(OnlineLocations.artist(installId, id), extra: artist.name),
+    );
+  }
+
+  /// Puts [url] on the clipboard and says so.
+  ///
+  /// [fromPage]: the page hero's button, which says "Đã chép liên kết"; the
+  /// menus say the short "Đã chép link".
+  Future<void> copyLink(
+    BuildContext context,
+    String url, {
+    bool fromPage = false,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    try {
+      await Clipboard.setData(ClipboardData(text: url));
+    } on Object catch (e) {
+      _log.warning('copy failed: ${e.runtimeType}');
+      if (context.mounted) showAppSnackBar(context, l10n.libraryMenuCopyFailed);
+      return;
+    }
+    if (!context.mounted) return;
+    showAppSnackBar(
+      context,
+      fromPage ? l10n.onlineLinkCopied : l10n.onlineMenuLinkCopied,
+    );
+  }
+
+  /// Writes the rows of [cards] (chunks of 200), then queues them through the
+  /// menu runner: next in the queue, or at its end. Nothing is written before
+  /// this is called.
+  Future<void> queue(
+    BuildContext context,
+    MenuActionRunner runner,
+    List<OnlineCard> cards, {
+    required bool next,
+  }) async {
+    final l10n = AppLocalizations.of(context);
+    final List<TrackId> ids;
+    try {
+      ids = await container
+          .read(onlineQueueActionsProvider)
+          .upsert(installId, cards);
+    } on Object catch (e) {
+      _log.warning('queue write failed: ${e.runtimeType}');
+      if (context.mounted) {
+        showAppSnackBar(context, l10n.libraryMenuQueueFailed);
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    await (next ? runner.playNext(ids) : runner.enqueue(ids));
+  }
+}

@@ -15,7 +15,13 @@ export '../k_vertical_hit_extension.dart';
 /// [trailing] is meant to be short (a year). Not usable inside
 /// `IntrinsicHeight` / `IntrinsicWidth`: it uses a `LayoutBuilder`.
 class KDetailLine extends StatelessWidget {
-  const KDetailLine({super.key, required this.text, this.onTap, this.trailing});
+  const KDetailLine({
+    super.key,
+    required this.text,
+    this.onTap,
+    this.trailing,
+    this.leading,
+  });
 
   final String text;
 
@@ -24,6 +30,14 @@ class KDetailLine extends StatelessWidget {
 
   /// Plain text after the link, e.g. the year.
   final String? trailing;
+
+  /// Widget before the text (a 20 dp avatar), centred on the text line. It
+  /// sits inside the link's touch area, so a tap on it acts like a tap on
+  /// [text]; screen readers read only [text]. Null leaves the line as is.
+  final Widget? leading;
+
+  /// Space between [leading] and the text.
+  static const double leadingGap = 6;
 
   @override
   Widget build(BuildContext context) {
@@ -35,6 +49,22 @@ class KDetailLine extends StatelessWidget {
       builder: (context, c) => Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (leading != null) ...[
+            ExcludeSemantics(
+              child: tap == null
+                  ? leading
+                  : MouseRegion(
+                      // Same pointer cursor as the link beside it.
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: tap,
+                        child: leading,
+                      ),
+                    ),
+            ),
+            const SizedBox(width: leadingGap),
+          ],
           Flexible(
             child: tap == null
                 ? Text(

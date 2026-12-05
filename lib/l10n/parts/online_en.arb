@@ -298,11 +298,22 @@
   },
   "onlineSectionFailedUntitled": "Couldn’t load this section.",
   "onlineEndOfList": "End of list",
+  "onlineTopSongsTitle": "Top songs",
+  "onlineDetailSongCount": "{count, plural, =1{1 song} other{{count} songs}}",
+  "@onlineDetailSongCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "onlineManySongs": "{count, plural, =1{1+ song} other{{count}+ songs}}",
   "@onlineManySongs": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -312,5 +323,190 @@
   "onlineTabsScrollBack": "Scroll tabs back",
   "onlineTabsScrollForward": "Scroll tabs forward",
   "onlineShelfScrollBack": "Scroll back",
-  "onlineShelfScrollForward": "Scroll forward"
+  "onlineShelfScrollForward": "Scroll forward",
+  "onlineKindRadio": "Radio",
+  "onlineAddTo": "Add to…",
+  "onlineCopyLink": "Copy link",
+  "onlineLinkCopied": "Link copied",
+  "onlineMenuCopyLink": "Copy link",
+  "onlineMenuLinkCopied": "Link copied",
+  "onlineSourceLine": "From {source} · {source} plugin",
+  "@onlineSourceLine": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlinePlaysCount": "{count, plural, =1{1 play} other{{count} plays}}",
+  "@onlinePlaysCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "compact"
+      }
+    }
+  },
+  "onlineLyricsBadge": "Lyrics",
+  "onlineGoToArtist": "Go to artist: {name}",
+  "@onlineGoToArtist": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineStartRadio": "Start radio from this song",
+  "onlineStartRadioHint": "Songs like this one on {source}",
+  "@onlineStartRadioHint": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToQueue": "Queue",
+  "onlineAddToPlaylist": "Your playlist…",
+  "onlineSaveAsNewPlaylist": "Save as new playlist",
+  "onlineSaveAsPlaylist": "Save as playlist",
+  "onlineSaveHint": "Copy the songs into one of your playlists",
+  "onlineFavoriteAdded": "Added to Favorites",
+  "onlineFavoriteRemoved": "Removed from Favorites",
+  "onlineSaveBody": "Kanaru loads every page of “{name}” on {source} before saving.",
+  "@onlineSaveBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSaveProgress": "Loading {loaded} / {total} songs",
+  "@onlineSaveProgress": {
+    "placeholders": {
+      "loaded": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaveProgressUnknown": "Loading {loaded} songs",
+  "@onlineSaveProgressUnknown": {
+    "placeholders": {
+      "loaded": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaveStopped": "Stopped at {loaded} / {total} songs",
+  "@onlineSaveStopped": {
+    "placeholders": {
+      "loaded": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaveStoppedUnknown": "Stopped at {loaded} songs",
+  "@onlineSaveStoppedUnknown": {
+    "placeholders": {
+      "loaded": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaveCap": "The playlist has {total} songs: Kanaru saves the first {cap}.",
+  "@onlineSaveCap": {
+    "placeholders": {
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaveRateLimited": "Could not load everything: {source} reported too many requests (429). Nothing was saved.",
+  "@onlineSaveRateLimited": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSaveFailed": "Could not load everything: {source} did not answer. Nothing was saved.",
+  "@onlineSaveFailed": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineSaveBarLabel": "Loading songs",
+  "onlineSaveCancel": "Cancel",
+  "onlineSaveClose": "Close",
+  "onlineSaveCancelled": "Cancelled. Nothing was saved.",
+  "onlineSaveNothing": "Nothing was saved",
+  "onlineSaveUndone": "Deleted the playlist you just saved",
+  "onlineSavedCapped": "Saved the first {cap} songs as playlist “{name}” (up to {cap} songs per save).",
+  "@onlineSavedCapped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaved": "Saved “{name}” as a playlist ({count, plural, =1{1 song} other{{count} songs}})",
+  "@onlineSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineSaveFallbackName": "{kind} · {source}",
+  "@onlineSaveFallbackName": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineDetailGone": "“{name}” is no longer on {source}.",
+  "@onlineDetailGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineDetailEmpty": "This page has no content yet."
 }

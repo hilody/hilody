@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/online/state/actions/online_favorite_locators_provider.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
+import 'package:kanaru/src/library/ui/menus/more_button.dart';
+import 'package:kanaru/src/online/ui/rows/online_favorite_button.dart';
 import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -18,6 +21,10 @@ Future<ProviderContainer> _pump(
   final container = ProviderContainer(
     overrides: [
       nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
+      // No favourites, and no database to read them from.
+      onlineFavoriteLocatorsProvider.overrideWith(
+        (ref, installId) => Stream.value(const <String>{}),
+      ),
       if (playing)
         isCurrentTrackProvider(const TrackId(7)).overrideWithValue(true),
     ],
@@ -104,6 +111,30 @@ void main() {
       isNot(isSemantics(hasTapAction: true)),
     );
     semantics.dispose();
+  });
+
+  testWidgets('a track row has a heart and a more button', (tester) async {
+    await _pump(
+      tester,
+      OnlineSongRow(
+        card: song('a', 'Shape of You'),
+        listKey: const SearchListKey(searchKey),
+        onPlay: () {},
+      ),
+    );
+    expect(find.byType(OnlineFavoriteButton), findsOneWidget);
+    expect(find.byType(LibraryMoreButton), findsOneWidget);
+  });
+
+  testWidgets('an artist row has neither a heart nor a more button', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      const OnlineSongRow(card: artistCard, listKey: SearchListKey(searchKey)),
+    );
+    expect(find.byType(OnlineFavoriteButton), findsNothing);
+    expect(find.byType(LibraryMoreButton), findsNothing);
   });
 
   testWidgets('the row played from this page is marked while it plays', (

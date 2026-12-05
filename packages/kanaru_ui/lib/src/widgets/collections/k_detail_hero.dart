@@ -33,6 +33,7 @@ class KDetailHero extends StatelessWidget {
     this.line2,
     this.line3,
     this.line3Trailing,
+    this.line3Leading,
     this.line3Semantics,
     this.description,
     this.circle = false,
@@ -56,8 +57,14 @@ class KDetailHero extends StatelessWidget {
   /// here with no size takes the text's size, scaled with the text.
   final Widget? line3Trailing;
 
-  /// Screen-reader label of the whole third line when [line3Trailing] is set
-  /// (the trailing widget is then left out of semantics); null reads [line3].
+  /// Widget drawn inline right before [line3] (a 20 dp source tile), centred
+  /// on the text line and scaled with the text like [line3Trailing]'s icon.
+  /// Ignored when [line3] is null or empty.
+  final Widget? line3Leading;
+
+  /// Screen-reader label of the whole third line when [line3Trailing] or
+  /// [line3Leading] is set (those widgets are then left out of semantics);
+  /// null reads [line3].
   final String? line3Semantics;
 
   /// Buttons row (play, shuffle, more).
@@ -80,6 +87,9 @@ class KDetailHero extends StatelessWidget {
   final bool framedCover;
 
   static const double coverSize = 132;
+
+  /// Natural side of the [line3Leading] widget.
+  static const double line3LeadingSize = 20;
 
   /// Framed card over the backdrop: outer side, border, outer and inner radii.
   static const double frameSize = 240;
@@ -111,7 +121,8 @@ class KDetailHero extends StatelessWidget {
       style: style,
     );
     final trailing = line3Trailing;
-    if (trailing == null) return text;
+    final leading = line3Leading;
+    if (trailing == null && leading == null) return text;
     final iconSize = MediaQuery.textScalerOf(context)
         .scale(style?.fontSize ?? 14);
     return Semantics(
@@ -120,12 +131,23 @@ class KDetailHero extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (leading != null) ...[
+            // Drawn at 20 dp and scaled with the text, like the trailing icon.
+            SizedBox.square(
+              dimension: MediaQuery.textScalerOf(context)
+                  .scale(line3LeadingSize),
+              child: FittedBox(child: leading),
+            ),
+            const KGap(KSpace.x2),
+          ],
           Flexible(child: text),
-          const KGap(KSpace.x1),
-          IconTheme.merge(
-            data: IconThemeData(size: iconSize, color: style?.color),
-            child: trailing,
-          ),
+          if (trailing != null) ...[
+            const KGap(KSpace.x1),
+            IconTheme.merge(
+              data: IconThemeData(size: iconSize, color: style?.color),
+              child: trailing,
+            ),
+          ],
         ],
       ),
     );

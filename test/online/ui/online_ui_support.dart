@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/library/state/search_history/search_history_provider.dart';
+import 'package:kanaru/src/online/state/actions/online_favorite_locators_provider.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/online/state/search/online_search_controller.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
@@ -123,6 +124,10 @@ Future<OnlineHarness> pumpOnline(
       // Any results page gets a loading search unless a test supplies one.
       onlineSourceSearchProvider.overrideWith2(
         (key) => search ?? FakeSearch(const SearchLoading(), key),
+      ),
+      // Rows ask which songs are favourites; there is no database here.
+      onlineFavoriteLocatorsProvider.overrideWith(
+        (ref, installId) => Stream.value(const <String>{}),
       ),
       ...overrides,
     ],
