@@ -1,0 +1,188 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/database/app_database.dart';
+import 'package:kanaru/src/database/tables.dart';
+import 'package:kanaru/src/library/data/scan/native_cover_import.dart';
+import 'package:kanaru/src/library/domain/covers/cover_choice.dart';
+import 'package:kanaru/src/library/domain/scan/native_failure.dart';
+import 'package:kanaru/src/media/domain/cover_files.dart';
+import 'package:kanaru/src/media/domain/remote_covers.dart';
+import 'package:kanaru/src/online/data/cache/online_cover_cache.dart';
+import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
+
+import '../../database/support/test_db.dart';
+import '../../playback/support/manual_open_clock.dart';
+import '../proxy/support/world_rows.dart';
+import '../proxy/hls/support/hls_upstream.dart';
+import '../tracks/tracks_test_support.dart';
+
+/// A JPEG-looking body: the signature the pre-check wants, then [size] bytes.
+Uint8List jpegBytes([int size = 600, int seed = 1]) => Uint8List.fromList([
+  0xFF,
+  0xD8,
+  0xFF,
+  0xE0,
+  for (var i = 0; i < size; i++) (i + seed) & 0xFF,
+]);
+
+/// Stands in for the Rust import: writes both sizes under `covers/` like it
+/// does, the key follows the bytes. Can fail, throw or wait.
+class ScriptedImporter implements CoverImporter {
+  NativeFailure? failure;
+  bool throwsOnImport = false;
+
+  /// While set, every import waits for it.
+  Completer<void>? hold;
+  int calls = 0;
+
+  @override
+  Future<CoverImportResult> import({
+    required String path,
+    required String outDir,
+    CoverCrop? crop,
+  }) async {
+    calls++;
+    await hold?.future;
+    if (throwsOnImport) throw StateError('native library missing');
+    final f = failure;
+    if (f != null) return CoverImportResult.failed(f);
+    final bytes = File(path).readAsBytesSync();
+    var h = 7;
+    for (final b in bytes) {
+      h = (h * 31 + b) & 0xFFFFFFFF;
+    }
+    final key = 'ab/${h.toRadixString(16).padLeft(32, '0')}';
+    for (final size in CoverSize.values) {
+      File('$outDir/${coverRelativePath(key, size)}')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(bytes);
+    }
+    return CoverImportResult.done(key: key);
+  }
+}
+
+/// Everything an [OnlineCoverCache] test needs: a plugin database with one
+/// streaming install, an https fake origin, a cache folder, a scripted
+/// importer and a lock set. Call [install] once in `main`.
+class CoverCacheRig {
+  late AppDatabase db;
+  late PluginRows rows;
+  late HlsUpstream up;
+  late Directory tmp;
+  late OnlineCoverCache cache;
+  late PluginRow row;
+  late ScriptedImporter importer;
+  late ManualOpenClock clock;
+  final locked = <String>{};
+  var lockCalls = 0;
+  var lockThrows = false;
+  var _tick = 1000;
+
+  Directory get root => Directory('${tmp.path}/online-covers');
+
+  void install() {
+    setUp(() async {
+      db = openTestDb();
+      rows = WorldRows(db, clock: () => ++_tick);
+      up = await HlsUpstream.start();
+      tmp = Directory.systemTemp.createTempSync('cover_cache_test');
+      importer = ScriptedImporter();
+      clock = ManualOpenClock();
+      locked.clear();
+      lockCalls = 0;
+      lockThrows = false;
+      row = await installRow();
+    });
+    tearDown(() async {
+      await cache.close();
+      await up.close();
+      await db.close();
+      tmp.deleteSync(recursive: true);
+    });
+  }
+
+  /// Builds the cache (start it after seeding [root] if a test needs to).
+  OnlineCoverCache start({
+    int capBytes = 100 * 1024 * 1024,
+    int maxRunning = 4,
+    Duration importTimeout = const Duration(seconds: 60),
+  }) {
+    return cache = OnlineCoverCache(
+      rows: rows,
+      lockedIds: () async {
+        lockCalls++;
+        if (lockThrows) throw StateError('lock check down');
+        return Set.of(locked);
+      },
+      root: root,
+      client: up.client,
+      importer: importer,
+      clock: clock,
+      capBytes: capBytes,
+      maxRunning: maxRunning,
+      importTimeout: importTimeout,
+    );
+  }
+
+  String get installId => row.installId;
+
+  /// Installs the streaming plugin (again, for the same id): manifests may
+  /// not declare `.test` hosts, so [WorldRows] reports them as declared and
+  /// the consent is written here in the same transaction.
+  Future<PluginRow> installRow() => rows.transaction(() async {
+    final installed = await installStreaming(
+      rows,
+      installId: _id,
+      manifest: streamingWith(hosts: ['example.com']),
+    );
+    _id = installed.installId;
+    await (db.update(
+      db.plugins,
+    )..where((t) => t.installId.equals(installed.installId))).write(
+      PluginsCompanion(consentedHostsJson: Value(jsonEncode(worldHosts))),
+    );
+    return (await rows.byId(installed.installId))!;
+  });
+
+  String? _id;
+
+  RemoteCoverRef ref(
+    String itemId, {
+    String? path = '/c.jpg',
+    String host = 'stream.example.test',
+    RemoteCoverKind kind = RemoteCoverKind.track,
+  }) => RemoteCoverRef(
+    installId: installId,
+    kind: kind,
+    itemId: itemId,
+    url: path == null ? null : 'https://$host$path',
+  );
+
+  /// Loads, waits for the answer and releases.
+  Future<RemoteCoverResult> fetch(
+    RemoteCoverRef r, {
+    bool urgent = false,
+  }) async {
+    final load = cache.load(r, urgent: urgent);
+    final result = await load.result;
+    load.release();
+    return result;
+  }
+
+  /// Group folders and their file names, as on disk.
+  Map<String, List<String>> onDisk() {
+    if (!root.existsSync()) return {};
+    return {
+      for (final d in root.listSync(followLinks: false).whereType<Directory>())
+        d.uri.pathSegments.where((s) => s.isNotEmpty).last: [
+          for (final f in d.listSync(followLinks: false))
+            f.uri.pathSegments.where((s) => s.isNotEmpty).last,
+        ],
+    };
+  }
+}

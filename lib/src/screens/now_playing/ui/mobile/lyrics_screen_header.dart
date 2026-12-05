@@ -53,6 +53,7 @@ class LyricsScreenHeader extends ConsumerWidget {
               size: CoverSize.thumb,
               dimension: KSpace.x8,
               radius: KRadius.xs,
+              remote: info?.remote,
             ),
             Expanded(
               child: Column(

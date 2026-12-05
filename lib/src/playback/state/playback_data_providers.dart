@@ -5,6 +5,8 @@ import 'package:path/path.dart' as p;
 
 import '../../database/state/database_providers.dart';
 import '../../media/domain/cover_files.dart';
+import '../../media/domain/remote_covers.dart' show remoteCoverOfTrack;
+import '../../media/state/remote_covers_provider.dart';
 import '../../platform/state/media_controls_provider.dart';
 import '../../platform/state/platform_providers.dart';
 import '../data/track_info_rows.dart';
@@ -62,6 +64,9 @@ final mediaSessionBridgeProvider = Provider<MediaSessionBridge>((ref) {
       );
       return File(path).existsSync() ? path : null;
     },
+    remoteArtOf: (remote) => ref
+        .read(remoteCoversProvider)
+        .load(remoteCoverOfTrack(remote), urgent: true),
     startOnRestore: Platform.isLinux,
   );
   ref.onDispose(bridge.dispose);

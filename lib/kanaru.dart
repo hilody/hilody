@@ -32,7 +32,9 @@ import 'src/lyrics/lyrics_extension.dart';
 import 'src/lyrics/state/lyrics_reader_provider.dart';
 import 'src/lyrics/state/translation/translation_engine_providers.dart';
 import 'src/lyrics/ui/song_lyrics_entry_impl.dart';
+import 'src/media/state/remote_covers_provider.dart';
 import 'src/online/online_extension.dart';
+import 'src/online/state/online_cover_providers.dart';
 import 'src/online/state/online_playback_providers.dart';
 import 'src/platform/data/app_paths_factory.dart';
 import 'src/platform/data/file_device_id.dart';
@@ -88,6 +90,12 @@ final askAiEntryOverride = askAiEntryProvider.overrideWith(
 /// reads this provider once and keeps the instance (it is app-lifetime).
 final remotePlaybackOverride = remotePlaybackProvider.overrideWith(
   (ref) => ref.read(onlineRemotePlaybackProvider),
+);
+
+/// Covers of plugin songs come from the online module's cache. The port is
+/// read when a cover is asked for, and the cache is app-lifetime.
+final remoteCoversOverride = remoteCoversProvider.overrideWith(
+  (ref) => ref.read(onlineRemoteCoversProvider),
 );
 
 /// Starts the app: native library, paths, settings, device id, database, extensions, then the UI.
@@ -161,6 +169,7 @@ Future<void> runKanaru({
         chatHostOverride,
         askAiEntryOverride,
         remotePlaybackOverride,
+        remoteCoversOverride,
         ...overrides,
       ],
       child: const KanaruApp(),

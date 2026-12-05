@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show IconData;
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/remote_track_info.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/browse/menu_targets.dart';
 import 'ask_ai_entry.dart';
@@ -192,6 +193,7 @@ class MenuHeader {
     this.subtitle,
     this.itemKey = '',
     this.coverKey,
+    this.remote,
     this.seed = '',
     this.tileIcon,
     this.autoCoverKeys = const [],
@@ -206,6 +208,10 @@ class MenuHeader {
   /// Encoded key of the album or artist (where its custom cover is stored).
   final String itemKey;
   final String? coverKey;
+
+  /// Where a plugin's song came from: its cover shows when it has no
+  /// [coverKey].
+  final RemoteTrackInfo? remote;
 
   /// Seeds the placeholder colours.
   final String seed;

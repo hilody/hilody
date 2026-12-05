@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:logging/logging.dart';
 
+import '../../media/domain/cover_files.dart' show isCoverKey;
+import '../../media/domain/remote_covers.dart' show RemoteCoverLoad;
+import '../../media/domain/remote_track_info.dart';
 import '../../media/domain/track_id.dart';
 import '../../media/domain/track_info.dart';
 import '../../platform/domain/media_controls.dart';
@@ -11,6 +14,7 @@ import '../domain/playback_focus.dart';
 import '../domain/playback_views.dart';
 import '../domain/queue_logic.dart' show nextIndex;
 import '../domain/repeat_mode.dart';
+import 'media_session_remote_art.dart';
 import 'player_controller.dart';
 
 final _log = Logger('MediaSessionBridge');
@@ -34,10 +38,15 @@ class MediaSessionBridge implements PlaybackFocus {
     required this.controls,
     required this.infoOf,
     required this.artPathOf,
+    this.remoteArtOf,
     this.startOnRestore = false,
     this.window = mediaUpdateWindow,
     this.focusTimeout = mediaFocusTimeout,
   }) {
+    final remoteArt = remoteArtOf;
+    if (remoteArt != null) {
+      _remoteArt = RemoteArtTracker(loadOf: remoteArt, onArt: _onRemoteArt);
+    }
     // Subscribed at once: a command that arrived before the player existed
     // is replayed to this listener.
     _commandSub = controls.commands.listen(
@@ -55,6 +64,11 @@ class MediaSessionBridge implements PlaybackFocus {
   /// such file. Only an existing file is published as art.
   final String? Function(String coverKey) artPathOf;
 
+  /// Starts an urgent load of the cover of a plugin's song that has no local
+  /// cover; null = no remote art. The bridge holds the load while the entry is
+  /// current and publishes only the local file it finds.
+  final RemoteCoverLoad Function(RemoteTrackInfo remote)? remoteArtOf;
+
   /// Start the controls once the restored session has a current entry (Linux
   /// media keys work right after launch). Otherwise they start at the first
   /// play.
@@ -62,6 +76,7 @@ class MediaSessionBridge implements PlaybackFocus {
   final Duration window;
   final Duration focusTimeout;
 
+  RemoteArtTracker? _remoteArt;
   PlayerController? _controller;
   final _subs = <StreamSubscription<Object?>>[];
   late final StreamSubscription<MediaCommand> _commandSub;
@@ -267,6 +282,7 @@ class MediaSessionBridge implements PlaybackFocus {
     if (entry == null || track == null) {
       _infoEntry = null;
       _baseItem = null;
+      _remoteArt?.clear();
       return null;
     }
     if (_infoEntry != entry || _baseItem == null) {
@@ -284,6 +300,13 @@ class MediaSessionBridge implements PlaybackFocus {
         return _lastItem;
       }
       _baseItem = _buildItem(entry, info);
+      final remote = info?.remote;
+      final key = info?.coverKey;
+      if (remote != null && (key == null || !isCoverKey(key))) {
+        _remoteArt?.track(entry, remote);
+      } else {
+        _remoteArt?.clear();
+      }
     }
     final base = _baseItem!;
     final length = _positionEntry == entry ? _duration : null;
@@ -321,6 +344,21 @@ class MediaSessionBridge implements PlaybackFocus {
           : Duration(milliseconds: info.durationMs!),
       artUri: art == null ? null : Uri.file(art),
     );
+  }
+
+  void _onRemoteArt(int entry, Uri art) {
+    final base = _baseItem;
+    if (_disposed || base == null || _infoEntry != entry) return;
+    if (_now.entryId != entry || art.scheme != 'file') return;
+    _baseItem = MediaControlsItem(
+      id: base.id,
+      title: base.title,
+      artists: base.artists,
+      album: base.album,
+      duration: base.duration,
+      artUri: art,
+    );
+    _schedule();
   }
 
   Future<void> _onSeek(Duration position) async {
@@ -406,6 +444,7 @@ class MediaSessionBridge implements PlaybackFocus {
     if (_disposed) return;
     _disposed = true;
     _timer?.cancel();
+    _remoteArt?.clear();
     _detach();
     unawaited(_commandSub.cancel());
   }

@@ -123,6 +123,7 @@ class _TrackPart extends ConsumerWidget {
               size: CoverSize.thumb,
               dimension: 58,
               radius: KRadius.xs,
+              remote: info?.remote,
             ),
           ),
         ),

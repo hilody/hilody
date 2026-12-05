@@ -4,6 +4,11 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:kanaru/src/media/domain/remote_covers.dart';
+import 'package:kanaru/src/media/domain/remote_track_info.dart';
+import 'package:kanaru/src/media/domain/track_info.dart';
+import 'package:kanaru/src/media/state/remote_covers_provider.dart';
+import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/play_intent.dart';
@@ -16,6 +21,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/async_settle.dart';
+import '../../support/fake_remote_covers.dart';
 import '../support/ui_host.dart';
 import '../../support/icon_button_finders.dart';
 
@@ -101,6 +107,52 @@ void main() {
     await settleIo(tester);
     final cover = tester.widget<TrackCover>(find.byType(TrackCover));
     expect(cover.seed, AlbumKey('artist', 'album').encode());
+  });
+
+  testWidgets('a plugin song shows the thumb file of the covers port', (
+    tester,
+  ) async {
+    final covers = FakeRemoteCovers(
+      answer: const RemoteCoverFiles(
+        thumbPath: '/cache/online-covers/g/a.thumb.jpg',
+        fullPath: '/cache/online-covers/g/a.full.jpg',
+      ),
+    );
+    addTearDown(covers.close);
+    await pumpWithPlayer(
+      tester,
+      _player([]),
+      overrides: [
+        remoteCoversProvider.overrideWithValue(covers),
+        trackInfoProvider.overrideWith(
+          (ref, id) => Stream.value(
+            TrackInfo(
+              id: id,
+              title: 'Shape of You',
+              status: TrackAvailability.remote,
+              relPath: '',
+              remote: const RemoteTrackInfo(
+                sourceId: 1,
+                installId: 'inst',
+                locator: 'a',
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    await settleIo(tester);
+    final cover = tester.widget<KCover>(
+      find.descendant(
+        of: find.byType(TrackCover),
+        matching: find.byType(KCover),
+      ),
+    );
+    expect(
+      (cover.image! as FileImage).file.path,
+      '/cache/online-covers/g/a.thumb.jpg',
+    );
+    expect(covers.loads.single.ref.itemId, 'a');
   });
 
   Finder card() => find.byWidgetPredicate(
