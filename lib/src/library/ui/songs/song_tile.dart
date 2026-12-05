@@ -16,6 +16,7 @@ import '../../domain/playlists/playlist_ids.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/favorites_providers.dart';
 import '../browse/play_actions.dart';
+import '../favorite_heart_button.dart';
 import '../favorite_toggle.dart';
 import '../info/open_song_info.dart';
 import '../menus/menu_action_runner.dart';
@@ -378,18 +379,10 @@ class _SongFavoriteButtonState extends ConsumerState<SongFavoriteButton>
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final favorite = ref.watch(isFavoriteProvider(widget.trackId));
-    return KIconButton(
-      tooltip: favorite ? l10n.libraryFavoriteRemove : l10n.libraryFavoriteAdd,
-      semanticLabel: l10n.libraryFavoriteLabel,
-      selected: favorite,
+    return FavoriteHeartButton(
+      favorite: favorite,
       onPressed: () => toggleFavorite(widget.trackId),
-      size: KIconSize.sm,
-      // The card's right column places this slot against the duration.
-      padding: const EdgeInsets.all(KSpace.x2),
-      icon: KIcons.heart,
-      selectedIcon: KIcons.heartFilled,
     );
   }
 }

@@ -7,13 +7,15 @@ import '../../../playback/state/playback_providers.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
 import 'online_card_open.dart';
+import 'online_favorite_button.dart';
+import 'online_row_actions.dart';
 import '../../../foundation/format/duration_clock.dart';
 
-/// One row of a `list` section or an album page. A track plays on tap; an
-/// album or artist row opens its page when the plugin declares it (see
-/// [OnlineCardOpen]), other kinds do nothing. No heart, no menu. The row that
-/// was last played from this page and is the current track shows the playing
-/// look.
+/// One row of a `list` section or an album page. A track plays on tap and has
+/// a ♥, a ⋮ and a menu (long press, right click, menu key); an album or artist
+/// row opens its page when the plugin declares it, and its card menu (see
+/// [OnlineCardOpen]); other kinds do nothing. The row that was last played
+/// from this page and is the current track shows the playing look.
 class OnlineSongRow extends ConsumerWidget {
   const OnlineSongRow({
     super.key,
@@ -44,7 +46,14 @@ class OnlineSongRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (card.kind == OnlineCardKind.track) return _row(context, ref, onPlay);
+    if (card.kind == OnlineCardKind.track) {
+      return onlineSongMenuRegion(
+        context,
+        card,
+        listKey,
+        child: _row(context, ref, onPlay),
+      );
+    }
     return OnlineCardOpen(
       card: card,
       installId: listKey.installId,
@@ -58,6 +67,7 @@ class OnlineSongRow extends ConsumerWidget {
     final playing = id != null && ref.watch(isCurrentTrackProvider(id));
     final duration = card.duration;
     final round = card.kind == OnlineCardKind.artist;
+    final track = card.kind == OnlineCardKind.track;
     final plays = card.plays;
     final line2 = [
       card.artist ?? card.subtitle,
@@ -73,6 +83,10 @@ class OnlineSongRow extends ConsumerWidget {
       position: position,
       circleLeading: round,
       top: duration == null ? null : Text(formatClock(duration)),
+      bottom: track
+          ? OnlineFavoriteButton(installId: listKey.installId, card: card)
+          : null,
+      trailing: track ? onlineSongMoreButton(context, card, listKey) : null,
       current: playing,
       currentLabel: l10n.libraryNowPlaying,
       onTap: onTap,

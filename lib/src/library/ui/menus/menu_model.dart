@@ -62,6 +62,7 @@ enum MenuItemId {
   playThis,
   playNext,
   removeFromQueue,
+  radio,
 }
 
 /// A chip under a row: one of several targets.
