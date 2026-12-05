@@ -6160,30 +6160,6 @@ abstract class AppLocalizations {
   /// **'This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.'**
   String get settingsSeekBarColourRoleOnly;
 
-  /// No description provided for @settingsSeekBarColourNoticeOwn.
-  ///
-  /// In en, this message translates to:
-  /// **'{plugin} uses its own colours from the plugin, so the colours below do not apply to it yet.'**
-  String settingsSeekBarColourNoticeOwn(String plugin);
-
-  /// No description provided for @settingsSeekBarColourNoticeUse.
-  ///
-  /// In en, this message translates to:
-  /// **'Use the colours below for {plugin}'**
-  String settingsSeekBarColourNoticeUse(String plugin);
-
-  /// No description provided for @settingsSeekBarColourNoticeMine.
-  ///
-  /// In en, this message translates to:
-  /// **'{plugin} uses the colours below instead of the plugin\'s.'**
-  String settingsSeekBarColourNoticeMine(String plugin);
-
-  /// No description provided for @settingsSeekBarColourNoticeBack.
-  ///
-  /// In en, this message translates to:
-  /// **'Give {plugin} its plugin colours back'**
-  String settingsSeekBarColourNoticeBack(String plugin);
-
   /// No description provided for @settingsSeekBarRemovePlugin.
   ///
   /// In en, this message translates to:

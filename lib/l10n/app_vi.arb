@@ -2830,38 +2830,6 @@
   "settingsSeekBarColourOwnDesc": "Giữ màu plugin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.",
   "settingsSeekBarColourMineDesc": "Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.",
   "settingsSeekBarColourRoleOnly": "Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.",
-  "settingsSeekBarColourNoticeOwn": "{plugin} đang dùng màu riêng của plugin, nên màu dưới đây chưa áp cho nó.",
-  "@settingsSeekBarColourNoticeOwn": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarColourNoticeUse": "Dùng màu dưới đây cho {plugin}",
-  "@settingsSeekBarColourNoticeUse": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarColourNoticeMine": "{plugin} đang dùng màu dưới đây thay cho màu của plugin.",
-  "@settingsSeekBarColourNoticeMine": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarColourNoticeBack": "Trả {plugin} về màu plugin",
-  "@settingsSeekBarColourNoticeBack": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarRemovePlugin": "Gỡ plugin",
   "settingsSeekBarLockedOff": "Tắt",
   "settingsSeekBarLockedImage": "Ảnh của plugin",

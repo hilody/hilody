@@ -2843,38 +2843,6 @@
   "settingsSeekBarColourOwnDesc": "Keeps the colours the plugin sets. Changing the colour on the Seek bar page does not affect this style.",
   "settingsSeekBarColourMineDesc": "Uses the Colour section of the Seek bar page. The options below do not change.",
   "settingsSeekBarColourRoleOnly": "This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.",
-  "settingsSeekBarColourNoticeOwn": "{plugin} uses its own colours from the plugin, so the colours below do not apply to it yet.",
-  "@settingsSeekBarColourNoticeOwn": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarColourNoticeUse": "Use the colours below for {plugin}",
-  "@settingsSeekBarColourNoticeUse": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarColourNoticeMine": "{plugin} uses the colours below instead of the plugin's.",
-  "@settingsSeekBarColourNoticeMine": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarColourNoticeBack": "Give {plugin} its plugin colours back",
-  "@settingsSeekBarColourNoticeBack": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarRemovePlugin": "Remove plugin",
   "settingsSeekBarLockedOff": "Off",
   "settingsSeekBarLockedImage": "Plugin image",

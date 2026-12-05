@@ -3809,26 +3809,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.';
 
   @override
-  String settingsSeekBarColourNoticeOwn(String plugin) {
-    return '$plugin đang dùng màu riêng của plugin, nên màu dưới đây chưa áp cho nó.';
-  }
-
-  @override
-  String settingsSeekBarColourNoticeUse(String plugin) {
-    return 'Dùng màu dưới đây cho $plugin';
-  }
-
-  @override
-  String settingsSeekBarColourNoticeMine(String plugin) {
-    return '$plugin đang dùng màu dưới đây thay cho màu của plugin.';
-  }
-
-  @override
-  String settingsSeekBarColourNoticeBack(String plugin) {
-    return 'Trả $plugin về màu plugin';
-  }
-
-  @override
   String get settingsSeekBarRemovePlugin => 'Gỡ plugin';
 
   @override

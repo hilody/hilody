@@ -4169,26 +4169,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'This plugin sets no colours of its own, so it follows the Colour section of the Seek bar page.';
 
   @override
-  String settingsSeekBarColourNoticeOwn(String plugin) {
-    return '$plugin uses its own colours from the plugin, so the colours below do not apply to it yet.';
-  }
-
-  @override
-  String settingsSeekBarColourNoticeUse(String plugin) {
-    return 'Use the colours below for $plugin';
-  }
-
-  @override
-  String settingsSeekBarColourNoticeMine(String plugin) {
-    return '$plugin uses the colours below instead of the plugin\'s.';
-  }
-
-  @override
-  String settingsSeekBarColourNoticeBack(String plugin) {
-    return 'Give $plugin its plugin colours back';
-  }
-
-  @override
   String get settingsSeekBarRemovePlugin => 'Remove plugin';
 
   @override

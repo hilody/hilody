@@ -39,7 +39,6 @@ import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru/src/screens/settings/state/display_settings.dart';
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_all_plugins_sheet.dart';
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_group.dart';
-import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_notice.dart';
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_plugin_sheet.dart';
 import 'package:kanaru/src/screens/settings/ui/appearance/seek_bar_style_labels.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -580,42 +579,16 @@ void main() {
       await settle();
       await shot('1-neon-chosen');
 
-      // -- Màu notice, both variants (Neon has own colours) -----------------
-      await reveal(find.byType(SeekBarPluginColourNotice));
+      // -- no Màu notice on the page for a plugin with own colours ----------
       final neon = nameOf('neon');
       check(
-        find.text(t.settingsSeekBarColourNoticeUse(neon)).evaluate().isNotEmpty,
-        'colour notice (own): action "Dùng màu dưới đây cho $neon" missing',
+        find.textContaining('màu riêng của plugin').evaluate().isEmpty &&
+            find.textContaining('màu dưới đây thay cho').evaluate().isEmpty,
+        'page shows a Màu notice for Neon',
       );
-      await shot('notice-own');
-      await tapC(find.text(t.settingsSeekBarColourNoticeUse(neon)));
-      await settle();
       var spec = list().firstWhere((p) => p.installId == ids['neon']).spec!;
       var origin = pluginOrigin(spec);
-      check(
-        origin.usesMyColour(
-          container.read(seekStyleTuningProvider),
-          ids['neon']!,
-        ),
-        'colour notice action did not write colour: mine',
-      );
-      check(
-        find
-            .text(t.settingsSeekBarColourNoticeBack(neon))
-            .evaluate()
-            .isNotEmpty,
-        'colour notice (mine): action "Trả $neon về màu plugin" missing',
-      );
-      await shot('notice-mine');
-      await tapC(find.text(t.settingsSeekBarColourNoticeBack(neon)));
-      await settle();
-      check(
-        !origin.usesMyColour(
-          container.read(seekStyleTuningProvider),
-          ids['neon']!,
-        ),
-        'colour notice back action did not remove colour',
-      );
+      await shot('page-neon-no-notice');
 
       // -- plugin sheet: Neon ---------------------------------------------------
       await openPluginSheet('neon');
@@ -795,14 +768,6 @@ void main() {
       await shot('sheet-runner-roleonly');
       await closeSheet();
       await reveal(group());
-      check(
-        find.byType(SeekBarPluginColourNotice).evaluate().isEmpty ||
-            find
-                .text(t.settingsSeekBarColourNoticeUse(nameOf('runner')))
-                .evaluate()
-                .isEmpty,
-        'Runner (no own colours) shows a colour notice action',
-      );
       // ★ switch for a flat plugin.
       await openPluginSheet('ghost');
       await scrollSheet(-3000);

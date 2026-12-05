@@ -15,7 +15,6 @@ import '../../../../playback/state/waveform_providers.dart';
 import '../../../../playback/ui/seek_bar_look.dart';
 import 'seek_bar_colour_boxes.dart';
 import 'seek_bar_colour_labels.dart';
-import 'seek_bar_plugin_notice.dart';
 import 'seek_bar_style_labels.dart';
 
 /// The colour dialog as the section calls it: [showKColorPicker] unless a
@@ -64,7 +63,6 @@ class SeekBarColourSection extends ConsumerWidget {
               onPressed: () => _reset(context, ref, paint),
             ),
       children: [
-        const SeekBarPluginColourNotice(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
           child: Column(
