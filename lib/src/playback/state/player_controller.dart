@@ -11,6 +11,7 @@ import '../../platform/domain/settings_store.dart';
 import '../data/queue_repository.dart';
 import '../domain/audio_engine.dart';
 import '../domain/cleanup_kind.dart';
+import '../domain/remote_duration_store.dart';
 import '../domain/remote_playback.dart';
 import '../domain/removed_queue_entry.dart';
 import '../domain/replaced_queue.dart';
@@ -68,6 +69,7 @@ class PlayerController implements PlaybackCommands {
     this._undoWindow = const Duration(seconds: 4),
     this._focusTimeout = const Duration(seconds: 2),
     this._remote = const NoRemotePlayback(),
+    this._durations = const NoRemoteDurationStore(),
 
     /// Makes the one-shot timer that bounds the port's answer after a remote
     /// entry failed; tests fire it by hand.
@@ -116,6 +118,7 @@ class PlayerController implements PlaybackCommands {
   final Duration _undoWindow;
   final Duration _focusTimeout;
   final RemotePlayback _remote;
+  final RemoteDurationStore _durations;
   final Timer Function(Duration, void Function()) _oneShot;
   final Timer Function(Duration, void Function()) _stallTicker;
   final int Function() _mono;
@@ -188,6 +191,9 @@ class PlayerController implements PlaybackCommands {
   bool _forceReload = false;
   bool _dirty = false;
   bool _disposed = false;
+
+  /// Tracks whose measured length was handed to [_durations] in this session.
+  final Set<TrackId> _durationOffered = {};
   int _failuresInRow = 0;
   final Set<int> _bad = {};
   int? _savedCurrent;

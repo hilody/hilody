@@ -9,6 +9,7 @@ extension _Events on PlayerController {
       case EngineLoaded(:final token, :final duration):
         if (token != _loaded) return;
         _duration = duration;
+        _storeRemoteDuration(token, duration);
         _loadedOk = true;
         _failuresInRow = 0;
         _trackFails = null;
@@ -224,5 +225,31 @@ extension _Events on PlayerController {
     _position = _duration ?? _position;
     _saveNow();
     _notice(const QueueEnd());
+  }
+}
+
+/// A remote row a plugin gave no length for gets the length the engine
+/// measured, once.
+extension _RemoteDuration on PlayerController {
+  /// Fire and forget: a failed write is logged and never reaches playback.
+  /// The track id is read now, so a quick switch of entries cannot send the
+  /// length to another row; the store itself only fills an empty remote row.
+  void _storeRemoteDuration(EngineToken token, Duration duration) {
+    if (_disposed) return;
+    final info = _remoteUri[token];
+    final known = info?.durationMs;
+    if (info == null || (known != null && known > 0)) return;
+    final ms = duration.inMilliseconds;
+    if (ms <= 0) return;
+    final index = _queue.indexOfEntry(token.entryId);
+    if (index < 0) return;
+    final id = _queue.items[index].trackId;
+    if (!_durationOffered.add(id)) return;
+    unawaited(
+      _durations.storeIfMissing(id, ms).catchError((Object e, StackTrace st) {
+        _durationOffered.remove(id);
+        _log.warning('storing the duration of $id failed: $e', e, st);
+      }),
+    );
   }
 }

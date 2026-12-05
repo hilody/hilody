@@ -48,6 +48,7 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
     titles: ref.read(trackTitleLookupProvider),
     listens: ref.read(listenRecorderProvider),
     remote: ref.read(remotePlaybackProvider),
+    durations: ref.read(remoteDurationStoreProvider),
   );
   // Registered before the controller's dispose: the subscription is cancelled
   // first, then the controller closes its streams. The recorder outlives the

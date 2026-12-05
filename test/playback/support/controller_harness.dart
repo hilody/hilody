@@ -13,8 +13,10 @@ import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/playback_focus.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
+import 'package:kanaru/src/playback/domain/remote_duration_store.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/playback/data/play_log_writer.dart';
+import 'package:kanaru/src/playback/data/remote_duration_writer.dart';
 import 'package:kanaru/src/playback/state/listen_recorder.dart';
 import 'package:kanaru/src/playback/state/player_controller.dart';
 
@@ -103,7 +105,10 @@ class Harness {
     /// local ones in `h.tracks` (so `[R0, R1, L2, L3]` is two and two).
     int remoteTracks = 0,
     String installId = 'inst-1',
-    int remoteDurationMs = 200000,
+    int? remoteDurationMs = 200000,
+
+    /// Where measured remote lengths go; null = the real writer on [db].
+    RemoteDurationStore? durations,
   }) async {
     final db = openTestDb();
     final ids = <TrackId>[];
@@ -123,7 +128,8 @@ class Harness {
           status: TrackStatus.remote,
         );
         await db.customStatement(
-          'UPDATE tracks SET duration_ms = $remoteDurationMs WHERE id = $id',
+          'UPDATE tracks SET duration_ms = ${remoteDurationMs ?? 'NULL'} '
+          'WHERE id = $id',
         );
         ids.add(TrackId(id));
       }
@@ -146,6 +152,7 @@ class Harness {
     h._wrapTitles = wrapTitles;
     h._focusTimeout = focusTimeout;
     h._remote = remote;
+    h._durations = durations;
     await prepare?.call(h);
     h._makeController();
     return h;
@@ -155,6 +162,7 @@ class Harness {
   TrackTitleLookup Function(TrackTitleLookup real)? _wrapTitles;
   Duration _focusTimeout = const Duration(seconds: 2);
   RemotePlayback? _remote;
+  RemoteDurationStore? _durations;
 
   void _makeController() {
     final real = _remote == null
@@ -183,6 +191,7 @@ class Harness {
       random: Random(7),
       focusTimeout: _focusTimeout,
       remote: _remote ?? const NoRemotePlayback(),
+      durations: _durations ?? RemoteDurationWriter(db),
       oneShot: failureTicker.call,
       stallTicker: stallTicker.call,
       monotonicMs: () => stallMs,
