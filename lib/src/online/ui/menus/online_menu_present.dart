@@ -49,6 +49,7 @@ Future<void> openOnlineSongMenu(
     final acts = OnlineMenuActions(container, installId);
     final spec = buildOnlineSongMenu(
       l10n: l10n,
+      installId: installId,
       card: card,
       sourceName: source,
       favorite: favorite,

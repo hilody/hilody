@@ -6,6 +6,7 @@ import '../../../foundation/format/duration_clock.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_capabilities.dart';
+import '../rows/online_card_cover.dart' show onlineCardCoverRef;
 
 /// What the rows of an online song menu do once chosen. The menu has closed
 /// by then; each gets the root navigator's context.
@@ -49,6 +50,7 @@ CardRef? menuArtistOf(
 /// download, no "open on".
 MenuSpec buildOnlineSongMenu({
   required AppLocalizations l10n,
+  required String installId,
   required OnlineCard card,
   required String sourceName,
   required bool favorite,
@@ -66,6 +68,7 @@ MenuSpec buildOnlineSongMenu({
       note: duration == null
           ? sourceName
           : '$sourceName · ${formatClock(duration)}',
+      remoteCover: onlineCardCoverRef(installId, card),
       seed: card.id,
     ),
     groups: [

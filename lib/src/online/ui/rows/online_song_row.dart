@@ -3,9 +3,11 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/songs/song_tile_cover.dart' show SongPlayingOverlay;
 import '../../../playback/state/playback_providers.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
+import 'online_card_cover.dart';
 import 'online_card_open.dart';
 import 'online_favorite_button.dart';
 import 'online_row_actions.dart';
@@ -22,10 +24,17 @@ class OnlineSongRow extends ConsumerWidget {
     required this.card,
     required this.listKey,
     this.rank,
+    this.number,
     this.position,
     this.showPlays = false,
     this.onPlay,
-  }) : assert(rank == null || position == null, 'a row has one number');
+  }) : assert(
+         (rank == null ? 0 : 1) +
+                 (number == null ? 0 : 1) +
+                 (position == null ? 0 : 1) <=
+             1,
+         'a row has one number',
+       );
 
   final OnlineCard card;
   final OnlineListKey listKey;
@@ -33,9 +42,14 @@ class OnlineSongRow extends ConsumerWidget {
   /// Position in a list the plugin ranked (1-based); shown on the cover.
   final int? rank;
 
-  /// Track number of an album page (1-based, plugin order): the row has no
-  /// cover, draws the number (the equalizer while it plays) and tags a track
+  /// Track number of an album page (1-based, plugin order): a badge on the
+  /// cover, like the track number on library album pages. Also tags a track
   /// that has lyrics.
+  final int? number;
+
+  /// Numbered-column mode (no cover, the number replaces it, the equalizer
+  /// while it plays). Not used by any page now; kept for a later setting that
+  /// chooses numbered rows over covers.
   final int? position;
 
   /// Appends "· N lượt nghe" to the second line when the plugin gave a count.
@@ -75,11 +89,11 @@ class OnlineSongRow extends ConsumerWidget {
     ].whereType<String>().join(' · ');
     return KMediaCard(
       title: card.title,
-      titleLabel: position != null && card.hasLyrics
+      titleLabel: (number != null || position != null) && card.hasLyrics
           ? l10n.onlineLyricsBadge
           : null,
       line2: line2.isEmpty ? null : line2,
-      leading: position == null ? _cover(round) : null,
+      leading: position == null ? _cover(playing) : null,
       position: position,
       circleLeading: round,
       top: duration == null ? null : Text(formatClock(duration)),
@@ -93,24 +107,33 @@ class OnlineSongRow extends ConsumerWidget {
     );
   }
 
-  Widget _cover(bool round) {
-    final cover = KCover(
-      image: null,
-      size: KMediaCard.coverSize,
-      placeholderSeed: card.id,
-      circle: round,
+  Widget _cover(bool playing) {
+    final cover = OnlineCardCover(
+      installId: listKey.installId,
+      card: card,
+      dimension: KMediaCard.coverSize,
       radius: KMediaCard.coverRadius,
     );
     final rank = this.rank;
-    if (rank == null) return cover;
+    final badge = rank ?? number;
+    if (badge == null && !playing) return cover;
     return Stack(
       children: [
         cover,
-        PositionedDirectional(
-          bottom: KSpace.x1,
-          end: KSpace.x1,
-          child: KCoverNumberBadge(number: rank, top: rank <= 3),
-        ),
+        // Same mark over the cover as library rows.
+        if (playing)
+          const Positioned.fill(
+            child: SongPlayingOverlay(radius: KMediaCard.coverRadius),
+          ),
+        if (badge != null)
+          PositionedDirectional(
+            bottom: KSpace.x1,
+            end: KSpace.x1,
+            child: KCoverNumberBadge(
+              number: badge,
+              top: rank != null && rank <= 3,
+            ),
+          ),
       ],
     );
   }

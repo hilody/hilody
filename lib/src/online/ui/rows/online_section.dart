@@ -44,6 +44,7 @@ List<Widget> onlineSectionSlivers(
               card: section.cards[i],
               installId: listKey.installId,
               builder: (_, onOpen) => OnlineTopResultCard(
+                installId: listKey.installId,
                 card: section.cards[i],
                 onPlay: playOf(section.cards[i]),
                 onOpen: onOpen,

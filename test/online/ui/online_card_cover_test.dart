@@ -122,4 +122,14 @@ void main() {
     await tester.pump();
     expect(tester.widget<KCover>(find.byType(KCover)).circle, isFalse);
   });
+
+  test('a page ref has the item key of the card that opened it', () {
+    final card = _card(OnlineCardKind.artist);
+    expect(
+      remoteCoverItemKey(
+        onlineItemCoverRef('inst', card.kind, card.id, card.artworkUrl),
+      ),
+      remoteCoverItemKey(onlineCardCoverRef('inst', card)),
+    );
+  });
 }

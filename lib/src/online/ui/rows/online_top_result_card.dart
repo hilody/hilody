@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/contract/online_card.dart';
+import 'online_card_cover.dart';
 import 'online_card_kind_label.dart';
 
 /// The "top result" card of a results page: cover, title, "kind · artist" and
@@ -14,11 +15,13 @@ import 'online_card_kind_label.dart';
 class OnlineTopResultCard extends StatefulWidget {
   const OnlineTopResultCard({
     super.key,
+    required this.installId,
     required this.card,
     this.onPlay,
     this.onOpen,
   });
 
+  final String installId;
   final OnlineCard card;
   final VoidCallback? onPlay;
 
@@ -92,11 +95,10 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
     final head = Row(
       spacing: KSpace.x4,
       children: [
-        KCover(
-          image: null,
-          size: OnlineTopResultCard._cover,
-          placeholderSeed: card.id,
-          circle: card.kind == OnlineCardKind.artist,
+        OnlineCardCover(
+          installId: widget.installId,
+          card: card,
+          dimension: OnlineTopResultCard._cover,
           radius: KMediaCard.coverRadius,
         ),
         Expanded(
