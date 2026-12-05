@@ -6,8 +6,9 @@ import 'online_card_cover.dart';
 import 'online_card_open.dart';
 
 /// A card of a `shelf` section or a grid: placeholder cover, title and artist
-/// (a blank line when it has none, so the cards keep one height). An album or artist card of a plugin that declares the matching
-/// page opens it on tap; other cards do nothing. Artists are round.
+/// (a blank line when it has none, so the cards keep one height). An album or
+/// artist card of a plugin that declares the matching page opens it on tap;
+/// other cards do nothing. Artists are round.
 class OnlineCardTile extends StatelessWidget {
   const OnlineCardTile({
     super.key,
