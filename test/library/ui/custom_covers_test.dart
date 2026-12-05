@@ -57,10 +57,11 @@ Future<LibraryHarness> _pump(
   return h;
 }
 
-/// Waits for [done] (a cover change). The store's chain waits on the lists'
-/// throttled reloads in fake time and reads files in real time, so each round
-/// steps the fake clock and lets the real event loop run. Callers then wait
-/// for what they assert; no fixed number of rounds stands in for the file I/O.
+/// Waits for [done] (a cover change). It waits for the change to finish: the
+/// listeners and lists reload on fake-time timers, and the store reads and
+/// deletes files in real time, so each round steps the fake clock and lets the
+/// real event loop run. Callers then wait for what they assert; no fixed
+/// number of rounds stands in for the file I/O.
 Future<void> _untilDone(WidgetTester tester, Future<void> done) async {
   var finished = false;
   unawaited(done.whenComplete(() => finished = true));
@@ -72,6 +73,29 @@ Future<void> _untilDone(WidgetTester tester, Future<void> done) async {
     what: 'cover change done',
   );
   await done;
+}
+
+/// Waits until Blue's file answer arrived: the index lists Blue and its shown
+/// cover is no longer loading (before the index lists it, the cover is the
+/// source one). A negative assert after it tests the answer, not a missing one.
+Future<void> _untilBlueAnswered(WidgetTester tester, LibraryHarness h) async {
+  final query = (
+    item: (kind: CustomCoverKind.album, itemKey: albumId('Blue', 'Zed')),
+    automaticCoverKey: 'aaaaaaaaaaaaaaaa',
+  );
+  await pumpUntil(
+    tester,
+    () =>
+        (h.container
+                .read(customCoverIndexProvider(CustomCoverKind.album))
+                .value
+                ?.contains(query.item.itemKey) ??
+            false) &&
+        h.container.read(shownCoverProvider(query)) is! ShownCoverLoading,
+    what: 'the file answer for Blue',
+  );
+  // One frame so the tiles rebuild from that answer.
+  await tester.pump();
 }
 
 /// Waits until exactly [count] [T] covers on screen show a custom file.
@@ -340,6 +364,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     await h.settle(tester);
+    await _untilBlueAnswered(tester, h);
     expect(_images<AlbumCover>(tester).where(_isCustom), isEmpty);
     expect(_tintPalette(tester), [_trackTint]);
     await unmountApp(tester);
@@ -401,6 +426,7 @@ void main() {
       'ab/${'c' * 32}',
     );
     await h.settle(tester, rounds: 4);
+    await _untilBlueAnswered(tester, h);
     expect(_images<AlbumCover>(tester).where(_isCustom), isEmpty);
     expect(find.byType(AlbumCover), findsNWidgets(3));
     await unmountApp(tester);
