@@ -250,6 +250,7 @@ class _Cover extends ConsumerWidget {
       size: CoverSize.thumb,
       dimension: KMediaCard.coverSize,
       radius: radius,
+      remote: info?.remote,
     );
     if (!current) return cover;
     final scheme = Theme.of(context).colorScheme;

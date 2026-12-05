@@ -37,6 +37,7 @@ class StripCover extends ConsumerWidget {
       seed: info?.coverSeed ?? '',
       size: rect.width > 120 ? CoverSize.full : CoverSize.thumb,
       dimension: rect.width,
+      remote: info?.remote,
       radius:
           BorderRadius.lerp(
             _stripCoverRadius,

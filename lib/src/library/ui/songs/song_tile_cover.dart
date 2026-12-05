@@ -58,6 +58,7 @@ class SongTileCover extends StatelessWidget {
             size: CoverSize.thumb,
             dimension: KMediaCard.coverSize,
             radius: radius,
+            remote: info.remote,
           ),
         if (current && !missing)
           const Positioned.fill(child: SongPlayingOverlay(radius: radius)),

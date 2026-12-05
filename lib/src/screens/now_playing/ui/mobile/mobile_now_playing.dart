@@ -236,6 +236,7 @@ class _Cover extends ConsumerWidget {
             seed: loaded?.coverSeed ?? '',
             size: CoverSize.full,
             dimension: side,
+            remote: loaded?.remote,
           ),
         ),
       ),

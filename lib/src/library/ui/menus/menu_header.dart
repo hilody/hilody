@@ -118,6 +118,7 @@ class MenuHeaderView extends StatelessWidget {
             size: CoverSize.thumb,
             dimension: side,
             radius: radius,
+            remote: header.remote,
           ),
         );
       case MenuImage.album:

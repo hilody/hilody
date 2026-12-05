@@ -6,6 +6,9 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../media/domain/cover_files.dart';
+import '../../media/domain/remote_covers.dart';
+import '../../media/domain/remote_track_info.dart';
+import '../../media/state/remote_covers_provider.dart';
 import '../../platform/state/platform_providers.dart';
 import '../state/cover_providers.dart';
 
@@ -15,6 +18,11 @@ import '../state/cover_providers.dart';
 /// [coverMissesProvider] so the scanner can extract it again. After the
 /// covers are extracted the widget stays on the placeholder until it is
 /// rebuilt with a new key or remounted.
+///
+/// A track without a valid [coverKey] that came from a plugin ([remote]) shows
+/// the cover the remote covers port holds for it (the 256 px file, or the
+/// 1024 px one for [CoverSize.full]); a local cover always wins and the port
+/// is not read for it.
 class TrackCover extends ConsumerStatefulWidget {
   const TrackCover({
     super.key,
@@ -24,6 +32,7 @@ class TrackCover extends ConsumerStatefulWidget {
     required this.dimension,
     this.radius,
     this.circle = false,
+    this.remote,
   });
 
   final String? coverKey;
@@ -32,6 +41,7 @@ class TrackCover extends ConsumerStatefulWidget {
   final double dimension;
   final BorderRadius? radius;
   final bool circle;
+  final RemoteTrackInfo? remote;
 
   @override
   ConsumerState<TrackCover> createState() => _TrackCoverState();
@@ -76,7 +86,22 @@ class _TrackCoverState extends ConsumerState<TrackCover> {
 
   @override
   Widget build(BuildContext context) {
-    final file = _missing ? null : _file;
+    var file = _missing ? null : _file;
+    final remote = widget.remote;
+    if (_file == null && remote != null) {
+      final result = ref.watch(
+        remoteCoverProvider((
+          ref: remoteCoverOfTrack(remote),
+          urgent: widget.size == CoverSize.full,
+        )),
+      );
+      if (result.value case RemoteCoverFiles(
+        :final thumbPath,
+        :final fullPath,
+      )) {
+        file = File(widget.size == CoverSize.full ? fullPath : thumbPath);
+      }
+    }
     return KCover(
       image: file == null ? null : FileImage(file),
       size: widget.dimension,

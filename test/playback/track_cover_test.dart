@@ -4,12 +4,16 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/media/domain/cover_files.dart';
+import 'package:kanaru/src/media/domain/remote_covers.dart';
+import 'package:kanaru/src/media/domain/remote_track_info.dart';
+import 'package:kanaru/src/media/state/remote_covers_provider.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/playback/state/cover_providers.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../support/async_settle.dart';
+import '../support/fake_remote_covers.dart';
 import '../support/test_app_paths.dart';
 
 void main() {
@@ -83,5 +87,107 @@ void main() {
     );
     expect(tester.widget<KCover>(find.byType(KCover)).image, isNotNull);
     expect(misses, isEmpty);
+  });
+
+  group('remote cover', () {
+    const remote = RemoteTrackInfo(
+      sourceId: 1,
+      installId: 'inst',
+      locator: 'a',
+      coverUrl: 'https://cdn.example/a.jpg',
+    );
+    const files = RemoteCoverFiles(
+      thumbPath: '/cache/online-covers/g/a.thumb.jpg',
+      fullPath: '/cache/online-covers/g/a.full.jpg',
+    );
+
+    Widget remoteApp(
+      FakeRemoteCovers covers, {
+      String? coverKey,
+      CoverSize size = CoverSize.thumb,
+      bool show = true,
+    }) => ProviderScope(
+      overrides: [
+        appPathsProvider.overrideWithValue(TestAppPaths.single(cache)),
+        coverMissesProvider.overrideWithValue(sink),
+        remoteCoversProvider.overrideWithValue(covers),
+      ],
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: show
+            ? TrackCover(
+                coverKey: coverKey,
+                seed: 'album',
+                size: size,
+                dimension: 48,
+                remote: remote,
+              )
+            : const SizedBox(),
+      ),
+    );
+
+    ImageProvider? shown(WidgetTester tester) {
+      final image = tester.widget<KCover>(find.byType(KCover)).image;
+      return image;
+    }
+
+    testWidgets('shows the thumb file, and the full file at full size', (
+      tester,
+    ) async {
+      final covers = FakeRemoteCovers(answer: files);
+      addTearDown(covers.close);
+      await tester.pumpWidget(remoteApp(covers));
+      await tester.pump();
+      expect((shown(tester) as FileImage).file.path, files.thumbPath);
+      expect(covers.loads.single.urgent, isFalse);
+
+      final full = FakeRemoteCovers(answer: files);
+      addTearDown(full.close);
+      await tester.pumpWidget(remoteApp(full, size: CoverSize.full));
+      await tester.pump();
+      expect((shown(tester) as FileImage).file.path, files.fullPath);
+      expect(full.loads.single.urgent, isTrue);
+    });
+
+    testWidgets('a miss is the placeholder and no cover miss is reported', (
+      tester,
+    ) async {
+      final covers = FakeRemoteCovers(answer: const RemoteCoverNone());
+      addTearDown(covers.close);
+      await tester.pumpWidget(remoteApp(covers));
+      await tester.pump();
+      expect(shown(tester), isNull);
+      expect(misses, isEmpty);
+    });
+
+    testWidgets('a valid local key wins: the port is never asked', (
+      tester,
+    ) async {
+      final file = File(
+        '${cache.path}/${coverRelativePath(key, CoverSize.thumb)}',
+      )..createSync(recursive: true);
+      file.writeAsBytesSync(const [0]);
+      final covers = FakeRemoteCovers(answer: files);
+      addTearDown(covers.close);
+      await tester.runAsync(
+        () => tester.pumpWidget(remoteApp(covers, coverKey: key)),
+      );
+      await tester.pump();
+      expect(covers.loads, isEmpty);
+      expect((shown(tester) as FileImage).file.path, file.path);
+    });
+
+    testWidgets('removing the widget releases the load', (tester) async {
+      final covers = FakeRemoteCovers();
+      addTearDown(covers.close);
+      await tester.pumpWidget(remoteApp(covers));
+      await tester.pump();
+      expect(covers.held, 1);
+      await tester.pumpWidget(remoteApp(covers, show: false));
+      await tester.pump();
+      await tester.pump();
+      expect(covers.held, 0);
+      expect(covers.released, 1);
+    });
   });
 }

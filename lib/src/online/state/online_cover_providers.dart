@@ -1,0 +1,62 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
+
+import '../../library/data/scan/native_cover_import.dart';
+import '../../media/domain/remote_covers.dart';
+import '../../platform/state/platform_providers.dart';
+import '../../plugins/state/plugin_run_provider.dart';
+import '../../plugins/state/plugin_store_providers.dart';
+import '../data/cache/online_cover_cache.dart';
+import 'online_playback_providers.dart';
+
+/// Name of the folder that holds only downloaded plugin covers. The cache
+/// deletes whole install folders inside it, so it must never be pointed at a
+/// folder that holds anything else.
+const onlineCoversFolder = 'online-covers';
+
+/// The cache folder for [cacheDir]; the one place that builds the path.
+Directory onlineCoversDirectory(String cacheDir) =>
+    Directory(p.join(cacheDir, onlineCoversFolder));
+
+/// Refuses a root that is not the dedicated covers folder, so a wrong path
+/// can never make the cache delete other files.
+Directory checkedOnlineCoversRoot(Directory root) {
+  if (p.basename(p.normalize(root.path)) != onlineCoversFolder) {
+    throw ArgumentError.value(
+      root.path,
+      'root',
+      'must be the "$onlineCoversFolder" folder',
+    );
+  }
+  return root;
+}
+
+/// Where the cover cache keeps its files. Tests override it with a temp
+/// folder named `online-covers`.
+final onlineCoversRootProvider = Provider<Directory>(
+  (ref) => onlineCoversDirectory(ref.read(appPathsProvider).cacheDir.path),
+);
+
+/// Turns downloaded images into the two JPEG sizes. Tests override it so
+/// they do not need the native library.
+final onlineCoverImporterProvider = Provider<CoverImporter>(
+  (ref) => const RustCoverImporter(),
+);
+
+/// Covers of plugin items. App-lifetime: a plain provider that watches
+/// nothing, so its queue, files and watcher outlive every rebuild around it.
+/// The app hands it to the covers port in `lib/kanaru.dart`.
+final onlineRemoteCoversProvider = Provider<RemoteCovers>((ref) {
+  final cache = OnlineCoverCache(
+    rows: ref.read(pluginRowsProvider),
+    lockedIds: ref.read(onlineStreamingLocksProvider),
+    root: checkedOnlineCoversRoot(ref.read(onlineCoversRootProvider)),
+    client: ref.read(pluginHttpClientProvider),
+    importer: ref.read(onlineCoverImporterProvider),
+  );
+  ref.onDispose(() => unawaited(cache.close()));
+  return cache;
+});

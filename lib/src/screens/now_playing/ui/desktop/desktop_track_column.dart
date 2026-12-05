@@ -114,6 +114,7 @@ class _Artwork extends ConsumerWidget {
         size: CoverSize.full,
         dimension: side,
         radius: radius,
+        remote: info?.remote,
       ),
     );
   }

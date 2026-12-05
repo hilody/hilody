@@ -112,6 +112,7 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
         info.album,
       ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
       coverKey: info.coverKey,
+      remote: info.remote,
       seed: info.coverSeed,
     ),
     groups: withAdvanced(

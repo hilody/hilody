@@ -2,6 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/media/domain/cover_files.dart';
+import 'package:kanaru/src/media/domain/remote_covers.dart';
+import 'package:kanaru/src/media/domain/remote_track_info.dart';
+import 'package:kanaru/src/online/data/cache/cover_names.dart';
+import 'package:kanaru/src/online/data/cache/disk_lru.dart';
 import 'package:kanaru/src/platform/domain/media_controls.dart';
 import 'package:kanaru/src/playback/data/queue_repository.dart';
 import 'package:kanaru/src/playback/data/track_info_rows.dart';
@@ -12,6 +17,8 @@ import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/state/media_session_bridge.dart';
 
 import '../../support/async_settle.dart';
+import '../../support/fake_remote_covers.dart';
+import '../support/fake_remote_playback.dart';
 import '../support/controller_harness.dart';
 
 class FakeControls implements MediaControls {
@@ -85,8 +92,14 @@ void main() {
     bool startOnRestore = false,
     Future<void> Function(Harness h)? prepare,
     Duration focusTimeout = const Duration(seconds: 2),
+    int remoteTracks = 0,
+    RemoteCoverLoad Function(RemoteTrackInfo remote)? remoteArtOf,
   }) async {
-    h = await Harness.create(prepare: prepare);
+    h = await Harness.create(
+      prepare: prepare,
+      remoteTracks: remoteTracks,
+      remote: remoteTracks > 0 ? FakeRemotePlayback() : null,
+    );
     controls = FakeControls();
     dir = Directory.systemTemp.createTempSync('kanaru-bridge');
     bridge = MediaSessionBridge(
@@ -99,6 +112,7 @@ void main() {
         final path = '${dir.path}/$key.jpg';
         return artExists ? path : null;
       },
+      remoteArtOf: remoteArtOf,
       startOnRestore: startOnRestore,
       window: const Duration(milliseconds: 10),
       focusTimeout: focusTimeout,
@@ -589,6 +603,226 @@ void main() {
     final entry = h.c.queueState.currentItem!.entryId;
     expect(controls.updates.last.$1!.id, '$entry');
   });
+
+  group('remote art', () {
+    late FakeRemoteCovers covers;
+    RemoteCoverLoad ask(RemoteTrackInfo remote) =>
+        covers.load(remoteCoverOfTrack(remote), urgent: true);
+
+    RemoteCoverFiles files(String name) => RemoteCoverFiles(
+      thumbPath: '${dir.path}/$name.thumb.jpg',
+      fullPath: '${dir.path}/$name.full.jpg',
+    );
+
+    setUp(() => covers = FakeRemoteCovers());
+    tearDown(() => covers.close());
+
+    test('no art first, then the local file once the cover is there', () async {
+      await make(remoteTracks: 2, remoteArtOf: ask);
+      await h.play();
+      await settleAll();
+      expect(controls.updates.last.$1!.title, 'Shape of You');
+      expect(controls.updates.last.$1!.artUri, isNull);
+      expect(covers.loads.single.urgent, isTrue);
+      covers.loads.single.complete(files('a'));
+      await settleAll();
+      final art = controls.updates.last.$1!.artUri!;
+      expect(art, Uri.file(files('a').fullPath));
+      expect(art.scheme, 'file');
+      for (final (item, _) in controls.updates) {
+        expect(item?.artUri?.scheme ?? 'file', 'file');
+      }
+    });
+
+    test('entry A art never shows for entry B', () async {
+      await make(remoteTracks: 2, remoteArtOf: ask);
+      await h.play();
+      await settleAll();
+      await h.c.next();
+      await settleAll();
+      expect(covers.events, ['load 1', 'load 2', 'release 1']);
+      // A answers late (as a finished job would), B has none yet.
+      covers.loads[0].complete(files('a'));
+      await settleAll();
+      expect(controls.updates.last.$1!.title, 'Blinding Lights');
+      expect(controls.updates.last.$1!.artUri, isNull);
+      covers.loads[1].complete(files('b'));
+      await settleAll();
+      expect(controls.updates.last.$1!.artUri, Uri.file(files('b').fullPath));
+    });
+
+    test('a local entry releases the load and shows no remote art', () async {
+      await make(remoteTracks: 1, remoteArtOf: ask);
+      await h.play();
+      await settleAll();
+      covers.loads.single.complete(files('a'));
+      await settleAll();
+      expect(controls.updates.last.$1!.artUri, isNotNull);
+      await h.c.next();
+      await settleAll();
+      expect(covers.held, 0);
+      expect(controls.updates.last.$1!.title, 'T0');
+      expect(controls.updates.last.$1!.artUri, isNull);
+    });
+
+    test('the same entry published again keeps one load', () async {
+      await make(remoteTracks: 1, remoteArtOf: ask);
+      await h.play();
+      await settleAll();
+      await h.c.setShuffle(true);
+      await settleAll();
+      await h.c.setVolume(40);
+      await settleAll();
+      expect(covers.loads, hasLength(1));
+    });
+
+    test('clearing the queue releases the load', () async {
+      await make(remoteTracks: 1, remoteArtOf: ask);
+      await h.play();
+      await settleAll();
+      expect(covers.held, 1);
+      await h.c.clearQueue();
+      await settleAll();
+      expect(covers.held, 0);
+    });
+
+    test('dispose releases the load', () async {
+      await make(remoteTracks: 1, remoteArtOf: ask);
+      await h.play();
+      await settleAll();
+      expect(covers.held, 1);
+      bridge.dispose();
+      expect(covers.held, 0);
+    });
+
+    test('leaving an entry and coming back keeps its art', () async {
+      await make(remoteTracks: 2, remoteArtOf: ask);
+      await h.play();
+      await settleAll();
+      covers.loads.single.complete(files('a'));
+      await settleAll();
+      expect(controls.updates.last.$1!.artUri, isNotNull);
+      // The lookup for the next entry is slow; the user goes back meanwhile.
+      infoGate = Completer<void>();
+      await h.c.next();
+      await h.c.previousPressed();
+      await h.settle();
+      await bridge.flush();
+      infoGate!.complete();
+      infoGate = null;
+      await settleAll();
+      expect(controls.updates.last.$1!.title, 'Shape of You');
+      expect(controls.updates.last.$1!.artUri, Uri.file(files('a').fullPath));
+    });
+
+    test('stop keeps the entry and its art load', () async {
+      await make(remoteTracks: 1, remoteArtOf: ask);
+      await h.play();
+      await settleAll();
+      covers.loads.single.complete(files('a'));
+      await settleAll();
+      await h.c.stop();
+      await settleAll();
+      expect(covers.held, 1);
+      expect(controls.updates.last.$1!.artUri, isNotNull);
+    });
+
+    test('a malformed cover key does not hide the remote art', () async {
+      await make(
+        remoteTracks: 1,
+        remoteArtOf: ask,
+        prepare: (x) async {
+          await x.db.customStatement(
+            "UPDATE tracks SET cover_key = '../bad' WHERE status = 'remote'",
+          );
+        },
+      );
+      await h.play();
+      await settleAll();
+      expect(covers.loads, hasLength(1));
+      covers.loads.single.complete(files('a'));
+      await settleAll();
+      expect(controls.updates.last.$1!.artUri, Uri.file(files('a').fullPath));
+    });
+
+    test('a bridge without the hook asks nothing and shows no art', () async {
+      await make(remoteTracks: 1);
+      await h.play();
+      await settleAll();
+      expect(controls.updates.last.$1!.artUri, isNull);
+      expect(covers.loads, isEmpty);
+    });
+
+    test('a local cover wins: the remote hook is not asked', () async {
+      await make(
+        remoteTracks: 1,
+        remoteArtOf: ask,
+        prepare: (x) async {
+          await x.db.customStatement(
+            "UPDATE tracks SET cover_key = '$_coverKey'",
+          );
+        },
+      );
+      artExists = true;
+      await h.play();
+      await settleAll();
+      expect(covers.loads, isEmpty);
+      expect(controls.updates.last.$1!.artUri!.scheme, 'file');
+    });
+
+    test('eviction never removes the art the controls hold', () async {
+      final tmp = Directory.systemTemp.createTempSync('bridge-lru');
+      addTearDown(() => tmp.deleteSync(recursive: true));
+      final lru = DiskLru(
+        root: Directory('${tmp.path}/online-covers'),
+        capBytes: 400,
+      );
+      final group = coverGroupName('inst-1', 1);
+      Future<LruHit?> put(String item, int n) async {
+        final temp = (await lru.newTempDir(group))!;
+        final k = 'ab/${n.toRadixString(16).padLeft(32, '0')}';
+        final thumb = File(
+          '${temp.path}/${coverRelativePath(k, CoverSize.thumb)}',
+        )..createSync(recursive: true);
+        thumb.writeAsBytesSync(List.filled(50, 1));
+        final full = File(
+          '${temp.path}/${coverRelativePath(k, CoverSize.full)}',
+        )..createSync(recursive: true);
+        full.writeAsBytesSync(List.filled(100, 2));
+        return lru.commit(
+          group: group,
+          item: item,
+          coverKey: k,
+          thumbSource: thumb.path,
+          fullSource: full.path,
+        );
+      }
+
+      final itemA = remoteCoverItemKey(
+        const RemoteCoverRef(
+          installId: 'inst-1',
+          kind: RemoteCoverKind.track,
+          itemId: 'r0',
+        ),
+      );
+      final a = (await put(itemA, 1))!;
+      final lruCovers = _LruBackedLoad(lru, itemA, a);
+      await make(remoteTracks: 1, remoteArtOf: (_) => lruCovers.load());
+      await h.play();
+      await settleAll();
+      expect(lruCovers.held, isTrue);
+      for (var n = 2; n < 8; n++) {
+        await put('f$n'.padRight(64, '0'), n);
+      }
+      expect(File(a.fullPath).existsSync(), isTrue);
+      expect(File(a.thumbPath).existsSync(), isTrue);
+      await h.c.clearQueue();
+      await settleAll();
+      expect(lruCovers.held, isFalse);
+      await put('f9'.padRight(64, '0'), 9);
+      expect(File(a.fullPath).existsSync(), isFalse);
+    });
+  });
 }
 
 /// A saved session: the queue of all tracks, entry 2 current.
@@ -596,4 +830,42 @@ Future<void> _saved(Harness h) async {
   final items = await QueueRepository(h.db).replace(h.tracks, 1000);
   await h.settings.write('playback.queue.current_entry', items[2].entryId);
   await h.settings.write('playback.position_ms', 1000);
+}
+
+/// A load backed by a real [DiskLru]: holds the item while it is unreleased,
+/// like the online cache does.
+class _LruBackedLoad {
+  _LruBackedLoad(this.lru, this.item, this.hit);
+
+  final DiskLru lru;
+  final String item;
+  final LruHit hit;
+  var held = false;
+
+  RemoteCoverLoad load() {
+    lru.hold(item);
+    held = true;
+    return _Handle(this);
+  }
+}
+
+class _Handle implements RemoteCoverLoad {
+  _Handle(this._owner);
+
+  final _LruBackedLoad _owner;
+  var _released = false;
+
+  @override
+  Future<RemoteCoverResult> get result async => RemoteCoverFiles(
+    thumbPath: _owner.hit.thumbPath,
+    fullPath: _owner.hit.fullPath,
+  );
+
+  @override
+  void release() {
+    if (_released) return;
+    _released = true;
+    _owner.lru.unhold(_owner.item);
+    _owner.held = false;
+  }
 }

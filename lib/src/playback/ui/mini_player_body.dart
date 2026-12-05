@@ -54,6 +54,7 @@ class MiniPlayerBody extends ConsumerWidget {
               size: CoverSize.thumb,
               dimension: KMediaCard.coverSize,
               radius: KMediaCard.coverRadius,
+              remote: info?.remote,
             ),
           ),
           Expanded(
