@@ -135,31 +135,35 @@ void main() {
   });
 
   group('remote song head', () {
-    MenuHeader head({RemoteTrackInfo? remote, int? durationMs = 200000}) =>
-        buildSongMenu(
-          SongMenuData(
-            info: TrackInfo(
-              id: TrackId(1),
-              title: 'Blinding Lights',
-              status: TrackAvailability.remote,
-              relPath: 'x',
-              artist: 'The Weeknd',
-              album: 'After Hours',
-              durationMs: durationMs,
-              remote: remote,
-            ),
-            links: trackLinks(
-              artists: const [],
-              album: null,
-              folder: '',
-              sourceName: 'Audius',
-            ),
-            favorite: false,
-            selected: false,
-          ),
-          const MenuOrigin.list(),
-          env(),
-        ).header;
+    MenuHeader head({
+      RemoteTrackInfo? remote,
+      int? durationMs = 200000,
+      bool pluginGone = false,
+    }) => buildSongMenu(
+      SongMenuData(
+        info: TrackInfo(
+          id: TrackId(1),
+          title: 'Blinding Lights',
+          status: TrackAvailability.remote,
+          relPath: 'x',
+          artist: 'The Weeknd',
+          album: 'After Hours',
+          durationMs: durationMs,
+          remote: remote,
+        ),
+        links: trackLinks(
+          artists: const [],
+          album: null,
+          folder: '',
+          sourceName: 'Audius',
+          pluginGone: pluginGone,
+        ),
+        favorite: false,
+        selected: false,
+      ),
+      const MenuOrigin.list(),
+      env(),
+    ).header;
 
     const live = RemoteTrackInfo(
       sourceId: 2,
@@ -174,8 +178,8 @@ void main() {
     });
 
     test('a removed plugin says so and keeps the source name', () {
-      expect(head().note, 'Plugin removed · Audius');
-      expect(head().subtitle, 'The Weeknd');
+      expect(head(pluginGone: true).note, 'Plugin removed · Audius');
+      expect(head(pluginGone: true).subtitle, 'The Weeknd');
     });
   });
 

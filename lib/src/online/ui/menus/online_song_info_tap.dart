@@ -43,7 +43,7 @@ class OnlineSongInfoTap {
       ).timeout(menuLoadLimit);
       if (!root.mounted || menu == null || !menu.isCurrent) return;
       if (info == null) {
-        showAppSnackBar(root, l10n.libraryMenuLoadFailed);
+        showAppSnackBar(root, l10n.libraryInfoLoadFailed);
         return;
       }
       await showSongInfo(root, info, menuBelow: true, viaKeyboard: viaKeyboard);
@@ -51,7 +51,7 @@ class OnlineSongInfoTap {
       // The type only: a message may hold a link.
       _log.warning('opening the song info failed: ${e.runtimeType}');
       if (root.mounted && (menu?.isCurrent ?? false)) {
-        showAppSnackBar(root, l10n.libraryMenuLoadFailed);
+        showAppSnackBar(root, l10n.libraryInfoLoadFailed);
       }
     } finally {
       _running = false;

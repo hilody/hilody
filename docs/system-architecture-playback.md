@@ -156,7 +156,7 @@ from. `TrackArt.of(TrackInfo)` carries the local key, the seed and (plugin song)
 `TrackArt.local` is for album / folder / artist art that never has a remote; `TrackArt.remote` for a
 plugin card; `TrackArt.none` is the placeholder. There is no constructor with an optional remote, so a
 surface cannot forget it. A track without a valid `coverKey` that came from a plugin
-watches `remoteCoverProvider((ref: remoteCoverOfTrack(remote), urgent: size == CoverSize.full))` and
+watches `remoteCoverProvider((ref: art.remote, urgent: size == CoverSize.full))` (`TrackArt` already holds the ref) and
 shows the cached `thumb` (256 px) file, or the `full` one for `CoverSize.full`; until then, or on none,
 the placeholder. A local cover always wins and the port is not read for it. Call sites that show a
 song pass `TrackArt.of(info)` (every track surface: tiles, grid, selection row, song info hero, track

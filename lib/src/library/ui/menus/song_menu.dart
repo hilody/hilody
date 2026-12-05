@@ -120,8 +120,8 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
       duration: info.durationMs == null
           ? null
           : Duration(milliseconds: info.durationMs!),
-      // A row of a removed plugin has no plugin install any more.
-      pluginGone: remote && info.remote == null,
+      // The plugin install of a removed plugin's row is gone (`sources` stays).
+      pluginGone: remote && links.pluginGone,
     ),
     groups: withAdvanced(
       [

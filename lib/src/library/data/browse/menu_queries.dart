@@ -19,6 +19,13 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
   final row = await db
       .customSelect(
         'SELECT t.source_id, s.uid AS source_uid, s.name AS source_name, '
+        // A plugin source is live while its install is not removed and the
+        // source belongs to that install (same rule as
+        // `pluginSourceAccount`: a file or link reinstall is a new account).
+        "(s.kind = 'plugin' AND NOT EXISTS (SELECT 1 FROM plugins p "
+        'WHERE p.install_id = s.root AND p.removed_at IS NULL '
+        "AND s.account IS (CASE WHEN p.origin = 'repo' THEN NULL "
+        "ELSE 'install:' || p.installed_at END))) AS plugin_gone, "
         't.album, t.album_artist, t.album_display_artist, t.album_artist_key, t.album_title_key, '
         '(SELECT aa.artist_key FROM track_album_artists aa '
         'WHERE aa.track_id = t.id ORDER BY aa.position LIMIT 1) AS owner_key, '
@@ -30,6 +37,7 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
         readsFrom: {
           db.tracks,
           db.sources,
+          db.plugins,
           db.sourceMounts,
           db.trackAlbumArtists,
         },
@@ -89,6 +97,7 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
       row.read<String>('locator'),
     ),
     sourceName: row.read<String>('source_name'),
+    pluginGone: row.read<bool>('plugin_gone'),
   );
 }
 
