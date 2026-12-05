@@ -112,7 +112,10 @@ void main() {
     test('a snapshot that never comes is remote, never removed', () async {
       rig = await ImplRig.start(rows: (w) => SilentRows(w.db));
       final pending = rig.port.urlFor(rig.ref());
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await until(
+        () => rig.w.manual.pendingTimers > 0,
+        what: 'the ready-wait timer to start',
+      );
       rig.w.manual.advance(implLimits.readyWait);
       expect(await pending, const Unplayable(UnplayableReason.remote));
     });

@@ -16,6 +16,7 @@ import 'package:kanaru/src/ai/domain/tools/tool_env.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
 import 'loop_fixtures.dart';
+import '../../../support/async_settle.dart';
 
 FakeTool writeTool(
   String name, {
@@ -27,6 +28,7 @@ FakeTool writeTool(
   onRun: onRun,
 );
 
+// reuse-ok: test-real-sleep: setup: lets the in-memory loop run on to its next waiting point; the fake runner has no signal for it
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
 
 void main() {
@@ -104,7 +106,10 @@ void main() {
     );
     final first = await rig.driver.send([const TextPart('one')]);
     expect(first, isA<DriverStarted>());
-    await settle();
+    await until(
+      () => rig.driver.turnState == TurnState.streaming,
+      what: 'turn state streaming',
+    );
     expect(rig.driver.turnState, TurnState.streaming);
 
     final second = await rig.driver.send([const TextPart('two')]);
@@ -126,6 +131,7 @@ void main() {
           writeTool(
             'play_tracks',
             onRun: (_, _) async {
+              // reuse-ok: test-real-sleep: simulated-latency: the fake tool takes 30 ms, so the two Allows overlap in time
               await Future<void>.delayed(const Duration(milliseconds: 30));
               order.add('play_tracks');
               return ToolOutcome.ok('{}');
@@ -203,7 +209,10 @@ void main() {
         ],
       );
       final started = await rig.driver.send([const TextPart('go')]);
-      await settle();
+      await until(
+        () => rig.driver.turnState == TurnState.runningTools,
+        what: 'turn state runningTools',
+      );
       expect(rig.driver.turnState, TurnState.runningTools);
 
       // A plugin or model switch stops the turn first.
@@ -582,6 +591,7 @@ void main() {
         script: [
           (ctl) async {
             ctl.onDelta('a');
+            // reuse-ok: test-real-sleep: simulated-latency: the fake plugin spaces its two stream deltas by 5 ms
             await Future<void>.delayed(const Duration(milliseconds: 5));
             ctl.onDelta('b');
             return RunOk(replyJson('ab'), pluginVersion: '4');

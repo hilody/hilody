@@ -87,6 +87,7 @@ Future<void> settle(WidgetTester tester) async {
 Future<void> drainAfterAdd(WidgetTester tester) async {
   await tester.pump(const Duration(seconds: 5));
   await tester.runAsync(
+    // reuse-ok: test-real-sleep: setup: lets the picker database streams close after the toast; real I/O has no signal
     () => Future<void>.delayed(const Duration(milliseconds: 50)),
   );
   await tester.pump(const Duration(seconds: 1));

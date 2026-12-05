@@ -12,6 +12,7 @@ import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 
 import '../../database/support/test_db.dart';
 import '../../lyrics/support/fake_plugin_runner.dart';
+import '../../support/async_settle.dart';
 import 'support/impl_rig.dart';
 import 'support/proxy_net.dart';
 
@@ -52,15 +53,17 @@ void main() {
     await impl.listener.ready;
     final port = impl.listener.port!;
     container.dispose();
-    var refused = false;
-    for (var i = 0; i < 100 && !refused; i++) {
-      try {
-        (await Socket.connect(InternetAddress.loopbackIPv4, port)).destroy();
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      } on SocketException {
-        refused = true;
-      }
-    }
-    expect(refused, isTrue, reason: 'the port still accepts connections');
+    await until(
+      () async {
+        try {
+          (await Socket.connect(InternetAddress.loopbackIPv4, port)).destroy();
+          return false;
+        } on SocketException {
+          return true;
+        }
+      },
+      timeout: const Duration(seconds: 2),
+      what: 'the port to refuse connections',
+    );
   });
 }

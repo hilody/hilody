@@ -179,6 +179,7 @@ void main() {
       final failure = await refused(held.prepareFromFile(pickedZip()));
       expect(failure, isA<FileTimedOut>());
       late.complete(Ok(zip));
+      // reuse-ok: test-real-sleep: negative-wait: the late answer of a timed-out provider must not create a token; the check follows
       await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(tokens.length, 0);
     });
@@ -188,6 +189,7 @@ void main() {
       picker.onRead = (_, _) => late.future;
       await refused(held.prepareFromFile(pickedZip()));
       late.completeError(StateError('late'));
+      // reuse-ok: test-real-sleep: negative-wait: a late failure of the provider must not escape as an unhandled error
       await Future<void>.delayed(const Duration(milliseconds: 10));
     });
 

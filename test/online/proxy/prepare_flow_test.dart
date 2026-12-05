@@ -89,6 +89,7 @@ void main() {
     final opening = w.open(d);
     await until(() => w.runsOf('d').length == 1);
     await w.prepare(c);
+    // reuse-ok: test-real-sleep: negative-wait: a prepare that was not asked for must not have run; the check follows
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(w.runsOf('c'), isEmpty);
     expect(w.playthroughs.lookup(w.key(c)), isNotNull);

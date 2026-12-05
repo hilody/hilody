@@ -157,6 +157,7 @@ void main() {
         );
         await atBoundary.future;
         final requests = pr.w.fixture.requests.length;
+        // reuse-ok: test-real-sleep: negative-wait: no new upstream request may appear while the pump is idle; the check follows
         await Future<void>.delayed(const Duration(milliseconds: 50));
         pr.w.manual.advance(const Duration(minutes: 10));
         expect(pr.w.fixture.requests.length, requests, reason: 'idle upstream');

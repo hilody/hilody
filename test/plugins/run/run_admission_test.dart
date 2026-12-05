@@ -185,6 +185,7 @@ void main() {
         const Duration(milliseconds: 20),
         priority: true,
       );
+      // reuse-ok: test-real-sleep: clock-under-test: the real timer of acquireWithin (20 ms) races the release on purpose; both outcomes are checked
       await Future<void>.delayed(const Duration(milliseconds: 20));
       held.release();
       final result = await waiting;

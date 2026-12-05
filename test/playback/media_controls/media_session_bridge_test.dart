@@ -238,6 +238,7 @@ void main() {
       await make(startOnRestore: true);
       // Attached with nothing loaded: well past the window, nothing was sent
       // and the controls were not started.
+      // reuse-ok: test-real-sleep: negative-past-interval: outlasts the bridge window (10 ms in make() above) so a late publish would show; the log check follows
       await Future<void>.delayed(const Duration(milliseconds: 60));
       expect(controls.log, isEmpty);
       expect(controls.starts, 0);

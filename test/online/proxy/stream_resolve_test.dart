@@ -11,6 +11,7 @@ import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
 import '../../lyrics/support/fake_plugin_runner.dart';
 import '../../playback/support/manual_open_clock.dart';
+import '../../support/async_settle.dart';
 
 const _id = 'inst';
 
@@ -142,7 +143,10 @@ void main() {
     final pending = resolve([
       'a.example.com',
     ], deadline: const Duration(seconds: 5));
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await until(
+      () => runner.callsOf(_id, 'stream') == 1 && clock.pendingTimers > 0,
+      what: 'the run to start under its deadline timer',
+    );
     clock.advance(const Duration(seconds: 5));
     final f = failure(await pending);
     expect(f.kind, RemoteFailureKind.busy);
@@ -154,7 +158,10 @@ void main() {
   test('a caller cancel is abandoned and records nothing', () async {
     runner.blockUntilCancelled(_id, 'stream');
     final pending = resolve(['a.example.com']);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await until(
+      () => runner.callsOf(_id, 'stream') == 1,
+      what: 'the run to start',
+    );
     cancel.cancel();
     expect(await pending, isA<ResolveAbandoned>());
     expect(clock.pendingTimers, 0);

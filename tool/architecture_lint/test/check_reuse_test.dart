@@ -266,6 +266,13 @@ void main() {
       expect(out(r), contains('[play-start]'));
     });
 
+    test('test-real-sleep covers every folder of test/', () {
+      const sleep = 'Future<void> f() => Future<void>.delayed(d5);\n';
+      final r = check(repo({'test/any/folder/a_test.dart': sleep}));
+      expect(r.exitCode, 1);
+      expect(out(r), contains('[test-real-sleep]'));
+    });
+
     test('a rule only looks inside its scope', () {
       final r = check(
         repo({'lib/src/other/a.dart': 'final x = FetchFailureKind.timeout;\n'}),

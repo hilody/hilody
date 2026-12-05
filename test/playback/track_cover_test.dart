@@ -61,6 +61,7 @@ void main() {
     for (final k in <String?>[null, '../../etc/passwd']) {
       await tester.runAsync(() async {
         await tester.pumpWidget(app(k));
+        // reuse-ok: test-real-sleep: negative-wait: no miss may be reported for a missing or malformed key; the check follows
         await Future<void>.delayed(const Duration(milliseconds: 50));
       });
       await tester.pump();

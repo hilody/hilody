@@ -137,8 +137,13 @@ section. `tool/check_reuse --list-rules` lists the rules.
   an app constant, named in the reason), `clock-under-test`,
   `simulated-latency` (a delay inside a fake), `setup` (reaches a state before an
   action), `still-true` (something still holds after time passes) or `toolkit`
-  (inside the wait helpers). The rule covers an explicit list of finished test
-  files (see `tool/check_reuse`); it grows with each test-cleanup PR.
+  (inside the wait helpers). The rule covers all of `test/`: a new sleep fails
+  `tool/check_reuse` until it is converted or marked. A converted wait shows its
+  condition false before the action that should make it true (an `expect`
+  before the trigger, a value captured before, or a local break of the trigger
+  that makes the wait time out). `settleIo` drains in-memory work only: real
+  file, isolate, socket or stopwatch work waits on its result (`until`,
+  `pumpUntil`).
   Patterns are POSIX ERE read by git: `\b`, `\s`, `\w` only outside
   brackets, `[[:alnum:]_]` inside.
 

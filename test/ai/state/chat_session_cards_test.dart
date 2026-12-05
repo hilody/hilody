@@ -8,15 +8,20 @@ import 'package:kanaru/src/ai/domain/permission.dart';
 import 'package:kanaru/src/ai/state/chat_attachments.dart';
 import 'package:kanaru/src/ai/state/chat_messages_provider.dart';
 
+import '../../support/async_settle.dart';
 import 'chat_harness.dart';
 
 Future<T> settle<T>(T Function() read, bool Function(T) ready) async {
-  for (var i = 0; i < 400; i++) {
-    final v = read();
-    if (ready(v)) return v;
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-  }
-  fail('never settled');
+  late T v;
+  await until(
+    () {
+      v = read();
+      return ready(v);
+    },
+    timeout: const Duration(seconds: 2),
+    what: 'the read value to be ready',
+  );
+  return v;
 }
 
 ScriptedRound twoPlaylists() => ScriptedRound.calls([

@@ -312,6 +312,7 @@ void main() {
     expect(pr.w.cuts, isEmpty);
     expect(pr.w.runner.cancelled, hasLength(1));
     final requests = pr.w.fixture.requests.length;
+    // reuse-ok: test-real-sleep: negative-wait: no new upstream request may follow the cancelled refresh; the check follows
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(pr.w.fixture.requests.length, requests);
   });

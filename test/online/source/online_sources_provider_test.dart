@@ -29,6 +29,7 @@ import '../../database/support/test_db.dart';
 import '../../plugins/data/services_test_support.dart' show tempDir;
 import '../../plugins/data/store_test_support.dart';
 import '../../plugins/domain/plugin_test_support.dart';
+import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
 import '../../support/test_app_paths.dart';
 
@@ -113,10 +114,11 @@ class _Setup {
     for (var i = 0; i < 10; i++) {
       await Future<void>.delayed(Duration.zero);
     }
-    for (var i = 0; i < 100; i++) {
-      if (!container.read(onlineSourcesProvider).isLoading) break;
-      await Future<void>.delayed(const Duration(milliseconds: 5));
-    }
+    await until(
+      () => !container.read(onlineSourcesProvider).isLoading,
+      timeout: const Duration(seconds: 2),
+      what: 'the sources to load',
+    );
     return container.read(onlineSourcesProvider).requireValue;
   }
 

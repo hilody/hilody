@@ -13,16 +13,21 @@ import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
 import 'package:kanaru/src/plugins/domain/config/config_field.dart';
 import 'package:kanaru/src/plugins/domain/package/chat_spec.dart';
 
+import '../../support/async_settle.dart';
 import '../data/conversation_store_fixtures.dart';
 import 'chat_harness.dart';
 
 Future<T> settle<T>(T Function() read, bool Function(T) ready) async {
-  for (var i = 0; i < 400; i++) {
-    final v = read();
-    if (ready(v)) return v;
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-  }
-  fail('never settled');
+  late T v;
+  await until(
+    () {
+      v = read();
+      return ready(v);
+    },
+    timeout: const Duration(seconds: 2),
+    what: 'the read value to be ready',
+  );
+  return v;
 }
 
 void main() {

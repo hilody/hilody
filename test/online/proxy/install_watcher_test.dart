@@ -9,6 +9,7 @@ import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 import '../../plugins/data/store_test_support.dart';
 import '../tracks/tracks_test_support.dart';
 
@@ -29,6 +30,7 @@ void main() {
   var tick = 1000;
 
   Future<void> settle() =>
+      // reuse-ok: test-real-sleep: negative-wait: lets the live-rows stream reach the watcher; its callers check that nothing was dropped
       Future<void>.delayed(const Duration(milliseconds: 50));
 
   setUp(() async {
@@ -90,7 +92,8 @@ void main() {
     watcher = InstallWatcher(rows, onDrop: drops.add);
     await watcher.ready;
     await rows.remove(row.installId);
-    await settle();
+    expect(drops, isEmpty);
+    await until(() => drops.length == 1, what: 'the removal drop');
     expect(drops, [row.installId]);
     expect(watcher.view(row.installId), isNull);
     expect(watcher.nameOf(row.installId), 'Audius');
@@ -111,7 +114,8 @@ void main() {
         manifest: manifest(['a.example.com']),
       );
     });
-    await settle();
+    expect(drops, isEmpty);
+    await until(() => drops.length == 1, what: 'the reinstall drop');
     expect(drops, [row.installId]);
     expect(watcher.view(row.installId)!.installedAt, isNot(row.installedAt));
   });
@@ -174,7 +178,7 @@ void main() {
     expect(drops, isEmpty);
     expect(watcher.view(row.installId), isNotNull);
     fake.feed.add(const []);
-    await settle();
+    await until(() => drops.length == 1, what: 'the drop after the error');
     expect(drops, [row.installId]);
     await fake.feed.close();
   });
@@ -205,7 +209,8 @@ void main() {
       await rows.remove(a.installId);
       await rows.remove(b.installId);
     });
-    await settle();
+    expect(drops, isEmpty);
+    await until(() => drops.length == 2, what: 'both drops');
     expect(drops.toSet(), {a.installId, b.installId});
   });
 }

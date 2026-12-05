@@ -26,6 +26,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../database/support/test_db.dart';
+import '../support/async_settle.dart';
 import '../support/fake_scan_commands.dart';
 import '../support/memory_settings_store.dart';
 import '../support/nav_fixture.dart';
@@ -345,13 +346,14 @@ void main() {
       'empty (real shell and player)', (tester) async {
     final settings = MemorySettingsStore()..write('app.coverSeed', stored);
     await _pump(tester, settings: settings, firstRun: false);
-    for (var i = 0; i < 40 && settings.read('app.coverSeed') != null; i++) {
-      // The restore reads the database: it needs real time.
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 25)),
-      );
-      await tester.pump();
-    }
+    expect(settings.read('app.coverSeed'), isNotNull);
+    // The restore reads the database: it needs real time.
+    await pumpUntil(
+      tester,
+      () => settings.read('app.coverSeed') == null,
+      timeout: const Duration(seconds: 2),
+      what: 'the stale cover seed to be cleared',
+    );
     expect(settings.read('app.coverSeed'), isNull);
   });
 }

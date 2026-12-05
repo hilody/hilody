@@ -35,6 +35,7 @@ void main() {
     final ids = [for (var i = 0; i < 12; i++) await h.installLyrics('s$i')];
     for (final id in ids) {
       h.runner.on(id, 'search', (_, _) async {
+        // reuse-ok: test-real-sleep: simulated-latency: the fake plugin answers a search after 5 ms
         await Future<void>.delayed(const Duration(milliseconds: 5));
         return searchAnswer([searchItem(id: id, lyrics: inlineLyrics)]);
       });
@@ -235,6 +236,7 @@ void main() {
     final p = await h.installLyrics('p');
     h.runner.answer(p, 'search', searchAnswer([searchItem(id: 'a')]));
     h.runner.on(p, 'lyrics', (_, _) async {
+      // reuse-ok: test-real-sleep: simulated-latency: the fake plugin answers a lyrics fetch after 10 ms
       await Future<void>.delayed(const Duration(milliseconds: 10));
       return lyricsAnswer(plain: 'fetched');
     });

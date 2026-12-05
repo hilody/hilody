@@ -216,6 +216,7 @@ void main() {
       liveRoots: [root],
       canonicalize: realCanon,
       stat: (_) async {
+        // reuse-ok: test-real-sleep: simulated-latency: the fake stat answers after 0-7 ms, so concurrent lookups finish out of order
         await Future<void>.delayed(Duration(milliseconds: rnd.nextInt(8)));
         return FileSystemEntityType.file;
       },

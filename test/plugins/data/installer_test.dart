@@ -14,6 +14,7 @@ import 'package:kanaru/src/plugins/domain/install/install_rules.dart';
 import 'package:kanaru/src/plugins/domain/install/script_checker.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
+import '../../support/async_settle.dart';
 import '../domain/plugin_test_support.dart';
 import '../run/support/fake_plugin_engine.dart';
 import '../run/support/runner_support.dart';
@@ -437,9 +438,11 @@ void main() {
       addTearDown(runs.dispose);
       await runs.install();
       final run = runs.runner.run(runRequest());
-      for (var i = 0; i < 100 && engine.active == 0; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 5));
-      }
+      await until(
+        () => engine.active > 0,
+        timeout: const Duration(seconds: 2),
+        what: 'the run to reach the engine',
+      );
       expect(engine.active, 1);
 
       expect(await install(await v4(h)), isA<Installed>());

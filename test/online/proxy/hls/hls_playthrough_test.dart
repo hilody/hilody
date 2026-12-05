@@ -195,6 +195,7 @@ void main() {
         try {
           next = await body(k);
         } on StateError {
+          // reuse-ok: test-real-sleep: setup: retries the next body until the proxy has released the previous connection; no signal from the rig
           await Future<void>.delayed(const Duration(milliseconds: 20));
         }
       }

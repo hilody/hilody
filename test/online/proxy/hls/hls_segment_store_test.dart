@@ -8,6 +8,8 @@ import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_refusal.dart';
 import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
 
+import '../../../support/async_settle.dart';
+
 /// A scripted origin: every fetch of k waits on [gates][k] when set.
 class FakeOrigin {
   final starts = <int>[];
@@ -128,7 +130,10 @@ void main() {
       ),
     );
     store.prefetch(5);
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await until(
+      () => origin.starts.isNotEmpty && store.inFlight == 0,
+      what: 'the failed prefetch to be dropped',
+    );
     expect(store.keptCount, 0);
     expect(store.inFlight, 0);
     origin.fail = null;

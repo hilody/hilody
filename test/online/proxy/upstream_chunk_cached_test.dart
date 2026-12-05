@@ -6,6 +6,7 @@ import 'package:kanaru/src/online/data/proxy/upstream_chunk.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
 
+import '../../support/async_settle.dart';
 import 'support/chunk_rig.dart';
 
 void main() {
@@ -62,9 +63,10 @@ void main() {
       rig.h.fixture.holdHead = Completer<void>();
       final cancel = CancelToken();
       final pending = chunk(0, 1023, cancel: cancel);
-      while (rig.h.fixture.requests.isEmpty) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+      await until(
+        () => rig.h.fixture.requests.isNotEmpty,
+        what: 'the head request to reach the fixture',
+      );
       cancel.cancel();
       final result = await pending;
       expect((result as Err<ChunkResult, RemoteFailure?>).error, isNull);

@@ -10,6 +10,7 @@ import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
 import 'package:kanaru/src/plugins/data/net/plugin_http.dart';
 
 import '../../plugins/net/net_test_support.dart';
+import '../../support/async_settle.dart';
 import 'support/follow_rig.dart';
 import 'support/proxy_cert.dart';
 import 'support/proxy_harness.dart';
@@ -31,10 +32,11 @@ void main() {
           deadline: const Duration(seconds: 3),
         );
         // The second hop must be held at the fixture before the deadline.
-        while (rig.h.fixture.requests.length < 2) {
-          await Future<void>.delayed(const Duration(milliseconds: 5));
-          expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
-        }
+        await until(
+          () => rig.h.fixture.requests.length >= 2,
+          timeout: const Duration(seconds: 3),
+          what: 'the second hop to be held at the fixture',
+        );
         final result = await pending;
         final failure = (result as Err<UpstreamOpen, RemoteFailure?>).error;
         expect(failure?.kind, RemoteFailureKind.busy);
@@ -52,9 +54,10 @@ void main() {
       rig.h.fixture.holdFromIndex = 1;
       final cancel = CancelToken();
       final pending = follow('https://stream.example.test/a', cancel: cancel);
-      while (rig.h.fixture.requests.length < 2) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+      await until(
+        () => rig.h.fixture.requests.length >= 2,
+        what: 'the second hop to be held at the fixture',
+      );
       cancel.cancel();
       final result = await pending;
       expect((result as Err<UpstreamOpen, RemoteFailure?>).error, isNull);

@@ -158,6 +158,7 @@ void main() {
       final cancel = RunCancel();
       final pending = handler(limiter: limiter)
           .handle(req(onServer('/'), deadlineMs: 20000), job(cancel: cancel));
+      // reuse-ok: test-real-sleep: setup: lets the handler reach the limiter spacing wait before the cancel
       await Future<void>.delayed(const Duration(milliseconds: 50));
       cancel.cancel();
       expect((await pending).outcome, EngineFetchOutcome.abandoned);

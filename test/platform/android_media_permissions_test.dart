@@ -87,6 +87,7 @@ void main() {
     final order = <String>[];
     final audio = perms.requestAudio().then((_) => order.add('audio'));
     final images = perms.requestImages().then((_) => order.add('images'));
+    // reuse-ok: test-real-sleep: negative-wait: the second dialog must not open while the first is pending; the count check follows
     await Future<void>.delayed(const Duration(milliseconds: 20));
     expect(requests, 1, reason: 'second dialog waits for the first');
     gate!.complete();
