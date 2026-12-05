@@ -12,10 +12,12 @@ import '../../platform/state/platform_providers.dart';
 import '../data/track_info_rows.dart';
 import '../data/db_track_title_lookup.dart';
 import '../data/play_log_writer.dart';
+import '../data/remote_duration_writer.dart';
 import '../data/playable_resolver.dart';
 import '../data/queue_repository.dart';
 import '../domain/playable.dart';
 import '../domain/playback_focus.dart';
+import '../domain/remote_duration_store.dart';
 import '../domain/remote_playback.dart';
 import '../domain/track_title_lookup.dart';
 import 'media_session_bridge.dart';
@@ -43,6 +45,10 @@ final playableResolverProvider = Provider<PlayableResolver>(
 
 final playLogWriterProvider = Provider<PlayLogWriter>(
   (ref) => PlayLogWriter(ref.watch(appDatabaseProvider)),
+);
+
+final remoteDurationStoreProvider = Provider<RemoteDurationStore>(
+  (ref) => RemoteDurationWriter(ref.watch(appDatabaseProvider)),
 );
 
 final trackTitleLookupProvider = Provider<TrackTitleLookup>(

@@ -24,19 +24,25 @@ ORDER BY COALESCE(p.saved_at, p.created_at) DESC, p.id DESC
 /// Every saved queue, newest first.
 Future<List<SavedQueueRow>> loadSavedQueues(AppDatabase db) async {
   final rows = await db.customSelect(_savedQueuesSql).get();
+  final candidates = [for (final r in rows) coverCandidatesOf(r)];
+  final origins = await remoteCoverOrigins(db, [
+    for (final c in candidates) ...remoteCoverIdsOf(c),
+  ]);
   return [
-    for (final r in rows)
+    for (var i = 0; i < rows.length; i++)
       SavedQueueRow(
         summary: summaryOfRow(
-          r,
+          rows[i],
+          covers: candidates[i],
+          origins: origins,
           savedQueue: SavedQueueInfo(
-            savedAt: r.read<int>('saved_at'),
-            contextKind: r.readNullable<String>('context_kind'),
-            contextRef: r.readNullable<String>('context_ref'),
-            contextLabel: r.readNullable<String>('context_label'),
+            savedAt: rows[i].read<int>('saved_at'),
+            contextKind: rows[i].readNullable<String>('context_kind'),
+            contextRef: rows[i].readNullable<String>('context_ref'),
+            contextLabel: rows[i].readNullable<String>('context_label'),
           ),
         ),
-        missingCount: r.read<int>('missing'),
+        missingCount: rows[i].read<int>('missing'),
       ),
   ];
 }

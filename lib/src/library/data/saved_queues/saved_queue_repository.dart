@@ -20,7 +20,7 @@ class SavedQueueRepository implements SavedQueueStore {
   Stream<List<SavedQueueRow>> watchSavedQueues() => throttledQuery(
     _db,
     // `tracks`: a scan flips a track to missing, which changes missingCount.
-    {_db.playlists, _db.playlistEntries, _db.tracks},
+    {_db.playlists, _db.playlistEntries, _db.tracks, _db.sources},
     () => loadSavedQueues(_db),
     equals: listEquals,
   );
@@ -32,6 +32,7 @@ class SavedQueueRepository implements SavedQueueStore {
       _db.playlists,
       _db.playlistEntries,
       _db.tracks,
+      _db.sources,
       _db.trackArtists,
       _db.playStats,
     },

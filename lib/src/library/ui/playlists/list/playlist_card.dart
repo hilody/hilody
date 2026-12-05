@@ -57,6 +57,7 @@ class PlaylistCard extends StatelessWidget {
         coverBuilder: (context, side) => PlaylistCover(
           uid: playlist.uid,
           autoCoverKeys: playlist.autoCoverKeys,
+          autoCoverRemotes: playlist.autoCoverRemotes,
           dimension: side,
           radius: BorderRadius.circular(14),
         ),

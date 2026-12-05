@@ -252,6 +252,25 @@ void main() {
   });
 
   group('file', () {
+    test('a remote song has no path, music folder, size or modified rows', () {
+      final d = fullDetails(
+        status: SongFileStatus.remote,
+        path: null,
+        format: null,
+      );
+      final rows = _rows(_groups(d));
+      for (final id in [
+        InfoRowId.path,
+        InfoRowId.musicFolder,
+        InfoRowId.size,
+        InfoRowId.modified,
+      ]) {
+        expect(rows.containsKey(id), isFalse, reason: '$id');
+      }
+      expect(rows.containsKey(InfoRowId.added), isTrue);
+      expect(songInfoNoticeKind(d), isNull);
+    });
+
     test('a missing file strikes the path out', () {
       final d = fullDetails(status: SongFileStatus.missing, missingSince: 1);
       final path = _rows(_groups(d))[InfoRowId.path]!;

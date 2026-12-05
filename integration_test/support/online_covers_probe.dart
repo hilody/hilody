@@ -1,12 +1,15 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/widgets.dart' show Element;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/widgets.dart' show Element, Navigator, Text;
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/foundation/result.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru/src/plugins/domain/catalog/repo_url.dart';
 import 'package:kanaru/src/plugins/domain/install/install_result.dart';
@@ -16,6 +19,8 @@ import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show KCover;
 
+import 'harness.dart';
+
 const servedPluginsRepository = 'http://localhost:8765/plugins.json';
 
 /// One `SELFCHECK:` line, the marker the driver greps for in the run log.
@@ -23,9 +28,15 @@ void selfcheck(String line) => debugPrint('SELFCHECK: $line');
 
 /// Plugins the self-check can run on: slug -> display name. Only plugins
 /// that search without user config and whose manifest `hosts` allow their
-/// artwork hosts (`*.sndcdn.com`, `*.jamendo.com`). Audius is not listed: its
-/// artwork lives on content nodes its manifest does not allow.
-const coversPlugins = {'soundcloud': 'SoundCloud', 'jamendo': 'Jamendo'};
+/// artwork hosts (`*.sndcdn.com`, `*.jamendo.com`, `i.ytimg.com`). Audius is
+/// not listed: its artwork lives on content nodes its manifest does not allow.
+/// YouTube is the option whose cards may lack a duration (the engine's
+/// duration fallback then has to fill the row).
+const coversPlugins = {
+  'soundcloud': 'SoundCloud',
+  'jamendo': 'Jamendo',
+  'youtube': 'YouTube',
+};
 
 /// The plugin slug of this run: `--dart-define=COVERS_PLUGIN=<slug>`.
 const coversPluginSlug = String.fromEnvironment(
@@ -237,4 +248,90 @@ Future<String?> _artViaBusctl() async {
     // busctl missing: no reader available.
   }
   return null;
+}
+
+/// Localizations of the running app (the app's own locale, not a fixed one).
+AppLocalizations appL10n(WidgetTester tester) =>
+    AppLocalizations.of(tester.element(find.byType(Navigator).first));
+
+/// Taps [button], waits for the menu (a [KMenuRowTile] list) or the "no longer
+/// in your library" notice, whichever comes first, and fails on the notice.
+/// Returns the menu row texts it found for the log. Closes the menu again.
+Future<List<String>> openMenuExpectNoGoneNotice(
+  RunningApp app,
+  WidgetTester tester,
+  Finder button, {
+  required String what,
+}) async {
+  final l10n = appL10n(tester);
+  final gone = find.text(l10n.libraryNotFoundMessage);
+  // KLayeredMenu is private to kanaru_ui: a menu is "open" when one of the
+  // song menu's queue / playlist rows is on screen.
+  final actions = [l10n.libraryMenuPlayNext, l10n.libraryMenuAddToPlaylist];
+  List<String> seen() => [
+    for (final a in actions)
+      if (find.text(a).evaluate().isNotEmpty) a,
+  ];
+  expect(button, findsWidgets, reason: 'no ⋮ button for $what');
+  await tester.tap(button.first);
+  await app.pumpUntil(
+    () => seen().isNotEmpty || gone.evaluate().isNotEmpty,
+    what: 'the $what menu (or the gone notice)',
+    timeout: const Duration(seconds: 15),
+  );
+  // The notice can land a frame after the sheet starts to open.
+  await tester.pump(const Duration(milliseconds: 600));
+  expect(
+    gone,
+    findsNothing,
+    reason: '$what ⋮ raised "${l10n.libraryNotFoundMessage}"',
+  );
+  final rows = seen();
+  expect(rows, isNotEmpty, reason: '$what menu has no queue / playlist row');
+  // Close: Escape (desktop); a pop route (phone sheet) when still open.
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await pumpFor(tester);
+  if (seen().isNotEmpty) {
+    await tester.binding.handlePopRoute();
+    await pumpFor(tester);
+  }
+  expect(seen(), isEmpty, reason: '$what menu did not close');
+  return rows;
+}
+
+/// The part after the last " · " of the first Text under [hero] that has
+/// one: the playlist hero's total duration ("12 songs · 3 min"), or null.
+String? heroTotalText(Finder hero) {
+  for (final e
+      in find.descendant(of: hero, matching: find.byType(Text)).evaluate()) {
+    final data = (e.widget as Text).data;
+    if (data != null && data.contains(' · ')) {
+      return data.split(' · ').last;
+    }
+  }
+  return null;
+}
+
+/// Bounded replacement for `pumpAndSettle`: audio keeps the seek bar,
+/// equalizer and marquee animating, so the tree never settles. Pumps [total]
+/// in 50 ms frames.
+Future<void> pumpFor(
+  WidgetTester tester, [
+  Duration total = const Duration(milliseconds: 500),
+]) async {
+  const step = Duration(milliseconds: 50);
+  for (var t = Duration.zero; t < total; t += step) {
+    await tester.pump(step);
+  }
+}
+
+/// Pauses playback and waits until the engine reports it.
+Future<void> pausePlayback(RunningApp app) async {
+  final c = app.container;
+  await c.read(playerControllerProvider).pause();
+  await app.pumpUntil(
+    () => !c.read(isPlayingProvider),
+    what: 'the player to pause',
+    timeout: const Duration(seconds: 10),
+  );
 }

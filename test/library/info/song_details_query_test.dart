@@ -172,22 +172,34 @@ void main() {
     expect(d.path, '/home/u/Music/a.mp3');
   });
 
-  test('hidden, remote and unknown tracks give null', () async {
+  test('hidden and unknown tracks give null', () async {
     final hidden = await addTrack(
       db,
       source,
       locator: 'h.mp3',
       status: TrackStatus.hidden,
     );
+    expect(await read(hidden), isNull);
+    expect(await read(9999), isNull);
+  });
+
+  test('a remote track loads, with no file fields', () async {
+    final plugin = await addSource(db, kind: SourceKind.plugin, root: 'inst');
     final remote = await addTrack(
       db,
-      source,
-      locator: 'r.mp3',
+      plugin,
+      locator: 'a.b/c.mp3',
+      title: 'Online',
       status: TrackStatus.remote,
     );
-    expect(await read(hidden), isNull);
-    expect(await read(remote), isNull);
-    expect(await read(9999), isNull);
+    final d = (await read(remote))!;
+    expect(d.title, 'Online');
+    expect(d.status, SongFileStatus.remote);
+    expect(d.path, isNull);
+    expect(d.sourceRoot, isNull);
+    // The locator is the plugin's id, never a file name.
+    expect(d.format, isNull);
+    expect(d.missingSince, isNull);
   });
 
   test('no play_stats row gives zero counts and null dates', () async {

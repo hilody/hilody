@@ -31,7 +31,7 @@ class PlaylistRepository implements PlaylistStore {
     _db,
     // `tracks` too: a scan writes covers and durations there. The value
     // equality below drops emissions that change nothing shown.
-    {_db.playlists, _db.playlistEntries, _db.tracks},
+    {_db.playlists, _db.playlistEntries, _db.tracks, _db.sources},
     () => loadSummaries(_db),
     equals: (a, b) => a == b,
   );
@@ -43,6 +43,7 @@ class PlaylistRepository implements PlaylistStore {
       _db.playlists,
       _db.playlistEntries,
       _db.tracks,
+      _db.sources,
       _db.trackArtists,
       _db.playStats,
     },

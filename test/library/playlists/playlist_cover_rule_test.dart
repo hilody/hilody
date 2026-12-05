@@ -61,4 +61,36 @@ void main() {
     ]);
     expect(r, ['k1', 'k3']);
   });
+
+  group('remote covers', () {
+    test('fill the slots the local covers left, local first', () {
+      final r = pickAutoRemoteIds(const [
+        (group: 'a', coverKey: null, remoteTrackId: 10),
+        (group: 'b', coverKey: 'cb', remoteTrackId: null),
+        (group: 'c', coverKey: null, remoteTrackId: 11),
+        (group: 'd', coverKey: null, remoteTrackId: 12),
+      ], localCount: 3);
+      expect(r, [10]);
+    });
+
+    test('none when 4 local covers are taken', () {
+      expect(
+        pickAutoRemoteIds(const [
+          (group: 'a', coverKey: null, remoteTrackId: 1),
+        ], localCount: 4),
+        isEmpty,
+      );
+    });
+
+    test('a group with a local cover or seen again is not drawn twice', () {
+      final r = pickAutoRemoteIds(const [
+        (group: 'alb', coverKey: null, remoteTrackId: 1),
+        (group: 'alb', coverKey: 'local', remoteTrackId: null),
+        (group: 'x', coverKey: null, remoteTrackId: 2),
+        (group: 'x', coverKey: null, remoteTrackId: 3),
+        (group: 'y', coverKey: null, remoteTrackId: null),
+      ], localCount: 1);
+      expect(r, [2]);
+    });
+  });
 }

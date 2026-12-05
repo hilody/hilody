@@ -10,9 +10,12 @@ import 'package:kanaru/src/library/state/browse/custom_cover_index_providers.dar
 import 'package:kanaru/src/library/state/custom_cover_providers.dart';
 import 'package:kanaru/src/library/ui/playlist_common/playlist_cover.dart';
 import 'package:kanaru/src/media/domain/cover_files.dart';
+import 'package:kanaru/src/media/domain/remote_track_info.dart';
+import 'package:kanaru/src/media/state/remote_covers_provider.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../../support/fake_remote_covers.dart';
 import '../../../support/test_app_paths.dart';
 
 String _key(int i) => '${i.toRadixString(16).padLeft(2, '0')}/${'a' * 32}';
@@ -300,5 +303,64 @@ void main() {
       overrides: customOverrides,
     );
     expect(find.byType(TrackCover), findsOneWidget);
+  });
+
+  group('remote covers', () {
+    const remote = RemoteTrackInfo(
+      sourceId: 1,
+      installId: 'inst',
+      locator: 'yt-1',
+      coverUrl: 'https://cdn.example/a.jpg',
+    );
+    const other = RemoteTrackInfo(
+      sourceId: 1,
+      installId: 'inst',
+      locator: 'yt-2',
+      coverUrl: 'https://cdn.example/b.jpg',
+    );
+
+    testWidgets('Favorites with only a remote cover draws it, no placeholder '
+        'tile', (tester) async {
+      final covers = FakeRemoteCovers();
+      addTearDown(covers.close);
+      await _pump(
+        tester,
+        PlaylistCover(
+          uid: PlaylistUids.favorites,
+          autoCoverKeys: const [],
+          autoCoverRemotes: const [remote],
+          dimension: 56,
+        ),
+        overrides: [remoteCoversProvider.overrideWithValue(covers)],
+      );
+      final shown = _tracks(tester).single;
+      expect(shown.coverKey, isNull);
+      expect(shown.remote, remote);
+      expect(covers.loads.map((l) => l.ref.itemId), ['yt-1']);
+      expect(find.byIcon(KIcons.playlists), findsNothing);
+    });
+
+    testWidgets('local covers first, then remote ones, as one mosaic', (
+      tester,
+    ) async {
+      final covers = FakeRemoteCovers();
+      addTearDown(covers.close);
+      await _pump(
+        tester,
+        PlaylistCover(
+          uid: PlaylistUids.favorites,
+          autoCoverKeys: [_key(1)],
+          autoCoverRemotes: const [remote, other],
+          dimension: 56,
+        ),
+        overrides: [remoteCoversProvider.overrideWithValue(covers)],
+      );
+      expect(find.byType(KCoverMosaic), findsOneWidget);
+      expect(_tracks(tester).map((t) => (t.coverKey, t.remote)), [
+        (_key(1), null),
+        (null, remote),
+        (null, other),
+      ]);
+    });
   });
 }

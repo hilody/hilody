@@ -12,7 +12,9 @@ const _chunk = 500;
 
 String _lastSegment(String key) => key.substring(key.lastIndexOf('/') + 1);
 
-/// Where "Đi tới" of [id] leads. Null when the track is gone or hidden.
+/// Where "Đi tới" of [id] leads. Null when the track is gone or hidden; a
+/// remote (plugin) row is found too, with no artists or file path (its folder
+/// is not a library folder; the menu leaves the folder links out).
 Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
   final row = await db
       .customSelect(
@@ -23,7 +25,7 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
         't.locator, m.root AS mount_root, '
         '$trackDirSql AS dir FROM tracks t JOIN sources s ON s.id = t.source_id '
         'LEFT JOIN source_mounts m ON m.source_id = t.source_id '
-        'WHERE t.id = ? AND ${visibleTrackWhere('t')}',
+        'WHERE t.id = ? AND ${playableTrackWhere('t')} AND t.dup_hidden = 0',
         variables: [Variable.withInt(id.value)],
         readsFrom: {
           db.tracks,
@@ -145,8 +147,8 @@ Future<List<FolderRef>> foldersOf(AppDatabase db, SongScope scope) async {
   return out;
 }
 
-/// Total duration of the visible tracks among [ids], and the ids that are
-/// not visible (gone, hidden, missing). Reads in chunks, never rows.
+/// Total duration of the playable tracks (present or remote) among [ids], and
+/// the ids that are not (gone, hidden, missing). Reads in chunks, never rows.
 Future<({int durationMs, List<TrackId> absent})> selectionDuration(
   AppDatabase db,
   List<TrackId> ids,
@@ -160,7 +162,8 @@ Future<({int durationMs, List<TrackId> absent})> selectionDuration(
     );
     final rows = await db
         .customSelect(
-          'SELECT t.id, t.duration_ms FROM tracks t WHERE ${visibleTrackWhere('t')} '
+          'SELECT t.id, t.duration_ms FROM tracks t '
+          'WHERE ${playableTrackWhere('t')} AND t.dup_hidden = 0 '
           'AND t.id IN (${List.filled(chunk.length, '?').join(',')})',
           variables: [for (final id in chunk) Variable.withInt(id.value)],
           readsFrom: {db.tracks},

@@ -61,6 +61,16 @@ List<InfoRowSpec> fileRows(
   final root = infoText(d.sourceRoot);
   final size = d.sizeBytes;
   final mtime = d.mtimeMs;
+  // An online song has no file: only the time it was added is known.
+  if (d.status == SongFileStatus.remote) {
+    return [
+      textRow(
+        InfoRowId.added,
+        l10n.libraryInfoAdded,
+        formatInfoDate(d.addedAt, locale),
+      ),
+    ];
+  }
   return [
     InfoRowSpec(
       InfoRowId.path,
