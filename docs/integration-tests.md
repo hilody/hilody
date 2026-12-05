@@ -99,13 +99,18 @@ Both build items from `RefreshRig` and read the controller's notices and
 - **R6b** (`online_cut_rule_test`): the network is gone while a track opens:
   playback pauses on it with one `PausedOffline` (intent paused, no
   `TrackFailed`, no `TrackEnd`).
-- **R6** (`online_cut_rule_test`): the fresh run fails as a network error: the
-  proxy records an offline cut, playback pauses on the track at the cut with
+- **R6** (`online_cut_rule_test`): the network goes away (the fixture world's
+  `networkDown`: every upstream dial fails, no 403): after a seek the proxy
+  cuts offline (only log lines added after the step count), no refresh runs
+  and no `http-` cut appears; playback pauses on the track at the cut with
   one `PausedOffline` (intent paused, no `TrackEnd`, no `TrackFailed`), and
-  Retry resumes near the cut.
+  Retry (network back) resumes near the cut.
 - **R7** (`online_cut_rule_test`): a track-level cut with a remote next,
   reached by playing on (no seek): `TrackFailed`, the next plays, no
-  `TrackEnd`; the next is opened exactly once (mpv's own advance is kept).
+  `TrackEnd`. The wait follows the cut offset in the proxy log (audio mpv
+  buffered ahead of the play position, plus a margin). The next is opened once
+  when mpv's own advance is kept, twice when the stall check jumped (the
+  controller logs `stall check acted on a cut`); the path is printed.
 - `online_hls_test` step 5: a crafted bad segment cuts the track and shows one
   `TrackFailed`, the next entry plays.
 

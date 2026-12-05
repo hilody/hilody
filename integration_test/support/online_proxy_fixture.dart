@@ -216,6 +216,11 @@ class OnlineWorld {
   final TripwireServer tripwire;
   final runner = FakePluginRunner();
   late final PluginHttpClient client;
+
+  /// While true every upstream dial fails like a device without a network
+  /// (`network unreachable`): the proxy sees `offline`, never a status. The
+  /// fake plugin runs and the loopback hop to mpv do not use this dialer.
+  bool networkDown = false;
   final spyHolder = SpyHolder();
   SpyPlayback get spy => spyHolder.spy!;
 
@@ -250,7 +255,12 @@ class OnlineWorld {
     );
     w.client = PluginHttpClient(
       resolver: resolver.call,
-      dialer: dialer.call,
+      dialer: (address, port) async {
+        if (w.networkDown) {
+          throw const SocketException('network unreachable');
+        }
+        return dialer.call(address, port);
+      },
       context: proxyTrustContext(),
     );
     return w;
