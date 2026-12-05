@@ -5,6 +5,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_lines.dart';
 import '../../../../media/domain/track_playable.dart';
 import '../../../../playback/ui/track_cover.dart';
@@ -83,8 +84,7 @@ class _TrackHistoryHeroState extends ConsumerState<TrackHistoryHero> {
       child: KDetailHero(
         coverBuilder: (context, side, radius) => ExcludeSemantics(
           child: TrackCover(
-            coverKey: track.coverKey,
-            seed: track.coverSeed,
+            art: TrackArt.of(track),
             size: playlistCoverFileSize(
               side,
               MediaQuery.devicePixelRatioOf(context),

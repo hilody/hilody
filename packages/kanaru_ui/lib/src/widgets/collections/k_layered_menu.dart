@@ -336,26 +336,32 @@ class _MenuBodyState extends State<_MenuBody> {
                 if (page.footer.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.all(KSpace.x4),
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < page.footer.length; i++) ...[
-                          if (i > 0) const KGap(KSpace.x3),
-                          Expanded(
-                            child: FilledButton.tonalIcon(
-                              onPressed: () {
-                                Navigator.of(context).pop();
-                                page.footer[i].onPressed();
-                              },
-                              icon: Icon(page.footer[i].icon),
-                              label: Text(
-                                page.footer[i].label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                    // Labels wrap instead of ellipsizing: they are translated
+                    // and a cut action name hides what the button does. Both
+                    // buttons stretch to the taller one so the pair stays even.
+                    child: IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < page.footer.length; i++) ...[
+                            if (i > 0) const KGap(KSpace.x3),
+                            Expanded(
+                              child: FilledButton.tonalIcon(
+                                onPressed: () {
+                                  Navigator.of(context).pop();
+                                  page.footer[i].onPressed();
+                                },
+                                icon: Icon(page.footer[i].icon),
+                                label: Text(
+                                  page.footer[i].label,
+                                  softWrap: true,
+                                  textAlign: TextAlign.center,
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
               ],

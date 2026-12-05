@@ -61,6 +61,8 @@ class TrackLinks {
     required this.albumArtists,
     required this.folder,
     this.filePath,
+    this.sourceName,
+    this.pluginGone = false,
   });
 
   /// Null when the track has no album.
@@ -77,6 +79,15 @@ class TrackLinks {
   /// Absolute path of the file (no CUE `#n`); null for a source without a
   /// local root. "Show in file manager" on the song's own folder page.
   final String? filePath;
+
+  /// `sources.name` of the track: the plugin's name for a remote row (kept
+  /// when the plugin is removed), shown in the song menu head.
+  final String? sourceName;
+
+  /// True for a plugin row whose install is removed (or replaced by a new
+  /// file / link install). Its `sources` row stays, so this is read from the
+  /// `plugins` table, not from `TrackInfo.remote`.
+  final bool pluginGone;
 }
 
 /// An artist's albums split by who owns them.

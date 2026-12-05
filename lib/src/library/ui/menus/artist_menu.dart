@@ -2,6 +2,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/play_context.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/browse/browse_items.dart';
@@ -121,8 +122,7 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
         formatTotalDuration(l10n, artist.durationMs),
       ].join(' · '),
       itemKey: artist.key,
-      coverKey: artist.coverKey,
-      seed: artist.name,
+      art: TrackArt.local(coverKey: artist.coverKey, seed: artist.name),
       action: MenuTrailingSpec(
         icon: KIcons.imageEdit,
         tooltip: l10n.coverEditArtistTooltip,

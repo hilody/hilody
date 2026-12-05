@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/cover_files.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../../domain/info/song_details.dart';
@@ -48,8 +49,11 @@ class SongInfoHero extends StatelessWidget {
       children: [
         ExcludeSemantics(
           child: TrackCover(
-            coverKey: d?.coverKey ?? info.coverKey,
-            seed: d?.coverSeed ?? info.coverSeed,
+            art: d == null
+                ? TrackArt.of(info)
+                : TrackArt.of(info)
+                      .withCoverKey(d.coverKey ?? info.coverKey)
+                      .withSeed(d.coverSeed),
             size: CoverSize.thumb,
             dimension: side,
             radius: BorderRadius.circular(16),

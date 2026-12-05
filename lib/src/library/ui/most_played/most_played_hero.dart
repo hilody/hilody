@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_playable.dart';
 import '../../domain/history/history_models.dart';
 import '../../domain/history/history_ranges.dart';
@@ -15,20 +16,14 @@ import '../playlist_common/playlist_cover.dart' show playlistCoverFileSize;
 import 'most_played_labels.dart';
 import 'most_played_menus.dart';
 
-/// Cover keys of the hero's automatic cover: the distinct albums of the top
+/// Pictures of the hero's automatic cover: the distinct albums of the top
 /// ranks, best first (at most four; songs whose file is gone are skipped),
-/// picked by the playlist rule.
-List<String> mostPlayedCoverKeys(List<TopEntry> entries) => pickAutoCoverKeys(
-  entries.where((e) => isPlayableTrack(e.track)).map((e) {
-    final album = e.track.albumKey;
-    return (
-      group: album == null
-          ? 't${e.track.id.value}'
-          : '${album.artistKey}|${album.titleKey}',
-      coverKey: e.track.coverKey,
-    );
-  }),
-);
+/// picked by the playlist rule; plugin songs fill the slots local covers leave.
+List<TrackArt> mostPlayedCovers(List<TopEntry> entries) =>
+    autoCoverArtsOfTracks([
+      for (final e in entries)
+        if (isPlayableTrack(e.track)) e.track,
+    ], seed: 'most-played');
 
 /// Top of the Most played page: the framed cover (a mosaic of the top
 /// albums), "Phát nhiều nhất", the period's dates (`16/10 – 14/11/2026`; the
@@ -44,7 +39,7 @@ class MostPlayedHero extends StatelessWidget {
     required this.range,
     required this.today,
     required this.stale,
-    required this.coverKeys,
+    required this.covers,
     this.showTotals = true,
   });
 
@@ -52,7 +47,7 @@ class MostPlayedHero extends StatelessWidget {
   final MostPlayedRange range;
   final DateTime today;
   final bool stale;
-  final List<String> coverKeys;
+  final List<TrackArt> covers;
 
   /// False after a failed read: there are no totals to state.
   final bool showTotals;
@@ -65,10 +60,10 @@ class MostPlayedHero extends StatelessWidget {
       framedCover: true,
       coverBuilder: (context, side, radius) => ExcludeSemantics(
         child: autoCoverArt(
-          keys: coverKeys,
+          covers: covers,
           seed: 'most-played',
           size: playlistCoverFileSize(
-            coverKeys.length > 1 ? side / 2 : side,
+            covers.length > 1 ? side / 2 : side,
             MediaQuery.devicePixelRatioOf(context),
           ),
           dimension: side,

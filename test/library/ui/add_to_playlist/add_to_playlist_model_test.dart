@@ -15,7 +15,7 @@ PlaylistSummary _pl(String uid, {String? name, int updatedAt = 0}) =>
       durationMs: 0,
       createdAt: 0,
       updatedAt: updatedAt,
-      autoCoverKeys: const [],
+      autoCovers: const [],
     );
 
 PlaylistAddOutcome _o(

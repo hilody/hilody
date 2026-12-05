@@ -20,7 +20,7 @@ void main() {
 
   const loaded = CoverDialogOptions(
     itemName: 'Mix',
-    automaticCoverKeys: [],
+    automaticCovers: [],
     current: null,
     suggestions: [],
   );

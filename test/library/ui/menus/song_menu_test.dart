@@ -7,6 +7,7 @@ import 'package:kanaru/src/library/ui/menus/menu_origin.dart';
 import 'package:kanaru/src/library/ui/menus/song_menu.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/media/domain/remote_track_info.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show KIcons;
 
@@ -131,6 +132,55 @@ void main() {
     ]);
     expect(spec.advanced.expand((g) => g), isEmpty);
     expect(spec.queueIds, [TrackId(1)]);
+  });
+
+  group('remote song head', () {
+    MenuHeader head({
+      RemoteTrackInfo? remote,
+      int? durationMs = 200000,
+      bool pluginGone = false,
+    }) => buildSongMenu(
+      SongMenuData(
+        info: TrackInfo(
+          id: TrackId(1),
+          title: 'Blinding Lights',
+          status: TrackAvailability.remote,
+          relPath: 'x',
+          artist: 'The Weeknd',
+          album: 'After Hours',
+          durationMs: durationMs,
+          remote: remote,
+        ),
+        links: trackLinks(
+          artists: const [],
+          album: null,
+          folder: '',
+          sourceName: 'Audius',
+          pluginGone: pluginGone,
+        ),
+        favorite: false,
+        selected: false,
+      ),
+      const MenuOrigin.list(),
+      env(),
+    ).header;
+
+    const live = RemoteTrackInfo(
+      sourceId: 2,
+      installId: 'audius',
+      locator: 'x',
+    );
+
+    test('shows the artist and a source line, not the album', () {
+      final h = head(remote: live);
+      expect(h.subtitle, 'The Weeknd');
+      expect(h.note, 'Audius · 3:20');
+    });
+
+    test('a removed plugin says so and keeps the source name', () {
+      expect(head(pluginGone: true).note, 'Plugin removed · Audius');
+      expect(head(pluginGone: true).subtitle, 'The Weeknd');
+    });
   });
 
   test('the lyrics source row is a group of its own after Go to', () {

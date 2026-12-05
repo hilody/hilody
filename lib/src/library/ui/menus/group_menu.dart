@@ -1,6 +1,7 @@
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../media/domain/library_keys.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/menu_targets.dart';
@@ -117,7 +118,7 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
       image: MenuImage.tile,
       title: data.name,
       subtitle: subtitle,
-      seed: data.name,
+      art: TrackArt.local(coverKey: null, seed: data.name),
       tileIcon: genre
           ? KIcons.genres
           : (data.key == null ? KIcons.help : KIcons.languages),

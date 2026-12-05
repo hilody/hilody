@@ -39,7 +39,7 @@ PlaylistSummary p(String uid, String name, int updated, {String d = ''}) =>
       durationMs: 0,
       createdAt: 0,
       updatedAt: updated,
-      autoCoverKeys: const [],
+      autoCovers: const [],
     );
 
 List<String> uids(List<PlaylistEntryView> l) => [for (final x in l) x.uid];

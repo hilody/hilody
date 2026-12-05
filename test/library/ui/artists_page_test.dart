@@ -77,7 +77,7 @@ void main() {
       expect(find.text('1 song • 1 min'), findsOneWidget);
       final covers = [
         for (final c in tester.widgetList<TrackCover>(find.byType(TrackCover)))
-          (c.coverKey, c.circle),
+          (c.art.coverKey, c.circle),
       ];
       // Bao (no cover) then Mai (newest own album with a cover); both round.
       expect(covers, [(null, true), (_coverNew, true)]);

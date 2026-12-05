@@ -6,6 +6,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_playable.dart';
 import '../../domain/playlists/playlist_models.dart';
@@ -53,7 +54,7 @@ MenuSpec buildHistoryPageMenu(
     header: MenuHeader(
       image: MenuImage.tile,
       tileIcon: KIcons.history,
-      seed: 'history',
+      art: TrackArt.local(coverKey: null, seed: 'history'),
       title: l10n.historyTitle,
       subtitle: l10n.historyHeroPlays(plays),
     ),

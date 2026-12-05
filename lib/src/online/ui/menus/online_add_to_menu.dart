@@ -6,6 +6,7 @@ import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
+import '../../../media/domain/track_art.dart';
 import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_queue.dart';
 import '../../state/detail/detail_state.dart';
@@ -39,7 +40,7 @@ MenuSpec buildOnlineAddToMenu({
     tileIcon: KIcons.playlistAdd,
     title: l10n.onlineAddTo,
     subtitle: title,
-    seed: title,
+    art: TrackArt.local(coverKey: null, seed: title),
   ),
   groups: [
     [

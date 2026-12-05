@@ -522,7 +522,7 @@ void main() {
           coverDialogOptionsProvider.overrideWith(
             (ref, i) async => const CoverDialogOptions(
               itemName: 'Src',
-              automaticCoverKeys: [],
+              automaticCovers: [],
               current: null,
               suggestions: [],
             ),

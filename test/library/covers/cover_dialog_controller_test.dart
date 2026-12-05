@@ -44,7 +44,7 @@ void main() {
   ProviderContainer open({bool hasCurrent = false, CoverDraft? draft}) {
     final options = CoverDialogOptions(
       itemName: 'Mix',
-      automaticCoverKeys: const [],
+      automaticCovers: const [],
       current: hasCurrent
           ? (
               thumb: File('${dir.path}/cur-thumb.jpg'),

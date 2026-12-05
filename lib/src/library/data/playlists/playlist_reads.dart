@@ -5,7 +5,6 @@ import 'package:drift/drift.dart';
 import '../../../database/database.dart';
 import '../../../media/domain/remote_track_info.dart';
 import '../../../media/domain/track_id.dart';
-import '../../../media/domain/track_info.dart';
 import '../../../playback/data/track_info_rows.dart';
 import '../../domain/playlists/playlist_cover_rule.dart';
 import '../../domain/playlists/playlist_ids.dart';
@@ -31,7 +30,7 @@ PlaylistSummary _emptyFavorites() => PlaylistSummary(
   durationMs: 0,
   createdAt: 0,
   updatedAt: 0,
-  autoCoverKeys: const [],
+  autoCovers: const [],
 );
 
 /// Summary query: counts and durations walk the `playlist_entries_order`
@@ -168,8 +167,11 @@ PlaylistSummary summaryOfRow(
     durationMs: r.read<int>('dur'),
     createdAt: r.read<int>('created_at'),
     updatedAt: r.read<int>('updated_at'),
-    autoCoverKeys: keys,
-    autoCoverRemotes: remotes,
+    autoCovers: autoCoverArts(
+      keys: keys,
+      remotes: remotes,
+      seed: r.read<String>('uid'),
+    ),
     savedQueue: savedQueue,
   );
 }
@@ -294,29 +296,14 @@ Future<PlaylistDetail?> loadDetail(
           info: info,
         ),
   ];
-  final candidates = [
-    for (final e in (isFavorites ? _newestFirst(entries, addedAt) : entries))
-      if (e.info.coverKey != null ||
-          (e.info.status == TrackAvailability.remote &&
-              e.info.remote?.coverUrl != null))
-        (
-          group: e.info.albumKey == null
-              ? 't${e.info.id.value}'
-              : '${e.info.albumKey!.artistKey}|${e.info.albumKey!.titleKey}',
-          coverKey: e.info.coverKey,
-          remoteTrackId: e.info.coverKey == null ? e.info.id.value : null,
-        ),
-  ].take(_coverCandidates).toList();
-  final coverKeys = pickAutoCoverKeys(
-    candidates.map((c) => (group: c.group, coverKey: c.coverKey)),
+  final autoCovers = autoCoverArtsOfTracks(
+    [
+      for (final e in (isFavorites ? _newestFirst(entries, addedAt) : entries))
+        e.info,
+    ],
+    seed: uid,
+    candidateLimit: _coverCandidates,
   );
-  final coverRemotes = [
-    for (final id in pickAutoRemoteIds(
-      candidates,
-      localCount: coverKeys.length,
-    ))
-      ?byId[TrackId(id)]?.remote,
-  ];
   final distinct = <TrackId, int>{
     for (final e in entries) e.info.id: e.info.durationMs ?? 0,
   };
@@ -340,8 +327,7 @@ Future<PlaylistDetail?> loadDetail(
               contextLabel: p.readNullable<String>('context_label'),
             )
           : null,
-      autoCoverKeys: coverKeys,
-      autoCoverRemotes: coverRemotes,
+      autoCovers: autoCovers,
     ),
     entries: entries,
   );

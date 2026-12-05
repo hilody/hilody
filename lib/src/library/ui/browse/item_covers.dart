@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../media/domain/cover_files.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../../state/custom_cover_providers.dart';
 import '../../state/shown_cover_provider.dart';
@@ -36,8 +37,7 @@ class AlbumCover extends StatelessWidget {
       dimension: dimension,
       radius: radius,
       automatic: TrackCover(
-        coverKey: coverKey,
-        seed: itemKey,
+        art: TrackArt.local(coverKey: coverKey, seed: itemKey),
         size: CoverSize.thumb,
         dimension: dimension,
         radius: radius,
@@ -73,8 +73,7 @@ class ArtistCover extends StatelessWidget {
       dimension: dimension,
       circle: true,
       automatic: TrackCover(
-        coverKey: coverKey,
-        seed: name,
+        art: TrackArt.local(coverKey: coverKey, seed: name),
         size: CoverSize.thumb,
         dimension: dimension,
         circle: true,

@@ -67,7 +67,7 @@ class PlaylistCoverEditor extends ConsumerWidget {
             else
               PlaylistCover(
                 uid: summary.uid,
-                autoCoverKeys: summary.autoCoverKeys,
+                autoCovers: summary.autoCovers,
                 dimension: dimension,
                 automaticOnly: staged,
               ),

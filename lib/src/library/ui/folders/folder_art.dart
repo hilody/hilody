@@ -2,6 +2,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../media/domain/cover_files.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../playback/ui/track_cover.dart';
 
 /// Picture of a folder: a layered folder (tab and a faded back plate) with a
@@ -85,8 +86,7 @@ class FolderArt extends StatelessWidget {
                     ],
                   ),
                   child: TrackCover(
-                    coverKey: coverKey,
-                    seed: seed,
+                    art: TrackArt.local(coverKey: coverKey, seed: seed),
                     size: CoverSize.thumb,
                     dimension: _cover,
                     radius: BorderRadius.circular(6),

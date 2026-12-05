@@ -47,7 +47,7 @@ void main() {
     List<CoverSuggestion>? suggestions,
   }) => CoverDialogOptions(
     itemName: 'Mix',
-    automaticCoverKeys: const [],
+    automaticCovers: const [],
     current: current
         ? (
             thumb: File('${dir.path}/cur-thumb.jpg'),

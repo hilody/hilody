@@ -1094,6 +1094,14 @@
   "libraryMenuRevealFailed": "Không mở được trình quản lý tệp",
   "libraryMenuLoadFailed": "Không mở được menu",
   "libraryMenuSongInfo": "Thông tin bài",
+  "libraryMenuPluginGone": "Plugin đã gỡ · {source}",
+  "@libraryMenuPluginGone": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "libraryInfoFormat": "Định dạng",
   "libraryInfoBitrate": "Bitrate",
   "libraryInfoBitrateValue": "{kbps} kbps",

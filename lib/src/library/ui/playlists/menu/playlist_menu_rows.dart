@@ -49,7 +49,7 @@ MenuHeader playlistMenuHeader(
   return MenuHeader(
     image: MenuImage.playlist,
     itemKey: summary.uid,
-    autoCoverKeys: summary.autoCoverKeys,
+    autoCovers: summary.autoCovers,
     title: playlistDisplayName(l10n, summary),
     subtitle: count > 0
         ? l10n.libraryAlbumStats(count, minutesOf(summary.durationMs))

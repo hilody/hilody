@@ -2,8 +2,9 @@ import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
-import '../../../foundation/format/duration_clock.dart';
 import '../../../library/ui/menus/menu_model.dart';
+import '../../../library/ui/menus/song_menu_header.dart';
+import '../../../media/domain/track_art.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_capabilities.dart';
 import '../rows/online_card_cover.dart' show onlineCardCoverRef;
@@ -59,17 +60,15 @@ MenuSpec buildOnlineSongMenu({
   required OnlineSongMenuActions actions,
 }) {
   final radio = actions.radio;
-  final duration = card.duration;
   return MenuSpec(
-    header: MenuHeader(
-      image: MenuImage.track,
+    header: songMenuHeader(
+      l10n,
       title: card.title,
-      subtitle: card.artist ?? l10n.libraryInfoUnknownArtist,
-      note: duration == null
-          ? sourceName
-          : '$sourceName · ${formatClock(duration)}',
-      remoteCover: onlineCardCoverRef(installId, card),
-      seed: card.id,
+      art: TrackArt.remote(onlineCardCoverRef(installId, card), seed: card.id),
+      artist: card.artist,
+      remote: true,
+      sourceName: sourceName,
+      duration: card.duration,
     ),
     groups: [
       [

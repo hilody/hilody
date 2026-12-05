@@ -16,6 +16,7 @@ import 'package:kanaru/src/platform/state/platform_providers.dart';
 
 import 'cover_test_support.dart';
 import '../../support/test_app_paths.dart';
+import '../../support/track_art_support.dart';
 
 AlbumSummary _album(String name, String? cover, {int? year}) => AlbumSummary(
   key: AlbumKey('artist', name).encode(),
@@ -111,7 +112,7 @@ void main() {
         ),
       );
       expect(opts.itemName, 'Artist');
-      expect(opts.automaticCoverKeys, [coverKeyOf(1)]);
+      expect(opts.automaticCovers.localKeys, [coverKeyOf(1)]);
       expect(opts.suggestions.map((s) => s.title), ['o1', 'o2', 'a1', 'a2']);
       expect(opts.suggestions.first.year, 2000);
       expect(opts.suggestions.length, artistSuggestionLimit);
@@ -151,7 +152,7 @@ void main() {
                 durationMs: 1,
                 createdAt: 0,
                 updatedAt: 0,
-                autoCoverKeys: [coverKeyOf(1), coverKeyOf(2)],
+                autoCovers: localArts([coverKeyOf(1), coverKeyOf(2)]),
               ),
               entries: [
                 for (final t in tracks)
@@ -162,7 +163,7 @@ void main() {
         ),
       ]);
       expect(opts.itemName, 'Mix');
-      expect(opts.automaticCoverKeys, [coverKeyOf(1), coverKeyOf(2)]);
+      expect(opts.automaticCovers.localKeys, [coverKeyOf(1), coverKeyOf(2)]);
       expect(opts.suggestions.map((s) => s.title), [
         for (var i = 0; i < 8; i++) 'alb$i',
       ]);
@@ -203,7 +204,7 @@ void main() {
                 durationMs: 1,
                 createdAt: 0,
                 updatedAt: 0,
-                autoCoverKeys: const [],
+                autoCovers: const [],
               ),
               entries: [
                 for (final t in tracks)
@@ -231,7 +232,7 @@ void main() {
         ),
       ], own: full);
       expect(opts.suggestions, isEmpty);
-      expect(opts.automaticCoverKeys, [coverKeyOf(7)]);
+      expect(opts.automaticCovers.localKeys, [coverKeyOf(7)]);
       expect(opts.itemName, 'x');
       // The thumb stream has no file: no half-known "current".
       expect(opts.current, isNull);
@@ -275,7 +276,7 @@ void main() {
                   durationMs: 1,
                   createdAt: 0,
                   updatedAt: 0,
-                  autoCoverKeys: const [],
+                  autoCovers: const [],
                 ),
                 entries: [
                   // The track carries other art than its album.

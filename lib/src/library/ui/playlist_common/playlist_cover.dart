@@ -2,7 +2,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../media/domain/cover_files.dart';
-import '../../../media/domain/remote_track_info.dart';
+import '../../../media/domain/track_art.dart';
 import '../../domain/playlists/playlist_ids.dart';
 import '../../state/custom_cover_providers.dart';
 import '../browse/item_covers.dart';
@@ -30,8 +30,7 @@ class PlaylistCover extends StatelessWidget {
   const PlaylistCover({
     super.key,
     required this.uid,
-    required this.autoCoverKeys,
-    this.autoCoverRemotes = const [],
+    required this.autoCovers,
     required this.dimension,
     this.radius,
     this.automaticOnly = false,
@@ -39,11 +38,8 @@ class PlaylistCover extends StatelessWidget {
 
   final String uid;
 
-  /// 0 to 4 cover keys of the automatic cover.
-  final List<String> autoCoverKeys;
-
-  /// Plugin songs drawn after [autoCoverKeys] (0 to 4 covers together).
-  final List<RemoteTrackInfo> autoCoverRemotes;
+  /// 0 to 4 pictures of the automatic cover (local covers, then plugin songs).
+  final List<TrackArt> autoCovers;
   final double dimension;
   final BorderRadius? radius;
   final bool automaticOnly;
@@ -52,16 +48,12 @@ class PlaylistCover extends StatelessWidget {
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final radius = this.radius ?? KRadius.sm;
-    final keys = autoCoverKeys.take(4).toList();
-    final remotes = autoCoverRemotes.take(4 - keys.length).toList();
+    final covers = autoCovers.take(4).toList();
     // Longest side of the tile a cover is drawn in.
-    final autoSide = keys.length + remotes.length == 4
-        ? dimension / 2
-        : dimension;
+    final autoSide = covers.length == 4 ? dimension / 2 : dimension;
     final automatic = _automatic(
       context,
-      keys,
-      remotes,
+      covers,
       playlistCoverFileSize(autoSide, dpr),
       radius,
     );
@@ -71,7 +63,7 @@ class PlaylistCover extends StatelessWidget {
           : ItemCover(
               item: (kind: CustomCoverKind.playlist, itemKey: uid),
               seed: uid,
-              automaticCoverKey: keys.firstOrNull,
+              automaticCoverKey: covers.firstOrNull?.coverKey,
               dimension: dimension,
               radius: radius,
               thumb: playlistCoverFileSize(dimension, dpr) == CoverSize.thumb,
@@ -82,12 +74,11 @@ class PlaylistCover extends StatelessWidget {
 
   Widget _automatic(
     BuildContext context,
-    List<String> keys,
-    List<RemoteTrackInfo> remotes,
+    List<TrackArt> covers,
     CoverSize size,
     BorderRadius radius,
   ) {
-    if (keys.isEmpty && remotes.isEmpty) {
+    if (covers.isEmpty) {
       final scheme = Theme.of(context).colorScheme;
       return _IconTile(
         icon: KIcons.playlists,
@@ -98,8 +89,7 @@ class PlaylistCover extends StatelessWidget {
       );
     }
     return autoCoverArt(
-      keys: keys,
-      remotes: remotes,
+      covers: covers,
       seed: uid,
       size: size,
       dimension: dimension,

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../media/domain/library_keys.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../platform/state/platform_providers.dart';
 import '../../domain/covers/album_cover_candidates.dart';
 import '../../domain/covers/cover_file_paths.dart';
@@ -21,13 +22,19 @@ export 'cover_dialog_models.dart';
 final coverDialogOptionsProvider = FutureProvider.autoDispose
     .family<CoverDialogOptions, CustomCoverItem>(_load);
 
+/// Local art of [keys] for the automatic cover of an album or artist; the
+/// preview draws it with the item's own seed.
+List<TrackArt> _localArt(List<String> keys) => [
+  for (final k in keys) TrackArt.local(coverKey: k, seed: ''),
+];
+
 /// [coverKey] is the album's own cover (the automatic one under a custom
 /// cover); null when it has none.
 typedef _Candidate = ({String key, String title, int? year, String? coverKey});
 
 Future<CoverDialogOptions> _load(Ref ref, CustomCoverItem item) async {
   final String name;
-  final List<String> auto;
+  final List<TrackArt> auto;
   final List<_Candidate> candidates;
   switch (item.kind) {
     case CustomCoverKind.album:
@@ -35,7 +42,7 @@ Future<CoverDialogOptions> _load(Ref ref, CustomCoverItem item) async {
       if (key == null) throw ArgumentError.value(item.itemKey, 'itemKey');
       final album = await firstAsync(ref, albumDetailProvider(key));
       name = album?.title ?? '';
-      auto = [?album?.coverKey];
+      auto = _localArt([?album?.coverKey]);
       candidates = const [];
     case CustomCoverKind.artist:
       final key = ArtistKey.decode(item.itemKey);
@@ -43,7 +50,7 @@ Future<CoverDialogOptions> _load(Ref ref, CustomCoverItem item) async {
       final artist = await firstAsync(ref, artistDetailProvider(key));
       final albums = await firstAsync(ref, artistAlbumsProvider(key));
       name = artist?.name ?? '';
-      auto = [?artist?.coverKey];
+      auto = _localArt([?artist?.coverKey]);
       final seen = <String>{};
       candidates = [
         for (final a in [...albums.own, ...albums.appears])
@@ -56,7 +63,7 @@ Future<CoverDialogOptions> _load(Ref ref, CustomCoverItem item) async {
         playlistDetailProvider(item.itemKey),
       );
       name = detail?.summary.name ?? '';
-      auto = detail?.summary.autoCoverKeys ?? const [];
+      auto = detail?.summary.autoCovers ?? const [];
       // The track's cover only picks the albums; each suggestion shows the
       // album's own cover, like the album's tile does.
       // Every distinct album of the playlist (no cap: the dialog shows the
@@ -81,7 +88,7 @@ Future<CoverDialogOptions> _load(Ref ref, CustomCoverItem item) async {
   final thumb = await firstAsync(ref, customCoverThumbProvider(item));
   return CoverDialogOptions(
     itemName: name,
-    automaticCoverKeys: auto,
+    automaticCovers: auto,
     current: full == null || thumb == null ? null : (thumb: thumb, full: full),
     suggestions: suggestions.whereType<CoverSuggestion>().toList(),
   );

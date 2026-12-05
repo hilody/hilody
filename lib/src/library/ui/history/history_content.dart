@@ -161,7 +161,7 @@ class HistoryContentState extends ConsumerState<HistoryContent> {
         : ref.watch(historyYearProvider(years.first));
     final older = years.where((y) => y < shown).firstOrNull;
     final list = plays.value;
-    final coverKeys = historyCoverKeys(newest.value ?? const []);
+    final covers = historyCovers(newest.value ?? const []);
     return PageLayerScope(
       active: _filterOpen,
       closeTop: _closeFilter,
@@ -169,8 +169,8 @@ class HistoryContentState extends ConsumerState<HistoryContent> {
       child: HistoryPageFrame.layout(
         title: l10n.historyTitle,
         banner: const HistoryRecordingNotice(),
-        tint: watchCoverTint(ref, coverKeys.firstOrNull),
-        header: HistoryHero(overview: widget.overview, coverKeys: coverKeys),
+        tint: watchCoverTint(ref, covers.firstOrNull?.coverKey),
+        header: HistoryHero(overview: widget.overview, covers: covers),
         slivers: [
           SliverToBoxAdapter(
             child: HistoryBar(

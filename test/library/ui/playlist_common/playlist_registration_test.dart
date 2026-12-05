@@ -250,7 +250,7 @@ void main() {
           durationMs: 0,
           createdAt: 0,
           updatedAt: 0,
-          autoCoverKeys: const [],
+          autoCovers: const [],
         );
     late AppLocalizations l10n;
     await tester.pumpWidget(
@@ -282,7 +282,7 @@ void main() {
       durationMs: 0,
       createdAt: 0,
       updatedAt: 0,
-      autoCoverKeys: const [],
+      autoCovers: const [],
       savedQueue: SavedQueueInfo(
         savedAt: DateTime(2026, 11, 21, 21, 17).millisecondsSinceEpoch,
       ),

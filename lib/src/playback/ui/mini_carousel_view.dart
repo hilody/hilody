@@ -2,6 +2,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/cover_files.dart';
+import '../../media/domain/track_art.dart';
 import '../domain/queue_neighbours.dart';
 import 'mini_player_body.dart';
 import 'track_cover.dart';
@@ -85,8 +86,7 @@ class _EmptySlot extends StatelessWidget {
       child: Align(
         alignment: Alignment.centerLeft,
         child: TrackCover(
-          coverKey: null,
-          seed: '',
+          art: TrackArt.none,
           size: CoverSize.thumb,
           dimension: KMediaCard.coverSize,
           radius: KMediaCard.coverRadius,

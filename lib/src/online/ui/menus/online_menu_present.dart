@@ -13,6 +13,7 @@ import '../../state/actions/online_favorite_locators_provider.dart';
 import '../../state/online_data_providers.dart';
 import 'online_menu_actions.dart';
 import 'online_menu_footer.dart';
+import 'online_song_info_tap.dart';
 import 'online_song_menu.dart';
 
 /// Opens the menu of an online song. [ownArtistId] is the artist page the
@@ -68,23 +69,33 @@ Future<void> openOnlineSongMenu(
             : null,
       ),
     );
+    // One per menu, so its guard covers every tap on this menu's header.
+    final infoTap = OnlineSongInfoTap(container, installId, card);
     return (
-      menuPageWithFooter(renderMenu(spec, l10n, runner), [
-        onlineQueueButton(
+      menuPageWithFooter(
+        renderMenu(
+          spec,
           l10n,
-          next: true,
-          press: () {
-            unawaited(acts.queue(root, runner, [card], next: true));
-          },
+          runner,
+          onHeaderTap: (viaKeyboard) => unawaited(infoTap(root, viaKeyboard)),
         ),
-        onlineQueueButton(
-          l10n,
-          next: false,
-          press: () {
-            unawaited(acts.queue(root, runner, [card], next: false));
-          },
-        ),
-      ]),
+        [
+          onlineQueueButton(
+            l10n,
+            next: true,
+            press: () {
+              unawaited(acts.queue(root, runner, [card], next: true));
+            },
+          ),
+          onlineQueueButton(
+            l10n,
+            next: false,
+            press: () {
+              unawaited(acts.queue(root, runner, [card], next: false));
+            },
+          ),
+        ],
+      ),
       runner,
     );
   }, viaKeyboard: viaKeyboard);

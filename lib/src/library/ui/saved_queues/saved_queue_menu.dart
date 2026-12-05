@@ -72,7 +72,7 @@ MenuSpec buildSavedQueueMenu(
     header: MenuHeader(
       image: MenuImage.playlist,
       itemKey: uid,
-      autoCoverKeys: summary.autoCoverKeys,
+      autoCovers: summary.autoCovers,
       title: name,
       subtitle: savedQueueStatsLine(l10n, summary, missing: missing),
     ),

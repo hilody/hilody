@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_lines.dart';
 import '../../domain/history/history_models.dart';
 import '../menus/menu_model.dart';
@@ -49,7 +50,8 @@ Future<void> Function({required bool viaKeyboard}) missingPlayMenu(
             trackArtistLine(info),
             env.l10n.historyMenuMissing,
           ].where((s) => s.isNotEmpty).join(' · '),
-          seed: info.coverSeed,
+          // Not in the library: the placeholder, no cover.
+          art: TrackArt.local(coverKey: null, seed: info.coverSeed),
         ),
         groups: [historyRowMenuItems(env.l10n, play)],
       );

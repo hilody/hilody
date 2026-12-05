@@ -89,11 +89,11 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
     // Favorites has no custom cover: its tint comes from the first key of its
     // automatic cover (the newest favourite).
     final tint = isFavorites
-        ? watchCoverTint(ref, summary.autoCoverKeys.firstOrNull)
+        ? watchCoverTint(ref, summary.autoCovers.firstOrNull?.coverKey)
         : watchDetailTint(ref, (
             kind: CustomCoverKind.playlist,
             itemKey: uid,
-          ), summary.autoCoverKeys.firstOrNull);
+          ), summary.autoCovers.firstOrNull?.coverKey);
     return ListenableBuilder(
       listenable: Listenable.merge([_edit, _filter]),
       builder: (context, child) => PageLayerScope(

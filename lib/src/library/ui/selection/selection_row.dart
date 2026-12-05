@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/cover_files.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../media/domain/track_lines.dart';
 import '../../../foundation/format/duration_clock.dart';
@@ -31,8 +32,7 @@ class SelectedSongRow extends StatelessWidget {
       line3: trackAlbumLine(info),
       leading: ExcludeSemantics(
         child: TrackCover(
-          coverKey: info.coverKey,
-          seed: info.coverSeed,
+          art: TrackArt.of(info),
           size: CoverSize.thumb,
           dimension: KMediaCard.coverSize,
           radius: KMediaCard.coverRadius,

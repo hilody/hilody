@@ -10,13 +10,19 @@ import 'package:kanaru/src/library/state/browse/custom_cover_index_providers.dar
 import 'package:kanaru/src/library/state/custom_cover_providers.dart';
 import 'package:kanaru/src/library/ui/playlist_common/playlist_cover.dart';
 import 'package:kanaru/src/media/domain/cover_files.dart';
+import 'package:kanaru/src/media/domain/remote_covers.dart';
 import 'package:kanaru/src/media/domain/remote_track_info.dart';
+import 'package:kanaru/src/media/domain/track_art.dart';
 import 'package:kanaru/src/media/state/remote_covers_provider.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../support/fake_remote_covers.dart';
 import '../../../support/test_app_paths.dart';
+import '../../../support/track_art_support.dart';
+
+TrackArt _remoteArt(RemoteTrackInfo r) =>
+    TrackArt.remote(remoteCoverOfTrack(r), seed: 'p1');
 
 String _key(int i) => '${i.toRadixString(16).padLeft(2, '0')}/${'a' * 32}';
 
@@ -66,14 +72,18 @@ void main() {
       tester,
       PlaylistCover(
         uid: PlaylistUids.favorites,
-        autoCoverKeys: [_key(1), _key(2), _key(3)],
+        autoCovers: localArts([_key(1), _key(2), _key(3)]),
         dimension: 56,
       ),
       // A custom cover index entry for Favorites is ignored.
       custom: {PlaylistUids.favorites},
     );
     expect(find.byType(KCoverMosaic), findsOneWidget);
-    expect(_tracks(tester).map((t) => t.coverKey), [_key(1), _key(2), _key(3)]);
+    expect(_tracks(tester).map((t) => t.art.coverKey), [
+      _key(1),
+      _key(2),
+      _key(3),
+    ]);
     expect(find.byIcon(KIcons.heartFilled), findsNothing);
   });
 
@@ -82,7 +92,7 @@ void main() {
       tester,
       const PlaylistCover(
         uid: PlaylistUids.favorites,
-        autoCoverKeys: [],
+        autoCovers: [],
         dimension: 56,
       ),
     );
@@ -102,18 +112,18 @@ void main() {
       tester,
       PlaylistCover(
         uid: PlaylistUids.favorites,
-        autoCoverKeys: [_key(1)],
+        autoCovers: localArts([_key(1)]),
         dimension: 56,
       ),
     );
     expect(find.byType(KCoverMosaic), findsNothing);
-    expect(_tracks(tester).map((t) => t.coverKey), [_key(1)]);
+    expect(_tracks(tester).map((t) => t.art.coverKey), [_key(1)]);
   });
 
   testWidgets('no keys: placeholder cover', (tester) async {
     await _pump(
       tester,
-      const PlaylistCover(uid: 'p1', autoCoverKeys: [], dimension: 56),
+      const PlaylistCover(uid: 'p1', autoCovers: [], dimension: 56),
     );
     expect(find.byType(TrackCover), findsNothing);
     expect(find.byType(KCoverMosaic), findsNothing);
@@ -132,10 +142,10 @@ void main() {
   testWidgets('one key: that cover alone', (tester) async {
     await _pump(
       tester,
-      PlaylistCover(uid: 'p1', autoCoverKeys: [_key(1)], dimension: 56),
+      PlaylistCover(uid: 'p1', autoCovers: localArts([_key(1)]), dimension: 56),
     );
     expect(find.byType(KCoverMosaic), findsNothing);
-    expect(_tracks(tester).map((t) => t.coverKey), [_key(1)]);
+    expect(_tracks(tester).map((t) => t.art.coverKey), [_key(1)]);
   });
 
   for (final n in [2, 3, 4]) {
@@ -144,12 +154,12 @@ void main() {
         tester,
         PlaylistCover(
           uid: 'p1',
-          autoCoverKeys: [for (var i = 0; i < n; i++) _key(i)],
+          autoCovers: localArts([for (var i = 0; i < n; i++) _key(i)]),
           dimension: 56,
         ),
       );
       expect(find.byType(KCoverMosaic), findsOneWidget);
-      expect(_tracks(tester).map((t) => t.coverKey), [
+      expect(_tracks(tester).map((t) => t.art.coverKey), [
         for (var i = 0; i < n; i++) _key(i),
       ]);
     });
@@ -161,7 +171,7 @@ void main() {
       tester,
       PlaylistCover(
         uid: 'p1',
-        autoCoverKeys: [for (var i = 0; i < 4; i++) _key(i)],
+        autoCovers: localArts([for (var i = 0; i < 4; i++) _key(i)]),
         dimension: 320,
       ),
       dpr: 2,
@@ -171,7 +181,7 @@ void main() {
       tester,
       PlaylistCover(
         uid: 'p1',
-        autoCoverKeys: [for (var i = 0; i < 4; i++) _key(i)],
+        autoCovers: localArts([for (var i = 0; i < 4; i++) _key(i)]),
         dimension: 56,
       ),
     );
@@ -188,7 +198,7 @@ void main() {
   testWidgets('a custom cover wins over the automatic one', (tester) async {
     await _pump(
       tester,
-      PlaylistCover(uid: 'p1', autoCoverKeys: [_key(1)], dimension: 56),
+      PlaylistCover(uid: 'p1', autoCovers: localArts([_key(1)]), dimension: 56),
       custom: {'p1'},
       overrides: customOverrides,
     );
@@ -206,7 +216,7 @@ void main() {
             .path;
     await _pump(
       tester,
-      const PlaylistCover(uid: 'p1', autoCoverKeys: [], dimension: 56),
+      const PlaylistCover(uid: 'p1', autoCovers: [], dimension: 56),
       custom: {'p1'},
       overrides: customOverrides,
     );
@@ -214,7 +224,7 @@ void main() {
     expect(shown(), thumb.path);
     await _pump(
       tester,
-      const PlaylistCover(uid: 'p1', autoCoverKeys: [], dimension: 320),
+      const PlaylistCover(uid: 'p1', autoCovers: [], dimension: 320),
       custom: {'p1'},
       overrides: customOverrides,
     );
@@ -226,7 +236,7 @@ void main() {
     Future<BorderRadius> radiusOf(List<String> keys, String uid) async {
       await _pump(
         tester,
-        PlaylistCover(uid: uid, autoCoverKeys: keys, dimension: 56),
+        PlaylistCover(uid: uid, autoCovers: localArts(keys), dimension: 56),
       );
       final clip = tester.widgetList<ClipRRect>(find.byType(ClipRRect));
       return clip.isEmpty
@@ -256,7 +266,7 @@ void main() {
             .path;
     await _pump(
       tester,
-      const PlaylistCover(uid: 'p1', autoCoverKeys: [], dimension: 56),
+      const PlaylistCover(uid: 'p1', autoCovers: [], dimension: 56),
       custom: {'p1'},
       overrides: [
         customCoverFileProvider(item).overrideWith((ref) => files.stream),
@@ -276,7 +286,7 @@ void main() {
       'automatic cover', (tester) async {
     await _pump(
       tester,
-      PlaylistCover(uid: 'p1', autoCoverKeys: [_key(1)], dimension: 56),
+      PlaylistCover(uid: 'p1', autoCovers: localArts([_key(1)]), dimension: 56),
       custom: {'p1'},
       overrides: customOverrides,
     );
@@ -287,7 +297,7 @@ void main() {
     expect((thumbCover.image! as FileImage).file.path, thumb.path);
     final fullCover = thumbCover.errorFallback! as KCover;
     expect((fullCover.image! as FileImage).file.path, full.path);
-    expect((fullCover.errorFallback! as TrackCover).coverKey, _key(1));
+    expect((fullCover.errorFallback! as TrackCover).art.coverKey, _key(1));
   });
 
   testWidgets('automaticOnly ignores a custom cover', (tester) async {
@@ -295,7 +305,7 @@ void main() {
       tester,
       PlaylistCover(
         uid: 'p1',
-        autoCoverKeys: [_key(1)],
+        autoCovers: localArts([_key(1)]),
         dimension: 56,
         automaticOnly: true,
       ),
@@ -327,15 +337,14 @@ void main() {
         tester,
         PlaylistCover(
           uid: PlaylistUids.favorites,
-          autoCoverKeys: const [],
-          autoCoverRemotes: const [remote],
+          autoCovers: [_remoteArt(remote)],
           dimension: 56,
         ),
         overrides: [remoteCoversProvider.overrideWithValue(covers)],
       );
       final shown = _tracks(tester).single;
-      expect(shown.coverKey, isNull);
-      expect(shown.remote, remote);
+      expect(shown.art.coverKey, isNull);
+      expect(shown.art.remote, remoteCoverOfTrack(remote));
       expect(covers.loads.map((l) => l.ref.itemId), ['yt-1']);
       expect(find.byIcon(KIcons.playlists), findsNothing);
     });
@@ -349,17 +358,20 @@ void main() {
         tester,
         PlaylistCover(
           uid: PlaylistUids.favorites,
-          autoCoverKeys: [_key(1)],
-          autoCoverRemotes: const [remote, other],
+          autoCovers: [
+            ...localArts([_key(1)]),
+            _remoteArt(remote),
+            _remoteArt(other),
+          ],
           dimension: 56,
         ),
         overrides: [remoteCoversProvider.overrideWithValue(covers)],
       );
       expect(find.byType(KCoverMosaic), findsOneWidget);
-      expect(_tracks(tester).map((t) => (t.coverKey, t.remote)), [
+      expect(_tracks(tester).map((t) => (t.art.coverKey, t.art.remote)), [
         (_key(1), null),
-        (null, remote),
-        (null, other),
+        (null, remoteCoverOfTrack(remote)),
+        (null, remoteCoverOfTrack(other)),
       ]);
     });
   });

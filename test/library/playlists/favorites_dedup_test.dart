@@ -8,6 +8,7 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
 import 'support/playlist_fixtures.dart';
+import '../../support/track_art_support.dart';
 
 void main() {
   late PlaylistFixture f;
@@ -54,14 +55,14 @@ void main() {
     var s = await favSummary();
     expect(s.trackCount, 0);
     expect(s.durationMs, 0);
-    expect(s.autoCoverKeys, isEmpty);
+    expect(s.autoCovers.localKeys, isEmpty);
 
     await apply(enabled: false);
     expect(await favoriteIds(), [hidden]);
     s = await favSummary();
     expect(s.trackCount, 1);
     expect(s.durationMs, 5000);
-    expect(s.autoCoverKeys, ['cover-hidden']);
+    expect(s.autoCovers.localKeys, ['cover-hidden']);
   });
 
   test('a hidden copy is written to Favorites but not counted; another '
@@ -100,7 +101,7 @@ void main() {
     final s = await favSummary();
     expect(s.trackCount, 1);
     expect(s.durationMs, 1000);
-    expect(s.autoCoverKeys, ['cover-shown']);
+    expect(s.autoCovers.localKeys, ['cover-shown']);
   });
 
   test('both copies favourited: only the shown one counts', () async {
@@ -112,7 +113,7 @@ void main() {
     final s = await favSummary();
     expect(s.trackCount, 1);
     expect(s.durationMs, 1000);
-    expect(s.autoCoverKeys, ['cover-shown']);
+    expect(s.autoCovers.localKeys, ['cover-shown']);
   });
 
   test('a regular playlist still lists the hidden copy', () async {

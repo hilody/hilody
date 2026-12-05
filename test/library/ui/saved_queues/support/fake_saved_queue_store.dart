@@ -59,7 +59,7 @@ PlaylistDetail savedQueue(
       durationMs: distinct.values.fold(0, (a, t) => a + (t.durationMs ?? 0)),
       createdAt: savedAt,
       updatedAt: savedAt,
-      autoCoverKeys: const [],
+      autoCovers: const [],
       savedQueue: SavedQueueInfo(
         savedAt: savedAt,
         contextKind: kind,
@@ -84,7 +84,7 @@ extension PlainPlaylist on PlaylistDetail {
       durationMs: summary.durationMs,
       createdAt: summary.createdAt,
       updatedAt: summary.updatedAt,
-      autoCoverKeys: summary.autoCoverKeys,
+      autoCovers: summary.autoCovers,
     ),
     entries: entries,
   );

@@ -76,7 +76,7 @@ void main() {
           coverDialogOptionsProvider.overrideWith(
             (ref, i) async => const CoverDialogOptions(
               itemName: 'Item',
-              automaticCoverKeys: [],
+              automaticCovers: [],
               current: null,
               suggestions: [],
             ),
@@ -148,7 +148,7 @@ void main() {
         durationMs: 0,
         createdAt: 0,
         updatedAt: 0,
-        autoCoverKeys: const [],
+        autoCovers: const [],
       ),
       entries: const [],
     ),

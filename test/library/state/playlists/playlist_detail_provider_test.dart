@@ -34,7 +34,7 @@ PlaylistDetail _queueDetail() => PlaylistDetail(
     durationMs: 0,
     createdAt: 1,
     updatedAt: 1,
-    autoCoverKeys: const [],
+    autoCovers: const [],
     savedQueue: const SavedQueueInfo(savedAt: 5),
   ),
   entries: const [],

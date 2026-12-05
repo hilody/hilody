@@ -1618,6 +1618,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryMenuSongInfo => 'Song info';
 
   @override
+  String libraryMenuPluginGone(String source) {
+    return 'Plugin removed · $source';
+  }
+
+  @override
   String get libraryInfoFormat => 'Format';
 
   @override

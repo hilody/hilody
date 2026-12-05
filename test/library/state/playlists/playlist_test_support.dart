@@ -20,7 +20,7 @@ PlaylistSummary summary({
   durationMs: 0,
   createdAt: 1,
   updatedAt: updatedAt,
-  autoCoverKeys: const [],
+  autoCovers: const [],
 );
 
 /// Entries named by uid; the track id is the position in [uids] + 1 unless

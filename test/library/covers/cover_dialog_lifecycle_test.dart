@@ -29,6 +29,7 @@ import '../ui/menus/menu_fakes.dart';
 import '../ui/menus/menu_pump.dart';
 import 'cover_test_support.dart';
 import '../../support/test_app_paths.dart';
+import '../../support/track_art_support.dart';
 
 /// Counts builds and disposals of the dialog's controller and options.
 base class _Lifecycle extends ProviderObserver {
@@ -83,7 +84,7 @@ void main() {
     durationMs: 1000,
     createdAt: 1,
     updatedAt: 1,
-    autoCoverKeys: [coverKeyOf(1)],
+    autoCovers: localArts([coverKeyOf(1)]),
   );
 
   PlaylistDetail detail() => PlaylistDetail(

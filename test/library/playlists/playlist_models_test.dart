@@ -3,6 +3,8 @@ import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 
+import '../../support/track_art_support.dart';
+
 PlaylistSummary summary({
   List<String> covers = const ['a'],
   SavedQueueInfo? savedQueue,
@@ -16,7 +18,7 @@ PlaylistSummary summary({
   durationMs: 10,
   createdAt: 1,
   updatedAt: 2,
-  autoCoverKeys: covers,
+  autoCovers: localArts(covers),
   savedQueue: savedQueue,
 );
 

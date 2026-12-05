@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/library/data/browse/menu_queries.dart';
@@ -119,12 +120,109 @@ void main() {
       expect(await trackLinks(db, TrackId(missing)), isNull);
     });
 
-    test('a remote row has links, with no album, artist or file path', () async {
-      final id = await add('yt-abc', status: TrackStatus.remote);
-      final l = await trackLinks(db, TrackId(id));
-      expect(l, isNotNull);
-      expect(l!.artists, isEmpty);
-      expect(l.filePath, isNull);
+    test(
+      'a remote row has links, with no album, artist or file path',
+      () async {
+        final id = await add('yt-abc', status: TrackStatus.remote);
+        final l = await trackLinks(db, TrackId(id));
+        expect(l, isNotNull);
+        expect(l!.artists, isEmpty);
+        expect(l.filePath, isNull);
+        expect(l.pluginGone, isFalse);
+      },
+    );
+
+    group('plugin rows', () {
+      Future<int> remoteOf({
+        required String installId,
+        required String origin,
+        required int installedAt,
+        String? account,
+        int? removedAt,
+      }) async {
+        await db
+            .into(db.plugins)
+            .insert(
+              PluginsCompanion.insert(
+                installId: installId,
+                kind: 'streaming',
+                name: 'Audius',
+                version: 1,
+                apiVersion: 1,
+                manifestJson: '{}',
+                packageSha256: 'a' * 64,
+                origin: origin,
+                repoUrl: Value(
+                  origin == 'repo' ? 'https://x.test/p.json' : null,
+                ),
+                repoSlug: Value(origin == 'repo' ? 'audius' : null),
+                originLabel: Value(origin == 'file' ? 'a.zip' : null),
+                consentedHostsJson: '[]',
+                installedAt: installedAt,
+                updatedAt: installedAt,
+                removedAt: Value(removedAt),
+              ),
+            );
+        final source = await addSource(
+          db,
+          kind: SourceKind.plugin,
+          name: 'Audius',
+          root: installId,
+        );
+        if (account != null) {
+          await (db.update(db.sources)..where((s) => s.id.equals(source)))
+              .write(SourcesCompanion(account: Value(account)));
+        }
+        return addLibraryTrack(
+          db,
+          source: source,
+          locator: 'a1',
+          status: TrackStatus.remote,
+        );
+      }
+
+      test('a live repository install is not gone', () async {
+        final id = await remoteOf(
+          installId: 'audius',
+          origin: 'repo',
+          installedAt: 5,
+        );
+        final l = (await trackLinks(db, TrackId(id)))!;
+        expect(l.pluginGone, isFalse);
+        expect(l.sourceName, 'Audius');
+      });
+
+      test('a removed install is gone and keeps the source name', () async {
+        final id = await remoteOf(
+          installId: 'audius',
+          origin: 'repo',
+          installedAt: 5,
+          removedAt: 9,
+        );
+        final l = (await trackLinks(db, TrackId(id)))!;
+        expect(l.pluginGone, isTrue);
+        expect(l.sourceName, 'Audius');
+      });
+
+      test('a file install is gone once it was installed again', () async {
+        final id = await remoteOf(
+          installId: 'audius',
+          origin: 'file',
+          installedAt: 20,
+          account: 'install:5',
+        );
+        expect((await trackLinks(db, TrackId(id)))!.pluginGone, isTrue);
+      });
+
+      test('a file install is live for its own account', () async {
+        final id = await remoteOf(
+          installId: 'audius',
+          origin: 'file',
+          installedAt: 5,
+          account: 'install:5',
+        );
+        expect((await trackLinks(db, TrackId(id)))!.pluginGone, isFalse);
+      });
     });
   });
 

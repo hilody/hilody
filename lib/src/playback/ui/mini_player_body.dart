@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/cover_files.dart';
+import '../../media/domain/track_art.dart';
 import '../../media/domain/track_id.dart';
 import '../state/track_info_providers.dart';
 import 'flight_source.dart';
@@ -49,12 +50,10 @@ class MiniPlayerBody extends ConsumerWidget {
           wrap(
             FlightPiece.cover,
             TrackCover(
-              coverKey: info?.coverKey,
-              seed: info?.coverSeed ?? '',
+              art: TrackArt.ofOrNone(info),
               size: CoverSize.thumb,
               dimension: KMediaCard.coverSize,
               radius: KMediaCard.coverRadius,
-              remote: info?.remote,
             ),
           ),
           Expanded(

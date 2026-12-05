@@ -7,10 +7,13 @@ import 'package:kanaru/src/library/ui/detail/detail_tint.dart';
 import 'package:kanaru/src/media/domain/cover_colors.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/playback/state/cover_providers.dart';
+import 'package:kanaru/src/media/domain/remote_covers.dart';
+import 'package:kanaru/src/media/domain/remote_track_info.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../../support/track_art_support.dart';
 import 'history_page_harness.dart';
 
 TrackInfo _song(int id, {String? cover, String? album}) => TrackInfo(
@@ -27,6 +30,10 @@ HistoryPlay _play(int id, {String? cover, String? album}) => playAt(
   testToday,
   track: _song(id, cover: cover, album: album),
 );
+
+/// The local cover keys [historyCovers] picks.
+List<String> historyCoverKeys(List<HistoryPlay> plays) =>
+    historyCovers(plays).localKeys;
 
 void main() {
   group('historyCoverKeys', () {
@@ -75,6 +82,35 @@ void main() {
       );
       expect(historyCoverKeys([missing, _play(2, cover: 'ok')]), ['ok']);
     });
+
+    test(
+      'a plugin song with only a remote cover fills a slot after local ones',
+      () {
+        const remote = RemoteTrackInfo(
+          sourceId: 1,
+          installId: 'inst',
+          locator: 'yt-1',
+          coverUrl: 'https://img.example/1.jpg',
+        );
+        final online = playAt(
+          9,
+          testToday,
+          track: TrackInfo(
+            id: const TrackId(9),
+            title: 'Blinding Lights',
+            status: TrackAvailability.remote,
+            relPath: 'yt-1',
+            remote: remote,
+          ),
+        );
+        final covers = historyCovers([
+          _play(1, cover: 'c1', album: 'a'),
+          online,
+        ]);
+        expect(covers.localKeys, ['c1']);
+        expect(covers.remoteRefs, [remoteCoverOfTrack(remote)]);
+      },
+    );
 
     test('one key, many keys and none give 1, 2 to 4 and 0', () {
       expect(historyCoverKeys(const []), isEmpty);

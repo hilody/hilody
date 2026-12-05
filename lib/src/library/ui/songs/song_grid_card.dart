@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/cover_files.dart';
 import '../../../media/domain/play_context.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../media/domain/track_lines.dart';
@@ -96,8 +97,7 @@ class SongGridCard extends ConsumerWidget {
           coverBuilder: (context, side) => Stack(
             children: [
               TrackCover(
-                coverKey: info.coverKey,
-                seed: info.coverSeed,
+                art: TrackArt.of(info),
                 size: CoverSize.thumb,
                 dimension: side,
                 radius: KGridCard.filledCoverRadius,

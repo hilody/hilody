@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/browse/menu_targets.dart';
@@ -9,6 +10,7 @@ import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
+import 'song_menu_header.dart';
 
 /// Everything the menu of one song shows, loaded before it opens.
 class SongMenuData {
@@ -105,18 +107,21 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
   final advanced = <List<MenuItemSpec>>[if (!remote) removeRows(env, 1)];
 
   return MenuSpec(
-    header: MenuHeader(
-      image: MenuImage.track,
+    header: songMenuHeader(
+      l10n,
       title: info.title,
-      subtitle: [
-        links.artists.isEmpty
-            ? info.artist
-            : links.artists.map((a) => a.name).join(', '),
-        info.album,
-      ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
-      coverKey: info.coverKey,
-      remote: info.remote,
-      seed: info.coverSeed,
+      art: TrackArt.of(info),
+      artist: links.artists.isEmpty
+          ? info.artist
+          : links.artists.map((a) => a.name).join(', '),
+      album: info.album,
+      remote: remote,
+      sourceName: links.sourceName,
+      duration: info.durationMs == null
+          ? null
+          : Duration(milliseconds: info.durationMs!),
+      // The plugin install of a removed plugin's row is gone (`sources` stays).
+      pluginGone: remote && links.pluginGone,
     ),
     groups: withAdvanced(
       [
