@@ -73,11 +73,11 @@ extension _Stall on PlayerController {
         .run(() => _onStall(token, generation))
         .then<void>(
           (_) {},
-          // The chain is closed: dispose won the race.
           onError: (Object e) {
-            // A closed chain is the expected end of a check that lost the
-            // race with dispose; anything else is a real failure.
-            if (e is StateError) {
+            // The chain closes only in dispose: a check that lost that race
+            // is expected. Any error before dispose is a real failure, of
+            // whatever type.
+            if (_disposed) {
               _log.fine('stall check dropped: $e');
             } else {
               _log.warning('stall check failed: $e');
@@ -127,6 +127,7 @@ extension _Stall on PlayerController {
       _flushTrackEnds();
       return;
     }
+    _log.fine('stall check acted on a cut');
     await _actOnCut(token, f);
     _publish();
     _flushTrackEnds();

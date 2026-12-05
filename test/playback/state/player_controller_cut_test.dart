@@ -168,6 +168,27 @@ void main() {
     );
 
     test(
+      'kept advance: the failed notice comes before the skip notice',
+      () async {
+        await make(remote: 1, locals: 2);
+        // The entry after the cut one cannot play: it is passed over.
+        await h.markMissing(h.tracks[1]);
+        port.failures[h.remoteUri(0)] = _failure(RemoteFailureKind.track);
+        await playAt(_s(60));
+        final next = handed();
+
+        h.engine.emit(EngineAdvanced(next));
+        await settle();
+
+        final failed = h.notices.indexWhere((n) => n is TrackFailed);
+        final skipped = h.notices.indexWhere((n) => n is TrackSkipped);
+        expect(failed, isNonNegative, reason: '${h.notices}');
+        expect(skipped, isNonNegative, reason: '${h.notices}');
+        expect(failed, lessThan(skipped), reason: '${h.notices}');
+      },
+    );
+
+    test(
       'ticks of the next file while the title is read are not the cut entry\'s',
       () async {
         final release = Completer<void>();
@@ -281,15 +302,19 @@ void main() {
         await settle();
       }
 
-      for (var i = 0; i < 3; i++) {
-        await cutCurrent();
-      }
-      expect(h.notices.last, isA<PausedSourceBusy>());
-      (h.notices.last as PausedSourceBusy).retry();
+      // One track cut counts 1. A network cut then pauses without touching
+      // that count; only the user's play starts it over.
+      await cutCurrent();
+      port.fallback = _failure(RemoteFailureKind.offline);
+      await cutCurrent();
+      expect(h.notices.last, isA<PausedOffline>());
+      port.fallback = _failure(RemoteFailureKind.track);
+      await h.c.play();
       await settle();
       h.notices.clear();
 
-      // Two more cuts after Retry: a third in a row would pause again.
+      // Two more track cuts: without the start-over they would be the second
+      // and third in a row and pause as busy.
       await cutCurrent();
       await cutCurrent();
       expect(h.notices.whereType<PausedSourceBusy>(), isEmpty);
