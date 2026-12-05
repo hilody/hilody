@@ -151,6 +151,13 @@ stored), never derived from the locator.
 same key within 60 s, keeps the newest 256 keys while nobody listens, and
 exposes them as `misses`. The scanner listens and re-extracts the cover.
 
+`TrackCover(remote:)` (`RemoteTrackInfo?`): a track without a valid `coverKey` that came from a plugin
+watches `remoteCoverProvider((ref: remoteCoverOfTrack(remote), urgent: size == CoverSize.full))` and
+shows the cached `thumb` (256 px) file, or the `full` one for `CoverSize.full`; until then, or on none,
+the placeholder. A local cover always wins and the port is not read for it. Call sites that show a
+song pass `remote:` (song tile cover, song menu header, Now Playing mobile and desktop, queue strip,
+lyrics screen header). Fetch, cache and failure rules: [system-architecture-online.md](./system-architecture-online.md) § Covers.
+
 ## Queue table
 
 `queue_entries` (`database/tables/playback_tables.dart`):
@@ -875,7 +882,15 @@ signalled.
   the last one. Ticks update the stored position only. A seek waits for any update already running, sends the pending
   changes, then calls `seeked`.
 - The item comes from `loadTrackInfos`; the art is the `full` cover file under the cache folder, only
-  when the file exists. The length is the engine's once loaded.
+  when the file exists.
+  For a plugin's song without a local cover (`RemoteTrackInfo`), `RemoteArtTracker`
+  (`media_session_remote_art.dart`, built by the bridge when `remoteArtOf` is given) starts an urgent
+  `RemoteCovers.load` for the current entry only. When the load ends with `RemoteCoverFiles`, the
+  `file:` URI of the cached 1024 px JPEG goes to the controls as a later update (`onArt`); a link a
+  plugin gave is never handed out. A new entry takes its load before the old one is released (the cache
+  cannot evict the file the controls still show); an answer for an entry that is no longer current is
+  dropped. A temporary miss (`retryAt`) is retried once at that time; `clear()` on stop, queue cleared
+  or a local entry releases the load. The length is the engine's once loaded.
 - `start()` runs on Linux as soon as the restored session has a current entry (media keys and
   `playerctl` work after launch), and on any platform at the first play. `AppShell` creates the
   controller after its first frame (an explicit `ref.read(playerControllerProvider)` in a post-frame
