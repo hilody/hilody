@@ -15,6 +15,7 @@ import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/async_settle.dart';
 import 'cover_test_support.dart';
 
 final _png = base64Decode(
@@ -108,13 +109,13 @@ void main() {
     picker.next = image;
     final f = find.textContaining('Chọn ảnh');
     await tester.scrollUntilVisible(f, 200, scrollable: scroller);
+    expect(cover.previews, isEmpty);
     await tester.tap(f);
-    for (var i = 0; i < 5; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
+    await pumpUntil(
+      tester,
+      () => cover.previews.isNotEmpty,
+      what: 'the picked image is read',
+    );
     await tester.pumpAndSettle();
   }
 
@@ -192,23 +193,37 @@ void main() {
     return (raw: tester.widget<RawImage>(raws.first), opacity: fade.opacity);
   }
 
-  /// Lets the real image decode (it ignores the fake clock), then a frame.
+  /// One sample step of the "never dims" loops: lets real time pass (the real
+  /// image decode ignores the fake clock), then a frame.
   Future<void> decode(WidgetTester tester) async {
     await tester.runAsync(
+      // reuse-ok: test-real-sleep: negative-wait: each loop turn samples the frame again, to see no frame ever dims (a negative check per turn)
       () => Future<void>.delayed(const Duration(milliseconds: 15)),
     );
     await tester.pump(const Duration(milliseconds: 16));
   }
 
+  /// Waits until the picture has decoded and finished its one fade-in. The
+  /// real image decode ignores the fake clock; whichever bound (real time or
+  /// the fake backstop) trips first fails the test.
+  Future<void> untilPainted(WidgetTester tester) => pumpUntil(
+    tester,
+    () =>
+        frameImage(tester).raw?.image != null &&
+        frameImage(tester).opacity == 1,
+    step: const Duration(milliseconds: 16),
+    maxFake: const Duration(minutes: 30),
+    what: 'the picture painted at full opacity',
+  );
+
   testWidgets('switching between two images keeps one painted, undimmed', (
     tester,
   ) async {
     await open(tester, size: const Size(360, 800));
+    expect(frameImage(tester).raw, isNull, reason: 'nothing painted yet');
     await tester.tap(row('Alpha'));
     // First picture: wait until it has decoded and finished its one fade-in.
-    for (var i = 0; i < 40; i++) {
-      await decode(tester);
-    }
+    await untilPainted(tester);
     expect(frameImage(tester).raw?.image, isNotNull, reason: 'Alpha painted');
     expect(frameImage(tester).opacity, 1);
 
@@ -227,10 +242,9 @@ void main() {
   ) async {
     await open(tester, size: const Size(360, 800));
     // Warm the image cache with Alpha, then drop back to the automatic cover.
+    expect(frameImage(tester).raw, isNull, reason: 'nothing painted yet');
     await tester.tap(row('Alpha'));
-    for (var i = 0; i < 40; i++) {
-      await decode(tester);
-    }
+    await untilPainted(tester);
     await tester.tap(row('Tự động'));
     await tester.pumpAndSettle();
     // Alpha again: now it loads synchronously from the cache.
@@ -260,13 +274,13 @@ void main() {
       200,
       scrollable: scroller,
     );
+    expect(cover.previews, isEmpty);
     await tester.tap(find.textContaining('Chọn ảnh'));
-    for (var i = 0; i < 5; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await tester.pump();
-    }
+    await pumpUntil(
+      tester,
+      () => cover.previews.isNotEmpty,
+      what: 'the picked image is read',
+    );
     await tester.pumpAndSettle();
     await tester.drag(find.byType(CoverPreviewFrame), const Offset(-120, 0));
     await tester.pumpAndSettle();

@@ -29,6 +29,9 @@ class GatedPlaylistStore extends PlaylistRepository {
   /// Calls of [addToPlaylists], failed ones included.
   int addCalls = 0;
 
+  /// Calls of [addToPlaylists] whose write finished.
+  int addsLanded = 0;
+
   @override
   Stream<PlaylistSummaries> watchSummaries() {
     final gate = watchGate;
@@ -58,11 +61,13 @@ class GatedPlaylistStore extends PlaylistRepository {
       throw ArgumentError('track removed');
     }
     await addGate?.future;
-    return super.addToPlaylists(
+    final result = await super.addToPlaylists(
       tracks: tracks,
       playlistUids: playlistUids,
       newPlaylistNames: newPlaylistNames,
       policy: policy,
     );
+    addsLanded++;
+    return result;
   }
 }

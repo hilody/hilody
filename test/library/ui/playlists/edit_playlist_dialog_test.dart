@@ -465,6 +465,7 @@ void main() {
     Future<void> flushIo(WidgetTester t) async {
       for (var i = 0; i < 5; i++) {
         await t.runAsync(
+          // reuse-ok: test-real-sleep: setup: real file I/O of the dialog (copy, delete) with no state to poll across the call sites; each step ends in real time, then needs a frame
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
         await t.pump();

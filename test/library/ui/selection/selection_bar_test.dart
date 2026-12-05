@@ -11,6 +11,7 @@ import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../browse/support/library_fixture.dart';
 import '../menus/menu_pump.dart';
@@ -334,11 +335,14 @@ void main() {
     await pumpSummary(tester, h);
     await hide(h, ids[1]);
     // No time for the panel to notice: the button checks for itself.
+    expect(playback.calls, isEmpty);
     await tester.tap(_button('Play all selected'));
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    await pumpUntil(
+      tester,
+      () => playback.calls.isNotEmpty,
+      what: 'play request',
     );
-    await tester.pump();
+    await settleIo(tester, rounds: 1); // a duplicate play would land here
     final call = playback.calls.single as PlayTracksCall;
     expect(call.tracks, [ids[0], ids[2]]);
     expect(call.context.label, '2 songs');

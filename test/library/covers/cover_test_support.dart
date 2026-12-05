@@ -65,6 +65,9 @@ class FakeCoverController implements CustomCoverController {
   Completer<void>? gate;
   Completer<void>? previewGate;
 
+  /// Calls of [changeCover], counted before its gate.
+  int changeCalls = 0;
+
   @override
   Future<CoverPreview> previewCover(File source) async {
     await previewGate?.future;
@@ -82,6 +85,7 @@ class FakeCoverController implements CustomCoverController {
     String itemKey,
     CoverChoice choice,
   ) async {
+    changeCalls++;
     await gate?.future;
     if (changeError != null) throw changeError!;
     changes.add((kind: kind, key: itemKey, choice: choice));

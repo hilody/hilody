@@ -17,6 +17,7 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/platform/state/document_picker_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../support/fake_document_picker.dart';
 import '../../m3u/support/m3u_flow_harness.dart' show FlowPicker;
 import 'support/playlist_menu_support.dart';
@@ -538,12 +539,7 @@ void main() {
       // The dialog future ends when it closes: not awaited.
       unawaited(h.launch(t, (c) => cover.run(c)));
       // Bounded pumps: the dialog may keep a progress animation running.
-      for (var i = 0; i < 20; i++) {
-        await t.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
-        );
-        await t.pump(const Duration(milliseconds: 100));
-      }
+      await settleIo(t, rounds: 20, step: const Duration(milliseconds: 100));
       expect(find.byType(CoverDialog), findsOneWidget);
       await t.tap(find.text(l10n.coverCancel));
       for (var i = 0; i < 10; i++) {
@@ -552,13 +548,12 @@ void main() {
       expect(find.byType(CoverDialog), findsNothing);
 
       unawaited(runRow(t, h, spec, MenuItemId.playlist));
-      for (var i = 0; i < 40; i++) {
-        if (find.text(l10n.playlistPickerTitle).evaluate().isNotEmpty) break;
-        await t.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
-        );
-        await t.pump(const Duration(milliseconds: 100));
-      }
+      expect(find.text(l10n.playlistPickerTitle), findsNothing);
+      await pumpLiveUntil(
+        t,
+        () => find.text(l10n.playlistPickerTitle).evaluate().isNotEmpty,
+        what: 'the playlist picker',
+      );
       expect(find.text(l10n.playlistPickerTitle), findsOneWidget);
       expect(find.text('Other'), findsOneWidget);
       expect(find.text('Src'), findsNothing);

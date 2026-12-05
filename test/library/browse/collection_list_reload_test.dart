@@ -7,6 +7,8 @@ import 'package:kanaru/src/library/domain/browse/list_sort.dart';
 import 'package:kanaru/src/library/domain/browse/sort_order.dart';
 import 'package:kanaru/src/library/state/browse/collection_providers.dart';
 
+import '../../support/async_settle.dart';
+
 class _Counter extends Notifier<int> {
   @override
   int build() => 0;
@@ -69,8 +71,15 @@ void main() {
     pending = Completer<List<LanguageSummary>>();
     container.read(dep.notifier).bump();
     await Future<void>.delayed(Duration.zero);
+    expect(container.read(languageSummariesProvider).hasError, isFalse);
+    expect(sub.read().hasError, isFalse);
     pending.completeError('boom');
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await until(
+      () =>
+          container.read(languageSummariesProvider).hasError &&
+          sub.read().hasError,
+      what: 'the failed summaries reach the list',
+    );
     expect(container.read(languageSummariesProvider).hasError, isTrue);
     expect(sub.read().hasError, isTrue);
   });

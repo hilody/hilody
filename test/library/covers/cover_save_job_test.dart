@@ -7,6 +7,7 @@ import 'package:kanaru/src/library/state/covers/cover_texts.dart';
 import 'package:kanaru/src/library/state/custom_cover_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/async_settle.dart';
 import 'cover_test_support.dart';
 
 const _texts = CoverTexts(
@@ -158,8 +159,12 @@ void main() {
     final ok = await tester.runAsync(() async {
       // Made inside the real zone: its continuations must run there.
       controller.gate = Completer<void>();
+      expect(controller.changeCalls, 0);
       final running = job(messenger, open: () => open).run();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await until(
+        () => controller.changeCalls == 1,
+        what: 'the save reached the change call',
+      );
       expect(controller.changes, isEmpty);
       expect(temp.existsSync(), isTrue, reason: 'still saving');
       open = false; // the user dismissed the dialog meanwhile
@@ -183,8 +188,12 @@ void main() {
     final ok = await tester.runAsync(() async {
       controller.gate = Completer<void>();
       controller.changeError = const FileSystemException('x');
+      expect(controller.changeCalls, 0);
       final running = job(messenger, open: () => open).run();
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await until(
+        () => controller.changeCalls == 1,
+        what: 'the save reached the change call',
+      );
       open = false;
       controller.gate!.complete();
       return running;

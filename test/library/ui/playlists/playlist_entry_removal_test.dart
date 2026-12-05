@@ -277,6 +277,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 400));
       gate.complete();
       await t.runAsync(
+        // reuse-ok: test-real-sleep: negative-wait: the failed write must raise nothing once it settles; takeException follows
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       await t.pump(const Duration(milliseconds: 100));

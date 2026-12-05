@@ -255,6 +255,7 @@ void main() {
       gate.complete();
       await eventuallyCalls(t, playback, 1);
       await t.runAsync(
+        // reuse-ok: test-real-sleep: negative-wait: a second play request, if any, would arrive after the first; the length check follows
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       expect(playback.calls, hasLength(1));

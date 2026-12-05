@@ -131,6 +131,7 @@ void main() {
       final image = pickedFile(dir, 'p.png');
       await d.ctl.drop(image);
       d.ctl.select(CoverRowIds.automatic);
+      // reuse-ok: test-real-sleep: still-true: the unused pick must still be on disk after time passes (nothing to poll, it only fails if a delete runs)
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(image.file.existsSync(), isTrue);
       expect(await d.ctl.save(messenger: messenger, texts: _texts), isTrue);
@@ -175,6 +176,7 @@ void main() {
       await d.ctl.drop(pickedFile(dir, 'p.png'));
       d.ctl.select('album:a');
       d.c.invalidate(coverDialogOptionsProvider(_item));
+      // reuse-ok: test-real-sleep: still-true: the pick and the choice must still hold after the options reload (nothing to poll, it only fails if the reload drops them)
       await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(stateOf(d.c).picked, isNotNull);
       expect(stateOf(d.c).selectedId, 'album:a');
@@ -208,8 +210,12 @@ void main() {
     await tester.runAsync(() async {
       final d = await open();
       cover.previewGate = Completer<void>();
+      expect(stateOf(d.c).picked, isNull);
       final reading = d.ctl.drop(pickedFile(dir, 'one.png'));
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await until(
+        () => stateOf(d.c).picked?.reading == true,
+        what: 'the pick is being read',
+      );
       d.ctl.select('album:a');
       cover.previewGate!.complete();
       await reading;

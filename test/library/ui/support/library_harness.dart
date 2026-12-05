@@ -26,6 +26,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/async_settle.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../../support/test_app_paths.dart';
@@ -92,18 +93,16 @@ class LibraryHarness {
   /// Location of the page on top (pushed pages included).
   String get location => router.state.uri.toString();
 
-  /// Runs the pending reloads: past the throttle of the lists. The database
-  /// answers in real time, the throttle waits in fake time, so each round
-  /// lets real time pass and then the fake clock.
+  /// Runs the pending reloads: past the throttle of the lists. The in-memory
+  /// database answers on the real event loop, the throttle waits in fake
+  /// time, so each round runs the real event loop once and then the fake
+  /// clock. This drains in-memory work only: it gives real file I/O no real
+  /// time, so a test that waits on a file (stat, read, decode) must wait on
+  /// the result with `pumpUntil`, never with more rounds of this.
   Future<void> settle(WidgetTester tester, {int rounds = 5}) async {
-    for (var i = 0; i < rounds; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 25)),
-      );
-      // A reload waits as long as the last load took in real time (at most
-      // 5 s), so the fake clock moves well past the interval.
-      await tester.pump(const Duration(seconds: 2));
-    }
+    // A reload waits as long as the last load took in real time (at most
+    // 5 s), so each round moves the fake clock well past the interval.
+    await settleIo(tester, rounds: rounds, step: const Duration(seconds: 2));
   }
 }
 

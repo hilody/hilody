@@ -4,6 +4,7 @@ import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 
+import '../../support/async_settle.dart';
 import '../../support/fake_playback_commands.dart';
 import '../browse/support/library_fixture.dart';
 import 'support/library_harness.dart';
@@ -87,11 +88,14 @@ void main() {
   testWidgets('play on a row plays every song of the artist', (tester) async {
     final playback = FakePlaybackCommands();
     await _pump(tester, playback: playback);
+    expect(playback.calls, isEmpty);
     await tester.tap(byIconButton('Play all songs').last);
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    await pumpUntil(
+      tester,
+      () => playback.calls.isNotEmpty,
+      what: 'play request',
     );
-    await tester.pump();
+    await settleIo(tester, rounds: 1); // a duplicate play would land here
     final call = playback.calls.single as PlayTracksCall;
     expect(call.tracks.length, 3);
     expect(call.context.kind, PlayContextKind.artist);

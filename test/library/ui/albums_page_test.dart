@@ -8,6 +8,7 @@ import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/async_settle.dart';
 import '../../support/fake_playback_commands.dart';
 import '../browse/support/library_fixture.dart';
 import 'support/library_harness.dart';
@@ -117,11 +118,14 @@ void main() {
     final h = await _pump(tester, playback: playback);
     await tester.tap(byIconButton('List'));
     await h.settle(tester, rounds: 1);
+    expect(playback.calls, isEmpty);
     await tester.tap(byIconButton('Play album').at(0)); // Amber (A-Z order)
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    await pumpUntil(
+      tester,
+      () => playback.calls.isNotEmpty,
+      what: 'play request',
     );
-    await tester.pump();
+    await settleIo(tester, rounds: 1); // a duplicate play would land here
     final call = playback.calls.single as PlayTracksCall;
     expect(call.tracks.length, 3);
     expect(call.context.kind, PlayContextKind.album);
