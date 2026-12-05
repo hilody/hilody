@@ -171,8 +171,11 @@ void main() {
       (_) => OnlineCardOpen(
         card: albumCard,
         installId: sourceId,
-        builder: (_, onOpen) =>
-            OnlineTopResultCard(card: albumCard, onOpen: onOpen),
+        builder: (_, onOpen) => OnlineTopResultCard(
+          installId: 'inst',
+          card: albumCard,
+          onOpen: onOpen,
+        ),
       ),
     );
     expect(find.text('Phát'), findsNothing);

@@ -2,6 +2,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/contract/online_card.dart';
+import 'online_card_cover.dart';
 import 'online_card_open.dart';
 
 /// A card of a `shelf` section or a grid: placeholder cover, title, artist or
@@ -28,12 +29,8 @@ class OnlineCardTile extends StatelessWidget {
         title: card.title,
         subtitle: card.artist ?? card.subtitle,
         onTap: onOpen,
-        coverBuilder: (context, side) => KCover(
-          image: null,
-          size: side,
-          placeholderSeed: card.id,
-          circle: round,
-        ),
+        coverBuilder: (context, side) =>
+            OnlineCardCover(installId: installId, card: card, dimension: side),
       ),
     );
   }

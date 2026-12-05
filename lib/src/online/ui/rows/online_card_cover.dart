@@ -9,37 +9,66 @@ import '../../../media/domain/remote_covers.dart';
 import '../../../media/state/remote_covers_provider.dart';
 import '../../domain/contract/online_card.dart';
 
+RemoteCoverKind _coverKindOf(OnlineCardKind kind) => switch (kind) {
+  OnlineCardKind.track => RemoteCoverKind.track,
+  OnlineCardKind.album => RemoteCoverKind.album,
+  OnlineCardKind.playlist => RemoteCoverKind.playlist,
+  OnlineCardKind.artist => RemoteCoverKind.artist,
+};
+
 /// The cover ref of a card in a plugin's results: the card's own id and the
 /// link the plugin gave it, in memory only.
 RemoteCoverRef onlineCardCoverRef(String installId, OnlineCard card) =>
-    RemoteCoverRef(
-      installId: installId,
-      kind: switch (card.kind) {
-        OnlineCardKind.track => RemoteCoverKind.track,
-        OnlineCardKind.album => RemoteCoverKind.album,
-        OnlineCardKind.playlist => RemoteCoverKind.playlist,
-        OnlineCardKind.artist => RemoteCoverKind.artist,
-      },
-      itemId: card.id,
-      url: card.artworkUrl,
-    );
+    onlineItemCoverRef(installId, card.kind, card.id, card.artworkUrl);
 
-/// The cover of a plugin's card (a result row, a shelf card, a top result).
+/// The cover ref of an item by kind and id (a plugin's album or artist page):
+/// the same item key as the card that opened it.
+RemoteCoverRef onlineItemCoverRef(
+  String installId,
+  OnlineCardKind kind,
+  String itemId,
+  String? artworkUrl,
+) => RemoteCoverRef(
+  installId: installId,
+  kind: _coverKindOf(kind),
+  itemId: itemId,
+  url: artworkUrl,
+);
+
+/// The cover of a plugin's card (a result row, a shelf card, a top result) or
+/// of an album / artist page hero ([OnlineCardCover.item], full size, urgent).
 /// Shows the placeholder, coloured from the card's id, until the cover is on
 /// disk. Mounted covers hold their load: scrolling a row away cancels a
 /// download that has not finished.
 class OnlineCardCover extends ConsumerWidget {
-  const OnlineCardCover({
+  OnlineCardCover({
     super.key,
-    required this.installId,
-    required this.card,
+    required String installId,
+    required OnlineCard card,
     required this.dimension,
     this.coverSize = CoverSize.thumb,
     this.radius,
-  });
+  }) : coverRef = onlineCardCoverRef(installId, card),
+       placeholderSeed = card.id,
+       circle = card.kind == OnlineCardKind.artist;
 
-  final String installId;
-  final OnlineCard card;
+  /// A page's own item (album or artist hero) instead of a card.
+  OnlineCardCover.item({
+    super.key,
+    required String installId,
+    required OnlineCardKind kind,
+    required String itemId,
+    required String? artworkUrl,
+    required this.dimension,
+    this.coverSize = CoverSize.full,
+    this.radius,
+  }) : coverRef = onlineItemCoverRef(installId, kind, itemId, artworkUrl),
+       placeholderSeed = itemId,
+       circle = kind == OnlineCardKind.artist;
+
+  final RemoteCoverRef coverRef;
+  final String placeholderSeed;
+  final bool circle;
   final double dimension;
   final CoverSize coverSize;
   final BorderRadius? radius;
@@ -47,10 +76,7 @@ class OnlineCardCover extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final result = ref.watch(
-      remoteCoverProvider((
-        ref: onlineCardCoverRef(installId, card),
-        urgent: coverSize == CoverSize.full,
-      )),
+      remoteCoverProvider((ref: coverRef, urgent: coverSize == CoverSize.full)),
     );
     File? file;
     if (result.value case RemoteCoverFiles(:final thumbPath, :final fullPath)) {
@@ -59,10 +85,10 @@ class OnlineCardCover extends ConsumerWidget {
     return KCover(
       image: file == null ? null : FileImage(file),
       size: dimension,
-      placeholderSeed: card.id,
+      placeholderSeed: placeholderSeed,
       radius: radius,
       // Artists are round.
-      circle: card.kind == OnlineCardKind.artist,
+      circle: circle,
     );
   }
 }

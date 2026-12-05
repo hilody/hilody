@@ -9,6 +9,7 @@ import '../../../plugins/state/store_ops.dart' show pluginIconProvider;
 import '../../domain/contract/online_card.dart';
 import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_state.dart';
+import '../rows/online_card_cover.dart';
 import '../search/online_locations.dart';
 import 'detail_lines.dart';
 
@@ -46,11 +47,12 @@ class DetailHero extends ConsumerWidget {
     final description = header.description?.trim();
     return KDetailHero(
       circle: artist,
-      coverBuilder: (context, side, radius) => KCover(
-        image: null,
-        size: side,
-        placeholderSeed: detailKey.id,
-        circle: artist,
+      coverBuilder: (context, side, radius) => OnlineCardCover.item(
+        installId: installId,
+        kind: detailKey.kind,
+        itemId: detailKey.id,
+        artworkUrl: header.artworkUrl,
+        dimension: side,
         radius: radius,
       ),
       title: header.title,

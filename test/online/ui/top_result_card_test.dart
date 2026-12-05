@@ -1,22 +1,30 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/media/domain/remote_covers.dart';
+import 'package:kanaru/src/media/state/remote_covers_provider.dart';
+import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/ui/rows/online_top_result_card.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_remote_covers.dart';
 import 'results_test_support.dart';
 
 Future<void> _pump(
   WidgetTester tester,
   Widget card, {
   required double width,
+  FakeRemoteCovers? covers,
 }) async {
   tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ProviderScope(
+      overrides: [
+        if (covers != null) remoteCoversProvider.overrideWithValue(covers),
+      ],
       child: MaterialApp(
         theme: buildKanaruTheme(brightness: Brightness.light),
         locale: const Locale('vi'),
@@ -37,7 +45,11 @@ void main() {
     var plays = 0;
     await _pump(
       tester,
-      OnlineTopResultCard(card: topSong, onPlay: () => plays++),
+      OnlineTopResultCard(
+        installId: 'inst',
+        card: topSong,
+        onPlay: () => plays++,
+      ),
       width: 412,
     );
     expect(find.text('Bài hát · The Weeknd'), findsOneWidget);
@@ -56,7 +68,7 @@ void main() {
   ) async {
     await _pump(
       tester,
-      OnlineTopResultCard(card: topSong, onPlay: () {}),
+      OnlineTopResultCard(installId: 'inst', card: topSong, onPlay: () {}),
       width: 412,
     );
     final title = tester.getTopLeft(find.text('Blinding Lights'));
@@ -70,7 +82,7 @@ void main() {
 
     await _pump(
       tester,
-      OnlineTopResultCard(card: topSong, onPlay: () {}),
+      OnlineTopResultCard(installId: 'inst', card: topSong, onPlay: () {}),
       width: 1280,
     );
     final t2 = tester.getTopLeft(find.text('Blinding Lights'));
@@ -84,7 +96,7 @@ void main() {
     (tester) async {
       await _pump(
         tester,
-        OnlineTopResultCard(card: topSong, onPlay: () {}),
+        OnlineTopResultCard(installId: 'inst', card: topSong, onPlay: () {}),
         width: 412,
       );
       final coverBottom = tester.getBottomLeft(find.byType(KCover)).dy;
@@ -92,7 +104,7 @@ void main() {
 
       await _pump(
         tester,
-        OnlineTopResultCard(card: topSong, onPlay: () {}),
+        OnlineTopResultCard(installId: 'inst', card: topSong, onPlay: () {}),
         width: 1280,
       );
       final coverRight = tester.getTopRight(find.byType(KCover)).dx;
@@ -106,7 +118,11 @@ void main() {
   for (final card in [albumCard, artistCard, playlistCard]) {
     testWidgets('${card.kind.name}: no button, not tappable', (tester) async {
       final semantics = tester.ensureSemantics();
-      await _pump(tester, OnlineTopResultCard(card: card), width: 412);
+      await _pump(
+        tester,
+        OnlineTopResultCard(installId: 'inst', card: card),
+        width: 412,
+      );
       expect(find.text('Phát'), findsNothing);
       expect(
         tester.getSemantics(find.text(card.title)),
@@ -117,16 +133,24 @@ void main() {
   }
 
   testWidgets('kind label without an artist', (tester) async {
-    await _pump(tester, OnlineTopResultCard(card: playlistCard), width: 412);
+    await _pump(
+      tester,
+      OnlineTopResultCard(installId: 'inst', card: playlistCard),
+      width: 412,
+    );
     expect(find.text('Playlist'), findsOneWidget);
-    await _pump(tester, OnlineTopResultCard(card: albumCard), width: 412);
+    await _pump(
+      tester,
+      OnlineTopResultCard(installId: 'inst', card: albumCard),
+      width: 412,
+    );
     expect(find.text('Album · The Weeknd'), findsOneWidget);
   });
 
   testWidgets('the ring marks the card, not its Phát button', (tester) async {
     await _pump(
       tester,
-      OnlineTopResultCard(card: topSong, onPlay: () {}),
+      OnlineTopResultCard(installId: 'inst', card: topSong, onPlay: () {}),
       width: 412,
     );
     bool ring() => tester.widget<KFocusRing>(find.byType(KFocusRing)).focused;
@@ -162,11 +186,43 @@ void main() {
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    await _pump(tester, OnlineTopResultCard(card: albumCard), width: 412);
+    await _pump(
+      tester,
+      OnlineTopResultCard(installId: 'inst', card: albumCard),
+      width: 412,
+    );
     expect(
       tester.getSemantics(find.byType(OnlineTopResultCard)),
       isSemantics(label: 'After Hours, Album · The Weeknd'),
     );
     semantics.dispose();
+  });
+
+  testWidgets('the cover comes from the port with the given install id', (
+    tester,
+  ) async {
+    const files = RemoteCoverFiles(
+      thumbPath: '/cache/online-covers/g/c.thumb.jpg',
+      fullPath: '/cache/online-covers/g/c.full.jpg',
+    );
+    final covers = FakeRemoteCovers(answer: files);
+    addTearDown(covers.close);
+    const card = OnlineCard(
+      kind: OnlineCardKind.track,
+      id: 'top-1',
+      title: 'Blinding Lights',
+      artworkUrl: 'https://cdn.example/t.jpg',
+    );
+    await _pump(
+      tester,
+      const OnlineTopResultCard(installId: 'inst-9', card: card),
+      width: 412,
+      covers: covers,
+    );
+    await tester.pump();
+    final cover = tester.widget<KCover>(find.byType(KCover));
+    expect((cover.image! as FileImage).file.path, files.thumbPath);
+    expect(covers.loads.single.ref.installId, 'inst-9');
+    expect(covers.loads.single.ref.itemId, 'top-1');
   });
 }

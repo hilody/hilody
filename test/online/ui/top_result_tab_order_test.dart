@@ -24,7 +24,11 @@ Future<void> _pump(WidgetTester tester, double width) async {
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: Center(
-            child: OnlineTopResultCard(card: topSong, onPlay: () {}),
+            child: OnlineTopResultCard(
+              installId: 'inst',
+              card: topSong,
+              onPlay: () {},
+            ),
           ),
         ),
       ),

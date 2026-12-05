@@ -6,6 +6,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
+import 'online_card_cover.dart';
 import 'online_card_open.dart';
 import 'online_favorite_button.dart';
 import 'online_row_actions.dart';
@@ -79,7 +80,7 @@ class OnlineSongRow extends ConsumerWidget {
           ? l10n.onlineLyricsBadge
           : null,
       line2: line2.isEmpty ? null : line2,
-      leading: position == null ? _cover(round) : null,
+      leading: position == null ? _cover() : null,
       position: position,
       circleLeading: round,
       top: duration == null ? null : Text(formatClock(duration)),
@@ -93,12 +94,11 @@ class OnlineSongRow extends ConsumerWidget {
     );
   }
 
-  Widget _cover(bool round) {
-    final cover = KCover(
-      image: null,
-      size: KMediaCard.coverSize,
-      placeholderSeed: card.id,
-      circle: round,
+  Widget _cover() {
+    final cover = OnlineCardCover(
+      installId: listKey.installId,
+      card: card,
+      dimension: KMediaCard.coverSize,
       radius: KMediaCard.coverRadius,
     );
     final rank = this.rank;

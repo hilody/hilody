@@ -1,7 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/media/domain/remote_covers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/media/state/remote_covers_provider.dart';
+import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
 import 'package:kanaru/src/online/state/actions/online_favorite_locators_provider.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/library/ui/menus/more_button.dart';
@@ -11,15 +15,19 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_remote_covers.dart';
+import 'online_ui_support.dart' show sourceId;
 import 'results_test_support.dart';
 
 Future<ProviderContainer> _pump(
   WidgetTester tester,
   Widget row, {
   bool playing = false,
+  FakeRemoteCovers? covers,
 }) async {
   final container = ProviderContainer(
     overrides: [
+      if (covers != null) remoteCoversProvider.overrideWithValue(covers),
       nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
       // No favourites, and no database to read them from.
       onlineFavoriteLocatorsProvider.overrideWith(
@@ -154,5 +162,115 @@ void main() {
     final card = tester.widget<KMediaCard>(find.byType(KMediaCard));
     expect(card.current, isTrue);
     expect(card.currentLabel, 'Đang phát');
+  });
+
+  const files = RemoteCoverFiles(
+    thumbPath: '/cache/online-covers/g/c.thumb.jpg',
+    fullPath: '/cache/online-covers/g/c.full.jpg',
+  );
+
+  testWidgets('a ranked track row shows the plugin cover and keeps its badge', (
+    tester,
+  ) async {
+    final covers = FakeRemoteCovers(answer: files);
+    addTearDown(covers.close);
+    await _pump(
+      tester,
+      covers: covers,
+      const OnlineSongRow(
+        card: OnlineCard(
+          kind: OnlineCardKind.track,
+          id: 'a',
+          title: 'Blinding Lights',
+          artworkUrl: 'https://cdn.example/a.jpg',
+        ),
+        listKey: SearchListKey(searchKey),
+        rank: 1,
+      ),
+    );
+    await tester.pump();
+    final cover = tester.widget<KCover>(find.byType(KCover));
+    expect((cover.image! as FileImage).file.path, files.thumbPath);
+    expect(find.byType(KCoverNumberBadge), findsOneWidget);
+    expect(covers.loads.single.ref.installId, sourceId);
+    expect(covers.loads.single.ref.itemId, 'a');
+  });
+
+  testWidgets('a shelf card shows the plugin cover', (tester) async {
+    final covers = FakeRemoteCovers(answer: files);
+    addTearDown(covers.close);
+    await _pump(
+      tester,
+      covers: covers,
+      const SizedBox(
+        width: 160,
+        child: OnlineCardTile(
+          installId: sourceId,
+          card: OnlineCard(
+            kind: OnlineCardKind.album,
+            id: 'al',
+            title: 'After Hours',
+            artworkUrl: 'https://cdn.example/al.jpg',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final cover = tester.widget<KCover>(find.byType(KCover));
+    expect((cover.image! as FileImage).file.path, files.thumbPath);
+    expect(covers.loads.single.ref.kind, RemoteCoverKind.album);
+  });
+
+  testWidgets('removing a row releases its load; a rebuild does not reload', (
+    tester,
+  ) async {
+    final covers = FakeRemoteCovers();
+    addTearDown(covers.close);
+    Widget app({required bool show}) => ProviderScope(
+      overrides: [
+        remoteCoversProvider.overrideWithValue(covers),
+        nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
+        onlineFavoriteLocatorsProvider.overrideWith(
+          (ref, installId) => Stream.value(const <String>{}),
+        ),
+      ],
+      child: MaterialApp(
+        theme: buildKanaruTheme(brightness: Brightness.light),
+        locale: const Locale('vi'),
+        localizationsDelegates: [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Material(
+            child: show
+                ? OnlineSongRow(
+                    card: const OnlineCard(
+                      kind: OnlineCardKind.track,
+                      id: 'a',
+                      title: 'Blinding Lights',
+                      artworkUrl: 'https://cdn.example/a.jpg',
+                    ),
+                    listKey: const SearchListKey(searchKey),
+                    onPlay: () {},
+                  )
+                : const SizedBox(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app(show: true));
+    await tester.pump();
+    expect(covers.held, 1);
+    // A new row instance with an equal card asks for nothing more.
+    await tester.pumpWidget(app(show: true));
+    await tester.pump();
+    expect(covers.loads, hasLength(1));
+    await tester.pumpWidget(app(show: false));
+    await tester.pump();
+    await tester.pump();
+    expect(covers.held, 0);
+    expect(covers.released, 1);
   });
 }
