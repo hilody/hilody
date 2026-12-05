@@ -50,7 +50,7 @@ String? onlineCardPage(
 /// - A track: tap = [onPlay] with [card] (the caller's queue; null = no tap);
 ///   the other gestures open the online song menu of [listKey].
 /// - An album, playlist or artist whose plugin declares its script: tap =
-///   its page, the other gestures = its card menu (see [OnlineCardOpen]).
+///   its page, the other gestures = its card menu (see [_OnlineCardOpen]).
 /// - Any other card: no tap and no menu.
 class OnlineCardActions extends ConsumerWidget {
   const OnlineCardActions({
@@ -72,7 +72,7 @@ class OnlineCardActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (card.kind != OnlineCardKind.track) {
-      return OnlineCardOpen(
+      return _OnlineCardOpen(
         card: card,
         installId: listKey.installId,
         builder: builder,
@@ -94,12 +94,8 @@ class OnlineCardActions extends ConsumerWidget {
 /// page that cannot load can say which one it was. A card that opens a page
 /// also opens its menu (long press, right click, menu key): the plugin
 /// declares the script the menu's play needs.
-///
-/// Kept apart so a row that has its own track branch can still call it; new
-/// code builds through [OnlineCardActions].
-class OnlineCardOpen extends ConsumerWidget {
-  const OnlineCardOpen({
-    super.key,
+class _OnlineCardOpen extends ConsumerWidget {
+  const _OnlineCardOpen({
     required this.card,
     required this.installId,
     required this.builder,
