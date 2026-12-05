@@ -59,6 +59,19 @@ Future<DetailHarness> _open(
 }
 
 void main() {
+  testWidgets('track rows on an album page show no album text', (tester) async {
+    final h = await pumpDetail(tester, nameHint: 'After Hours');
+    await h.answer(
+      tester,
+      answerWith(
+        head: _head,
+        tracks: [albumSong(0, album: 'Dawn FM'), albumSong(1, album: 'Dawn FM')],
+      ),
+    );
+    expect(find.text('Alone Again'), findsOneWidget);
+    expect(find.text('Dawn FM'), findsNothing);
+  });
+
   testWidgets('while loading it shows the skeleton and an empty header', (
     tester,
   ) async {

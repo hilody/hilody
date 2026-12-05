@@ -70,6 +70,17 @@ void main() {
       expect(cut.runes.length, 60);
     });
 
+    test('a cut ending in a space has no space before the ellipsis', () {
+      final cut = readCard(card({'line3': '${'a' * 58} ${'b' * 10}'})).$1!.line3;
+      expect(cut, '${'a' * 58}…');
+    });
+
+    test('a string of emoji is cut on whole characters', () {
+      final cut = readCard(card({'line3': '🎵' * 70})).$1!.line3!;
+      expect(cut, '${'🎵' * 59}…');
+      expect(cut.runes.length, 60);
+    });
+
     test('non-string or blank reads as absent', () {
       for (final v in [5, true, '', '  ', '\u0000', null, <String>[]]) {
         expect(readCard(card({'line3': v})).$1!.line3, isNull, reason: '$v');

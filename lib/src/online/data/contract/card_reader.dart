@@ -37,7 +37,8 @@ String? cardLine3(Object? value) {
   if (text.isEmpty) return null;
   final runes = text.runes;
   if (runes.length <= maxLine3Runes) return text;
-  return '${String.fromCharCodes(runes.take(maxLine3Runes - 1))}…';
+  final cut = String.fromCharCodes(runes.take(maxLine3Runes - 1));
+  return '${cut.trimRight()}…';
 }
 
 /// The card, or the fixed reason it is dropped. Optional fields that break a

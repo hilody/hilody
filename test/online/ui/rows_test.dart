@@ -123,6 +123,30 @@ void main() {
     expect(find.text('After Hours'), findsNothing);
   });
 
+  for (final kind in [OnlineCardKind.album, OnlineCardKind.artist]) {
+    testWidgets('a ${kind.name} card shows neither line3 nor the album', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        OnlineSongRow(
+          card: OnlineCard(
+            kind: kind,
+            id: 'k',
+            title: 'Dawn FM',
+            album: const CardRef(name: 'After Hours'),
+            line3: '2020',
+          ),
+          listKey: const SearchListKey(searchKey),
+          onPlay: () {},
+        ),
+      );
+      expect(find.text('Dawn FM'), findsOneWidget);
+      expect(find.text('2020'), findsNothing);
+      expect(find.text('After Hours'), findsNothing);
+    });
+  }
+
   testWidgets('plays are on line 3, not on line 2', (tester) async {
     await pumpRow(
       tester,
