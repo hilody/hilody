@@ -43,6 +43,7 @@ typedef $$TracksTableCreateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<String?> albumTitleKey,
   i0.Value<String?> coverKey,
   i0.Value<String?> coverUrl,
+  i0.Value<String?> webUrl,
   i0.Value<int?> trackNo,
   i0.Value<int?> trackTotal,
   i0.Value<int?> discNo,
@@ -105,6 +106,7 @@ typedef $$TracksTableUpdateCompanionBuilder = i1.TracksCompanion Function({
   i0.Value<String?> albumTitleKey,
   i0.Value<String?> coverKey,
   i0.Value<String?> coverUrl,
+  i0.Value<String?> webUrl,
   i0.Value<int?> trackNo,
   i0.Value<int?> trackTotal,
   i0.Value<int?> discNo,
@@ -446,6 +448,11 @@ class $$TracksTableFilterComposer
 
   i0.ColumnFilters<String> get coverUrl => $composableBuilder(
     column: $table.coverUrl,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get webUrl => $composableBuilder(
+    column: $table.webUrl,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -914,6 +921,11 @@ class $$TracksTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
+  i0.ColumnOrderings<String> get webUrl => $composableBuilder(
+    column: $table.webUrl,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
   i0.ColumnOrderings<int> get trackNo => $composableBuilder(
     column: $table.trackNo,
     builder: (column) => i0.ColumnOrderings(column),
@@ -1203,6 +1215,9 @@ class $$TracksTableAnnotationComposer
 
   i0.GeneratedColumn<String> get coverUrl =>
       $composableBuilder(column: $table.coverUrl, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get webUrl =>
+      $composableBuilder(column: $table.webUrl, builder: (column) => column);
 
   i0.GeneratedColumn<int> get trackNo =>
       $composableBuilder(column: $table.trackNo, builder: (column) => column);
@@ -1542,6 +1557,7 @@ class $$TracksTableTableManager
                 i0.Value<String?> albumTitleKey = const i0.Value.absent(),
                 i0.Value<String?> coverKey = const i0.Value.absent(),
                 i0.Value<String?> coverUrl = const i0.Value.absent(),
+                i0.Value<String?> webUrl = const i0.Value.absent(),
                 i0.Value<int?> trackNo = const i0.Value.absent(),
                 i0.Value<int?> trackTotal = const i0.Value.absent(),
                 i0.Value<int?> discNo = const i0.Value.absent(),
@@ -1603,6 +1619,7 @@ class $$TracksTableTableManager
                 albumTitleKey: albumTitleKey,
                 coverKey: coverKey,
                 coverUrl: coverUrl,
+                webUrl: webUrl,
                 trackNo: trackNo,
                 trackTotal: trackTotal,
                 discNo: discNo,
@@ -1666,6 +1683,7 @@ class $$TracksTableTableManager
                 i0.Value<String?> albumTitleKey = const i0.Value.absent(),
                 i0.Value<String?> coverKey = const i0.Value.absent(),
                 i0.Value<String?> coverUrl = const i0.Value.absent(),
+                i0.Value<String?> webUrl = const i0.Value.absent(),
                 i0.Value<int?> trackNo = const i0.Value.absent(),
                 i0.Value<int?> trackTotal = const i0.Value.absent(),
                 i0.Value<int?> discNo = const i0.Value.absent(),
@@ -1727,6 +1745,7 @@ class $$TracksTableTableManager
                 albumTitleKey: albumTitleKey,
                 coverKey: coverKey,
                 coverUrl: coverUrl,
+                webUrl: webUrl,
                 trackNo: trackNo,
                 trackTotal: trackTotal,
                 discNo: discNo,
@@ -3940,6 +3959,17 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     type: i0.DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const i0.VerificationMeta _webUrlMeta = const i0.VerificationMeta(
+    'webUrl',
+  );
+  @override
+  late final i0.GeneratedColumn<String> webUrl = i0.GeneratedColumn<String>(
+    'web_url',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const i0.VerificationMeta _trackNoMeta = const i0.VerificationMeta(
     'trackNo',
   );
@@ -4279,6 +4309,7 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
     albumTitleKey,
     coverKey,
     coverUrl,
+    webUrl,
     trackNo,
     trackTotal,
     discNo,
@@ -4555,6 +4586,12 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
       context.handle(
         _coverUrlMeta,
         coverUrl.isAcceptableOrUnknown(data['cover_url']!, _coverUrlMeta),
+      );
+    }
+    if (data.containsKey('web_url')) {
+      context.handle(
+        _webUrlMeta,
+        webUrl.isAcceptableOrUnknown(data['web_url']!, _webUrlMeta),
       );
     }
     if (data.containsKey('track_no')) {
@@ -4892,6 +4929,10 @@ class $TracksTable extends i2.Tracks with i0.TableInfo<$TracksTable, i1.Track> {
         i0.DriftSqlType.string,
         data['${effectivePrefix}cover_url'],
       ),
+      webUrl: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}web_url'],
+      ),
       trackNo: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.int,
         data['${effectivePrefix}track_no'],
@@ -5052,6 +5093,10 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
   final String? albumTitleKey;
   final String? coverKey;
   final String? coverUrl;
+
+  /// The song page link of an online track (a plugin card's `webUrl`),
+  /// stored under the same rule as `cover_url`; null for local rows.
+  final String? webUrl;
   final int? trackNo;
   final int? trackTotal;
   final int? discNo;
@@ -5139,6 +5184,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     this.albumTitleKey,
     this.coverKey,
     this.coverUrl,
+    this.webUrl,
     this.trackNo,
     this.trackTotal,
     this.discNo,
@@ -5250,6 +5296,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     }
     if (!nullToAbsent || coverUrl != null) {
       map['cover_url'] = i0.Variable<String>(coverUrl);
+    }
+    if (!nullToAbsent || webUrl != null) {
+      map['web_url'] = i0.Variable<String>(webUrl);
     }
     if (!nullToAbsent || trackNo != null) {
       map['track_no'] = i0.Variable<int>(trackNo);
@@ -5400,6 +5449,9 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       coverUrl: coverUrl == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(coverUrl),
+      webUrl: webUrl == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(webUrl),
       trackNo: trackNo == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(trackNo),
@@ -5509,6 +5561,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       albumTitleKey: serializer.fromJson<String?>(json['albumTitleKey']),
       coverKey: serializer.fromJson<String?>(json['coverKey']),
       coverUrl: serializer.fromJson<String?>(json['coverUrl']),
+      webUrl: serializer.fromJson<String?>(json['webUrl']),
       trackNo: serializer.fromJson<int?>(json['trackNo']),
       trackTotal: serializer.fromJson<int?>(json['trackTotal']),
       discNo: serializer.fromJson<int?>(json['discNo']),
@@ -5577,6 +5630,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
       'albumTitleKey': serializer.toJson<String?>(albumTitleKey),
       'coverKey': serializer.toJson<String?>(coverKey),
       'coverUrl': serializer.toJson<String?>(coverUrl),
+      'webUrl': serializer.toJson<String?>(webUrl),
       'trackNo': serializer.toJson<int?>(trackNo),
       'trackTotal': serializer.toJson<int?>(trackTotal),
       'discNo': serializer.toJson<int?>(discNo),
@@ -5641,6 +5695,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     i0.Value<String?> albumTitleKey = const i0.Value.absent(),
     i0.Value<String?> coverKey = const i0.Value.absent(),
     i0.Value<String?> coverUrl = const i0.Value.absent(),
+    i0.Value<String?> webUrl = const i0.Value.absent(),
     i0.Value<int?> trackNo = const i0.Value.absent(),
     i0.Value<int?> trackTotal = const i0.Value.absent(),
     i0.Value<int?> discNo = const i0.Value.absent(),
@@ -5712,6 +5767,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
         : this.albumTitleKey,
     coverKey: coverKey.present ? coverKey.value : this.coverKey,
     coverUrl: coverUrl.present ? coverUrl.value : this.coverUrl,
+    webUrl: webUrl.present ? webUrl.value : this.webUrl,
     trackNo: trackNo.present ? trackNo.value : this.trackNo,
     trackTotal: trackTotal.present ? trackTotal.value : this.trackTotal,
     discNo: discNo.present ? discNo.value : this.discNo,
@@ -5803,6 +5859,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           : this.albumTitleKey,
       coverKey: data.coverKey.present ? data.coverKey.value : this.coverKey,
       coverUrl: data.coverUrl.present ? data.coverUrl.value : this.coverUrl,
+      webUrl: data.webUrl.present ? data.webUrl.value : this.webUrl,
       trackNo: data.trackNo.present ? data.trackNo.value : this.trackNo,
       trackTotal: data.trackTotal.present
           ? data.trackTotal.value
@@ -5893,6 +5950,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           ..write('albumTitleKey: $albumTitleKey, ')
           ..write('coverKey: $coverKey, ')
           ..write('coverUrl: $coverUrl, ')
+          ..write('webUrl: $webUrl, ')
           ..write('trackNo: $trackNo, ')
           ..write('trackTotal: $trackTotal, ')
           ..write('discNo: $discNo, ')
@@ -5959,6 +6017,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
     albumTitleKey,
     coverKey,
     coverUrl,
+    webUrl,
     trackNo,
     trackTotal,
     discNo,
@@ -6024,6 +6083,7 @@ class Track extends i0.DataClass implements i0.Insertable<i1.Track> {
           other.albumTitleKey == this.albumTitleKey &&
           other.coverKey == this.coverKey &&
           other.coverUrl == this.coverUrl &&
+          other.webUrl == this.webUrl &&
           other.trackNo == this.trackNo &&
           other.trackTotal == this.trackTotal &&
           other.discNo == this.discNo &&
@@ -6087,6 +6147,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
   final i0.Value<String?> albumTitleKey;
   final i0.Value<String?> coverKey;
   final i0.Value<String?> coverUrl;
+  final i0.Value<String?> webUrl;
   final i0.Value<int?> trackNo;
   final i0.Value<int?> trackTotal;
   final i0.Value<int?> discNo;
@@ -6148,6 +6209,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.albumTitleKey = const i0.Value.absent(),
     this.coverKey = const i0.Value.absent(),
     this.coverUrl = const i0.Value.absent(),
+    this.webUrl = const i0.Value.absent(),
     this.trackNo = const i0.Value.absent(),
     this.trackTotal = const i0.Value.absent(),
     this.discNo = const i0.Value.absent(),
@@ -6210,6 +6272,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     this.albumTitleKey = const i0.Value.absent(),
     this.coverKey = const i0.Value.absent(),
     this.coverUrl = const i0.Value.absent(),
+    this.webUrl = const i0.Value.absent(),
     this.trackNo = const i0.Value.absent(),
     this.trackTotal = const i0.Value.absent(),
     this.discNo = const i0.Value.absent(),
@@ -6278,6 +6341,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Expression<String>? albumTitleKey,
     i0.Expression<String>? coverKey,
     i0.Expression<String>? coverUrl,
+    i0.Expression<String>? webUrl,
     i0.Expression<int>? trackNo,
     i0.Expression<int>? trackTotal,
     i0.Expression<int>? discNo,
@@ -6341,6 +6405,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       if (albumTitleKey != null) 'album_title_key': albumTitleKey,
       if (coverKey != null) 'cover_key': coverKey,
       if (coverUrl != null) 'cover_url': coverUrl,
+      if (webUrl != null) 'web_url': webUrl,
       if (trackNo != null) 'track_no': trackNo,
       if (trackTotal != null) 'track_total': trackTotal,
       if (discNo != null) 'disc_no': discNo,
@@ -6406,6 +6471,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     i0.Value<String?>? albumTitleKey,
     i0.Value<String?>? coverKey,
     i0.Value<String?>? coverUrl,
+    i0.Value<String?>? webUrl,
     i0.Value<int?>? trackNo,
     i0.Value<int?>? trackTotal,
     i0.Value<int?>? discNo,
@@ -6468,6 +6534,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
       albumTitleKey: albumTitleKey ?? this.albumTitleKey,
       coverKey: coverKey ?? this.coverKey,
       coverUrl: coverUrl ?? this.coverUrl,
+      webUrl: webUrl ?? this.webUrl,
       trackNo: trackNo ?? this.trackNo,
       trackTotal: trackTotal ?? this.trackTotal,
       discNo: discNo ?? this.discNo,
@@ -6603,6 +6670,9 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
     if (coverUrl.present) {
       map['cover_url'] = i0.Variable<String>(coverUrl.value);
     }
+    if (webUrl.present) {
+      map['web_url'] = i0.Variable<String>(webUrl.value);
+    }
     if (trackNo.present) {
       map['track_no'] = i0.Variable<int>(trackNo.value);
     }
@@ -6725,6 +6795,7 @@ class TracksCompanion extends i0.UpdateCompanion<i1.Track> {
           ..write('albumTitleKey: $albumTitleKey, ')
           ..write('coverKey: $coverKey, ')
           ..write('coverUrl: $coverUrl, ')
+          ..write('webUrl: $webUrl, ')
           ..write('trackNo: $trackNo, ')
           ..write('trackTotal: $trackTotal, ')
           ..write('discNo: $discNo, ')

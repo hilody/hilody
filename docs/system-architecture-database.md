@@ -335,6 +335,7 @@ UNIQUE `(source_id, locator)`: the scanner's natural key, and the conflict targe
 | `language_detected` | INTEGER | NOT NULL | `0` | `CHECK (language_detected IN (0,1))`. 1 = `language` was detected from the text, not read from a tag. |
 | `cover_key` | TEXT | NULL | | |
 | `cover_url` | TEXT | NULL | | |
+| `web_url` | TEXT | NULL | | Song page link of an online track (the plugin card's `webUrl`), written under the same rule as `cover_url`; NULL for local rows and for a link the rule refused. |
 | `track_no`, `track_total`, `disc_no`, `disc_total`, `year` | INTEGER | NULL | | |
 | `duration_ms`, `bitrate`, `sample_rate`, `bit_depth`, `channels` | INTEGER | NULL | | |
 | `codec` | TEXT | NULL | | Format the decoder reported (`FLAC`, `MP3`), written by the scanner. NULL = derive the format from the extension of `rel_path`. |

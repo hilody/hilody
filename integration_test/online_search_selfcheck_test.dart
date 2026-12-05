@@ -528,7 +528,12 @@ Future<void> _measure(int rows) async {
   final plugins = PluginRows(db);
   final installId = testInstallId();
   await installStreaming(plugins);
-  final writer = OnlineTrackWriter(db, plugins, configOf(db, plugins));
+  final writer = OnlineTrackWriter(
+    db,
+    plugins,
+    configOf(db, plugins),
+    storageOf(db),
+  );
   // Opens the database and warms the statements outside the timing.
   await writer.upsertCards(installId, [track('warm-up')]);
 

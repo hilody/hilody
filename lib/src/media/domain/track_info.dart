@@ -1,5 +1,6 @@
 import 'package:collection/collection.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:kanaru/src/media/domain/remote_track_info.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 
 enum TrackAvailability { present, missing, hidden, remote }
@@ -43,6 +44,7 @@ class TrackInfo {
     this.bitrate,
     this.bitDepth,
     this.playCount = 0,
+    this.remote,
   });
 
   final TrackId id;
@@ -64,8 +66,9 @@ class TrackInfo {
   final String? genre;
   final String? language;
 
-  /// Upper-case codec/extension ('FLAC'): the `codec` column (database phase),
-  /// falling back to `formatFromLocator(rel_path)`.
+  /// Upper-case codec/extension ('FLAC'): the `codec` column, falling back to
+  /// `formatFromLocator(rel_path)`. A remote row uses the codec only (its
+  /// locator is the plugin's id, not a file name).
   final String? format;
   final int? sampleRate;
   final int? bitrate;
@@ -73,6 +76,9 @@ class TrackInfo {
   final int playCount;
   final TrackAvailability status;
   final String relPath;
+
+  /// Set for a row of a plugin source (status remote): where it came from.
+  final RemoteTrackInfo? remote;
 
   /// Seed of the placeholder cover when the track has no cover image: one value
   /// for every surface, so the same track never changes colour between them.
@@ -101,7 +107,8 @@ class TrackInfo {
         bitDepth == other.bitDepth &&
         playCount == other.playCount &&
         status == other.status &&
-        relPath == other.relPath;
+        relPath == other.relPath &&
+        remote == other.remote;
   }
 
   @override
@@ -127,6 +134,7 @@ class TrackInfo {
     playCount,
     status,
     relPath,
+    remote,
   ]);
 
   @override

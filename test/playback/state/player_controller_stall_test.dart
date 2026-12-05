@@ -1,0 +1,241 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:kanaru/src/playback/domain/play_intent.dart';
+import 'package:kanaru/src/playback/domain/playback_notice.dart';
+import 'package:kanaru/src/playback/domain/playback_settings.dart';
+import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:kanaru/src/playback/domain/sleep_stop_policy.dart';
+
+import '../support/controller_harness.dart';
+import '../support/fake_remote_playback.dart';
+
+RemoteFailure _failure(RemoteFailureKind kind) =>
+    RemoteFailure(kind, installId: 'inst-1', sourceName: 'Zing');
+
+Duration _s(int n) => Duration(seconds: n);
+
+void main() {
+  late FakeRemotePlayback port;
+  late Harness h;
+  late List<TrackEnd> ends;
+
+  Future<void> make({int remote = 3, int locals = 0}) async {
+    port = FakeRemotePlayback();
+    h = await Harness.create(
+      tracks: locals,
+      remoteTracks: remote,
+      remote: port,
+    );
+    addTearDown(h.close);
+    ends = [];
+    h.c.trackEnds.listen(ends.add);
+  }
+
+  Future<void> settle() async {
+    await h.settle();
+    await h.settle();
+  }
+
+  /// Plays from the first entry, opened (no position tick yet).
+  Future<EngineToken> open() async {
+    await h.play();
+    await settle();
+    final token = h.loadedToken;
+    h.engine.emit(EngineLoaded(token, _s(200)));
+    await settle();
+    return token;
+  }
+
+  Future<EngineToken> playAt(Duration at) async {
+    final token = await open();
+    h.engine.tickPosition(at);
+    await settle();
+    return token;
+  }
+
+  group('stall check', () {
+    test('runs from the load, before any tick; local entries never', () async {
+      await make();
+      await open();
+      expect(h.stallTicker.active, 1);
+
+      final local = await Harness.create(tracks: 2);
+      addTearDown(local.close);
+      await local.play();
+      await local.settle();
+      local.engine.emit(EngineLoaded(local.loadedToken, _s(100)));
+      await local.settle();
+      expect(local.stallTicker.active, 0);
+      await local.advanceStall(_s(30));
+      expect(local.engine.loads, hasLength(1));
+    });
+
+    test('before the file opened: never asks', () async {
+      await make();
+      await h.play();
+      await settle();
+      await h.advanceStall(_s(120));
+      expect(port.failureCalls, 0);
+      expect(h.notices, isEmpty);
+      expect(h.c.intent, PlayIntent.playing);
+    });
+
+    test('asks the port only after 5 s without progress', () async {
+      await make();
+      await playAt(_s(60));
+      await h.advanceStall(_s(4));
+      expect(port.failureCalls, 0);
+      await h.advanceStall(_s(1));
+      expect(port.failureCalls, 1);
+    });
+
+    test('progress keeps it quiet', () async {
+      await make();
+      await playAt(_s(60));
+      for (var i = 1; i <= 20; i++) {
+        h.engine.tickPosition(_s(60 + i));
+        await h.advanceStall(_s(1));
+      }
+      expect(port.failureCalls, 0);
+    });
+
+    test('no record: asks again 5 s later, nothing else happens', () async {
+      await make();
+      await playAt(_s(60));
+      await h.advanceStall(_s(5));
+      await h.advanceStall(_s(3));
+      expect(port.failureCalls, 1);
+      await h.advanceStall(_s(2));
+      expect(port.failureCalls, 2);
+      expect(h.notices, isEmpty);
+      expect(h.c.intent, PlayIntent.playing);
+    });
+
+    test('track-class record: failed notice, the next entry loads', () async {
+      await make();
+      port.failures[h.remoteUri(0)] = RemoteFailure(
+        RemoteFailureKind.track,
+        installId: 'inst-1',
+        sourceName: 'Zing',
+        code: 'http-403',
+      );
+      await playAt(_s(60));
+      await h.advanceStall(_s(5));
+      expect(h.notices.whereType<TrackFailed>().single.title, 'Shape of You');
+      expect(h.c.queueState.current, 1);
+      expect(h.engine.loads, hasLength(2));
+      expect(ends, isEmpty);
+    });
+
+    test('network record: paused at the furthest position', () async {
+      await make();
+      port.failures[h.remoteUri(0)] = _failure(RemoteFailureKind.offline);
+      await playAt(_s(60));
+      await h.advanceStall(_s(5));
+      expect(h.notices.single, isA<PausedOffline>());
+      expect(h.c.intent, PlayIntent.paused);
+      expect(h.c.queueState.current, 0);
+      expect(h.settings.read(positionMsSetting.key), 60000);
+      expect(ends, isEmpty);
+    });
+
+    test('50 s with no record: source busy pause at the position', () async {
+      await make();
+      await playAt(_s(60));
+      for (var i = 0; i < 9; i++) {
+        await h.advanceStall(_s(5));
+      }
+      expect(h.notices, isEmpty);
+      await h.advanceStall(_s(5));
+      expect(h.notices.single, isA<PausedSourceBusy>());
+      expect(h.c.intent, PlayIntent.paused);
+      expect(h.c.queueState.current, 0);
+      expect(h.settings.read(positionMsSetting.key), 60000);
+    });
+
+    test('near the end with a record: one natural end, none after', () async {
+      await make();
+      port.failures[h.remoteUri(0)] = RemoteFailure(
+        RemoteFailureKind.track,
+        installId: 'inst-1',
+        sourceName: 'Zing',
+      );
+      final token = await playAt(_s(198));
+      await h.advanceStall(_s(5));
+      expect(h.c.queueState.current, 1);
+      expect(h.notices.whereType<TrackFailed>(), isEmpty);
+      expect(ends, hasLength(1));
+
+      // The engine's own end of the old file arrives late.
+      h.engine.emit(EngineEnded(token));
+      await settle();
+      expect(ends, hasLength(1));
+      expect(h.c.queueState.current, 1);
+    });
+
+    test('a user next queued before the stall task wins', () async {
+      await make();
+      await playAt(_s(60));
+      h.stallMs += 5000;
+      final next = h.c.next();
+      h.stallTicker.fire();
+      await next;
+      await settle();
+      expect(port.failureCalls, 0);
+      expect(h.c.queueState.current, 1);
+      expect(h.engine.loads, hasLength(2));
+      expect(h.notices, isEmpty);
+    });
+
+    test('two ticks while the port is asked make one ask', () async {
+      await make();
+      port.failureNever = true;
+      await playAt(_s(60));
+      h.stallMs += 5000;
+      h.stallTicker.fire();
+      h.stallMs += 5000;
+      h.stallTicker.fire();
+      await pumpEventQueue();
+      expect(port.failureCalls, 1);
+      h.failureTicker.fire();
+      await settle();
+    });
+
+    test('pause stops the ticker; resume restarts the clock', () async {
+      await make();
+      await playAt(_s(60));
+      await h.c.pause();
+      await settle();
+      await h.advanceStall(_s(600));
+      expect(h.stallTicker.active, 0);
+
+      await h.c.play();
+      await settle();
+      expect(h.stallTicker.active, 1);
+      await h.advanceStall(_s(4));
+      expect(port.failureCalls, 0);
+      await h.advanceStall(_s(1));
+      expect(port.failureCalls, 1);
+    });
+
+    test('a seek restarts the clock', () async {
+      await make();
+      await playAt(_s(60));
+      await h.advanceStall(_s(4));
+      await h.c.seek(_s(120));
+      await settle();
+      await h.advanceStall(_s(4));
+      expect(port.failureCalls, 0);
+    });
+
+    test('dispose cancels the ticker; a late fire does nothing', () async {
+      await make();
+      await playAt(_s(60));
+      await h.c.dispose();
+      expect(h.stallTicker.active, 0);
+      h.stallMs += 60000;
+      h.stallTicker.fire();
+      expect(port.failureCalls, 0);
+    });
+  });
+}

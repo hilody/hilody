@@ -27,10 +27,17 @@ class LinkRules {
   final sig = <String, int>{};
 
   /// Item -> requests of `sig=1` the fixture serves before it answers 403.
+  /// The open of a track costs 3 requests (probe, tail, reopen): to cut the
+  /// body of a track that plays, set it from the request count after the
+  /// track played for a moment.
   final goodRequests = <String, int>{};
 
   /// Items whose fresh run answers the same link again.
   final refuseFresh = <String>{};
+
+  /// Items whose fresh run fails as a network error (a plugin that cannot
+  /// reach its host): the proxy records an offline cut, not a track one.
+  final failFresh = <String>{};
 
   /// Item -> expiry of its first answer, from the run.
   final expiry = <String, Duration>{};
@@ -55,6 +62,15 @@ class LinkRules {
       sig: n,
       atMs: clock.elapsedMilliseconds,
     ));
+    if (fresh && failFresh.contains(item)) {
+      // A socket failure behind the error: recorded offline, as on a device
+      // without a connection (a bare network script error maps to busy).
+      return const RunScriptError(
+        RunErrorKind.network,
+        'host unreachable',
+        fetchFailure: FetchFailureInfo(kind: FetchFailureKind.network),
+      );
+    }
     final expires = n == 1 ? expiry[item] : null;
     if (expires != null) {
       // Same answer may be issued again; keep the latest declared expiry.

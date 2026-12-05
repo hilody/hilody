@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../database/state/database_providers.dart';
 import '../../plugins/domain/package/plugin_kind.dart';
 import '../../plugins/state/plugin_run_provider.dart';
+import '../../plugins/state/plugin_services_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
 import '../data/run/install_run_queue.dart';
 import '../data/run/streaming_run_client.dart';
@@ -28,6 +29,7 @@ final onlineTrackWriterProvider = Provider<OnlineTrackWriter>(
     ref.watch(appDatabaseProvider),
     ref.watch(pluginRowsProvider),
     ref.watch(pluginConfigStoreProvider),
+    ref.watch(pluginStorageStoreProvider),
   ),
 );
 

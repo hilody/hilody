@@ -83,6 +83,16 @@ in a list rebuilds every row on every change.
 contracts; their description is in
 [system-architecture-library.md](./system-architecture-library.md).
 
+`TrackInfo.remote` (`media/domain/remote_track_info.dart`: source id, install
+id, account, locator, cover link, song link) is set for a `remote` row whose
+source is a plugin with a `root` (also after the plugin is removed). It says
+which install the row came from, not whether it can play: playback decides
+that. `trackInfoFromRow` takes the source (`pluginSource`, required) from one
+query on `sources` per chunk, run only when the chunk holds remote rows; the
+live watcher does not follow `sources` (`kind`, `root`, `account` never
+change). A remote row's `format` is its `codec` only (null until audio info is
+stored), never derived from the locator.
+
 ## Cover colours (read side)
 
 `lib/src/playback/state/cover_providers.dart`:
@@ -465,10 +475,31 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
 
     Order of classification (`_onRemoteFailed`): the port's record, else code `options-timeout` as `busy`, else code
     `options-not-applied` or no record as a track failure.
+  - **Cut rule** (`player_controller_cut.dart`): an opened remote entry that ends early is a cut, not a natural end.
+    Checked on `EngineAdvanced` away from it, on `EngineEnded`, and when mpv goes idle and the handed next fails
+    (the current is checked first). The controller asks `failureOf(uri)` (2 s); a record counts as a cut when the
+    furthest position reached since load / seek / advance (`_furthest`, ticks are ignored during the check) is short of
+    the duration by more than max(5 s, 1 %), or the duration is unknown. A cut writes no `TrackEnd`, uses no sleep
+    stop and no repeat count. Track class: when mpv already moved to the entry that follows, that advance is kept
+    (`_promote(natural: false)`), the cut entry is marked bad and `TrackFailed` shows; otherwise the generation is
+    bumped and the entry is skipped. Source / network class: paused at `_furthest` (saved at once), one notice with
+    Retry, which reopens there. Three track-class cuts of one install in a row (`_cutsInRow`, reset by a natural end or
+    a user jump) pause as busy. `EngineEnded` is ignored while a reload is decided, so a late end after a cut does not
+    count (also once the queue ended). Local entries never ask the port.
+  - **Stall check** (`player_controller_stall.dart`): after a dead cut mpv may neither re-request nor advance, and an
+    idle mpv with no next emits nothing. A 1 s ticker (`stallTicker`, made in the home zone, cancelled in `dispose`)
+    runs from `EngineLoaded` of a remote entry and on every play / resume while the entry is opened and playing. The
+    progress clock (monotonic, `monotonicMs`) is reset on load, seek, play / resume, advance and jump; a tick past the
+    furthest progress moves it. After 5 s without progress one chain task asks `failureOf`: a record short of the end
+    goes through the cut rule; a record within the margin of the end is a natural end (the generation is bumped so the
+    late `EngineEnded` is dropped); no record asks again 5 s later, and after 50 s without progress it pauses as source
+    busy at the furthest position (saved). The task re-checks token, generation and activity first, so a user move queued
+    before it wins; a pending flag keeps one task at a time.
   - **Open rule:** a remote current is loaded only while the intent is `playing` and its install is not blocked
     (`_holdRemote`). A held entry stays current, nothing is loaded or resolved by the engine, and its row duration is
-    shown (`_heldDuration`). A remote next is handed over only while playing and not blocked; the paused drain never
-    reopens a failed entry.
+    shown (`_heldDuration`). A new remote next is handed over only while playing and not blocked; one already handed
+    over stays handed across a pause (its resolve is not thrown away, the resume starts no new run); the paused drain
+    never reopens a failed entry.
   - **Block rule:** a blocked entry is never loaded and never skipped, whatever the intent. Reaching one (a natural
     advance or a jump) sets the intent to paused, halts the engine and keeps the entry.
   - **Notice rule:** the pause notice shows when the block takes the intent from playing to paused (an automatic

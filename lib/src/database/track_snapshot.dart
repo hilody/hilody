@@ -39,6 +39,7 @@ const trackSnapshotColumns = {
   'album_title_key',
   'cover_key',
   'cover_url',
+  'web_url',
   'track_no',
   'track_total',
   'disc_no',

@@ -32,10 +32,12 @@ import 'position_saver.dart';
 import 'replay_stream.dart';
 import 'session_restore.dart';
 
+part 'player_controller_cut.dart';
 part 'player_controller_events.dart';
 part 'player_controller_reconcile.dart';
 part 'player_controller_remote.dart';
 part 'player_controller_session.dart';
+part 'player_controller_stall.dart';
 part 'player_controller_sleep.dart';
 part 'player_controller_sleep_fade.dart';
 
@@ -70,8 +72,15 @@ class PlayerController implements PlaybackCommands {
     /// Makes the one-shot timer that bounds the port's answer after a remote
     /// entry failed; tests fire it by hand.
     Timer Function(Duration, void Function())? oneShot,
+
+    /// Makes the 1 s ticker of the stall check, and the monotonic clock its
+    /// progress is measured on; tests drive both by hand.
+    Timer Function(Duration, void Function())? stallTicker,
+    int Function()? monotonicMs,
   }) : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
        _oneShot = oneShot ?? Timer.new,
+       _stallTicker = stallTicker ?? ((d, f) => Timer.periodic(d, (_) => f())),
+       _mono = monotonicMs ?? _stopwatchMs(),
        _periodic = periodic ?? ((d, f) => Timer.periodic(d, (_) => f())),
        _random = random ?? Random(),
        _homeZone = Zone.current,
@@ -108,6 +117,15 @@ class PlayerController implements PlaybackCommands {
   final Duration _focusTimeout;
   final RemotePlayback _remote;
   final Timer Function(Duration, void Function()) _oneShot;
+  final Timer Function(Duration, void Function()) _stallTicker;
+  final int Function() _mono;
+
+  // Stall check state (see player_controller_stall.dart).
+  Timer? _stallTimer;
+  int _progressAtMs = 0;
+  int _stallAskMs = 0;
+  Duration _progressPos = Duration.zero;
+  bool _stallPending = false;
 
   /// The zone the controller was made in, outside every chain task. Code that
   /// may run while a task still runs and calls the chain (event handlers, a
@@ -185,6 +203,14 @@ class PlayerController implements PlaybackCommands {
   (int, int)? _lastBlockNotice;
   ({String installId, int count})? _trackFails;
   int? _reresolveEntry;
+
+  /// Furthest position the loaded file reported since it loaded, seeked or
+  /// was entered (the resume point of a cut). True while a cut check waits
+  /// for the port, ticks do not count. [_cutsInRow]: cuts of one install in
+  /// a row; a natural end, a user jump or a user play (Retry) resets it.
+  Duration _furthest = Duration.zero;
+  bool _cutChecking = false;
+  ({String installId, int count})? _cutsInRow;
 
   /// Duration of a remote current that is not opened (restore, paused browse).
   int? _heldDurationMs;
@@ -498,8 +524,10 @@ class PlayerController implements PlaybackCommands {
   void _rewind() {
     _position = Duration.zero;
     _startAt = Duration.zero;
+    _furthest = Duration.zero;
     _loadedOk = false;
     _heldDurationMs = null;
+    _resetProgress();
   }
 
   /// A new current entry: forget position, failures and skipped marks.
@@ -566,6 +594,8 @@ class PlayerController implements PlaybackCommands {
       _failuresInRow = 0;
       _bad.clear();
     }
+    // A user play (Retry included) starts the count of cuts over.
+    _cutsInRow = null;
     _liftUserBlocks();
     _intent = PlayIntent.playing;
   }
@@ -662,6 +692,7 @@ class PlayerController implements PlaybackCommands {
     _saveNow();
     if (user) {
       _failuresInRow = 0;
+      _cutsInRow = null;
       _bad.clear();
       _liftUserBlocks();
       if (_intent == PlayIntent.stopped) _intent = PlayIntent.playing;
@@ -680,6 +711,8 @@ class PlayerController implements PlaybackCommands {
     if (d != null && p > d) p = d;
     _position = p;
     _startAt = p;
+    _furthest = p;
+    _resetProgress();
     _atEnd = false;
     if (_loaded != null) {
       _thaw();
@@ -983,6 +1016,7 @@ class PlayerController implements PlaybackCommands {
     // rebuilt controller's observation is never ended by this one.
     _listens.observe(null);
     _cancelRamp();
+    _stopStallWatch();
     await _chain.close();
     for (final s in _subs) {
       await s.cancel();

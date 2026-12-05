@@ -13,6 +13,7 @@ import 'package:kanaru/src/plugins/data/store/plugin_config_store.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
 import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
+import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 
 import '../../database/support/test_db.dart';
@@ -34,6 +35,7 @@ void main() {
         pluginConfigStoreProvider.overrideWithValue(
           PluginConfigStore(db, rows),
         ),
+        pluginStorageStoreProvider.overrideWithValue(storageOf(db)),
         pluginRunnerProvider.overrideWithValue(FakePluginRunner()),
         installedPluginsProvider.overrideWith((ref) => Stream.value(live)),
       ],

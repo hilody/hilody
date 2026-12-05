@@ -6,6 +6,7 @@ import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/data/db_track_title_lookup.dart';
+import 'package:kanaru/src/playback/domain/track_title_lookup.dart';
 import 'package:kanaru/src/playback/data/playable_resolver.dart';
 import 'package:kanaru/src/playback/data/queue_repository.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
@@ -75,6 +76,11 @@ class Harness {
   /// The one-shot timers bounding `failureOf`; a test fires them by hand.
   final failureTicker = ManualTicker();
 
+  /// The stall check's 1 s ticker and monotonic clock (ms); a test moves
+  /// the clock with [advanceStall].
+  final stallTicker = ManualTicker();
+  int stallMs = 0;
+
   /// The recorder's monotonic clock; tests advance it with the ticks.
   Duration mono = Duration.zero;
 
@@ -82,6 +88,9 @@ class Harness {
     int tracks = 6,
     Duration focusTimeout = const Duration(seconds: 2),
     PlayableResolver Function(PlayableResolver real)? wrapResolver,
+
+    /// Wraps the title lookup (a test holds a read open with it).
+    TrackTitleLookup Function(TrackTitleLookup real)? wrapTitles,
 
     /// Runs after the tracks exist and before the controller is made: put a
     /// saved session in the database and settings here.
@@ -134,6 +143,7 @@ class Harness {
       ids,
     );
     h._wrapResolver = wrapResolver;
+    h._wrapTitles = wrapTitles;
     h._focusTimeout = focusTimeout;
     h._remote = remote;
     await prepare?.call(h);
@@ -142,6 +152,7 @@ class Harness {
   }
 
   PlayableResolver Function(PlayableResolver real)? _wrapResolver;
+  TrackTitleLookup Function(TrackTitleLookup real)? _wrapTitles;
   Duration _focusTimeout = const Duration(seconds: 2);
   RemotePlayback? _remote;
 
@@ -158,7 +169,9 @@ class Harness {
         return engine;
       },
       focus: focus,
-      titles: DbTrackTitleLookup(db),
+      titles: _wrapTitles == null
+          ? DbTrackTitleLookup(db)
+          : _wrapTitles!(DbTrackTitleLookup(db)),
       listens: ListenRecorder(
         writer: PlayLogWriter(db),
         deviceId: () => 'test-device',
@@ -171,6 +184,8 @@ class Harness {
       focusTimeout: _focusTimeout,
       remote: _remote ?? const NoRemotePlayback(),
       oneShot: failureTicker.call,
+      stallTicker: stallTicker.call,
+      monotonicMs: () => stallMs,
     );
     c.notices.listen(notices.add);
   }
@@ -183,6 +198,14 @@ class Harness {
     engineCreations = 0;
     notices.clear();
     _makeController();
+  }
+
+  /// Moves the stall clock by [by] and fires the ticker once, then lets the
+  /// chain run what the tick queued.
+  Future<void> advanceStall(Duration by) async {
+    stallMs += by.inMilliseconds;
+    stallTicker.fire();
+    await settle();
   }
 
   Future<void> close() async {
