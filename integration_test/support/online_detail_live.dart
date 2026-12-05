@@ -77,15 +77,20 @@ Future<void> liveDetailPages(WidgetTester tester) async {
   await pumpFor(tester, 1500);
   final shot = DetailShots(tester, desktopShell, Brightness.light);
 
-  final found = await c
-      .read(streamingRunClientProvider)
-      .search(installId, 'ed sheeran');
-  final page = switch (found) {
-    OnlineOk(:final value) => value.page,
-    _ => throw TestFailure('Audius search did not answer: $found'),
-  };
-  final album = _firstOf(page, OnlineCardKind.album);
-  final artist = _firstOf(page, OnlineCardKind.artist);
+  // Audius lists albums under its "playlists" filter and artists under
+  // "users"; the plain search answers tracks only.
+  Future<OnlinePage> searchOf(String filter) async {
+    final found = await c
+        .read(streamingRunClientProvider)
+        .search(installId, 'ed sheeran', filter: filter);
+    return switch (found) {
+      OnlineOk(:final value) => value.page,
+      _ => throw TestFailure('Audius search ($filter) did not answer: $found'),
+    };
+  }
+
+  final album = _firstOf(await searchOf('playlists'), OnlineCardKind.album);
+  final artist = _firstOf(await searchOf('users'), OnlineCardKind.artist);
   // ignore: avoid_print
   print('LIVE album=${album?.id} artist=${artist?.id}');
 
