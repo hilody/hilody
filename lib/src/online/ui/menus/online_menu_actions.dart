@@ -6,17 +6,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart' show ScaffoldMessenger;
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/domain/playlists/playlist_models.dart';
 import '../../../library/ui/add_to_playlist/add_to_playlist.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../media/domain/track_id.dart';
+import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/online_card.dart';
+import '../../domain/contract/source_scripts.dart';
 import '../../state/actions/online_favorite.dart';
+import '../../state/actions/online_radio.dart';
 import '../../state/actions/online_queue_actions.dart';
+import '../../state/online_browse_providers.dart';
 import '../../state/online_data_providers.dart';
+import '../../state/search/online_play.dart' show OnlinePlayResult;
 import '../search/online_locations.dart';
+
+export 'online_page_cancel.dart';
 
 final _log = Logger('online.menu');
 
@@ -66,6 +74,58 @@ class OnlineMenuActions {
       context,
       AddToPlaylistRequest(tracks: ids, sourceLabel: card.title),
     );
+  }
+
+  /// Writes the rows of [cards] (chunks of 200), then opens the playlist
+  /// picker for them. Nothing is written before this is called.
+  Future<void> addCardsToPlaylist(
+    BuildContext context,
+    List<OnlineCard> cards,
+    String label,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final List<TrackId> ids;
+    try {
+      ids = await container
+          .read(onlineQueueActionsProvider)
+          .upsert(installId, cards);
+    } on Object catch (e) {
+      _log.warning('playlist write failed: ${e.runtimeType}');
+      if (context.mounted) showAppSnackBar(context, l10n.playlistSaveFailed);
+      return;
+    }
+    if (!context.mounted) return;
+    await showAddToPlaylist(
+      context,
+      AddToPlaylistRequest(tracks: ids, sourceLabel: label),
+    );
+  }
+
+  /// Starts a radio from [seed] and says so when it did not work. [cancel]
+  /// ends the `related` run with the page the menu was opened on.
+  Future<void> radio(
+    BuildContext context,
+    OnlineCard seed,
+    String sourceName, {
+    required RunCancel cancel,
+  }) async {
+    final failed = AppLocalizations.of(context).libraryPlayFailed;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final scripts = container.read(onlineSourceScriptsProvider(installId));
+    final OnlinePlayResult result;
+    if (scripts is! SourceReady) {
+      result = OnlinePlayResult.failed;
+    } else {
+      result = await container
+          .read(onlineRadioProvider)
+          .start(installId, scripts.scripts, seed, sourceName, cancel: cancel);
+    }
+    if ((result == OnlinePlayResult.failed ||
+            result == OnlinePlayResult.refused) &&
+        messenger != null &&
+        messenger.mounted) {
+      showAppSnackBarOn(messenger, failed);
+    }
   }
 
   /// Opens the page of [artist] (an artist with a plugin id).

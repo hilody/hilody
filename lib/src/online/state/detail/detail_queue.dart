@@ -16,12 +16,18 @@ List<OnlineCard> detailRowQueue(DetailLoaded state) => [
 /// track cards of the `list` and `top` sections in screen order (shelves
 /// hold other kinds of things and are not played). A repeated id counts
 /// once, the first wins.
-List<OnlineCard> detailPlayAll(DetailKey key, DetailLoaded state) {
-  final rows = detailRowQueue(state);
-  if (key.kind != OnlineCardKind.artist) return rows;
-  final seen = {for (final c in rows) c.id};
+List<OnlineCard> detailPlayAll(DetailKey key, DetailLoaded state) => [
+  ...detailRowQueue(state),
+  ...detailSectionTracks(key, state),
+];
+
+/// The track cards after the `tracks` rows in [detailPlayAll]: an artist's
+/// `list` and `top` sections in screen order (not those already in the
+/// loaded rows); empty for an album.
+List<OnlineCard> detailSectionTracks(DetailKey key, DetailLoaded state) {
+  if (key.kind != OnlineCardKind.artist) return const [];
+  final seen = {for (final c in detailRowQueue(state)) c.id};
   return [
-    ...rows,
     for (final s in state.sections)
       if (s.layout != SectionLayout.shelf)
         for (final c in s.cards)

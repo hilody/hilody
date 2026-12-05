@@ -1,0 +1,184 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/online/domain/contract/online_page.dart';
+import 'package:kanaru/src/online/state/actions/online_save_playlist.dart';
+import 'package:kanaru/src/online/state/detail/detail_state.dart';
+import 'package:kanaru/src/online/ui/menus/online_add_to_menu.dart';
+import 'package:material_ui/material_ui.dart' show TextButton;
+
+import '../../../support/fake_playback_commands.dart';
+import '../../state/browse/browse_fixtures.dart' show browseKey;
+import '../../state/detail/detail_support.dart'
+    show albumKey, artistKey, header, song;
+import 'menu_support.dart';
+import 'save_support.dart';
+
+AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
+
+DetailLoaded _loaded(
+  int rows, {
+  List<PageSection> sections = const [],
+  String? next,
+}) => DetailLoaded(
+  header: header,
+  rows: [for (var i = 0; i < rows; i++) song('t$i')],
+  sections: sections,
+  next: next,
+);
+
+Future<void> _open(
+  WidgetTester tester,
+  MenuRig rig,
+  FakeSavePlaylist saver,
+  DetailLoaded loaded, {
+  bool artist = false,
+}) async {
+  await rig.pump(
+    tester,
+    Builder(
+      builder: (context) => TextButton(
+        onPressed: () => unawaited(
+          openOnlineAddToMenu(
+            context,
+            detailKey: artist ? artistKey : albumKey,
+            loaded: loaded,
+            sourceName: 'Audius',
+          ),
+        ),
+        child: const Text('open'),
+      ),
+    ),
+    extra: [onlineSavePlaylistProvider.overrideWithValue(saver)],
+  );
+  await tester.tap(find.text('open'));
+  await settleMenu(tester);
+}
+
+void main() {
+  testWidgets('the menu has a tile header and the four rows', (tester) async {
+    await _open(tester, MenuRig(), FakeSavePlaylist(), _loaded(3));
+    expect(find.text(_en.onlineAddTo), findsOneWidget);
+    expect(find.text('After Hours'), findsOneWidget);
+    for (final t in [
+      _en.onlineAddToQueue,
+      _en.libraryMenuPlayNext,
+      _en.onlineAddToPlaylist,
+      _en.onlineSaveAsNewPlaylist,
+      _en.onlineSaveHint,
+    ]) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
+  });
+
+  testWidgets('opening it writes nothing; queue writes 500 cards in chunks '
+      'of 200', (tester) async {
+    final rig = MenuRig();
+    await _open(tester, rig, FakeSavePlaylist(), _loaded(500));
+    expect(rig.writer.written, isEmpty);
+    await tester.tap(find.text(_en.onlineAddToQueue));
+    await settleMenu(tester);
+    expect(rig.writer.written.map((w) => w.length), [200, 200, 100]);
+    expect(rig.commands.calls.whereType<EnqueueCall>(), hasLength(1));
+    expect(
+      rig.commands.calls.whereType<EnqueueCall>().single.tracks,
+      hasLength(500),
+    );
+  });
+
+  testWidgets('play next queues the same cards after the current one', (
+    tester,
+  ) async {
+    final rig = MenuRig();
+    await _open(tester, rig, FakeSavePlaylist(), _loaded(3));
+    await tester.tap(find.text(_en.libraryMenuPlayNext));
+    await settleMenu(tester);
+    expect(rig.writer.written.single, ['t0', 't1', 't2']);
+    expect(rig.commands.calls.whereType<PlayNextCall>(), hasLength(1));
+  });
+
+  testWidgets('an album leaves out the cards of its sections; an artist '
+      'adds its list tracks', (tester) async {
+    final sections = [
+      PageSection(layout: SectionLayout.list, cards: [song('s1'), song('t0')]),
+    ];
+    final album = MenuRig();
+    await _open(
+      tester,
+      album,
+      FakeSavePlaylist(),
+      _loaded(2, sections: sections),
+    );
+    await tester.tap(find.text(_en.onlineAddToQueue));
+    await settleMenu(tester);
+    expect(album.writer.written.single, ['t0', 't1']);
+
+    final artist = MenuRig();
+    await _open(
+      tester,
+      artist,
+      FakeSavePlaylist(),
+      _loaded(2, sections: sections),
+      artist: true,
+    );
+    await tester.tap(find.text(_en.onlineAddToQueue));
+    await settleMenu(tester);
+    expect(artist.writer.written.single, ['t0', 't1', 's1']);
+  });
+
+  testWidgets('save as new playlist with nothing left to page saves at once '
+      'with an undo', (tester) async {
+    final saver = FakeSavePlaylist();
+    final rig = MenuRig();
+    await _open(tester, rig, saver, _loaded(3));
+    await tester.tap(find.text(_en.onlineSaveAsNewPlaylist));
+    await settleMenu(tester);
+    expect(saver.saved.single.title, 'After Hours');
+    expect(saver.saved.single.ids, ['t0', 't1', 't2']);
+    expect(rig.client.calls, isEmpty, reason: 'nothing to follow');
+    expect(find.text(_en.onlineSaved('After Hours', 3)), findsOneWidget);
+    await tester.tap(find.text(_en.libraryMenuUndo));
+    await tester.pumpAndSettle();
+    expect(saver.undone, ['uid-1']);
+    expect(find.text(_en.onlineSaveUndone), findsOneWidget);
+  });
+
+  testWidgets('a failed undo says so', (tester) async {
+    final saver = FakeSavePlaylist()..undoFails = true;
+    await _open(tester, MenuRig(), saver, _loaded(2));
+    await tester.tap(find.text(_en.onlineSaveAsNewPlaylist));
+    await settleMenu(tester);
+    await tester.tap(find.text(_en.libraryMenuUndo));
+    await tester.pumpAndSettle();
+    expect(find.text(_en.plScreensDeleteFailed), findsOneWidget);
+    expect(saver.undone, isEmpty);
+  });
+
+  testWidgets('a save that fails says so and offers no undo', (tester) async {
+    final saver = FakeSavePlaylist()..saveFails = true;
+    await _open(tester, MenuRig(), saver, _loaded(2));
+    await tester.tap(find.text(_en.onlineSaveAsNewPlaylist));
+    await settleMenu(tester);
+    expect(find.text(_en.playlistSaveFailed), findsOneWidget);
+    expect(find.text(_en.libraryMenuUndo), findsNothing);
+  });
+
+  testWidgets('a page that stopped paging saves what it has at once', (
+    tester,
+  ) async {
+    // `next` is cleared when paging stops (a cap, a repeated token).
+    final saver = FakeSavePlaylist();
+    final rig = MenuRig();
+    await _open(tester, rig, saver, _loaded(4).copyWith(capped: true));
+    await tester.tap(find.text(_en.onlineSaveAsNewPlaylist));
+    await settleMenu(tester);
+    expect(saver.saved.single.ids, hasLength(4));
+    expect(rig.client.calls, isEmpty);
+  });
+
+  test('the browse key of the page matches the test plugin', () {
+    expect(albumKey.browse, browseKey);
+  });
+}

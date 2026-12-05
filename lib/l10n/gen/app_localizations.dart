@@ -16053,6 +16053,12 @@ abstract class AppLocalizations {
   /// **'Nothing was saved'**
   String get onlineSaveNothing;
 
+  /// No description provided for @onlineSaveUndone.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted the playlist you just saved'**
+  String get onlineSaveUndone;
+
   /// No description provided for @onlineSaved.
   ///
   /// In en, this message translates to:

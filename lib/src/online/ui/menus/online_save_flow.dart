@@ -1,0 +1,159 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart'
+    show ScaffoldMessenger, ScaffoldMessengerState;
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/contract/online_card.dart';
+import '../../domain/contract/source_scripts.dart';
+import '../../state/actions/online_save_playlist.dart';
+import '../../state/actions/save_install_guard.dart';
+import '../../state/actions/save_all_loader.dart';
+import '../../state/online_browse_providers.dart';
+import '../rows/online_card_kind_label.dart';
+import 'save_playlist_dialog.dart';
+import 'save_snapshot.dart';
+
+export 'save_snapshot.dart';
+
+final _log = Logger('online.save_flow');
+
+/// Saves [snapshot] as a new playlist and says so. No `next` to follow: it
+/// saves at once. Otherwise a dialog loads the pages first; Huỷ, Esc, Back or
+/// the scrim write nothing. [root] is the root navigator's context and
+/// [container] the app's: both outlive the page the user pressed on.
+Future<void> saveAsNewPlaylist(
+  ProviderContainer container,
+  BuildContext root,
+  SaveSnapshot snapshot,
+) async {
+  final l10n = AppLocalizations.of(root);
+  final messenger = ScaffoldMessenger.maybeOf(root);
+  if (messenger == null) return;
+  final installId = snapshot.key.browse.installId;
+  final fallback = l10n.onlineSaveFallbackName(
+    onlineCardKindLabel(l10n, snapshot.key.kind),
+    snapshot.sourceName,
+  );
+  var cards = saveCardsWithTail(snapshot.cards, snapshot.tail);
+  if (snapshot.next != null) {
+    final scripts = container.read(onlineSourceScriptsProvider(installId));
+    if (scripts is! SourceReady) {
+      showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
+      return;
+    }
+    late final SaveAllLoader loader;
+    final guard = SaveInstallGuard(
+      container,
+      snapshot.key,
+      onLost: () => loader.markGone(),
+    );
+    loader = SaveAllLoader(
+      client: container.read(onlineBrowseClientProvider),
+      scripts: scripts.scripts,
+      key: snapshot.key,
+      cards: snapshot.cards,
+      next: snapshot.next,
+      seenNext: snapshot.seenNext,
+      pages: snapshot.pages,
+      isCurrent: () => guard.current,
+    );
+    try {
+      await showSavePlaylistDialog(
+        root,
+        loader: loader,
+        name: snapshot.title,
+        sourceName: snapshot.sourceName,
+        total: snapshot.total,
+      );
+      // The cancel flag is read after the last await, right before the write.
+      final state = loader.state.value;
+      if (state is SaveFailed) {
+        showAppSnackBarOn(messenger, l10n.onlineSaveNothing);
+        return;
+      }
+      if (loader.cancelled || state is! SaveDone) {
+        showAppSnackBarOn(messenger, l10n.onlineSaveCancelled);
+        return;
+      }
+      if (!guard.current) {
+        showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
+        return;
+      }
+      cards = saveCardsWithTail(state.cards, snapshot.tail);
+      await _saveAndSay(
+        container,
+        messenger,
+        l10n,
+        installId,
+        snapshot.title,
+        fallback,
+        cards,
+      );
+    } finally {
+      guard.dispose();
+      loader.dispose();
+    }
+    return;
+  }
+  await _saveAndSay(
+    container,
+    messenger,
+    l10n,
+    installId,
+    snapshot.title,
+    fallback,
+    cards,
+  );
+}
+
+Future<void> _saveAndSay(
+  ProviderContainer container,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+  String installId,
+  String title,
+  String fallback,
+  List<OnlineCard> cards,
+) async {
+  final saver = container.read(onlineSavePlaylistProvider);
+  final result = await saver.save(
+    installId,
+    title: title,
+    fallbackName: fallback,
+    cards: cards,
+  );
+  if (!messenger.mounted) return;
+  switch (result) {
+    case PlaylistNotSaved():
+      showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
+    case PlaylistSaved(:final uid, :final name, :final count):
+      showAppSnackBarOn(
+        messenger,
+        l10n.onlineSaved(name, count),
+        actionLabel: l10n.libraryMenuUndo,
+        onAction: () => unawaited(_undo(saver, messenger, l10n, uid)),
+      );
+  }
+}
+
+Future<void> _undo(
+  OnlineSavePlaylist saver,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+  String uid,
+) async {
+  try {
+    await saver.undo(uid);
+    if (messenger.mounted) showAppSnackBarOn(messenger, l10n.onlineSaveUndone);
+  } on Object catch (e) {
+    _log.warning('undo failed: ${e.runtimeType}');
+    if (messenger.mounted) {
+      showAppSnackBarOn(messenger, l10n.plScreensDeleteFailed);
+    }
+  }
+}

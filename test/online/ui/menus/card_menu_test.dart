@@ -69,6 +69,22 @@ void main() {
     expect(find.textContaining('Ask AI'), findsNothing);
   });
 
+  testWidgets('an album card offers to save it as a playlist; an artist card '
+      'does not', (tester) async {
+    final rig = MenuRig();
+    await rig.pump(tester, _tile(_album));
+    await _openMenu(tester, _album);
+    expect(find.text(_en.onlineSaveAsPlaylist), findsOneWidget);
+    expect(find.text(_en.onlineSaveHint), findsOneWidget);
+    expect(rig.client.details, isEmpty, reason: 'nothing runs until chosen');
+    expect(rig.writer.written, isEmpty);
+
+    final other = MenuRig();
+    await other.pump(tester, _tile(_artist));
+    await _openMenu(tester, _artist);
+    expect(find.text(_en.onlineSaveAsPlaylist), findsNothing);
+  });
+
   testWidgets('an artist card has no queue footer', (tester) async {
     final rig = MenuRig();
     await rig.pump(tester, _tile(_artist));

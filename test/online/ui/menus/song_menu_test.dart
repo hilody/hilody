@@ -7,7 +7,10 @@ import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
 import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
+import 'package:kanaru/src/online/domain/contract/declared_scripts.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:kanaru/src/online/state/actions/online_radio.dart';
+import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/online/ui/menus/online_menu_actions.dart';
@@ -52,7 +55,71 @@ Future<void> _openMore(WidgetTester tester) async {
   await settleMenu(tester);
 }
 
+/// Records radio starts; answers with [result].
+class _FakeRadio implements OnlineRadio {
+  final starts = <String>[];
+  RunCancel? cancel;
+  OnlinePlayResult result = OnlinePlayResult.played;
+
+  @override
+  Future<OnlinePlayResult> start(
+    String installId,
+    DeclaredScripts scripts,
+    OnlineCard seed,
+    String sourceName, {
+    required RunCancel cancel,
+  }) async {
+    starts.add('${seed.id}@$sourceName');
+    this.cancel = cancel;
+    return result;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+const _withRelated = OnlineCapabilities(artist: true, related: true);
+
 void main() {
+  testWidgets('with a related script the menu offers a radio from the song', (
+    tester,
+  ) async {
+    final radio = _FakeRadio();
+    final rig = MenuRig(capabilities: _withRelated);
+    await rig.pump(
+      tester,
+      _row(_song()),
+      extra: [onlineRadioProvider.overrideWithValue(radio)],
+    );
+    await _openMore(tester);
+    expect(find.text(_en.onlineStartRadio), findsOneWidget);
+    expect(find.text(_en.onlineStartRadioHint('Audius')), findsOneWidget);
+    await tester.tap(find.text(_en.onlineStartRadio));
+    await settleMenu(tester);
+    expect(radio.starts, ['$_cardId@Audius']);
+  });
+
+  testWidgets('a failed radio says playback could not start', (tester) async {
+    final radio = _FakeRadio()..result = OnlinePlayResult.failed;
+    final rig = MenuRig(capabilities: _withRelated);
+    await rig.pump(
+      tester,
+      _row(_song()),
+      extra: [onlineRadioProvider.overrideWithValue(radio)],
+    );
+    await _openMore(tester);
+    await tester.tap(find.text(_en.onlineStartRadio));
+    await settleMenu(tester);
+    expect(find.text(_en.libraryPlayFailed), findsOneWidget);
+  });
+
+  testWidgets('a live station (no duration) has no radio row', (tester) async {
+    final rig = MenuRig(capabilities: _withRelated);
+    await rig.pump(tester, _row(_song(duration: null)));
+    await _openMore(tester);
+    expect(find.text(_en.onlineStartRadio), findsNothing);
+  });
+
   testWidgets('the menu has the rows of an online song and no others', (
     tester,
   ) async {

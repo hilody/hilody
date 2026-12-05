@@ -6,8 +6,10 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../library/ui/selection/selection_inset.dart';
+import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_page.dart';
+import '../../state/actions/online_copy_link.dart';
 import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_queue.dart';
 import '../../state/detail/detail_state.dart';
@@ -15,6 +17,8 @@ import '../../state/detail/online_detail_controller.dart';
 import '../../state/online_data_providers.dart';
 import '../../state/search/online_play.dart' show DetailListKey;
 import '../../state/search/play_queue_cards.dart';
+import '../menus/online_add_to_menu.dart';
+import '../menus/online_menu_actions.dart';
 import '../rows/online_section.dart';
 import '../search/play_feedback.dart';
 import 'album_track_rows.dart';
@@ -86,6 +90,24 @@ class _DetailBodyState extends ConsumerState<DetailBody> {
     _playAt(queue, indexOfCard(queue, card));
   }
 
+  /// Ends the radio run with the page.
+  final _radioCancel = RunCancel();
+
+  @override
+  void dispose() {
+    _radioCancel.cancel();
+    super.dispose();
+  }
+
+  OnlineMenuActions get _acts => OnlineMenuActions(
+    ProviderScope.containerOf(context, listen: false),
+    _installId,
+  );
+
+  void _startRadio(OnlineCard seed) => unawaited(
+    _acts.radio(context, seed, widget.sourceName, cancel: _radioCancel),
+  );
+
   void _playAll({required bool shuffle}) {
     final queue = detailPlayAll(_key, widget.loaded);
     if (queue.isEmpty) return;
@@ -102,6 +124,17 @@ class _DetailBodyState extends ConsumerState<DetailBody> {
     final listKey = DetailListKey(_key);
     final canOpenArtist =
         ref.watch(onlineCapabilitiesProvider(_installId))?.artist ?? false;
+    final cards = detailPlayAll(_key, loaded);
+    final webUrl = loaded.header.webUrl;
+    final canCopy =
+        webUrl != null &&
+        (ref.watch(copyableLinkProvider((_installId, webUrl))).value ?? false);
+    // A live station (no duration) has no songs like it: seed from the first
+    // track that has one, as the song menu does.
+    final radioSeed = cards.where((c) => c.duration != null).firstOrNull;
+    final canRadio =
+        (ref.watch(onlineCapabilitiesProvider(_installId))?.related ?? false) &&
+        radioSeed != null;
     return KDetailLayout(
       header: DetailHero(
         detailKey: _key,
@@ -110,9 +143,26 @@ class _DetailBodyState extends ConsumerState<DetailBody> {
         canOpenArtist: canOpenArtist,
         actions: DetailHeroActions(
           artist: _artist,
-          canPlay: detailPlayAll(_key, loaded).isNotEmpty,
+          canPlay: cards.isNotEmpty,
           onPlay: () => _playAll(shuffle: false),
           onShuffle: () => _playAll(shuffle: true),
+          trailing: detailHeroTrailing(
+            context,
+            onRadio: canRadio ? () => _startRadio(radioSeed) : null,
+            onAddTo: cards.isEmpty
+                ? null
+                : () => unawaited(
+                    openOnlineAddToMenu(
+                      context,
+                      detailKey: _key,
+                      loaded: loaded,
+                      sourceName: widget.sourceName,
+                    ),
+                  ),
+            onCopyLink: canCopy
+                ? () => unawaited(_acts.copyLink(context, webUrl))
+                : null,
+          ),
         ),
       ),
       slivers: [

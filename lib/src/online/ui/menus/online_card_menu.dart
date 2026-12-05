@@ -12,11 +12,15 @@ class OnlineCardMenuActions {
     required this.play,
     required this.shuffle,
     required this.copyLink,
+    this.save,
   });
 
   final Future<void> Function(BuildContext context) play;
   final Future<void> Function(BuildContext context) shuffle;
   final Future<void> Function(BuildContext context) copyLink;
+
+  /// Saves the album as a playlist; null for a card that cannot be.
+  final Future<void> Function(BuildContext context)? save;
 }
 
 /// The menu of an album or artist card, as plain data. The third line of the
@@ -30,6 +34,7 @@ MenuSpec buildOnlineCardMenu({
   required OnlineCardMenuActions actions,
 }) {
   final artist = card.kind == OnlineCardKind.artist;
+  final save = actions.save;
   return MenuSpec(
     header: MenuHeader(
       image: artist ? MenuImage.artist : MenuImage.album,
@@ -53,6 +58,16 @@ MenuSpec buildOnlineCardMenu({
           action: MenuAction.run(actions.shuffle),
         ),
       ],
+      if (save != null)
+        [
+          MenuItemSpec(
+            MenuItemId.playlistSaveAs,
+            icon: KIcons.playlistAdd,
+            title: l10n.onlineSaveAsPlaylist,
+            subtitle: l10n.onlineSaveHint,
+            action: MenuAction.run(save),
+          ),
+        ],
       if (canCopyLink)
         [
           MenuItemSpec(

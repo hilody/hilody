@@ -15,6 +15,7 @@ class OnlineSongMenuActions {
     required this.addToPlaylist,
     required this.goArtist,
     required this.copyLink,
+    this.radio,
   });
 
   /// Adds the song to Favorites or takes it out.
@@ -23,6 +24,9 @@ class OnlineSongMenuActions {
   final Future<void> Function(BuildContext context) addToPlaylist;
   final Future<void> Function(BuildContext context) goArtist;
   final Future<void> Function(BuildContext context) copyLink;
+
+  /// Starts a radio from the song; null when the plugin has no `related`.
+  final Future<void> Function(BuildContext context)? radio;
 }
 
 /// The artist the "go to artist" row opens: the first with a plugin id that
@@ -52,6 +56,7 @@ MenuSpec buildOnlineSongMenu({
   required bool canCopyLink,
   required OnlineSongMenuActions actions,
 }) {
+  final radio = actions.radio;
   final duration = card.duration;
   return MenuSpec(
     header: MenuHeader(
@@ -82,14 +87,23 @@ MenuSpec buildOnlineSongMenu({
           action: MenuAction.run(actions.addToPlaylist),
         ),
       ],
-      if (artist != null)
+      if (artist != null || radio != null)
         [
-          MenuItemSpec(
-            MenuItemId.goArtist,
-            icon: KIcons.artists,
-            title: l10n.onlineGoToArtist(artist.name),
-            action: MenuAction.run(actions.goArtist),
-          ),
+          if (artist != null)
+            MenuItemSpec(
+              MenuItemId.goArtist,
+              icon: KIcons.artists,
+              title: l10n.onlineGoToArtist(artist.name),
+              action: MenuAction.run(actions.goArtist),
+            ),
+          if (radio != null)
+            MenuItemSpec(
+              MenuItemId.radio,
+              icon: KIcons.trend,
+              title: l10n.onlineStartRadio,
+              subtitle: l10n.onlineStartRadioHint(sourceName),
+              action: MenuAction.run(radio),
+            ),
         ],
       if (canCopyLink)
         [

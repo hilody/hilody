@@ -1,3 +1,4 @@
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -33,4 +34,26 @@ class DetailHeroActions extends StatelessWidget {
     onShuffle: canPlay ? onShuffle : null,
     trailing: trailing,
   );
+}
+
+/// The buttons after shuffle in the hero row: radio (only when [onRadio] is
+/// given: the plugin has `related` and a track is loaded), add to, and copy
+/// link (only when [onCopyLink] is given: the page has a link that may be
+/// copied). [onAddTo] null disables its button.
+List<Widget> detailHeroTrailing(
+  BuildContext context, {
+  VoidCallback? onRadio,
+  required VoidCallback? onAddTo,
+  VoidCallback? onCopyLink,
+}) {
+  final l10n = AppLocalizations.of(context);
+  // Light buttons (no 48 dp box): five of them fit the hero's column.
+  Widget button(String tooltip, IconData icon, VoidCallback? onPressed) =>
+      KIconButton(tooltip: tooltip, icon: icon, onPressed: onPressed);
+  return [
+    if (onRadio != null) button(l10n.onlineKindRadio, KIcons.trend, onRadio),
+    button(l10n.onlineAddTo, KIcons.playlistAdd, onAddTo),
+    if (onCopyLink != null)
+      button(l10n.onlineCopyLink, KIcons.installLink, onCopyLink),
+  ];
 }

@@ -10944,6 +10944,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineSaveNothing => 'Nothing was saved';
 
   @override
+  String get onlineSaveUndone => 'Deleted the playlist you just saved';
+
+  @override
   String onlineSaved(String name, int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);

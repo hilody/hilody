@@ -11,7 +11,6 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
 import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/domain/contract/source_scripts.dart';
 import 'package:kanaru/src/online/state/actions/online_copy_link.dart';
 import 'package:kanaru/src/online/state/actions/online_favorite.dart';
 import 'package:kanaru/src/online/state/actions/online_favorite_locators_provider.dart';
@@ -24,7 +23,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_favorites.dart';
 import '../../../support/fake_playback_commands.dart';
-import '../../state/browse/browse_test_support.dart' show browseScripts;
+import '../../state/browse/browse_test_support.dart' show testScripts;
 import '../../state/detail/detail_support.dart' show FakeDetailBrowse;
 import '../online_ui_support.dart' show audius, sourceId;
 
@@ -108,8 +107,9 @@ class MenuRig {
     playbackCommandsProvider.overrideWithValue(commands),
     nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
     onlineBrowseClientProvider.overrideWithValue(client),
+    // A test can change the scripts through `testScripts` (lock, removal).
     onlineSourceScriptsProvider(sourceId)
-        .overrideWithValue(SourceReady(browseScripts)),
+        .overrideWith((ref) => ref.watch(testScripts)),
   ];
 
   /// Pumps [host] as the home page of a router that also knows the album and

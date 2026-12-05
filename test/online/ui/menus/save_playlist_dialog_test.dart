@@ -1,0 +1,355 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:kanaru/src/online/domain/contract/source_scripts.dart';
+import 'package:kanaru/src/online/domain/failure/online_failure.dart';
+import 'package:kanaru/src/online/state/actions/online_save_playlist.dart';
+import 'package:kanaru/src/online/ui/menus/online_save_flow.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
+import 'package:material_ui/material_ui.dart' show TextButton;
+
+import '../../state/browse/browse_test_support.dart' show testScripts;
+import '../../state/detail/detail_support.dart'
+    show albumKey, artistKey, detailOk, song;
+import '../online_ui_support.dart' show sourceId;
+import 'menu_support.dart';
+import 'save_support.dart';
+
+AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
+
+const _total = 350;
+
+SaveSnapshot _snapshot({String? next = 'p2', int? total = _total}) =>
+    SaveSnapshot(
+      key: albumKey,
+      title: 'After Hours',
+      sourceName: 'Audius',
+      cards: [song('t0')],
+      next: next,
+      seenNext: {?next},
+      total: total,
+    );
+
+class _Rig {
+  _Rig() : saver = FakeSavePlaylist();
+
+  final FakeSavePlaylist saver;
+  final rig = MenuRig();
+  int pops = 0;
+
+  Future<void> pump(
+    WidgetTester tester, {
+    SaveSnapshot? snapshot,
+    double width = 412,
+  }) async {
+    await rig.pump(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => unawaited(
+            saveAsNewPlaylist(
+              ProviderScope.containerOf(context, listen: false),
+              Navigator.of(context, rootNavigator: true).context,
+              snapshot ?? _snapshot(),
+            ),
+          ),
+          child: const Text('open'),
+        ),
+      ),
+      width: width,
+      extra: [onlineSavePlaylistProvider.overrideWithValue(saver)],
+    );
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+}
+
+Future<void> _answerPage(
+  WidgetTester tester,
+  _Rig r,
+  List<String> ids, {
+  String? next,
+}) async {
+  r.rig.client.details
+      .lastWhere((c) => !c.answered)
+      .answer(detailOk(tracks: ids, next: next));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+void main() {
+  testWidgets('progress counts songs against the total', (tester) async {
+    final r = _Rig();
+    await r.pump(tester);
+    expect(find.text(_en.onlineSaveAsNewPlaylist), findsOneWidget);
+    expect(
+      find.text(_en.onlineSaveBody('After Hours', 'Audius')),
+      findsOneWidget,
+    );
+    expect(find.text(_en.onlineSaveProgress(1, _total)), findsOneWidget);
+    final bar = find.bySemanticsLabel(_en.onlineSaveBarLabel);
+    expect(bar, findsOneWidget);
+    expect(tester.getSemantics(bar).value, '0%');
+    await _answerPage(tester, r, ['a', 'b'], next: 'p3');
+    expect(find.text(_en.onlineSaveProgress(3, _total)), findsOneWidget);
+    expect(tester.getSemantics(bar).value, '1%');
+    expect(r.saver.saved, isEmpty);
+  });
+
+  testWidgets('a total over 1000 shows the cap line', (tester) async {
+    final r = _Rig();
+    await r.pump(tester, snapshot: _snapshot(total: 2400));
+    expect(find.text(_en.onlineSaveCap(2400, 1000)), findsOneWidget);
+    expect(find.text(_en.onlineSaveProgress(1, 1000)), findsOneWidget);
+  });
+
+  testWidgets('an unknown total says how many songs are loaded', (
+    tester,
+  ) async {
+    final r = _Rig();
+    await r.pump(tester, snapshot: _snapshot(total: null));
+    expect(find.text(_en.onlineSaveProgressUnknown(1)), findsOneWidget);
+    expect(find.textContaining('/'), findsNothing);
+  });
+
+  testWidgets('the last page closes the dialog and saves everything once', (
+    tester,
+  ) async {
+    final r = _Rig();
+    await r.pump(tester);
+    await _answerPage(tester, r, ['a', 'b']);
+    await tester.pumpAndSettle();
+    expect(find.text(_en.onlineSaveAsNewPlaylist), findsNothing);
+    expect(r.saver.saved.single.ids, ['t0', 'a', 'b']);
+    expect(find.text(_en.onlineSaved('After Hours', 3)), findsOneWidget);
+  });
+
+  testWidgets('an artist save pages its rows first, then adds the section '
+      'tracks the pages did not bring', (tester) async {
+    final r = _Rig();
+    await r.pump(
+      tester,
+      snapshot: SaveSnapshot(
+        key: artistKey,
+        title: 'The Weeknd',
+        sourceName: 'Audius',
+        cards: [song('t0')],
+        next: 'p2',
+        seenNext: {'p2'},
+        // `s1` also comes on page 2: it must not end paging.
+        tail: [song('s1'), song('x'), song('t0')],
+      ),
+    );
+    await _answerPage(tester, r, ['s1', 'a'], next: 'p3');
+    expect(r.rig.client.details.where((c) => !c.answered), hasLength(1));
+    await _answerPage(tester, r, ['b']);
+    await tester.pumpAndSettle();
+    expect(r.saver.saved.single.ids, ['t0', 's1', 'a', 'b', 'x']);
+  });
+
+  testWidgets('Cancel writes nothing, cancels the run and says so', (
+    tester,
+  ) async {
+    final r = _Rig();
+    await r.pump(tester);
+    await tester.tap(find.text(_en.onlineSaveCancel));
+    await tester.pumpAndSettle();
+    expect(r.rig.client.details.single.cancel.isCancelled, isTrue);
+    expect(r.saver.saved, isEmpty);
+    expect(find.text(_en.onlineSaveCancelled), findsOneWidget);
+  });
+
+  testWidgets('Esc, Back and the scrim each close it without saving', (
+    tester,
+  ) async {
+    for (final how in ['esc', 'back', 'scrim']) {
+      final r = _Rig();
+      await r.pump(tester);
+      switch (how) {
+        case 'esc':
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        case 'back':
+          await tester.binding.handlePopRoute();
+        default:
+          await tester.tapAt(const Offset(4, 4));
+      }
+      await tester.pumpAndSettle();
+      expect(find.text(_en.onlineSaveAsNewPlaylist), findsNothing, reason: how);
+      expect(r.rig.client.details.single.cancel.isCancelled, isTrue);
+      expect(r.saver.saved, isEmpty, reason: how);
+      expect(find.text(_en.onlineSaveCancelled), findsOneWidget, reason: how);
+      // The page under the dialog stays.
+      expect(find.text('open'), findsOneWidget, reason: how);
+    }
+  });
+
+  testWidgets('Cancel and the last page in one frame pop the dialog once and '
+      'save nothing', (tester) async {
+    final r = _Rig();
+    await r.pump(tester);
+    await tester.tap(find.text(_en.onlineSaveCancel));
+    r.rig.client.details.single.answer(detailOk(tracks: ['a']));
+    await tester.pumpAndSettle();
+    expect(find.text('open'), findsOneWidget, reason: 'the page stays');
+    expect(find.text(_en.onlineSaveAsNewPlaylist), findsNothing);
+    expect(r.saver.saved, isEmpty);
+    expect(find.text(_en.onlineSaveCancelled), findsOneWidget);
+  });
+
+  testWidgets('a 429 shows its text and Stopped at, Retry starts again from '
+      'the rows loaded at open', (tester) async {
+    final r = _Rig();
+    await r.pump(tester);
+    await _answerPage(tester, r, ['a'], next: 'p3');
+    r.rig.client.details
+        .lastWhere((c) => !c.answered)
+        .answer(
+          const OnlineFailed(OnlineFailure(OnlineFailureKind.rateLimited)),
+        );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(_en.onlineSaveRateLimited('Audius')), findsOneWidget);
+    expect(find.text(_en.onlineSaveStopped(2, _total)), findsOneWidget);
+    expect(find.text(_en.onlineSaveClose), findsOneWidget);
+    await tester.tap(find.text(_en.onlineRetry));
+    await tester.pump();
+    expect(r.rig.client.details.last.next, 'p2');
+    expect(find.text(_en.onlineSaveProgress(1, _total)), findsOneWidget);
+    await _answerPage(tester, r, ['z']);
+    await tester.pumpAndSettle();
+    expect(r.saver.saved.single.ids, ['t0', 'z']);
+  });
+
+  testWidgets('another failure uses the plain text; closing it keeps nothing', (
+    tester,
+  ) async {
+    final r = _Rig();
+    await r.pump(tester, snapshot: _snapshot(total: null));
+    r.rig.client.details.single.answer(
+      const OnlineFailed(OnlineFailure(OnlineFailureKind.server)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text(_en.onlineSaveFailed('Audius')), findsOneWidget);
+    expect(find.text(_en.onlineSaveStoppedUnknown(1)), findsOneWidget);
+    await tester.tap(find.text(_en.onlineSaveClose));
+    await tester.pumpAndSettle();
+    expect(r.saver.saved, isEmpty);
+    expect(find.text(_en.onlineSaveNothing), findsOneWidget);
+  });
+
+  testWidgets('Esc after a failure also says nothing was saved', (
+    tester,
+  ) async {
+    final r = _Rig();
+    await r.pump(tester);
+    r.rig.client.details.single.answer(
+      const OnlineFailed(OnlineFailure(OnlineFailureKind.server)),
+    );
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text(_en.onlineSaveNothing), findsOneWidget);
+    expect(r.saver.saved, isEmpty);
+  });
+
+  testWidgets('the error layout fits 320 dp at 200 % text', (tester) async {
+    final r = _Rig();
+    await r.pump(tester, width: 320);
+    r.rig.client.details.single.answer(
+      const OnlineFailed(OnlineFailure(OnlineFailureKind.rateLimited)),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.takeException(), isNull);
+    expect(find.text(_en.onlineRetry), findsOneWidget);
+  });
+
+  testWidgets('a plugin that is locked while loading fails the save', (
+    tester,
+  ) async {
+    final r = _Rig();
+    await r.pump(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('open')),
+    );
+    container.read(testScripts.notifier).set(const SourceLocked());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(r.rig.client.details.single.cancel.isCancelled, isTrue);
+    expect(find.text(_en.onlineSaveFailed('Audius')), findsOneWidget);
+    expect(r.saver.saved, isEmpty);
+  });
+
+  group('album card', () {
+    const album = OnlineCard(
+      kind: OnlineCardKind.album,
+      id: 'alb-1',
+      title: 'After Hours',
+    );
+
+    Future<_Rig> open(WidgetTester tester) async {
+      final r = _Rig();
+      await r.rig.pump(
+        tester,
+        Center(
+          child: SizedBox(
+            width: 180,
+            height: 260,
+            child: OnlineCardTile(card: album, installId: sourceId),
+          ),
+        ),
+        extra: [onlineSavePlaylistProvider.overrideWithValue(r.saver)],
+      );
+      await tester.longPress(find.text(album.title));
+      await settleMenu(tester);
+      await tester.tap(find.text(_en.onlineSaveAsPlaylist));
+      await tester.pump();
+      return r;
+    }
+
+    testWidgets('one run, then saves at once when there is no next page', (
+      tester,
+    ) async {
+      final r = await open(tester);
+      expect(r.rig.client.details.single.role, 'album');
+      r.rig.client.details.single.answer(detailOk(tracks: ['a', 'b']));
+      await tester.pumpAndSettle();
+      expect(r.saver.saved.single.ids, ['a', 'b']);
+      expect(find.text(_en.onlineSaved('After Hours', 2)), findsOneWidget);
+    });
+
+    testWidgets('a next page opens the dialog seeded with that answer', (
+      tester,
+    ) async {
+      final r = await open(tester);
+      r.rig.client.details.single.answer(
+        detailOk(tracks: ['a', 'b'], next: 'p2'),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(_en.onlineSaveAsNewPlaylist), findsOneWidget);
+      expect(find.text(_en.onlineSaveProgressUnknown(2)), findsOneWidget);
+      expect(r.rig.client.details.last.next, 'p2');
+      await _answerPage(tester, r, ['c']);
+      await tester.pumpAndSettle();
+      expect(r.saver.saved.single.ids, ['a', 'b', 'c']);
+    });
+
+    testWidgets('a failed album run says it could not save', (tester) async {
+      final r = await open(tester);
+      r.rig.client.details.single.answer(
+        const OnlineFailed(OnlineFailure(OnlineFailureKind.server)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(_en.playlistSaveFailed), findsOneWidget);
+      expect(r.saver.saved, isEmpty);
+    });
+  });
+}

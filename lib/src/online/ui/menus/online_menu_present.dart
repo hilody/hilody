@@ -24,57 +24,67 @@ Future<void> openOnlineSongMenu(
   required String installId,
   String? ownArtistId,
   bool viaKeyboard = false,
-}) => presentMenuPage(context, (container, root) async {
-  final runner = MenuActionRunner(container, root);
-  final l10n = AppLocalizations.of(root);
-  final source = onlineSourceName(container, installId);
-  final capabilities =
-      container.read(onlineCapabilitiesProvider(installId)) ??
-      const OnlineCapabilities();
-  final favorite =
-      container
-          .read(onlineFavoriteLocatorsProvider(installId))
-          .value
-          ?.contains(card.id) ??
-      false;
-  final canCopy = await readLinkCopyable(
-    container,
-    installId,
-    card.webUrl,
-  ).timeout(menuLoadLimit);
-  final artist = menuArtistOf(card, capabilities, ownArtistId: ownArtistId);
-  final acts = OnlineMenuActions(container, installId);
-  final spec = buildOnlineSongMenu(
-    l10n: l10n,
-    card: card,
-    sourceName: source,
-    favorite: favorite,
-    artist: artist,
-    canCopyLink: canCopy,
-    actions: OnlineSongMenuActions(
-      setFavorite: (ctx, {required on}) => acts.setFavorite(ctx, card, on: on),
-      addToPlaylist: (ctx) => acts.addToPlaylist(ctx, card),
-      goArtist: (ctx) => acts.goArtist(ctx, artist!),
-      copyLink: (ctx) => acts.copyLink(ctx, card.webUrl!),
-    ),
-  );
-  return (
-    menuPageWithFooter(renderMenu(spec, l10n, runner), [
-      onlineQueueButton(
-        l10n,
-        next: true,
-        press: () {
-          unawaited(acts.queue(root, runner, [card], next: true));
-        },
+}) {
+  // A radio started here ends with the page the menu was opened on.
+  final page = pageRouteOf(context);
+  return presentMenuPage(context, (container, root) async {
+    final runner = MenuActionRunner(container, root);
+    final l10n = AppLocalizations.of(root);
+    final source = onlineSourceName(container, installId);
+    final capabilities =
+        container.read(onlineCapabilitiesProvider(installId)) ??
+        const OnlineCapabilities();
+    final favorite =
+        container
+            .read(onlineFavoriteLocatorsProvider(installId))
+            .value
+            ?.contains(card.id) ??
+        false;
+    final canCopy = await readLinkCopyable(
+      container,
+      installId,
+      card.webUrl,
+    ).timeout(menuLoadLimit);
+    final artist = menuArtistOf(card, capabilities, ownArtistId: ownArtistId);
+    final acts = OnlineMenuActions(container, installId);
+    final spec = buildOnlineSongMenu(
+      l10n: l10n,
+      card: card,
+      sourceName: source,
+      favorite: favorite,
+      artist: artist,
+      canCopyLink: canCopy,
+      actions: OnlineSongMenuActions(
+        setFavorite: (ctx, {required on}) =>
+            acts.setFavorite(ctx, card, on: on),
+        addToPlaylist: (ctx) => acts.addToPlaylist(ctx, card),
+        goArtist: (ctx) => acts.goArtist(ctx, artist!),
+        copyLink: (ctx) => acts.copyLink(ctx, card.webUrl!),
+        // A live station (no duration) has no songs like it.
+        radio: capabilities.related && card.duration != null
+            ? (ctx) =>
+                  acts.radio(ctx, card, source, cancel: cancelOnRoutePop(page))
+            : null,
       ),
-      onlineQueueButton(
-        l10n,
-        next: false,
-        press: () {
-          unawaited(acts.queue(root, runner, [card], next: false));
-        },
-      ),
-    ]),
-    runner,
-  );
-}, viaKeyboard: viaKeyboard);
+    );
+    return (
+      menuPageWithFooter(renderMenu(spec, l10n, runner), [
+        onlineQueueButton(
+          l10n,
+          next: true,
+          press: () {
+            unawaited(acts.queue(root, runner, [card], next: true));
+          },
+        ),
+        onlineQueueButton(
+          l10n,
+          next: false,
+          press: () {
+            unawaited(acts.queue(root, runner, [card], next: false));
+          },
+        ),
+      ]),
+      runner,
+    );
+  }, viaKeyboard: viaKeyboard);
+}

@@ -17,6 +17,7 @@ import '../../state/actions/online_fetch_play.dart';
 import '../../state/search/online_play.dart';
 import 'online_card_menu.dart';
 import 'online_menu_actions.dart';
+import 'online_album_save.dart';
 import 'online_menu_footer.dart';
 
 /// Opens the menu of an album or artist card. Playing and queueing fetch the
@@ -72,6 +73,16 @@ Future<void> openOnlineCardMenu(
         play: (ctx) => play(ctx, shuffle: false),
         shuffle: (ctx) => play(ctx, shuffle: true),
         copyLink: (ctx) => acts.copyLink(ctx, card.webUrl!),
+        save: card.kind == OnlineCardKind.album
+            ? (ctx) => saveAlbumCard(
+                container,
+                ctx,
+                installId: installId,
+                card: card,
+                sourceName: source,
+                cancel: cancel,
+              )
+            : null,
       ),
     );
     Future<void> queueAlbum({required bool next}) async {

@@ -450,6 +450,7 @@
   "onlineSaveClose": "Đóng",
   "onlineSaveCancelled": "Đã huỷ. Chưa lưu gì.",
   "onlineSaveNothing": "Chưa lưu gì",
+  "onlineSaveUndone": "Đã xoá playlist vừa lưu",
   "onlineSaved": "Đã lưu “{name}” thành playlist ({count} bài)",
   "@onlineSaved": {
     "placeholders": {

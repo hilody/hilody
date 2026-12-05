@@ -8711,6 +8711,7 @@
   "onlineSaveClose": "Close",
   "onlineSaveCancelled": "Cancelled. Nothing was saved.",
   "onlineSaveNothing": "Nothing was saved",
+  "onlineSaveUndone": "Deleted the playlist you just saved",
   "onlineSaved": "Saved “{name}” as a playlist ({count, plural, =1{1 song} other{{count} songs}})",
   "@onlineSaved": {
     "placeholders": {
