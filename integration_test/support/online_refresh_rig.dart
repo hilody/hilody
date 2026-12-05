@@ -9,6 +9,7 @@ import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/playback/data/media_kit_engine.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/playback/domain/playback_views.dart';
+import 'package:kanaru/src/playback/domain/sleep_stop_policy.dart';
 import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
 import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
@@ -36,6 +37,7 @@ class RefreshRig {
   /// Every `GET <install> <status> start-end/total` the proxy answered.
   final gets = <({int start, int end, int atMs})>[];
   final notices = <PlaybackNotice>[];
+  final trackEnds = <TrackEnd>[];
   final seen = <TrackId>[];
   PlaybackPosition? lastPos;
   late final Map<String, TrackId> remotes;
@@ -100,7 +102,7 @@ class RefreshRig {
     world.main.forbidUnless((r) => rules.check(world.main, r), {'ok'});
     final writer = c.read(onlineTrackWriterProvider);
     remotes = {};
-    for (final item in ['a', 'b', 'c', 'd', 'e']) {
+    for (final item in ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']) {
       remotes[item] = (await writer.upsertCards(install, [
         track(item, title: 'IT refresh $item', duration: mainBodyLength),
       ])).single;
@@ -113,6 +115,7 @@ class RefreshRig {
         if (t != null && (seen.isEmpty || seen.last != t)) seen.add(t);
       }),
       controller.notices.listen(notices.add),
+      controller.trackEnds.listen(trackEnds.add),
       controller.position.listen((p) => lastPos = p),
     ];
     addTearDown(() async {

@@ -32,6 +32,10 @@ class LinkRules {
   /// Items whose fresh run answers the same link again.
   final refuseFresh = <String>{};
 
+  /// Items whose fresh run fails as a network error (a plugin that cannot
+  /// reach its host): the proxy records an offline cut, not a track one.
+  final failFresh = <String>{};
+
   /// Item -> expiry of its first answer, from the run.
   final expiry = <String, Duration>{};
   final runs = <StreamRun>[];
@@ -55,6 +59,9 @@ class LinkRules {
       sig: n,
       atMs: clock.elapsedMilliseconds,
     ));
+    if (fresh && failFresh.contains(item)) {
+      return const RunScriptError(RunErrorKind.network, 'host unreachable');
+    }
     final expires = n == 1 ? expiry[item] : null;
     if (expires != null) {
       // Same answer may be issued again; keep the latest declared expiry.

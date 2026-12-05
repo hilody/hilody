@@ -14,8 +14,10 @@ import 'support/online_refresh_steps.dart';
 /// Steps (each prints `[online-it] R<n>: ...` for the report):
 /// R1 a body reset in the middle reconnects at the byte offset; R2 a dead
 /// link costs exactly one fresh run; R3 a link close to its expiry is
-/// refreshed early (throttled fixture); R5 a refused fresh link ends the
-/// track with a held `http-403` record and every GET after the cut is logged.
+/// refreshed early (throttled fixture); R5 a refused fresh link cuts the
+/// track with a held `http-403` record: it is skipped with a `TrackFailed` and
+/// the next entry plays, never a natural end; every GET after the cut is
+/// logged. `online_cut_rule_test.dart` covers the network cut.
 /// A long pause is covered by the unit tests: mpv's own cache reads the whole
 /// fixture at once, so the body is never paused here.
 ///

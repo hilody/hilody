@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
 
 import 'online_proxy_fixture.dart';
 import 'online_refresh_rig.dart';
@@ -191,7 +193,8 @@ Future<void> r3EarlyExpiry(RefreshRig r) async {
 }
 
 /// The fresh link is refused too: the record is track `http-403`, held, the
-/// next GET is 404, and every GET after the cut is logged so the docs can say
+/// next GET is 404, the track is skipped with a `TrackFailed` (no `TrackEnd`)
+/// and every GET after the cut is logged so the docs can say
 /// whether mpv asks again for a body the proxy ended short.
 Future<void> r5Dead(RefreshRig r) async {
   final e = r.remotes['e']!;
@@ -231,14 +234,24 @@ Future<void> r5Dead(RefreshRig r) async {
     fixtureAt,
     reason: 'the dead url reached the upstream',
   );
-  // Make mpv ask for what is left, then let it advance.
-  await r.seek(mainBodyLength - const Duration(seconds: 3));
-  var advanced = true;
-  try {
-    await r.playsFor(next, const Duration(milliseconds: 300), 'the next track');
-  } on TestFailure {
-    advanced = false;
-  }
+  // Make mpv ask for what is left: a cut track never ends quietly, it is
+  // skipped with its own notice and the next entry plays.
+  final entry = r.app.container.read(nowPlayingProvider).value?.entryId;
+  expect(entry, isNotNull, reason: 'E is not the current entry: ${r.diag()}');
+  await r.seek(_at(0.5));
+  await r.until(
+    () => r.notices.whereType<TrackFailed>().isNotEmpty,
+    'a TrackFailed notice for the cut track',
+    timeout: const Duration(seconds: 20),
+  );
+  final failed = r.notices.whereType<TrackFailed>().first;
+  expect(failed.code, 'http-403');
+  await r.playsFor(next, const Duration(milliseconds: 300), 'the next track');
+  expect(
+    r.trackEnds.where((t) => t.entryId == entry),
+    isEmpty,
+    reason: 'a cut track reported a natural end: ${r.trackEnds}',
+  );
   final after = await r.bounded(
     r.world.spy.failureOf(r.urlOf('e')),
     'failureOf',
@@ -251,7 +264,7 @@ Future<void> r5Dead(RefreshRig r) async {
       .toList();
   r.note(
     'R5: cut http-403 recorded, next GET 404, record kept after the seek; '
-    'mpv advanced: $advanced; proxy GETs after the cut '
+    'TrackFailed ${failed.code}, next plays, no TrackEnd; proxy GETs after the cut '
     '${[for (final g in r.gets.skip(getsAt)) '${g.start}-${g.end}@${g.atMs}ms'].join(' ')}; '
     'fixture requests after the cut ${r.world.main.requests.length - fixtureAt}; '
     'proxy lines after the cut: ${proxyLines.join(' | ')}',

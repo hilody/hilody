@@ -84,6 +84,30 @@ in `LYRICS`, Ogg with plain `LYRICS`, three MP3s with `.lrc` sidecars (UTF-8,
 UTF-16 with BOM, uppercase `.LRC`) and one with no lyrics. The expectations
 live in `integration_test/support/fixtures.dart`; change both together.
 
+## Online cut rule (Linux, hermetic)
+
+`online_proxy_refresh_test.dart` and `online_cut_rule_test.dart` run the real
+engine against the https fixture (`*.example.test`, a fake plugin runner whose
+`stream` answers a `sig` that a fresh run bumps; `support/online_refresh_*`).
+Both build items from `RefreshRig` and read the controller's notices and
+`trackEnds`. A cut online track is never a quiet end:
+
+- **R5** (`online_proxy_refresh_test`): the fresh link is refused too, the
+  proxy holds an `http-403` record; after a seek to 50 % the track is skipped
+  with a `TrackFailed` (`http-403`), the next entry plays within 20 s, and no
+  `TrackEnd` is reported for the cut entry.
+- **R6** (`online_cut_rule_test`): the fresh run fails as a network error: the
+  proxy records an offline cut, playback pauses on the track at the cut with
+  one `PausedOffline` (intent paused, no `TrackEnd`, no `TrackFailed`), and
+  Retry resumes near the cut.
+- **R7** (`online_cut_rule_test`): a track-level cut with a remote next:
+  `TrackFailed`, the next plays, no `TrackEnd`; the next is opened once when
+  mpv's own advance is kept, twice at most when the stall check jumped.
+- `online_hls_test` step 5: a crafted bad segment cuts the track and shows one
+  `TrackFailed`, the next entry plays.
+
+Run: `it-prepare.sh <ref> linux <file>`, then `it-run.sh <artifact>`.
+
 ## Limits
 
 - No system dialogs and no native pickers: the library is set up through the

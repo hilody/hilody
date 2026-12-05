@@ -142,6 +142,7 @@ Future<void> hlsHermetic(WidgetTester tester) async {
   // ---- 5. crafted segments refuse the track ----
   for (final bad in ['bad5', 'poly']) {
     final cutsBefore = h.cuts.length;
+    final failedBefore = probe.notices.whereType<TrackFailed>().length;
     await play([bad, 't2']);
     // The last position while the crafted entry is current: where it ended.
     var lastPos = Duration.zero;
@@ -168,6 +169,11 @@ Future<void> hlsHermetic(WidgetTester tester) async {
       'step 5: $bad ended at ${lastPos.inMilliseconds / 1000} s -> '
       '${failure?.code}; the next entry plays; notices '
       '${probe.notices.map((n) => n.runtimeType).toSet()}',
+    );
+    expect(
+      probe.notices.whereType<TrackFailed>().length,
+      failedBefore + 1,
+      reason: '$bad: a cut segment shows one TrackFailed, not a quiet end',
     );
     expect(probe.notices.whereType<TrackSkipped>(), isEmpty);
   }
