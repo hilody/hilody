@@ -47,7 +47,7 @@ class DetailShots {
   bool get desktop => shell.name == 'desktop';
 
   Future<void> call(String name) =>
-      saveShot(tester, shell, brightness, 'detail-$name');
+      saveShot(tester, shell, brightness, 'detail-$name', chunk: 900);
 }
 
 /// The icon button whose tooltip is [tip]: a `KIconButton` or the Material

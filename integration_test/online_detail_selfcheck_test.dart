@@ -25,6 +25,7 @@ import 'support/online_detail_walk.dart';
 /// Environment (`--dart-define=NAME=value` on Android):
 /// - `SHOT_DIR`: folder that gets `{mobile,desktop}/detail-<name>-<light|dark>.png`.
 ///   Without it every PNG is printed as `KSHOT` lines.
+/// - `SHELLS=mobile`, `MODES=light`: run only those windows / themes.
 /// - `LIVE=1`: also run the live check. Linux only. Needs the plugins clone
 ///   served at `http://localhost:8765/plugins.json`
 ///   (`python3 -m http.server 8765` in `kanaru-plugins/`) and network.
@@ -35,7 +36,9 @@ void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   for (final shell in const [mobileShell, desktopShell]) {
+    if (_onlyShells.isNotEmpty && !_onlyShells.contains(shell.name)) continue;
     for (final b in const [Brightness.light, Brightness.dark]) {
+      if (_onlyModes.isNotEmpty && !_onlyModes.contains(modeName(b))) continue;
       final tag = '${shell.name} ${modeName(b)}';
       testWidgets('walk, $tag', (tester) async {
         await walkDetailPages(tester, shell, b);
@@ -66,5 +69,10 @@ void main() {
     skip: !liveEnabled || !_isLinux,
   );
 }
+
+/// `--dart-define=SHELLS=mobile` and `MODES=light` narrow an Android run
+/// (the phone log carries every screenshot, so it takes a subset).
+const _onlyShells = String.fromEnvironment('SHELLS');
+const _onlyModes = String.fromEnvironment('MODES');
 
 bool get _isLinux => defaultTargetPlatform == TargetPlatform.linux;

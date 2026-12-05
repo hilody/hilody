@@ -51,14 +51,17 @@ Future<void> fitWindow(WidgetTester tester, ShotShell shell) async {
 }
 
 /// Writes the current frame as `<shotDir>/<shell>/<name>-<light|dark>.png`.
+/// [chunk] is the length of one `KSHOT` line when there is no `SHOT_DIR`: logcat
+/// cuts a line near 1000 characters, so the phone run passes 900.
 /// A failed capture is logged and never fails the check: shots are for
 /// comparing with the mockup by eye.
 Future<void> saveShot(
   WidgetTester tester,
   ShotShell shell,
   Brightness brightness,
-  String name,
-) async {
+  String name, {
+  int chunk = 2000,
+}) async {
   final file = '$name-${modeName(brightness)}';
   await tester.pump(const Duration(milliseconds: 400));
   try {
@@ -76,7 +79,6 @@ Future<void> saveShot(
       return;
     }
     final b64 = base64Encode(png);
-    const chunk = 2000;
     for (var i = 0; i * chunk < b64.length; i++) {
       final end = (i + 1) * chunk;
       // ignore: avoid_print
