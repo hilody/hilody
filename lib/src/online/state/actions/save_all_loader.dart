@@ -111,7 +111,13 @@ class SaveAllLoader {
           _set(gen, SaveLoading(_shown(cards)));
       }
     }
-    _set(gen, SaveDone(cards.take(maxPagedRows).toList()));
+    _set(
+      gen,
+      SaveDone(
+        cards.take(maxPagedRows).toList(),
+        truncated: cards.length > maxPagedRows,
+      ),
+    );
   }
 
   /// Starts again from the snapshot after a failure.

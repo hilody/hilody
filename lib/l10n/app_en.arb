@@ -8723,6 +8723,18 @@
   "onlineSaveCancelled": "Cancelled. Nothing was saved.",
   "onlineSaveNothing": "Nothing was saved",
   "onlineSaveUndone": "Deleted the playlist you just saved",
+  "onlineSavedCapped": "Saved the first {cap} songs as playlist “{name}” (up to {cap} songs per save).",
+  "@onlineSavedCapped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "onlineSaved": "Saved “{name}” as a playlist ({count, plural, =1{1 song} other{{count} songs}})",
   "@onlineSaved": {
     "placeholders": {

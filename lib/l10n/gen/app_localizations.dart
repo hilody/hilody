@@ -16071,6 +16071,12 @@ abstract class AppLocalizations {
   /// **'Deleted the playlist you just saved'**
   String get onlineSaveUndone;
 
+  /// No description provided for @onlineSavedCapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved the first {cap} songs as playlist “{name}” (up to {cap} songs per save).'**
+  String onlineSavedCapped(String name, int cap);
+
   /// No description provided for @onlineSaved.
   ///
   /// In en, this message translates to:

@@ -10969,6 +10969,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineSaveUndone => 'Deleted the playlist you just saved';
 
   @override
+  String onlineSavedCapped(String name, int cap) {
+    final intl.NumberFormat capNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String capString = capNumberFormat.format(cap);
+
+    return 'Saved the first $capString songs as playlist “$name” (up to $capString songs per save).';
+  }
+
+  @override
   String onlineSaved(String name, int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);

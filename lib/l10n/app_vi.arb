@@ -8583,6 +8583,18 @@
   "onlineSaveCancelled": "Đã huỷ. Chưa lưu gì.",
   "onlineSaveNothing": "Chưa lưu gì",
   "onlineSaveUndone": "Đã xoá playlist vừa lưu",
+  "onlineSavedCapped": "Đã lưu {cap} bài đầu thành playlist “{name}” (tối đa {cap} bài mỗi lần lưu).",
+  "@onlineSavedCapped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "onlineSaved": "Đã lưu “{name}” thành playlist ({count} bài)",
   "@onlineSaved": {
     "placeholders": {

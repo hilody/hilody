@@ -45,11 +45,18 @@ class SaveSnapshot {
 List<OnlineCard> saveCardsWithTail(
   List<OnlineCard> cards,
   List<OnlineCard> tail,
-) {
+) => _withTail(cards, tail).take(maxPagedRows).toList();
+
+/// True when [cards] and the [tail] cards hold more than the paging cap, so
+/// [saveCardsWithTail] cuts songs off.
+bool saveCardsExceedCap(List<OnlineCard> cards, List<OnlineCard> tail) =>
+    _withTail(cards, tail).length > maxPagedRows;
+
+List<OnlineCard> _withTail(List<OnlineCard> cards, List<OnlineCard> tail) {
   final seen = {for (final c in cards) c.id};
   return [
     ...cards,
     for (final c in tail)
       if (seen.add(c.id)) c,
-  ].take(maxPagedRows).toList();
+  ];
 }

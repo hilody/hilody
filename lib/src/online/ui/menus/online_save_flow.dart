@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart'
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/source_scripts.dart';
+import '../../domain/paging/card_page_merge.dart' show maxPagedRows;
 import '../../state/actions/online_save_playlist.dart';
 import '../../state/actions/save_install_guard.dart';
 import '../../state/actions/save_all_loader.dart';
@@ -85,6 +86,13 @@ Future<void> saveAsNewPlaylist(
         return;
       }
       cards = saveCardsWithTail(state.cards, snapshot.tail);
+      // The loader stops at the cap without knowing whether more followed,
+      // so an unknown total counts as cut off.
+      final overflow =
+          state.truncated ||
+          saveCardsExceedCap(state.cards, snapshot.tail) ||
+          snapshot.total == null ||
+          snapshot.total! > maxPagedRows;
       await _saveAndSay(
         container,
         messenger,
@@ -93,6 +101,7 @@ Future<void> saveAsNewPlaylist(
         snapshot.title,
         fallback,
         cards,
+        overflow: overflow,
       );
     } finally {
       guard.dispose();
@@ -108,6 +117,11 @@ Future<void> saveAsNewPlaylist(
     snapshot.title,
     fallback,
     cards,
+    // Nothing more to follow: only a known larger total or extra cards cut
+    // the list.
+    overflow:
+        saveCardsExceedCap(snapshot.cards, snapshot.tail) ||
+        (snapshot.total ?? 0) > maxPagedRows,
   );
 }
 
@@ -118,8 +132,9 @@ Future<void> _saveAndSay(
   String installId,
   String title,
   String fallback,
-  List<OnlineCard> cards,
-) async {
+  List<OnlineCard> cards, {
+  required bool overflow,
+}) async {
   final saver = container.read(onlineSavePlaylistProvider);
   final result = await saver.save(
     installId,
@@ -132,9 +147,14 @@ Future<void> _saveAndSay(
     case PlaylistNotSaved():
       showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
     case PlaylistSaved(:final uid, :final name, :final count):
+      // Capped = the list may be longer than what was kept and the save
+      // reached the cap.
+      final capped = overflow && count >= maxPagedRows;
       showAppSnackBarOn(
         messenger,
-        l10n.onlineSaved(name, count),
+        capped
+            ? l10n.onlineSavedCapped(name, maxPagedRows)
+            : l10n.onlineSaved(name, count),
         actionLabel: l10n.libraryMenuUndo,
         onAction: () => unawaited(_undo(saver, messenger, l10n, uid)),
       );

@@ -130,6 +130,50 @@ void main() {
     expect(find.text(_en.onlineSaved('After Hours', 3)), findsOneWidget);
   });
 
+  testWidgets('a save cut at the cap says so and keeps the undo', (
+    tester,
+  ) async {
+    final r = _Rig();
+    await r.pump(
+      tester,
+      snapshot: SaveSnapshot(
+        key: albumKey,
+        title: 'After Hours',
+        sourceName: 'Audius',
+        cards: [for (var i = 0; i < 1001; i++) song('t$i')],
+        total: 1500,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(r.saver.saved.single.ids.length, 1000);
+    expect(
+      find.text(_en.onlineSavedCapped('After Hours', 1000)),
+      findsOneWidget,
+    );
+    expect(find.text(_en.onlineSaved('After Hours', 1000)), findsNothing);
+    await tester.tap(find.text(_en.libraryMenuUndo));
+    await tester.pumpAndSettle();
+    expect(r.saver.undone, ['uid-1']);
+  });
+
+  testWidgets('a list that fits at the cap keeps the plain text', (
+    tester,
+  ) async {
+    final r = _Rig();
+    await r.pump(
+      tester,
+      snapshot: SaveSnapshot(
+        key: albumKey,
+        title: 'After Hours',
+        sourceName: 'Audius',
+        cards: [for (var i = 0; i < 1000; i++) song('t$i')],
+        total: 1000,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(_en.onlineSaved('After Hours', 1000)), findsOneWidget);
+  });
+
   testWidgets('an artist save pages its rows first, then adds the section '
       'tracks the pages did not bring', (tester) async {
     final r = _Rig();

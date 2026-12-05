@@ -10213,6 +10213,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineSaveUndone => 'Đã xoá playlist vừa lưu';
 
   @override
+  String onlineSavedCapped(String name, int cap) {
+    final intl.NumberFormat capNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String capString = capNumberFormat.format(cap);
+
+    return 'Đã lưu $capString bài đầu thành playlist “$name” (tối đa $capString bài mỗi lần lưu).';
+  }
+
+  @override
   String onlineSaved(String name, int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
