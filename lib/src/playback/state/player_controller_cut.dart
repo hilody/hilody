@@ -37,13 +37,16 @@ extension _Cut on PlayerController {
   }
 
   /// True when the furthest position reached is within the margin of the
-  /// entry's end. An unknown duration is never near the end.
+  /// entry's end. An unknown duration (engine and row) is never near the end.
   bool _nearEnd(_RemoteInfo info) {
-    final known =
-        _duration ??
-        (info.durationMs == null
-            ? null
-            : Duration(milliseconds: info.durationMs!));
+    // The engine reports zero when it does not know the length: the row's
+    // duration stands in then.
+    final engineLength = _duration;
+    final known = engineLength != null && engineLength > Duration.zero
+        ? engineLength
+        : (info.durationMs == null
+              ? null
+              : Duration(milliseconds: info.durationMs!));
     if (known == null || known <= Duration.zero) return false;
     final onePercent = known ~/ 100;
     final margin = onePercent > _endMargin ? onePercent : _endMargin;
@@ -103,10 +106,18 @@ extension _Cut on PlayerController {
           nextIndex(_queue, auto: true, loops: _repeatTimes),
         )) {
       // mpv already plays the entry after C: keep it, C is failed and done.
-      final title = await _titleOfEntry(c.entryId);
-      await _promote(next, natural: false);
+      // The title is read while ticks of the next file are held back: they
+      // are not C's. C's failure is told before the entries passed over.
+      _cutChecking = true;
+      final String title;
+      try {
+        title = await _titleOfEntry(c.entryId);
+      } finally {
+        _cutChecking = false;
+      }
       _bad.add(c.entryId);
       _notice(notice(title));
+      await _promote(next, natural: false);
       return;
     }
     _generation++;

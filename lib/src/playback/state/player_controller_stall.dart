@@ -74,7 +74,15 @@ extension _Stall on PlayerController {
         .then<void>(
           (_) {},
           // The chain is closed: dispose won the race.
-          onError: (Object e) => _log.fine('stall check dropped: $e'),
+          onError: (Object e) {
+            // A closed chain is the expected end of a check that lost the
+            // race with dispose; anything else is a real failure.
+            if (e is StateError) {
+              _log.fine('stall check dropped: $e');
+            } else {
+              _log.warning('stall check failed: $e');
+            }
+          },
         )
         .whenComplete(() => _stallPending = false);
   }
@@ -88,13 +96,13 @@ extension _Stall on PlayerController {
     }
     final info = _remoteUri[token];
     if (info == null) return;
-    // What follows moves the queue or the engine: reconcile after it.
-    _dirty = true;
     final f = await _cutOf(token, askNearEnd: true);
     if (f == null) {
+      // No record: nothing changed unless the wait ran out.
       if (stale() || _mono() - _progressAtMs < _stallGiveUp.inMilliseconds) {
         return;
       }
+      _dirty = true;
       _position = _furthest;
       _startAt = _furthest;
       await _pauseAt(
@@ -108,6 +116,8 @@ extension _Stall on PlayerController {
       _saveNow();
       return;
     }
+    // What follows moves the queue or the engine: reconcile after it.
+    _dirty = true;
     if (_nearEnd(info)) {
       // Cut within the margin of the end: a natural end. The bump drops the
       // late end event of the same file.

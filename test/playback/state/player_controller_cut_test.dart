@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
+import 'package:kanaru/src/playback/domain/track_title_lookup.dart';
+import 'package:kanaru/src/playback/domain/playback_views.dart';
 import 'package:kanaru/src/playback/domain/play_intent.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
@@ -37,6 +42,22 @@ class _Policy implements SleepStopPolicy {
   void trackEnded() => ended++;
 }
 
+/// Title lookup that signals when a read starts and holds it until released.
+class _HeldTitles implements TrackTitleLookup {
+  _HeldTitles(this._real, this._reading, this._release);
+
+  final TrackTitleLookup _real;
+  final Completer<void> _reading;
+  final Future<void> _release;
+
+  @override
+  Future<String> titleOf(TrackId id) async {
+    if (!_reading.isCompleted) _reading.complete();
+    await _release;
+    return _real.titleOf(id);
+  }
+}
+
 Duration _s(int n) => Duration(seconds: n);
 
 void main() {
@@ -48,6 +69,7 @@ void main() {
     int remote = 4,
     int locals = 0,
     int durationMs = 200000,
+    TrackTitleLookup Function(TrackTitleLookup real)? wrapTitles,
   }) async {
     port = FakeRemotePlayback();
     h = await Harness.create(
@@ -55,6 +77,7 @@ void main() {
       remoteTracks: remote,
       remote: port,
       remoteDurationMs: durationMs,
+      wrapTitles: wrapTitles,
     );
     addTearDown(h.close);
     ends = [];
@@ -92,10 +115,22 @@ void main() {
       );
       await playAt(_s(60));
       final next = handed();
+      final opens = port.openOptionsCalls;
+      final hands = h.engine.nexts.length;
 
       h.engine.emit(EngineAdvanced(next));
       await settle();
 
+      expect(
+        port.openOptionsCalls,
+        opens,
+        reason: 'the stream is not reopened',
+      );
+      expect(
+        h.engine.nexts.skip(hands).where((n) => n?.token == next),
+        isEmpty,
+        reason: 'the entry mpv plays is not handed again',
+      );
       expect(h.engine.loads, hasLength(1), reason: 'mpv keeps playing it');
       expect(h.c.queueState.current, 1);
       expect(h.c.intent, PlayIntent.playing);
@@ -104,6 +139,161 @@ void main() {
       expect(failed.code, 'http-403');
       expect(ends, isEmpty);
       expect(policy.ended, 0);
+    });
+
+    test(
+      'advance keeps the engine move: the cut entry is marked bad',
+      () async {
+        await make(remote: 2);
+        await h.c.setRepeat(RepeatMode.all);
+        port.failures[h.remoteUri(0)] = _failure(RemoteFailureKind.track);
+        await playAt(_s(60));
+        final hands = h.engine.nexts.length;
+
+        h.engine.emit(EngineAdvanced(handed()));
+        await settle();
+
+        expect(h.c.queueState.current, 1);
+        expect(
+          h.engine.nexts.skip(hands).where((n) => n?.token.entryId == 0),
+          isEmpty,
+          reason: 'the loop does not hand the cut entry back',
+        );
+        expect(
+          h.engine.nexts.skip(hands).whereType<EngineMedia>(),
+          isEmpty,
+          reason: 'the only other entry is the cut one',
+        );
+      },
+    );
+
+    test(
+      'ticks of the next file while the title is read are not the cut entry\'s',
+      () async {
+        final release = Completer<void>();
+        final reading = Completer<void>();
+        await make(
+          wrapTitles: (real) => _HeldTitles(real, reading, release.future),
+        );
+        port.failures[h.remoteUri(0)] = _failure(RemoteFailureKind.track);
+        final positions = <PlaybackPosition>[];
+        h.c.position.listen(positions.add);
+        await playAt(_s(60));
+        final cutEntry = h.c.queueState.items.first.entryId;
+        final next = handed();
+        positions.clear();
+
+        h.engine.emit(EngineAdvanced(next));
+        await reading.future;
+        // mpv already plays the next file and reports positions.
+        for (var i = 1; i <= 5; i++) {
+          h.engine.tickPosition(Duration(milliseconds: 100 * i));
+          await Future<void>.delayed(Duration.zero);
+        }
+        release.complete();
+        await settle();
+
+        expect(
+          positions.where((p) => p.entryId == cutEntry),
+          isEmpty,
+          reason: 'no position of the next file under the cut entry',
+        );
+        expect(h.notices.whereType<TrackFailed>(), hasLength(1));
+      },
+    );
+
+    test('the listen of the cut entry closes at the listened time', () async {
+      await make();
+      await h.play();
+      await settle();
+      final first = h.loadedToken;
+      port.failures[h.remoteUri(0)] = _failure(RemoteFailureKind.track);
+      h.engine.emit(EngineLoaded(first, _s(200)));
+      await settle();
+      for (var at = 0; at <= 120; at += 30) {
+        h.mono = _s(at);
+        h.engine.tickPosition(_s(at));
+        await settle();
+      }
+      final next = handed();
+      h.engine.emit(EngineAdvanced(next));
+      // The next file's first ticks, with its own clock.
+      h.mono = _s(121);
+      h.engine.tickPosition(const Duration(milliseconds: 200));
+      await settle();
+      h.mono = _s(125);
+      h.engine.tickPosition(const Duration(seconds: 4));
+      await settle();
+      await settle();
+
+      final rows = await h.db
+          .customSelect('SELECT listened_ms FROM play_log')
+          .get();
+      expect(rows, hasLength(1));
+      expect(rows.single.read<int>('listened_ms'), 120000);
+    });
+
+    test(
+      'a cut that is the third of a run pauses though mpv moved on',
+      () async {
+        await make(remote: 6);
+        port.fallback = _failure(RemoteFailureKind.track);
+        await h.play();
+        await settle();
+        for (var i = 0; i < 2; i++) {
+          final t = h.loadedToken;
+          h.engine.emit(EngineLoaded(t, _s(200)));
+          await settle();
+          h.engine.tickPosition(_s(30));
+          await settle();
+          h.engine.emit(EngineEnded(t));
+          await settle();
+        }
+        final t = h.loadedToken;
+        h.engine.emit(EngineLoaded(t, _s(200)));
+        await settle();
+        h.engine.tickPosition(_s(30));
+        await settle();
+
+        h.engine.emit(EngineAdvanced(handed()));
+        await settle();
+
+        expect(h.notices.whereType<TrackFailed>(), hasLength(2));
+        expect(h.notices.last, isA<PausedSourceBusy>());
+        expect(h.c.intent, PlayIntent.paused);
+        expect(h.c.queueState.current, 2, reason: 'paused on the cut entry');
+        expect(ends, isEmpty);
+      },
+    );
+
+    test('a user play after a pause starts the count of cuts over', () async {
+      await make(remote: 8);
+      port.fallback = _failure(RemoteFailureKind.track);
+      await h.play();
+      await settle();
+      Future<void> cutCurrent() async {
+        final t = h.loadedToken;
+        h.engine.emit(EngineLoaded(t, _s(200)));
+        await settle();
+        h.engine.tickPosition(_s(30));
+        await settle();
+        h.engine.emit(EngineEnded(t));
+        await settle();
+      }
+
+      for (var i = 0; i < 3; i++) {
+        await cutCurrent();
+      }
+      expect(h.notices.last, isA<PausedSourceBusy>());
+      (h.notices.last as PausedSourceBusy).retry();
+      await settle();
+      h.notices.clear();
+
+      // Two more cuts after Retry: a third in a row would pause again.
+      await cutCurrent();
+      await cutCurrent();
+      expect(h.notices.whereType<PausedSourceBusy>(), isEmpty);
+      expect(h.notices.whereType<TrackFailed>(), hasLength(2));
     });
 
     test('advance back to the same entry jumps instead', () async {
@@ -335,6 +525,16 @@ void main() {
       await settle();
       expect(ends, hasLength(1));
       expect(h.notices, isEmpty);
+    });
+
+    test('no engine length: the row duration decides the margin', () async {
+      await make(durationMs: 180000);
+      port.failures[h.remoteUri(0)] = _failure(RemoteFailureKind.track);
+      final first = await playAt(_s(176), length: Duration.zero);
+      h.engine.emit(EngineEnded(first));
+      await settle();
+      expect(h.notices.whereType<TrackFailed>(), isEmpty);
+      expect(ends, hasLength(1));
     });
 
     test('a local entry never asks the port', () async {

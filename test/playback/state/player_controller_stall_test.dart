@@ -70,6 +70,16 @@ void main() {
       expect(local.engine.loads, hasLength(1));
     });
 
+    test('before the file opened: never asks', () async {
+      await make();
+      await h.play();
+      await settle();
+      await h.advanceStall(_s(120));
+      expect(port.failureCalls, 0);
+      expect(h.notices, isEmpty);
+      expect(h.c.intent, PlayIntent.playing);
+    });
+
     test('asks the port only after 5 s without progress', () async {
       await make();
       await playAt(_s(60));

@@ -207,7 +207,7 @@ class PlayerController implements PlaybackCommands {
   /// Furthest position the loaded file reported since it loaded, seeked or
   /// was entered (the resume point of a cut). True while a cut check waits
   /// for the port, ticks do not count. [_cutsInRow]: cuts of one install in
-  /// a row; only a natural end or a user jump resets it.
+  /// a row; a natural end, a user jump or a user play (Retry) resets it.
   Duration _furthest = Duration.zero;
   bool _cutChecking = false;
   ({String installId, int count})? _cutsInRow;
@@ -594,6 +594,8 @@ class PlayerController implements PlaybackCommands {
       _failuresInRow = 0;
       _bad.clear();
     }
+    // A user play (Retry included) starts the count of cuts over.
+    _cutsInRow = null;
     _liftUserBlocks();
     _intent = PlayIntent.playing;
   }
