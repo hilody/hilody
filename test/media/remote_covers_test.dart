@@ -1,0 +1,82 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/media/domain/remote_covers.dart';
+import 'package:kanaru/src/media/domain/remote_track_info.dart';
+
+void main() {
+  test('a remote track maps to a track cover ref with its link', () {
+    const info = RemoteTrackInfo(
+      sourceId: 3,
+      installId: 'install-a',
+      locator: 'song-9',
+      coverUrl: 'https://cdn.example.test/a.jpg',
+    );
+    final ref = remoteCoverOfTrack(info);
+    expect(ref.installId, 'install-a');
+    expect(ref.kind, RemoteCoverKind.track);
+    expect(ref.itemId, 'song-9');
+    expect(ref.url, 'https://cdn.example.test/a.jpg');
+  });
+
+  test('printing a ref shows neither the ids nor the link', () {
+    const ref = RemoteCoverRef(
+      installId: 'secret-install',
+      kind: RemoteCoverKind.album,
+      itemId: 'secret-item',
+      url: 'https://secret.example.test/x',
+    );
+    expect(ref.toString(), isNot(contains('secret')));
+  });
+
+  test('refs are equal by value and the item key ignores the link', () {
+    const a = RemoteCoverRef(
+      installId: 'i',
+      kind: RemoteCoverKind.track,
+      itemId: 'x',
+      url: 'https://a.example.test/1',
+    );
+    const b = RemoteCoverRef(
+      installId: 'i',
+      kind: RemoteCoverKind.track,
+      itemId: 'x',
+      url: 'https://a.example.test/2',
+    );
+    expect(a == b, isFalse);
+    expect(remoteCoverItemKey(a), remoteCoverItemKey(b));
+  });
+
+  test('the item key tells kinds apart and cannot be forged by joining', () {
+    String key(String install, RemoteCoverKind kind, String item) =>
+        remoteCoverItemKey(
+          RemoteCoverRef(installId: install, kind: kind, itemId: item),
+        );
+    expect(
+      key('a|track|b', RemoteCoverKind.track, 'c'),
+      isNot(key('a', RemoteCoverKind.track, 'b|track|c')),
+    );
+    expect(
+      key('a', RemoteCoverKind.track, 'b'),
+      isNot(key('a', RemoteCoverKind.album, 'b')),
+    );
+    expect(
+      key('a', RemoteCoverKind.track, 'b'),
+      matches(RegExp(r'^[0-9a-f]{64}$')),
+    );
+  });
+
+  test('NoRemoteCovers answers none, has no changes and no group', () async {
+    const covers = NoRemoteCovers();
+    final load = covers.load(
+      const RemoteCoverRef(
+        installId: 'i',
+        kind: RemoteCoverKind.track,
+        itemId: 'x',
+        url: 'https://a.example.test/1',
+      ),
+    );
+    expect(await load.result, isA<RemoteCoverNone>());
+    load.release();
+    load.release();
+    expect(await covers.changes.isEmpty, isTrue);
+    expect(covers.groupOf('i'), '');
+  });
+}
