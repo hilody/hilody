@@ -14,6 +14,7 @@ import 'package:kanaru/src/online/state/search/online_search_controller.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/state/search/suggest_controller.dart';
 import 'package:kanaru/src/online/ui/search/online_search_routes.dart';
+import 'package:kanaru/src/online/ui/genre/online_genre_routes.dart';
 import 'package:kanaru/src/online/ui/see_all/online_see_all_routes.dart';
 import 'package:kanaru/src/plugins/data/install/plugin_activity.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
@@ -138,7 +139,11 @@ Future<OnlineHarness> pumpOnline(
   GoRoute online() => GoRoute(
     path: '/online',
     builder: (context, _) => rootBody?.call(context) ?? const Text(stubText),
-    routes: [...onlineSearchRoutes(), ...onlineSeeAllRoutes()],
+    routes: [
+      ...onlineSearchRoutes(),
+      ...onlineSeeAllRoutes(),
+      ...onlineGenreRoutes(),
+    ],
   );
   final router = GoRouter(
     initialLocation: '/online',

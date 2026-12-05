@@ -13,6 +13,7 @@ import '../../state/browse/browse_queue.dart';
 import '../../state/browse/source_page_controller.dart';
 import '../../state/browse/tab_state.dart';
 import '../../state/detail/online_detail_controller.dart';
+import '../../state/genre/genre_page_controller.dart';
 import '../../state/search/online_list_key.dart';
 import '../../state/search/online_play.dart' show playedIdsProvider;
 import '../../state/search/play_queue_cards.dart' show indexOfCard;
@@ -76,6 +77,10 @@ class _LoadedState extends ConsumerState<_Loaded> {
     ArtistSeeAll(:final id, :final section) => ref.watch(
       onlineDetailProvider((browse: key, kind: OnlineCardKind.artist, id: id))
           .select((s) => artistSeeAllSection(s, section)),
+    ),
+    GenreSeeAll(:final input, :final section) => ref.watch(
+      onlineGenrePageProvider((browse: key, input: input))
+          .select((s) => genreSeeAllSection(s, section)),
     ),
   };
 

@@ -1,5 +1,6 @@
 import '../browse/browse_key.dart';
 import '../detail/detail_key.dart';
+import '../genre/genre_key.dart';
 import '../see_all/see_all_ref.dart';
 import 'online_search_controller.dart' show SearchKey;
 
@@ -79,4 +80,21 @@ final class SeeAllListKey extends OnlineListKey {
 
   @override
   int get hashCode => Object.hash(SeeAllListKey, ref, page);
+}
+
+/// The page of one genre: its rows and its play-all queue share one mark.
+final class GenreListKey extends OnlineListKey {
+  const GenreListKey(this.genre);
+
+  final GenreKey genre;
+
+  @override
+  String get installId => genre.browse.installId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GenreListKey && other.genre == genre;
+
+  @override
+  int get hashCode => Object.hash(GenreListKey, genre);
 }

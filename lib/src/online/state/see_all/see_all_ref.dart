@@ -1,5 +1,6 @@
 import '../../data/contract/card_reader.dart' show idProblem;
 import '../../domain/contract/contract_limits.dart';
+import '../genre/genre_key.dart' show validGenreInput;
 
 /// Which section a Xem tất cả page lists, and which page owns that section.
 /// Value equality: it is part of a provider family key and the route query
@@ -56,9 +57,31 @@ final class ArtistSeeAll extends SeeAllRef {
   int get hashCode => Object.hash(ArtistSeeAll, id, section);
 }
 
+/// A section of the page of one genre (a sections answer); [input] is the
+/// genre's own input.
+final class GenreSeeAll extends SeeAllRef {
+  const GenreSeeAll(this.input, super.section);
+
+  final String input;
+
+  @override
+  Map<String, String> toQuery() => {
+    'from': 'genre',
+    'in': input,
+    's': '$section',
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is GenreSeeAll && other.input == input && other.section == section;
+
+  @override
+  int get hashCode => Object.hash(GenreSeeAll, input, section);
+}
+
 /// The ref a route query names, or null when it names none this build can
-/// open (missing, unknown `from`, out-of-range index, an id the plugin
-/// contract refuses).
+/// open (missing, unknown `from`, out-of-range index, an id or genre input the
+/// plugin contract refuses).
 SeeAllRef? seeAllRefOf(Map<String, String> query) {
   final section = _index(query['s']);
   if (section == null) return null;
@@ -71,6 +94,9 @@ SeeAllRef? seeAllRefOf(Map<String, String> query) {
       return id == null || idProblem(id) != null
           ? null
           : ArtistSeeAll(id, section);
+    case 'genre':
+      final input = query['in'];
+      return validGenreInput(input) ? GenreSeeAll(input!, section) : null;
   }
   return null;
 }

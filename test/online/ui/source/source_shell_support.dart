@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
 import 'package:kanaru/src/online/state/browse/source_page_controller.dart';
 import 'package:kanaru/src/online/state/browse/source_page_state.dart';
+import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/ui/source/source_page.dart';
 import 'package:kanaru/src/online/ui/states/online_clock.dart';
@@ -79,6 +81,7 @@ Future<ShellHandle> pumpSource(
   bool disableAnimations = false,
   DateTime Function()? clock,
   List<Override> overrides = const [],
+  OnlineCapabilities capabilities = const OnlineCapabilities(),
   Widget? outside,
 }) async {
   tester.view.physicalSize = Size(width, height);
@@ -89,6 +92,8 @@ Future<ShellHandle> pumpSource(
     retry: (_, _) => null,
     overrides: [
       sourcePageProvider(pageKey).overrideWith(() => page),
+      onlineCapabilitiesProvider(pageKey.installId)
+          .overrideWithValue(capabilities),
       onlinePlayActionProvider.overrideWithValue(BrowsePlay()),
       nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
       if (clock != null) onlineClockProvider.overrideWithValue(clock),

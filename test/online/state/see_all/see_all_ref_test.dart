@@ -28,6 +28,18 @@ void main() {
       });
     }
 
+    for (final input in ['lofi', 'a/b', 'what?', 'a&b=c', '日本語', '{"id":1}']) {
+      test('genre input "$input"', () {
+        final ref = GenreSeeAll(input, 2);
+        expect(seeAllRefOf(_queryOf(ref)), ref);
+      });
+    }
+
+    test('a genre input of exactly 8 KiB is kept', () {
+      final ref = GenreSeeAll('x' * 8192, 0);
+      expect(seeAllRefOf(_queryOf(ref)), ref);
+    });
+
     test('tab', () {
       const ref = TabSeeAll(19, 19);
       expect(seeAllRefOf(_queryOf(ref)), ref);
@@ -38,7 +50,10 @@ void main() {
     final bad = <String, Map<String, String>>{
       'no from': {'tab': '0', 's': '0'},
       'unknown from': {'from': 'album', 'tab': '0', 's': '0'},
-      'genre (not built here)': {'from': 'genre', 'in': 'x', 's': '0'},
+      'genre without input': {'from': 'genre', 's': '0'},
+      'genre empty input': {'from': 'genre', 'in': '', 's': '0'},
+      'genre input over 8 KiB': {'from': 'genre', 'in': 'x' * 8193, 's': '0'},
+      'genre section 20': {'from': 'genre', 'in': 'x', 's': '20'},
       'tab 20': {'from': 'tab', 'tab': '20', 's': '0'},
       'section 20': {'from': 'tab', 'tab': '0', 's': '20'},
       'negative tab': {'from': 'tab', 'tab': '-1', 's': '0'},
@@ -69,6 +84,13 @@ void main() {
       const ArtistSeeAll('a', 2).hashCode,
       const ArtistSeeAll('a', 2).hashCode,
     );
+    expect(const GenreSeeAll('a', 2), const GenreSeeAll('a', 2));
+    expect(
+      const GenreSeeAll('a', 2).hashCode,
+      const GenreSeeAll('a', 2).hashCode,
+    );
+    expect(const GenreSeeAll('a', 2), isNot(const GenreSeeAll('b', 2)));
+    expect(const GenreSeeAll('a', 2), isNot(const ArtistSeeAll('a', 2)));
     expect(const TabSeeAll(1, 2), isNot(const TabSeeAll(2, 1)));
     expect(const TabSeeAll(0, 0), isNot(const ArtistSeeAll('0', 0)));
   });
@@ -77,6 +99,13 @@ void main() {
     expect(
       OnlineLocations.seeAll('id-demo', const TabSeeAll(1, 2)),
       '/online/source/id-demo/more?from=tab&tab=1&s=2',
+    );
+  });
+
+  test('the genre location names the input and the section', () {
+    expect(
+      OnlineLocations.seeAll('id-demo', const GenreSeeAll('lofi', 1)),
+      '/online/source/id-demo/more?from=genre&in=lofi&s=1',
     );
   });
 }

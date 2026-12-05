@@ -16112,6 +16112,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This page has no content yet.'**
   String get onlineDetailEmpty;
+
+  /// No description provided for @onlineGenresTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres'**
+  String get onlineGenresTitle;
 }
 
 class _AppLocalizationsDelegate

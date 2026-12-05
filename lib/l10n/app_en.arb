@@ -8785,5 +8785,6 @@
       }
     }
   },
-  "onlineDetailEmpty": "This page has no content yet."
+  "onlineDetailEmpty": "This page has no content yet.",
+  "onlineGenresTitle": "Genres"
 }

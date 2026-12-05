@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/state/browse/source_page_controller.dart';
 import 'package:kanaru/src/online/state/see_all/see_all_ref.dart';
+import 'package:kanaru/src/online/ui/genre/online_genre_list_page.dart';
 import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
 
+import 'genre/genre_support.dart';
 import 'online_ui_support.dart';
 import 'source/source_page_fakes.dart' show FakePage;
 import 'source/source_page_support.dart'
@@ -71,6 +73,29 @@ void main() {
     expect(h.location, '/online');
     expect(find.text(stubText), findsOneWidget);
     expect(find.byType(EditableText), findsNothing);
+  });
+
+  group('Thể loại route', () {
+    testWidgets('resolves to the genre list page and runs genre.js', (
+      tester,
+    ) async {
+      final env = await pumpGenre(tester, location: genresLocation);
+      expect(find.byType(OnlineGenreListPage), findsOneWidget);
+      expect(env.client.genreLists, hasLength(1));
+    });
+
+    testWidgets('an install that is gone goes to the root, once', (
+      tester,
+    ) async {
+      final env = await pumpGenre(
+        tester,
+        location: genresLocation,
+        plugin: const AsyncData(null),
+      );
+      await tester.pumpAndSettle();
+      expect(env.h.location, '/online');
+      expect(find.byType(OnlineGenreListPage), findsNothing);
+    });
   });
 
   group('Xem tất cả route', () {

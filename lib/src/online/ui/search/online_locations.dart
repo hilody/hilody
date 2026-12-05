@@ -25,6 +25,11 @@ abstract final class OnlineLocations {
   static const artistPattern = 'source/:installId/artist/:id';
   static const seeAllPattern = 'source/:installId/more';
 
+  /// The Thể loại page and one genre's page; the genre's input is the `in`
+  /// query.
+  static const genresPattern = 'source/:installId/genres';
+  static const genrePattern = 'source/:installId/genre';
+
   /// The album page of [id] on one install. The id is one path part, so `/`,
   /// `%`, `?` and `#` in it stay inside it; the router decodes it once.
   static String album(String installId, String id) =>
@@ -42,4 +47,13 @@ abstract final class OnlineLocations {
   static String seeAll(String installId, SeeAllRef ref) =>
       '$root/source/${Uri.encodeComponent(installId)}/more?'
       '${Uri(queryParameters: ref.toQuery()).query}';
+
+  /// The Thể loại page of one install.
+  static String genres(String installId) =>
+      '$root/source/${Uri.encodeComponent(installId)}/genres';
+
+  /// The page of the genre with [input] on one install.
+  static String genre(String installId, String input) =>
+      '$root/source/${Uri.encodeComponent(installId)}/genre?'
+      '${Uri(queryParameters: {'in': input}).query}';
 }

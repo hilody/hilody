@@ -11015,4 +11015,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineDetailEmpty => 'This page has no content yet.';
+
+  @override
+  String get onlineGenresTitle => 'Genres';
 }

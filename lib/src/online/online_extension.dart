@@ -5,6 +5,7 @@ import '../../l10n/gen/app_localizations.dart';
 import '../extension/kanaru_extension.dart';
 import '../extension/state/extension_registry.dart';
 import '../extension/state/registry_entries.dart';
+import 'ui/genre/online_genre_routes.dart';
 import 'ui/online_page.dart';
 import 'ui/detail/online_detail_routes.dart';
 import 'ui/see_all/online_see_all_routes.dart';
@@ -39,6 +40,7 @@ class OnlineExtension implements KanaruExtension {
             ...onlineSearchRoutes(),
             ...onlineDetailRoutes(),
             ...onlineSeeAllRoutes(),
+            ...onlineGenreRoutes(),
           ],
         ),
       );

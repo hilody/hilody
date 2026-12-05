@@ -7,8 +7,12 @@ import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/contract/source_scripts.dart';
 import '../../domain/source/source_list.dart';
 import '../../state/browse/browse_key.dart';
+import '../../state/browse/source_page_controller.dart';
+import '../../state/browse/source_page_state.dart';
 import '../../state/online_browse_providers.dart';
+import '../../state/online_data_providers.dart';
 import '../../state/source/online_sources_provider.dart';
+import '../genre/online_genres_button.dart';
 import '../sheet/online_sources_sheet.dart';
 import '../source/source_page.dart';
 import '../source/source_page_states.dart';
@@ -127,6 +131,22 @@ class _CurrentSource extends ConsumerWidget {
     // for a source without `home`.
     final blocked =
         pageKey != null && ref.watch(sourcePageBlocksSearchProvider(pageKey));
+    // The icon goes up here when no tab bar would carry it (one tab, or no
+    // `home`), and never before the page knows how many tabs it has.
+    final genres = genresInHeader(
+      genre: ref.watch(
+        onlineCapabilitiesProvider(id).select((c) => c?.genre ?? false),
+      ),
+      blocked: blocked,
+      loading: loading,
+      hasPage: pageKey != null,
+      tabs: pageKey == null
+          ? 0
+          : ref.watch(
+              sourcePageProvider(pageKey)
+                  .select((s) => s is SourcePageReady ? s.tabs.length : 0),
+            ),
+    );
     final Widget body = pageKey != null
         ? SourcePage(
             key: ValueKey(pageKey),
@@ -139,6 +159,7 @@ class _CurrentSource extends ConsumerWidget {
     return OnlineRootFrame(
       title: current.name,
       actions: [
+        if (genres) OnlineGenresButton(installId: id),
         if (!blocked)
           OnlineSearchButton(installId: id, sourceName: current.name),
         OnlineSourcesButton(

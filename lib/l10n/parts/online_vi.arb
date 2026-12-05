@@ -516,5 +516,6 @@
       }
     }
   },
-  "onlineDetailEmpty": "Trang này chưa có nội dung."
+  "onlineDetailEmpty": "Trang này chưa có nội dung.",
+  "onlineGenresTitle": "Thể loại"
 }

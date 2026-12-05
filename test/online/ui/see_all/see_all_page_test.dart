@@ -21,6 +21,9 @@ import 'package:material_ui/material_ui.dart'
 
 import '../../../../packages/kanaru_ui/test/support/finders.dart'
     show byIconButton;
+import '../../state/browse/browse_fixtures.dart'
+    show flatPage, pageOk, sectionPage;
+import '../genre/genre_support.dart' show GenreEnv, genreLocation, pumpGenre;
 import '../online_ui_support.dart';
 import '../source/source_page_support.dart';
 
@@ -290,5 +293,50 @@ void main() {
     await _open(tester, width: 1400);
     expect(tester.takeException(), isNull);
     expect(find.byType(OnlineSongRow), findsWidgets);
+  });
+
+  group('a genre section', () {
+    final see = OnlineLocations.seeAll(sourceId, const GenreSeeAll('lofi', 1));
+
+    /// The genre page answered with [page], then the Xem tất cả page on top.
+    Future<GenreEnv> open(WidgetTester tester, OnlinePage page) async {
+      final env = await pumpGenre(tester, location: genreLocation('lofi'));
+      env.client.pages.single.answer(pageOk(page));
+      await tester.pumpAndSettle();
+      unawaited(env.h.router.push(see));
+      await tester.pumpAndSettle();
+      return env;
+    }
+
+    testWidgets('lists every row of the cut section of the genre page', (
+      tester,
+    ) async {
+      final env = await open(
+        tester,
+        sectionPage([
+          PageSection(
+            title: 'Shelf',
+            layout: SectionLayout.shelf,
+            cards: songs(3, prefix: 'sh'),
+          ),
+          listSection('Hot', 7),
+        ]),
+      );
+      expect(env.h.location, '/online/source/$sourceId/more');
+      expect(env.client.pages, hasLength(1));
+      expect(find.text('Hot'), findsOneWidget);
+      expect(find.text('7 bài'), findsOneWidget);
+      expect(find.byType(OnlineSongRow), findsNWidgets(7));
+      await tester.tap(find.text('Save Your Tears 1'));
+      await tester.pump();
+      expect(env.play.calls.single.cards, hasLength(7));
+    });
+
+    testWidgets('a flat answer has no cut section: the page leaves', (
+      tester,
+    ) async {
+      final env = await open(tester, flatPage(['a', 'b']));
+      expect(env.h.location, '/online/source/$sourceId/genre');
+    });
   });
 }

@@ -7,6 +7,8 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../state/browse/browse_key.dart';
 import '../../state/browse/source_page_controller.dart';
 import '../../state/browse/source_page_state.dart';
+import '../../state/online_data_providers.dart';
+import '../genre/online_genres_button.dart';
 
 /// Titles of the tabs compared by value, so a tab loading does not rebuild
 /// the bar. A null title (single page) stays null.
@@ -48,7 +50,13 @@ class SourceTabBar extends ConsumerWidget {
     final selected = ref.watch(
       sourcePageProvider(pageKey).select(selectedTabOf),
     );
+    // The Thể loại icon stands before the first tab, only for `genre.js`.
+    final genre = ref.watch(
+      onlineCapabilitiesProvider(pageKey.installId)
+          .select((c) => c?.genre ?? false),
+    );
     return KSecondaryTabBar(
+      leading: genre ? OnlineGenresButton(installId: pageKey.installId) : null,
       labels: [for (final t in titles) t ?? l10n.onlineDiscoverTab],
       selectedIndex: selected,
       position: position,

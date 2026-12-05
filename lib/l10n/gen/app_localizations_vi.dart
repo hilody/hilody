@@ -10253,4 +10253,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineDetailEmpty => 'Trang này chưa có nội dung.';
+
+  @override
+  String get onlineGenresTitle => 'Thể loại';
 }
