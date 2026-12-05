@@ -481,4 +481,50 @@ void main() {
       expect(find.bySemanticsLabel('3 songs'), findsOneWidget);
     });
   });
+
+  group('line3Leading', () {
+    Widget hero({Widget? leading}) => KDetailLayout(
+      header: KDetailHero(
+        title: 'Artist',
+        line3: 'Nghệ sĩ · Audius',
+        line3Leading: leading,
+        coverBuilder: (c, s, r) => SizedBox.square(dimension: s),
+        actions: const Text('buttons'),
+      ),
+      slivers: const [],
+    );
+    const tile = SizedBox.square(key: ValueKey('tile'), dimension: 20);
+
+    testWidgets('sits right before the text, centred on it', (tester) async {
+      await tester.pumpWidget(host(hero(leading: tile)));
+      final text = tester.getRect(find.text('Nghệ sĩ · Audius'));
+      final t = tester.getRect(find.byKey(const ValueKey('tile')));
+      expect(t.right, lessThanOrEqualTo(text.left));
+      expect(t.center.dy, closeTo(text.center.dy, 1.5));
+      expect(t.height, 20);
+    });
+
+    testWidgets('grows with text scale, no overflow', (tester) async {
+      await tester.pumpWidget(host(hero(leading: tile), textScale: 2));
+      // The tile keeps its own size; the box around it scales with the text.
+      final box = find.ancestor(
+        of: find.byKey(const ValueKey('tile')),
+        matching: find.byType(FittedBox),
+      );
+      expect(tester.getSize(box).height, greaterThan(20));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('null leaves the line as it was', (tester) async {
+      await tester.pumpWidget(host(hero()));
+      final plain = tester.getRect(find.text('Nghệ sĩ · Audius'));
+      final title = tester.getRect(find.text('Artist'));
+      expect(plain.left, title.left);
+      await tester.pumpWidget(host(hero(leading: tile)));
+      final withTile = tester.getRect(find.text('Nghệ sĩ · Audius'));
+      // The tile pushes the text right by its width plus the gap.
+      expect(withTile.left, greaterThan(plain.left + 20 - 0.5));
+      expect(withTile.size, plain.size);
+    });
+  });
 }

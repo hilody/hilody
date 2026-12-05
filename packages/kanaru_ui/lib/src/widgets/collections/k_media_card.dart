@@ -8,6 +8,7 @@ import '../../theme/k_row_colors.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
 import '../k_cover.dart';
+import '../k_equalizer_icon.dart';
 import '../k_gap.dart';
 import '../k_icon_button.dart';
 import 'k_end_hit_extension.dart';
@@ -59,6 +60,7 @@ class KMediaCard extends StatefulWidget {
     this.line2,
     this.line3,
     this.leading,
+    this.position,
     this.circleLeading = false,
     this.top,
     this.bottom,
@@ -86,6 +88,10 @@ class KMediaCard extends StatefulWidget {
   }) : assert(
          onAction == null || actionLabel != null,
          'the play button needs a label for its tooltip and screen reader',
+       ),
+       assert(
+         position == null || leading == null,
+         'a numbered row has no cover: position and leading are exclusive',
        );
 
   final String title;
@@ -102,6 +108,12 @@ class KMediaCard extends StatefulWidget {
 
   /// The cover only (56 dp).
   final Widget? leading;
+
+  /// Track number of a numbered row (an album's track list): the card draws
+  /// the number in a [numberWidth] column in place of the cover, and the
+  /// equalizer instead of it while [current]. The row is then as tall as its
+  /// text. Exclusive with [leading].
+  final int? position;
 
   /// The leading is round (artists): the selection check is clipped to match.
   final bool circleLeading;
@@ -190,6 +202,9 @@ class KMediaCard extends StatefulWidget {
   /// belongs to the trailing button.
   static const double sidePadding = KSpace.x2;
   static const double coverSize = 56;
+
+  /// Width of the number column of a numbered row; the gap after it is 8 dp.
+  static const double numberWidth = 40;
   static const double _padV = 10;
   static const BorderRadius _radius = BorderRadius.all(Radius.circular(14));
 
@@ -252,13 +267,14 @@ class _KMediaCardState extends State<KMediaCard> {
         : scheme.onSurfaceVariant;
 
     // Height of the row content: the right column and the tap absorbers fill it.
-    final rowHeight = widget.leading != null || widget.loading
+    final rowHeight =
+        widget.leading != null || (widget.loading && widget.position == null)
         ? math.max(KMediaCard.coverSize, KMediaCardMetrics.textBlock(scaler))
         : KMediaCardMetrics.textBlock(scaler);
     // A loading card without a cover still draws a cover-sized block.
     final leading =
         widget.leading ??
-        (widget.loading
+        (widget.loading && widget.position == null
             ? KCover.loading(
                 size: KMediaCard.coverSize,
                 radius: KMediaCard.coverRadius,
@@ -278,6 +294,15 @@ class _KMediaCardState extends State<KMediaCard> {
       ),
       child: Row(
         children: [
+          if (widget.position != null) ...[
+            _NumberColumn(
+              position: widget.position!,
+              current: widget.current,
+              color: soft,
+              ink: ink,
+            ),
+            const KGap(KSpace.x2),
+          ],
           if (leading != null) ...[
             Stack(
               children: [
@@ -417,6 +442,47 @@ class _KMediaCardState extends State<KMediaCard> {
               onLongPress: widget.onLongPress,
               builder: (context, engaged) => content(engaged),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The number column of a numbered row: the track number in tabular figures,
+/// or the equalizer when the row is the current one. The number is read as
+/// "n." before the title.
+class _NumberColumn extends StatelessWidget {
+  const _NumberColumn({
+    required this.position,
+    required this.current,
+    required this.color,
+    required this.ink,
+  });
+
+  final int position;
+  final bool current;
+  final Color color;
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
+      color: color,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return SizedBox(
+      width: KMediaCard.numberWidth,
+      // heightFactor 1: the column is as tall as its content, never the list.
+      child: Center(
+        heightFactor: 1,
+        // Both branches are read as "n." before the title.
+        child: Semantics(
+          label: '$position.',
+          child: ExcludeSemantics(
+            child: current
+                ? KEqualizerIcon(playing: true, size: KIconSize.sm, color: ink)
+                : Text('$position', style: style),
           ),
         ),
       ),

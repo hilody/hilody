@@ -15860,6 +15860,222 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scroll forward'**
   String get onlineShelfScrollForward;
+
+  /// No description provided for @onlineKindRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Radio'**
+  String get onlineKindRadio;
+
+  /// No description provided for @onlineAddTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to…'**
+  String get onlineAddTo;
+
+  /// No description provided for @onlineCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get onlineCopyLink;
+
+  /// No description provided for @onlineLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get onlineLinkCopied;
+
+  /// No description provided for @onlineMenuCopyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get onlineMenuCopyLink;
+
+  /// No description provided for @onlineMenuLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get onlineMenuLinkCopied;
+
+  /// No description provided for @onlineSourceLine.
+  ///
+  /// In en, this message translates to:
+  /// **'From {source} · {source} plugin'**
+  String onlineSourceLine(String source);
+
+  /// No description provided for @onlinePlaysCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 play} other{{count} plays}}'**
+  String onlinePlaysCount(int count);
+
+  /// No description provided for @onlineLyricsBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get onlineLyricsBadge;
+
+  /// No description provided for @onlineGoToArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to artist: {name}'**
+  String onlineGoToArtist(String name);
+
+  /// No description provided for @onlineStartRadio.
+  ///
+  /// In en, this message translates to:
+  /// **'Start radio from this song'**
+  String get onlineStartRadio;
+
+  /// No description provided for @onlineStartRadioHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs like this one on {source}'**
+  String onlineStartRadioHint(String source);
+
+  /// No description provided for @onlineAddToQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue'**
+  String get onlineAddToQueue;
+
+  /// No description provided for @onlineAddToPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Your playlist…'**
+  String get onlineAddToPlaylist;
+
+  /// No description provided for @onlineSaveAsNewPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as new playlist'**
+  String get onlineSaveAsNewPlaylist;
+
+  /// No description provided for @onlineSaveAsPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as playlist'**
+  String get onlineSaveAsPlaylist;
+
+  /// No description provided for @onlineSaveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy the songs into one of your playlists'**
+  String get onlineSaveHint;
+
+  /// No description provided for @onlineFavoriteAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to Favorites'**
+  String get onlineFavoriteAdded;
+
+  /// No description provided for @onlineFavoriteRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from Favorites'**
+  String get onlineFavoriteRemoved;
+
+  /// No description provided for @onlineSaveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Kanaru loads every page of “{name}” on {source} before saving.'**
+  String onlineSaveBody(String name, String source);
+
+  /// No description provided for @onlineSaveProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading {loaded} / {total} songs'**
+  String onlineSaveProgress(int loaded, int total);
+
+  /// No description provided for @onlineSaveProgressUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading {loaded} songs'**
+  String onlineSaveProgressUnknown(int loaded);
+
+  /// No description provided for @onlineSaveStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped at {loaded} / {total} songs'**
+  String onlineSaveStopped(int loaded, int total);
+
+  /// No description provided for @onlineSaveStoppedUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped at {loaded} songs'**
+  String onlineSaveStoppedUnknown(int loaded);
+
+  /// No description provided for @onlineSaveCap.
+  ///
+  /// In en, this message translates to:
+  /// **'The playlist has {total} songs: Kanaru saves the first {cap}.'**
+  String onlineSaveCap(int total, int cap);
+
+  /// No description provided for @onlineSaveRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load everything: {source} reported too many requests (429). Nothing was saved.'**
+  String onlineSaveRateLimited(String source);
+
+  /// No description provided for @onlineSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load everything: {source} did not answer. Nothing was saved.'**
+  String onlineSaveFailed(String source);
+
+  /// No description provided for @onlineSaveBarLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading songs'**
+  String get onlineSaveBarLabel;
+
+  /// No description provided for @onlineSaveCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get onlineSaveCancel;
+
+  /// No description provided for @onlineSaveClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get onlineSaveClose;
+
+  /// No description provided for @onlineSaveCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled. Nothing was saved.'**
+  String get onlineSaveCancelled;
+
+  /// No description provided for @onlineSaveNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was saved'**
+  String get onlineSaveNothing;
+
+  /// No description provided for @onlineSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved “{name}” as a playlist ({count, plural, =1{1 song} other{{count} songs}})'**
+  String onlineSaved(String name, int count);
+
+  /// No description provided for @onlineSaveFallbackName.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind} · {source}'**
+  String onlineSaveFallbackName(String kind, String source);
+
+  /// No description provided for @onlineDetailGone.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” is no longer on {source}.'**
+  String onlineDetailGone(String name, String source);
+
+  /// No description provided for @onlineDetailEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'This page has no content yet.'**
+  String get onlineDetailEmpty;
 }
 
 class _AppLocalizationsDelegate

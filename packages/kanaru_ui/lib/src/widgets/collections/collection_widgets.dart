@@ -21,6 +21,7 @@ export 'k_detail_description.dart';
 export 'k_detail_hero.dart';
 export 'k_detail_layout.dart';
 export 'k_detail_line.dart' show KDetailLine;
+export 'k_detail_source_line.dart';
 export 'k_layered_menu.dart';
 export 'k_scroll_ink_surface.dart';
 export 'k_selection_panel.dart';
