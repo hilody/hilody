@@ -4,7 +4,9 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru_ui/src/widgets/collections/k_menu_row.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/fit.dart';
 import '../support/host.dart';
+import '../support/scaled_host.dart';
 
 KMenuPage _page({List<String>? log, int filler = 0, bool footer = true}) {
   void note(String s) => log?.add(s);
@@ -275,6 +277,60 @@ void main() {
       reason: 'centred in the window',
     );
   });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('footer labels wrap in full on a 360 dp phone at x$scale', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(360, 800));
+      final log = <String>[];
+      final page = KMenuPage(
+        groups: [
+          [KMenuRow(title: 'Play')],
+        ],
+        footer: [
+          KMenuButton(
+            label: 'Phát tiếp theo',
+            icon: KIcons.playlistPlay,
+            onPressed: () => log.add('next'),
+          ),
+          KMenuButton(
+            label: 'Thêm vào hàng đợi',
+            icon: KIcons.queueMusic,
+            onPressed: () => log.add('queue'),
+          ),
+        ],
+      );
+      await tester.pumpWidget(scaledHost(_opener(page), textScale: scale));
+      await _open(tester);
+      for (final label in ['Phát tiếp theo', 'Thêm vào hàng đợi']) {
+        expectTextsFit(
+          tester,
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(FilledButton),
+          ),
+        );
+      }
+      expect(tester.takeException(), isNull);
+      final heights = [
+        for (final label in ['Phát tiếp theo', 'Thêm vào hàng đợi'])
+          tester
+              .getSize(
+                find.ancestor(
+                  of: find.text(label),
+                  matching: find.byType(FilledButton),
+                ),
+              )
+              .height,
+      ];
+      expect(heights[0], heights[1], reason: 'buttons keep equal height');
+      await tester.tap(find.text('Thêm vào hàng đợi'));
+      await tester.pumpAndSettle();
+      expect(log, ['queue']);
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+  }
 
   testWidgets('a chosen row closes the menu, then runs', (tester) async {
     useWindow(tester, const Size(1300, 900));
