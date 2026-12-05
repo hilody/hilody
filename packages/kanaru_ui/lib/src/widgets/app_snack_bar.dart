@@ -33,7 +33,7 @@ void showAppSnackBar(
 
 /// [showAppSnackBar] on a [ScaffoldMessengerState] captured earlier, for
 /// callers that show it after an await when their context may be gone.
-void showAppSnackBarOn(
+ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
   ScaffoldMessengerState messenger,
   String message, {
   String? actionLabel,
@@ -61,4 +61,5 @@ void showAppSnackBarOn(
       }),
     );
   }
+  return shown;
 }

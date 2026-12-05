@@ -293,6 +293,24 @@ void main() {
       });
     });
 
+    testWidgets('phone size: the toast and Undo are over the bottom sheet', (
+      tester,
+    ) async {
+      final h = await _open(tester, 'Bars');
+      await _pick(tester, 'Dense');
+      final before = h.store.read('playback.seek_bar_tuning');
+      await tester.tap(byIconButton('Reset Bars to default'));
+      await tester.pumpAndSettle();
+      final sheet = tester.getRect(find.byType(KCustomiseSheetFrame));
+      final toast = tester.getRect(find.text('Bars set to default.'));
+      expect(toast.top, greaterThanOrEqualTo(sheet.top));
+      expect(toast.bottom, lessThanOrEqualTo(sheet.bottom));
+      expect(find.text('Undo').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(h.store.read('playback.seek_bar_tuning'), before);
+    });
+
     testWidgets('Undo is skipped when the user edited after the reset', (
       tester,
     ) async {

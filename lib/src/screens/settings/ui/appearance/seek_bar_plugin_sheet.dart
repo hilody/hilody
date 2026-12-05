@@ -89,12 +89,8 @@ class SeekBarPluginSheet extends ConsumerWidget {
           ? _readable(context, ref, l10n, plugin)
           : _unreadable(context, ref, l10n, plugin),
     );
-    // The side sheet is a route above the root scaffold: it gets a messenger
-    // of its own (see the built-in sheet).
-    if (FormFactor.of(context) != FormFactor.desktop) return frame;
-    return ScaffoldMessenger(
-      child: Scaffold(backgroundColor: Colors.transparent, body: frame),
-    );
+    // The toast (with Hoàn tác) must show over the sheet, bottom or side.
+    return KSheetToastHost(child: frame);
   }
 
   void _remove(BuildContext context, WidgetRef ref) {
@@ -283,7 +279,7 @@ class SeekBarPluginSheet extends ConsumerWidget {
                 if (ref.read(seekFallbackChoiceProvider) != target) {
                   notifier.set(target);
                 }
-                showAppSnackBar(
+                KSheetToastHost.show(
                   context,
                   l10n.settingsSeekBarFallbackMoved(plugin.name),
                 );

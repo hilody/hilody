@@ -193,6 +193,25 @@ void main() {
       expect(_tuning(h, 'neon'), before);
     });
 
+    testWidgets('phone size: the toast and Undo are over the bottom sheet', (
+      tester,
+    ) async {
+      final h = await _open(tester, 'neon');
+      await tester.tap(find.text('My colour'));
+      await tester.pumpAndSettle();
+      final before = _tuning(h, 'neon');
+      await tester.tap(byIconButton('Reset Neon to the plugin\'s'));
+      await tester.pumpAndSettle();
+      final sheet = tester.getRect(find.byType(KCustomiseSheetFrame));
+      final toast = tester.getRect(find.text('Neon set to the plugin\'s.'));
+      expect(toast.top, greaterThanOrEqualTo(sheet.top));
+      expect(toast.bottom, lessThanOrEqualTo(sheet.bottom));
+      expect(find.text('Undo').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(_tuning(h, 'neon'), before);
+    });
+
     testWidgets('Undo is skipped after the user edited since the reset', (
       tester,
     ) async {

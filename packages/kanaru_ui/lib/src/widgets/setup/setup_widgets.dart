@@ -12,6 +12,7 @@ export 'k_color_choice.dart';
 export 'k_color_field.dart';
 export 'k_color_picker.dart' show KColorPickerLabels, showKColorPicker;
 export 'k_customise_sheet_frame.dart';
+export 'k_sheet_toast_host.dart';
 export 'k_locked_row.dart' show KLockedRow, KLockedValue;
 export 'k_seek_style_card.dart';
 export 'k_sheet_lazy_list.dart';

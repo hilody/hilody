@@ -79,13 +79,8 @@ class SeekBarStyleSheet extends ConsumerWidget {
         children: [...rows.build(), ?_fallbackSwitch(context, ref, l10n, name)],
       ),
     );
-    // The side sheet is a route above the root scaffold, which would draw a
-    // toast under it: it gets a messenger of its own. The bottom sheet sizes
-    // to its content and needs none.
-    if (FormFactor.of(context) != FormFactor.desktop) return frame;
-    return ScaffoldMessenger(
-      child: Scaffold(backgroundColor: Colors.transparent, body: frame),
-    );
+    // The toast (with Hoàn tác) must show over the sheet, bottom or side.
+    return KSheetToastHost(child: frame);
   }
 
   String _description(AppLocalizations l10n) => switch (style) {
@@ -134,7 +129,7 @@ class SeekBarStyleSheet extends ConsumerWidget {
                     BuiltinFallback(target)) {
                   notifier.set(BuiltinFallback(target));
                 }
-                showAppSnackBar(
+                KSheetToastHost.show(
                   context,
                   l10n.settingsSeekBarFallbackMoved(name),
                 );

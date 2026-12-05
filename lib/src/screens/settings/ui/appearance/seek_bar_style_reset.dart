@@ -26,7 +26,7 @@ void resetSeekStyle(
   final notifier = container.read(seekStyleTuningProvider.notifier);
   final previous = container.read(seekStyleTuningProvider).entryOf(tuningId);
   notifier.update((t) => t.withoutStyle(tuningId));
-  showAppSnackBar(
+  KSheetToastHost.show(
     context,
     plugin
         ? l10n.settingsSeekBarResetPluginDone(name)
