@@ -196,6 +196,44 @@ void main() {
     expect(covers.loads.single.ref.itemId, 'a');
   });
 
+  testWidgets('a numbered row shows a plain badge and no numbered column', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      OnlineSongRow(
+        card: song('a', 'Starboy'),
+        listKey: const SearchListKey(searchKey),
+        number: 3,
+      ),
+    );
+    final badge = tester.widget<KCoverNumberBadge>(
+      find.byType(KCoverNumberBadge),
+    );
+    expect(badge.number, 3);
+    expect(badge.top, isFalse);
+    expect(tester.widget<KMediaCard>(find.byType(KMediaCard)).position, isNull);
+    expect(find.byType(KEqualizerIcon), findsNothing);
+  });
+
+  testWidgets('the playing row shows the equalizer over its cover', (
+    tester,
+  ) async {
+    final row = OnlineSongRow(
+      card: song('a', 'Starboy'),
+      listKey: const SearchListKey(searchKey),
+      rank: 1,
+    );
+    final container = await _pump(tester, row, playing: true);
+    expect(find.byType(KEqualizerIcon), findsNothing);
+    container
+        .read(playedIdsProvider(const SearchListKey(searchKey)).notifier)
+        .record({'a': const TrackId(7)});
+    await tester.pump();
+    expect(find.byType(KEqualizerIcon), findsOneWidget);
+    expect(find.byType(KCoverNumberBadge), findsOneWidget);
+  });
+
   testWidgets('a shelf card shows the plugin cover', (tester) async {
     final covers = FakeRemoteCovers(answer: files);
     addTearDown(covers.close);

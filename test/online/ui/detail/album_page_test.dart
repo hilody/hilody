@@ -5,9 +5,15 @@ import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_detail.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/online/state/search/online_play.dart';
+import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../online_ui_support.dart' show iconButton, sourceId;
+import '../results_test_support.dart' show searchKey;
 import 'detail_support.dart';
 
 final _l10n = lookupAppLocalizations(const Locale('vi'));
@@ -31,12 +37,14 @@ Future<DetailHarness> _open(
   DetailHeader head = _head,
   double width = 412,
   double textScale = 1,
+  List<Override> overrides = const [],
 }) async {
   final h = await pumpDetail(
     tester,
     nameHint: 'After Hours',
     width: width,
     textScale: textScale,
+    overrides: overrides,
   );
   await h.answer(
     tester,
@@ -80,19 +88,29 @@ void main() {
     expect(find.text('Album · Audius · 2020 · 4 bài'), findsOneWidget);
   });
 
-  testWidgets('rows are numbered, tag lyrics and play from the tapped one', (
+  testWidgets('rows have a cover and a number badge, tag lyrics and play', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
     final h = await _open(tester);
-    // A row is read "number. title ...".
+    // The number is a badge on the cover, not a numbered column.
+    final badges = tester
+        .widgetList<KCoverNumberBadge>(find.byType(KCoverNumberBadge))
+        .map((b) => b.number);
+    expect(badges, [1, 2, 3, 4]);
     expect(
-      tester.getSemantics(find.text('Alone Again')).label,
-      startsWith('1.'),
+      tester.widgetList<KCoverNumberBadge>(find.byType(KCoverNumberBadge)),
+      everyElement(isA<KCoverNumberBadge>().having((b) => b.top, 'top', false)),
     );
     expect(
+      tester.widget<KMediaCard>(find.byType(KMediaCard).first).position,
+      isNull,
+    );
+    // The number is read as part of the merged row label.
+    expect(tester.getSemantics(find.text('Alone Again')).label, contains('1'));
+    expect(
       tester.getSemantics(find.text('Scared To Live')).label,
-      startsWith('4.'),
+      contains('4'),
     );
     expect(find.text(_l10n.onlineLyricsBadge), findsOneWidget);
     expect(find.byType(KCover), findsWidgets);
@@ -103,6 +121,37 @@ void main() {
     expect(call.cards.map((c) => c.id), ['t0', 't1', 't2', 't3']);
     expect(call.shuffle, isFalse);
     handle.dispose();
+  });
+
+  testWidgets('the playing album row has the overlay and its number badge', (
+    tester,
+  ) async {
+    final h = await _open(
+      tester,
+      overrides: [
+        isCurrentTrackProvider(const TrackId(7)).overrideWithValue(true),
+      ],
+    );
+    final row = tester.widget<OnlineSongRow>(find.byType(OnlineSongRow).at(1));
+    expect(find.byType(KEqualizerIcon), findsNothing);
+    h.container.read(playedIdsProvider(row.listKey).notifier).record({
+      't1': const TrackId(7),
+    });
+    await tester.pump();
+    expect(find.byType(KEqualizerIcon), findsOneWidget);
+    expect(find.byType(KCoverNumberBadge), findsNWidgets(4));
+  });
+
+  testWidgets('a row takes one number only', (tester) async {
+    expect(
+      () => OnlineSongRow(
+        card: albumSong(0),
+        listKey: const SearchListKey(searchKey),
+        rank: 1,
+        number: 1,
+      ),
+      throwsAssertionError,
+    );
   });
 
   testWidgets('the hero plays from the top and shuffles from a random row', (
