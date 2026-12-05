@@ -3,10 +3,18 @@ import 'package:kanaru/src/media/domain/remote_covers.dart';
 import 'package:kanaru/src/media/domain/remote_track_info.dart';
 import 'package:kanaru/src/playback/state/media_session_remote_art.dart';
 
+import '../../support/async_settle.dart';
 import '../../support/fake_remote_covers.dart';
 
 RemoteTrackInfo _remote(String locator) =>
     RemoteTrackInfo(sourceId: 1, installId: 'inst', locator: locator);
+
+/// Polls until the wall clock passed [at] plus a margin, so a timer armed
+/// for [at] has had its chance to fire (negative checks).
+Future<void> _pastDeadline(DateTime at) => until(
+  () => DateTime.now().isAfter(at.add(const Duration(milliseconds: 40))),
+  what: 'the retry deadline',
+);
 
 RemoteCoverFiles _files(String name) => RemoteCoverFiles(
   thumbPath: '/cache/online-covers/g/$name.thumb.jpg',
@@ -70,15 +78,18 @@ void main() {
     expect(covers.loads, hasLength(1));
   });
 
-  test('asking again for the entry it follows hands the art over again', () async {
-    tracker.track(1, _remote('a'));
-    covers.loads.single.complete(_files('a'));
-    await pumpEventQueue();
-    tracker.track(1, _remote('a'));
-    await pumpEventQueue();
-    expect(arts.map((a) => a.$1), [1, 1]);
-    expect(covers.loads, hasLength(1));
-  });
+  test(
+    'asking again for the entry it follows hands the art over again',
+    () async {
+      tracker.track(1, _remote('a'));
+      covers.loads.single.complete(_files('a'));
+      await pumpEventQueue();
+      tracker.track(1, _remote('a'));
+      await pumpEventQueue();
+      expect(arts.map((a) => a.$1), [1, 1]);
+      expect(covers.loads, hasLength(1));
+    },
+  );
 
   test('clear releases the load and drops a late answer', () async {
     tracker.track(1, _remote('a'));
@@ -98,37 +109,31 @@ void main() {
         retryAt: DateTime.now().add(const Duration(milliseconds: 30)),
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    await until(() => covers.loads.length == 2, what: 'the retry load');
     expect(covers.loads, hasLength(2));
     expect(covers.events, ['load 1', 'load 2', 'release 1']);
     // A second temporary miss is not retried again.
-    covers.loads[1].complete(
-      RemoteCoverNone(
-        retryAt: DateTime.now().add(const Duration(milliseconds: 30)),
-      ),
-    );
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    final second = DateTime.now().add(const Duration(milliseconds: 30));
+    covers.loads[1].complete(RemoteCoverNone(retryAt: second));
+    await _pastDeadline(second);
     expect(covers.loads, hasLength(2));
     expect(arts, isEmpty);
   });
 
   test('a retry does not run after the entry changed or was cleared', () async {
     tracker.track(1, _remote('a'));
-    covers.loads[0].complete(
-      RemoteCoverNone(
-        retryAt: DateTime.now().add(const Duration(milliseconds: 30)),
-      ),
-    );
+    final retryAt = DateTime.now().add(const Duration(milliseconds: 30));
+    covers.loads[0].complete(RemoteCoverNone(retryAt: retryAt));
     await pumpEventQueue();
     tracker.clear();
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    await _pastDeadline(retryAt);
     expect(covers.loads, hasLength(1));
   });
 
   test('a definite miss shows no art and asks no more', () async {
     tracker.track(1, _remote('a'));
     covers.loads[0].complete(const RemoteCoverNone());
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await pumpEventQueue(times: 20);
     expect(arts, isEmpty);
     expect(covers.loads, hasLength(1));
   });
