@@ -73,11 +73,13 @@ extension _Reconcile on PlayerController {
               _atEnd ||
               !_loadedOk ||
               _forceReload ||
-              !_enginePlaying) {
+              !_enginePlaying ||
+              _cutChecking) {
             return;
           }
           if (_staleAfterSeek(p)) return;
           _position = p;
+          if (p > _furthest) _furthest = p;
           _saver.observe(
             entryId: _queue.currentItem?.entryId,
             context: _context,
@@ -232,6 +234,7 @@ extension _Reconcile on PlayerController {
       _handedSkip = handNext ? nextEntry.skip : null;
       _loadedOk = false;
       _position = _startAt;
+      _furthest = _startAt;
       _enginePlaying = play;
       final currentMedia = _mediaOf(token, playable!);
       _pruneRemote();

@@ -1,7 +1,12 @@
 part of 'player_controller.dart';
 
 /// What the controller keeps about a remote token it handed to the engine.
-typedef _RemoteInfo = ({Uri uri, String installId, String sourceName});
+typedef _RemoteInfo = ({
+  Uri uri,
+  String installId,
+  String sourceName,
+  int? durationMs,
+});
 
 /// Longest wait for the port's answer after a remote entry failed.
 const _failureTimeout = Duration(seconds: 2);
@@ -75,6 +80,7 @@ extension _Remote on PlayerController {
         uri: p.uri,
         installId: p.installId,
         sourceName: p.sourceName,
+        durationMs: p.durationMs,
       );
       return EngineMedia.remote(token, p.uri.toString());
     }
@@ -150,6 +156,18 @@ extension _Remote on PlayerController {
         sourceName: info.sourceName,
       );
     }
+    return _actOnRemoteFailure(token, info, f, code);
+  }
+
+  /// What a classified failure [f] of [token]'s entry does: a pause for a
+  /// source or network failure, a re-resolve for a removed / locked plugin,
+  /// otherwise a skip. [code] is the engine's code when the port had none.
+  Future<void> _actOnRemoteFailure(
+    EngineToken token,
+    _RemoteInfo info,
+    RemoteFailure? f,
+    String? code,
+  ) async {
     if (f != null && f.failureClass != RemoteFailureClass.track) {
       return _pauseAt(token, f);
     }

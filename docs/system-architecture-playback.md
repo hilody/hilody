@@ -475,6 +475,17 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
 
     Order of classification (`_onRemoteFailed`): the port's record, else code `options-timeout` as `busy`, else code
     `options-not-applied` or no record as a track failure.
+  - **Cut rule** (`player_controller_cut.dart`): an opened remote entry that ends early is a cut, not a natural end.
+    Checked on `EngineAdvanced` away from it, on `EngineEnded`, and when mpv goes idle and the handed next fails
+    (the current is checked first). The controller asks `failureOf(uri)` (2 s); a record counts as a cut when the
+    furthest position reached since load / seek / advance (`_furthest`, ticks are ignored during the check) is short of
+    the duration by more than max(5 s, 1 %), or the duration is unknown. A cut writes no `TrackEnd`, uses no sleep
+    stop and no repeat count. Track class: when mpv already moved to the entry that follows, that advance is kept
+    (`_promote(natural: false)`), the cut entry is marked bad and `TrackFailed` shows; otherwise the generation is
+    bumped and the entry is skipped. Source / network class: paused at `_furthest` (saved at once), one notice with
+    Retry, which reopens there. Three track-class cuts of one install in a row (`_cutsInRow`, reset by a natural end or
+    a user jump) pause as busy. `EngineEnded` is ignored while a reload is decided, so a late end after a cut does not
+    count. Local entries never ask the port.
   - **Open rule:** a remote current is loaded only while the intent is `playing` and its install is not blocked
     (`_holdRemote`). A held entry stays current, nothing is loaded or resolved by the engine, and its row duration is
     shown (`_heldDuration`). A remote next is handed over only while playing and not blocked; the paused drain never

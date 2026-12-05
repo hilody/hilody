@@ -39,46 +39,14 @@ extension _Events on PlayerController {
   Future<void> _onAdvanced(EngineToken token) async {
     // A reload is already decided (a jump, a removal of C): it wins.
     if (_forceReload) return;
-    final index = _queue.indexOfEntry(token.entryId);
+    final c = _loaded;
+    if (c != null) {
+      final f = await _cutOf(c);
+      if (f != null) return _actOnCut(c, f, advancedTo: token);
+    }
     final follows = nextIndex(_queue, auto: true, loops: _repeatTimes);
-    if (index >= 0 && (token == _handedNext || index == follows)) {
-      final skip = token == _handedNext ? _handedSkip : null;
-      final endedId = _loaded?.entryId;
-      // Decided with the queue and count before this move.
-      final sleep = _sleepStopNow(_queue);
-      if (sleep) {
-        _dropRepeatTimes();
-      } else if (index == _queue.current && _repeatTimes > 0) {
-        // The same entry again: a loop of a counted repeat uses one play up.
-        _repeatTimes--;
-        _writeSetting(repeatCountSetting, _repeatTimes);
-      }
-      _queue = _queue.withCurrent(index, _queue.playNextRunIds);
-      _loaded = token;
-      _handedNext = null;
-      _handedSkip = null;
-      _loadedOk = false;
-      _duration = null;
-      _atEnd = false;
-      _position = Duration.zero;
-      _startAt = Duration.zero;
-      _pruneRemote();
-      _saveNow();
-      // The sleep bookkeeping comes first: the title lookup below reads the
-      // database and must not be able to lose the stop.
-      _naturalEnd(endedId, sleep: sleep, queueEnded: false);
-      // The engine already started the next entry: rest at its start.
-      if (sleep) await _restAtStart();
-      if (skip != null) {
-        _notice(
-          TrackSkipped(
-            await _titles.titleOf(skip.track),
-            skip.reason,
-            skip.count,
-          ),
-        );
-      }
-      return;
+    if (_followsQueue(token, follows)) {
+      return _promote(token, natural: true);
     }
     final endedId = _loaded?.entryId;
     final sleep = _sleepStopNow(_queue);
@@ -106,6 +74,59 @@ extension _Events on PlayerController {
     if (sleep) _intent = PlayIntent.paused;
   }
 
+  /// Whether the engine's move to [token]'s entry is one the queue accepts:
+  /// the handed-over entry, or the one that follows the current anyway.
+  bool _followsQueue(EngineToken token, int? follows) {
+    final index = _queue.indexOfEntry(token.entryId);
+    return index >= 0 && (token == _handedNext || index == follows);
+  }
+
+  /// Makes [token]'s entry current after the engine moved to it. [natural]
+  /// false (the entry before it was cut short): no sleep stop, no repeat
+  /// count, no end bookkeeping.
+  Future<void> _promote(EngineToken token, {required bool natural}) async {
+    final index = _queue.indexOfEntry(token.entryId);
+    final skip = token == _handedNext ? _handedSkip : null;
+    final endedId = _loaded?.entryId;
+    // Decided with the queue and count before this move.
+    final sleep = natural && _sleepStopNow(_queue);
+    if (sleep) {
+      _dropRepeatTimes();
+    } else if (natural && index == _queue.current && _repeatTimes > 0) {
+      // The same entry again: a loop of a counted repeat uses one play up.
+      _repeatTimes--;
+      _writeSetting(repeatCountSetting, _repeatTimes);
+    }
+    _queue = _queue.withCurrent(index, _queue.playNextRunIds);
+    _loaded = token;
+    _handedNext = null;
+    _handedSkip = null;
+    _loadedOk = false;
+    _duration = null;
+    _atEnd = false;
+    _position = Duration.zero;
+    _startAt = Duration.zero;
+    _furthest = Duration.zero;
+    _pruneRemote();
+    _saveNow();
+    if (natural) {
+      // The sleep bookkeeping comes first: the title lookup below reads the
+      // database and must not be able to lose the stop.
+      _naturalEnd(endedId, sleep: sleep, queueEnded: false);
+      // The engine already started the next entry: rest at its start.
+      if (sleep) await _restAtStart();
+    }
+    if (skip != null) {
+      _notice(
+        TrackSkipped(
+          await _titles.titleOf(skip.track),
+          skip.reason,
+          skip.count,
+        ),
+      );
+    }
+  }
+
   Future<void> _onFailed(EngineToken token, String? code) async {
     if (restoring && (token == _loaded || token == _handedNext)) {
       // The restored file did not open (drive gone, file moved) although the
@@ -123,6 +144,12 @@ extension _Events on PlayerController {
       _enginePlaying = false;
       await _engine?.stop();
       return;
+    }
+    final current = _loaded;
+    if (current != null && token == _handedNext) {
+      // mpv went idle: the opened current may have been cut short.
+      final f = await _cutOf(current);
+      if (f != null) return _actOnCut(current, f);
     }
     final remote = _remoteUri[token];
     if (remote != null) return _onRemoteFailed(token, remote, code);
@@ -163,6 +190,14 @@ extension _Events on PlayerController {
   }
 
   Future<void> _onEnded() async {
+    // A reload is already decided (a cut handled, a jump): a late end of the
+    // old file must not count.
+    if (_forceReload) return;
+    final c = _loaded;
+    if (c != null) {
+      final f = await _cutOf(c);
+      if (f != null) return _actOnCut(c, f);
+    }
     final endedId = _loaded?.entryId;
     final sleep = _sleepEndsNow(endedId);
     final i = await _stepIndex(auto: true);

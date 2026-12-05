@@ -32,6 +32,7 @@ extension _SleepStop on PlayerController {
     required bool sleep,
     required bool queueEnded,
   }) {
+    _cutsInRow = null;
     final consumed = sleep ? _policy : null;
     if (sleep) {
       _policy = null;
@@ -69,6 +70,7 @@ extension _SleepStop on PlayerController {
     _intent = PlayIntent.paused;
     _position = Duration.zero;
     _startAt = Duration.zero;
+    _furthest = Duration.zero;
     _enginePlaying = false;
     _thaw();
     _seekTarget = Duration.zero;

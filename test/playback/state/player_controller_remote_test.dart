@@ -11,19 +11,6 @@ import 'package:kanaru/src/playback/domain/sleep_stop_policy.dart';
 import '../support/controller_harness.dart';
 import '../support/fake_remote_playback.dart';
 
-/// A port that also answers a default failure and counts `failureOf` calls.
-class _Port extends FakeRemotePlayback {
-  RemoteFailure? fallback;
-  int failureCalls = 0;
-
-  @override
-  Future<RemoteFailure?> failureOf(Uri uri) {
-    failureCalls++;
-    if (failureNever) return super.failureOf(uri);
-    return Future.value(failures[uri] ?? fallback);
-  }
-}
-
 RemoteFailure _failure(
   RemoteFailureKind kind, {
   DateTime? until,
@@ -40,7 +27,11 @@ RemoteFailure _failure(
   cause: cause,
 );
 
-Future<Harness> _make(_Port port, {int remote = 4, int locals = 0}) async {
+Future<Harness> _make(
+  FakeRemotePlayback port, {
+  int remote = 4,
+  int locals = 0,
+}) async {
   final h = await Harness.create(
     tracks: locals,
     remoteTracks: remote,
@@ -58,7 +49,8 @@ Future<void> _settle(Harness h) async {
 void main() {
   group('offline pause', () {
     test('200 entries, every load fails: one load, one notice', () async {
-      final port = _Port()..fallback = _failure(RemoteFailureKind.offline);
+      final port = FakeRemotePlayback()
+        ..fallback = _failure(RemoteFailureKind.offline);
       final h = await _make(port, remote: 200);
       h.engine.failEveryRemoteLoad = true;
 
@@ -112,7 +104,7 @@ void main() {
 
   group('rate limit', () {
     test('lifts only by the clock; busy and retry load once each', () async {
-      final port = _Port();
+      final port = FakeRemotePlayback();
       final h = await _make(port, remote: 3);
       final start = h.now;
       const length = Duration(minutes: 15);
@@ -163,7 +155,7 @@ void main() {
     });
 
     test('a clock that jumps back does not stretch the pause', () async {
-      final port = _Port();
+      final port = FakeRemotePlayback();
       final h = await _make(port, remote: 2);
       final start = h.now;
       const length = Duration(minutes: 15);
@@ -193,7 +185,8 @@ void main() {
     });
 
     test('a rate limit without an end pauses for a minute', () async {
-      final port = _Port()..fallback = _failure(RemoteFailureKind.rateLimited);
+      final port = FakeRemotePlayback()
+        ..fallback = _failure(RemoteFailureKind.rateLimited);
       final h = await _make(port, remote: 2);
       final start = h.now;
       h.engine.failEveryRemoteLoad = true;
@@ -214,7 +207,7 @@ void main() {
     test(
       'handed next removed with the plugin: re-resolve, grouped skip',
       () async {
-        final port = _Port();
+        final port = FakeRemotePlayback();
         final h = await _make(port, remote: 2, locals: 2);
         await h.play();
         await _settle(h);
@@ -246,7 +239,7 @@ void main() {
     test(
       'still a stream after the re-resolve: the track path decides',
       () async {
-        final port = _Port();
+        final port = FakeRemotePlayback();
         final h = await _make(port, remote: 3);
         port.failures[h.remoteUri(0)] = _failure(
           RemoteFailureKind.sourceRemoved,
@@ -271,7 +264,7 @@ void main() {
 
   group('track-level failures', () {
     test('three in a row from one install pause that source as busy', () async {
-      final port = _Port()
+      final port = FakeRemotePlayback()
         ..fallback = _failure(
           RemoteFailureKind.track,
           code: '403',
@@ -299,7 +292,7 @@ void main() {
     });
 
     test('a load that opens in between resets the count', () async {
-      final port = _Port()
+      final port = FakeRemotePlayback()
         ..fallback = _failure(RemoteFailureKind.track, code: '500');
       final h = await _make(port, remote: 8);
       await h.play();
@@ -324,7 +317,7 @@ void main() {
     test(
       'engine code options-not-applied with no record: track path',
       () async {
-        final port = _Port();
+        final port = FakeRemotePlayback();
         final h = await _make(port, remote: 3);
         await h.play();
         await _settle(h);
@@ -347,7 +340,7 @@ void main() {
 
   group('source-level failures', () {
     test('options-timeout pauses as busy', () async {
-      final port = _Port();
+      final port = FakeRemotePlayback();
       final h = await _make(port, remote: 3);
       await h.play();
       await _settle(h);
@@ -361,7 +354,8 @@ void main() {
     });
 
     test('auth required pauses on the first failure', () async {
-      final port = _Port()..fallback = _failure(RemoteFailureKind.authRequired);
+      final port = FakeRemotePlayback()
+        ..fallback = _failure(RemoteFailureKind.authRequired);
       final h = await _make(port, remote: 3);
       h.engine.failEveryRemoteLoad = true;
       await h.play();
@@ -374,7 +368,7 @@ void main() {
     });
 
     test('failureOf that never answers is cut by the timer', () async {
-      final port = _Port()..failureNever = true;
+      final port = FakeRemotePlayback()..failureNever = true;
       final h = await _make(port, remote: 3);
       await h.play();
       await _settle(h);
@@ -397,7 +391,7 @@ void main() {
     test('failed and advanced in one update: the advance is dropped', () async {
       for (final nextFails in [false, true]) {
         for (final remoteNext in [false, true]) {
-          final port = _Port();
+          final port = FakeRemotePlayback();
           final h = await _make(
             port,
             remote: remoteNext ? 2 : 1,
@@ -435,7 +429,7 @@ void main() {
 
   group('block rule', () {
     test('automatic arrival at a blocked entry: one notice, no load', () async {
-      final port = _Port();
+      final port = FakeRemotePlayback();
       final h = await _make(port, remote: 1, locals: 1);
       final remote = h.tracks[0];
       final local = h.tracks[1];
@@ -478,7 +472,7 @@ void main() {
 
   group('removal in a mixed queue', () {
     test('R0 ends, R1 is gone: grouped skip, then the local entry', () async {
-      final port = _Port();
+      final port = FakeRemotePlayback();
       final h = await _make(port, remote: 2, locals: 2);
       await h.play();
       await _settle(h);
@@ -501,7 +495,7 @@ void main() {
     });
 
     test('failed and handed next both gone: one skip for both', () async {
-      final port = _Port();
+      final port = FakeRemotePlayback();
       final h = await _make(port, remote: 2, locals: 1);
       await h.play();
       await _settle(h);
@@ -521,7 +515,7 @@ void main() {
     });
     test('handed next fails as removed while the current plays: it is current '
         'and skipped with one notice', () async {
-      final port = _Port();
+      final port = FakeRemotePlayback();
       final h = await _make(port, remote: 2, locals: 1);
       await h.play();
       await _settle(h);
@@ -547,7 +541,7 @@ void main() {
 
   group('short remote queues', () {
     test('every track failing stops after one notice each', () async {
-      final port = _Port()
+      final port = FakeRemotePlayback()
         ..fallback = _failure(RemoteFailureKind.track, code: '500');
       final h = await _make(port, remote: 2);
       h.engine.failEveryRemoteLoad = true;
@@ -563,7 +557,7 @@ void main() {
 
   group('rate limit edges', () {
     test('an end in the past is a pause that is already over', () async {
-      final port = _Port();
+      final port = FakeRemotePlayback();
       final h = await _make(port, remote: 2);
       port.failures[h.remoteUri(0)] = _failure(
         RemoteFailureKind.rateLimited,
@@ -584,7 +578,7 @@ void main() {
     });
 
     test('the end never exceeds the announced pause length', () async {
-      final port = _Port();
+      final port = FakeRemotePlayback();
       final h = await _make(port, remote: 2);
       port.failures[h.remoteUri(0)] = _failure(
         RemoteFailureKind.rateLimited,
@@ -608,7 +602,7 @@ void main() {
     ]) {
       group(kind.name, () {
         Future<Harness> paused() async {
-          final port = _Port()..fallback = _failure(kind);
+          final port = FakeRemotePlayback()..fallback = _failure(kind);
           final h = await _make(port, remote: 4);
           h.engine.failEveryRemoteLoad = true;
           await h.c.playTracks(h.tracks, startIndex: 1, context: ctx);
@@ -655,7 +649,7 @@ void main() {
 
   group('focus denied', () {
     test('a remote current is not opened', () async {
-      final port = _Port();
+      final port = FakeRemotePlayback();
       final h = await _make(port, remote: 2);
       h.focus.grant = false;
       await h.play();
@@ -671,7 +665,7 @@ void main() {
     });
 
     test('a remote next is not handed over', () async {
-      final port = _Port();
+      final port = FakeRemotePlayback();
       final h = await _make(port, remote: 1, locals: 1);
       await h.c.playTracks([h.tracks[1], h.tracks[0]], context: ctx);
       await _settle(h);
@@ -692,7 +686,8 @@ void main() {
   test(
     'a remote failure queued behind a task at dispose is not a track failure',
     () async {
-      final port = _Port()..fallback = _failure(RemoteFailureKind.busy);
+      final port = FakeRemotePlayback()
+        ..fallback = _failure(RemoteFailureKind.busy);
       final h = await _make(port, remote: 2);
       await h.play();
       await _settle(h);
@@ -711,7 +706,8 @@ void main() {
   );
 
   test('retry after dispose does nothing and throws nothing', () async {
-    final port = _Port()..fallback = _failure(RemoteFailureKind.busy);
+    final port = FakeRemotePlayback()
+      ..fallback = _failure(RemoteFailureKind.busy);
     final h = await _make(port, remote: 2);
     h.engine.failEveryRemoteLoad = true;
     await h.play();

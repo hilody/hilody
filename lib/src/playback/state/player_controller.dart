@@ -32,6 +32,7 @@ import 'position_saver.dart';
 import 'replay_stream.dart';
 import 'session_restore.dart';
 
+part 'player_controller_cut.dart';
 part 'player_controller_events.dart';
 part 'player_controller_reconcile.dart';
 part 'player_controller_remote.dart';
@@ -185,6 +186,14 @@ class PlayerController implements PlaybackCommands {
   (int, int)? _lastBlockNotice;
   ({String installId, int count})? _trackFails;
   int? _reresolveEntry;
+
+  /// Furthest position the loaded file reported since it loaded, seeked or
+  /// was entered (the resume point of a cut). True while a cut check waits
+  /// for the port, ticks do not count. [_cutsInRow]: cuts of one install in
+  /// a row; only a natural end or a user jump resets it.
+  Duration _furthest = Duration.zero;
+  bool _cutChecking = false;
+  ({String installId, int count})? _cutsInRow;
 
   /// Duration of a remote current that is not opened (restore, paused browse).
   int? _heldDurationMs;
@@ -498,6 +507,7 @@ class PlayerController implements PlaybackCommands {
   void _rewind() {
     _position = Duration.zero;
     _startAt = Duration.zero;
+    _furthest = Duration.zero;
     _loadedOk = false;
     _heldDurationMs = null;
   }
@@ -662,6 +672,7 @@ class PlayerController implements PlaybackCommands {
     _saveNow();
     if (user) {
       _failuresInRow = 0;
+      _cutsInRow = null;
       _bad.clear();
       _liftUserBlocks();
       if (_intent == PlayIntent.stopped) _intent = PlayIntent.playing;
@@ -680,6 +691,7 @@ class PlayerController implements PlaybackCommands {
     if (d != null && p > d) p = d;
     _position = p;
     _startAt = p;
+    _furthest = p;
     _atEnd = false;
     if (_loaded != null) {
       _thaw();
