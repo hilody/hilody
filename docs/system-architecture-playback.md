@@ -485,11 +485,21 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
     bumped and the entry is skipped. Source / network class: paused at `_furthest` (saved at once), one notice with
     Retry, which reopens there. Three track-class cuts of one install in a row (`_cutsInRow`, reset by a natural end or
     a user jump) pause as busy. `EngineEnded` is ignored while a reload is decided, so a late end after a cut does not
-    count. Local entries never ask the port.
+    count (also once the queue ended). Local entries never ask the port.
+  - **Stall check** (`player_controller_stall.dart`): after a dead cut mpv may neither re-request nor advance, and an
+    idle mpv with no next emits nothing. A 1 s ticker (`stallTicker`, made in the home zone, cancelled in `dispose`)
+    runs from `EngineLoaded` of a remote entry and on every play / resume while the entry is opened and playing. The
+    progress clock (monotonic, `monotonicMs`) is reset on load, seek, play / resume, advance and jump; a tick past the
+    furthest progress moves it. After 5 s without progress one chain task asks `failureOf`: a record short of the end
+    goes through the cut rule; a record within the margin of the end is a natural end (the generation is bumped so the
+    late `EngineEnded` is dropped); no record asks again 5 s later, and after 50 s without progress it pauses as source
+    busy at the furthest position (saved). The task re-checks token, generation and activity first, so a user move queued
+    before it wins; a pending flag keeps one task at a time.
   - **Open rule:** a remote current is loaded only while the intent is `playing` and its install is not blocked
     (`_holdRemote`). A held entry stays current, nothing is loaded or resolved by the engine, and its row duration is
-    shown (`_heldDuration`). A remote next is handed over only while playing and not blocked; the paused drain never
-    reopens a failed entry.
+    shown (`_heldDuration`). A new remote next is handed over only while playing and not blocked; one already handed
+    over stays handed across a pause (its resolve is not thrown away, the resume starts no new run); the paused drain
+    never reopens a failed entry.
   - **Block rule:** a blocked entry is never loaded and never skipped, whatever the intent. Reaching one (a natural
     advance or a jump) sets the intent to paused, halts the engine and keeps the entry.
   - **Notice rule:** the pause notice shows when the block takes the intent from playing to paused (an automatic

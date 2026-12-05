@@ -80,6 +80,7 @@ extension _Reconcile on PlayerController {
           if (_staleAfterSeek(p)) return;
           _position = p;
           if (p > _furthest) _furthest = p;
+          _noteProgress(p);
           _saver.observe(
             entryId: _queue.currentItem?.entryId,
             context: _context,
@@ -277,6 +278,8 @@ extension _Reconcile on PlayerController {
     if (wantPlay && !_enginePlaying) {
       if (granted ?? await _activateFocus()) {
         _enginePlaying = true;
+        _resetProgress();
+        _startStallWatch();
         await engine.play();
       } else {
         _intent = PlayIntent.paused;
@@ -334,9 +337,12 @@ extension _Reconcile on PlayerController {
       final bad = _bad.contains(item.entryId);
       final p = bad ? null : await _playableAt(i, cache);
       if (p is RemoteStream &&
-          (_intent != PlayIntent.playing || _blockFor(p.installId) != null)) {
-        // Not opened while paused or paused by a failure: no hand-over, and
-        // the entry is not skipped.
+          (_blockFor(p.installId) != null ||
+              (_intent != PlayIntent.playing &&
+                  item.entryId != _handedNext?.entryId))) {
+        // Not opened while paused or paused by a failure: no new hand-over,
+        // and the entry is not skipped. A next already handed over stays
+        // handed across a pause, so its resolve is not thrown away.
         return null;
       }
       if (p is LocalFile || p is RemoteStream) {

@@ -13,13 +13,17 @@ const _cutsBeforePause = 3;
 extension _Cut on PlayerController {
   /// The record of a cut of [c], or null when [c] ended for real: not an
   /// opened remote entry, no record, or played to within the margin of its
-  /// end. The port is asked for at most [_failureTimeout].
-  Future<RemoteFailure?> _cutOf(EngineToken c) async {
+  /// end. The port is asked for at most [_failureTimeout]. [askNearEnd]: ask
+  /// even when near the end (the stall check decides what that means).
+  Future<RemoteFailure?> _cutOf(
+    EngineToken c, {
+    bool askNearEnd = false,
+  }) async {
     final info = _remoteUri[c];
     if (info == null || c != _loaded || !_loadedOk || _forceReload) {
       return null;
     }
-    if (_nearEnd(info)) return null;
+    if (!askNearEnd && _nearEnd(info)) return null;
     _cutChecking = true;
     final RemoteFailure? f;
     try {

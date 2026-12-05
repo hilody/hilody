@@ -15,6 +15,8 @@ extension _Events on PlayerController {
         _reresolveEntry = null;
         // The restored file opened: the saved session is real.
         restoring = false;
+        _resetProgress();
+        _startStallWatch();
       case EngineAdvanced(:final token):
         if (token.generation != _generation) return;
         await _onAdvanced(token);
@@ -107,6 +109,7 @@ extension _Events on PlayerController {
     _position = Duration.zero;
     _startAt = Duration.zero;
     _furthest = Duration.zero;
+    _resetProgress();
     _pruneRemote();
     _saveNow();
     if (natural) {
@@ -190,9 +193,9 @@ extension _Events on PlayerController {
   }
 
   Future<void> _onEnded() async {
-    // A reload is already decided (a cut handled, a jump): a late end of the
-    // old file must not count.
-    if (_forceReload) return;
+    // A reload is already decided (a cut handled, a jump) or the queue
+    // already ended: a late end of the old file must not count.
+    if (_forceReload || _atEnd) return;
     final c = _loaded;
     if (c != null) {
       final f = await _cutOf(c);

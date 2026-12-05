@@ -672,7 +672,9 @@ void main() {
       expect(h.engine.remoteNexts, 1);
       await h.c.pause();
       await _settle(h);
-      expect(h.engine.nexts.last, isNull);
+      // The next already handed over stays handed across the pause.
+      expect(h.engine.nexts.last, isNotNull);
+      expect(h.engine.remoteNexts, 1);
 
       h.focus.grant = false;
       await h.c.play();
@@ -680,6 +682,56 @@ void main() {
       expect(h.engine.remoteNexts, 1, reason: 'no hand-over without focus');
       expect(h.engine.nexts.last, isNull);
       expect(h.notices.last, isA<FocusDenied>());
+    });
+  });
+
+  group('handed next across a pause', () {
+    test('stays handed on pause and resume: no new hand-over', () async {
+      final port = FakeRemotePlayback();
+      final h = await _make(port, remote: 3);
+      await h.play();
+      await _settle(h);
+      final handed = h.engine.nexts.last!.token;
+      final calls = h.engine.nexts.length;
+
+      await h.c.pause();
+      await _settle(h);
+      expect(h.engine.nexts, hasLength(calls));
+      await h.c.play();
+      await _settle(h);
+      expect(h.engine.nexts, hasLength(calls));
+      expect(h.engine.nexts.last!.token, handed);
+      expect(port.openOptionsCalls, lessThanOrEqualTo(2));
+    });
+
+    test('a next not handed yet is not handed while paused', () async {
+      final port = FakeRemotePlayback();
+      final h = await _make(port, remote: 2, locals: 2);
+      await h.c.playTracks([h.tracks[2], h.tracks[3]], context: ctx);
+      await _settle(h);
+      await h.c.pause();
+      await _settle(h);
+
+      // A remote entry queued next while paused is not handed over.
+      await h.c.playNext([h.tracks[0]]);
+      await _settle(h);
+      expect(h.engine.remoteNexts, 0);
+      expect(h.engine.nexts.last, isNull);
+    });
+
+    test('a queue edit that changes the next while paused drops it', () async {
+      final port = FakeRemotePlayback();
+      final h = await _make(port, remote: 3);
+      await h.play();
+      await _settle(h);
+      await h.c.pause();
+      await _settle(h);
+      final queue = h.c.queueState;
+      // Remove the handed next (entry after the current): the one behind it
+      // is a new remote next and is not handed during the pause.
+      await h.c.remove({queue.items[1].entryId});
+      await _settle(h);
+      expect(h.engine.nexts.last, isNull);
     });
   });
 

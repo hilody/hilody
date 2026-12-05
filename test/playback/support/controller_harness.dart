@@ -75,6 +75,11 @@ class Harness {
   /// The one-shot timers bounding `failureOf`; a test fires them by hand.
   final failureTicker = ManualTicker();
 
+  /// The stall check's 1 s ticker and monotonic clock (ms); a test moves
+  /// the clock with [advanceStall].
+  final stallTicker = ManualTicker();
+  int stallMs = 0;
+
   /// The recorder's monotonic clock; tests advance it with the ticks.
   Duration mono = Duration.zero;
 
@@ -171,6 +176,8 @@ class Harness {
       focusTimeout: _focusTimeout,
       remote: _remote ?? const NoRemotePlayback(),
       oneShot: failureTicker.call,
+      stallTicker: stallTicker.call,
+      monotonicMs: () => stallMs,
     );
     c.notices.listen(notices.add);
   }
@@ -183,6 +190,14 @@ class Harness {
     engineCreations = 0;
     notices.clear();
     _makeController();
+  }
+
+  /// Moves the stall clock by [by] and fires the ticker once, then lets the
+  /// chain run what the tick queued.
+  Future<void> advanceStall(Duration by) async {
+    stallMs += by.inMilliseconds;
+    stallTicker.fire();
+    await settle();
   }
 
   Future<void> close() async {
