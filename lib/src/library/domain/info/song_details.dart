@@ -5,8 +5,9 @@ import '../../../media/domain/track_id.dart';
 import '../browse/menu_targets.dart';
 import 'release_date.dart';
 
-/// Whether the file was seen in the last complete scan.
-enum SongFileStatus { present, missing }
+/// Whether the file was seen in the last complete scan; `remote` for a song of
+/// a plugin source, which has no file at all.
+enum SongFileStatus { present, missing, remote }
 
 /// Everything the song info page shows about one track, except the favorite
 /// mark (the UI reads that from the favorites provider). Compared by value,

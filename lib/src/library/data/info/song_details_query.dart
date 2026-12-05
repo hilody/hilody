@@ -12,8 +12,8 @@ import '../track_path_sql.dart';
 
 /// One row per track; the artists come from a second query.
 ///
-/// Reads `present` and `missing` rows only: the info page also opens for a
-/// file that went missing, never for a hidden or remote one. The favorite
+/// Reads `present`, `missing` and `remote` rows: the info page also opens for
+/// a file that went missing and for an online song, never for a hidden one. The favorite
 /// mark is not joined: it lives in `playlist_entries`, and a join would
 /// rerun this query on every playlist edit.
 const _detailsSql =
@@ -30,9 +30,9 @@ const _detailsSql =
     'LEFT JOIN source_mounts m ON m.source_id = t.source_id '
     'LEFT JOIN track_details td ON td.track_id = t.id '
     'LEFT JOIN play_stats ps ON ps.track_id = t.id '
-    "WHERE t.id = ? AND t.status IN ('present', 'missing')";
+    "WHERE t.id = ? AND t.status IN ('present', 'missing', 'remote')";
 
-/// Live details of [id]: null while the track is gone, hidden or remote.
+/// Live details of [id]: null while the track is gone or hidden.
 /// Emits again when its rows, artists or play stats change, and skips
 /// emissions equal to the previous one.
 Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
@@ -85,6 +85,7 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
   final ownerKey = r.readNullable<String>('owner_key');
   final titleKey = r.readNullable<String>('album_title_key');
   final albumArtist = r.readNullable<String>('album_artist');
+  final remote = r.read<String>('status') == 'remote';
   return SongDetails(
     id: TrackId(r.read<int>('id')),
     title: r.read<String>('title'),
@@ -118,7 +119,8 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
     lrcLocator: r.readNullable<String>('lrc_locator'),
     durationMs: r.readNullable<int>('duration_ms'),
     codec: r.readNullable<String>('codec'),
-    format: formatFromLocator(locator),
+    // A remote locator is the plugin's id, not a file name.
+    format: remote ? null : formatFromLocator(locator),
     bitrate: r.readNullable<int>('bitrate'),
     sampleRate: r.readNullable<int>('sample_rate'),
     bitDepth: r.readNullable<int>('bit_depth'),
@@ -137,9 +139,11 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
     sizeBytes: r.readNullable<int>('size_bytes'),
     mtimeMs: r.readNullable<int>('mtime_ms'),
     addedAt: r.read<int>('added_at'),
-    status: r.read<String>('status') == 'missing'
-        ? SongFileStatus.missing
-        : SongFileStatus.present,
+    status: switch (r.read<String>('status')) {
+      'missing' => SongFileStatus.missing,
+      'remote' => SongFileStatus.remote,
+      _ => SongFileStatus.present,
+    },
     missingSince: r.readNullable<int>('missing_since'),
     scanError: r.readNullable<String>('scan_error'),
     rating: r.readNullable<int>('rating'),
