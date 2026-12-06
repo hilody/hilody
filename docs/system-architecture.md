@@ -12,7 +12,7 @@ main.dart
       AppPaths            (platform/)
       SettingsStore       (configDir/settings.json)
       device id           (dataDir/device_id)
-      AppDatabase         (database/, dataDir/kanaru.db, migrated)
+      AppDatabase         (database/, dataDir/hilody.db, migrated)
       ExtensionRegistry   (extension/): built-in extensions, then bundled ones
       startup hooks       (receive the database connection, the app folders, the device id)
       startup font        (fonts/, loads app.font, falls back to Nunito)
@@ -76,12 +76,12 @@ main.dart
 - **Device id**: a ULID in `dataDir/device_id`, outside the database,
   excluded from Android backup. Loaded at bootstrap and exposed as
   `deviceIdProvider`.
-- **Persistence**: one SQLite file through drift, `kanaru.db` in `AppPaths.dataDir`.
-  On Linux `dataDir` is `$XDG_DATA_HOME/kanaru` (default `~/.local/share/kanaru`);
-  the file is `~/.local/share/kanaru/kanaru.db`. Tables and rules:
+- **Persistence**: one SQLite file through drift, `hilody.db` in `AppPaths.dataDir`.
+  On Linux `dataDir` is `$XDG_DATA_HOME/hilody` (default `~/.local/share/hilody`);
+  the file is `~/.local/share/hilody/hilody.db`. Tables and rules:
   [system-architecture-database.md](./system-architecture-database.md).
 - **Covers**: image files under `cacheDir/covers/` (Linux `cacheDir` is
-  `$XDG_CACHE_HOME/kanaru`), one size per file (`thumb` for tiles, `full` for
+  `$XDG_CACHE_HOME/hilody`), one size per file (`thumb` for tiles, `full` for
   Now Playing and the media session). The database keeps only the cover key.
 - **Native**: Rust crates behind one FFI crate, built by cargokit for the
   Linux host and the Android ABIs. The bridge owns the media worker pools

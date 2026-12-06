@@ -21,7 +21,7 @@ void main() {
   setUp(() async {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     dir = Directory.systemTemp.createTempSync('kanaru_bg_');
-    file = File('${dir.path}/kanaru.db');
+    file = File('${dir.path}/hilody.db');
     db = AppDatabase.file(file);
     // openedConnection() itself must open the public database first.
     pro = ProLikeDatabase.connect(await db.openedConnection());

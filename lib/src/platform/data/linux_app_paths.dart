@@ -8,7 +8,7 @@ import '../domain/app_paths.dart';
 /// ignored, as the spec requires.
 class LinuxAppPaths implements AppPaths {
   LinuxAppPaths({Map<String, String>? environment})
-      : _env = environment ?? Platform.environment;
+    : _env = environment ?? Platform.environment;
 
   final Map<String, String> _env;
 
@@ -24,13 +24,13 @@ class LinuxAppPaths implements AppPaths {
 
   @override
   Directory get dataDir =>
-      Directory(p.join(_root('XDG_DATA_HOME', '.local/share'), kanaruDirName));
+      Directory(p.join(_root('XDG_DATA_HOME', '.local/share'), appDirName));
 
   @override
   Directory get cacheDir =>
-      Directory(p.join(_root('XDG_CACHE_HOME', '.cache'), kanaruDirName));
+      Directory(p.join(_root('XDG_CACHE_HOME', '.cache'), appDirName));
 
   @override
   Directory get configDir =>
-      Directory(p.join(_root('XDG_CONFIG_HOME', '.config'), kanaruDirName));
+      Directory(p.join(_root('XDG_CONFIG_HOME', '.config'), appDirName));
 }

@@ -80,12 +80,12 @@ void main() {
     }
 
     final dataDir = Directory(
-      p.join(env['XDG_DATA_HOME']!, kanaruDirName),
+      p.join(env['XDG_DATA_HOME']!, appDirName),
     )..createSync(recursive: true);
     final configDir = Directory(
-      p.join(env['XDG_CONFIG_HOME']!, kanaruDirName),
+      p.join(env['XDG_CONFIG_HOME']!, appDirName),
     )..createSync(recursive: true);
-    final db = AppDatabase.file(File(p.join(dataDir.path, 'kanaru.db')));
+    final db = AppDatabase.file(File(p.join(dataDir.path, 'hilody.db')));
     try {
       final now = DateTime.now().millisecondsSinceEpoch;
       final sourceUid = newUlid(nowMs: now);

@@ -52,7 +52,7 @@ void main() {
     setUp(() async {
       driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
       dir = Directory.systemTemp.createTempSync('kanaru_wal_');
-      file = File('${dir.path}/kanaru.db');
+      file = File('${dir.path}/hilody.db');
       db = AppDatabase.file(file);
       await db.openedConnection();
     });

@@ -72,7 +72,7 @@ void main() {
   test('fresh database passes the schema guard', () async {
     final dir = await Directory.systemTemp.createTemp('kanaru-ai-tables');
     addTearDown(() => dir.delete(recursive: true));
-    final file = AppDatabase(NativeDatabase(File('${dir.path}/kanaru.db')));
+    final file = AppDatabase(NativeDatabase(File('${dir.path}/hilody.db')));
     addTearDown(file.close);
     await file.openedConnection();
 

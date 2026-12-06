@@ -6,7 +6,7 @@ import 'src/platform/domain/app_paths.dart';
 import 'src/platform/domain/settings_store.dart';
 
 /// File name of the database inside the data folder. Never the old app's `library.db`.
-const String databaseFileName = 'kanaru.db';
+const String databaseFileName = 'hilody.db';
 
 /// Everything the UI needs, ready after a successful [bootstrap].
 class BootstrapResult {

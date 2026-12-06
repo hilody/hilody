@@ -58,7 +58,7 @@ void main() {
 
     setUp(() {
       dir = Directory.systemTemp.createTempSync('kanaru_db_');
-      file = File('${dir.path}/kanaru.db');
+      file = File('${dir.path}/hilody.db');
     });
     tearDown(() => dir.deleteSync(recursive: true));
 
@@ -109,8 +109,8 @@ void main() {
             'message',
             allOf(
               contains('delete it'),
-              contains('kanaru.db-wal'),
-              contains('kanaru.db-shm'),
+              contains('hilody.db-wal'),
+              contains('hilody.db-shm'),
               contains('index:tracks_language'),
             ),
           ),

@@ -612,7 +612,7 @@ Future<void> _measure(int rows) async {
   const perPage = 20;
   // Under the system temp folder, never the app's own cache.
   final work = await Directory.systemTemp.createTemp('online-search-measure');
-  final db = AppDatabase.file(File('${work.path}/kanaru.db'));
+  final db = AppDatabase.file(File('${work.path}/hilody.db'));
   addTearDown(() async {
     await db.close();
     await work.delete(recursive: true);

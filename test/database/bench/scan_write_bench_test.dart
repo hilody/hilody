@@ -31,7 +31,7 @@ void main() {
     '100k tracks: first scan, re-read, genres list',
     () async {
       final dir = await Directory.systemTemp.createTemp('kanaru-bench-');
-      final db = AppDatabase.file(File('${dir.path}/kanaru.db'));
+      final db = AppDatabase.file(File('${dir.path}/hilody.db'));
       addTearDown(() async {
         await db.close();
         await dir.delete(recursive: true);

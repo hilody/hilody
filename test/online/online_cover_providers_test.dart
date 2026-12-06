@@ -17,8 +17,8 @@ import '../support/fake_cover_importer.dart';
 
 void main() {
   test('the cache root is the dedicated covers folder of the cache', () {
-    final dir = onlineCoversDirectory('/home/u/.cache/kanaru');
-    expect(dir.path, '/home/u/.cache/kanaru/online-covers');
+    final dir = onlineCoversDirectory('/home/u/.cache/hilody');
+    expect(dir.path, '/home/u/.cache/hilody/online-covers');
     expect(checkedOnlineCoversRoot(dir), same(dir));
     // A trailing separator still names the same folder.
     expect(
@@ -29,9 +29,9 @@ void main() {
 
   test('any other folder is refused, so no other covers can be wiped', () {
     for (final path in [
-      '/home/u/.cache/kanaru',
-      '/home/u/.cache/kanaru/covers',
-      '/home/u/.cache/kanaru/online-covers/g',
+      '/home/u/.cache/hilody',
+      '/home/u/.cache/hilody/covers',
+      '/home/u/.cache/hilody/online-covers/g',
       '/',
       '',
     ]) {

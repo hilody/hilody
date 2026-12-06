@@ -172,7 +172,7 @@ void main() {
 
   test('works on the file database (background isolate)', () async {
     final dir = Directory.systemTemp.createTempSync('kanaru_cc_');
-    final file = AppDatabase.file(File('${dir.path}/kanaru.db'));
+    final file = AppDatabase.file(File('${dir.path}/hilody.db'));
     addTearDown(() async {
       await file.close();
       dir.deleteSync(recursive: true);
