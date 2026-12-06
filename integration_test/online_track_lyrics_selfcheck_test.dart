@@ -21,6 +21,8 @@ import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
+import 'package:kanaru/src/playback/ui/mini_player.dart';
+import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:media_kit/media_kit.dart' hide Playable;
 import 'package:material_ui/material_ui.dart' show Brightness;
 
@@ -64,11 +66,19 @@ void main() {
 }
 
 Future<void> _onlineTrackLyrics(WidgetTester tester) async {
+  // Disposed in the body: a handle left to a tear-down fails the end check.
+  final semantics = tester.ensureSemantics();
+  try {
+    await _run(tester);
+  } finally {
+    semantics.dispose();
+  }
+}
+
+Future<void> _run(WidgetTester tester) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(1400, 900);
   addTearDown(tester.view.reset);
-  final semantics = tester.ensureSemantics();
-  addTearDown(semantics.dispose);
 
   final world = await OnlineWorld.start();
   addTearDown(world.close);
@@ -166,6 +176,18 @@ Future<void> _onlineTrackLyrics(WidgetTester tester) async {
   expect(shown.online?.providerId, _lyricsPlugin);
   expect(shown.online?.providerName, 'LRCLIB');
   expect(searched('Shape of You'), 'Shape of You');
+  // Now Playing shows the lyrics line on screen.
+  await tester.tap(find.byType(MiniPlayer));
+  await app.pumpUntil(
+    () => find.byType(DesktopNowPlaying).evaluate().isNotEmpty,
+    what: 'desktop Now Playing',
+    timeout: const Duration(seconds: 15),
+  );
+  await app.pumpUntil(
+    () => find.text('First line of Shape of You').evaluate().isNotEmpty,
+    what: 'the lyric line on screen',
+    timeout: const Duration(seconds: 15),
+  );
   await saveShot(tester, desktopShell, Brightness.light, 'online-track-lyrics');
 
   // ---- 2. a video-style title is searched cleaned ----
