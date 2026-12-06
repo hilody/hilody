@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
-import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_page.dart';
 import '../../state/see_all/see_all_section.dart' show sectionHasSeeAll;
 import '../../state/search/online_play.dart' show OnlineListKey;
@@ -33,7 +32,6 @@ List<Widget> onlineSectionSlivers(
   int? maxListRows,
   VoidCallback? onSeeAll,
   bool showPlays = false,
-  void Function(OnlineCard card)? onRadio,
 }) {
   final l10n = AppLocalizations.of(context);
   final gutter = libraryGutter(context);
@@ -61,7 +59,6 @@ List<Widget> onlineSectionSlivers(
               card: section.cards[i],
               listKey: listKey,
               onPlay: onPlay,
-              onRadio: onRadio == null ? null : () => onRadio(section.cards[i]),
             ),
           ),
         ),

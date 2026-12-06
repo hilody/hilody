@@ -8,31 +8,40 @@ import '../../../plugins/data/run/run_cancel.dart';
 import '../../data/run/online_browse_client.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_detail.dart';
-import '../../domain/contract/online_page.dart';
 import '../../domain/contract/source_scripts.dart';
 import '../../domain/failure/online_failure.dart';
 import '../detail/detail_call.dart';
+import '../detail/detail_queue.dart' show sectionTracksAfterRows;
 import '../online_browse_providers.dart';
 import '../search/online_play.dart';
 
 final _log = Logger('online.fetch_play');
 
-/// The track cards a play of an album, playlist or artist page queues, from
-/// the first page of its answer only: an album's or playlist's `tracks`; an
-/// artist's `tracks`, then the track cards of its `list` and `top` sections
-/// (shelves hold other things). A repeated id counts once, the first wins.
-List<OnlineCard> detailPlayCards(OnlineCardKind kind, OnlineDetail detail) {
+/// The track cards of the first answer's own `tracks` rows, the ones paging
+/// continues; a repeated id counts once, the first wins.
+List<OnlineCard> detailRowCards(OnlineDetail detail) {
   final seen = <String>{};
   return [
     for (final c in detail.tracks)
       if (c.kind == OnlineCardKind.track && seen.add(c.id)) c,
-    if (kind == OnlineCardKind.artist)
-      for (final s in detail.sections)
-        if (s.layout != SectionLayout.shelf)
-          for (final c in s.cards)
-            if (c.kind == OnlineCardKind.track && seen.add(c.id)) c,
   ];
 }
+
+/// The track cards that come after the `tracks` rows when the page is played
+/// or saved: an artist's `list` and `top` sections (shelves hold other things)
+/// minus ids already in the rows; empty for an album or playlist. This is the
+/// order the artist page uses ([detailRowCards], then these); the rule is
+/// [sectionTracksAfterRows], the page's too.
+List<OnlineCard> detailTailCards(OnlineCardKind kind, OnlineDetail detail) =>
+    sectionTracksAfterRows(kind, detailRowCards(detail), detail.sections);
+
+/// The track cards a play of an album, playlist or artist page queues, from
+/// the first page of its answer only: [detailRowCards], then
+/// [detailTailCards].
+List<OnlineCard> detailPlayCards(OnlineCardKind kind, OnlineDetail detail) => [
+  ...detailRowCards(detail),
+  ...detailTailCards(kind, detail),
+];
 
 /// Loads the playable cards of an album, playlist or artist card with one run
 /// of the plugin's `album` / `playlist` / `artist` script.

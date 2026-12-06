@@ -14,6 +14,11 @@ import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/online/data/run/streaming_run_client.dart';
 import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
+import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
+import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:kanaru/src/online/domain/contract/online_page.dart';
+import 'package:kanaru/src/online/state/actions/online_copy_link.dart';
+import 'package:kanaru/src/online/ui/rows/online_top_result_card.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/domain/tracks/play_window.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
@@ -259,6 +264,16 @@ Future<void> _resultsStates(
   await open(resultsOf(rows: 12));
   expect(find.byType(OnlineSongRow), findsWidgets);
   await snap('results-top-list-shelf');
+
+  // The top result card of every kind (mockup 00-top-result-bg).
+  await _openTopKinds(tester, shell, b, _topKindsFirst);
+  expect(find.byType(OnlineTopResultCard), findsNWidgets(3));
+  expect(find.text('Không rõ nghệ sĩ'), findsOneWidget);
+  expect(find.bySemanticsLabel(RegExp('^Blinding Lights, ')), findsWidgets);
+  await snap('results-top-kinds');
+  await _openTopKinds(tester, shell, b, _topKindsSecond);
+  expect(find.byType(OnlineTopResultCard), findsNWidgets(3));
+  await snap('results-top-kinds-2');
   await _scroll(tester, -400);
   await snap('results-scrolled-title-in-header');
 
@@ -296,6 +311,83 @@ Future<void> _resultsStates(
 
   await open(failed(OnlineFailureKind.invalidOutput));
   await snap('results-invalid');
+}
+
+const _topKindsFirst = [
+  OnlineCard(
+    kind: OnlineCardKind.track,
+    id: 'k1',
+    title: 'Blinding Lights',
+    artist: 'The Weeknd',
+    subtitle: 'After Hours',
+    webUrl: 'https://music.audius.co/k1',
+  ),
+  OnlineCard(
+    kind: OnlineCardKind.track,
+    id: 'k2',
+    title: 'Shape of You',
+    webUrl: 'https://music.audius.co/k2',
+  ),
+  OnlineCard(
+    kind: OnlineCardKind.album,
+    id: 'k3',
+    title: '÷ (Divide)',
+    artist: 'Ed Sheeran',
+    webUrl: 'https://music.audius.co/k3',
+  ),
+];
+
+const _topKindsSecond = [
+  OnlineCard(
+    kind: OnlineCardKind.playlist,
+    id: 'k4',
+    title: "Today's Top Hits",
+    webUrl: 'https://music.audius.co/k4',
+  ),
+  OnlineCard(
+    kind: OnlineCardKind.artist,
+    id: 'k5',
+    title: 'Taylor Swift',
+    webUrl: 'https://music.audius.co/k5',
+  ),
+  // No link to copy, but the source declares `album`, so its page still
+  // opens and the buttons stay. A card with no page (no buttons) is covered
+  // by top_result_card_test.dart.
+  OnlineCard(kind: OnlineCardKind.album, id: 'k6', title: 'Midnights'),
+];
+
+/// Opens the results page whose top section holds [cards]; the source
+/// declares album, playlist and artist pages and every link is copyable.
+Future<void> _openTopKinds(
+  WidgetTester tester,
+  ShotShell shell,
+  Brightness b,
+  List<OnlineCard> cards,
+) async {
+  final view = SearchResults(
+    sections: [
+      PageSection(title: 'Top result', layout: SectionLayout.top, cards: cards),
+    ],
+    pagingSection: 0,
+    rowsLoaded: 0,
+    paging: const PagingIdle(),
+  );
+  final h = await pumpOnline(
+    tester,
+    location: resultsLocation,
+    width: shell.size.width,
+    brightness: b,
+    search: FakeSearch(view, searchKey),
+    overrides: [
+      ...resultsOverrides(FakePlay()),
+      copyableLinkProvider.overrideWith((ref, key) async => true),
+    ],
+  );
+  h.container
+      .read(testCapabilities.notifier)
+      .set(const OnlineCapabilities(album: true, artist: true, playlist: true));
+  await tester.pumpAndSettle();
+  await fitWindow(tester, shell);
 }
 
 PagingFailed _pagingFailed() => pagingFailed(OnlineFailureKind.server);

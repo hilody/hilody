@@ -184,14 +184,14 @@ void main() {
     expect(find.textContaining('page '), findsNothing);
   });
 
-  testWidgets('the top result card of an album opens the page; no button', (
+  testWidgets('the top result card of an album opens the page; Phát does not', (
     tester,
   ) async {
     await _pump(
       tester,
       (_) => const OnlineTopResultCard(card: albumCard, listKey: _listKey),
     );
-    expect(find.text('Phát'), findsNothing);
+    expect(find.text('Phát'), findsOneWidget);
     await tester.tap(find.text('After Hours'));
     await tester.pumpAndSettle();
     expect(find.text('page album'), findsOneWidget);

@@ -7,10 +7,14 @@ import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
 import '../../../media/domain/track_art.dart';
+import '../../domain/contract/online_card.dart';
 import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_queue.dart';
 import '../../state/detail/detail_state.dart';
+import 'online_card_fetch.dart';
+import 'online_card_save.dart';
 import 'online_menu_actions.dart';
+import 'online_menu_footer.dart' show onlineSourceName;
 import 'online_save_flow.dart';
 
 /// What the rows of the "Add to…" menu do once chosen.
@@ -116,6 +120,63 @@ Future<void> openOnlineAddToMenu(
             pages: loaded.pages,
             total: loaded.header.trackCount,
           ),
+        ),
+      ),
+    );
+    return (renderMenu(spec, l10n, runner), runner);
+  }, viaKeyboard: viaKeyboard);
+}
+
+/// Opens "Add to…" for an album, playlist or artist [card] that is not
+/// open: the same sheet as the page's, at once. The page is fetched when a
+/// row is chosen (the run is cancelled when the page the sheet was opened on
+/// is popped); a failed or empty fetch shows a toast. "Add to playlist"
+/// opens its picker after that fetch.
+Future<void> openOnlineCardAddToMenu(
+  BuildContext context, {
+  required OnlineCard card,
+  required String installId,
+  bool viaKeyboard = false,
+}) {
+  // Read before the sheet opens: after that the top route is the sheet.
+  final route = pageRouteOf(context);
+  return presentMenuPage(context, (container, root) async {
+    final runner = MenuActionRunner(container, root);
+    final l10n = AppLocalizations.of(root);
+    final source = onlineSourceName(container, installId);
+    final acts = OnlineMenuActions(container, installId);
+    Future<void> withCards(
+      Future<void> Function(List<OnlineCard> cards) use,
+    ) async {
+      final cards = await loadDetailCardTracks(
+        container,
+        root,
+        installId: installId,
+        card: card,
+        cancel: cancelOnRoutePop(route),
+      );
+      if (cards == null || !root.mounted) return;
+      await use(cards);
+    }
+
+    final spec = buildOnlineAddToMenu(
+      l10n: l10n,
+      title: card.title,
+      actions: OnlineAddToActions(
+        queue: (_) =>
+            withCards((cards) => acts.queue(root, runner, cards, next: false)),
+        playNext: (_) =>
+            withCards((cards) => acts.queue(root, runner, cards, next: true)),
+        playlist: (_) => withCards(
+          (cards) => acts.addCardsToPlaylist(root, cards, card.title),
+        ),
+        save: (ctx) => saveDetailCard(
+          container,
+          ctx,
+          installId: installId,
+          card: card,
+          sourceName: source,
+          cancel: cancelOnRoutePop(route),
         ),
       ),
     );

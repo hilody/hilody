@@ -15477,12 +15477,6 @@ abstract class AppLocalizations {
   /// **'Artist'**
   String get onlineKindArtist;
 
-  /// No description provided for @onlineKindLine.
-  ///
-  /// In en, this message translates to:
-  /// **'{kind} · {artist}'**
-  String onlineKindLine(String kind, String artist);
-
   /// No description provided for @onlinePlay.
   ///
   /// In en, this message translates to:

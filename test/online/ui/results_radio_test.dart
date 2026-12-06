@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/online/domain/contract/declared_scripts.dart';
 import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
@@ -9,9 +10,12 @@ import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/domain/contract/source_scripts.dart';
+import 'package:kanaru/src/online/ui/rows/online_top_result_card.dart';
+import 'package:kanaru/src/online/ui/search/online_locations.dart';
 import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
 
 import '../state/browse/browse_fixtures.dart';
+import 'menus/menu_support.dart' show settleMenu;
 import 'online_ui_support.dart';
 import 'results_test_support.dart';
 
@@ -37,10 +41,11 @@ class _FakeRadio implements OnlineRadio {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<_FakeRadio> _open(
+Future<(_FakeRadio, OnlineHarness)> _open(
   WidgetTester tester,
   OnlineSearchView view, {
   required bool related,
+  bool album = false,
   OnlinePlayResult result = OnlinePlayResult.played,
 }) async {
   final radio = _FakeRadio()..result = result;
@@ -57,32 +62,46 @@ Future<_FakeRadio> _open(
   );
   h.container
       .read(testCapabilities.notifier)
-      .set(OnlineCapabilities(related: related));
+      .set(OnlineCapabilities(related: related, album: album));
   await tester.pumpAndSettle();
-  return radio;
+  return (radio, h);
 }
 
-/// The Radio button, found by its label and button role.
-final _radio = find.bySemanticsLabel('Radio');
+AppLocalizations get _vi => lookupAppLocalizations(const Locale('vi'));
+
+/// The ⋮ of the top card (the list rows below have their own).
+final _topMore = find.descendant(
+  of: find.byType(OnlineTopResultCard),
+  matching: find.bySemanticsLabel(_vi.libraryMenuMore),
+);
+
+/// Opens the top card's song menu and chooses its radio row.
+Future<void> _startRadio(WidgetTester tester) async {
+  await tester.tap(_topMore);
+  await settleMenu(tester);
+  await tester.tap(find.text(_vi.onlineStartRadio));
+  await tester.pump();
+}
 
 void main() {
-  testWidgets('the top track has Radio when the plugin has related', (
+  testWidgets('the top card has no Radio button; its ⋮ menu starts one', (
     tester,
   ) async {
-    final radio = await _open(tester, resultsOf(), related: true);
-    expect(_radio, findsOneWidget);
-    await tester.tap(_radio);
-    await tester.pump();
+    final (radio, _) = await _open(tester, resultsOf(), related: true);
+    expect(find.bySemanticsLabel('Radio'), findsNothing);
+    await _startRadio(tester);
     expect(radio.seeds, ['top']);
   });
 
-  testWidgets('no Radio without related', (tester) async {
+  testWidgets('no radio row without related', (tester) async {
     await _open(tester, resultsOf(), related: false);
-    expect(_radio, findsNothing);
+    await tester.tap(_topMore);
+    await settleMenu(tester);
+    expect(find.text(_vi.onlineStartRadio), findsNothing);
     expect(find.text('Phát'), findsOneWidget);
   });
 
-  testWidgets('a top album has no Radio', (tester) async {
+  testWidgets('a top album card has no radio row in its menu', (tester) async {
     await _open(
       tester,
       SearchResults(
@@ -98,29 +117,32 @@ void main() {
         paging: const PagingIdle(),
       ),
       related: true,
+      album: true,
     );
-    expect(_radio, findsNothing);
+    expect(find.bySemanticsLabel('Radio'), findsNothing);
+    await tester.tap(_topMore);
+    await settleMenu(tester);
+    expect(find.text(_vi.onlineStartRadio), findsNothing);
   });
 
   testWidgets('a radio that fails says so', (tester) async {
-    final radio = await _open(
+    final (radio, _) = await _open(
       tester,
       resultsOf(),
       related: true,
       result: OnlinePlayResult.failed,
     );
-    await tester.tap(_radio);
+    await _startRadio(tester);
     await tester.pumpAndSettle();
     expect(radio.seeds, ['top']);
     expect(find.text('Không phát được'), findsOneWidget);
   });
 
   testWidgets('leaving the page cancels the radio run', (tester) async {
-    final radio = await _open(tester, resultsOf(), related: true);
-    await tester.tap(_radio);
-    await tester.pump();
+    final (radio, h) = await _open(tester, resultsOf(), related: true);
+    await _startRadio(tester);
     expect(radio.cancels.single.isCancelled, isFalse);
-    await tester.pumpWidget(const SizedBox());
+    h.router.go(OnlineLocations.root);
     await tester.pumpAndSettle();
     expect(radio.cancels.single.isCancelled, isTrue);
   });

@@ -2,7 +2,9 @@
 /// Owned by the playback lane: add files in this folder and export them here.
 library;
 
+export 'blurred_cover_scrim.dart';
 export 'cover_tint_background.dart';
+export 'k_blurred_cover_background.dart';
 export 'page_ground.dart' show KPageGround;
 export 'readable_gradient_stops.dart'
     show maxGradientStops, readableGradientStops;

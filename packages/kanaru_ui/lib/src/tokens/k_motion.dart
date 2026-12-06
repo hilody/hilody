@@ -19,6 +19,9 @@ abstract final class KMotion {
   /// 60 % of this time, then fades out.
   static const Duration focusPulse = Duration(milliseconds: 2000);
 
+  /// A cover picture (blurred card background) fading in over its surface.
+  static const Duration coverFade = Duration(milliseconds: 300);
+
   /// Delay between consecutive items of a staggered entrance (`KFabMenu`).
   static const Duration stagger = Duration(milliseconds: 50);
 
