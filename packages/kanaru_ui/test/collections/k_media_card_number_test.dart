@@ -312,6 +312,20 @@ void main() {
       handle.dispose();
     });
 
+    for (final paused in [false, true]) {
+      testWidgets('a current row is still read as its number, '
+          '${paused ? 'paused' : 'playing'}', (tester) async {
+        final handle = tester.ensureSemantics();
+        await tester.pumpWidget(
+          host(_row(style: column, current: true, paused: paused)),
+        );
+        final label = tester.getSemantics(find.text('Blinding Lights')).label;
+        expect(label, startsWith('3.'));
+        expect(RegExp('3').allMatches(label), hasLength(1));
+        handle.dispose();
+      });
+    }
+
     testWidgets('selection is announced by the card', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(host(_row(style: column, selected: true)));

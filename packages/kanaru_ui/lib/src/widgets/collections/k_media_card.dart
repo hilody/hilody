@@ -271,27 +271,29 @@ class _KMediaCardState extends State<KMediaCard> {
     final brightness = Theme.of(context).brightness;
     // Only the multi-select of items uses the selected pair; pickers keep the
     // container colours.
-    final selectedFill = widget.coverMark
+    // Computed only where used: a plain filled row never does the dark-theme
+    // colour work.
+    Color selectedFill() => widget.coverMark
         ? KRowColors.selected(scheme, brightness)
         : scheme.secondaryContainer;
-    final selectedInk = widget.coverMark
+    Color selectedInk() => widget.coverMark
         ? KRowColors.onSelected(scheme, brightness)
         : scheme.onSecondaryContainer;
     final background = widget.current
         ? Colors.transparent
         : widget.selected
-        ? selectedFill
+        ? selectedFill()
         : widget.filled
         ? KRowColors.fill(Theme.of(context).brightness)
         : flat
         // Same hue at alpha 0, so selecting fades the tint in without a grey
         // pass (lerping from 0x00000000 would go through grey).
-        ? selectedFill.withValues(alpha: 0)
+        ? selectedFill().withValues(alpha: 0)
         : scheme.surfaceContainerLow;
     final ink = widget.current
         ? scheme.onPrimaryContainer
         : widget.selected
-        ? selectedInk
+        ? selectedInk()
         : scheme.onSurface;
     final soft = widget.current || widget.selected
         ? ink.withValues(alpha: KRowColors.containerSoftAlpha)

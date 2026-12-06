@@ -176,32 +176,35 @@ void main() {
     });
   }
 
-  testWidgets('current is a gradient, selected the A1 fill, plain the '
-      'fill; unfilled keeps the old colours', (tester) async {
-    useWindow(tester, const Size(400, 800));
-    Color? fill() => tester
-        .widget<Material>(
-          find
-              .descendant(
-                of: find.byType(KMediaCard),
-                matching: find.byType(Material),
-              )
-              .first,
-        )
-        .color;
-    final scheme = buildKanaruTheme(brightness: Brightness.light).colorScheme;
+  testWidgets(
+    'current is a gradient, selected the multi-select fill, plain the '
+    'fill; unfilled keeps the old colours',
+    (tester) async {
+      useWindow(tester, const Size(400, 800));
+      Color? fill() => tester
+          .widget<Material>(
+            find
+                .descendant(
+                  of: find.byType(KMediaCard),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color;
+      final scheme = buildKanaruTheme(brightness: Brightness.light).colorScheme;
 
-    await tester.pumpWidget(host(_card(current: true)));
-    expect(fill(), Colors.transparent);
-    await tester.pumpWidget(host(_card(selected: true)));
-    expect(fill(), KRowColors.selected(scheme, Brightness.light));
-    await tester.pumpWidget(host(_card(style: KMediaCardStyle.card)));
-    expect(fill(), KRowColors.fill(Brightness.light));
-    await tester.pumpWidget(
-      host(_card(style: KMediaCardStyle.card, filled: false)),
-    );
-    expect(fill(), scheme.surfaceContainerLow);
-  });
+      await tester.pumpWidget(host(_card(current: true)));
+      expect(fill(), Colors.transparent);
+      await tester.pumpWidget(host(_card(selected: true)));
+      expect(fill(), KRowColors.selected(scheme, Brightness.light));
+      await tester.pumpWidget(host(_card(style: KMediaCardStyle.card)));
+      expect(fill(), KRowColors.fill(Brightness.light));
+      await tester.pumpWidget(
+        host(_card(style: KMediaCardStyle.card, filled: false)),
+      );
+      expect(fill(), scheme.surfaceContainerLow);
+    },
+  );
 
   final onCheck = find.byWidgetPredicate(
     (w) => w is KCheckMark && w.state == KCheckState.on,

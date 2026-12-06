@@ -209,7 +209,7 @@ void main() {
 
   for (final brightness in Brightness.values) {
     testWidgets(
-      'a selected filled card uses the A1 fill (${brightness.name})',
+      'a selected filled card uses the multi-select fill (${brightness.name})',
       (tester) async {
         useWindow(tester, const Size(400, 800));
         await tester.pumpWidget(
