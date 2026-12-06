@@ -9,6 +9,7 @@ import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/state/search/page_merge.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
+import 'package:kanaru/src/online/ui/search/results_chips.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -127,7 +128,7 @@ void main() {
   ) async {
     final semantics = tester.ensureSemantics();
     await _open(tester, _defaultView());
-    expect(find.byType(KChipLine), findsOneWidget);
+    expect(find.byType(ResultsChips), findsOneWidget);
     expect(find.text('Songs & Videos'), findsOneWidget);
     expect(find.text('Playlists'), findsOneWidget);
     _expectChip(tester, 'Tất cả', on: true);
@@ -135,9 +136,29 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('the chip line starts at the heading edge on a wide surface', (
+    tester,
+  ) async {
+    await pumpOnline(
+      tester,
+      location: resultsLocation,
+      width: 1400,
+      search: FakeSearch(_defaultView(), searchKey),
+      overrides: resultsOverrides(FakePlay()),
+    );
+    final heading = tester.getTopLeft(find.textContaining('Kết quả cho')).dx;
+    final first = tester.getTopLeft(find.text('Tất cả')).dx;
+    // The chip has inner padding: compare the chip's own box.
+    final chipBox = tester.getTopLeft(
+      find.ancestor(of: find.text('Tất cả'), matching: find.byType(KChip)),
+    );
+    expect(chipBox.dx, heading);
+    expect(first, greaterThan(heading));
+  });
+
   testWidgets('no chips when the answer has no filters', (tester) async {
     await _open(tester, resultsOf());
-    expect(find.byType(KChipLine), findsNothing);
+    expect(find.byType(ResultsChips), findsNothing);
     expect(find.text('Tất cả'), findsNothing);
   });
 
@@ -207,19 +228,19 @@ void main() {
     final page = await _open(tester, _defaultView());
     await _tap(tester, 'Playlists');
     expect(page.fakes['playlists']!.state, isA<SearchLoading>());
-    expect(find.byType(KChipLine), findsOneWidget);
+    expect(find.byType(ResultsChips), findsOneWidget);
     expect(find.textContaining('Kết quả cho'), findsOneWidget);
 
     page.fakes['playlists']!.emit(const SearchEmpty());
     await tester.pumpAndSettle();
-    expect(find.byType(KChipLine), findsOneWidget);
+    expect(find.byType(ResultsChips), findsOneWidget);
     expect(find.textContaining('không có kết quả'), findsOneWidget);
 
     page.fakes['playlists']!.emit(
       const SearchFailed(OnlineFailure(OnlineFailureKind.server)),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(KChipLine), findsOneWidget);
+    expect(find.byType(ResultsChips), findsOneWidget);
   });
 
   testWidgets('a late answer of the old chip is never shown', (tester) async {
@@ -400,5 +421,64 @@ void main() {
     await tester.pumpAndSettle();
     _expectChip(tester, 'Tất cả', on: true);
     semantics.dispose();
+  });
+
+  testWidgets('on a phone the chip line overflows, starts at the gutter and '
+      'scrolls', (tester) async {
+    await _open(tester, _defaultView());
+    final scroll = tester.widget<SingleChildScrollView>(
+      find.descendant(
+        of: find.byType(ResultsChips),
+        matching: find.byType(SingleChildScrollView),
+      ),
+    );
+    final position = scroll.controller!.position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    expect(position.pixels, 0);
+    final chipLeft = tester.getTopLeft(
+      find.ancestor(of: find.text('Tất cả'), matching: find.byType(KChip)),
+    );
+    expect(chipLeft.dx, tester.getTopLeft(find.textContaining('Kết quả')).dx);
+  });
+
+  testWidgets('choosing an off-screen chip reveals it and keeps the page '
+      'where it is', (tester) async {
+    const many = [
+      PageFilter(title: 'Alpha', input: 'a'),
+      PageFilter(title: 'Bravo', input: 'b'),
+      PageFilter(title: 'Charlie', input: 'c'),
+      PageFilter(title: 'Delta', input: 'd'),
+      PageFilter(title: 'Videos', input: 'videos'),
+    ];
+    final view = firstResults(
+      OnlinePage(
+        filters: many,
+        sections: [
+          PageSection(
+            title: 'Songs',
+            layout: SectionLayout.list,
+            cards: songs(8),
+            moreFilter: 'videos',
+          ),
+        ],
+      ),
+    );
+    await _open(tester, view);
+    final scrollOf = find.descendant(
+      of: find.byType(ResultsChips),
+      matching: find.byType(SingleChildScrollView),
+    );
+    final row = tester.widget<SingleChildScrollView>(scrollOf).controller!;
+    expect(row.offset, 0);
+    final page = tester.widget<CustomScrollView>(find.byType(CustomScrollView));
+    await tester.tap(iconButton(KIcons.chevronRight));
+    await tester.pumpAndSettle();
+    expect(row.offset, greaterThan(0));
+    final box = tester.getRect(
+      find.ancestor(of: find.text('Videos'), matching: find.byType(KChip)),
+    );
+    expect(box.left, greaterThanOrEqualTo(0));
+    expect(box.right, lessThanOrEqualTo(412));
+    expect(page.controller!.offset, 0);
   });
 }
