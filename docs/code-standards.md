@@ -335,7 +335,9 @@ rebase conflict, take either side and run the two commands again.
   `LIBCLANG_PATH` wins when present. `--sysroot`/`--target` via
   `BINDGEN_EXTRA_CLANG_ARGS_<target>` were tested unnecessary: the generated
   bindings are byte-identical on arm64-v8a, armeabi-v7a and x86_64 without them,
-  because the NDK clang finds its sysroot and bindgen passes the target. Why:
+  because the NDK clang finds its sysroot and bindgen passes the target. That holds
+  only on a host without `/usr/include` (NixOS): elsewhere set
+  `BINDGEN_EXTRA_CLANG_ARGS=--sysroot=<NDK sysroot>`, as `build.yml` does. Why:
   `rquickjs-sys` ships no Android bindings, so
   `bindgen` runs when building for Android, and the Nix dev shell's clang
   wrapper injects host glibc include dirs into it (`gnu/stubs-32.h` errors); the
@@ -360,6 +362,25 @@ rebase conflict, take either side and run the two commands again.
   local finder as in `test/shell/shell_test.dart`.
 
 Real-app tests (`integration_test/`, run on Linux and the phone): see [integration-tests.md](integration-tests.md).
+
+## App builds on CI
+
+`.github/workflows/build.yml` builds the release app of any commit that contains it. Force push the commit to the branch of the platform; nothing else starts a build:
+
+```bash
+git push --force origin <commit>:refs/heads/ci-build/android   # or android-all, linux
+```
+
+| Branch | Artifact (kept 3 days) | Content |
+|---|---|---|
+| `ci-build/android` | `hilody-android-<sha>` | `app-release.apk` (arm64-v8a), `build-info.txt` |
+| `ci-build/android-all` | `hilody-android-all-<sha>` | `app-release.apk` (every release ABI), `build-info.txt` |
+| `ci-build/linux` | `hilody-linux-<sha>` | `bundle.tar.gz` (`bundle/hilody`), `build-info.txt` |
+
+- The APK is signed with the shared debug key (secret `ANDROID_DEBUG_KEYSTORE_B64`), so `adb install -r` updates an installed test build. The job fails when the certificate is another one.
+- The Linux bundle is built on Ubuntu 24.04 and links to system libraries (GTK 3, libsecret; libmpv is loaded at run time). On NixOS it needs nix-ld and the libraries of the dev shell (`nix develop`).
+- The Rust version in `build.yml` is the one of `ci.yml` and the flake: bump them together.
+- After a Flutter bump every `ci-build/*` branch saves its own copy of the SDK cache (about 1.6 GB) until `main` has one. Check `gh cache list` then: past 10 GB GitHub evicts old entries, the PR checks' included.
 
 ## Commits
 
