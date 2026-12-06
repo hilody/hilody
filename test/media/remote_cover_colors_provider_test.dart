@@ -191,11 +191,47 @@ void main() {
       port.answers.single.complete(_red);
       await pumpEventQueue();
 
-      covers.answer = _files;
+      // A new, equal object: the reload must match by value.
+      covers.answer = RemoteCoverFiles(
+        thumbPath: '/t.jpg'.toString(),
+        fullPath: '/f.jpg'.toString(),
+        coverKey: 'key-a'.toString(),
+      );
       covers.emit(const CoverPurged('group-1'));
       await pumpEventQueue();
       expect(port.calls, hasLength(1));
       expect(value().value, _red);
     },
   );
+
+  test('a cover load that throws gives none, not loading', () async {
+    final throwing = _ThrowingCovers();
+    c = ProviderContainer(
+      overrides: [
+        remoteCoversProvider.overrideWithValue(throwing),
+        remoteCoverColorsSourceProvider.overrideWithValue(_FakePort()),
+      ],
+    );
+    addTearDown(c.dispose);
+    c.listen(remoteCoverColorsProvider(_request), (_, _) {});
+    await pumpEventQueue();
+    expect(value().hasValue, isTrue);
+    expect(value().value, isNull);
+  });
+
+  test('a colour lookup that fails gives none, not loading', () async {
+    build();
+    covers.loads.single.complete(_files);
+    await pumpEventQueue();
+    port.answers.single.completeError(StateError('boom'));
+    await pumpEventQueue();
+    expect(value().hasValue, isTrue);
+    expect(value().value, isNull);
+  });
+}
+
+class _ThrowingCovers extends FakeRemoteCovers {
+  @override
+  RemoteCoverLoad load(RemoteCoverRef ref, {bool urgent = false}) =>
+      throw StateError('boom');
 }

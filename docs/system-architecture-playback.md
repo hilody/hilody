@@ -126,9 +126,10 @@ stored), never derived from the locator.
   (`media/state/remote_cover_colors_provider.dart`: loading -> `Pending`,
   data(null) -> `None`, data(colours) -> `Found`; no key and no remote ->
   `None`). The request is the one Now Playing's full cover uses, so both share
-  one load. While the cover loads or retries after a temporary miss the result
-  is `Pending` before the first answer, then `None` stays `None` until the
-  colours arrive.
+  one load. Before the first cover answer the result is `Pending`; after a
+  temporary miss it is `None`, and when the retry finds the files it goes
+  `None` -> `Pending` (colours computing) -> `Found`. The theme ignores
+  `Pending`, so it keeps `None`'s look until `Found`.
   A track change drops the old track's subscriptions, and a track info answer
   about another track is ignored, so a late result of a skipped track cannot
   show. Consumers ignore `Pending` (keep the previous colours).

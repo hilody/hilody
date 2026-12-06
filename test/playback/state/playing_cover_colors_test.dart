@@ -428,4 +428,51 @@ void main() {
       _blue,
     ]);
   });
+
+  test('real providers: skip while the old cover is still loading', () async {
+    final covers = FakeRemoteCovers();
+    final port = _FakePort();
+    extraOverrides = [
+      remoteCoversProvider.overrideWithValue(covers),
+      remoteCoverColorsSourceProvider.overrideWithValue(port),
+    ];
+    build();
+    addTearDown(covers.close);
+    const filesA = RemoteCoverFiles(
+      thumbPath: '/ta',
+      fullPath: '/fa',
+      coverKey: 'ka',
+    );
+    const filesB = RemoteCoverFiles(
+      thumbPath: '/tb',
+      fullPath: '/fb',
+      coverKey: 'kb',
+    );
+
+    nowFeed.add(_np(1));
+    await settle();
+    infoFeeds[1]!.add(_remoteInfo(1));
+    await settle();
+    expect(covers.loads, hasLength(1));
+
+    nowFeed.add(_np(2));
+    await settle();
+    infoFeeds[2]!.add(_remoteInfo(2));
+    await settle();
+    expect(covers.loads.first.released, isTrue);
+    // A's cover answers late: nobody listens, the port is never asked.
+    covers.loads.first.complete(filesA);
+    await settle();
+    expect(port.calls, isEmpty);
+    expect(value(), const PlayingCoverColorsPending());
+
+    covers.loads.last.complete(filesB);
+    await settle();
+    port.answers.single.complete(_blue);
+    await settle();
+    expect(value(), const PlayingCoverColorsFound(_blue));
+    expect(seen.whereType<PlayingCoverColorsFound>().map((f) => f.colors), [
+      _blue,
+    ]);
+  });
 }
