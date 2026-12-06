@@ -24,11 +24,22 @@ List<OnlineCard> detailPlayAll(DetailKey key, DetailLoaded state) => [
 /// The track cards after the `tracks` rows in [detailPlayAll]: an artist's
 /// `list` and `top` sections in screen order (not those already in the
 /// loaded rows); empty for an album.
-List<OnlineCard> detailSectionTracks(DetailKey key, DetailLoaded state) {
-  if (key.kind != OnlineCardKind.artist) return const [];
-  final seen = {for (final c in detailRowQueue(state)) c.id};
+List<OnlineCard> detailSectionTracks(DetailKey key, DetailLoaded state) =>
+    sectionTracksAfterRows(key.kind, detailRowQueue(state), state.sections);
+
+/// The one rule of "section tracks after the rows", shared by the page and
+/// by a card's play and save: for an artist, the track cards of the
+/// non-shelf [sections] (shelves hold other kinds of things) in order, minus
+/// the ids of [rows]; a repeated id counts once. Empty for any other kind.
+List<OnlineCard> sectionTracksAfterRows(
+  OnlineCardKind kind,
+  List<OnlineCard> rows,
+  List<PageSection> sections,
+) {
+  if (kind != OnlineCardKind.artist) return const [];
+  final seen = {for (final c in rows) c.id};
   return [
-    for (final s in state.sections)
+    for (final s in sections)
       if (s.layout != SectionLayout.shelf)
         for (final c in s.cards)
           if (c.kind == OnlineCardKind.track && seen.add(c.id)) c,

@@ -9795,11 +9795,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineKindArtist => 'Nghệ sĩ';
 
   @override
-  String onlineKindLine(String kind, String artist) {
-    return '$kind · $artist';
-  }
-
-  @override
   String get onlinePlay => 'Phát';
 
   @override

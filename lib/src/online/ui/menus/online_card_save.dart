@@ -12,16 +12,19 @@ import '../../domain/contract/online_detail.dart' show DetailRead;
 import '../../domain/contract/source_scripts.dart';
 import '../../domain/failure/online_failure.dart';
 import '../../domain/paging/card_page_merge.dart';
-import '../../state/actions/online_fetch_play.dart' show detailPlayCards;
+import '../../state/actions/online_fetch_play.dart'
+    show detailRowCards, detailTailCards;
 import '../../state/detail/detail_call.dart';
 import '../../state/online_browse_providers.dart';
 import 'online_save_flow.dart';
 
 final _log = Logger('online.card_save');
 
-/// Saves an album or playlist [card] as a playlist: one `album` / `playlist`
-/// run (cancelled with [cancel]), then the same path as the page: at once, or
-/// through the dialog seeded with that first answer.
+/// Saves an album, playlist or artist [card] as a playlist: one page run
+/// (cancelled with [cancel]), then the same path as the page: at once, or
+/// through the dialog seeded with that first answer. The rows are the page's
+/// own `tracks` (paging follows them); an artist's list sections come after
+/// as the tail, as on the page.
 Future<void> saveDetailCard(
   ProviderContainer container,
   BuildContext root, {
@@ -72,8 +75,9 @@ Future<void> saveDetailCard(
     case OnlineFailed():
       showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
     case OnlineOk(:final value):
-      final tracks = detailPlayCards(card.kind, value.detail);
-      if (tracks.isEmpty) {
+      final tracks = detailRowCards(value.detail);
+      final tail = detailTailCards(card.kind, value.detail);
+      if (tracks.isEmpty && tail.isEmpty) {
         showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
         return;
       }
@@ -90,6 +94,7 @@ Future<void> saveDetailCard(
           seenNext: first.seenNext,
           pages: first.pages,
           total: value.detail.header?.trackCount,
+          tail: tail,
         ),
       );
   }

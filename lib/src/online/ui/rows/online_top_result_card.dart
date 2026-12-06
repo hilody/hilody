@@ -1,46 +1,47 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/detail/detail_tint.dart';
 import '../../domain/contract/online_card.dart';
+import '../../state/actions/online_copy_link.dart' show copyableLinkProvider;
 import '../../state/search/online_list_key.dart' show OnlineListKey;
-import 'online_card_cover.dart';
-import 'online_card_kind_label.dart';
+import 'online_card_cover.dart' show onlineCardCoverRef;
 import 'online_card_open.dart';
+import 'online_top_result_buttons.dart';
+import 'online_top_result_content.dart';
 import 'online_top_result_text.dart';
 
-/// The "top result" card of a results page: cover, title, "kind · artist" and
-/// a [Phát] button (and [Radio] when [onRadio] is given). What the card does
-/// is [OnlineCardActions]' rule: a track plays with [onPlay] (the card and
-/// the button) and opens the song menu; an album, playlist or artist opens its
-/// page. A card that does nothing has no button, no ripple and no tap action,
-/// but is still focusable.
+/// The "top result" card of a results page: cover, title, two lines (no kind
+/// word, see [onlineTopResultLines]) and a right-aligned button group
+/// ([onlineTopResultButtons]: Phát · ♥ · ⋮ for a track; Phát · Thêm vào… · ⋮
+/// for an album, playlist or artist with a page; only ⋮ when the card has no
+/// page but a link to copy). What the card itself does is
+/// [OnlineCardActions]' rule: a track plays with [onPlay] and opens the song
+/// menu; an album, playlist or artist opens its page. The cover palette tints
+/// the surface once known.
 ///
-/// Mobile puts the button on a row under the text (indented to the text
-/// start); desktop puts it beside the text.
-class OnlineTopResultCard extends StatefulWidget {
+/// Mobile puts the group on its own row under the head (card 160 high with
+/// it, 96 without); desktop puts it at the end of the head row (96).
+class OnlineTopResultCard extends ConsumerStatefulWidget {
   const OnlineTopResultCard({
     super.key,
     required this.card,
     required this.listKey,
     this.onPlay,
-    this.onRadio,
   });
 
   final OnlineCard card;
   final OnlineListKey listKey;
   final PlayCard? onPlay;
 
-  /// Starts a radio from a track card; null = no Radio button.
-  final VoidCallback? onRadio;
-
-  static const double _cover = 72;
-
   @override
-  State<OnlineTopResultCard> createState() => _OnlineTopResultCardState();
+  ConsumerState<OnlineTopResultCard> createState() =>
+      _OnlineTopResultCardState();
 }
 
-class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
+class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
   bool _focused = false;
 
   /// `KFocusRing` puts its child in a `Stack` once the ring shows, which
@@ -61,8 +62,8 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
     super.dispose();
   }
 
-  /// The ring marks the card itself: focus is on it, not on its button
-  /// (which draws its own focus) and not elsewhere.
+  /// The ring marks the card itself: focus is on it, not on a button of its
+  /// group (each draws its own focus) and not elsewhere.
   void _syncFocus() {
     final ctx = FocusManager.instance.primaryFocus?.context;
     var own =
@@ -71,7 +72,7 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
         ctx.findAncestorStateOfType<_OnlineTopResultCardState>() == this;
     if (own) {
       ctx.visitAncestorElements((e) {
-        if (e.widget is ButtonStyleButton) own = false;
+        if (e.widget is OnlineTopResultButtonGroup) own = false;
         return own && e.widget is! OnlineTopResultCard;
       });
     }
@@ -79,109 +80,109 @@ class _OnlineTopResultCardState extends State<OnlineTopResultCard> {
   }
 
   @override
-  Widget build(BuildContext context) => OnlineCardActions(
-    card: widget.card,
-    listKey: widget.listKey,
-    onPlay: widget.onPlay,
-    builder: _surface,
-  );
+  Widget build(BuildContext context) {
+    final card = widget.card;
+    return OnlineCardActions(
+      card: card,
+      listKey: widget.listKey,
+      onPlay: widget.onPlay,
+      // Only a card that is not a track and has no page can still have a link
+      // that copies; the answer is watched for that card alone.
+      builder: (context, tap) =>
+          tap == null && card.kind != OnlineCardKind.track
+          ? Consumer(
+              builder: (context, ref, _) =>
+                  _surface(context, tap, _linkCopyable(ref)),
+            )
+          : _surface(context, tap, false),
+    );
+  }
 
-  Widget _surface(BuildContext context, VoidCallback? tap) {
+  bool _linkCopyable(WidgetRef ref) {
+    final url = widget.card.webUrl;
+    return url != null &&
+        (ref
+                .watch(copyableLinkProvider((widget.listKey.installId, url)))
+                .value ??
+            false);
+  }
+
+  Widget _surface(BuildContext context, VoidCallback? tap, bool linkCopyable) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final card = widget.card;
-    final artist = card.artist;
-    final kind = onlineCardKindLabel(l10n, card.kind);
-    final playable = card.kind == OnlineCardKind.track && tap != null;
-    final radio = widget.onRadio;
-    final button = !playable
-        ? null
-        : Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: KSpace.x2,
-            children: [
-              FilledButton.icon(
-                onPressed: tap,
-                icon: Icon(KIcons.play, size: KIconSize.xs),
-                label: Text(l10n.onlinePlay),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, KLayout.compactButton),
-                ),
-              ),
-              if (radio != null)
-                OutlinedButton.icon(
-                  onPressed: radio,
-                  icon: Icon(KIcons.trend, size: KIconSize.xs),
-                  label: Text(l10n.onlineKindRadio),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, KLayout.compactButton),
-                  ),
-                ),
-            ],
-          );
-    final head = Row(
-      spacing: KSpace.x4,
-      children: [
-        OnlineCardCover(
-          installId: widget.listKey.installId,
-          card: card,
-          dimension: OnlineTopResultCard._cover,
-          radius: KMediaCard.coverRadius,
-        ),
-        Expanded(
-          child: OnlineTopResultText(
-            card.title,
-            artist == null ? kind : l10n.onlineKindLine(kind, artist),
-          ),
-        ),
-        if (!mobile && button != null) button,
-      ],
+    final isTrack = card.kind == OnlineCardKind.track;
+    final play = widget.onPlay;
+    final lines = onlineTopResultLines(l10n, card);
+    final buttons = onlineTopResultButtons(
+      context,
+      card: card,
+      listKey: widget.listKey,
+      onTrackPlay: isTrack && play != null ? () => play(card) : null,
+      // A page is what makes the tap of a card that is not a track.
+      hasPage: !isTrack && tap != null,
+      linkCopyable: linkCopyable,
     );
-    final content = mobile && button != null
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              head,
-              Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: OnlineTopResultCard._cover + KSpace.x4,
-                  top: KSpace.x4,
-                ),
-                child: button,
-              ),
-            ],
-          )
-        : head;
-    final label = artist == null
-        ? '${card.title}, $kind'
-        : '${card.title}, ${l10n.onlineKindLine(kind, artist)}';
+    // Cover and text read as one label ("title, line2, line3"); the buttons
+    // keep their own semantics.
+    final label = [card.title, ...lines].join(', ');
+    final inert = tap == null && buttons == null;
+    final content = OnlineTopResultContent(
+      installId: widget.listKey.installId,
+      card: card,
+      lines: lines,
+      buttons: buttons,
+      mobile: mobile,
+      labelled: !inert,
+      label: label,
+    );
     final framed = Focus(
-      // With an action the surface's own ink takes focus; without one the
-      // card still takes it so a keyboard user can land on it.
-      canRequestFocus: tap == null,
+      // With an action the surface's own ink takes focus, with buttons they
+      // do; a card with neither still takes it so a keyboard user can land.
+      canRequestFocus: tap == null && buttons == null,
       child: KFocusRing(
         focused: _focused,
         radius: KRadius.lg,
         inset: 2,
-        child: Material(
+        // The tint sits under the ink: the Material is transparent so the
+        // hover / pressed layers and the cover tint both show.
+        child: ClipRRect(
           key: _surfaceKey,
-          color: scheme.surfaceContainerHigh,
           borderRadius: KRadius.lg,
-          clipBehavior: Clip.antiAlias,
-          child: KPressable(
-            onTap: tap,
-            radius: KRadius.lg,
-            child: Padding(
-              padding: const EdgeInsets.all(KSpace.x3),
-              child: content,
+          child: Consumer(
+            builder: (context, ref, child) {
+              final tint = watchRemoteCoverTint(
+                ref,
+                onlineCardCoverRef(widget.listKey.installId, card),
+                // The same request as the card's cover thumbnail: one load.
+                urgent: false,
+              );
+              return CoverTintBackground(
+                palette: tint.palette,
+                loading: tint.loading,
+                base: scheme.surfaceContainerHigh,
+                alsoReadable: [scheme.primary],
+                child: child!,
+              );
+            },
+            child: Material(
+              type: MaterialType.transparency,
+              child: KPressable(
+                onTap: tap,
+                radius: KRadius.lg,
+                child: Padding(
+                  padding: const EdgeInsets.all(KSpace.x3),
+                  child: content,
+                ),
+              ),
             ),
           ),
         ),
       ),
     );
-    // A card that does nothing is read as one label (it has no button).
-    return tap == null
+    // A card that does nothing and has no button is one labelled node.
+    return inert
         ? Semantics(
             container: true,
             label: label,

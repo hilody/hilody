@@ -1,249 +1,388 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show Theme;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/media/domain/cover_colors.dart';
 import 'package:kanaru/src/media/domain/remote_covers.dart';
+import 'package:kanaru/src/media/state/remote_cover_colors_provider.dart';
 import 'package:kanaru/src/media/state/remote_covers_provider.dart';
+import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
-import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
+import 'package:kanaru/src/online/ui/rows/online_top_result_buttons.dart';
 import 'package:kanaru/src/online/ui/rows/online_top_result_card.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncData, AsyncLoading;
+import 'package:flutter_riverpod/misc.dart' show Override;
 
 import '../../support/fake_remote_covers.dart';
+import 'menus/menu_support.dart';
+import 'online_ui_support.dart' show sourceId;
 import 'results_test_support.dart';
 
-const _key = SearchListKey((installId: 'inst', query: 'q'));
+const _key = SearchListKey((installId: sourceId, query: 'q'));
+const _pages = OnlineCapabilities(album: true, artist: true, playlist: true);
 
-Future<void> _pump(
+AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
+
+OnlineCard _linked(OnlineCard c) => OnlineCard(
+  kind: c.kind,
+  id: c.id,
+  title: c.title,
+  artist: c.artist,
+  subtitle: c.subtitle,
+  webUrl: 'https://music.audius.co/${c.id}',
+);
+
+Future<MenuRig> _pump(
   WidgetTester tester,
-  Widget card, {
-  required double width,
-  FakeRemoteCovers? covers,
+  OnlineCard card, {
+  double width = 412,
+  bool onPlay = true,
+  OnlineCapabilities capabilities = _pages,
+  bool copyable = true,
+  List<Override> extra = const [],
 }) async {
-  tester.view.physicalSize = Size(width, 800);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        // The card opens no page: the plugin declares none.
-        onlineCapabilitiesProvider.overrideWith((ref, installId) => null),
-        if (covers != null) remoteCoversProvider.overrideWithValue(covers),
-      ],
-      child: MaterialApp(
-        theme: buildKanaruTheme(brightness: Brightness.light),
-        locale: const Locale('vi'),
-        localizationsDelegates: [
-          AppLocalizations.delegate,
-          ...GlobalMaterialLocalizations.delegates,
-        ],
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: Center(child: card)),
+  final rig = MenuRig(capabilities: capabilities, copyable: copyable);
+  await rig.pump(
+    tester,
+    Center(
+      child: OnlineTopResultCard(
+        card: card,
+        listKey: _key,
+        onPlay: onPlay ? (_) {} : null,
       ),
     ),
+    width: width,
+    extra: extra,
   );
+  return rig;
 }
 
+Finder _label(String label) => find.bySemanticsLabel(label);
+Finder get _play => find.text(_en.onlinePlay);
+Finder get _heart => _label(_en.libraryFavoriteLabel);
+Finder get _more => _label(_en.libraryMenuMore);
+Finder get _addTo => _label(_en.onlineAddTo);
+
+/// The card's surface (the first clip under it; the cover's comes later).
+Finder get _surface => find
+    .descendant(
+      of: find.byType(OnlineTopResultCard),
+      matching: find.byType(ClipRRect),
+    )
+    .first;
+double _height(WidgetTester tester) => tester.getSize(_surface).height;
+
+final _both = TargetPlatformVariant({
+  TargetPlatform.android,
+  TargetPlatform.linux,
+});
+
 void main() {
-  testWidgets('Radio shows only with onRadio and calls it', (tester) async {
-    var radios = 0;
-    await _pump(
+  group('lines', () {
+    testWidgets('a track: artist, then subtitle, album or length', (
       tester,
-      OnlineTopResultCard(
-        card: topSong,
-        listKey: _key,
-        onPlay: (_) {},
-        onRadio: () => radios++,
-      ),
-      width: 1400,
-    );
-    await tester.tap(find.bySemanticsLabel('Radio'));
-    expect(radios, 1);
-    await _pump(
-      tester,
-      OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) {}),
-      width: 1400,
-    );
-    expect(find.bySemanticsLabel('Radio'), findsNothing);
-  });
-
-  testWidgets('mobile: Radio sits beside Phát under the text', (tester) async {
-    await _pump(
-      tester,
-      OnlineTopResultCard(
-        card: topSong,
-        listKey: _key,
-        onPlay: (_) {},
-        onRadio: () {},
-      ),
-      width: 412,
-    );
-    expect(
-      tester.getCenter(find.bySemanticsLabel('Radio')).dy,
-      tester.getCenter(find.text('Phát')).dy,
-    );
-    expect(
-      tester.getTopLeft(find.text('Phát')).dy,
-      greaterThan(tester.getBottomLeft(find.text('Blinding Lights')).dy),
-    );
-  });
-
-  testWidgets('a track: both the card and Phát play', (tester) async {
-    final semantics = tester.ensureSemantics();
-    var plays = 0;
-    await _pump(
-      tester,
-      OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) => plays++),
-      width: 412,
-    );
-    expect(find.text('Bài hát · The Weeknd'), findsOneWidget);
-    await tester.tap(find.text('Phát'));
-    await tester.tap(find.text('Blinding Lights'));
-    expect(plays, 2);
-    expect(
-      tester.getSemantics(find.text('Phát')),
-      isSemantics(isButton: true, hasTapAction: true),
-    );
-    semantics.dispose();
-  });
-
-  testWidgets('mobile puts Phát under the text, desktop beside it', (
-    tester,
-  ) async {
-    await _pump(
-      tester,
-      OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) {}),
-      width: 412,
-    );
-    final title = tester.getTopLeft(find.text('Blinding Lights'));
-    final button = tester.getTopLeft(find.text('Phát'));
-    expect(button.dy, greaterThan(title.dy + 20));
-    final cover = tester.getTopLeft(find.byType(KCover)).dx;
-    // Indented to the start of the text: past the 72 dp cover and the gap.
-    expect(title.dx - cover, 88);
-    final buttonBox = tester.getTopLeft(find.byType(FilledButton)).dx;
-    expect(buttonBox, closeTo(title.dx, 0.5));
-
-    await _pump(
-      tester,
-      OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) {}),
-      width: 1280,
-    );
-    final t2 = tester.getTopLeft(find.text('Blinding Lights'));
-    final b2 = tester.getTopLeft(find.text('Phát'));
-    expect(b2.dx, greaterThan(t2.dx + 100));
-    expect(b2.dy, lessThan(t2.dy + 60));
-  });
-
-  testWidgets(
-    'mockup gaps: 16 under the head on mobile, 16 beside on desktop',
-    (tester) async {
-      await _pump(
-        tester,
-        OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) {}),
-        width: 412,
-      );
-      final coverBottom = tester.getBottomLeft(find.byType(KCover)).dy;
-      expect(tester.getTopLeft(find.byType(FilledButton)).dy - coverBottom, 16);
+    ) async {
+      await _pump(tester, topSong);
+      expect(find.text('The Weeknd'), findsOneWidget);
+      expect(find.text('3:20'), findsOneWidget);
+      expect(find.textContaining('·'), findsNothing, reason: 'no kind word');
+      expect(find.text(_en.onlineKindSong), findsNothing);
 
       await _pump(
         tester,
-        OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) {}),
-        width: 1280,
+        const OnlineCard(
+          kind: OnlineCardKind.track,
+          id: 't',
+          title: 'Blinding Lights',
+          artist: 'The Weeknd',
+          album: CardRef(name: 'After Hours'),
+          duration: Duration(minutes: 3),
+        ),
       );
-      final coverRight = tester.getTopRight(find.byType(KCover)).dx;
+      expect(find.text('After Hours'), findsOneWidget);
+      expect(find.text('3:00'), findsNothing, reason: 'album wins');
+
+      await _pump(
+        tester,
+        const OnlineCard(
+          kind: OnlineCardKind.track,
+          id: 't',
+          title: 'Blinding Lights',
+          artist: 'The Weeknd',
+          subtitle: '2019 single',
+          album: CardRef(name: 'After Hours'),
+        ),
+      );
+      expect(find.text('2019 single'), findsOneWidget);
+      expect(find.text('After Hours'), findsNothing, reason: 'subtitle wins');
+    });
+
+    testWidgets('a track: unknown artist, missing third line dropped', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const OnlineCard(
+          kind: OnlineCardKind.track,
+          id: 't',
+          title: 'Radio One',
+        ),
+      );
+      expect(find.text(_en.libraryInfoUnknownArtist), findsOneWidget);
+      // Exactly two parts: the title and the unknown-artist line.
       expect(
-        tester.getTopLeft(find.text('Blinding Lights')).dx - coverRight,
-        16,
+        find.bySemanticsLabel('Radio One, ${_en.libraryInfoUnknownArtist}'),
+        findsOneWidget,
       );
-    },
-  );
+    });
 
-  for (final card in [albumCard, artistCard, playlistCard]) {
-    testWidgets('${card.kind.name}: no button, not tappable', (tester) async {
+    testWidgets('album / playlist / artist: artist then subtitle, each '
+        'dropped when missing', (tester) async {
+      await _pump(
+        tester,
+        const OnlineCard(
+          kind: OnlineCardKind.album,
+          id: 'a',
+          title: 'After Hours',
+          artist: 'The Weeknd',
+          subtitle: '2020 · 14 songs',
+        ),
+      );
+      expect(find.text('The Weeknd'), findsOneWidget);
+      expect(find.text('2020 · 14 songs'), findsOneWidget);
+      expect(find.text(_en.onlineKindAlbum), findsNothing);
+
+      await _pump(
+        tester,
+        const OnlineCard(
+          kind: OnlineCardKind.playlist,
+          id: 'p',
+          title: "Today's Top Hits",
+          subtitle: '50 songs',
+        ),
+      );
+      expect(find.text('50 songs'), findsOneWidget);
+      expect(find.text(_en.onlineKindPlaylist), findsNothing);
+
+      await _pump(tester, artistCard);
+      expect(find.text('Dua Lipa'), findsOneWidget);
+      expect(find.text(_en.onlineKindArtist), findsNothing);
+    });
+
+    testWidgets('the card reads as "title, line 2, line 3", with buttons '
+        'too', (tester) async {
       final semantics = tester.ensureSemantics();
-      await _pump(
-        tester,
-        OnlineTopResultCard(card: card, listKey: _key),
-        width: 412,
-      );
-      expect(find.text('Phát'), findsNothing);
+      await _pump(tester, topSong);
+      expect(_label('Blinding Lights, The Weeknd, 3:20'), findsOneWidget);
+      expect(_play, findsOneWidget);
+      expect(_more, findsOneWidget, reason: 'buttons keep their semantics');
+
+      await _pump(tester, albumCard, capabilities: const OnlineCapabilities());
       expect(
-        tester.getSemantics(find.text(card.title)),
-        isNot(isSemantics(hasTapAction: true)),
+        tester.getSemantics(find.byType(OnlineTopResultCard)),
+        isSemantics(label: 'After Hours, The Weeknd'),
       );
       semantics.dispose();
     });
-  }
-
-  testWidgets('kind label without an artist', (tester) async {
-    await _pump(
-      tester,
-      OnlineTopResultCard(card: playlistCard, listKey: _key),
-      width: 412,
-    );
-    expect(find.text('Playlist'), findsOneWidget);
-    await _pump(
-      tester,
-      OnlineTopResultCard(card: albumCard, listKey: _key),
-      width: 412,
-    );
-    expect(find.text('Album · The Weeknd'), findsOneWidget);
   });
 
-  testWidgets('the ring marks the card, not its Phát button', (tester) async {
-    await _pump(
+  group('buttons', () {
+    testWidgets('a track: Phát, ♥, ⋮; nothing else', (tester) async {
+      await _pump(tester, topSong);
+      expect(_play, findsOneWidget);
+      expect(_heart, findsOneWidget);
+      expect(_more, findsOneWidget);
+      expect(_addTo, findsNothing);
+      expect(find.text('Radio'), findsNothing);
+    });
+
+    testWidgets('a track nobody plays keeps ♥ and ⋮ without Phát', (
       tester,
-      OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) {}),
-      width: 412,
-    );
-    bool ring() => tester.widget<KFocusRing>(find.byType(KFocusRing)).focused;
-    bool inButton(FocusNode n) {
-      var found = false;
-      n.context?.visitAncestorElements((e) {
-        if (e.widget is ButtonStyleButton) found = true;
-        return !found;
+    ) async {
+      await _pump(tester, topSong, onPlay: false);
+      expect(_play, findsNothing);
+      expect(_heart, findsOneWidget);
+      expect(_more, findsOneWidget);
+    });
+
+    for (final card in [albumCard, artistCard, playlistCard]) {
+      testWidgets('${card.kind.name} with a page: Phát, Thêm vào…, ⋮', (
+        tester,
+      ) async {
+        await _pump(tester, card);
+        expect(_play, findsOneWidget);
+        expect(_addTo, findsOneWidget);
+        expect(_more, findsOneWidget);
+        expect(_heart, findsNothing);
       });
-      return found;
+
+      testWidgets('${card.kind.name} without a page and a copyable link: '
+          'only ⋮', (tester) async {
+        await _pump(
+          tester,
+          _linked(card),
+          capabilities: const OnlineCapabilities(),
+        );
+        expect(_more, findsOneWidget);
+        expect(_play, findsNothing);
+        expect(_addTo, findsNothing);
+      });
+
+      testWidgets('${card.kind.name} without a page and no usable link: no '
+          'buttons', (tester) async {
+        await _pump(
+          tester,
+          _linked(card),
+          capabilities: const OnlineCapabilities(),
+          copyable: false,
+        );
+        expect(_more, findsNothing);
+        expect(_play, findsNothing);
+        await _pump(tester, card, capabilities: const OnlineCapabilities());
+        expect(_more, findsNothing, reason: 'no link at all');
+      });
     }
 
-    bool inCard(FocusNode n) =>
-        n.context?.findAncestorWidgetOfExactType<OnlineTopResultCard>() != null;
-
-    final nodes = FocusManager.instance.rootScope.descendants
-        .where((n) => n.canRequestFocus && inCard(n))
-        .toList();
-    var onSurface = false;
-    for (final n in nodes) {
-      n.requestFocus();
-      await tester.pumpAndSettle();
-      if (inButton(n)) {
-        expect(ring(), isFalse, reason: 'focus on the button');
-      } else if (ring()) {
-        onSurface = true;
-      }
-    }
-    expect(onSurface, isTrue, reason: 'focus on the card surface');
-  });
-
-  testWidgets('a card that does nothing reads as title and kind', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    await _pump(
+    testWidgets('the group is right-aligned, gap 4, icon buttons 36', (
       tester,
-      OnlineTopResultCard(card: albumCard, listKey: _key),
-      width: 412,
-    );
-    expect(
-      tester.getSemantics(find.byType(OnlineTopResultCard)),
-      isSemantics(label: 'After Hours, Album · The Weeknd'),
-    );
-    semantics.dispose();
+    ) async {
+      await _pump(tester, topSong, width: 1280);
+      final card = tester.getRect(_surface);
+      final more = tester.getRect(_more);
+      // 12 padding to the card's edge.
+      expect(card.right - more.right, 12);
+      expect(more.size, const Size(36, 36));
+      expect(tester.getSize(_heart), const Size(36, 36));
+      expect(
+        tester.getRect(_more).left - tester.getRect(_heart).right,
+        KSpace.x1,
+      );
+    });
   });
 
-  testWidgets('the cover comes from the port with the given install id', (
+  group('layout', () {
+    testWidgets('mobile card with buttons is 160 high, without 96; desktop '
+        'always 96', (tester) async {
+      await _pump(tester, topSong);
+      expect(_height(tester), 160);
+      await _pump(tester, _linked(albumCard), capabilities: _pages);
+      expect(_height(tester), 160);
+      await _pump(
+        tester,
+        _linked(albumCard),
+        capabilities: const OnlineCapabilities(),
+      );
+      expect(_height(tester), 160, reason: 'a ⋮-only card has its row too');
+      await _pump(tester, albumCard, capabilities: const OnlineCapabilities());
+      expect(_height(tester), 96);
+
+      await _pump(tester, topSong, width: 1280);
+      expect(_height(tester), 96);
+      await _pump(tester, albumCard, width: 1280);
+      expect(_height(tester), 96);
+    }, variant: _both);
+
+    testWidgets('mobile: group on its own row, aligned to the end, 16 under '
+        'the head; desktop: beside the text', (tester) async {
+      await _pump(tester, topSong);
+      final cover = tester.getBottomLeft(find.byType(KCover)).dy;
+      final row = tester.getRect(_more);
+      // 16 gap, then the row centres the 36 dp button in its 48 dp.
+      expect(row.top - cover, 16 + 6);
+      expect(tester.getRect(_surface).right - row.right, 12);
+
+      await _pump(tester, topSong, width: 1280);
+      final title = tester.getTopLeft(find.text('Blinding Lights'));
+      final cover2 = tester.getTopRight(find.byType(KCover)).dx;
+      expect(title.dx - cover2, 16);
+      expect(tester.getTopLeft(_play).dx, greaterThan(title.dx + 100));
+      expect(
+        tester.getCenter(_play).dy,
+        closeTo(tester.getCenter(find.byType(KCover)).dy, 1),
+      );
+    }, variant: _both);
+  });
+
+  group('focus', () {
+    testWidgets('the ring marks the card, never a button of its group', (
+      tester,
+    ) async {
+      await _pump(tester, topSong);
+      bool ring() => tester.widget<KFocusRing>(find.byType(KFocusRing)).focused;
+      bool inGroup(FocusNode n) =>
+          n.context
+              ?.findAncestorWidgetOfExactType<OnlineTopResultButtonGroup>() !=
+          null;
+      bool inCard(FocusNode n) =>
+          n.context?.findAncestorWidgetOfExactType<OnlineTopResultCard>() !=
+          null;
+      final nodes = FocusManager.instance.rootScope.descendants
+          .where((n) => n.canRequestFocus && inCard(n))
+          .toList();
+      var buttons = 0;
+      var onSurface = false;
+      for (final n in nodes) {
+        n.requestFocus();
+        await tester.pumpAndSettle();
+        if (inGroup(n)) {
+          buttons++;
+          expect(ring(), isFalse, reason: 'focus on a button');
+        } else if (ring()) {
+          onSurface = true;
+        }
+      }
+      expect(buttons, greaterThanOrEqualTo(3), reason: 'Phát, ♥, ⋮');
+      expect(onSurface, isTrue, reason: 'focus on the card surface');
+    });
+  });
+
+  group('tint', () {
+    CoverTintBackground tint(WidgetTester tester) =>
+        tester.widget<CoverTintBackground>(find.byType(CoverTintBackground));
+
+    testWidgets('no palette before the colours are known', (tester) async {
+      await _pump(
+        tester,
+        topSong,
+        extra: [
+          remoteCoverColorsProvider.overrideWith(
+            (ref, request) => const AsyncLoading(),
+          ),
+        ],
+      );
+      expect(tint(tester).palette, isNull);
+      expect(tint(tester).loading, isTrue);
+    });
+
+    testWidgets('the cover palette once they are; shares the thumbnail load '
+        'and keeps the primary colour readable', (tester) async {
+      final urgent = <bool>[];
+      await _pump(
+        tester,
+        topSong,
+        extra: [
+          remoteCoverColorsProvider.overrideWith((ref, request) {
+            urgent.add(request.urgent);
+            return const AsyncData(
+              CoverColors(seed: 0xFF000001, palette: [0xFF112233]),
+            );
+          }),
+        ],
+      );
+      expect(tint(tester).palette, [const Color(0xFF112233)]);
+      expect(tint(tester).loading, isFalse);
+      expect(urgent, isNotEmpty);
+      expect(urgent, everyElement(isFalse));
+      final scheme = Theme.of(tester.element(find.byType(CoverTintBackground)))
+          .colorScheme;
+      expect(tint(tester).alsoReadable, [scheme.primary]);
+    });
+  });
+
+  testWidgets('the cover comes from the port with the install id', (
     tester,
   ) async {
     const files = RemoteCoverFiles(
@@ -260,17 +399,13 @@ void main() {
     );
     await _pump(
       tester,
-      const OnlineTopResultCard(
-        card: card,
-        listKey: SearchListKey((installId: 'inst-9', query: 'q')),
-      ),
-      width: 412,
-      covers: covers,
+      card,
+      extra: [remoteCoversProvider.overrideWithValue(covers)],
     );
     await tester.pump();
     final cover = tester.widget<KCover>(find.byType(KCover));
     expect((cover.image! as FileImage).file.path, files.thumbPath);
-    expect(covers.loads.single.ref.installId, 'inst-9');
+    expect(covers.loads.single.ref.installId, sourceId);
     expect(covers.loads.single.ref.itemId, 'top-1');
   });
 }

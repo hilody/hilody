@@ -32,6 +32,9 @@ const coverTintTransition = Duration(milliseconds: 300);
 ///   [base]); the first palette fades in. Later behaviour is as without it.
 /// - [strength] (0-1): multiplies the stops' alpha. Applied on every frame
 ///   without touching the colour tween, so it can be animated by the caller.
+/// - [alsoReadable]: more text colours (a button label) that keep their
+///   contrast on the stops, besides the theme's `onSurface` and
+///   `onSurfaceVariant`.
 class CoverTintBackground extends StatefulWidget {
   const CoverTintBackground({
     super.key,
@@ -41,6 +44,7 @@ class CoverTintBackground extends StatefulWidget {
     this.strength = 1,
     this.fadeIn = false,
     this.base,
+    this.alsoReadable = const [],
   });
 
   final List<Color>? palette;
@@ -48,6 +52,7 @@ class CoverTintBackground extends StatefulWidget {
   final double strength;
   final bool fadeIn;
   final Color? base;
+  final List<Color> alsoReadable;
   final Widget child;
 
   @override
@@ -159,6 +164,7 @@ class _CoverTintBackgroundState extends State<CoverTintBackground>
               onSurface: scheme.onSurface,
               onSurfaceVariant: scheme.onSurfaceVariant,
               brightness: scheme.brightness,
+              alsoReadable: widget.alsoReadable,
             ),
           );
     if (!_started) {

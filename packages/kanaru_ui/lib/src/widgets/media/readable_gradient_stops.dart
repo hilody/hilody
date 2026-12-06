@@ -18,12 +18,16 @@ const _darkTint = 0.45, _lightTint = 0.35, _tintStep = 0.05;
 /// until the contrast holds (down to fully transparent). Two to four stops:
 /// one colour gives itself and a shade of it toward the surface. An empty
 /// palette gives two transparent stops.
+///
+/// [alsoReadable] are further text colours (a button label) that must keep
+/// the same contrast on the blend; empty by default.
 List<Color> readableGradientStops(
   List<Color> palette, {
   required Color base,
   required Color onSurface,
   required Color onSurfaceVariant,
   required Brightness brightness,
+  List<Color> alsoReadable = const [],
 }) {
   if (palette.isEmpty) return const [Color(0x00000000), Color(0x00000000)];
   final dark = brightness == Brightness.dark;
@@ -36,6 +40,7 @@ List<Color> readableGradientStops(
       _readableTint(color, opaqueBase, [
         onSurface,
         onSurfaceVariant,
+        ...alsoReadable,
       ], dark ? _darkTint : _lightTint),
   ];
 }

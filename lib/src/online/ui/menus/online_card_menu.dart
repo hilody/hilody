@@ -27,7 +27,8 @@ class OnlineCardMenuActions {
 }
 
 /// The menu of an album, playlist or artist card, as plain data. The third
-/// line of the header is the source. Playing needs a fetch, so it happens
+/// line of the header is the source. A card without a page ([hasPage] false)
+/// keeps the link row only. Playing needs a fetch, so it happens
 /// after the menu is chosen, never while it is built.
 MenuSpec buildOnlineCardMenu({
   required AppLocalizations l10n,
@@ -36,6 +37,7 @@ MenuSpec buildOnlineCardMenu({
   required String sourceName,
   required bool canCopyLink,
   required OnlineCardMenuActions actions,
+  bool hasPage = true,
 }) {
   final save = actions.save;
   return MenuSpec(
@@ -51,21 +53,22 @@ MenuSpec buildOnlineCardMenu({
       art: TrackArt.remote(onlineCardCoverRef(installId, card), seed: card.id),
     ),
     groups: [
-      [
-        MenuItemSpec(
-          MenuItemId.play,
-          icon: KIcons.play,
-          title: l10n.libraryPlay,
-          action: MenuAction.run(actions.play),
-        ),
-        MenuItemSpec(
-          MenuItemId.shuffle,
-          icon: KIcons.shuffle,
-          title: l10n.libraryShuffle,
-          action: MenuAction.run(actions.shuffle),
-        ),
-      ],
-      if (save != null)
+      if (hasPage)
+        [
+          MenuItemSpec(
+            MenuItemId.play,
+            icon: KIcons.play,
+            title: l10n.libraryPlay,
+            action: MenuAction.run(actions.play),
+          ),
+          MenuItemSpec(
+            MenuItemId.shuffle,
+            icon: KIcons.shuffle,
+            title: l10n.libraryShuffle,
+            action: MenuAction.run(actions.shuffle),
+          ),
+        ],
+      if (hasPage && save != null)
         [
           MenuItemSpec(
             MenuItemId.playlistSaveAs,

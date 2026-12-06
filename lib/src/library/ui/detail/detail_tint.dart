@@ -76,12 +76,17 @@ DetailTint watchCoverTint(WidgetRef ref, String? coverKey) {
 
 /// The tint of a plugin item's cover [cover] (null: none), read with the same
 /// urgent request as the full-size cover the page shows, so both share one
+/// load. A thumbnail shown elsewhere passes `urgent: false` to share its
 /// load. Loading while the cover or its colours are not known yet; no cover,
 /// a miss, gray or an error leave the page untinted.
-DetailTint watchRemoteCoverTint(WidgetRef ref, RemoteCoverRef? cover) {
+DetailTint watchRemoteCoverTint(
+  WidgetRef ref,
+  RemoteCoverRef? cover, {
+  bool urgent = true,
+}) {
   if (cover == null) return DetailTint.none;
   final colors = ref.watch(
-    remoteCoverColorsProvider((ref: cover, urgent: true)),
+    remoteCoverColorsProvider((ref: cover, urgent: urgent)),
   );
   if (!colors.hasValue) {
     return colors.hasError ? DetailTint.none : const DetailTint(loading: true);

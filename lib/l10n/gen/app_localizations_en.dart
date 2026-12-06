@@ -10535,11 +10535,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineKindArtist => 'Artist';
 
   @override
-  String onlineKindLine(String kind, String artist) {
-    return '$kind · $artist';
-  }
-
-  @override
   String get onlinePlay => 'Play';
 
   @override

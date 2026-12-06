@@ -8399,17 +8399,6 @@
   "onlineKindAlbum": "Album",
   "onlineKindPlaylist": "Playlist",
   "onlineKindArtist": "Artist",
-  "onlineKindLine": "{kind} · {artist}",
-  "@onlineKindLine": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "artist": {
-        "type": "String"
-      }
-    }
-  },
   "onlinePlay": "Play",
   "onlineLoadingMore": "Loading more…",
   "onlineNoResults": "{source} has no results for “{query}”.",
