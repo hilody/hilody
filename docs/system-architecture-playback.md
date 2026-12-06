@@ -119,7 +119,16 @@ stored), never derived from the locator.
   `PlayingCoverColors`: `Pending` (player not ready, or a step still loading),
   `Found(CoverColors)` or `None` (settled, no colours: nothing playing, no
   cover, gray cover, colours not computed). It is one declarative `ref.watch`
-  chain: playing track id, `trackInfoProvider(id)`, `coverColorsProvider(key)`.
+  chain: playing track id, `trackInfoProvider(id)`, then the art of the track
+  (`TrackArt.of(info)`): its local cover key first (`coverColorsProvider(key)`,
+  unchanged), else its plugin cover through
+  `remoteCoverColorsProvider((ref: remote, urgent: true))`
+  (`media/state/remote_cover_colors_provider.dart`: loading -> `Pending`,
+  data(null) -> `None`, data(colours) -> `Found`; no key and no remote ->
+  `None`). The request is the one Now Playing's full cover uses, so both share
+  one load. While the cover loads or retries after a temporary miss the result
+  is `Pending` before the first answer, then `None` stays `None` until the
+  colours arrive.
   A track change drops the old track's subscriptions, and a track info answer
   about another track is ignored, so a late result of a skipped track cannot
   show. Consumers ignore `Pending` (keep the previous colours).

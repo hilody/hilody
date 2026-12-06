@@ -143,7 +143,7 @@ app id `io.github.kanaru313.kanaru_community`; inert until packaging installs th
 | `extension/` | Registry (duplicates, nav rules, flush hooks), license |
 | `foundation/` | ids, fractional keys, diacritic folding |
 | `library/` | Tabs, favorites, music folders, folder exclusion; `covers/` (dialog, changes, save job, crop); `playlists/` (repository, rules, sorts), `state/playlists/` (providers, write gate), `ui/playlist_common/`, `ui/songs/` (playlist row modes), `ui/menus/` hooks |
-| `media/` | Library keys, cover file layout, play context. `domain/remote_covers.dart` (`RemoteCovers` port, `RemoteCoverRef`, `RemoteCoverResult`, `NoRemoteCovers`; `RemoteCoverFiles.coverKey`), `domain/remote_cover_colors.dart` (`RemoteCoverColors` port, `NoRemoteCoverColors`), `state/remote_covers_provider.dart` (`remoteCoversProvider`, `remoteCoverProvider`), `state/remote_cover_colors_provider.dart` (`remoteCoverColorsSourceProvider`) |
+| `media/` | Library keys, cover file layout, play context. `domain/remote_covers.dart` (`RemoteCovers` port, `RemoteCoverRef`, `RemoteCoverResult`, `NoRemoteCovers`; `RemoteCoverFiles.coverKey`), `domain/remote_cover_colors.dart` (`RemoteCoverColors` port, `NoRemoteCoverColors`), `state/remote_covers_provider.dart` (`remoteCoversProvider`, `remoteCoverProvider`), `state/remote_cover_colors_provider.dart` (`remoteCoverColorsSourceProvider`, `remoteCoverColorsEnsureProvider`, `remoteCoverColorsProvider`: colours of a plugin item's cover as loading / data(null) / data(colours), read by `playingCoverColorsProvider`) |
 
 | `platform/` | Linux paths, settings store, device id, storage volumes, `Setting`, image pickers, picker leftovers |
 | `playback/` | Track info rows, narrow providers, `TrackCover` |

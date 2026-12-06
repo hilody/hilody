@@ -1,8 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/media/domain/cover_colors.dart';
+import 'package:kanaru/src/media/domain/remote_cover_colors.dart';
+import 'package:kanaru/src/media/domain/remote_covers.dart';
+import 'package:kanaru/src/media/domain/remote_track_info.dart';
+import 'package:kanaru/src/media/state/remote_cover_colors_provider.dart';
+import 'package:kanaru/src/media/state/remote_covers_provider.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/playback/domain/now_playing.dart';
@@ -11,6 +17,8 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/player_ready.dart';
 import 'package:kanaru/src/playback/state/playing_cover_colors.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
+
+import '../../support/fake_remote_covers.dart';
 
 class _Phase extends PlayerPhaseNotifier {
   _Phase(this._initial);
@@ -34,6 +42,46 @@ NowPlaying _np(int? id) => id == null
     ? NowPlaying.none
     : NowPlaying(entryId: id, trackId: TrackId(id), playing: true);
 
+TrackInfo _remoteInfo(int id, {String? coverKey}) => TrackInfo(
+  id: TrackId(id),
+  title: 't$id',
+  status: TrackAvailability.remote,
+  relPath: '',
+  coverKey: coverKey,
+  remote: RemoteTrackInfo(
+    sourceId: 1,
+    installId: 'inst',
+    locator: 'loc$id',
+    coverUrl: 'https://example.test/$id.jpg',
+  ),
+);
+
+RemoteCoverRef _refOf(int id) => remoteCoverOfTrack(_remoteInfo(id).remote!);
+
+/// Test feed behind the overridden `remoteCoverColorsProvider`: loading until
+/// a value is added to `remoteFeeds[ref]`.
+late Map<RemoteCoverRef, StreamController<CoverColors?>> _feeds;
+final _remoteFeed = StreamProvider.autoDispose
+    .family<CoverColors?, RemoteCoverRequest>(
+      (ref, req) =>
+          (_feeds[req.ref] ??= StreamController<CoverColors?>.broadcast())
+              .stream,
+    );
+
+/// One pending colour answer per call.
+class _FakePort implements RemoteCoverColors {
+  final calls = <RemoteCoverFiles>[];
+  final answers = <Completer<CoverColors?>>[];
+
+  @override
+  Future<CoverColors?> colorsOf(RemoteCoverFiles files) {
+    calls.add(files);
+    final c = Completer<CoverColors?>();
+    answers.add(c);
+    return c.future;
+  }
+}
+
 const _red = CoverColors(seed: 0xFFC62828, palette: [0xFFC62828]);
 const _blue = CoverColors(seed: 0xFF1E88E5, palette: [0xFF1E88E5]);
 
@@ -44,6 +92,9 @@ void main() {
   late ProviderContainer c;
   late List<PlayingCoverColors> seen;
   late _Phase phase;
+  late Map<RemoteCoverRef, StreamController<CoverColors?>> remoteFeeds;
+  late List<RemoteCoverRequest> remoteRequests;
+  late List<Override> extraOverrides;
 
   void build({PlayerPhase initial = PlayerPhase.ready}) {
     phase = _Phase(initial);
@@ -59,6 +110,7 @@ void main() {
           (ref, key) =>
               (colorFeeds[key] ??= StreamController<CoverColors?>()).stream,
         ),
+        ...extraOverrides,
       ],
     );
     addTearDown(c.dispose);
@@ -72,6 +124,15 @@ void main() {
     nowFeed = StreamController<NowPlaying>();
     infoFeeds = {};
     colorFeeds = {};
+    remoteFeeds = _feeds = {};
+    remoteRequests = [];
+    extraOverrides = [
+      // Controllable remote colours per request; null = loading.
+      remoteCoverColorsProvider.overrideWith((ref, req) {
+        remoteRequests.add(req);
+        return ref.watch(_remoteFeed(req));
+      }),
+    ];
   });
 
   // A close() that nobody listens to never completes, so it is not awaited.
@@ -225,5 +286,146 @@ void main() {
     nowFeed.add(const NowPlaying(entryId: 1, trackId: TrackId(1)));
     await settle();
     expect(seen, isEmpty);
+  });
+
+  test('remote track: pending while its colours load, then found', () async {
+    build();
+    nowFeed.add(_np(1));
+    await settle();
+    infoFeeds[1]!.add(_remoteInfo(1));
+    await settle();
+    expect(value(), const PlayingCoverColorsPending());
+    remoteFeeds[_refOf(1)]!.add(_red);
+    await settle();
+    expect(value(), const PlayingCoverColorsFound(_red));
+  });
+
+  test('remote track with no colours is none', () async {
+    build();
+    nowFeed.add(_np(1));
+    await settle();
+    infoFeeds[1]!.add(_remoteInfo(1));
+    await settle();
+    remoteFeeds[_refOf(1)]!.add(null);
+    await settle();
+    expect(value(), const PlayingCoverColorsNone());
+  });
+
+  test('the request is urgent, the one Now Playing uses', () async {
+    build();
+    nowFeed.add(_np(1));
+    await settle();
+    infoFeeds[1]!.add(_remoteInfo(1));
+    await settle();
+    expect(remoteRequests, [(ref: _refOf(1), urgent: true)]);
+  });
+
+  test('a local key wins over the plugin cover', () async {
+    build();
+    nowFeed.add(_np(1));
+    await settle();
+    infoFeeds[1]!.add(_remoteInfo(1, coverKey: 'a'));
+    await settle();
+    colorFeeds['a']!.add(_blue);
+    await settle();
+    expect(value(), const PlayingCoverColorsFound(_blue));
+    expect(remoteRequests, isEmpty);
+  });
+
+  test('skip remote A to B: A late colours never show', () async {
+    build();
+    nowFeed.add(_np(1));
+    await settle();
+    infoFeeds[1]!.add(_remoteInfo(1));
+    await settle();
+    nowFeed.add(_np(2));
+    await settle();
+    infoFeeds[2]!.add(_remoteInfo(2));
+    await settle();
+    remoteFeeds[_refOf(1)]!.add(_red);
+    await settle();
+    expect(value(), const PlayingCoverColorsPending());
+    remoteFeeds[_refOf(2)]!.add(_blue);
+    await settle();
+    expect(value(), const PlayingCoverColorsFound(_blue));
+    expect(seen.whereType<PlayingCoverColorsFound>().map((f) => f.colors), [
+      _blue,
+    ]);
+  });
+
+  test('remote, then local, then remote: each shows its own colours', () async {
+    build();
+    nowFeed.add(_np(1));
+    await settle();
+    infoFeeds[1]!.add(_remoteInfo(1));
+    await settle();
+    remoteFeeds[_refOf(1)]!.add(_red);
+    await settle();
+    expect(value(), const PlayingCoverColorsFound(_red));
+
+    nowFeed.add(_np(2));
+    await settle();
+    infoFeeds[2]!.add(_info(2, 'a'));
+    await settle();
+    colorFeeds['a']!.add(_blue);
+    await settle();
+    expect(value(), const PlayingCoverColorsFound(_blue));
+
+    nowFeed.add(_np(3));
+    await settle();
+    infoFeeds[3]!.add(_remoteInfo(3));
+    await settle();
+    remoteFeeds[_refOf(3)]!.add(_red);
+    await settle();
+    expect(value(), const PlayingCoverColorsFound(_red));
+  });
+
+  test('real providers: skip A to B while A colours are pending', () async {
+    final covers = FakeRemoteCovers();
+    final port = _FakePort();
+    extraOverrides = [
+      remoteCoversProvider.overrideWithValue(covers),
+      remoteCoverColorsSourceProvider.overrideWithValue(port),
+    ];
+    build();
+    addTearDown(covers.close);
+    const filesA = RemoteCoverFiles(
+      thumbPath: '/ta',
+      fullPath: '/fa',
+      coverKey: 'ka',
+    );
+    const filesB = RemoteCoverFiles(
+      thumbPath: '/tb',
+      fullPath: '/fb',
+      coverKey: 'kb',
+    );
+
+    nowFeed.add(_np(1));
+    await settle();
+    infoFeeds[1]!.add(_remoteInfo(1));
+    await settle();
+    covers.loads.single.complete(filesA);
+    await settle();
+    expect(port.calls, [filesA]);
+    expect(value(), const PlayingCoverColorsPending());
+
+    nowFeed.add(_np(2));
+    await settle();
+    infoFeeds[2]!.add(_remoteInfo(2));
+    await settle();
+    // A lost its only listener: its cover load is released.
+    expect(covers.loads.first.released, isTrue);
+    port.answers.first.complete(_red);
+    await settle();
+    expect(value(), const PlayingCoverColorsPending());
+
+    covers.loads.last.complete(filesB);
+    await settle();
+    port.answers.last.complete(_blue);
+    await settle();
+    expect(value(), const PlayingCoverColorsFound(_blue));
+    expect(seen.whereType<PlayingCoverColorsFound>().map((f) => f.colors), [
+      _blue,
+    ]);
   });
 }
