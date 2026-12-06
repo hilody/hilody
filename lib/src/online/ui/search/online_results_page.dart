@@ -13,7 +13,7 @@ import 'results_body.dart';
 /// Results of one search: no input, `[←]` and a header title that shows
 /// once "Kết quả cho “…”" has scrolled out of sight. [query] is the text as
 /// typed.
-class OnlineResultsPage extends StatelessWidget {
+class OnlineResultsPage extends StatefulWidget {
   const OnlineResultsPage({
     super.key,
     required this.installId,
@@ -24,11 +24,32 @@ class OnlineResultsPage extends StatelessWidget {
   final String query;
 
   @override
+  State<OnlineResultsPage> createState() => _OnlineResultsPageState();
+}
+
+class _OnlineResultsPageState extends State<OnlineResultsPage> {
+  /// The chosen filter input; null = "Tất cả". Kept here, not in the route,
+  /// so Back from a pushed page finds the chip and its rows as they were.
+  String? _chip;
+
+  @override
+  void didUpdateWidget(OnlineResultsPage old) {
+    super.didUpdateWidget(old);
+    // Another query or source starts on "Tất cả": a chip input of the old
+    // answer means nothing to the new one.
+    if (old.query.trim() != widget.query.trim() ||
+        old.installId != widget.installId) {
+      _chip = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final searchKey = (installId: installId, query: query.trim());
-    final title = AppLocalizations.of(context).onlineResultsTitle(query.trim());
+    final searchKey = (installId: widget.installId, query: widget.query.trim());
+    final title = AppLocalizations.of(context)
+        .onlineResultsTitle(widget.query.trim());
     return OnlineSourceGate(
-      installId: installId,
+      installId: widget.installId,
       builder: (context, source) => Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -53,8 +74,10 @@ class OnlineResultsPage extends StatelessWidget {
                     builder: (context, ref, _) => PageHeader(
                       title: title,
                       titleInContent: ref.watch(
-                        onlineSourceSearchProvider(searchKey)
-                            .select(showsResultsHeading),
+                        searchProviderFor(searchKey, _chip).select(
+                          (v) =>
+                              showsResultsHeading(v, chipChosen: _chip != null),
+                        ),
                       ),
                       shellActions: false,
                       onBack: () => leaveOnlinePage(context),
@@ -66,6 +89,8 @@ class OnlineResultsPage extends StatelessWidget {
                     child: ResultsBody(
                       searchKey: searchKey,
                       sourceName: source,
+                      chip: _chip,
+                      onChip: (c) => setState(() => _chip = c),
                     ),
                   ),
                 ),

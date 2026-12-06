@@ -11,15 +11,17 @@ import 'online_failure_view.dart';
 import 'results_skeleton.dart';
 
 /// Whether the "Kết quả cho “…”" heading is drawn: not for an empty answer
-/// or for no network, where the page is one message.
-bool showsResultsHeading(OnlineSearchView view) => switch (view) {
-  SearchLoading() || SearchResults() => true,
-  SearchEmpty() => false,
-  SearchFailed(:final failure) => switch (failureStyleOf(failure.kind)) {
-    OnlineFailureStyle.offline || OnlineFailureStyle.pluginMissing => false,
-    _ => true,
-  },
-};
+/// or for no network, where the page is one message. A chip that answered
+/// nothing ([chipChosen]) keeps the heading and the chips above its message.
+bool showsResultsHeading(OnlineSearchView view, {bool chipChosen = false}) =>
+    switch (view) {
+      SearchLoading() || SearchResults() => true,
+      SearchEmpty() => chipChosen,
+      SearchFailed(:final failure) => switch (failureStyleOf(failure.kind)) {
+        OnlineFailureStyle.offline || OnlineFailureStyle.pluginMissing => false,
+        _ => true,
+      },
+    };
 
 /// The slivers below the heading for a first page that has no rows: the
 /// skeleton, the empty answer or a failure. Rows come from the results body.

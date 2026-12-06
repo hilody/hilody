@@ -16118,6 +16118,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Genres'**
   String get onlineGenresTitle;
+
+  /// No description provided for @onlineFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get onlineFilterAll;
+
+  /// No description provided for @onlineFiltersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters of {source}'**
+  String onlineFiltersLabel(String source);
 }
 
 class _AppLocalizationsDelegate

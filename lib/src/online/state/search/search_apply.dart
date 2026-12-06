@@ -6,15 +6,18 @@ import 'rate_limit_window.dart';
 
 /// The view after the first page answered; null = abandoned, keep the state.
 /// [now] fixes `retryAt` once, when the failure arrives.
-OnlineSearchView? viewAfterFirst(OnlineResult<PageRead> result, DateTime now) =>
-    switch (result) {
-      OnlineAbandoned() => null,
-      OnlineFailed(:final failure) => _failedFirst(failure, now),
-      OnlineOk(:final value) => _firstView(value.page),
-    };
+OnlineSearchView? viewAfterFirst(
+  OnlineResult<PageRead> result,
+  DateTime now, {
+  bool oneKind = false,
+}) => switch (result) {
+  OnlineAbandoned() => null,
+  OnlineFailed(:final failure) => _failedFirst(failure, now),
+  OnlineOk(:final value) => _firstView(value.page, oneKind),
+};
 
-OnlineSearchView _firstView(OnlinePage page) {
-  final first = firstResults(page);
+OnlineSearchView _firstView(OnlinePage page, bool oneKind) {
+  final first = firstResults(page, oneKind: oneKind);
   return first.sections.isEmpty ? const SearchEmpty() : first;
 }
 

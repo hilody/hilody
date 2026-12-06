@@ -11018,4 +11018,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineGenresTitle => 'Genres';
+
+  @override
+  String get onlineFilterAll => 'All';
+
+  @override
+  String onlineFiltersLabel(String source) {
+    return 'Filters of $source';
+  }
 }

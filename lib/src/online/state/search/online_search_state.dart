@@ -56,6 +56,9 @@ final class SearchResults extends OnlineSearchView {
     this.pagesLoaded = 1,
     required this.rowsLoaded,
     this.paging = const PagingIdle(),
+    this.filters = const [],
+    this.oneKind = false,
+    this.grid = false,
   });
 
   /// Sections after merging every loaded page, in the plugin's order.
@@ -70,6 +73,16 @@ final class SearchResults extends OnlineSearchView {
   final int rowsLoaded;
   final PagingState paging;
 
+  /// The plugin's filters from the first page (empty input dropped).
+  final List<PageFilter> filters;
+
+  /// Answer of one filter: every section flattened into one untitled list.
+  final bool oneKind;
+
+  /// A one-kind answer drawn as a card grid; fixed by its first page so a
+  /// later page with a track never flips the layout.
+  final bool grid;
+
   SearchResults withPaging(PagingState paging) => SearchResults(
     sections: sections,
     pagingSection: pagingSection,
@@ -77,5 +90,8 @@ final class SearchResults extends OnlineSearchView {
     pagesLoaded: pagesLoaded,
     rowsLoaded: rowsLoaded,
     paging: paging,
+    filters: filters,
+    oneKind: oneKind,
+    grid: grid,
   );
 }

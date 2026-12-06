@@ -517,5 +517,14 @@
     }
   },
   "onlineDetailEmpty": "This page has no content yet.",
-  "onlineGenresTitle": "Genres"
+  "onlineGenresTitle": "Genres",
+  "onlineFilterAll": "All",
+  "onlineFiltersLabel": "Filters of {source}",
+  "@onlineFiltersLabel": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  }
 }

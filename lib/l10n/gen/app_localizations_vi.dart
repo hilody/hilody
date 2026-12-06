@@ -10256,4 +10256,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineGenresTitle => 'Thể loại';
+
+  @override
+  String get onlineFilterAll => 'Tất cả';
+
+  @override
+  String onlineFiltersLabel(String source) {
+    return 'Bộ lọc của $source';
+  }
 }

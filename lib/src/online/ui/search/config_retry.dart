@@ -20,11 +20,15 @@ class ConfigRetry extends ConsumerStatefulWidget {
   const ConfigRetry({
     super.key,
     required this.searchKey,
+    this.filter,
     required this.child,
     this.debounce = const Duration(seconds: 1),
   });
 
   final SearchKey searchKey;
+
+  /// The chip whose search retries; null = the unfiltered one.
+  final String? filter;
   final Widget child;
   final Duration debounce;
 
@@ -42,7 +46,7 @@ class _ConfigRetryState extends ConsumerState<ConfigRetry> {
   PluginConfigStatus? _last;
 
   OnlineSearchController get _search =>
-      ref.read(onlineSourceSearchProvider(widget.searchKey).notifier);
+      ref.read(searchProviderFor(widget.searchKey, widget.filter).notifier);
 
   @override
   void initState() {

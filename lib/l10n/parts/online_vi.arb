@@ -517,5 +517,14 @@
     }
   },
   "onlineDetailEmpty": "Trang này chưa có nội dung.",
-  "onlineGenresTitle": "Thể loại"
+  "onlineGenresTitle": "Thể loại",
+  "onlineFilterAll": "Tất cả",
+  "onlineFiltersLabel": "Bộ lọc của {source}",
+  "@onlineFiltersLabel": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  }
 }
