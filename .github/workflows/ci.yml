@@ -113,7 +113,7 @@ jobs:
           cache-bin: false
           save-if: ${{ github.ref == 'refs/heads/dev' }}
 
-      # fmt, unsafe grep, cargo audit, cargo deny, tests, clippy (no KANARU_PLUGIN_REPO: the
+      # fmt, unsafe grep, cargo audit, cargo deny, tests, clippy (no HILODY_PLUGIN_REPO: the
       # plugin compat test skips itself).
       - name: Rust gate
         run: tool/check_rust

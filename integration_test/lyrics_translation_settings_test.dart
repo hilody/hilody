@@ -44,7 +44,7 @@ import '../test/screens/settings/support/settings_host.dart';
 /// same file runs as a plain widget test and on the Linux device.
 ///
 /// It asserts state (finders, semantics, sizes), never pixels. The screenshots
-/// go to `/tmp/kanaru-it/shots-prc` (override with `KANARU_IT_SHOTS`) for
+/// go to `/tmp/kanaru-it/shots-prc` (override with `HILODY_IT_SHOTS`) for
 /// comparing with the mockups by eye; the window is 1400 px wide (desktop
 /// shell width, but the page is pumped without the shell chrome).
 ///
@@ -91,7 +91,7 @@ Future<void> _shot(WidgetTester tester, String name) async {
       final image = await layer.toImage(Offset.zero & view.size);
       final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
       final dir = Directory(
-        Platform.environment['KANARU_IT_SHOTS'] ?? '/tmp/kanaru-it/shots-prc',
+        Platform.environment['HILODY_IT_SHOTS'] ?? '/tmp/kanaru-it/shots-prc',
       )..createSync(recursive: true);
       File('${dir.path}/$name.png')
           .writeAsBytesSync(bytes.buffer.asUint8List());

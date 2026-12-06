@@ -241,12 +241,12 @@ fn cancelling_mid_decode_stops_at_the_next_packet() {
     );
 }
 
-/// Manual timing: `KANARU_WAVEFORM_FILE=/path/to/track.flac cargo test
+/// Manual timing: `HILODY_WAVEFORM_FILE=/path/to/track.flac cargo test
 /// --release -- --ignored --nocapture decode_time_of_a_real_file`.
 #[test]
-#[ignore = "needs a real file in KANARU_WAVEFORM_FILE"]
+#[ignore = "needs a real file in HILODY_WAVEFORM_FILE"]
 fn decode_time_of_a_real_file() {
-    let Ok(path) = std::env::var("KANARU_WAVEFORM_FILE") else {
+    let Ok(path) = std::env::var("HILODY_WAVEFORM_FILE") else {
         return;
     };
     let ext = std::path::Path::new(&path)

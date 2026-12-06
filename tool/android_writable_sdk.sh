@@ -17,8 +17,8 @@
 # Callers must trap kanaru_sdk_restore on EXIT / INT / TERM. It is safe to call
 # more than once and when setup did nothing. Needs `flutter` on PATH.
 
-KANARU_SDK_OVERRIDE_MADE=0
-KANARU_SDK_LOCK_BACKUP=""
+HILODY_SDK_OVERRIDE_MADE=0
+HILODY_SDK_LOCK_BACKUP=""
 
 kanaru_sdk_setup() {
   [ -f pubspec.yaml ] || { echo "android_writable_sdk: run from the repo root" >&2; return 1; }
@@ -43,22 +43,22 @@ kanaru_sdk_setup() {
   cp -rL "$sdk_pkg" "$copy" && chmod -R u+w "$copy" || return 1
 
   # Remember pubspec.lock: pub rewrites it with the override and again on restore.
-  KANARU_SDK_LOCK_BACKUP=$base/pubspec.lock.orig
-  if [ -f pubspec.lock ]; then cp pubspec.lock "$KANARU_SDK_LOCK_BACKUP"; else KANARU_SDK_LOCK_BACKUP=""; fi
+  HILODY_SDK_LOCK_BACKUP=$base/pubspec.lock.orig
+  if [ -f pubspec.lock ]; then cp pubspec.lock "$HILODY_SDK_LOCK_BACKUP"; else HILODY_SDK_LOCK_BACKUP=""; fi
 
   printf 'dependency_overrides:\n  integration_test:\n    path: %s\n' "$copy" >pubspec_overrides.yaml
-  KANARU_SDK_OVERRIDE_MADE=1
+  HILODY_SDK_OVERRIDE_MADE=1
   flutter pub get >/dev/null
 }
 
 kanaru_sdk_restore() {
-  [ "$KANARU_SDK_OVERRIDE_MADE" = 1 ] || return 0
-  KANARU_SDK_OVERRIDE_MADE=0
+  [ "$HILODY_SDK_OVERRIDE_MADE" = 1 ] || return 0
+  HILODY_SDK_OVERRIDE_MADE=0
   command rm -f pubspec_overrides.yaml
   flutter pub get >/dev/null || echo "android_writable_sdk: pub get failed while restoring" >&2
-  if [ -n "$KANARU_SDK_LOCK_BACKUP" ] && [ -f "$KANARU_SDK_LOCK_BACKUP" ] &&
-    ! cmp -s "$KANARU_SDK_LOCK_BACKUP" pubspec.lock; then
-    cp "$KANARU_SDK_LOCK_BACKUP" pubspec.lock
+  if [ -n "$HILODY_SDK_LOCK_BACKUP" ] && [ -f "$HILODY_SDK_LOCK_BACKUP" ] &&
+    ! cmp -s "$HILODY_SDK_LOCK_BACKUP" pubspec.lock; then
+    cp "$HILODY_SDK_LOCK_BACKUP" pubspec.lock
   fi
   return 0
 }

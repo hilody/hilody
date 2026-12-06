@@ -417,7 +417,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
   `audioEngineFactoryProvider`. `test/playback/support/fake_audio_engine.dart` is the scripted one;
   `fake_remote_playback.dart` and `fake_mpv_console.dart` (which models media_kit's real contract: `set` never throws,
   `get` returns `""` on error) serve the remote unit tests.
-  The libmpv smoke test runs only with `KANARU_MPV_SMOKE=1` (`ao=null`). Its `remote loopback` group runs
+  The libmpv smoke test runs only with `HILODY_MPV_SMOKE=1` (`ao=null`). Its `remote loopback` group runs
   `MediaKitEngine` against an in-test `shelf` server on `127.0.0.1` (token path, `audio/mpeg`, Range, request counts,
   a held first byte) and a test port: pin and read-back, local entries untouched, refusal with 0 requests and the next
   entry playing, a never-handed-out URL refused, commands under 1 s while an open waits, a 10 s first byte, no token in
@@ -1257,7 +1257,7 @@ ALAC in MP4, WAV/PCM.
   doubles, so memory is constant for any length. `finish()`: at most 1000 buckets, RMS per bucket, normalised to the loudest,
   square-rooted, 0..=255 (`u8`); silence is all zeros; under 10 ms is empty.
 - Measured: a 5-minute stereo 44.1 kHz FLAC decodes in about 0.28 s on the dev machine (`decode_time_of_a_real_file`, ignored
-  test, `KANARU_WAVEFORM_FILE`).
+  test, `HILODY_WAVEFORM_FILE`).
 
 **Bridge** (`kanaru_bridge/src/api/waveform.rs`). `WaveformJob` is an opaque handle (`new()` and `cancel()`, both sync);
 `waveform_levels(path, &job) -> WaveformDto { levels, duration_ms }` opens the path with `open_source`, then decodes on

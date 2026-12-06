@@ -47,7 +47,7 @@ Future<void> chatShot(WidgetTester tester, String name) async {
       final image = await layer.toImage(Offset.zero & view.size);
       final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
       final dir = Directory(
-        Platform.environment['KANARU_IT_SHOTS'] ??
+        Platform.environment['HILODY_IT_SHOTS'] ??
             '/tmp/kanaru-it/shots-ai-chat',
       )..createSync(recursive: true);
       File('${dir.path}/$name.png')

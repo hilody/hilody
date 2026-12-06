@@ -40,7 +40,7 @@ import 'support/ai_settings_shots.dart';
 /// and `09-plugins` by eye. The prompt editor (D2) is in
 /// `ai_prompt_editor_screens_test.dart`.
 ///
-/// Screenshots `NN-<state>-<shell>.png` go to `$KANARU_IT_SHOTS` (default
+/// Screenshots `NN-<state>-<shell>.png` go to `$HILODY_IT_SHOTS` (default
 /// `/tmp/kanaru-it/shots-ai-settings`).
 ///
 /// Not covered here (needs the chat UI, a real plugin or the phone): auto ask

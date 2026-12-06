@@ -26,7 +26,7 @@ import 'support/harness.dart';
 /// a tap plays, a long press selects, the album cards. Screenshots are for
 /// comparing with `mockups/` (04a) by eye and never fail the test: on Linux
 /// the app's own root layer to `/tmp/kanaru-it/shots/`, on Android the line
-/// `KANARU_SHOT <name>` and a pause, for the runner to `adb screencap`.
+/// `HILODY_SHOT <name>` and a pause, for the runner to `adb screencap`.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -66,7 +66,7 @@ void main() {
           File('${dir.path}/linux-grids-$full.png')
               .writeAsBytesSync(bytes.buffer.asUint8List());
         } else {
-          debugPrint('KANARU_SHOT $full');
+          debugPrint('HILODY_SHOT $full');
           await settle(3000);
         }
       } on Object catch (e) {
