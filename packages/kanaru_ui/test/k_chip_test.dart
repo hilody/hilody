@@ -259,7 +259,7 @@ void main() {
           width: 200,
           child: KTagRow(
             fixed: [KChip.tag(label: Text('Lời bài'))],
-            shrinking: [KChip.tag(label: Text('kanaru313'), outlined: true)],
+            shrinking: [KChip.tag(label: Text('hilody'), outlined: true)],
           ),
         ),
         textScale: 2,

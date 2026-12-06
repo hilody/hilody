@@ -24,7 +24,7 @@ void main() {
           .readAsStringSync(),
     ) as Map<String, Object?>;
     final catalog = okCatalog(json);
-    expect(catalog.entries, hasLength(22));
+    expect(catalog.entries, hasLength(24));
     expect(catalog.dropped, 0);
     for (final e in catalog.entries) {
       expect(e.kind, PluginKind.seekbar);

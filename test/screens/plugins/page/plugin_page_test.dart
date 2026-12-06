@@ -50,10 +50,7 @@ void main() {
         );
         expect(_inHeader('Plugin details'), findsOneWidget);
         expect(find.text('Demo'), findsOneWidget);
-        expect(
-          find.text('kanaru313 (self-declared) · version 3'),
-          findsOneWidget,
-        );
+        expect(find.text('hilody (self-declared) · version 3'), findsOneWidget);
         expect(byIconButton('Remove Demo'), findsOneWidget);
         final order = [
           'Details',

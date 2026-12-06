@@ -49,7 +49,7 @@ Future<void> _pump(
               row: StoreRowView(
                 installId: 'id-ai',
                 name: name,
-                author: 'kanaru313',
+                author: 'hilody',
                 kind: kind,
                 state: state,
               ),

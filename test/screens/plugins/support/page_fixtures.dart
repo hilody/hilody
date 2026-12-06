@@ -20,7 +20,7 @@ PluginRow pageRow({
   String origin = 'repo',
   String name = 'Demo',
   String kind = 'lyrics',
-  String? author = 'kanaru313',
+  String? author = 'hilody',
   List<String> hosts = const ['music.example.com'],
   int installedAt = 1762041600000,
   int updatedAt = 1762041600000,
