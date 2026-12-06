@@ -109,7 +109,8 @@ void main() {
   ) async {
     final h = await _open(tester);
     expect(find.text('Bài nổi bật'), findsOneWidget);
-    expect(byIconButton('Xem tất cả'), findsOneWidget);
+    // The cut list and the Album shelf each have one.
+    expect(byIconButton('Xem tất cả'), findsNWidgets(2));
     expect(find.byType(KMediaCard), findsNWidgets(5));
     // The compact number format puts its own kind of space in the text.
     expect(
@@ -128,7 +129,7 @@ void main() {
     tester,
   ) async {
     final h = await _open(tester);
-    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.tap(byIconButton('Xem tất cả').first);
     await tester.pumpAndSettle();
     expect(h.location, '/online/source/$sourceId/more');
     // The page lists all seven rows.
@@ -136,7 +137,7 @@ void main() {
     expect(find.text('7 bài'), findsOneWidget);
   });
 
-  testWidgets('a section of five rows or a shelf has no `›`', (tester) async {
+  testWidgets('a section of five rows has no `›`', (tester) async {
     await _open(
       tester,
       sections: [
@@ -148,6 +149,15 @@ void main() {
       ],
     );
     expect(byIconButton('Xem tất cả'), findsNothing);
+  });
+
+  testWidgets('a shelf `›` opens its cards as a grid', (tester) async {
+    final h = await _open(tester);
+    await tester.tap(byIconButton('Xem tất cả').last);
+    await tester.pumpAndSettle();
+    expect(h.location, '/online/source/$sourceId/more');
+    expect(find.text('Album'), findsWidgets);
+    expect(find.text('Hết danh sách'), findsOneWidget);
   });
 
   testWidgets('the artist\'s own tracks are plain rows with covers', (

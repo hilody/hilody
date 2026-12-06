@@ -74,9 +74,14 @@ class _LoadedState extends ConsumerState<_Loaded> {
     TabSeeAll(:final tab, :final section) => ref.watch(
       sourcePageProvider(key).select((s) => tabSeeAllSection(s, tab, section)),
     ),
-    ArtistSeeAll(:final id, :final section) => ref.watch(
-      onlineDetailProvider((browse: key, kind: OnlineCardKind.artist, id: id))
-          .select((s) => artistSeeAllSection(s, section)),
+    DetailSeeAll(:final kind, :final id, :final section) => ref.watch(
+      onlineDetailProvider((browse: key, kind: kind, id: id)).select(
+        (s) => detailSeeAllSection(
+          s,
+          section,
+          cutLists: kind == OnlineCardKind.artist,
+        ),
+      ),
     ),
     GenreSeeAll(:final input, :final section) => ref.watch(
       onlineGenrePageProvider((browse: key, input: input))

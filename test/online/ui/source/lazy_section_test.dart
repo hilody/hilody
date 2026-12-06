@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/browse/tab_state.dart';
 import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
@@ -69,6 +70,32 @@ void main() {
     );
     expect(find.text('Hot'), findsOneWidget);
     expect(find.byType(OnlineSongRow), findsNWidgets(3));
+  });
+
+  testWidgets('a loading lazy shelf has no ›', (tester) async {
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedSections(
+          [lazySection('Fresh', layout: SectionLayout.shelf)],
+          lazy: {0: const LazyLoading()},
+        ),
+      ),
+    );
+    expect(byIconButton('Xem tất cả'), findsNothing);
+  });
+
+  testWidgets('a loaded lazy shelf has a ›', (tester) async {
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedSections(
+          [lazySection('Fresh', layout: SectionLayout.shelf)],
+          lazy: {0: LazyLoaded(songs(3))},
+        ),
+      ),
+    );
+    expect(byIconButton('Xem tất cả'), findsOneWidget);
   });
 
   testWidgets('an empty answer draws nothing for the section', (tester) async {

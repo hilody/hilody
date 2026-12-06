@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
+import 'package:kanaru/src/online/domain/contract/script_call.dart';
 import 'package:kanaru/src/online/state/browse/browse_queue.dart';
 import 'package:kanaru/src/online/state/search/online_list_key.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
@@ -99,6 +100,39 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a titled shelf has `›` however few cards it has', (
+    tester,
+  ) async {
+    final asked = await _pump(
+      tester,
+      _section('Hot', 2, layout: SectionLayout.shelf),
+      maxListRows: null,
+    );
+    expect(byIconButton(_tooltip), findsOneWidget);
+    await tester.tap(byIconButton(_tooltip));
+    await tester.tap(find.text('Hot'));
+    expect(asked, hasLength(2));
+  });
+
+  testWidgets('a list with a `more` script has `›` even when short', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      PageSection(
+        title: 'Hot',
+        layout: SectionLayout.list,
+        cards: songs(3),
+        moreCall: const ScriptCall(
+          installId: 'audius',
+          script: 'tab.js',
+          input: 'x',
+        ),
+      ),
+    );
+    expect(byIconButton(_tooltip), findsOneWidget);
+  });
+
   testWidgets('Tab reaches `›` and Enter opens', (tester) async {
     final asked = await _pump(tester, _section('Hot', 6));
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -112,8 +146,8 @@ void main() {
     ('five rows', _section('Hot', 5), browseListRows),
     ('an untitled section', _section(null, 9), browseListRows),
     (
-      'a shelf',
-      _section('Hot', 9, layout: SectionLayout.shelf),
+      'an untitled shelf',
+      _section(null, 9, layout: SectionLayout.shelf),
       browseListRows,
     ),
     (

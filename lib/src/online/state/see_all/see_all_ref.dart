@@ -1,5 +1,6 @@
 import '../../data/contract/card_reader.dart' show idProblem;
 import '../../domain/contract/contract_limits.dart';
+import '../../domain/contract/online_card.dart' show OnlineCardKind;
 import '../genre/genre_key.dart' show validGenreInput;
 
 /// Which section a Xem tất cả page lists, and which page owns that section.
@@ -36,25 +37,30 @@ final class TabSeeAll extends SeeAllRef {
   int get hashCode => Object.hash(TabSeeAll, tab, section);
 }
 
-/// A section of an artist page; [id] is the plugin's artist id.
-final class ArtistSeeAll extends SeeAllRef {
-  const ArtistSeeAll(this.id, super.section);
+/// A section of a detail page (album, playlist or artist); [id] is the
+/// plugin's id of that page's item.
+final class DetailSeeAll extends SeeAllRef {
+  const DetailSeeAll(this.kind, this.id, super.section);
 
+  final OnlineCardKind kind;
   final String id;
 
   @override
   Map<String, String> toQuery() => {
-    'from': 'artist',
+    'from': kind.name,
     'id': id,
     's': '$section',
   };
 
   @override
   bool operator ==(Object other) =>
-      other is ArtistSeeAll && other.id == id && other.section == section;
+      other is DetailSeeAll &&
+      other.kind == kind &&
+      other.id == id &&
+      other.section == section;
 
   @override
-  int get hashCode => Object.hash(ArtistSeeAll, id, section);
+  int get hashCode => Object.hash(DetailSeeAll, kind, id, section);
 }
 
 /// A section of the page of one genre (a sections answer); [input] is the
@@ -89,11 +95,15 @@ SeeAllRef? seeAllRefOf(Map<String, String> query) {
     case 'tab':
       final tab = _index(query['tab']);
       return tab == null ? null : TabSeeAll(tab, section);
-    case 'artist':
+    case 'album' || 'playlist' || 'artist':
       final id = query['id'];
-      return id == null || idProblem(id) != null
-          ? null
-          : ArtistSeeAll(id, section);
+      if (id == null || idProblem(id) != null) return null;
+      final kind = switch (query['from']) {
+        'album' => OnlineCardKind.album,
+        'playlist' => OnlineCardKind.playlist,
+        _ => OnlineCardKind.artist,
+      };
+      return DetailSeeAll(kind, id, section);
     case 'genre':
       final input = query['in'];
       return validGenreInput(input) ? GenreSeeAll(input!, section) : null;

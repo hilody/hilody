@@ -7,6 +7,8 @@ import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../../../packages/kanaru_ui/test/support/finders.dart'
+    show byIconButton;
 import '../online_ui_support.dart' show sourceId;
 import 'detail_support.dart';
 
@@ -175,6 +177,24 @@ void main() {
       final call = h.play.calls.single;
       expect(call.tapped, 1);
       expect(call.cards.map((c) => c.id), ['t0', 't1', 't2', 't3']);
+    });
+
+    testWidgets('a shelf has a `›` that opens its Xem tất cả', (tester) async {
+      final h = await _open(
+        tester,
+        rows: 2,
+        sections: [
+          PageSection(
+            title: 'Gợi ý',
+            layout: SectionLayout.shelf,
+            cards: [albumSong(9)],
+          ),
+        ],
+      );
+      expect(byIconButton('Xem tất cả'), findsOneWidget);
+      await tester.tap(byIconButton('Xem tất cả'));
+      await tester.pumpAndSettle();
+      expect(h.location, '/online/source/$sourceId/more');
     });
 
     testWidgets('sections come after the rows and are not played by ▶', (

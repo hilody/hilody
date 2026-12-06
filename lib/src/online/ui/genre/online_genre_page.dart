@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -22,6 +21,7 @@ import '../../state/search/play_queue_cards.dart' show indexOfCard;
 import '../../state/see_all/see_all_ref.dart';
 import '../detail/detail_failure_views.dart';
 import '../search/online_locations.dart';
+import '../see_all/section_opener.dart';
 import '../search/online_source_gate.dart';
 import '../search/play_feedback.dart';
 import '../source/tab_body_slivers.dart';
@@ -174,11 +174,10 @@ class _LoadedState extends ConsumerState<_Loaded> {
                     );
                   },
                   onRetry: () => unawaited(controller.retry()),
-                  onSeeAll: (section) => context.push<void>(
-                    OnlineLocations.seeAll(
-                      widget.installId,
-                      GenreSeeAll(widget.input, section),
-                    ),
+                  onSeeAll: sectionOpener(
+                    context,
+                    widget.installId,
+                    (section) => GenreSeeAll(widget.input, section),
                   ),
                 ),
               ],

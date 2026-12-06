@@ -116,6 +116,49 @@ void main() {
     expect(find.text('Hết danh sách'), findsOneWidget);
   });
 
+  testWidgets('a shelf of tracks opens as rows with the play bar', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      sections: [
+        PageSection(
+          title: 'Fresh',
+          layout: SectionLayout.shelf,
+          cards: songs(4),
+        ),
+      ],
+    );
+    expect(find.text('Fresh'), findsOneWidget);
+    expect(find.text('4 bài'), findsOneWidget);
+    expect(find.byType(OnlineSongRow), findsNWidgets(4));
+    expect(find.text('Hết danh sách'), findsOneWidget);
+  });
+
+  testWidgets('a shelf of playlists opens as a grid', (tester) async {
+    await _open(
+      tester,
+      sections: [
+        PageSection(
+          title: 'Mixes',
+          layout: SectionLayout.shelf,
+          cards: [
+            for (var i = 0; i < 6; i++)
+              OnlineCard(
+                kind: OnlineCardKind.playlist,
+                id: 'pl$i',
+                title: 'Mix $i',
+              ),
+          ],
+        ),
+      ],
+    );
+    expect(find.byType(OnlineCardTile), findsWidgets);
+    expect(find.byType(OnlineSongRow), findsNothing);
+    expect(byIconButton('Phát'), findsNothing);
+    expect(find.text('Hết danh sách'), findsOneWidget);
+  });
+
   testWidgets('a row tap plays the whole section from that row', (
     tester,
   ) async {

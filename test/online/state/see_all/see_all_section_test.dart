@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
+import 'package:kanaru/src/online/domain/contract/script_call.dart';
 import 'package:kanaru/src/online/state/browse/source_page_state.dart';
 import 'package:kanaru/src/online/state/browse/tab_state.dart';
 import 'package:kanaru/src/online/state/detail/detail_state.dart';
@@ -49,21 +50,45 @@ void main() {
       }
     });
 
-    test('untitled, shelf, five cards or fewer are null', () {
+    test('untitled, top and five cards or fewer are null', () {
       final page = readyPage(
         loadedSections([
           PageSection(layout: SectionLayout.list, cards: songs(8)),
-          PageSection(
-            title: 'Shelf',
-            layout: SectionLayout.shelf,
-            cards: songs(8),
-          ),
+          PageSection(layout: SectionLayout.shelf, cards: songs(8)),
+          PageSection(title: 'Top', layout: SectionLayout.top, cards: songs(8)),
           listSection('Five', 5),
         ]),
       );
-      for (var i = 0; i < 3; i++) {
+      for (var i = 0; i < 4; i++) {
         expect(tabSeeAllSection(page, 0, i), isNull, reason: 'section $i');
       }
+    });
+
+    test('a titled shelf of any size has one', () {
+      final s = PageSection(
+        title: 'Shelf',
+        layout: SectionLayout.shelf,
+        cards: songs(2),
+      );
+      final got = tabSeeAllSection(readyPage(loadedSections([s])), 0, 0);
+      expect(got?.cards, same(s.cards));
+    });
+
+    test('a list with a more script has one even at five rows', () {
+      final s = PageSection(
+        title: 'More',
+        layout: SectionLayout.list,
+        cards: songs(3),
+        moreCall: const ScriptCall(
+          installId: 'x',
+          script: 'tab.js',
+          input: 'x',
+        ),
+      );
+      expect(
+        tabSeeAllSection(readyPage(loadedSections([s])), 0, 0)?.cards,
+        same(s.cards),
+      );
     });
 
     test('a missing tab or section, a flat tab, a wrong state are null', () {
@@ -83,30 +108,71 @@ void main() {
     });
   });
 
-  group('artist', () {
-    test('a titled list of six', () {
+  group('detail', () {
+    test('an artist page cuts its lists: a titled list of six', () {
       final s = listSection('Top', 6);
-      final got = artistSeeAllSection(_artist([s]), 0);
+      final got = detailSeeAllSection(_artist([s]), 0, cutLists: true);
       expect(got?.title, 'Top');
       expect(got?.cards, same(s.cards));
     });
 
-    test('five cards, a shelf, a missing index are null', () {
+    test('an artist page: five cards and a missing index are null', () {
+      final state = _artist([listSection('Five', 5)]);
+      expect(detailSeeAllSection(state, 0, cutLists: true), isNull);
+      expect(detailSeeAllSection(state, 1, cutLists: true), isNull);
+    });
+
+    test('a shelf has one on any detail page', () {
       final state = _artist([
-        listSection('Five', 5),
         PageSection(
           title: 'Albums',
           layout: SectionLayout.shelf,
           cards: songs(9),
         ),
       ]);
-      expect(artistSeeAllSection(state, 0), isNull);
-      expect(artistSeeAllSection(state, 1), isNull);
-      expect(artistSeeAllSection(state, 2), isNull);
+      expect(detailSeeAllSection(state, 0, cutLists: true), isNotNull);
+      expect(detailSeeAllSection(state, 0, cutLists: false), isNotNull);
+    });
+
+    test('album and playlist pages cut no list', () {
+      final state = _artist([listSection('Long', 9)]);
+      expect(detailSeeAllSection(state, 0, cutLists: false), isNull);
     });
 
     test('a state that is not loaded is null', () {
-      expect(artistSeeAllSection(const DetailLoading(), 0), isNull);
+      expect(
+        detailSeeAllSection(const DetailLoading(), 0, cutLists: true),
+        isNull,
+      );
+    });
+  });
+
+  group('sectionHasSeeAll', () {
+    bool has(
+      SectionLayout layout, {
+      String? title = 'T',
+      int cards = 3,
+      int? max,
+      bool more = false,
+    }) => sectionHasSeeAll(
+      layout: layout,
+      title: title,
+      cards: cards,
+      maxListRows: max,
+      more: more,
+    );
+
+    test('untitled never, top never', () {
+      expect(has(SectionLayout.shelf, title: null), isFalse);
+      expect(has(SectionLayout.top, more: true), isFalse);
+    });
+
+    test('shelf always; list by cut or more', () {
+      expect(has(SectionLayout.shelf), isTrue);
+      expect(has(SectionLayout.list), isFalse);
+      expect(has(SectionLayout.list, cards: 6, max: 5), isTrue);
+      expect(has(SectionLayout.list, cards: 5, max: 5), isFalse);
+      expect(has(SectionLayout.list, more: true), isTrue);
     });
   });
 
@@ -143,7 +209,7 @@ void main() {
         ),
         listSection('Hot', 7),
       ]);
-      expect(genreSeeAllSection(page, 0), isNull);
+      expect(genreSeeAllSection(page, 0)?.title, 'Shelf');
       expect(genreSeeAllSection(page, 1)?.title, 'Hot');
       expect(genreSeeAllSection(page, 2), isNull);
     });
