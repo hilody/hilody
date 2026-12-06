@@ -20,6 +20,7 @@ const _pattern = r'^https://music\.example\.com/watch\?v=[a-z-]+$';
     SendPort onExit,
     SendPort onError,
   ) async {
+    // reuse-ok: test-real-sleep: slow-spawn: simulates a slow isolate spawn so a cancel lands mid-spawn
     await Future<void>.delayed(delay);
     final isolate = await spawnLinkIsolate(
       send,

@@ -18,6 +18,7 @@ import 'package:kanaru/src/online/state/online_browse_providers.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
 
+import '../../support/async_settle.dart';
 import '../search/search_test_support.dart' show captureLogs, flat;
 
 const _id = 'inst';
@@ -25,18 +26,6 @@ const _id = 'inst';
 /// A matcher that answers at once, so most tests do not depend on isolates.
 Future<bool> _syncMatch(String p, String i, {LinkMatchHandle? handle}) async =>
     RegExp(p).hasMatch(i);
-
-/// Polls until [ok], failing after [max]: no test relies on a fixed pump.
-Future<void> until(
-  bool Function() ok, {
-  Duration max = const Duration(seconds: 10),
-}) async {
-  final end = DateTime.now().add(max);
-  while (!ok()) {
-    if (DateTime.now().isAfter(end)) fail('condition not met in $max');
-    await Future<void>.delayed(const Duration(milliseconds: 10));
-  }
-}
 
 const _good = 'https://music.example.com/watch?v=abc';
 

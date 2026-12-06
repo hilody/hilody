@@ -157,7 +157,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
     final results = view is SearchResults ? view : null;
     _queue = results == null
         ? const []
-        : playQueueCards(shownSections(results.sections, chipInputs));
+        : playQueueCards(searchShownSections(results.sections, chipInputs));
     _leaveWhenGone(view);
     final heading = showsResultsHeading(view, chipChosen: widget.chip != null);
     return ConfigRetry(

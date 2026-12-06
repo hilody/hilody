@@ -20,7 +20,7 @@ int? _cutBy(PageSection s, Set<String> chips) =>
 
 /// The sections as the page shows them: a list cut for its chip keeps only
 /// the rows on screen, so the play queue never runs into hidden rows.
-List<PageSection> shownSections(
+List<PageSection> searchShownSections(
   List<PageSection> sections,
   Set<String> chipInputs,
 ) => [
