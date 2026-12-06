@@ -34,6 +34,7 @@ class KSeekStyleCard extends StatefulWidget {
     required this.onTap,
     this.caption,
     this.customisable = true,
+    this.reserveNameLines = false,
     this.focusNode,
     this.fallback = false,
     this.fallbackLabel,
@@ -55,6 +56,10 @@ class KSeekStyleCard extends StatefulWidget {
   /// [KCheckMark] at the end of the name line, a 1 px `outlineVariant` border
   /// while not chosen (2 px `primary` and a bold name when chosen).
   final bool customisable;
+
+  /// Plain choice only: reserve two name lines (a group with several columns
+  /// sets it so cards side by side are equally tall).
+  final bool reserveNameLines;
 
   /// Tap, Enter or Space on the card.
   final VoidCallback onTap;
@@ -187,6 +192,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                         title: widget.title,
                         caption: widget.caption,
                         customisable: widget.customisable,
+                        reserveNameLines: widget.reserveNameLines,
                         selected: selected,
                         fallback: widget.fallback,
                         unreadable: widget.unreadable,

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -513,6 +515,113 @@ void main() {
         card(customisable: false, selected: true, reduceMotion: true),
       );
       expect(tickOpacity(tester), 1);
+    });
+  });
+
+  group('plain card names in the real picker widths', () {
+    setUpAll(() async {
+      // The test font is far wider than the bundled one: load the real face.
+      final loader = FontLoader('Nunito');
+      for (final f in ['Regular', 'Medium', 'Bold']) {
+        final bytes = File('../../assets/fonts/Nunito-$f.ttf')
+            .readAsBytesSync();
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+      }
+      await loader.load();
+    });
+
+    const names = [
+      ('Trên bìa', 'Cột số, không bìa'),
+      ('On the cover', 'Number column, no cover'),
+    ];
+    // (label, group width, compact): the 344 panel and a 360 phone sheet.
+    const places = [
+      ('desktop panel', 344.0 - 24, true),
+      ('phone sheet', 328.0, false),
+    ];
+
+    for (final (place, width, compact) in places) {
+      for (final (a, b) in names) {
+        for (final chosen in [a, b]) {
+          testWidgets('$place, "$a" / "$b", "$chosen" chosen', (tester) async {
+            await tester.pumpWidget(
+              host(
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: width,
+                    child: KPreviewCardGroup<String>(
+                      compact: compact,
+                      selected: chosen,
+                      onChanged: (_) {},
+                      options: [
+                        for (final n in [a, b])
+                          KPreviewOption<String>(
+                            value: n,
+                            preview: const SizedBox(height: 40),
+                            title: n,
+                            customisable: false,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            for (final element in find.byType(RichText).evaluate()) {
+              final text = element.widget as RichText;
+              if (text.text.toPlainText() != a &&
+                  text.text.toPlainText() != b) {
+                continue;
+              }
+              expect(
+                (element.renderObject! as RenderParagraph).didExceedMaxLines,
+                isFalse,
+                reason: text.text.toPlainText(),
+              );
+            }
+            final heights = {
+              for (final e in find.byType(KSeekStyleCard).evaluate())
+                (e.renderObject! as RenderBox).size.height,
+            };
+            expect(heights, hasLength(1), reason: 'equal card heights');
+          });
+        }
+      }
+    }
+
+    testWidgets('one column reserves no empty name line', (tester) async {
+      Future<double> height(int count) async {
+        await tester.pumpWidget(
+          host(
+            Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 328,
+                child: KPreviewCardGroup<int>(
+                  selected: 0,
+                  onChanged: (_) {},
+                  options: [
+                    for (var i = 0; i < count; i++)
+                      KPreviewOption<int>(
+                        value: i,
+                        preview: const SizedBox(height: 40),
+                        title: 'Cột',
+                        customisable: false,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return tester.getSize(find.byType(KSeekStyleCard).first).height;
+      }
+
+      // One option is one column (no second line kept); two share a row.
+      expect(await height(1), lessThan(await height(2)));
     });
   });
 }

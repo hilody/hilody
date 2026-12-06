@@ -24,6 +24,7 @@ class SeekStyleCardBody extends StatelessWidget {
     required this.selected,
     this.caption,
     this.customisable = true,
+    this.reserveNameLines = false,
     required this.fallback,
     this.unreadable = false,
   });
@@ -35,6 +36,10 @@ class SeekStyleCardBody extends StatelessWidget {
 
   /// See [KSeekStyleCard.customisable].
   final bool customisable;
+
+  /// Plain choice only: keep room for two name lines, so cards side by side
+  /// stay equally tall.
+  final bool reserveNameLines;
   final bool fallback;
 
   /// An error tile with `error_circle` replaces [preview]; the caption is in
@@ -70,6 +75,7 @@ class SeekStyleCardBody extends StatelessWidget {
         KSpace.x3 + 2,
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // The well: a lighter inset box the picture sits in.
@@ -103,53 +109,47 @@ class SeekStyleCardBody extends StatelessWidget {
           const KGap(_wellGap),
           // Every title line is the same height, so cards with and without
           // marks stay equal.
-          ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: seekStyleTitleLineHeight,
-            ),
-            child: Row(
-              children: [
-                if (fallback) const SeekStyleFallbackStar(),
-                Expanded(
-                  child: ExcludeSemantics(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: KSpace.x1),
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        softWrap: false,
-                        style: titleStyle,
-                        // A fixed line height: stacked Vietnamese marks never
-                        // make one card taller than the others.
-                        strutStyle: StrutStyle.fromTextStyle(
-                          titleStyle,
-                          forceStrutHeight: true,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                if (customisable && selected) const SeekStyleOptionsMark(),
-                if (!customisable)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(start: KSpace.x2),
-                    // The mark shows only on the chosen card; its room stays
-                    // so the name never moves.
+          if (customisable)
+            ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: seekStyleTitleLineHeight,
+              ),
+              child: Row(
+                children: [
+                  if (fallback) const SeekStyleFallbackStar(),
+                  Expanded(
                     child: ExcludeSemantics(
-                      child: AnimatedOpacity(
-                        opacity: selected ? 1 : 0,
-                        duration: animate ? KMotion.fast : Duration.zero,
-                        child: const KCheckMark(
-                          state: KCheckState.on,
-                          size: 18,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: KSpace.x1,
+                        ),
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          softWrap: false,
+                          style: titleStyle,
+                          // A fixed line height: stacked Vietnamese marks never
+                          // make one card taller than the others.
+                          strutStyle: StrutStyle.fromTextStyle(
+                            titleStyle,
+                            forceStrutHeight: true,
+                          ),
                         ),
                       ),
                     ),
                   ),
-              ],
+                  if (selected) const SeekStyleOptionsMark(),
+                ],
+              ),
+            )
+          else
+            _PlainName(
+              title: title,
+              selected: selected,
+              reserveTwoLines: reserveNameLines,
+              animate: animate,
             ),
-          ),
           if (caption != null)
             Row(
               children: [
@@ -198,6 +198,82 @@ class SeekStyleCardBody extends StatelessWidget {
               ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// The name line of a plain choice card ([KSeekStyleCard.customisable] false):
+/// `bodyMedium`, w400 (w700 when chosen), up to two lines, with the 18 dp tick
+/// at the bottom end. With [reserveTwoLines] two lines of room are kept, so
+/// cards side by side are equally tall. A name right at the wrap limit may
+/// take another line when it turns bold; choosing closes the picker, so this
+/// is accepted.
+class _PlainName extends StatelessWidget {
+  const _PlainName({
+    required this.title,
+    required this.selected,
+    required this.reserveTwoLines,
+    required this.animate,
+  });
+
+  final String title;
+  final bool selected;
+  final bool reserveTwoLines;
+  final bool animate;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context).textTheme.bodyMedium!;
+    final style = base.copyWith(
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+    );
+    // A laid-out line is a whole number of logical pixels tall.
+    final line =
+        (MediaQuery.textScalerOf(context).scale(base.fontSize!) *
+                (base.height ?? 1))
+            .ceilToDouble();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: ExcludeSemantics(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: KSpace.x1),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: reserveTwoLines ? 2 * line : line,
+                ),
+                child: Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                  strutStyle: StrutStyle.fromTextStyle(
+                    style,
+                    forceStrutHeight: true,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          // Centred on the last name line (20 dp line, 18 dp mark).
+          padding: const EdgeInsetsDirectional.only(
+            start: KSpace.x2,
+            bottom: KSpace.x1 + 1,
+          ),
+          // Only the chosen card shows the tick; its room stays so the name
+          // never moves.
+          child: ExcludeSemantics(
+            child: AnimatedOpacity(
+              opacity: selected ? 1 : 0,
+              duration: animate ? KMotion.fast : Duration.zero,
+              child: const KCheckMark(state: KCheckState.on, size: 18),
+            ),
+          ),
+        ),
       ],
     );
   }

@@ -166,7 +166,7 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
     return KeyEventResult.handled;
   }
 
-  Widget _card(int i) {
+  Widget _card(int i, int columns) {
     final option = widget.options[i];
     final selected = option.value == widget.selected;
     return KSeekStyleCard(
@@ -174,6 +174,7 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
       title: option.title,
       caption: option.caption,
       customisable: option.customisable,
+      reserveNameLines: columns > 1,
       focusNode: _nodes[i],
       selected: selected,
       fallback: option.fallback,
@@ -209,7 +210,7 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
             runSpacing: gap,
             children: [
               for (var i = 0; i < widget.options.length; i++)
-                SizedBox(width: width, child: _card(i)),
+                SizedBox(width: width, child: _card(i, columns)),
             ],
           );
         },
