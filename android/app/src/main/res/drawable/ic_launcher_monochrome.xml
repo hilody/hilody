@@ -7,18 +7,19 @@
     android:viewportHeight="108">
     <!-- Logo glyph of packaging/linux/icons/hicolor/scalable/apps/io.github.hilody.hilody.svg
          (viewBox 128): the 128 box maps onto the visible 72 dp of the 108 dp
-         adaptive canvas (scale 0.5625), glyph centre (65, 64) on (54, 54);
-         its bounds stay inside the 66 dp safe circle. -->
+         adaptive canvas (scale 0.5625), glyph centre (64, 64) on (54, 54).
+         The farthest glyph point (a stem's rounded corner) lies 27.6 dp from
+         the centre, inside the 33 dp radius of the 66 dp safe circle. -->
     <group
         android:scaleX="0.5625"
         android:scaleY="0.5625"
-        android:translateX="17.4375"
+        android:translateX="18"
         android:translateY="18">
         <path
             android:fillColor="#FFFFFFFF"
-            android:pathData="M38,28 A8,8 0 0 1 46,36 L46,92 A8,8 0 0 1 30,92 L30,36 A8,8 0 0 1 38,28 Z" />
+            android:pathData="M34,28 A8,8 0 0 1 42,36 L42,92 A8,8 0 0 1 26,92 L26,36 A8,8 0 0 1 34,28 Z M94,28 A8,8 0 0 1 102,36 L102,92 A8,8 0 0 1 86,92 L86,36 A8,8 0 0 1 94,28 Z" />
         <path
             android:fillColor="#FFFFFFFF"
-            android:pathData="M52.441,59.169 L90.441,31.169 A6,6 0 0 1 100,36 L100,92 A6,6 0 0 1 90.441,96.831 L52.441,68.831 A6,6 0 0 1 52.441,59.169 Z" />
+            android:pathData="M51,47.5 A4.5,4.5 0 0 1 57.8,43.6 L78.8,59.8 A5.2,5.2 0 0 1 78.8,68.2 L57.8,84.4 A4.5,4.5 0 0 1 51,80.5 Z" />
     </group>
 </vector>
