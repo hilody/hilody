@@ -6,6 +6,7 @@ import 'package:kanaru/src/online/state/browse/source_page_state.dart';
 import 'package:kanaru/src/online/state/browse/tab_state.dart';
 import 'package:kanaru/src/online/state/detail/detail_state.dart';
 import 'package:kanaru/src/online/state/paged/paged_page_state.dart';
+import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/state/see_all/see_all_section.dart';
 
 import '../../ui/source/source_page_support.dart';
@@ -14,7 +15,44 @@ import '../detail/detail_support.dart' show header;
 DetailLoaded _artist(List<PageSection> sections) =>
     DetailLoaded(header: header, rows: const [], sections: sections);
 
+SearchResults _results(List<PageSection> sections, {bool oneKind = false}) =>
+    SearchResults(sections: sections, rowsLoaded: 0, oneKind: oneKind);
+
 void main() {
+  group('search', () {
+    final shelf = PageSection(
+      title: 'Playlists',
+      layout: SectionLayout.shelf,
+      cards: songs(3),
+    );
+
+    test('a titled shelf is found', () {
+      final got = searchSeeAllSection(
+        _results([listSection('L', 9), shelf]),
+        1,
+      );
+      expect(got?.title, 'Playlists');
+      expect(got?.cards, same(shelf.cards));
+    });
+
+    test('a list without a cut, top, untitled shelf are null', () {
+      final s = _results([
+        listSection('L', 9),
+        PageSection(title: 'Top', layout: SectionLayout.top, cards: songs(1)),
+        PageSection(layout: SectionLayout.shelf, cards: songs(3)),
+      ]);
+      for (var i = 0; i < 3; i++) {
+        expect(searchSeeAllSection(s, i), isNull, reason: 'section $i');
+      }
+    });
+
+    test('out of range, one-kind and non-result states are null', () {
+      expect(searchSeeAllSection(_results([shelf]), 1), isNull);
+      expect(searchSeeAllSection(_results([shelf], oneKind: true), 0), isNull);
+      expect(searchSeeAllSection(const SearchLoading(), 0), isNull);
+    });
+  });
+
   group('tab', () {
     test('a plain list of six', () {
       final s = listSection('Hot', 6);

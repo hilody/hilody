@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/online/domain/contract/contract_limits.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/state/see_all/see_all_ref.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
@@ -47,6 +48,18 @@ void main() {
       expect(seeAllRefOf(_queryOf(ref)), ref);
     });
 
+    for (final q in ['the weeknd', 'a&b=c', '100%', 'a+b', '日本語', 'x?y#z']) {
+      test('search query "$q"', () {
+        final ref = SearchSeeAll(q, 2);
+        expect(seeAllRefOf(_queryOf(ref)), ref);
+      });
+    }
+
+    test('a search query of exactly the limit is kept', () {
+      final ref = SearchSeeAll('x' * maxQueryRunes, 0);
+      expect(seeAllRefOf(_queryOf(ref)), ref);
+    });
+
     test('tab', () {
       const ref = TabSeeAll(19, 19);
       expect(seeAllRefOf(_queryOf(ref)), ref);
@@ -62,6 +75,15 @@ void main() {
       'genre empty input': {'from': 'genre', 'in': '', 's': '0'},
       'genre input over 8 KiB': {'from': 'genre', 'in': 'x' * 8193, 's': '0'},
       'genre section 20': {'from': 'genre', 'in': 'x', 's': '20'},
+      'search without q': {'from': 'search', 's': '0'},
+      'search empty q': {'from': 'search', 'q': '', 's': '0'},
+      'search blank q': {'from': 'search', 'q': '  ', 's': '0'},
+      'search q over the limit': {
+        'from': 'search',
+        'q': 'x' * (maxQueryRunes + 1),
+        's': '0',
+      },
+      'search section 20': {'from': 'search', 'q': 'x', 's': '20'},
       'tab 20': {'from': 'tab', 'tab': '20', 's': '0'},
       'section 20': {'from': 'tab', 'tab': '0', 's': '20'},
       'negative tab': {'from': 'tab', 'tab': '-1', 's': '0'},
@@ -105,6 +127,13 @@ void main() {
       const GenreSeeAll('a', 2),
       isNot(const DetailSeeAll(OnlineCardKind.artist, 'a', 2)),
     );
+    expect(const SearchSeeAll('a', 2), const SearchSeeAll('a', 2));
+    expect(
+      const SearchSeeAll('a', 2).hashCode,
+      const SearchSeeAll('a', 2).hashCode,
+    );
+    expect(const SearchSeeAll('a', 2), isNot(const SearchSeeAll('b', 2)));
+    expect(const SearchSeeAll('a', 2), isNot(const GenreSeeAll('a', 2)));
     expect(const TabSeeAll(1, 2), isNot(const TabSeeAll(2, 1)));
     expect(
       const TabSeeAll(0, 0),

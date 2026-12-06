@@ -5,6 +5,7 @@ import '../browse/source_page_state.dart';
 import '../browse/tab_state.dart';
 import '../detail/detail_state.dart';
 import '../paged/paged_page_state.dart';
+import '../search/online_search_state.dart';
 
 /// The loaded cards of one titled section that has a Xem tất cả page. A
 /// record, so two lookups of an unchanged section are equal ([cards] is the
@@ -86,4 +87,18 @@ SeeAllSection? pagedSeeAllSection(PagedPageState state, int section) {
   }
   final s = content.sections[section];
   return _resolve(s, s.cards, browseListRows);
+}
+
+/// Section [section] of the loaded, unfiltered results of a search, indexed
+/// as the results page shows them. Only a titled shelf has a page: a list is
+/// cut for its chip, never for a loaded-cards page, and a one-kind answer has
+/// no sections.
+SeeAllSection? searchSeeAllSection(OnlineSearchView state, int section) {
+  if (state is! SearchResults ||
+      state.oneKind ||
+      section >= state.sections.length) {
+    return null;
+  }
+  final s = state.sections[section];
+  return _resolve(s, s.cards, null);
 }

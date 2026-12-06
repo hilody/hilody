@@ -85,6 +85,28 @@ final class GenreSeeAll extends SeeAllRef {
   int get hashCode => Object.hash(GenreSeeAll, input, section);
 }
 
+/// A section of the unfiltered results of one search; [query] is the search
+/// text and [section] indexes the sections as the results page shows them.
+final class SearchSeeAll extends SeeAllRef {
+  const SearchSeeAll(this.query, super.section);
+
+  final String query;
+
+  @override
+  Map<String, String> toQuery() => {
+    'from': 'search',
+    'q': query,
+    's': '$section',
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is SearchSeeAll && other.query == query && other.section == section;
+
+  @override
+  int get hashCode => Object.hash(SearchSeeAll, query, section);
+}
+
 /// The ref a route query names, or null when it names none this build can
 /// open (missing, unknown `from`, out-of-range index, an id or genre input the
 /// plugin contract refuses).
@@ -107,6 +129,13 @@ SeeAllRef? seeAllRefOf(Map<String, String> query) {
     case 'genre':
       final input = query['in'];
       return validGenreInput(input) ? GenreSeeAll(input!, section) : null;
+    case 'search':
+      final q = query['q'];
+      // The same bound the search routes apply.
+      if (q == null || q.trim().isEmpty || q.runes.length > maxQueryRunes) {
+        return null;
+      }
+      return SearchSeeAll(q, section);
   }
   return null;
 }

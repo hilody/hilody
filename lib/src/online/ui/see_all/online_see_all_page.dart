@@ -13,6 +13,8 @@ import '../../state/detail/online_detail_controller.dart';
 import '../../state/genre/genre_key.dart';
 import '../../state/paged/paged_page_controller.dart';
 import '../../state/search/online_list_key.dart';
+import '../../state/search/online_search_controller.dart'
+    show SearchKey, onlineSourceSearchProvider;
 import '../../state/search/online_play.dart' show playedIdsProvider;
 import '../../state/search/play_queue_cards.dart' show indexOfCard;
 import '../../state/see_all/see_all_ref.dart';
@@ -86,7 +88,23 @@ class _LoadedState extends ConsumerState<_Loaded> {
       onlinePagedPageProvider(genrePageKey(key, input))
           .select((s) => pagedSeeAllSection(s, section)),
     ),
+    SearchSeeAll(:final query, :final section) => _watchSearch((
+      installId: key.installId,
+      query: query,
+    ), section),
   };
+
+  /// The search results only while a search of that query is alive; never
+  /// creates one (a link must not start a plugin run), so without it the
+  /// section is gone.
+  SeeAllSection? _watchSearch(SearchKey search, int section) =>
+      // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
+      ref.exists(onlineSourceSearchProvider(search))
+      ? ref.watch(
+          onlineSourceSearchProvider(search)
+              .select((s) => searchSeeAllSection(s, section)),
+        )
+      : null;
 
   void _playAt(int index, {bool shuffle = false}) {
     final listKey = _listKey;
