@@ -3,8 +3,8 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../library/ui/songs/song_tile_cover.dart' show SongPlayingOverlay;
 import '../../../playback/state/playback_providers.dart';
+import '../../../playback/ui/song_playing_overlay.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
 import 'online_card_cover.dart';

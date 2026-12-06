@@ -14,6 +14,7 @@ import '../../../media/domain/track_info.dart';
 import '../../../media/domain/track_lines.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../foundation/format/duration_clock.dart';
+import '../../../playback/ui/song_playing_overlay.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../../state/browse/selection_providers.dart';
 import '../browse/play_actions.dart';
@@ -21,7 +22,6 @@ import '../info/open_song_info.dart';
 import '../menus/menu_origin.dart';
 import '../menus/open_menu.dart';
 import 'song_tile.dart' show SongFavoriteButton;
-import 'song_tile_cover.dart' show SongPlayingOverlay;
 
 /// `album • length` under the artist of a song card, whichever parts exist.
 String songCardDetail(TrackInfo info) {

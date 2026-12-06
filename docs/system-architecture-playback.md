@@ -1024,6 +1024,17 @@ Rules:
 - Widget tests that run controller commands from a widget callback must alternate real delays and pumps
   (`UiHost.tap` runs the tap in the real zone and settles; `UiHost.letStreamsArrive` alternates for streams); the controller keeps the zone it was built in.
 
+### Row cover and playing overlay
+
+`TrackRowCover(picture, current, selecting, selected)` (`playback/ui/track_row_cover.dart`) is the shared
+"picture + playing mark" of a track row. The mark shows only when `current && !selecting && !selected`
+(the row keeps its playing background either way). In the number column of a numbered row the selection
+mark wins over the bars or play glyph. It stacks `SongPlayingOverlay`, the only widget that watches `isPlayingProvider`, which
+feeds `KPlayingOverlay` in `kanaru_ui`: a 45 % `scrim` with a white equalizer, or the white play glyph while
+paused. The number badge is not part of it: `KMediaCard` draws it. Library rows, song grid cards and online
+rows stack `SongPlayingOverlay` themselves; `TrackRowCover` has no caller yet, and the queue row still draws
+its own mark.
+
 ## Queue UI
 
 The queue content is shared by the mobile sheet and the desktop right panel. Widgets live in
