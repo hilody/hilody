@@ -130,7 +130,7 @@ Future<RunOutcome> _after(RunOutcome o) =>
 
 /// A plugin whose sections carry `more`. The `more` scripts answer by their
 /// input:
-/// - `top` 25 + 8 tracks over two pages, `artist-top` 12 + 6, `hot` 10;
+/// - `top` 25 + 8 tracks over two pages, `artist-top` 25 + 6 (page 1 must fill more than a desktop viewport, else page 2 loads at once), `hot` 10;
 /// - `nextfail` a first page, then the next page finds no network;
 /// - `held` / `heldgrid` wait on [hold] (the skeleton stays);
 /// - `busy`, `offline`, `empty`: the first read fails or is empty;
@@ -184,8 +184,8 @@ class SmScript extends PgScript {
         return _after(
           RunOk(
             next == null
-                ? _page(tracks('at', 0, 12), 'p2')
-                : _page(tracks('at', 12, 6), null),
+                ? _page(tracks('at', 0, 25), 'p2')
+                : _page(tracks('at', 25, 6), null),
           ),
         );
       case 'hot':

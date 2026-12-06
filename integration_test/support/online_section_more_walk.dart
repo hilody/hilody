@@ -52,10 +52,12 @@ Future<void> walkTabMore(
   expect(find.text(l10n.onlineManySongs(25)), findsWidgets);
   await shot('more-rows');
   await scrollToEnd(tester);
-  expect(find.text(l10n.onlineDetailSongCount(33)), findsWidgets);
   expect(find.text(l10n.onlineEndOfList), findsOneWidget);
   await shot('more-rows-end');
-  await scrollToStart(tester);
+  // The play bar is the first sliver: back at the start it is on screen again.
+  jumpToStart(tester);
+  await pumpFor(tester, 300);
+  expect(find.text(l10n.onlineDetailSongCount(33)), findsWidgets);
   await tester.tap(songRows.first);
   await pumpFor(tester, 600);
   expect(rig.play.calls.last.cards, hasLength(33));
@@ -102,10 +104,12 @@ Future<void> walkArtistMore(
   await shot('artist-page');
   await openSeeAll(tester, 'Top Songs');
   expect(rig.location, contains('/paged'));
-  expect(find.text(l10n.onlineManySongs(12)), findsWidgets);
+  expect(find.text(l10n.onlineManySongs(25)), findsWidgets);
   await shot('artist-more-rows');
   await scrollToEnd(tester);
-  expect(find.text(l10n.onlineDetailSongCount(18)), findsWidgets);
+  jumpToStart(tester);
+  await pumpFor(tester, 300);
+  expect(find.text(l10n.onlineDetailSongCount(31)), findsWidgets);
   await back(tester, rig);
   expect(find.text('Top Songs'), findsWidgets);
   await openSeeAll(tester, 'Albums');
@@ -126,19 +130,24 @@ Future<void> walkSearchMore(
   final shot = PgShots(tester, shell, b);
   final rig = await _open(tester, shell, b);
   unawaited(rig.router.push(OnlineLocations.results(sourceId, 'ed sheeran')));
-  await pumpUntilFound(tester, find.text('Playlists'));
+  await pumpUntilFound(tester, find.text('Artists'));
   await pumpFor(tester, 600);
-  for (final t in const ['Songs', 'Artists', 'Playlists']) {
+  // The lists build lazily: on the desktop the Playlists shelf is below the
+  // fold, so check each shelf where it is on screen.
+  for (final t in const ['Songs', 'Artists']) {
     expect(seeAllOf(t), findsOneWidget);
   }
   expect(iconTip(l10n.onlineShelfScrollForward), findsNothing);
   await shot('search-sections');
+  await scrollUntilFound(tester, find.text('Playlists'));
+  expect(seeAllOf('Playlists'), findsOneWidget);
   await tester.tap(seeAllOf('Playlists'));
   await pumpUntilFound(tester, find.byType(OnlineSeeAllPage));
   await pumpFor(tester, 700);
   expect(cardTitled('RapCaviar'), findsWidgets);
   await shot('search-seeall-playlists');
   await back(tester, rig);
+  await scrollUntilFound(tester, find.text('Artists'));
   await tester.tap(seeAllOf('Artists'));
   await pumpFor(tester, 1000);
   expect(scriptOf(rig).searchFilters, contains('artists'));

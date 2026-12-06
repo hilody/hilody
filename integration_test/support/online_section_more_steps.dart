@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show Scrollable, ScrollableState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/state/paged/more_route.dart';
 import 'package:kanaru/src/online/state/paged/paged_key.dart';
@@ -43,7 +44,20 @@ Future<void> pushMore(
       ),
     ),
   );
-  await tester.pump();
+  // The new route ignores pointers while it slides in: wait it out before a
+  // step scrolls it.
+  await pumpFor(tester, 700);
+}
+
+/// Jumps the topmost list to its start without a drag, so no pull-to-refresh
+/// runs (a fling down at the top would reload page 1 and drop the paged rows).
+void jumpToStart(WidgetTester tester) {
+  final scrollable = find.descendant(
+    of: topScroll,
+    matching: find.byType(Scrollable),
+  );
+  final position = tester.state<ScrollableState>(scrollable.first).position;
+  position.jumpTo(position.minScrollExtent);
 }
 
 /// Goes back one page and checks the router is on [location].
