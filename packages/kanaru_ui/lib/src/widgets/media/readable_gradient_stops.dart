@@ -6,7 +6,10 @@ import 'package:material_ui/material_ui.dart';
 const maxGradientStops = 4;
 
 /// WCAG contrast the page's text keeps against every stop.
-const _minContrast = 4.5;
+const _minTextContrast = 4.5;
+
+/// WCAG contrast (1.4.11) non-text UI (icons, focus ring) keeps.
+const _minNonTextContrast = 3.0;
 
 /// Tint of the cover colours over the base, before any lowering for contrast.
 const _darkTint = 0.45, _lightTint = 0.35, _tintStep = 0.05;
@@ -19,15 +22,18 @@ const _darkTint = 0.45, _lightTint = 0.35, _tintStep = 0.05;
 /// one colour gives itself and a shade of it toward the surface. An empty
 /// palette gives two transparent stops.
 ///
-/// [alsoReadable] are further text colours (a button label) that must keep
-/// the same contrast on the blend; empty by default.
+/// [nonText] are colours that are never text (a filled icon, a focus ring):
+/// they only need the WCAG 3:1 of non-text UI on the blend, not 4.5:1. Text
+/// inks must never be passed here. Holding an accent such as `primary` at 4.5
+/// would cut every dark stop to near transparent in a light theme. Empty by
+/// default.
 List<Color> readableGradientStops(
   List<Color> palette, {
   required Color base,
   required Color onSurface,
   required Color onSurfaceVariant,
   required Brightness brightness,
-  List<Color> alsoReadable = const [],
+  List<Color> nonText = const [],
 }) {
   if (palette.isEmpty) return const [Color(0x00000000), Color(0x00000000)];
   final dark = brightness == Brightness.dark;
@@ -37,21 +43,32 @@ List<Color> readableGradientStops(
   final opaqueBase = base.withValues(alpha: 1);
   return [
     for (final color in colors)
-      _readableTint(color, opaqueBase, [
-        onSurface,
-        onSurfaceVariant,
-        ...alsoReadable,
-      ], dark ? _darkTint : _lightTint),
+      _readableTint(
+        color,
+        opaqueBase,
+        [onSurface, onSurfaceVariant],
+        nonText,
+        dark ? _darkTint : _lightTint,
+      ),
   ];
 }
 
-Color _readableTint(Color color, Color base, List<Color> texts, double start) {
+Color _readableTint(
+  Color color,
+  Color base,
+  List<Color> texts,
+  List<Color> nonText,
+  double start,
+) {
   // Steps counted as integers so 0.05 steps do not drift to a tiny positive.
   final steps = (start / _tintStep).round();
   for (var i = steps; i > 0; i--) {
     final tint = color.withValues(alpha: i * _tintStep);
     final blend = Color.alphaBlend(tint, base);
-    if (texts.every((t) => _contrast(t, blend) >= _minContrast)) return tint;
+    if (texts.every((t) => _contrast(t, blend) >= _minTextContrast) &&
+        nonText.every((t) => _contrast(t, blend) >= _minNonTextContrast)) {
+      return tint;
+    }
   }
   return color.withValues(alpha: 0);
 }

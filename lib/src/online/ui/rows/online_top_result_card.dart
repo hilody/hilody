@@ -162,7 +162,7 @@ class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
                 palette: tint.palette,
                 loading: tint.loading,
                 base: scheme.surfaceContainerHigh,
-                alsoReadable: [scheme.primary],
+                nonText: [scheme.primary],
                 child: child!,
               );
             },

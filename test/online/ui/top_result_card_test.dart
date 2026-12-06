@@ -378,7 +378,7 @@ void main() {
       expect(urgent, everyElement(isFalse));
       final scheme = Theme.of(tester.element(find.byType(CoverTintBackground)))
           .colorScheme;
-      expect(tint(tester).alsoReadable, [scheme.primary]);
+      expect(tint(tester).nonText, [scheme.primary]);
     });
   });
 
