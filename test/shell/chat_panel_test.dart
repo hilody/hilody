@@ -497,6 +497,35 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      for (final under in ['/settings', '/settings/ai/prompt/new']) {
+        testWidgets('chat opened over $under returns to it promptly', (
+          tester,
+        ) async {
+          final (c, _) = await _pumpApp(
+            tester,
+            width: 400,
+            extensions: [const ScreensExtension(), const AiExtension()],
+          );
+          final router = c.read(routerProvider);
+          router.go(under);
+          await tester.pumpAndSettle();
+          openChatPage(router);
+          await tester.pumpAndSettle();
+          c.read(chatHostProvider).openSettings('/settings/ai');
+          await tester.pumpAndSettle();
+          expect(_stack(c).last, '/settings/ai');
+
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          // Well under the 2 s safety timeout of the wait.
+          for (var i = 0; i < 5; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(_stack(c).last, '/chat');
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        });
+      }
+
       testWidgets('go navigation away clears the return', (tester) async {
         final c = await open(tester);
         c.read(routerProvider).go('/');

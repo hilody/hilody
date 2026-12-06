@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../state/chat_return.dart';
+import '../../library/ui/router_top_location.dart';
 import 'chat_host.dart';
 
 /// Whether Back at [path] leads to the phone chat (a settings page the chat
@@ -27,17 +28,20 @@ bool returnToChatIfPending(WidgetRef ref, GoRouter router) {
 
 Future<void> _showChatOver(GoRouter router, ChatReturn target) async {
   router.go(target.underLocation, extra: target.underExtra);
-  await _untilLeft(router, target.openedPath);
+  if (Uri.parse(target.underLocation).path != target.openedPath) {
+    await _untilLeft(router, target.openedPath);
+  }
   await router.push<void>(chatPath);
 }
 
-/// Completes once [path] is no longer in the stack (the `go` took effect), or
-/// after a safety timeout so Back never hangs.
+/// Completes once the top page is no longer [path] (the `go` took effect), or
+/// after a safety timeout so Back never hangs. Only the top page counts: a
+/// page below it with the same path or an ancestor path does not hold it.
 Future<void> _untilLeft(GoRouter router, String path) {
-  if (!pathInStack(router, path)) return Future.value();
+  if (routerTopPath(router) != path) return Future.value();
   final done = Completer<void>();
   void listener() {
-    if (!pathInStack(router, path) && !done.isCompleted) done.complete();
+    if (routerTopPath(router) != path && !done.isCompleted) done.complete();
   }
 
   router.routerDelegate.addListener(listener);
@@ -46,21 +50,10 @@ Future<void> _untilLeft(GoRouter router, String path) {
       .whenComplete(() => router.routerDelegate.removeListener(listener));
 }
 
-/// Where the page below the chat page is: its full location and `extra`
-/// (a pushed page keeps its own, a page reached with `go` is the router's
-/// base). Null when the chat is not in the stack or is its first page.
-({String location, Object? extra})? locationUnderChat(GoRouter router) {
-  final config = router.routerDelegate.currentConfiguration;
-  final chat = config.matches.indexWhere((m) => m.matchedLocation == chatPath);
-  if (chat <= 0) return null;
-  var under = config.matches[chat - 1];
-  while (under is ShellRouteMatch && under.matches.isNotEmpty) {
-    under = under.matches.last;
-  }
-  return under is ImperativeRouteMatch
-      ? (location: under.matches.uri.toString(), extra: under.matches.extra)
-      : (location: config.uri.toString(), extra: config.extra);
-}
+/// Where the page below the chat page is (null: chat not in the stack or its
+/// first page).
+({String location, Object? extra})? locationUnderChat(GoRouter router) =>
+    routerLocationBelow(router, chatPath);
 
 /// Whether [location] is a Settings page (the only pages whose Back leads to
 /// the chat; the library's own back arrows cannot know about the chat).
