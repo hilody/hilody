@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../tokens/k_shape.dart';
+import '../k_focus_ring.dart';
 import 'k_seek_state.dart';
 import 'seek_drag_tracker.dart';
 import 'seek_focus_tracker.dart';
@@ -40,6 +42,7 @@ class KSeekGestureArea extends StatefulWidget {
     this.cancelUpDistance,
     this.holdDelay,
     this.onScrub,
+    this.focusRing = false,
   });
 
   final Duration position;
@@ -90,6 +93,11 @@ class KSeekGestureArea extends StatefulWidget {
   /// reported after the frame.
   final ValueChanged<Duration?>? onScrub;
 
+  /// Draws the keyboard focus ring around the hit area (2 dp `primary`, 2 dp
+  /// outside it) while the keyboard drives the bar and nothing drags it.
+  /// Off for the thin bars that sit in a row of other controls.
+  final bool focusRing;
+
   /// Height of the hit area.
   final double height;
   final Widget Function(BuildContext context, KSeekState state) builder;
@@ -97,6 +105,10 @@ class KSeekGestureArea extends StatefulWidget {
   @override
   State<KSeekGestureArea> createState() => _KSeekGestureAreaState();
 }
+
+/// Gap between the band and its focus ring, and the ring's own width.
+const double _ringGap = 2;
+const double _ringWidth = 2;
 
 class _KSeekGestureAreaState extends State<KSeekGestureArea> {
   bool _hover = false;
@@ -273,6 +285,22 @@ class _KSeekGestureAreaState extends State<KSeekGestureArea> {
     );
   }
 
+  /// The look from [KSeekGestureArea.builder], inside the ring when on.
+  Widget _ringed(double width) {
+    final state = _state(width);
+    final bar = SizedBox(
+      height: widget.height,
+      child: widget.builder(context, state),
+    );
+    if (!widget.focusRing) return bar;
+    return KFocusRing(
+      focused: state.keyboardFocus && !state.dragging,
+      radius: KRadius.md,
+      inset: _ringGap + _ringWidth,
+      child: bar,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
@@ -322,10 +350,7 @@ class _KSeekGestureAreaState extends State<KSeekGestureArea> {
                 child: RawGestureDetector(
                   behavior: HitTestBehavior.opaque,
                   gestures: _gestures(context, width),
-                  child: SizedBox(
-                    height: widget.height,
-                    child: widget.builder(context, _state(width)),
-                  ),
+                  child: _ringed(width),
                 ),
               );
             },

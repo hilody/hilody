@@ -73,6 +73,17 @@ WaveformBandPainter? _painter(WidgetTester tester) {
   return tester.widget<CustomPaint>(found).painter! as WaveformBandPainter;
 }
 
+/// The keyboard focus ring around the band is shown (the ring widget in the
+/// tree and drawn, i.e. focused from the keyboard).
+bool _ring(WidgetTester tester) => tester
+    .widget<KFocusRing>(
+      find.descendant(
+        of: find.byType(KWaveformSeekBar),
+        matching: find.byType(KFocusRing),
+      ),
+    )
+    .visible;
+
 bool _fallbackShown() => find.byKey(waveformFallbackKey).evaluate().isNotEmpty;
 
 /// Steady bars: drawn from recorded pictures at their full height.
@@ -397,35 +408,59 @@ void main() {
           FocusManager.instance.highlightMode,
           FocusHighlightMode.traditional,
         );
-        expect(_painter(tester)!.focusLine, isFalse);
+        expect(_ring(tester), isFalse);
         // The keyboard takes over: the line shows.
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.pump();
-        expect(_painter(tester)!.focusLine, isTrue);
+        expect(_ring(tester), isTrue);
         // A click again hides it.
         await mouseClick(tester, Offset(box.left + 60, box.center.dy));
-        expect(_painter(tester)!.focusLine, isFalse);
+        expect(_ring(tester), isFalse);
       });
+
+      for (final (name, key) in [
+        ('volume up', LogicalKeyboardKey.audioVolumeUp),
+        ('Space', LogicalKeyboardKey.space),
+        ('Control', LogicalKeyboardKey.controlLeft),
+      ]) {
+        desktopTest('$name after a touch tap draws no line', (tester) async {
+          final box = await pumpBar(tester);
+          await tester.tapAt(Offset(box.left + 100, box.center.dy));
+          await tester.pump();
+          // Android's key map: the Linux one has no volume keys.
+          await tester.sendKeyEvent(key, platform: 'android');
+          await tester.pump();
+          expect(
+            FocusManager.instance.highlightMode,
+            FocusHighlightMode.traditional,
+          );
+          expect(_ring(tester), isFalse);
+          // An arrow still hands the bar to the keyboard.
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+          await tester.pump();
+          expect(_ring(tester), isTrue);
+        });
+      }
 
       desktopTest('Tab onto the bar draws the line, a drag hides it', (
         tester,
       ) async {
         final box = await pumpBar(tester);
-        expect(_painter(tester)!.focusLine, isFalse);
+        expect(_ring(tester), isFalse);
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
-        expect(_painter(tester)!.focusLine, isTrue);
+        expect(_ring(tester), isTrue);
         final drag = await tester.startGesture(
           Offset(box.left + 20, box.center.dy),
           kind: PointerDeviceKind.mouse,
         );
         await drag.moveTo(Offset(box.left + 100, box.center.dy));
         await tester.pump();
-        expect(_painter(tester)!.focusLine, isFalse);
+        expect(_ring(tester), isFalse);
         await drag.up();
         await drag.removePointer();
         await tester.pump();
-        expect(_painter(tester)!.focusLine, isFalse);
+        expect(_ring(tester), isFalse);
       });
 
       desktopTest('a drag without focus leaves Tab its line', (tester) async {
@@ -440,14 +475,14 @@ void main() {
         await tester.pump();
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
-        expect(_painter(tester)!.focusLine, isTrue);
+        expect(_ring(tester), isTrue);
       });
 
       desktopTest('a touch tap draws no line', (tester) async {
         final box = await pumpBar(tester);
         await tester.tapAt(Offset(box.left + 100, box.center.dy));
         await tester.pump();
-        expect(_painter(tester)!.focusLine, isFalse);
+        expect(_ring(tester), isFalse);
       });
 
       desktopTest('Tab draws the line, a touch elsewhere hides it', (
@@ -456,12 +491,12 @@ void main() {
         await pumpBar(tester);
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
-        expect(_painter(tester)!.focusLine, isTrue);
+        expect(_ring(tester), isTrue);
         // Touch outside the bar: focus stays, the highlight mode turns touch.
         await tester.tapAt(const Offset(5, 5));
         await tester.pump();
         expect(FocusManager.instance.highlightMode, FocusHighlightMode.touch);
-        expect(_painter(tester)!.focusLine, isFalse);
+        expect(_ring(tester), isFalse);
       });
 
       desktopTest('focus back from a route opened and closed by mouse: no '
@@ -482,11 +517,11 @@ void main() {
           FocusManager.instance.highlightMode,
           FocusHighlightMode.traditional,
         );
-        expect(_painter(tester)!.focusLine, isFalse);
+        expect(_ring(tester), isFalse);
         // Focus did come back to the bar: a key shows its line.
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
         await tester.pump();
-        expect(_painter(tester)!.focusLine, isTrue);
+        expect(_ring(tester), isTrue);
       });
 
       desktopTest('focus back from a dialog closed with Esc: line', (
@@ -505,7 +540,7 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(find.text('dialog'), findsNothing);
-        expect(_painter(tester)!.focusLine, isTrue);
+        expect(_ring(tester), isTrue);
       });
 
       desktopTest('Shift+Tab back after a mouse click elsewhere: line', (
@@ -525,12 +560,12 @@ void main() {
         final box = tester.getRect(find.byType(KWaveformSeekBar));
         await mouseClick(tester, Offset(box.left + 100, box.center.dy));
         await mouseClick(tester, tester.getCenter(find.byType(TextField)));
-        expect(_painter(tester)!.focusLine, isFalse);
+        expect(_ring(tester), isFalse);
         await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
         await tester.pump();
-        expect(_painter(tester)!.focusLine, isTrue);
+        expect(_ring(tester), isTrue);
       });
     });
   });

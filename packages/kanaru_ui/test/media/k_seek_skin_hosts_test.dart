@@ -4,7 +4,6 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
-import 'package:kanaru_ui/src/widgets/media/seek_focus_line_painter.dart';
 import 'package:kanaru_ui/src/widgets/media/skin_overlay_painter.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -217,7 +216,7 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('keyboard focus line is outside the baseline shift', (
+  testWidgets('a skinned bar shows the focus ring around the whole band', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -237,15 +236,15 @@ void main() {
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    final line = find.byWidgetPredicate(
-      (w) => w is CustomPaint && w.painter is SeekFocusLinePainter,
-    );
-    expect(line, findsOneWidget);
+    final ring = find.byType(KFocusRing);
+    expect(ring, findsOneWidget);
+    expect(tester.widget<KFocusRing>(ring).visible, isTrue);
+    // Around the band, not inside the skin's baseline shift.
     expect(
-      find.ancestor(of: line, matching: find.byType(Transform)),
+      find.ancestor(of: ring, matching: find.byType(Transform)),
       findsNothing,
     );
-    expect(tester.getSize(line).height, seekBandHeight);
+    expect(tester.getSize(ring).height, seekBandHeight);
   });
 
   group('the glow pass', () {

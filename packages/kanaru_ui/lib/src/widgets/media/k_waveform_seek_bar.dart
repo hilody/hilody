@@ -8,7 +8,6 @@ import 'k_seek_bar.dart';
 import 'k_seek_gesture_area.dart';
 import 'k_seek_skin.dart';
 import 'k_seek_skin_layer.dart';
-import 'seek_focus_line_painter.dart';
 import 'k_seek_time_bubble.dart';
 import 'seek_feedback.dart';
 import 'seek_look.dart';
@@ -325,7 +324,6 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
       look: widget.look,
       factors: _feedback.showing ? _feedback.factors : null,
       factorsRevision: _feedback.revision,
-      showFocusLine: widget.skin == null,
     );
     final style = widget.skin;
     if (style != null) {
@@ -351,16 +349,6 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
                     ? CustomPaint(key: waveformBandKey, painter: painter)
                     : const SizedBox.shrink(),
               ),
-              if (state.keyboardFocus && !state.dragging)
-                IgnorePointer(
-                  child: CustomPaint(
-                    painter: SeekFocusLinePainter(
-                      progress: state.progress,
-                      inset: seekInset,
-                      color: seekFocusLineColor(Theme.of(context).colorScheme),
-                    ),
-                  ),
-                ),
             ],
           ),
         ),
@@ -409,6 +397,7 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
           : null,
       holdDelay: widget.bubbleLabel != null ? seekHoldDelay : null,
       onScrub: widget.onScrub,
+      focusRing: true,
       builder: _withBubble,
     );
   }

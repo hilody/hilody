@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'seek_focus_line_painter.dart';
 import 'seek_glow.dart';
 
 import 'dart:ui' as ui;
@@ -75,8 +74,7 @@ class WaveformPictures {
 }
 
 /// Draws the band of the waveform seek bar: the shapes played up to [progress]
-/// in one colour and the rest in another, and the keyboard focus line. No
-/// thumb.
+/// in one colour and the rest in another. No thumb.
 ///
 /// Steady state passes [pictures] (two clipped `drawPicture`s per frame, no
 /// recording). During a transition or a touch feedback [heights] are drawn
@@ -89,13 +87,11 @@ class WaveformBandPainter extends CustomPainter {
     required this.inset,
     required this.devicePixelRatio,
     required this.style,
-    required this.focusColor,
     this.pictures,
     this.heights,
     this.factors,
     this.factorsRevision = 0,
     this.opacity = 1,
-    this.focusLine = false,
   }) : assert(
          pictures != null || heights != null,
          'draw recorded pictures or direct heights',
@@ -106,15 +102,11 @@ class WaveformBandPainter extends CustomPainter {
   final double inset;
   final double devicePixelRatio;
   final WaveStyle style;
-  final Color focusColor;
   final WaveformPicturePair? pictures;
   final List<double>? heights;
   final Float32List? factors;
   final int factorsRevision;
   final double opacity;
-
-  /// Draw the thin mark at the position (keyboard focus only).
-  final bool focusLine;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -161,9 +153,6 @@ class WaveformBandPainter extends CustomPainter {
         opacity: opacity,
       );
     }
-    if (focusLine) {
-      paintSeekFocusLine(canvas, size, at, focusColor);
-    }
   }
 
   void _layer(
@@ -205,11 +194,9 @@ class WaveformBandPainter extends CustomPainter {
       old.inset != inset ||
       old.devicePixelRatio != devicePixelRatio ||
       old.style != style ||
-      old.focusColor != focusColor ||
       old.pictures != pictures ||
       !identical(old.heights, heights) ||
       !identical(old.factors, factors) ||
       old.factorsRevision != factorsRevision ||
-      old.opacity != opacity ||
-      old.focusLine != focusLine;
+      old.opacity != opacity;
 }
