@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +6,21 @@ import 'package:material_ui/material_ui.dart';
 import '../../fonts/state/font_providers.dart';
 import '../../playback/state/app_cover_seed.dart';
 import '../../screens/settings/state/display_settings.dart';
+
+/// System bar style for a theme of [brightness]: a transparent status bar with
+/// no contrast scrim (the app background shows under it; content pads for it
+/// through the safe area) and icons that contrast with that theme. The
+/// navigation bar is left to the system.
+SystemUiOverlayStyle kanaruOverlayStyle(Brightness brightness) {
+  final darkIcons = brightness == Brightness.light;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    systemStatusBarContrastEnforced: false,
+    statusBarIconBrightness: darkIcons ? Brightness.dark : Brightness.light,
+    // iOS naming: the brightness of the bar background, opposite to the icons.
+    statusBarBrightness: darkIcons ? Brightness.light : Brightness.dark,
+  );
+}
 
 /// Theme of the app for one [Brightness], from the stored cover seed (the
 /// default brand seed when there is none).
@@ -24,6 +40,12 @@ final appThemeProvider = Provider.family<ThemeData, Brightness>((
     brightness: brightness,
     seed: seed,
     fontFamily: ref.watch(activeFontFamilyProvider),
+  );
+  // An AppBar sets its own overlay style and would override the root region.
+  theme = theme.copyWith(
+    appBarTheme: theme.appBarTheme.copyWith(
+      systemOverlayStyle: kanaruOverlayStyle(brightness),
+    ),
   );
   // Motion off: page routes get zero durations too (they read the theme).
   if (!ref.watch(appMotionProvider)) {

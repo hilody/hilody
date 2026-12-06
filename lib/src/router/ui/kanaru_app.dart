@@ -3,6 +3,7 @@ import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -136,12 +137,17 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
       // changes values and never the widget structure above the router.
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        return MediaQuery(
-          data: media.copyWith(
-            textScaler: _CappedTextScaler(media.textScaler, textFactor),
-            disableAnimations: media.disableAnimations || !motion,
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          // Follows the resolved theme (cover-driven included), so icons stay
+          // readable on every page that sits on the app background.
+          value: kanaruOverlayStyle(Theme.of(context).brightness),
+          child: MediaQuery(
+            data: media.copyWith(
+              textScaler: _CappedTextScaler(media.textScaler, textFactor),
+              disableAnimations: media.disableAnimations || !motion,
+            ),
+            child: child ?? const SizedBox.shrink(),
           ),
-          child: child ?? const SizedBox.shrink(),
         );
       },
       supportedLocales: AppLocalizations.supportedLocales,
