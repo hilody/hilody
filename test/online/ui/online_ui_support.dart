@@ -14,6 +14,8 @@ import 'package:kanaru/src/online/state/search/online_search_controller.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/state/search/suggest_controller.dart';
 import 'package:kanaru/src/online/ui/search/online_search_routes.dart';
+import 'package:kanaru/src/online/ui/genre/online_genre_routes.dart';
+import 'package:kanaru/src/online/ui/see_all/online_see_all_routes.dart';
 import 'package:kanaru/src/plugins/data/install/plugin_activity.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
 import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
@@ -73,6 +75,7 @@ Future<OnlineHarness> pumpOnline(
   bool disableAnimations = false,
   DateTime Function()? clock,
   List<RouteBase> extraRoutes = const [],
+  bool shell = false,
   List<String> configMissing = const [],
   Map<String, Object?> store = const {},
   Stream<List<PluginRow>>? installed,
@@ -133,15 +136,29 @@ Future<OnlineHarness> pumpOnline(
     ],
   );
   addTearDown(container.dispose);
+  GoRoute online() => GoRoute(
+    path: '/online',
+    builder: (context, _) => rootBody?.call(context) ?? const Text(stubText),
+    routes: [
+      ...onlineSearchRoutes(),
+      ...onlineSeeAllRoutes(),
+      ...onlineGenreRoutes(),
+    ],
+  );
   final router = GoRouter(
     initialLocation: '/online',
     routes: [
-      GoRoute(
-        path: '/online',
-        builder: (context, _) =>
-            rootBody?.call(context) ?? const Text(stubText),
-        routes: onlineSearchRoutes(),
-      ),
+      // Like the app: the page lives in a shell branch, so menus and dialogs
+      // opened on the root navigator sit above its own navigator.
+      if (shell)
+        StatefulShellRoute.indexedStack(
+          builder: (_, _, navigationShell) => navigationShell,
+          branches: [
+            StatefulShellBranch(routes: [online()]),
+          ],
+        )
+      else
+        online(),
       ...extraRoutes,
     ],
   );

@@ -17,6 +17,7 @@ Future<String?> _routedId(WidgetTester tester, String location) async {
         routes: [
           for (final p in [
             OnlineLocations.albumPattern,
+            OnlineLocations.playlistPattern,
             OnlineLocations.artistPattern,
           ])
             GoRoute(
@@ -55,6 +56,17 @@ void main() {
   for (final id in ids) {
     testWidgets('album id "$id" reaches the route unchanged', (tester) async {
       final seen = await _routedId(tester, OnlineLocations.album('inst', id));
+      expect(seen, id);
+      expect(detailRouteId(seen), id);
+    });
+
+    testWidgets('playlist id "$id" reaches the route unchanged', (
+      tester,
+    ) async {
+      final seen = await _routedId(
+        tester,
+        OnlineLocations.playlist('inst', id),
+      );
       expect(seen, id);
       expect(detailRouteId(seen), id);
     });

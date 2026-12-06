@@ -1,16 +1,67 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/state/browse/source_page_state.dart';
 import 'package:kanaru/src/online/ui/source/source_tab_pager.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../online_ui_support.dart' show iconButton;
 import 'source_page_support.dart';
 import 'source_shell_support.dart';
 
 Finder _rows(int tab) => find.text('Blinding Lights T$tab');
 
+const _genre = OnlineCapabilities(genre: true);
+
 void main() {
+  group('Thể loại icon', () {
+    final icon = iconButton(KIcons.genres);
+
+    testWidgets('genre.js puts it before the first tab, inside the bar', (
+      tester,
+    ) async {
+      await pumpSource(tester, tabsPage(3), capabilities: _genre);
+      expect(
+        find.descendant(of: find.byType(KSecondaryTabBar), matching: icon),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(icon).dx,
+        lessThan(tester.getTopLeft(find.text('Tab 0')).dx),
+      );
+    });
+
+    testWidgets('without genre.js the bar has no icon', (tester) async {
+      await pumpSource(tester, tabsPage(3));
+      expect(icon, findsNothing);
+    });
+
+    testWidgets(
+      'one tab has no bar, so the page has no icon (the header does)',
+      (tester) async {
+        await pumpSource(
+          tester,
+          SourcePageReady(
+            tabs: [TabEntry(state: loadedFlat(songs(2)))],
+            selected: 0,
+            singlePage: true,
+          ),
+          capabilities: _genre,
+        );
+        expect(icon, findsNothing);
+      },
+    );
+
+    testWidgets('the icon stays while the tabs scroll', (tester) async {
+      await pumpSource(tester, tabsPage(20), capabilities: _genre);
+      final before = tester.getTopLeft(icon);
+      await tester.ensureVisible(find.text('Tab 19'));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(icon), before);
+    });
+  });
+
   testWidgets('one tab has no bar and its title reads Khám phá', (
     tester,
   ) async {

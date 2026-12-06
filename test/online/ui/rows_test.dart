@@ -383,7 +383,7 @@ void main() {
       const SizedBox(
         width: 160,
         child: OnlineCardTile(
-          installId: sourceId,
+          listKey: SearchListKey(searchKey),
           card: OnlineCard(
             kind: OnlineCardKind.album,
             id: 'al',
@@ -408,7 +408,7 @@ void main() {
         SizedBox(
           width: 160,
           child: OnlineCardTile(
-            installId: sourceId,
+            listKey: const SearchListKey(searchKey),
             card: OnlineCard(
               kind: OnlineCardKind.album,
               id: 'al',

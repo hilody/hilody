@@ -13,10 +13,11 @@ import 'online_favorite_button.dart';
 import 'online_row_actions.dart';
 import '../../../foundation/format/duration_clock.dart';
 
-/// One row of a `list` section or an album page. A track plays on tap and has
-/// a ♥, a ⋮ and a menu (long press, right click, menu key); an album or artist
-/// row opens its page when the plugin declares it, and its card menu (see
-/// [OnlineCardOpen]); other kinds do nothing. The row that was last played
+/// One row of a `list` section or an album, playlist or artist page. What a
+/// tap and a long press do is [OnlineCardActions]' rule: a track plays through
+/// [onPlay] and has a ♥, a ⋮ and a song menu; an album, playlist or artist
+/// opens its page when the plugin declares it, and its card menu; other kinds
+/// do nothing. The row that was last played
 /// from this page and is the current track shows the playing look.
 class OnlineSongRow extends ConsumerWidget {
   const OnlineSongRow({
@@ -61,23 +62,17 @@ class OnlineSongRow extends ConsumerWidget {
   /// count: its album name. Off on an album's own page, where it would repeat.
   final bool showAlbum;
 
-  /// Null for a card that is not a track.
+  /// Plays a track row; null = no tap. Ignored for a card that is not a track.
   final VoidCallback? onPlay;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (card.kind == OnlineCardKind.track) {
-      return onlineSongMenuRegion(
-        context,
-        card,
-        listKey,
-        child: _row(context, ref, onPlay),
-      );
-    }
-    return OnlineCardOpen(
+    final play = onPlay;
+    return OnlineCardActions(
       card: card,
-      installId: listKey.installId,
-      builder: (context, onOpen) => _row(context, ref, onOpen),
+      listKey: listKey,
+      onPlay: play == null ? null : (_) => play(),
+      builder: (context, onTap) => _row(context, ref, onTap),
     );
   }
 

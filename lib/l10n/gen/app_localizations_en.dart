@@ -10753,6 +10753,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineSectionFailedUntitled => 'Couldn’t load this section.';
 
   @override
+  String onlineSeeAllOf(String title) {
+    return 'See all: $title';
+  }
+
+  @override
   String get onlineEndOfList => 'End of list';
 
   @override
@@ -11010,4 +11015,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineDetailEmpty => 'This page has no content yet.';
+
+  @override
+  String get onlineGenresTitle => 'Genres';
 }

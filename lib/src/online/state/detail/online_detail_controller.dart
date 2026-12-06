@@ -11,8 +11,8 @@ import 'detail_key.dart';
 import 'detail_loader.dart';
 import 'detail_state.dart';
 
-/// An album or artist page of one install generation. Runs only when the
-/// install's scripts are ready and the install row is the one the key was
+/// An album, playlist or artist page of one install generation. Runs only
+/// when the install's scripts are ready and the install row is the one the key was
 /// made from; with a required setting missing nothing runs at all. The
 /// loads (first page, `next` pages, pause while covered) are [DetailLoader]'s.
 class OnlineDetailController extends Notifier<DetailState> {

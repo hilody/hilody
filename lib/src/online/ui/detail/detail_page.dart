@@ -17,13 +17,14 @@ import 'detail_body.dart';
 import 'detail_failure_views.dart';
 import 'detail_states.dart';
 
-/// An album or artist page of one install: the library's detail frame (back,
-/// title in the header once it scrolls out of the content) over the state of
-/// [onlineDetailProvider]. The source gate sends the user to the online root
-/// when the plugin is gone.
+/// An album, playlist or artist page of one install: the library's detail
+/// frame (back, title in the header once it scrolls out of the content) over
+/// the state of [onlineDetailProvider]. The source gate sends the user to the
+/// online root when the plugin is gone.
 ///
 /// [nameHint] is the name of the card the user tapped: the only name a page
-/// that cannot load has to show.
+/// that cannot load has to show. [ownerHint] is that card's owner, the
+/// playlist hero's second line when the plugin names none.
 class OnlineDetailPage extends StatelessWidget {
   const OnlineDetailPage({
     super.key,
@@ -31,7 +32,12 @@ class OnlineDetailPage extends StatelessWidget {
     required this.id,
     required this.kind,
     this.nameHint,
-  }) : assert(kind == OnlineCardKind.album || kind == OnlineCardKind.artist);
+    this.ownerHint,
+  }) : assert(
+         kind == OnlineCardKind.album ||
+             kind == OnlineCardKind.playlist ||
+             kind == OnlineCardKind.artist,
+       );
 
   final String installId;
 
@@ -39,6 +45,7 @@ class OnlineDetailPage extends StatelessWidget {
   final String id;
   final OnlineCardKind kind;
   final String? nameHint;
+  final String? ownerHint;
 
   @override
   Widget build(BuildContext context) => OnlineSourceGate(
@@ -48,6 +55,7 @@ class OnlineDetailPage extends StatelessWidget {
       id: id,
       kind: kind,
       nameHint: nameHint,
+      ownerHint: ownerHint,
       sourceName: sourceName,
     ),
   );
@@ -59,6 +67,7 @@ class _Loaded extends ConsumerWidget {
     required this.id,
     required this.kind,
     required this.nameHint,
+    required this.ownerHint,
     required this.sourceName,
   });
 
@@ -66,6 +75,7 @@ class _Loaded extends ConsumerWidget {
   final String id;
   final OnlineCardKind kind;
   final String? nameHint;
+  final String? ownerHint;
   final String sourceName;
 
   @override
@@ -119,6 +129,7 @@ class _Loaded extends ConsumerWidget {
           detailKey: key,
           loaded: state,
           sourceName: sourceName,
+          ownerHint: ownerHint,
         ),
       },
     );

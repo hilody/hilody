@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/ui/rows/online_top_result_card.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,9 +26,9 @@ Future<void> _pump(WidgetTester tester, double width) async {
         home: Scaffold(
           body: Center(
             child: OnlineTopResultCard(
-              installId: 'inst',
               card: topSong,
-              onPlay: () {},
+              listKey: const SearchListKey(searchKey),
+              onPlay: (_) {},
             ),
           ),
         ),

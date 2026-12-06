@@ -15813,6 +15813,12 @@ abstract class AppLocalizations {
   /// **'Couldn’t load this section.'**
   String get onlineSectionFailedUntitled;
 
+  /// No description provided for @onlineSeeAllOf.
+  ///
+  /// In en, this message translates to:
+  /// **'See all: {title}'**
+  String onlineSeeAllOf(String title);
+
   /// No description provided for @onlineEndOfList.
   ///
   /// In en, this message translates to:
@@ -16106,6 +16112,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This page has no content yet.'**
   String get onlineDetailEmpty;
+
+  /// No description provided for @onlineGenresTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres'**
+  String get onlineGenresTitle;
 }
 
 class _AppLocalizationsDelegate

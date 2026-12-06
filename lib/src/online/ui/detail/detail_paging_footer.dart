@@ -7,8 +7,8 @@ import '../../state/search/online_search_state.dart' show SearchResults;
 import '../search/paging_footer.dart';
 import '../source/cache_probe.dart';
 
-/// Below the last row of an album or artist page: "Đang tải thêm…" while
-/// more pages can come, the failure of a page as a compact band (rows kept)
+/// Below the last row of an album, playlist or artist page: "Đang tải thêm…"
+/// while more pages can come, the failure of a page as a compact band (rows kept)
 /// when one failed, nothing at the end (these pages draw no "end of list"
 /// line). It is the search page's footer: the page's paging state is handed
 /// over in that footer's terms (it reads only the paging state, the next

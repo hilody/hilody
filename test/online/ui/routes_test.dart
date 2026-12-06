@@ -1,9 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/online/state/browse/source_page_controller.dart';
+import 'package:kanaru/src/online/state/see_all/see_all_ref.dart';
+import 'package:kanaru/src/online/ui/genre/online_genre_list_page.dart';
+import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
 
+import 'genre/genre_support.dart';
 import 'online_ui_support.dart';
+import 'source/source_page_fakes.dart' show FakePage;
+import 'source/source_page_support.dart'
+    show listSection, loadedSections, readyPage;
 
 void main() {
   testWidgets('/online still builds its own page', (tester) async {
@@ -63,5 +73,70 @@ void main() {
     expect(h.location, '/online');
     expect(find.text(stubText), findsOneWidget);
     expect(find.byType(EditableText), findsNothing);
+  });
+
+  group('Thể loại route', () {
+    testWidgets('resolves to the genre list page and runs genre.js', (
+      tester,
+    ) async {
+      final env = await pumpGenre(tester, location: genresLocation);
+      expect(find.byType(OnlineGenreListPage), findsOneWidget);
+      expect(env.client.genreLists, hasLength(1));
+    });
+
+    testWidgets('an install that is gone goes to the root, once', (
+      tester,
+    ) async {
+      final env = await pumpGenre(
+        tester,
+        location: genresLocation,
+        plugin: const AsyncData(null),
+      );
+      await tester.pumpAndSettle();
+      expect(env.h.location, '/online');
+      expect(find.byType(OnlineGenreListPage), findsNothing);
+    });
+  });
+
+  group('Xem tất cả route', () {
+    testWidgets('opens the section a tab link names', (tester) async {
+      final key = (
+        installId: sourceId,
+        installedAt: audius().installedAt,
+        packageSha256: audius().packageSha256,
+      );
+      final h = await pumpOnline(
+        tester,
+        location: '/online',
+        overrides: [
+          sourcePageProvider(key).overrideWith(
+            () => FakePage(readyPage(loadedSections([listSection('Hot', 7)]))),
+          ),
+        ],
+      );
+      unawaited(
+        h.router.push(OnlineLocations.seeAll(sourceId, const TabSeeAll(0, 0))),
+      );
+      await tester.pumpAndSettle();
+      expect(h.location, '/online/source/$sourceId/more');
+      expect(find.text('Hot'), findsOneWidget);
+      expect(find.byType(OnlineSongRow), findsNWidgets(7));
+    });
+
+    for (final query in [
+      '',
+      '?from=tab',
+      '?from=tab&tab=20&s=0',
+      '?from=album&tab=0&s=0',
+    ]) {
+      testWidgets('a link with "$query" leaves after the frame', (
+        tester,
+      ) async {
+        final h = await pumpOnline(tester);
+        unawaited(h.router.push('/online/source/$sourceId/more$query'));
+        await tester.pumpAndSettle();
+        expect(h.location, '/online/search/$sourceId');
+      });
+    }
   });
 }

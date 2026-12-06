@@ -9,6 +9,7 @@ import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/source_scripts.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/actions/online_save_playlist.dart';
+import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/ui/menus/online_save_flow.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
 import 'package:material_ui/material_ui.dart' show TextButton;
@@ -19,6 +20,8 @@ import '../../state/detail/detail_support.dart'
 import '../online_ui_support.dart' show sourceId;
 import 'menu_support.dart';
 import 'save_support.dart';
+
+const _listKey = SearchListKey((installId: sourceId, query: 'q'));
 
 AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
 
@@ -346,7 +349,7 @@ void main() {
           child: SizedBox(
             width: 180,
             height: 260,
-            child: OnlineCardTile(card: album, installId: sourceId),
+            child: OnlineCardTile(card: album, listKey: _listKey),
           ),
         ),
         extra: [onlineSavePlaylistProvider.overrideWithValue(r.saver)],

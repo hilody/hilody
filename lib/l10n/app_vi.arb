@@ -8426,6 +8426,14 @@
     }
   },
   "onlineSectionFailedUntitled": "Không tải được phần này.",
+  "onlineSeeAllOf": "Xem tất cả: {title}",
+  "@onlineSeeAllOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "onlineEndOfList": "Hết danh sách",
   "onlineTopSongsTitle": "Bài nổi bật",
   "onlineDetailSongCount": "{count, plural, other{{count} bài}}",
@@ -8637,5 +8645,6 @@
       }
     }
   },
-  "onlineDetailEmpty": "Trang này chưa có nội dung."
+  "onlineDetailEmpty": "Trang này chưa có nội dung.",
+  "onlineGenresTitle": "Thể loại"
 }

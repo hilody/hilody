@@ -10,6 +10,7 @@ import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_detail.dart';
 import '../../domain/failure/online_failure.dart';
 import '../../domain/paging/card_page_merge.dart';
+import '../detail/detail_call.dart';
 import '../detail/detail_key.dart';
 import 'save_load_state.dart';
 
@@ -186,19 +187,5 @@ class SaveAllLoader {
   }
 
   Future<OnlineResult<DetailRead>> _page(String token, RunCancel run) =>
-      switch (key.kind) {
-        OnlineCardKind.album => client.album(
-          scripts,
-          key.id,
-          next: token,
-          cancel: run,
-        ),
-        OnlineCardKind.artist => client.artist(
-          scripts,
-          key.id,
-          next: token,
-          cancel: run,
-        ),
-        _ => throw ArgumentError('no detail page for ${key.kind.name}'),
-      };
+      detailRun(client, scripts, key.kind, key.id, next: token, cancel: run);
 }

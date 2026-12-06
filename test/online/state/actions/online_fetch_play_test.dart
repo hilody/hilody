@@ -172,12 +172,29 @@ void main() {
     final result = fetchPlay.play(
       _install,
       'Audius',
-      OnlineCardKind.playlist,
-      'pl-1',
+      OnlineCardKind.track,
+      't-1',
       cancel: RunCancel(),
     );
     expect(await result, OnlinePlayResult.failed);
     expect(client.details, isEmpty);
+  });
+
+  test('a playlist card runs the playlist script once and plays it', () async {
+    final result = fetchPlay.play(
+      _install,
+      'Audius',
+      OnlineCardKind.playlist,
+      'pl-1',
+      cancel: RunCancel(),
+    );
+    await settle();
+    final run = client.details.single;
+    expect(run.role, 'playlist');
+    expect(run.id, 'pl-1');
+    run.answer(detailOk(tracks: ['a', 'b']));
+    expect(await result, OnlinePlayResult.played);
+    expect(plays(), isNotEmpty);
   });
 
   test('a card menu play takes its number when pressed', () async {

@@ -24,6 +24,8 @@ import '../online_ui_support.dart' show sourceId;
 import '../../../support/fake_playback_commands.dart';
 import 'menu_support.dart';
 
+const _listKey = SearchListKey((installId: sourceId, query: 'q'));
+
 const _album = OnlineCard(
   kind: OnlineCardKind.album,
   id: 'after-hours',
@@ -45,7 +47,7 @@ Widget _tile(OnlineCard card) => Center(
   child: SizedBox(
     width: 180,
     height: 260,
-    child: OnlineCardTile(card: card, installId: sourceId),
+    child: OnlineCardTile(card: card, listKey: _listKey),
   ),
 );
 

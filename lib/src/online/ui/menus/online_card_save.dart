@@ -13,15 +13,16 @@ import '../../domain/contract/source_scripts.dart';
 import '../../domain/failure/online_failure.dart';
 import '../../domain/paging/card_page_merge.dart';
 import '../../state/actions/online_fetch_play.dart' show detailPlayCards;
+import '../../state/detail/detail_call.dart';
 import '../../state/online_browse_providers.dart';
 import 'online_save_flow.dart';
 
-final _log = Logger('online.album_save');
+final _log = Logger('online.card_save');
 
-/// Saves an album card as a playlist: one `album` run (cancelled with
-/// [cancel]), then the same path as the page: at once, or through the dialog
-/// seeded with that first answer.
-Future<void> saveAlbumCard(
+/// Saves an album or playlist [card] as a playlist: one `album` / `playlist`
+/// run (cancelled with [cancel]), then the same path as the page: at once, or
+/// through the dialog seeded with that first answer.
+Future<void> saveDetailCard(
   ProviderContainer container,
   BuildContext root, {
   required String installId,
@@ -44,17 +45,21 @@ Future<void> saveAlbumCard(
       installedAt: row.installedAt,
       packageSha256: row.packageSha256,
     ),
-    kind: OnlineCardKind.album,
+    kind: card.kind,
     id: card.id,
   );
   final OnlineResult<DetailRead> result;
   try {
-    result = await container
-        .read(onlineBrowseClientProvider)
-        .album(scripts.scripts, card.id, cancel: cancel);
+    result = await detailRun(
+      container.read(onlineBrowseClientProvider),
+      scripts.scripts,
+      card.kind,
+      card.id,
+      cancel: cancel,
+    );
   } on Object catch (e) {
     // A bad id is refused before any run starts.
-    _log.warning('album save fetch failed: ${e.runtimeType}');
+    _log.warning('card save fetch failed: ${e.runtimeType}');
     if (messenger.mounted) {
       showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
     }
@@ -67,7 +72,7 @@ Future<void> saveAlbumCard(
     case OnlineFailed():
       showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
     case OnlineOk(:final value):
-      final tracks = detailPlayCards(OnlineCardKind.album, value.detail);
+      final tracks = detailPlayCards(card.kind, value.detail);
       if (tracks.isEmpty) {
         showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
         return;

@@ -11,15 +11,16 @@ import '../../domain/contract/online_detail.dart';
 import '../../domain/contract/online_page.dart';
 import '../../domain/contract/source_scripts.dart';
 import '../../domain/failure/online_failure.dart';
+import '../detail/detail_call.dart';
 import '../online_browse_providers.dart';
 import '../search/online_play.dart';
 
 final _log = Logger('online.fetch_play');
 
-/// The track cards a play of an album or artist page queues, from the first
-/// page of its answer only: an album's `tracks`; an artist's `tracks`, then
-/// the track cards of its `list` and `top` sections (shelves hold other
-/// things). A repeated id counts once, the first wins.
+/// The track cards a play of an album, playlist or artist page queues, from
+/// the first page of its answer only: an album's or playlist's `tracks`; an
+/// artist's `tracks`, then the track cards of its `list` and `top` sections
+/// (shelves hold other things). A repeated id counts once, the first wins.
 List<OnlineCard> detailPlayCards(OnlineCardKind kind, OnlineDetail detail) {
   final seen = <String>{};
   return [
@@ -33,8 +34,8 @@ List<OnlineCard> detailPlayCards(OnlineCardKind kind, OnlineDetail detail) {
   ];
 }
 
-/// Loads the playable cards of an album or artist card with one run of the
-/// plugin's `album` / `artist` script.
+/// Loads the playable cards of an album, playlist or artist card with one run
+/// of the plugin's `album` / `playlist` / `artist` script.
 class OnlineCardLoader {
   OnlineCardLoader(this._client, this._scripts);
 
@@ -56,19 +57,13 @@ class OnlineCardLoader {
     }
     final OnlineResult<DetailRead> result;
     try {
-      result = switch (kind) {
-        OnlineCardKind.album => await _client.album(
-          scripts.scripts,
-          id,
-          cancel: cancel,
-        ),
-        OnlineCardKind.artist => await _client.artist(
-          scripts.scripts,
-          id,
-          cancel: cancel,
-        ),
-        _ => throw ArgumentError('no page for ${kind.name}'),
-      };
+      result = await detailRun(
+        _client,
+        scripts.scripts,
+        kind,
+        id,
+        cancel: cancel,
+      );
     } on ArgumentError {
       // A bad id is refused before any run starts.
       return const OnlineFailed(OnlineFailure(OnlineFailureKind.internal));
@@ -81,7 +76,7 @@ class OnlineCardLoader {
   }
 }
 
-/// Plays an album or artist card: fetches its tracks, then plays them.
+/// Plays an album, playlist or artist card: fetches its tracks, then plays.
 class OnlineFetchPlay {
   OnlineFetchPlay({
     required this.loader,

@@ -25,7 +25,53 @@ String _line(
   hasNext: next,
 );
 
+String _playlistLine(
+  AppLocalizations l10n, {
+  DetailHeader head = const DetailHeader(title: 'Top Hits'),
+  int rows = 0,
+  bool next = false,
+}) => playlistLine3(
+  l10n,
+  sourceName: 'Audius',
+  header: head,
+  rows: [for (var i = 0; i < rows; i++) albumSong(i)],
+  hasNext: next,
+);
+
 void main() {
+  test('playlist line: source and the loaded count, no year, no length', () {
+    expect(_playlistLine(_vi, rows: 12), 'Playlist · Audius · 12 bài');
+    expect(_playlistLine(_en, rows: 1), 'Playlist · Audius · 1 song');
+    expect(
+      _playlistLine(
+        _vi,
+        head: const DetailHeader(title: 'x', year: 2020),
+        rows: 3,
+      ),
+      'Playlist · Audius · 3 bài',
+    );
+  });
+
+  test('playlist count is N+ while more pages can come', () {
+    expect(
+      _playlistLine(_vi, rows: 20, next: true),
+      'Playlist · Audius · 20+ bài',
+    );
+  });
+
+  test('playlist line names no count before any row; trackCount wins', () {
+    expect(_playlistLine(_vi), 'Playlist · Audius');
+    expect(
+      _playlistLine(
+        _vi,
+        head: const DetailHeader(title: 'x', trackCount: 350),
+        rows: 20,
+        next: true,
+      ),
+      'Playlist · Audius · 350 bài',
+    );
+  });
+
   test('album line: source, year, count, length', () {
     expect(
       _line(_vi, head: const DetailHeader(title: 'x', year: 2020), rows: 8),

@@ -8566,6 +8566,14 @@
     }
   },
   "onlineSectionFailedUntitled": "Couldn’t load this section.",
+  "onlineSeeAllOf": "See all: {title}",
+  "@onlineSeeAllOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "onlineEndOfList": "End of list",
   "onlineTopSongsTitle": "Top songs",
   "onlineDetailSongCount": "{count, plural, =1{1 song} other{{count} songs}}",
@@ -8777,5 +8785,6 @@
       }
     }
   },
-  "onlineDetailEmpty": "This page has no content yet."
+  "onlineDetailEmpty": "This page has no content yet.",
+  "onlineGenresTitle": "Genres"
 }

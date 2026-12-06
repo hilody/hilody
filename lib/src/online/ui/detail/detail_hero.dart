@@ -13,9 +13,10 @@ import '../rows/online_card_cover.dart';
 import '../search/online_locations.dart';
 import 'detail_lines.dart';
 
-/// Top of an album or artist page: placeholder cover (round for an artist),
-/// the page's name, the artist link of an album, the source line, the
-/// buttons ([actions]) and the plugin's description with its source line.
+/// Top of an album, playlist or artist page: cover (round for an artist), the
+/// page's name, the artist link of an album or the owner of a playlist, the
+/// source line, the buttons ([actions]) and the plugin's description with its
+/// source line.
 class DetailHero extends ConsumerWidget {
   const DetailHero({
     super.key,
@@ -24,6 +25,7 @@ class DetailHero extends ConsumerWidget {
     required this.sourceName,
     required this.actions,
     required this.canOpenArtist,
+    this.ownerHint,
   });
 
   final DetailKey detailKey;
@@ -33,6 +35,10 @@ class DetailHero extends ConsumerWidget {
 
   /// The plugin declares `artist`: an album's artist name links to its page.
   final bool canOpenArtist;
+
+  /// The tapped card's owner: a playlist's second line when the answer's
+  /// `artists` is empty.
+  final String? ownerHint;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -56,18 +62,28 @@ class DetailHero extends ConsumerWidget {
         radius: radius,
       ),
       title: header.title,
-      line2: artist
-          ? _plain(header.subtitle)
-          : _albumArtistLine(context, header.artists, header.subtitle),
-      line3: artist
-          ? artistLine3(l10n, sourceName: sourceName)
-          : albumLine3(
-              l10n,
-              sourceName: sourceName,
-              header: header,
-              rows: loaded.rows,
-              hasNext: loaded.next != null,
-            ),
+      line2: switch (detailKey.kind) {
+        OnlineCardKind.artist => _plain(header.subtitle),
+        OnlineCardKind.playlist => _plain(_ownerNames(header.artists)),
+        _ => _albumArtistLine(context, header.artists, header.subtitle),
+      },
+      line3: switch (detailKey.kind) {
+        OnlineCardKind.artist => artistLine3(l10n, sourceName: sourceName),
+        OnlineCardKind.playlist => playlistLine3(
+          l10n,
+          sourceName: sourceName,
+          header: header,
+          rows: loaded.rows,
+          hasNext: loaded.next != null,
+        ),
+        _ => albumLine3(
+          l10n,
+          sourceName: sourceName,
+          header: header,
+          rows: loaded.rows,
+          hasNext: loaded.next != null,
+        ),
+      },
       line3Leading: KSourceAvatar(
         label: sourceName,
         size: KDetailHero.line3LeadingSize,
@@ -94,6 +110,12 @@ class DetailHero extends ConsumerWidget {
             ),
     );
   }
+
+  /// A playlist's owner: the answer's artists, else the tapped card's owner.
+  /// Never the plugin's subtitle (it often holds the track count).
+  String? _ownerNames(List<CardRef> artists) => artists.isEmpty
+      ? ownerHint
+      : artists.map((a) => a.name).join(', ');
 
   KDetailLine? _plain(String? text) =>
       text == null || text.trim().isEmpty ? null : KDetailLine(text: text);

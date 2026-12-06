@@ -18,6 +18,59 @@ PageSection _shelf(int n) => PageSection(
 );
 
 void main() {
+  testWidgets('a cut list opens Xem tất cả of its own tab and index', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      twoTabPage(
+        loadedSections(const []),
+        loadedSections([listSection('Hot', 3), listSection('New', 7)]),
+        selected: 1,
+      ),
+      index: 1,
+      height: 2000,
+      withRouter: true,
+    );
+    // Only the section with more than five rows has the arrow.
+    expect(byIconButton('Xem tất cả'), findsOneWidget);
+    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('see all /online/source/audius/more?from=tab&tab=1&s=1'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the title opens it too', (tester) async {
+    await pumpTab(
+      tester,
+      readyPage(loadedSections([listSection('Hot', 6)])),
+      height: 2000,
+      withRouter: true,
+    );
+    await tester.tap(find.text('Hot'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('see all /online/source/audius/more?from=tab&tab=0&s=0'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('no arrow on five rows or a shelf', (tester) async {
+    await pumpTab(
+      tester,
+      readyPage(loadedSections([listSection('Hot', 5), _shelf(9)])),
+      height: 2000,
+    );
+    expect(byIconButton('Xem tất cả'), findsNothing);
+  });
+
+  testWidgets('no arrow on a flat list', (tester) async {
+    await pumpTab(tester, readyPage(loadedFlat(songs(9))), height: 2000);
+    expect(byIconButton('Xem tất cả'), findsNothing);
+  });
+
   testWidgets('a list section shows its first five rows only', (tester) async {
     await pumpTab(
       tester,

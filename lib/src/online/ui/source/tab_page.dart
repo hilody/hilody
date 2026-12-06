@@ -1,11 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../library/ui/selection/selection_inset.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/browse/browse_key.dart';
 import '../../state/browse/browse_queue.dart';
@@ -14,12 +13,13 @@ import '../../state/browse/source_page_state.dart';
 import '../../state/browse/tab_state.dart';
 import '../../state/search/online_play.dart'
     show BrowseListKey, playedIdsProvider;
+import '../../state/see_all/see_all_ref.dart';
 import '../../state/search/play_queue_cards.dart' show indexOfCard;
+import '../search/online_locations.dart';
 import '../search/play_feedback.dart';
 import '../states/results_skeleton.dart';
-import 'flat_tab.dart';
 import 'tab_failure_view.dart';
-import 'tab_sections.dart';
+import 'tab_body_slivers.dart';
 
 /// The body of one tab: loading, failure, empty or loaded. Scroll position is
 /// kept by the page storage under this tab's own key; a build reads only
@@ -131,16 +131,8 @@ class _TabPageState extends ConsumerState<TabPage> {
     TabEntry entry,
   ) {
     final installId = widget.pageKey.installId;
-    final state = entry.state;
-    Widget fill(Widget child) => SliverFillRemaining(
-      hasScrollBody: true,
-      // Centres the message above a floating dock.
-      child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-        child: child,
-      ),
-    );
-    switch (state) {
+    final tabTitle = entry.title ?? l10n.onlineDiscoverTab;
+    switch (entry.state) {
       case TabIdle() || TabLoading():
         return const [SliverToBoxAdapter(child: ResultsSkeleton())];
       case TabFailed(:final failure, :final retryAt, :final span):
@@ -149,59 +141,33 @@ class _TabPageState extends ConsumerState<TabPage> {
           failure: failure,
           retryAt: retryAt,
           span: span,
-          tabTitle: entry.title ?? l10n.onlineDiscoverTab,
+          tabTitle: tabTitle,
           installId: installId,
           sourceName: widget.sourceName,
           onRetry: _retry,
         );
-      case TabLoaded(:final content):
-        final refresh = state.refreshFailure;
-        final body = switch (content) {
-          TabSections(:final sections) =>
-            sectionsHaveContent(sections)
-                ? tabSectionSlivers(
-                    context,
-                    state,
-                    sections,
-                    listKey: _listKey,
-                    onPlay: _play,
-                    onNeeded: (i) => _controller.requestLazy(widget.index, i),
-                    onGone: (i) => _controller.dropLazy(widget.index, i),
-                    onRetry: _retryLazy,
-                  )
-                : const <Widget>[],
-          TabFlat flat =>
-            flat.cards.isEmpty && state.next == null
-                ? const <Widget>[]
-                : flatTabSlivers(
-                    context,
-                    state,
-                    flat,
-                    listKey: _listKey,
-                    installId: installId,
-                    sourceName: widget.sourceName,
-                    onPlay: _play,
-                    onPlayAll: () => _playAt(0),
-                    onShuffle: _shuffle,
-                    onRetry: _retry,
-                  ),
-        };
-        return [
-          if (refresh != null)
-            refreshBandSliver(
-              context,
-              refresh,
-              installId: installId,
-              sourceName: widget.sourceName,
-              tabTitle: entry.title ?? l10n.onlineDiscoverTab,
-              onRetry: _retry,
-            ),
-          if (body.isEmpty)
-            fill(KEmpty(icon: KIcons.musicOff, message: l10n.onlineTabEmpty))
-          else
-            ...body,
-          if (body.isNotEmpty) const SelectionInsetSliver(),
-        ];
+      case final TabLoaded loaded:
+        return tabBodySlivers(
+          context,
+          loaded,
+          listKey: _listKey,
+          installId: installId,
+          sourceName: widget.sourceName,
+          title: tabTitle,
+          emptyMessage: l10n.onlineTabEmpty,
+          onPlay: _play,
+          onPlayAll: () => _playAt(0),
+          onShuffle: _shuffle,
+          onRetry: _retry,
+          onSeeAll: (section) => context.push(
+            OnlineLocations.seeAll(installId, TabSeeAll(widget.index, section)),
+          ),
+          lazy: LazyCallbacks(
+            onNeeded: (i) => _controller.requestLazy(widget.index, i),
+            onGone: (i) => _controller.dropLazy(widget.index, i),
+            onRetry: _retryLazy,
+          ),
+        );
     }
   }
 }

@@ -4,12 +4,16 @@ import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/media/domain/remote_covers.dart';
 import 'package:kanaru/src/media/state/remote_covers_provider.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:kanaru/src/online/state/online_data_providers.dart';
+import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/ui/rows/online_top_result_card.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_remote_covers.dart';
 import 'results_test_support.dart';
+
+const _key = SearchListKey((installId: 'inst', query: 'q'));
 
 Future<void> _pump(
   WidgetTester tester,
@@ -23,6 +27,8 @@ Future<void> _pump(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        // The card opens no page: the plugin declares none.
+        onlineCapabilitiesProvider.overrideWith((ref, installId) => null),
         if (covers != null) remoteCoversProvider.overrideWithValue(covers),
       ],
       child: MaterialApp(
@@ -46,9 +52,9 @@ void main() {
     await _pump(
       tester,
       OnlineTopResultCard(
-        installId: 'inst',
         card: topSong,
-        onPlay: () => plays++,
+        listKey: _key,
+        onPlay: (_) => plays++,
       ),
       width: 412,
     );
@@ -68,7 +74,7 @@ void main() {
   ) async {
     await _pump(
       tester,
-      OnlineTopResultCard(installId: 'inst', card: topSong, onPlay: () {}),
+      OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) {}),
       width: 412,
     );
     final title = tester.getTopLeft(find.text('Blinding Lights'));
@@ -82,7 +88,7 @@ void main() {
 
     await _pump(
       tester,
-      OnlineTopResultCard(installId: 'inst', card: topSong, onPlay: () {}),
+      OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) {}),
       width: 1280,
     );
     final t2 = tester.getTopLeft(find.text('Blinding Lights'));
@@ -96,7 +102,7 @@ void main() {
     (tester) async {
       await _pump(
         tester,
-        OnlineTopResultCard(installId: 'inst', card: topSong, onPlay: () {}),
+        OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) {}),
         width: 412,
       );
       final coverBottom = tester.getBottomLeft(find.byType(KCover)).dy;
@@ -104,7 +110,7 @@ void main() {
 
       await _pump(
         tester,
-        OnlineTopResultCard(installId: 'inst', card: topSong, onPlay: () {}),
+        OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) {}),
         width: 1280,
       );
       final coverRight = tester.getTopRight(find.byType(KCover)).dx;
@@ -120,7 +126,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await _pump(
         tester,
-        OnlineTopResultCard(installId: 'inst', card: card),
+        OnlineTopResultCard(card: card, listKey: _key),
         width: 412,
       );
       expect(find.text('Phát'), findsNothing);
@@ -135,13 +141,13 @@ void main() {
   testWidgets('kind label without an artist', (tester) async {
     await _pump(
       tester,
-      OnlineTopResultCard(installId: 'inst', card: playlistCard),
+      OnlineTopResultCard(card: playlistCard, listKey: _key),
       width: 412,
     );
     expect(find.text('Playlist'), findsOneWidget);
     await _pump(
       tester,
-      OnlineTopResultCard(installId: 'inst', card: albumCard),
+      OnlineTopResultCard(card: albumCard, listKey: _key),
       width: 412,
     );
     expect(find.text('Album · The Weeknd'), findsOneWidget);
@@ -150,7 +156,7 @@ void main() {
   testWidgets('the ring marks the card, not its Phát button', (tester) async {
     await _pump(
       tester,
-      OnlineTopResultCard(installId: 'inst', card: topSong, onPlay: () {}),
+      OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) {}),
       width: 412,
     );
     bool ring() => tester.widget<KFocusRing>(find.byType(KFocusRing)).focused;
@@ -188,7 +194,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await _pump(
       tester,
-      OnlineTopResultCard(installId: 'inst', card: albumCard),
+      OnlineTopResultCard(card: albumCard, listKey: _key),
       width: 412,
     );
     expect(
@@ -215,7 +221,10 @@ void main() {
     );
     await _pump(
       tester,
-      const OnlineTopResultCard(installId: 'inst-9', card: card),
+      const OnlineTopResultCard(
+        card: card,
+        listKey: SearchListKey((installId: 'inst-9', query: 'q')),
+      ),
       width: 412,
       covers: covers,
     );
