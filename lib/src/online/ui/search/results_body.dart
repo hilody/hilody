@@ -1,15 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../library/ui/selection/selection_inset.dart';
+import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_page.dart';
+import '../../state/online_data_providers.dart' show onlineCapabilitiesProvider;
 import '../../state/search/online_search_controller.dart';
 import '../../state/search/online_search_state.dart';
 import '../../state/search/online_play.dart'
     show SearchListKey, playedIdsProvider;
 import '../../state/search/play_queue_cards.dart';
+import '../menus/online_menu_actions.dart';
 import '../states/failure_style.dart';
 import '../states/first_page_states.dart';
 import 'config_retry.dart';
@@ -50,6 +55,9 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
   bool _left = false;
   final _scroll = ScrollController();
 
+  /// Ends the radio run with the page.
+  final _radioCancel = RunCancel();
+
   @override
   void didUpdateWidget(ResultsBody old) {
     super.didUpdateWidget(old);
@@ -65,6 +73,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
 
   @override
   void dispose() {
+    _radioCancel.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -87,6 +96,13 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
       mounted: () => mounted,
     );
   }
+
+  void _radio(OnlineCard seed) => unawaited(
+    OnlineMenuActions(
+      ProviderScope.containerOf(context, listen: false),
+      widget.searchKey.installId,
+    ).radio(context, seed, widget.sourceName, cancel: _radioCancel),
+  );
 
   /// Within one viewport of the end: load the next page. The controller
   /// ignores the call while a page is loading and stops paging itself when
@@ -134,6 +150,10 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
     // Keeps the "playing" mark alive for every row-less page too (a top
     // card or a shelf plays without any song row listening).
     ref.watch(playedIdsProvider(SearchListKey(widget.searchKey)));
+    final related = ref.watch(
+      onlineCapabilitiesProvider(widget.searchKey.installId)
+          .select((c) => c?.related ?? false),
+    );
     final results = view is SearchResults ? view : null;
     _queue = results == null
         ? const []
@@ -177,6 +197,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
                   chipInputs: chipInputs,
                   onChip: widget.onChip,
                   onPlay: _play,
+                  onRadio: related ? _radio : null,
                   onRetry: _retry,
                 ),
                 const SelectionInsetSliver(),

@@ -46,16 +46,55 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('a track: both the card and Phát play', (tester) async {
-    final semantics = tester.ensureSemantics();
-    var plays = 0;
+  testWidgets('Radio shows only with onRadio and calls it', (tester) async {
+    var radios = 0;
     await _pump(
       tester,
       OnlineTopResultCard(
         card: topSong,
         listKey: _key,
-        onPlay: (_) => plays++,
+        onPlay: (_) {},
+        onRadio: () => radios++,
       ),
+      width: 1400,
+    );
+    await tester.tap(find.bySemanticsLabel('Radio'));
+    expect(radios, 1);
+    await _pump(
+      tester,
+      OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) {}),
+      width: 1400,
+    );
+    expect(find.bySemanticsLabel('Radio'), findsNothing);
+  });
+
+  testWidgets('mobile: Radio sits beside Phát under the text', (tester) async {
+    await _pump(
+      tester,
+      OnlineTopResultCard(
+        card: topSong,
+        listKey: _key,
+        onPlay: (_) {},
+        onRadio: () {},
+      ),
+      width: 412,
+    );
+    expect(
+      tester.getCenter(find.bySemanticsLabel('Radio')).dy,
+      tester.getCenter(find.text('Phát')).dy,
+    );
+    expect(
+      tester.getTopLeft(find.text('Phát')).dy,
+      greaterThan(tester.getBottomLeft(find.text('Blinding Lights')).dy),
+    );
+  });
+
+  testWidgets('a track: both the card and Phát play', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var plays = 0;
+    await _pump(
+      tester,
+      OnlineTopResultCard(card: topSong, listKey: _key, onPlay: (_) => plays++),
       width: 412,
     );
     expect(find.text('Bài hát · The Weeknd'), findsOneWidget);

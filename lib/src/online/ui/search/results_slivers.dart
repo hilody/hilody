@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_page.dart';
 import '../../state/search/online_play.dart' show SearchListKey;
 import '../../state/search/online_search_controller.dart' show SearchKey;
@@ -48,6 +49,7 @@ List<Widget> resultsSlivers(
   required ValueChanged<String?>? onChip,
   required PlayCard onPlay,
   required VoidCallback onRetry,
+  void Function(OnlineCard card)? onRadio,
 }) {
   final listKey = SearchListKey(searchKey);
   return [
@@ -68,6 +70,7 @@ List<Widget> resultsSlivers(
           section,
           listKey: listKey,
           onPlay: onPlay,
+          onRadio: onRadio,
           maxListRows: _cutBy(section, chipInputs),
           onSeeAll: switch (section.moreFilter) {
             final input? when onChip != null && chipInputs.contains(input) =>
