@@ -21,16 +21,20 @@ class SeekStyleCardBody extends StatelessWidget {
     super.key,
     required this.preview,
     required this.title,
-    required this.caption,
     required this.selected,
+    this.caption,
+    this.customisable = true,
     required this.fallback,
     this.unreadable = false,
   });
 
   final Widget preview;
   final String title;
-  final String caption;
+  final String? caption;
   final bool selected;
+
+  /// See [KSeekStyleCard.customisable].
+  final bool customisable;
   final bool fallback;
 
   /// An error tile with `error_circle` replaces [preview]; the caption is in
@@ -50,11 +54,12 @@ class SeekStyleCardBody extends StatelessWidget {
     );
     // Height of two caption lines at the current text scale.
     // (a laid-out line is a whole number of logical pixels tall).
-    final captionLines =
-        2 *
-        (MediaQuery.textScalerOf(context).scale(captionStyle.fontSize!) *
-                (captionStyle.height ?? 1))
-            .ceilToDouble();
+    final captionLines = caption == null
+        ? 0.0
+        : 2 *
+              (MediaQuery.textScalerOf(context).scale(captionStyle.fontSize!) *
+                      (captionStyle.height ?? 1))
+                  .ceilToDouble();
     final column = Padding(
       // The mockup's 10 / 10 / 12 inside its 2 px border: the border here
       // is paint only, so it is part of the padding.
@@ -125,35 +130,52 @@ class SeekStyleCardBody extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (selected) const SeekStyleOptionsMark(),
+                if (customisable && selected) const SeekStyleOptionsMark(),
+                if (!customisable)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: KSpace.x2),
+                    // The mark shows only on the chosen card; its room stays
+                    // so the name never moves.
+                    child: ExcludeSemantics(
+                      child: AnimatedOpacity(
+                        opacity: selected ? 1 : 0,
+                        duration: animate ? KMotion.fast : Duration.zero,
+                        child: const KCheckMark(
+                          state: KCheckState.on,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
-          Row(
-            children: [
-              Expanded(
-                child: ConstrainedBox(
-                  // Two caption lines are always reserved, so cards of one
-                  // row stay as tall as each other whether their caption
-                  // takes one line or two; a longer one is clamped to two lines
-                  // with an ellipsis so no card grows taller.
-                  constraints: BoxConstraints(minHeight: captionLines),
-                  child: ExcludeSemantics(
-                    child: Text(
-                      caption,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: captionStyle,
-                      strutStyle: StrutStyle.fromTextStyle(
-                        captionStyle,
-                        forceStrutHeight: true,
+          if (caption != null)
+            Row(
+              children: [
+                Expanded(
+                  child: ConstrainedBox(
+                    // Two caption lines are always reserved, so cards of one
+                    // row stay as tall as each other whether their caption
+                    // takes one line or two; a longer one is clamped to two lines
+                    // with an ellipsis so no card grows taller.
+                    constraints: BoxConstraints(minHeight: captionLines),
+                    child: ExcludeSemantics(
+                      child: Text(
+                        caption!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: captionStyle,
+                        strutStyle: StrutStyle.fromTextStyle(
+                          captionStyle,
+                          forceStrutHeight: true,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );
@@ -161,20 +183,21 @@ class SeekStyleCardBody extends StatelessWidget {
     return Stack(
       children: [
         column,
-        PositionedDirectional(
-          top: KSpace.x2,
-          end: KSpace.x2,
-          child: AnimatedScale(
-            scale: selected ? 1 : 0,
-            duration: animate ? KMotion.fast : Duration.zero,
-            curve: KMotion.emphasized,
-            child: const KCheckMark(
-              state: KCheckState.on,
-              size: 22,
-              style: KCheckMarkStyle.cover,
+        if (customisable)
+          PositionedDirectional(
+            top: KSpace.x2,
+            end: KSpace.x2,
+            child: AnimatedScale(
+              scale: selected ? 1 : 0,
+              duration: animate ? KMotion.fast : Duration.zero,
+              curve: KMotion.emphasized,
+              child: const KCheckMark(
+                state: KCheckState.on,
+                size: 22,
+                style: KCheckMarkStyle.cover,
+              ),
             ),
           ),
-        ),
       ],
     );
   }

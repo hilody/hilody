@@ -2,6 +2,8 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:kanaru_ui/src/widgets/setup/k_seek_style_card_parts.dart'
+    show SeekStyleOptionsMark;
 import 'package:material_ui/material_ui.dart';
 
 import '../support/finders.dart';
@@ -386,4 +388,131 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('customisable false and no caption', () {
+    Widget card({
+      required bool customisable,
+      required bool selected,
+      String? caption,
+      bool reduceMotion = false,
+    }) => host(
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 200,
+          child: KSeekStyleCard(
+            preview: const SizedBox(height: 40),
+            title: 'Cột',
+            caption: caption,
+            customisable: customisable,
+            selected: selected,
+            onTap: () {},
+          ),
+        ),
+      ),
+      reduceMotion: reduceMotion,
+    );
+
+    Border? border(WidgetTester tester) {
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(KSeekStyleCard),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      final shape = (box.decoration as ShapeDecoration).shape;
+      return Border.fromBorderSide((shape as RoundedRectangleBorder).side);
+    }
+
+    double tickOpacity(WidgetTester tester) => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(
+            of: find.byType(KCheckMark),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+
+    testWidgets(
+      'chosen: tick on the name line, no options mark, 2 px primary',
+      (tester) async {
+        await tester.pumpWidget(card(customisable: false, selected: true));
+        await tester.pumpAndSettle();
+        expect(find.byType(SeekStyleOptionsMark), findsNothing);
+        expect(byCheckState(KCheckState.on), findsOneWidget);
+        final mark = tester.getRect(find.byType(KCheckMark));
+        final name = tester.getRect(find.text('Cột'));
+        expect(mark.size, const Size(18, 18));
+        expect(mark.left, greaterThanOrEqualTo(name.right));
+        final cardRect = tester.getRect(find.byType(KSeekStyleCard));
+        expect(mark.right, lessThan(cardRect.right));
+        expect(mark.right, greaterThan(cardRect.right - 20));
+        final b = border(tester)!.top;
+        expect(b.width, 2);
+        expect(
+          b.color,
+          Theme.of(tester.element(find.text('Cột'))).colorScheme.primary,
+        );
+      },
+    );
+
+    testWidgets('not chosen: no mark and 1 px outlineVariant border', (
+      tester,
+    ) async {
+      await tester.pumpWidget(card(customisable: false, selected: false));
+      await tester.pumpAndSettle();
+      expect(tickOpacity(tester), 0, reason: 'no ring when not chosen');
+      final b = border(tester)!.top;
+      expect(b.width, 1);
+      expect(
+        b.color,
+        Theme.of(tester.element(find.text('Cột'))).colorScheme.outlineVariant,
+      );
+    });
+
+    testWidgets('the border never moves the card', (tester) async {
+      await tester.pumpWidget(card(customisable: false, selected: false));
+      final off = tester.getSize(find.byType(KSeekStyleCard));
+      final title = tester.getTopLeft(find.text('Cột'));
+      await tester.pumpWidget(card(customisable: false, selected: true));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(KSeekStyleCard)), off);
+      expect(tester.getTopLeft(find.text('Cột')), title);
+    });
+
+    testWidgets('customisable keeps the options mark and no border', (
+      tester,
+    ) async {
+      await tester.pumpWidget(card(customisable: true, selected: true));
+      expect(find.byType(SeekStyleOptionsMark), findsOneWidget);
+      await tester.pumpWidget(card(customisable: true, selected: false));
+      expect(border(tester)!.top.color, const Color(0x00000000));
+    });
+
+    testWidgets('a null caption reserves no lines and adds no hint', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(card(customisable: false, selected: false));
+      final bare = tester.getSize(find.byType(KSeekStyleCard)).height;
+      expect(tester.getSemantics(find.byType(KSeekStyleCard)).hint, isEmpty);
+      await tester.pumpWidget(
+        card(customisable: false, selected: false, caption: 'Mô tả'),
+      );
+      expect(
+        tester.getSize(find.byType(KSeekStyleCard)).height,
+        greaterThan(bare + 20),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('reduced motion: the tick is there at once', (tester) async {
+      await tester.pumpWidget(
+        card(customisable: false, selected: true, reduceMotion: true),
+      );
+      expect(tickOpacity(tester), 1);
+    });
+  });
 }

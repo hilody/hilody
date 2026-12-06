@@ -30,9 +30,10 @@ class KSeekStyleCard extends StatefulWidget {
     super.key,
     required this.preview,
     required this.title,
-    required this.caption,
     required this.selected,
     required this.onTap,
+    this.caption,
+    this.customisable = true,
     this.focusNode,
     this.fallback = false,
     this.fallbackLabel,
@@ -45,8 +46,15 @@ class KSeekStyleCard extends StatefulWidget {
 
   final Widget preview;
   final String title;
-  final String caption;
+  final String? caption;
   final bool selected;
+
+  /// True (default): the seek style page look, a ⚙ on the chosen card, a tick
+  /// badge top-end and no border while not chosen; tapping the chosen card
+  /// again opens its options. False: a plain preview choice, no ⚙, a
+  /// [KCheckMark] at the end of the name line, a 1 px `outlineVariant` border
+  /// while not chosen (2 px `primary` and a bold name when chosen).
+  final bool customisable;
 
   /// Tap, Enter or Space on the card.
   final VoidCallback onTap;
@@ -123,7 +131,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
       hint: [
         if (selected && widget.selectedHint != null) widget.selectedHint!,
         if (widget.fallback) widget.fallbackLabel!,
-        widget.caption,
+        if (widget.caption != null) widget.caption!,
       ].join('. '),
       onTap: widget.onTap,
       // The ring is a sibling, not a wrapper: it appears and disappears with
@@ -167,8 +175,10 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                                 ? scheme.primary
                                 : widget.unreadable
                                 ? scheme.error.withValues(alpha: 0.55)
-                                : const Color(0x00000000),
-                            width: 2,
+                                : widget.customisable
+                                ? const Color(0x00000000)
+                                : scheme.outlineVariant,
+                            width: selected || widget.customisable ? 2 : 1,
                           ),
                         ),
                       ),
@@ -176,6 +186,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                         preview: widget.preview,
                         title: widget.title,
                         caption: widget.caption,
+                        customisable: widget.customisable,
                         selected: selected,
                         fallback: widget.fallback,
                         unreadable: widget.unreadable,

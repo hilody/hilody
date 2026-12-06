@@ -3,15 +3,13 @@ import 'package:flutter/foundation.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
-import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_space.dart';
 import 'anchored_panel_layout.dart';
-import 'k_anchored_panel.dart';
 import 'k_gap.dart';
 import 'k_icon_button.dart';
+import 'picker_frame.dart';
 import 'k_side_sheet.dart';
-import 'k_modal_surface.dart';
 import 'k_sheet.dart';
 import 'picker_footer.dart';
 import 'selection_picker_action.dart';
@@ -189,31 +187,19 @@ Future<T?> showSelectionPicker<T>(
     );
   }
 
-  final centred = presentation == SelectionPickerPresentation.dialog;
-  final box = centred ? null : anchor?.currentContext?.findRenderObject();
-  final rect = box is RenderBox && box.attached
-      ? box.localToGlobal(Offset.zero) & box.size
-      : null;
-  final dropdown =
-      presentation == SelectionPickerPresentation.anchored && rect != null;
-  if (!centred && !dropdown && FormFactor.of(context) == FormFactor.mobile) {
-    return showKSheet<T>(context, builder: body);
-  }
-  if (rect == null) {
-    return kShowDialogCard<T>(context, builder: body, maxWidth: KLayout.dialog);
-  }
-  return showKAnchoredPanel<T>(
+  // Same size as the sort dropdown: width follows the content between the
+  // dropdown limits, rows are dense.
+  return showPickerFrame<T>(
     context,
-    anchor: rect,
-    align: anchorAlign,
-    // Same size as the sort dropdown: width follows the content between the
-    // dropdown limits, rows are dense.
-    builder: (context) => ConstrainedBox(
-      constraints: const BoxConstraints(
-        minWidth: KLayout.anchoredPickerMinWidth,
-        maxWidth: KLayout.anchoredPickerMaxWidth,
-      ),
-      child: IntrinsicWidth(child: body(context, compact: true)),
+    body: body,
+    anchor: anchor,
+    anchorAlign: anchorAlign,
+    centred: presentation == SelectionPickerPresentation.dialog,
+    dropdown: presentation == SelectionPickerPresentation.anchored,
+    panelIntrinsicWidth: true,
+    panelConstraints: const BoxConstraints(
+      minWidth: KLayout.anchoredPickerMinWidth,
+      maxWidth: KLayout.anchoredPickerMaxWidth,
     ),
   );
 }
@@ -405,11 +391,7 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
               children: [
                 Expanded(
                   child: DefaultTextStyle.merge(
-                    style:
-                        (widget.compact
-                                ? textTheme.titleSmall
-                                : textTheme.titleMedium)
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                    style: pickerTitleStyle(textTheme, compact: widget.compact),
                     child: widget.title!,
                   ),
                 ),
@@ -429,9 +411,7 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
             // Caption of the compact panel: bodySmall, as the mockup draws it.
             child: widget.compact
                 ? DefaultTextStyle.merge(
-                    style: textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                    style: pickerCaptionStyle(Theme.of(context)),
                     child: widget.header!,
                   )
                 : widget.header,

@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -289,5 +291,39 @@ void main() {
         FocusHighlightStrategy.alwaysTouch;
     await tester.pump();
     expect(visibleRings(), 0);
+  });
+
+  testWidgets('with chooseOnArrows off the arrow keys only move focus', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(500, 800));
+    final chosen = <_Bar>[];
+    await tester.pumpWidget(
+      host(
+        KPreviewCardGroup<_Bar>(
+          options: _options,
+          selected: _Bar.wave,
+          onChanged: chosen.add,
+          chooseOnArrows: false,
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(chosen, isEmpty);
+    final handle = tester.ensureSemantics();
+    expect(
+      tester
+              .getSemantics(find.byType(KSeekStyleCard).last)
+              .getSemanticsData()
+              .flagsCollection
+              .isFocused ==
+          Tristate.isTrue,
+      isTrue,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(chosen, [_Bar.flat]);
+    handle.dispose();
   });
 }
