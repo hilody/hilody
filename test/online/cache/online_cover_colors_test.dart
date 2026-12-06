@@ -12,6 +12,7 @@ import 'package:kanaru/src/media/domain/remote_covers.dart';
 import 'package:kanaru/src/online/data/cache/online_cover_colors.dart';
 
 import '../../database/support/test_db.dart';
+import '../../support/async_settle.dart';
 
 const _key = 'ab/0123456789abcdef0123456789abcdef';
 const _colors = CoverColors(
@@ -192,9 +193,7 @@ void main() {
     expect(await c.colorsOf(files), isNull);
     expect(maker.calls, 1);
     maker.hold!.complete();
-    for (var i = 0; i < 50 && rootEntries().isNotEmpty; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    }
+    await until(() => rootEntries().isEmpty, what: 'the scratch folder gone');
     expect(rootEntries(), isEmpty);
     expect((await row())!.colors, _colors.palette);
     expect(await c.colorsOf(files), _colors);
@@ -241,7 +240,7 @@ void main() {
     );
     final a = c.colorsOf(files);
     final b = c.colorsOf(other);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await maker.started.future;
     maker.hold!.complete();
     expect(await a, _colors);
     expect(await b, _colors);
@@ -295,15 +294,14 @@ void main() {
       expect(maker.calls, 1);
       maker.hold!.complete();
       maker.hold = null;
-      for (var i = 0; i < 200 && maker.calls < 2; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+      await until(() => maker.calls >= 2, what: 'the second native call');
       expect(maker.calls, 2);
       // B's late answer is stored without anyone waiting on it; once its row
       // is there, the next asks read rows and start no native call.
-      for (var i = 0; i < 200 && await coverColorsFor(db, keyB) == null; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
+      await until(
+        () async => await coverColorsFor(db, keyB) != null,
+        what: 'the late row',
+      );
       expect(await coverColorsFor(db, keyB), isNotNull);
       expect(await c.colorsOf(filesB), _colors);
       expect(await c.colorsOf(files), _colors);

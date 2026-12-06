@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../database/cover_colors_store.dart';
+import '../../../foundation/async/serial_chain.dart';
 import '../../../library/data/scan/native_cover_maker.dart';
 import '../../../media/domain/cover_colors.dart';
 import '../../../media/domain/cover_files.dart';
@@ -77,22 +78,10 @@ class OnlineCoverColors implements RemoteCoverColors {
     }
   }
 
-  /// The end of the line of native calls: one runs at a time over all keys,
-  /// so calls that outlive their callers' timeout cannot pile up on the
-  /// shared Rust pool. A call keeps its place until it really returns.
-  Future<void> _tail = Future.value();
-
-  Future<T> _exclusive<T>(Future<T> Function() job) async {
-    final before = _tail;
-    final done = Completer<void>();
-    _tail = done.future;
-    await before;
-    try {
-      return await job();
-    } finally {
-      done.complete();
-    }
-  }
+  /// One native call at a time over all keys, so calls that outlive their
+  /// callers' timeout cannot pile up on the shared Rust pool. A call keeps its
+  /// place until it really returns.
+  final _native = SerialChain();
 
   /// Never throws.
   Future<CoverColors?> _compute(String key, String thumbPath) async {
@@ -100,7 +89,7 @@ class OnlineCoverColors implements RemoteCoverColors {
       final stored = await _stored(key);
       if (stored != null) return stored;
       if (_noColors.contains(key)) return null;
-      return await _exclusive(() => _fromThumb(key, thumbPath));
+      return await _native.run(() => _fromThumb(key, thumbPath));
     } on Object catch (e) {
       _log.warning('cover colours failed (${e.runtimeType})');
       return null;

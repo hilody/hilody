@@ -8,6 +8,7 @@ import 'package:kanaru/src/media/domain/remote_covers.dart';
 import 'package:kanaru/src/media/state/remote_cover_colors_provider.dart';
 import 'package:kanaru/src/media/state/remote_covers_provider.dart';
 
+import '../support/async_settle.dart';
 import '../support/fake_remote_covers.dart';
 
 const _ref = RemoteCoverRef(
@@ -105,8 +106,7 @@ void main() {
     expect(value().hasValue, isTrue);
 
     // The retry asks the port again for a second load.
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    await pumpEventQueue();
+    await until(() => covers.loads.length == 2, what: 'the retry load');
     expect(covers.loads, hasLength(2));
     covers.loads.last.complete(_files);
     await pumpEventQueue();

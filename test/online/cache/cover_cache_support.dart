@@ -12,6 +12,7 @@ import 'package:kanaru/src/library/domain/covers/cover_choice.dart';
 import 'package:kanaru/src/library/domain/scan/native_failure.dart';
 import 'package:kanaru/src/media/domain/cover_files.dart';
 import 'package:kanaru/src/media/domain/remote_covers.dart';
+import 'package:kanaru/src/online/data/cache/cover_names.dart';
 import 'package:kanaru/src/online/data/cache/online_cover_cache.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
 
@@ -174,15 +175,23 @@ class CoverCacheRig {
     return result;
   }
 
-  /// Group folders and their file names, as on disk.
+  /// Group folders and their file names, as on disk. Scratch and trash
+  /// folders are not groups; a folder removed meanwhile is skipped.
   Map<String, List<String>> onDisk() {
     if (!root.existsSync()) return {};
-    return {
-      for (final d in root.listSync(followLinks: false).whereType<Directory>())
-        d.uri.pathSegments.where((s) => s.isNotEmpty).last: [
+    final result = <String, List<String>>{};
+    for (final d in root.listSync(followLinks: false).whereType<Directory>()) {
+      final name = d.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      if (!isCoverGroupName(name)) continue;
+      try {
+        result[name] = [
           for (final f in d.listSync(followLinks: false))
             f.uri.pathSegments.where((s) => s.isNotEmpty).last,
-        ],
-    };
+        ];
+      } on FileSystemException {
+        // Purged between the two listings.
+      }
+    }
+    return result;
   }
 }
