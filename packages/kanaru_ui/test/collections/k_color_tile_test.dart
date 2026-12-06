@@ -333,4 +333,33 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(extent, greaterThanOrEqualTo(KColorTile.minHeight));
   });
+
+  testWidgets('skeleton is as tall as a tile, silent and not tappable', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      host(
+        const Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(width: 180, child: KColorTile.skeleton()),
+        ),
+        textScale: 1.0,
+      ),
+    );
+    final tile = find.byType(KColorTile);
+    expect(tester.getSize(tile).height, KColorTile.minHeight);
+    expect(find.byType(InkWell), findsNothing);
+    expect(find.byIcon(KIcons.genres), findsNothing);
+    expect(find.byType(KSkeletonLine), findsOneWidget);
+    expect(
+      find.descendant(
+        of: tile,
+        matching: find.byWidgetPredicate((w) => w is ExcludeSemantics),
+      ),
+      findsWidgets,
+    );
+    handle.dispose();
+  });
 }

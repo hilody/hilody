@@ -26,17 +26,12 @@ export '../browse/browse_test_support.dart'
 
 final genreKey = genrePageKey(browseKey, 'lofi');
 
-OnlineGenre genreOf(
-  String title, {
-  String? group,
-  int? color,
-  String input = 'in',
-}) => OnlineGenre(
-  title: title,
-  group: group,
-  color: color,
-  call: ScriptCall(installId: sourceId, script: 'genre', input: input),
-);
+OnlineGenre genreOf(String title, {String? group, String input = 'in'}) =>
+    OnlineGenre(
+      title: title,
+      group: group,
+      call: ScriptCall(installId: sourceId, script: 'genre', input: input),
+    );
 
 OnlineResult<GenreListRead> genresOk(List<GenreGroup> groups) =>
     OnlineOk(GenreListRead(GenreList(groups)));

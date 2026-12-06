@@ -3,12 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../icons/k_icons.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_cover.dart';
 import '../k_detail_title.dart';
 import '../k_gap.dart';
+import '../k_skeleton_line.dart';
 
 /// Pastel fill and ink for [seed]: the colours a cover placeholder gets, so a
 /// genre tile and its placeholder agree.
@@ -30,7 +32,23 @@ class KColorTile extends StatelessWidget {
     this.onLongPress,
     this.onMenu,
     this.menuLabel,
-  }) : assert(onMenu == null || menuLabel != null, 'onMenu needs menuLabel');
+  }) : assert(onMenu == null || menuLabel != null, 'onMenu needs menuLabel'),
+       _skeleton = false;
+
+  /// Placeholder of the same size while the entries are not known: grey fill
+  /// and a grey name bar, no icon. Not interactive, outside the semantics tree.
+  const KColorTile.skeleton({super.key})
+    : seed = '',
+      title = '',
+      subtitle = null,
+      icon = KIcons.genres,
+      onTap = null,
+      onLongPress = null,
+      onMenu = null,
+      menuLabel = null,
+      _skeleton = true;
+
+  final bool _skeleton;
 
   /// Picks the colour (the name, or a key).
   final String seed;
@@ -94,8 +112,36 @@ class KColorTile extends StatelessWidget {
     return math.max(minHeight, 2 * _padding + lines);
   }
 
+  Widget _buildSkeleton(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      child: Material(
+        color: scheme.surfaceContainerHigh,
+        shape: KShape.of(KRadius.md),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: minHeight),
+          child: Padding(
+            padding: const EdgeInsets.all(_padding),
+            child: Align(
+              alignment: Alignment.topLeft,
+              heightFactor: 1,
+              child: KSkeletonLine(
+                fontSize: _titleSize,
+                widthFactor: 0.6,
+                lineHeight: _titleHeight,
+                color: scheme.surfaceContainerHighest,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_skeleton) return _buildSkeleton(context);
     final menuLabel = this.menuLabel;
     final tones = _tones(context, seed);
     final textTheme = Theme.of(context).textTheme;

@@ -39,7 +39,7 @@ Future<void> walkGenres(
   expect(rig.runs('genre'), 1);
   expect(find.text('Thể loại chính'), findsOneWidget);
   expect(find.text('Tâm trạng'), findsOneWidget);
-  expect(find.byType(KDotTile), findsWidgets);
+  expect(find.byType(KColorTile), findsWidgets);
   await shot('genres-loaded');
 
   // One genre, one flat list: head line, "30+ bài", paging, the end.

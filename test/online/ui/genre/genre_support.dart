@@ -89,8 +89,8 @@ String genreLocation(String input) => OnlineLocations.genre(sourceId, input);
 GenreList sampleGenres() => GenreList([
   GenreGroup(
     genres: [
-      genreOf('Pop', color: 0xE91E63, input: 'pop'),
-      genreOf('Rock', color: 0x2196F3, input: 'rock'),
+      genreOf('Pop', input: 'pop'),
+      genreOf('Rock', input: 'rock'),
     ],
   ),
   GenreGroup(

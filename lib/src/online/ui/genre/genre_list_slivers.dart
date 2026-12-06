@@ -6,9 +6,6 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/contract/genre_list.dart';
 import '../search/online_locations.dart';
 
-const _mobileMinTile = 150.0;
-const _desktopMinTile = 200.0;
-
 /// The grid of a group: a title (a titled group) over its tiles, in the
 /// order the plugin gave them. The untitled group has no title.
 List<Widget> genreGroupSlivers(
@@ -19,6 +16,7 @@ List<Widget> genreGroupSlivers(
   final gutter = libraryGutter(context);
   final scaler = MediaQuery.textScalerOf(context);
   final scheme = Theme.of(context).colorScheme;
+  final textTheme = Theme.of(context).textTheme;
   return [
     for (final group in list.groups) ...[
       if (group.title != null)
@@ -37,11 +35,10 @@ List<Widget> genreGroupSlivers(
         ),
       KCollectionGrid(
         itemCount: group.genres.length,
-        mobileMinTileWidth: _mobileMinTile,
-        desktopMinTileWidth: _desktopMinTile,
+        mobileMinTileWidth: 150,
+        desktopMinTileWidth: 200,
         tileAspect: 0,
-        footerExtent: KDotTile.extentOf(scaler),
-        spacing: KSpace.x2,
+        footerExtent: KColorTile.extentOf(scaler, textTheme),
         padding: EdgeInsets.fromLTRB(
           gutter,
           group.title == null ? KSpace.x2 : 0,
@@ -50,9 +47,10 @@ List<Widget> genreGroupSlivers(
         ),
         itemBuilder: (context, i) {
           final genre = group.genres[i];
-          return KDotTile(
-            label: genre.title,
-            color: genre.color,
+          return KColorTile(
+            seed: genre.title,
+            title: genre.title,
+            icon: KIcons.genres,
             onTap: () => context.push<void>(
               OnlineLocations.genre(installId, genre.call.input),
               extra: genre,
@@ -69,6 +67,7 @@ List<Widget> genreGroupSlivers(
 List<Widget> genreListSkeletonSlivers(BuildContext context, String label) {
   final gutter = libraryGutter(context);
   final scaler = MediaQuery.textScalerOf(context);
+  final textTheme = Theme.of(context).textTheme;
   return [
     SliverToBoxAdapter(
       child: Semantics(
@@ -84,13 +83,12 @@ List<Widget> genreListSkeletonSlivers(BuildContext context, String label) {
     ),
     KCollectionGrid(
       itemCount: 6,
-      mobileMinTileWidth: _mobileMinTile,
-      desktopMinTileWidth: _desktopMinTile,
+      mobileMinTileWidth: 150,
+      desktopMinTileWidth: 200,
       tileAspect: 0,
-      footerExtent: KDotTile.extentOf(scaler),
-      spacing: KSpace.x2,
+      footerExtent: KColorTile.extentOf(scaler, textTheme),
       padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x2),
-      itemBuilder: (_, _) => const KDotTile.skeleton(),
+      itemBuilder: (_, _) => const KColorTile.skeleton(),
     ),
   ];
 }
