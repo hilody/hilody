@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
+import '../../domain/link/link_text.dart';
 import '../../state/search/online_search_controller.dart';
 import '../states/first_page_states.dart';
 import 'online_leave.dart';
+import 'online_link_page.dart';
 import 'online_source_gate.dart';
 import 'results_body.dart';
 
@@ -45,6 +47,11 @@ class _OnlineResultsPageState extends State<OnlineResultsPage> {
 
   @override
   Widget build(BuildContext context) {
+    // A pasted link is decided first: this branch watches no search provider
+    // (no search and no autocomplete run for it).
+    if (isPastedLinkText(widget.query)) {
+      return OnlineLinkPage(installId: widget.installId, link: widget.query);
+    }
     final searchKey = (installId: widget.installId, query: widget.query.trim());
     final title = AppLocalizations.of(context)
         .onlineResultsTitle(widget.query.trim());

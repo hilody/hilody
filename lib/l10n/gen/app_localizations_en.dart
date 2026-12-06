@@ -11026,4 +11026,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String onlineFiltersLabel(String source) {
     return 'Filters of $source';
   }
+
+  @override
+  String get onlineOpenLink => 'Open link';
+
+  @override
+  String get onlineFromLinkTitle => 'From link';
+
+  @override
+  String get onlineLinkNoMatch => 'No source can open this link.';
+
+  @override
+  String get onlineLinkNoMatchHint =>
+      'Install the music source plugin of that site, then paste the link again.';
+
+  @override
+  String get onlineFindInStore => 'Find in the plugin store';
+
+  @override
+  String onlineFromLinkLine(String source, String link) {
+    return '$source · $link';
+  }
 }

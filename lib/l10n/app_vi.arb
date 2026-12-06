@@ -8655,5 +8655,21 @@
         "type": "String"
       }
     }
+  },
+  "onlineOpenLink": "Mở link",
+  "onlineFromLinkTitle": "Từ link",
+  "onlineLinkNoMatch": "Không nguồn nào mở được link này.",
+  "onlineLinkNoMatchHint": "Cài plugin nguồn nhạc của trang đó rồi dán lại link.",
+  "onlineFindInStore": "Tìm trong kho plugin",
+  "onlineFromLinkLine": "{source} · {link}",
+  "@onlineFromLinkLine": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
   }
 }

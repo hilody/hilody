@@ -10264,4 +10264,25 @@ class AppLocalizationsVi extends AppLocalizations {
   String onlineFiltersLabel(String source) {
     return 'Bộ lọc của $source';
   }
+
+  @override
+  String get onlineOpenLink => 'Mở link';
+
+  @override
+  String get onlineFromLinkTitle => 'Từ link';
+
+  @override
+  String get onlineLinkNoMatch => 'Không nguồn nào mở được link này.';
+
+  @override
+  String get onlineLinkNoMatchHint =>
+      'Cài plugin nguồn nhạc của trang đó rồi dán lại link.';
+
+  @override
+  String get onlineFindInStore => 'Tìm trong kho plugin';
+
+  @override
+  String onlineFromLinkLine(String source, String link) {
+    return '$source · $link';
+  }
 }

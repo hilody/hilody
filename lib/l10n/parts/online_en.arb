@@ -526,5 +526,21 @@
         "type": "String"
       }
     }
+  },
+  "onlineOpenLink": "Open link",
+  "onlineFromLinkTitle": "From link",
+  "onlineLinkNoMatch": "No source can open this link.",
+  "onlineLinkNoMatchHint": "Install the music source plugin of that site, then paste the link again.",
+  "onlineFindInStore": "Find in the plugin store",
+  "onlineFromLinkLine": "{source} · {link}",
+  "@onlineFromLinkLine": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
   }
 }

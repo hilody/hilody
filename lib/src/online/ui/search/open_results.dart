@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../library/state/search_history/search_history_provider.dart';
 import '../../domain/contract/contract_limits.dart';
+import '../../domain/link/link_text.dart';
 import 'online_locations.dart';
 
 final _log = Logger('online.search');
@@ -31,13 +32,16 @@ Future<void> openResults(
 }) async {
   final q = query.trim();
   if (!isSearchableQuery(q)) return;
-  // Not awaited: a slow settings write must not delay the page. A failed
-  // write is logged by type only (the query is private).
-  unawaited(
-    ref.read(searchHistoryProvider.notifier).record(q).catchError((Object e) {
-      _log.warning('recent search not saved: ${e.runtimeType}');
-    }),
-  );
+  // A pasted link is never kept in the recent searches. Not awaited: a slow
+  // settings write must not delay the page. A failed write is logged by type
+  // only (the query is private).
+  if (!isPastedLinkText(q)) {
+    unawaited(
+      ref.read(searchHistoryProvider.notifier).record(q).catchError((Object e) {
+        _log.warning('recent search not saved: ${e.runtimeType}');
+      }),
+    );
+  }
   if (viaInput) unawaited(context.push(OnlineLocations.input(installId, q: q)));
   await context.push(OnlineLocations.results(installId, q));
 }

@@ -53,6 +53,17 @@ void main() {
     expect(shown(c), ['Blinding Lights']);
   });
 
+  testWidgets('a pasted link asks the plugin for nothing', (tester) async {
+    runner.answer(install, 'autocomplete', names(['Blinding Lights']));
+    final c = open();
+    c.listen(suggestControllerProvider(install), (_, _) {});
+    ctl(c).typed(' HTTPS://youtu.be/x');
+    await tester.pump(_wait * 2);
+    await tester.pump();
+    expect(runner.callsOf(install, 'autocomplete'), 0);
+    expect(shown(c), isEmpty);
+  });
+
   testWidgets('a newer text supersedes a run in flight', (tester) async {
     final first = Completer<RunOutcome>();
     var n = 0;
