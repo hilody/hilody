@@ -5,7 +5,8 @@ import 'package:kanaru/src/online/state/search/online_search_state.dart';
 /// the page makes. `loadMore` behaves like the real one: it moves paging to
 /// loading, so a second call in a row does nothing.
 class FakeSearch extends OnlineSearchController {
-  FakeSearch(this.initial, SearchKey key) : super(key);
+  FakeSearch(this.initial, SearchKey key, [String? filter])
+    : super(key, filter);
 
   final OnlineSearchView initial;
   int loads = 0;

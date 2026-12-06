@@ -16118,6 +16118,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Genres'**
   String get onlineGenresTitle;
+
+  /// No description provided for @onlineFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get onlineFilterAll;
+
+  /// No description provided for @onlineFiltersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters of {source}'**
+  String onlineFiltersLabel(String source);
+
+  /// No description provided for @onlineOpenLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Open link'**
+  String get onlineOpenLink;
+
+  /// No description provided for @onlineFromLinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'From link'**
+  String get onlineFromLinkTitle;
+
+  /// No description provided for @onlineLinkNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No source can open this link.'**
+  String get onlineLinkNoMatch;
+
+  /// No description provided for @onlineLinkNoMatchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Install the music source plugin of that site, then paste the link again.'**
+  String get onlineLinkNoMatchHint;
+
+  /// No description provided for @onlineFindInStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in the plugin store'**
+  String get onlineFindInStore;
+
+  /// No description provided for @onlineFromLinkLine.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} · {link}'**
+  String onlineFromLinkLine(String source, String link);
 }
 
 class _AppLocalizationsDelegate

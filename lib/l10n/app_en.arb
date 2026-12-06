@@ -8786,5 +8786,30 @@
     }
   },
   "onlineDetailEmpty": "This page has no content yet.",
-  "onlineGenresTitle": "Genres"
+  "onlineGenresTitle": "Genres",
+  "onlineFilterAll": "All",
+  "onlineFiltersLabel": "Filters of {source}",
+  "@onlineFiltersLabel": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineOpenLink": "Open link",
+  "onlineFromLinkTitle": "From link",
+  "onlineLinkNoMatch": "No source can open this link.",
+  "onlineLinkNoMatchHint": "Install the music source plugin of that site, then paste the link again.",
+  "onlineFindInStore": "Find in the plugin store",
+  "onlineFromLinkLine": "{source} · {link}",
+  "@onlineFromLinkLine": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -517,5 +517,30 @@
     }
   },
   "onlineDetailEmpty": "Trang này chưa có nội dung.",
-  "onlineGenresTitle": "Thể loại"
+  "onlineGenresTitle": "Thể loại",
+  "onlineFilterAll": "Tất cả",
+  "onlineFiltersLabel": "Bộ lọc của {source}",
+  "@onlineFiltersLabel": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineOpenLink": "Mở link",
+  "onlineFromLinkTitle": "Từ link",
+  "onlineLinkNoMatch": "Không nguồn nào mở được link này.",
+  "onlineLinkNoMatchHint": "Cài plugin nguồn nhạc của trang đó rồi dán lại link.",
+  "onlineFindInStore": "Tìm trong kho plugin",
+  "onlineFromLinkLine": "{source} · {link}",
+  "@onlineFromLinkLine": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "link": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -1,32 +1,28 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../l10n/gen/app_localizations.dart';
-import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../library/ui/selection/selection_inset.dart';
+import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/online_card.dart';
+import '../../domain/contract/online_page.dart';
+import '../../state/online_data_providers.dart' show onlineCapabilitiesProvider;
 import '../../state/search/online_search_controller.dart';
 import '../../state/search/online_search_state.dart';
 import '../../state/search/online_play.dart'
     show SearchListKey, playedIdsProvider;
 import '../../state/search/play_queue_cards.dart';
-import '../rows/online_section.dart';
+import '../menus/online_menu_actions.dart';
 import '../states/failure_style.dart';
 import '../states/first_page_states.dart';
 import 'config_retry.dart';
 import 'online_locations.dart';
-import 'paging_footer.dart';
 import 'play_feedback.dart';
-
-ThemeData _headingTheme(ThemeData theme) => theme.copyWith(
-  textTheme: theme.textTheme.copyWith(
-    titleLarge: theme.textTheme.headlineSmall?.copyWith(
-      fontWeight: FontWeight.w700,
-    ),
-  ),
-);
+import 'results_heading.dart';
+import 'results_slivers.dart';
+import 'results_chips.dart';
 
 /// Scrolling body of the results page: the "Kết quả cho" heading, then the
 /// sections in the plugin's order, then the paging footer. Reaching the end
@@ -36,10 +32,19 @@ class ResultsBody extends ConsumerStatefulWidget {
     super.key,
     required this.searchKey,
     required this.sourceName,
+    this.chip,
+    this.onChip,
   });
 
   final SearchKey searchKey;
   final String sourceName;
+
+  /// The chosen filter input; null = the unfiltered answer.
+  final String? chip;
+
+  /// Called with the input of a chip chosen here (a `›` of a cut list); the
+  /// owner of the chip state applies it. Null = chips are not offered.
+  final ValueChanged<String?>? onChip;
 
   @override
   ConsumerState<ResultsBody> createState() => _ResultsBodyState();
@@ -48,6 +53,34 @@ class ResultsBody extends ConsumerStatefulWidget {
 class _ResultsBodyState extends ConsumerState<ResultsBody> {
   List<OnlineCard> _queue = const [];
   bool _left = false;
+  final _scroll = ScrollController();
+
+  /// Ends the radio run with the page.
+  final _radioCancel = RunCancel();
+
+  @override
+  void didUpdateWidget(ResultsBody old) {
+    super.didUpdateWidget(old);
+    // A new chip starts at the top, whatever the old one had scrolled to.
+    if (old.chip != widget.chip) {
+      // After the frame: a jump while building would send scroll
+      // notifications that load a page of the new chip mid-build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _radioCancel.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// The search of the chosen chip.
+  NotifierProvider<OnlineSearchController, OnlineSearchView> get _provider =>
+      searchProviderFor(widget.searchKey, widget.chip);
 
   void _play(OnlineCard card) {
     final index = indexOfCard(_queue, card);
@@ -64,20 +97,24 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
     );
   }
 
+  void _radio(OnlineCard seed) => unawaited(
+    OnlineMenuActions(
+      ProviderScope.containerOf(context, listen: false),
+      widget.searchKey.installId,
+    ).radio(context, seed, widget.sourceName, cancel: _radioCancel),
+  );
+
   /// Within one viewport of the end: load the next page. The controller
   /// ignores the call while a page is loading and stops paging itself when
   /// pages stop adding rows.
   bool _onMetrics(ScrollMetrics m) {
     if (m.axis == Axis.vertical && m.extentAfter < m.viewportDimension) {
-      ref
-          .read(onlineSourceSearchProvider(widget.searchKey).notifier)
-          .loadMore();
+      ref.read(_provider.notifier).loadMore();
     }
     return false;
   }
 
-  void _retry() =>
-      ref.read(onlineSourceSearchProvider(widget.searchKey).notifier).retry();
+  void _retry() => ref.read(_provider.notifier).retry();
 
   bool _isGone(OnlineSearchView view) {
     final failure = switch (view) {
@@ -102,41 +139,46 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
 
   @override
   Widget build(BuildContext context) {
-    final view = ref.watch(onlineSourceSearchProvider(widget.searchKey));
-    final gutter = libraryGutter(context);
-    final l10n = AppLocalizations.of(context);
+    final view = ref.watch(_provider);
+    // Chips come from the unfiltered answer, watched whatever the chip is so
+    // the row stays while a chip loads or fails.
+    final filters = ref.watch(
+      onlineSourceSearchProvider(widget.searchKey)
+          .select((v) => v is SearchResults ? v.filters : const <PageFilter>[]),
+    );
+    final chipInputs = {for (final f in filters) f.input};
     // Keeps the "playing" mark alive for every row-less page too (a top
     // card or a shelf plays without any song row listening).
     ref.watch(playedIdsProvider(SearchListKey(widget.searchKey)));
+    final related = ref.watch(
+      onlineCapabilitiesProvider(widget.searchKey.installId)
+          .select((c) => c?.related ?? false),
+    );
     final results = view is SearchResults ? view : null;
-    _queue = results == null ? const [] : playQueueCards(results.sections);
+    _queue = results == null
+        ? const []
+        : playQueueCards(searchShownSections(results.sections, chipInputs));
     _leaveWhenGone(view);
+    final heading = showsResultsHeading(view, chipChosen: widget.chip != null);
     return ConfigRetry(
       searchKey: widget.searchKey,
+      filter: widget.chip,
       child: NotificationListener<ScrollNotification>(
         onNotification: (n) => _onMetrics(n.metrics),
         child: NotificationListener<ScrollMetricsNotification>(
           onNotification: (n) => _onMetrics(n.metrics),
           child: CustomScrollView(
+            controller: _scroll,
             slivers: [
-              if (showsResultsHeading(view))
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(
-                    gutter,
-                    KSpace.x2,
-                    gutter,
-                    KSpace.x3,
-                  ),
-                  sliver: SliverToBoxAdapter(
-                    // Mockup `.kdt.olrh`: 24/32 w700, the M3 headlineSmall role.
-                    // KGridHeading reads titleLarge, so it gets that role
-                    // swapped here instead of a new style in kanaru_ui.
-                    child: Theme(
-                      data: _headingTheme(Theme.of(context)),
-                      child: KGridHeading(
-                        title: l10n.onlineResultsTitle(widget.searchKey.query),
-                      ),
-                    ),
+              if (heading)
+                resultsHeadingSliver(context, widget.searchKey.query),
+              if (heading && filters.isNotEmpty && widget.onChip != null)
+                SliverToBoxAdapter(
+                  child: ResultsChips(
+                    filters: filters,
+                    chip: widget.chip,
+                    sourceName: widget.sourceName,
+                    onChip: widget.onChip!,
                   ),
                 ),
               ...firstPageSlivers(
@@ -147,28 +189,16 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
                 onRetry: _retry,
               ),
               if (results != null) ...[
-                if (pagingBandOnTop(results))
-                  pagingBandSliver(
-                    context,
-                    results,
-                    searchKey: widget.searchKey,
-                    sourceName: widget.sourceName,
-                    onRetry: _retry,
-                  ),
-                for (final section in results.sections)
-                  ...onlineSectionSlivers(
-                    context,
-                    section,
-                    listKey: SearchListKey(widget.searchKey),
-                    onPlay: _play,
-                  ),
-                SliverToBoxAdapter(
-                  child: PagingFooter(
-                    results: results,
-                    searchKey: widget.searchKey,
-                    sourceName: widget.sourceName,
-                    onRetry: _retry,
-                  ),
+                ...resultsSlivers(
+                  context,
+                  results,
+                  searchKey: widget.searchKey,
+                  sourceName: widget.sourceName,
+                  chipInputs: chipInputs,
+                  onChip: widget.onChip,
+                  onPlay: _play,
+                  onRadio: related ? _radio : null,
+                  onRetry: _retry,
                 ),
                 const SelectionInsetSliver(),
               ],

@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 
 import '../../data/run/streaming_run_client.dart';
 import '../../domain/failure/online_failure.dart';
+import '../../domain/link/link_text.dart';
 import '../online_data_providers.dart';
 
 const suggestDebounce = Duration(milliseconds: 250);
@@ -37,7 +38,8 @@ class SuggestController extends Notifier<List<String>> {
   void typed(String text) {
     _stop();
     final query = text.trim();
-    if (query.isEmpty || !_supported) {
+    // A pasted link is opened, not completed: nothing goes to the plugin.
+    if (query.isEmpty || !_supported || isPastedLinkText(query)) {
       state = const [];
       return;
     }

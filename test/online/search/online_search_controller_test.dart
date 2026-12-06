@@ -558,6 +558,68 @@ void main() {
     );
   });
 
+  group('one filter', () {
+    test('runs the plugin with the filter and flattens the answer', () async {
+      runner.answer(
+        install,
+        'search',
+        pageJson(top: songs([0]), shelf: songs([1]), next: 'n'),
+      );
+      c.listen(searchProviderFor(_q, 'videos'), (_, _) {});
+      await settle();
+      expect((runner.calls.single.input as Map)['filter'], 'videos');
+      final r = as<SearchResults>(c.read(searchProviderFor(_q, 'videos')));
+      expect(r.oneKind, isTrue);
+      expect(r.sections.single.cards.length, 2);
+      expect(r.next, 'n');
+    });
+
+    test('the unfiltered provider sends no filter', () async {
+      runner.answer(install, 'search', pageJson(list: songs([0])));
+      open();
+      await settle();
+      expect((runner.calls.single.input as Map).containsKey('filter'), isFalse);
+      expect(as<SearchResults>(view()).oneKind, isFalse);
+    });
+
+    test('a chip no longer watched is cancelled; its late answer never '
+        'reaches the next chip', () async {
+      final done = <String, Completer<RunOutcome>>{
+        'videos': Completer<RunOutcome>(),
+        'playlists': Completer<RunOutcome>(),
+      };
+      runner.on(
+        install,
+        'search',
+        (req, _) => done[(req.input as Map)['filter']]!.future,
+      );
+      final a = c.listen(searchProviderFor(_q, 'videos'), (_, _) {});
+      await settle();
+      a.close();
+      await settle();
+      expect(runner.cancelled.length, 1);
+      c.listen(searchProviderFor(_q, 'playlists'), (_, _) {});
+      await settle();
+      done['videos']!.complete(pageJson(list: songs([1, 2])));
+      done['playlists']!.complete(pageJson(list: songs([7])));
+      await settle();
+      final r = as<SearchResults>(c.read(searchProviderFor(_q, 'playlists')));
+      expect([for (final x in r.sections.single.cards) x.id], ['s7']);
+    });
+
+    test('each chip has its own state', () async {
+      runner.answer(install, 'search', pageJson(list: songs([0, 1])));
+      open();
+      c.listen(searchProviderFor(_q, 'videos'), (_, _) {});
+      await settle();
+      expect(runner.calls.length, 2);
+      expect(
+        identical(view(), c.read(searchProviderFor(_q, 'videos'))),
+        isFalse,
+      );
+    });
+  });
+
   test('the query never reaches the log', () async {
     final logs = captureLogs();
     runner.answer(

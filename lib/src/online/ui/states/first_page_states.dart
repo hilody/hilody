@@ -2,6 +2,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../library/ui/browse/library_list_scaffold.dart';
+import '../../domain/failure/online_failure.dart';
 import '../../state/search/online_search_controller.dart' show SearchKey;
 import '../../state/search/online_search_state.dart';
 import 'failure_style.dart';
@@ -11,15 +12,26 @@ import 'online_failure_view.dart';
 import 'results_skeleton.dart';
 
 /// Whether the "Kết quả cho “…”" heading is drawn: not for an empty answer
-/// or for no network, where the page is one message.
-bool showsResultsHeading(OnlineSearchView view) => switch (view) {
-  SearchLoading() || SearchResults() => true,
-  SearchEmpty() => false,
-  SearchFailed(:final failure) => switch (failureStyleOf(failure.kind)) {
-    OnlineFailureStyle.offline || OnlineFailureStyle.pluginMissing => false,
-    _ => true,
-  },
-};
+/// or for no network, where the page is one message. A chip that answered
+/// nothing ([chipChosen]) keeps the heading and the chips above its message.
+bool showsResultsHeading(OnlineSearchView view, {bool chipChosen = false}) =>
+    switch (view) {
+      SearchLoading() || SearchResults() => true,
+      SearchEmpty() => chipChosen,
+      SearchFailed(:final failure) => switch (failureStyleOf(failure.kind)) {
+        OnlineFailureStyle.offline || OnlineFailureStyle.pluginMissing => false,
+        _ => true,
+      },
+    };
+
+/// One whole-body sliver centred above a floating dock.
+Widget fillSliver(BuildContext context, Widget child) => SliverFillRemaining(
+  hasScrollBody: true,
+  child: Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+    child: child,
+  ),
+);
 
 /// The slivers below the heading for a first page that has no rows: the
 /// skeleton, the empty answer or a failure. Rows come from the results body.
@@ -30,14 +42,6 @@ List<Widget> firstPageSlivers(
   required String sourceName,
   required VoidCallback onRetry,
 }) {
-  Widget fill(Widget child) => SliverFillRemaining(
-    hasScrollBody: true,
-    // Centres the message above a floating dock.
-    child: Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-      child: child,
-    ),
-  );
   switch (view) {
     case SearchResults():
       return const [];
@@ -45,40 +49,64 @@ List<Widget> firstPageSlivers(
       return const [SliverToBoxAdapter(child: ResultsSkeleton())];
     case SearchEmpty():
       return [
-        fill(NoResultsView(sourceName: sourceName, query: searchKey.query)),
+        fillSliver(
+          context,
+          NoResultsView(sourceName: sourceName, query: searchKey.query),
+        ),
       ];
     case SearchFailed(:final failure, :final retryAt, :final span):
-      return switch (failureStyleOf(failure.kind)) {
-        OnlineFailureStyle.offline => [
-          fill(OnlineFailureView.offline(onRetry: onRetry)),
-        ],
-        OnlineFailureStyle.serverDown => [
-          fill(
-            OnlineFailureView.serverDown(
-              sourceName: sourceName,
-              onRetry: onRetry,
-            ),
-          ),
-        ],
-        // The page leaves (the body does that); nothing to draw meanwhile.
-        OnlineFailureStyle.pluginMissing => const [],
-        _ => [
-          SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
-            sliver: SliverToBoxAdapter(
-              child: OnlineFailureBand(
-                failure: failure,
-                installId: searchKey.installId,
-                sourceName: sourceName,
-                retryAt: retryAt,
-                span: span,
-                onRetry: onRetry,
-              ),
-            ),
-          ),
-        ],
-      };
+      return failureSlivers(
+        context,
+        failure,
+        installId: searchKey.installId,
+        sourceName: sourceName,
+        retryAt: retryAt,
+        span: span,
+        onRetry: onRetry,
+      );
   }
+}
+
+/// The view of a failed first page, shared by search and the link page:
+/// offline and server down fill the body, a plugin that is gone draws
+/// nothing (the page leaves), anything else is the band under the heading.
+List<Widget> failureSlivers(
+  BuildContext context,
+  OnlineFailure failure, {
+  required String installId,
+  required String sourceName,
+  required DateTime? retryAt,
+  required Duration? span,
+  required VoidCallback onRetry,
+}) {
+  return switch (failureStyleOf(failure.kind)) {
+    OnlineFailureStyle.offline => [
+      fillSliver(context, OnlineFailureView.offline(onRetry: onRetry)),
+    ],
+    OnlineFailureStyle.serverDown => [
+      fillSliver(
+        context,
+        OnlineFailureView.serverDown(sourceName: sourceName, onRetry: onRetry),
+      ),
+    ],
+    // The page leaves (the body does that); nothing to draw meanwhile.
+    OnlineFailureStyle.pluginMissing => const [],
+    _ => [
+      SliverPadding(
+        padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
+        sliver: SliverToBoxAdapter(
+          child: OnlineFailureBand(
+            failure: failure,
+            installId: installId,
+            sourceName: sourceName,
+            retryAt: retryAt,
+            span: span,
+            onRetry: onRetry,
+          ),
+        ),
+      ),
+    ],
+  };
 }
 
 /// The page that failed under kept rows is a 429: the strip goes on top of

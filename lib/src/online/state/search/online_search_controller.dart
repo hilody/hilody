@@ -15,6 +15,9 @@ import 'search_lifecycle.dart';
 
 typedef SearchKey = ({String installId, String query});
 
+/// A search narrowed by one of the plugin's filters (one chip).
+typedef FilteredSearchKey = ({SearchKey search, String filter});
+
 final _log = Logger('online.search');
 
 /// One search of one source. Never logs the query or what came back.
@@ -22,9 +25,12 @@ final _log = Logger('online.search');
 /// Every load cancels the one before it, so a late answer is dropped. With
 /// no visible listener the load is cancelled and rerun when seen again.
 class OnlineSearchController extends Notifier<OnlineSearchView> {
-  OnlineSearchController(this.key);
+  OnlineSearchController(this.key, [this.filter]);
 
   final SearchKey key;
+
+  /// The plugin filter this controller answers (a chip), null = unfiltered.
+  final String? filter;
   late StreamingRunClient _client;
   int _gen = 0;
   RunCancel? _cancel;
@@ -133,6 +139,7 @@ class OnlineSearchController extends Notifier<OnlineSearchView> {
         key.installId,
         key.query,
         next: next,
+        filter: filter,
         cancel: cancel,
       );
     } on Object catch (e, st) {
@@ -154,7 +161,11 @@ class OnlineSearchController extends Notifier<OnlineSearchView> {
   }
 
   void _applyFirst(OnlineResult<PageRead> result, String? _) {
-    final view = viewAfterFirst(result, DateTime.now());
+    final view = viewAfterFirst(
+      result,
+      DateTime.now(),
+      oneKind: filter != null,
+    );
     if (view != null) _setView(view);
   }
 
@@ -207,3 +218,18 @@ final onlineSourceSearchProvider = NotifierProvider.autoDispose
     .family<OnlineSearchController, OnlineSearchView, SearchKey>(
       OnlineSearchController.new,
     );
+
+/// One controller per chip: a late answer of another chip can only land in
+/// that chip's own state.
+final onlineFilteredSearchProvider = NotifierProvider.autoDispose
+    .family<OnlineSearchController, OnlineSearchView, FilteredSearchKey>(
+      (k) => OnlineSearchController(k.search, k.filter),
+    );
+
+/// The provider of the unfiltered answer ([filter] null) or of one chip.
+NotifierProvider<OnlineSearchController, OnlineSearchView> searchProviderFor(
+  SearchKey key, [
+  String? filter,
+]) => filter == null
+    ? onlineSourceSearchProvider(key)
+    : onlineFilteredSearchProvider((search: key, filter: filter));
