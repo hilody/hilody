@@ -95,31 +95,42 @@ class ChatHostShell implements ChatHost {
 
   @override
   // The panel sits beside the page, so `go` swaps the page under it. On the
-  // phone the chat is a page and settings pages are shell branch routes, which
-  // cannot be pushed over a page of the same shell: `go` there and remember
-  // the way back (the page the chat covered, then the chat).
+  // phone the chat is a page. A page outside the shell pushes over it. A
+  // Settings page is a shell branch route, which cannot be pushed over a page
+  // of the same shell: `go` there and remember the way back (the page the chat
+  // covered, then the chat). Any other shell page (a playlist) closes the chat
+  // and follows the tab's own Back rules.
   void openSettings(String location) {
     final router = _router();
     if (isPanel) {
       router.go(location);
       return;
     }
-    final under = _locationUnderChat(router);
-    // A page outside the shell pushes over the chat as usual.
     final inShell = router.configuration
         .findMatch(Uri.parse(location))
         .matches
         .any((m) => m is ShellRouteMatch);
-    if (under == null || !inShell) {
+    if (!inShell) {
       unawaited(router.push(location));
       return;
     }
-    final path = Uri.parse(location).path;
+    final under = locationUnderChat(router);
+    if (under == null || !isSettingsLocation(location)) {
+      _ref.read(chatReturnProvider.notifier).clear();
+      router.go(location);
+      return;
+    }
     _ref
         .read(chatReturnProvider.notifier)
-        .set(ChatReturn(settingsPath: path, underLocation: under));
-    _watchReturn(router);
+        .set(
+          ChatReturn(
+            openedPath: Uri.parse(location).path,
+            underLocation: under.location,
+            underExtra: under.extra,
+          ),
+        );
     router.go(location);
+    _watchReturn(router);
   }
 
   VoidCallback? _stopWatching;
@@ -129,29 +140,28 @@ class ChatHostShell implements ChatHost {
   /// link); pages pushed above it keep it.
   void _watchReturn(GoRouter router) {
     _stopWatching?.call();
+    // The first notifications may still describe the old stack: wait until
+    // the opened page has been seen before treating its absence as leaving.
+    var seen = false;
     void listener() {
       final pending = _ref.read(chatReturnProvider);
       if (pending == null) {
         _stopWatching?.call();
-      } else if (!pathInStack(router, pending.settingsPath)) {
+        return;
+      }
+      if (pathInStack(router, pending.openedPath)) {
+        seen = true;
+      } else if (seen) {
         _ref.read(chatReturnProvider.notifier).clear();
         _stopWatching?.call();
       }
     }
 
     router.routerDelegate.addListener(listener);
+    seen = pathInStack(router, _ref.read(chatReturnProvider)?.openedPath ?? '');
     _stopWatching = () {
       router.routerDelegate.removeListener(listener);
       _stopWatching = null;
     };
   }
-}
-
-/// The deepest location of the page below the chat page, null when the chat
-/// is not in the stack or is its first page.
-String? _locationUnderChat(GoRouter router) {
-  final matches = router.routerDelegate.currentConfiguration.matches;
-  final chat = matches.indexWhere((m) => m.matchedLocation == chatPath);
-  if (chat <= 0) return null;
-  return leafLocation(matches[chat - 1]);
 }

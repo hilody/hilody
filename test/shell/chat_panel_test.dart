@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/kanaru.dart';
 import 'package:kanaru/src/ai/ai_extension.dart';
@@ -30,6 +32,38 @@ import '../support/icon_button_finders.dart';
 import '../support/memory_settings_store.dart';
 import '../support/nav_fixture.dart';
 import 'support/desktop_now_playing_host.dart';
+
+/// A shell tab whose page shows its `extra`, to prove what a return restores.
+class _Probe implements KanaruExtension {
+  const _Probe();
+  @override
+  String get id => 'probe';
+  @override
+  void register(ExtensionRegistry r) => r
+    ..addNavItem(
+      NavItem(
+        id: 'probe',
+        path: '/probe',
+        icon: KIcons.placeholder,
+        selectedIcon: KIcons.placeholder,
+        label: (_) => 'Probe',
+        order: 300,
+      ),
+    )
+    ..addRoute(
+      GoRoute(
+        path: '/probe',
+        builder: (_, state) => Scaffold(
+          body: Column(
+            children: [
+              const PageHeader(title: 'Probe'),
+              Text('probe ${state.uri.query} ${state.extra}'),
+            ],
+          ),
+        ),
+      ),
+    );
+}
 
 const _chatTip = 'AI chat (Ctrl+J)';
 const _greeting = 'What do you want to ask about your music?';
@@ -386,6 +420,81 @@ void main() {
         expect(await tester.binding.handlePopRoute(), isTrue);
         await tester.pumpAndSettle();
         expectChat(tester, c);
+      });
+
+      testWidgets('the page under the chat comes back with query and extra', (
+        tester,
+      ) async {
+        final (c, _) = await _pumpApp(
+          tester,
+          width: 400,
+          extensions: [
+            const ScreensExtension(),
+            const AiExtension(),
+            const _Probe(),
+          ],
+        );
+        c.read(routerProvider).go('/probe?q=abc', extra: 'hint');
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('AI chat'));
+        await tester.pumpAndSettle();
+        c.read(chatHostProvider).openSettings('/settings/ai');
+        await tester.pumpAndSettle();
+
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+        await tester.tap(byIconButton('Close chat'));
+        await tester.pumpAndSettle();
+        expect(find.text('probe q=abc hint'), findsOneWidget);
+      });
+
+      testWidgets('a pushed page under the chat keeps its query too', (
+        tester,
+      ) async {
+        final (c, _) = await _pumpApp(
+          tester,
+          width: 400,
+          extensions: [
+            const ScreensExtension(),
+            const AiExtension(),
+            const _Probe(),
+          ],
+        );
+        unawaited(c.read(routerProvider).push('/probe?q=pushed', extra: 'e2'));
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('AI chat'));
+        await tester.pumpAndSettle();
+        c.read(chatHostProvider).openSettings('/settings/ai');
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+        await tester.tap(byIconButton('Close chat'));
+        await tester.pumpAndSettle();
+        expect(find.text('probe q=pushed e2'), findsOneWidget);
+      });
+
+      testWidgets('a library-style page closes the chat, no return', (
+        tester,
+      ) async {
+        final (c, _) = await _pumpApp(
+          tester,
+          width: 400,
+          extensions: [
+            const ScreensExtension(),
+            const AiExtension(),
+            const _Probe(),
+          ],
+        );
+        await tester.tap(byIconButton('AI chat'));
+        await tester.pumpAndSettle();
+        c.read(chatHostProvider).openSettings('/probe?q=see');
+        await tester.pumpAndSettle();
+        expect(c.read(chatReturnProvider), isNull);
+        expect(_stack(c), isNot(contains('/chat')));
+        expect(find.text('probe q=see null'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets('go navigation away clears the return', (tester) async {

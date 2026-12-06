@@ -3,14 +3,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 /// Where Back from a settings page opened inside the phone chat leads: the
 /// page the chat covered, then the chat itself again.
 class ChatReturn {
-  const ChatReturn({required this.settingsPath, required this.underLocation});
+  const ChatReturn({
+    required this.openedPath,
+    required this.underLocation,
+    this.underExtra,
+  });
 
-  /// Path of the settings page the chat opened. Back applies at exactly this
-  /// page; pages pushed above it pop to it first.
-  final String settingsPath;
+  /// Path of the page the chat opened (a Settings page). Back applies at
+  /// exactly this page; pages pushed above it pop to it first.
+  final String openedPath;
 
-  /// Location of the page the chat was opened over.
+  /// Full location (path and query) of the page the chat was opened over.
   final String underLocation;
+
+  /// The `extra` that page was reached with, if any.
+  final Object? underExtra;
 }
 
 /// The pending return to the phone chat, or null (no chat to go back to).

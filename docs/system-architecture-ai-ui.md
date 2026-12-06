@@ -36,9 +36,15 @@ router:
 - `close()`: panel closes; page pops (`go('/')` when nothing to pop).
 - `openQueue()`: panel swaps to the queue (the chat keeps its state); phone
   opens the queue sheet over the chat.
-- `openSettings(location)`: `router.go(location)` (a page of Settings or the
-  plugin store). On the phone this also drops the chat page and what is under
-  it; the chat is reopened from the ✦ button.
+- `openSettings(location)`: desktop `router.go(location)` (the panel stays). On
+  the phone: a page outside the shell is pushed over the chat; a Settings page
+  (a shell branch route, which cannot be pushed over the same shell) is opened
+  with `go` and `chatReturnProvider` remembers the full location and `extra` of
+  the page the chat covered. Back and the page's ← then `go` there and push the
+  chat again (conversation and draft live in providers). The return lasts while
+  the opened page is in the stack (pages pushed above it keep it) and is cleared
+  when it leaves, or when the shell switches to desktop. Any other shell page
+  (a playlist from "Xem") closes the chat and follows the tab's own Back.
 
 `ai_settings_link.dart` (settings work) holds the locations the chat links to
 (`aiSettingsLocation`, `aiPluginStoreLocation`); plugin pages come from
@@ -71,7 +77,7 @@ disposed) or the panel and the page replacing each other lose nothing. No
   `chatMessagesHoldProvider` (watched by the surface, not auto-disposed) listens
   to the engine's auto-dispose `chatMessagesProvider(id)` for the open id, so a
   swap keeps the pages already loaded; it is released when another conversation
-  opens. Switching conversation also clears the send note and the scroll anchor.
+  opens. Switching conversation also clears the send note.
 - A refused send's note is recorded after the field is written (editing the
   field ends the note); a send that finishes after the chat left the screen
   still clears the sent text from the draft (`clearIfSent`). The draft never
@@ -90,7 +96,6 @@ disposed) or the panel and the page replacing each other lose nothing. No
 | `chatViewProvider` | `historyOpen`, `renaming`, `renameText`; `back()` (rename, then history; true when it took a step), `startNewConversation()`, `deleteConversation(id)`, `commitRename()`, `ensureConversation()` |
 | `chatHistoryQueryProvider` | the history search text (auto-dispose: the next visit starts with the whole list) |
 | `chatHistoryActionsProvider` | ids whose delete runs (rows busy); `delete(id)`, `open(id)`, `rename(conversation, text)` |
-| `chatScrollAnchorProvider` | id of the message the list was scrolled to (read by the message list) |
 | `composerDraftProvider` | the composer's `TextEditingValue` (text and selection) |
 | `composerFocusRequestProvider` | a pending "put the cursor in the composer"; `consume()` is true for one caller only |
 
@@ -183,12 +188,10 @@ Files in `lib/src/ai/ui/`: `message_list`, `message_bubble` (user bubble),
 `markdown/` (pure Dart, no Flutter); view mapping in
 `state/chat_view/{message_view,time_format}.dart`.
 
-- **List:** a `CustomScrollView` with a centre (the first message loaded, or the
-  saved scroll anchor): older pages are added above it (`loadOlder` within 600 px
+- **List:** a `CustomScrollView` with a centre (the first message loaded): older pages are added above it (`loadOlder` within 600 px
   of the top), new text grows below, so neither moves what the reader sees.
   Within one viewport of the end it follows new text; further up it keeps its
-  place and shows "Xuống cuối" (`ChatJumpButton`). The top message is saved in
-  `chatScrollAnchorProvider` when scrolling ends.
+  place and shows "Xuống cuối" (`ChatJumpButton`).
 - **Streaming:** only `AssistantMessage` of a streaming message watches
   `liveTextProvider(id)`. `AssistantBlocks` feeds a `ChatMarkdownStream`: closed
   blocks are parsed once and their widgets are reused (grouped by 40), only the
