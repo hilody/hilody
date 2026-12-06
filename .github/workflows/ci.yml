@@ -37,7 +37,7 @@ jobs:
         working-directory: tool/architecture_lint
         run: dart pub get
 
-      # merge_arb, check_reuse, gen-l10n, flutter analyze, dart analyze (loads the
+      # merge_arb, check_reuse, check_names, gen-l10n, flutter analyze, dart analyze (loads the
       # architecture plugin), check_architecture.dart and the lint package's own tests.
       - name: Static checks
         run: tool/check static
