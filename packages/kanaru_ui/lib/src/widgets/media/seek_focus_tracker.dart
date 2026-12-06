@@ -14,9 +14,9 @@ class SeekFocusTracker {
   final VoidCallback _onChanged;
   bool _focused = false;
 
-  /// A pointer focused the bar or touched it while focused; cleared by a key
-  /// and by focus the keyboard brings. Kept while focus is away, so focus
-  /// restored without a key (a route closed by mouse) shows no ring.
+  /// A pointer focused the bar or touched it while focused; cleared by an
+  /// arrow key and by focus the keyboard brings. Kept while focus is away, so
+  /// focus restored without a key (a route closed by mouse) shows no ring.
   bool _pointer = false;
 
   bool get focused => _focused;
@@ -58,16 +58,21 @@ class SeekFocusTracker {
   /// A tap is about to request focus for the bar.
   void pointerFocuses() => _pointer = true;
 
-  /// A key reached the bar: the keyboard drives it now (its ring shows).
-  /// Returns -1 for a Left press or repeat, 1 for Right, null otherwise.
+  /// A key reached the bar. Returns -1 for a Left press or repeat, 1 for
+  /// Right, null otherwise. Only these arrows hand the bar to the keyboard
+  /// (its ring shows): other keys that pass through a focused bar (volume,
+  /// Space, a modifier) do not drive it.
   int? arrowKey(KeyEvent event) {
+    final direction = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => -1,
+      LogicalKeyboardKey.arrowRight => 1,
+      _ => null,
+    };
+    if (direction == null) return null;
     if (_pointer) {
       _pointer = false;
       _onChanged();
     }
-    if (event is KeyUpEvent) return null;
-    if (event.logicalKey == LogicalKeyboardKey.arrowLeft) return -1;
-    if (event.logicalKey == LogicalKeyboardKey.arrowRight) return 1;
-    return null;
+    return event is KeyUpEvent ? null : direction;
   }
 }

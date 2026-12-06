@@ -407,6 +407,30 @@ void main() {
         expect(_painter(tester)!.focusLine, isFalse);
       });
 
+      for (final (name, key) in [
+        ('volume up', LogicalKeyboardKey.audioVolumeUp),
+        ('Space', LogicalKeyboardKey.space),
+        ('Control', LogicalKeyboardKey.controlLeft),
+      ]) {
+        desktopTest('$name after a touch tap draws no line', (tester) async {
+          final box = await pumpBar(tester);
+          await tester.tapAt(Offset(box.left + 100, box.center.dy));
+          await tester.pump();
+          // Android's key map: the Linux one has no volume keys.
+          await tester.sendKeyEvent(key, platform: 'android');
+          await tester.pump();
+          expect(
+            FocusManager.instance.highlightMode,
+            FocusHighlightMode.traditional,
+          );
+          expect(_painter(tester)!.focusLine, isFalse);
+          // An arrow still hands the bar to the keyboard.
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+          await tester.pump();
+          expect(_painter(tester)!.focusLine, isTrue);
+        });
+      }
+
       desktopTest('Tab onto the bar draws the line, a drag hides it', (
         tester,
       ) async {
