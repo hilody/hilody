@@ -79,4 +79,28 @@ void main() {
     expect(await covers.changes.isEmpty, isTrue);
     expect(covers.groupOf('i'), '');
   });
+
+  test('files are equal by paths and cover key; printing shows no key', () {
+    const a = RemoteCoverFiles(
+      thumbPath: 't',
+      fullPath: 'f',
+      coverKey: 'ab/0123456789abcdef0123456789abcdef',
+    );
+    const same = RemoteCoverFiles(
+      thumbPath: 't',
+      fullPath: 'f',
+      coverKey: 'ab/0123456789abcdef0123456789abcdef',
+    );
+    const other = RemoteCoverFiles(
+      thumbPath: 't',
+      fullPath: 'f',
+      coverKey: 'cd/0123456789abcdef0123456789abcdef',
+    );
+    const unknown = RemoteCoverFiles(thumbPath: 't', fullPath: 'f');
+    expect(a, same);
+    expect(a.hashCode, same.hashCode);
+    expect(a, isNot(other));
+    expect(a, isNot(unknown));
+    expect(a.toString(), isNot(contains('ab/')));
+  });
 }

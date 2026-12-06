@@ -15,10 +15,17 @@ final _log = Logger('online.cover');
 
 /// The two files of a stored cover.
 class LruHit {
-  const LruHit({required this.thumbPath, required this.fullPath});
+  const LruHit({
+    required this.thumbPath,
+    required this.fullPath,
+    required this.coverKey,
+  });
 
   final String thumbPath;
   final String fullPath;
+
+  /// Content key of the stored image.
+  final String coverKey;
 }
 
 /// A size-capped folder of cover pairs, `<root>/<group>/<item>.<key>.<size>.jpg`,
@@ -85,7 +92,11 @@ class DiskLru {
     } on FileSystemException {
       // The in-memory order stays right for this run.
     }
-    return LruHit(thumbPath: thumb.path, fullPath: full.path);
+    return LruHit(
+      thumbPath: thumb.path,
+      fullPath: full.path,
+      coverKey: entry.coverKey,
+    );
   }
 
   /// A new empty folder for one import under [group], or null for a dead
@@ -97,6 +108,16 @@ class DiskLru {
     final name =
         '$coverTempPrefix${_random.nextInt(1 << 32).toRadixString(16)}';
     return Directory(p.join(root.path, group, name)).create(recursive: true);
+  }
+
+  /// A new empty folder directly under the root, for work that is not a
+  /// cover pair (a temporary copy). Starts with the temp prefix, so a crash
+  /// leaves only what the next scan deletes, and no group sweep touches it.
+  Future<Directory> newRootTempDir() async {
+    await scan();
+    final name =
+        '$coverTempPrefix${_random.nextInt(1 << 32).toRadixString(16)}';
+    return Directory(p.join(root.path, name)).create(recursive: true);
   }
 
   /// Moves the two finished files (the sources, inside the group folder) into
@@ -150,7 +171,11 @@ class DiskLru {
     );
     if (old != null && old.coverKey != coverKey) await _deleteFiles(old);
     await _evictIfNeeded();
-    return LruHit(thumbPath: thumb.path, fullPath: full.path);
+    return LruHit(
+      thumbPath: thumb.path,
+      fullPath: full.path,
+      coverKey: coverKey,
+    );
   }
 
   Future<void> _evictIfNeeded() async {

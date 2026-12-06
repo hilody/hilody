@@ -14,6 +14,7 @@ import '../proxy/proxy_limits.dart';
 import 'cover_failures.dart';
 import 'cover_fetch.dart';
 import 'cover_job.dart';
+import 'cover_verdicts.dart';
 import 'disk_lru.dart';
 
 final _log = Logger('online.cover');
@@ -115,7 +116,7 @@ class CoverPipeline {
     if (key == null || !isCoverKey(key)) {
       // Only a verdict on the image is final. I/O errors (a full disk, a moved
       // folder), timeouts and the like say nothing about the image.
-      if (!_isImageVerdict(imported.failure?.kind)) return _later();
+      if (!isCoverImageVerdict(imported.failure?.kind)) return _later();
       if (job.cancelled) return const RemoteCoverNone();
       memory.record(
         job.installId,
@@ -136,9 +137,10 @@ class CoverPipeline {
     );
     if (hit == null) return _later();
     onStored();
-    return RemoteCoverFiles(thumbPath: hit.thumbPath, fullPath: hit.fullPath);
+    return RemoteCoverFiles(
+      thumbPath: hit.thumbPath,
+      fullPath: hit.fullPath,
+      coverKey: hit.coverKey,
+    );
   }
 }
-
-bool _isImageVerdict(String? kind) =>
-    kind == 'corrupt' || kind == 'unsupported' || kind == 'tooLarge';

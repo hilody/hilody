@@ -312,4 +312,32 @@ void main() {
     expect(await again.lookup(group, item(1)), isNull);
     expect(await again.lookup(group, item(2)), isNotNull);
   });
+
+  test('a commit and a later lookup return the stored key', () async {
+    final committed = await put(1);
+    expect(committed!.coverKey, key(1));
+    expect((await lru.lookup(group, item(1)))!.coverKey, key(1));
+    final fresh = make();
+    expect((await fresh.lookup(group, item(1)))!.coverKey, key(1));
+  });
+
+  test('a recommitted item answers with its new key', () async {
+    await put(1);
+    final again = await put(1, ck: 9);
+    expect(again!.coverKey, key(9));
+    expect((await lru.lookup(group, item(1)))!.coverKey, key(9));
+  });
+
+  test(
+    'a root scratch folder sits under the root, outside any group',
+    () async {
+      final dir = await lru.newRootTempDir();
+      expect(dir.parent.path, root.path);
+      expect(dir.path.split('/').last.startsWith(coverTempPrefix), isTrue);
+      expect(await lru.sweep({}), isEmpty);
+      expect(dir.existsSync(), isTrue);
+      await make().scan();
+      expect(dir.existsSync(), isFalse);
+    },
+  );
 }

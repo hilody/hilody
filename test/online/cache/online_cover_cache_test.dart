@@ -66,6 +66,8 @@ void main() {
     final lockChecks = rig.lockCalls;
     final second = files(await rig.fetch(rig.ref('song-1', path: null)));
     expect(second, first);
+    expect(first.coverKey, _keyOfBytes(jpegBytes()));
+    expect(second.coverKey, first.coverKey);
     expect(rig.up.hits('/c.jpg'), 1);
     expect(rig.lockCalls, lockChecks);
   });
@@ -644,4 +646,13 @@ void main() {
       },
     );
   });
+}
+
+/// The key the scripted importer gives to [bytes] (it follows the bytes).
+String _keyOfBytes(List<int> bytes) {
+  var h = 7;
+  for (final b in bytes) {
+    h = (h * 31 + b) & 0xFFFFFFFF;
+  }
+  return 'ab/${h.toRadixString(16).padLeft(32, '0')}';
 }

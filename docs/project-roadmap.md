@@ -61,7 +61,7 @@ Database:
   NFC); the database does not compute it.
 - A failing startup hook of an extension stops the app at the error screen;
   per-extension disable is undecided (`lib/kanaru_bootstrap.dart`).
-- Cover colour rows are never collected (`cover_colors`, `lib/src/database/cover_colors_store.dart`).
+- Cover colour rows are not collected yet (`cover_colors`, `lib/src/database/cover_colors_store.dart`). Online rows are added lazily (played plugin covers); a future sweep of unreferenced rows may drop the unadopted ones (recomputed on next play) and keeps those an adopted cover references through `tracks.cover_key`.
 
 Scanner (lane A, on the foundation's columns and helpers):
 - GC scheduling (`collectOrphanTracks`) at startup and after each scan. Next to it, call `customCoverControllerProvider.collectUnreferencedFiles()` (custom cover images no row references); it is serialized with imports, so it is safe at any time.

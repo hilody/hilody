@@ -4,12 +4,15 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+import '../../database/state/database_providers.dart';
 import '../../library/data/scan/native_cover_import.dart';
-import '../../media/domain/remote_covers.dart';
+import '../../library/data/scan/native_cover_maker.dart';
+import '../../media/domain/remote_cover_colors.dart';
 import '../../platform/state/platform_providers.dart';
 import '../../plugins/state/plugin_run_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
 import '../data/cache/online_cover_cache.dart';
+import '../data/cache/online_cover_colors.dart';
 import 'online_playback_providers.dart';
 
 /// Name of the folder that holds only downloaded plugin covers. The cache
@@ -49,7 +52,7 @@ final onlineCoverImporterProvider = Provider<CoverImporter>(
 /// Covers of plugin items. App-lifetime: a plain provider that watches
 /// nothing, so its queue, files and watcher outlive every rebuild around it.
 /// The app hands it to the covers port in `lib/kanaru.dart`.
-final onlineRemoteCoversProvider = Provider<RemoteCovers>((ref) {
+final onlineRemoteCoversProvider = Provider<OnlineCoverCache>((ref) {
   final cache = OnlineCoverCache(
     rows: ref.read(pluginRowsProvider),
     lockedIds: ref.read(onlineStreamingLocksProvider),
@@ -60,3 +63,21 @@ final onlineRemoteCoversProvider = Provider<RemoteCovers>((ref) {
   ref.onDispose(() => unawaited(cache.close()));
   return cache;
 });
+
+/// Reads the colours of cached covers (the scanner's Rust call). Tests
+/// override it so they do not need the native library.
+final onlineCoverMakerProvider = Provider<CoverMaker>(
+  (ref) => const RustCoverMaker(),
+);
+
+/// Colours of cached plugin covers, stored in `cover_colors`. App-lifetime:
+/// read, never watched. The app hands it to the colours port in
+/// `lib/kanaru.dart`.
+final onlineRemoteCoverColorsProvider = Provider<RemoteCoverColors>(
+  (ref) => OnlineCoverColors(
+    db: ref.read(appDatabaseProvider),
+    maker: ref.read(onlineCoverMakerProvider),
+    newScratchDir: ref.read(onlineRemoteCoversProvider).newScratchDir,
+    now: () => DateTime.now().millisecondsSinceEpoch,
+  ),
+);
