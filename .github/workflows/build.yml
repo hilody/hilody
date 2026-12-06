@@ -1,0 +1,257 @@
+name: Build
+
+# Builds the release app for testing on a device, without using a developer's machine.
+# A push to a fixed branch picks the platform; the pushed commit is what gets built:
+#   ci-build/android      APK, arm64-v8a only
+#   ci-build/android-all  APK, every release ABI
+#   ci-build/linux        Linux bundle, built on plain Ubuntu (no /nix/store paths)
+# The branches are reused by force push, so their caches are found again by the next build.
+# `push` reads this file from the pushed commit, so it does not have to be on the default
+# branch. No concurrency group: builds of different commits must not cancel each other.
+
+on:
+  push:
+    branches:
+      - ci-build/android
+      - ci-build/android-all
+      - ci-build/linux
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # with pipefail
+
+jobs:
+  android:
+    name: Android
+    if: github.ref_name == 'ci-build/android' || github.ref_name == 'ci-build/android-all'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RS_TARGET_DIR: build/rust_lib_kanaru/build
+      PLATFORM: ${{ github.ref_name == 'ci-build/android-all' && 'android-all' || 'android' }}
+      # The debug certificate of the installed test builds: another one cannot update them.
+      EXPECTED_CERT_SHA256: 7c9eb77e46e48d07de46710518e213af239f18eb5ecd2223fa19996acf552fc3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/flutter-setup
+        with:
+          sqlite3-cache: 'false'
+
+      # Java 17 is the image's, the NDK is the one `flutter.ndkVersion` resolves to.
+      - name: Set up Java and the NDK
+        id: ndk
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          version=$(grep -oP 'val ndkVersion: String = "\K[^"]+' \
+            "$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt")
+          echo "NDK $version"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$version" > /dev/null
+          test -f "$ANDROID_HOME/ndk/$version/source.properties"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Without it bindgen also searches the runner's /usr/include and fails on glibc headers.
+          sysroot=$ANDROID_HOME/ndk/$version/toolchains/llvm/prebuilt/linux-x86_64/sysroot
+          test -d "$sysroot/usr/include"
+          echo "BINDGEN_EXTRA_CLANG_ARGS=--sysroot=$sysroot" >> "$GITHUB_ENV"
+
+      # Same toolchain as ci.yml and the flake's rust-overlay stable: bump them together.
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: 1.99.1
+          targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android
+
+      # Cargokit always runs `rustup run stable`, and the image's stable is another version.
+      - &pin-stable-toolchain
+        name: Make the stable toolchain the pinned one
+        run: |
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          toolchains=$(rustup show home)/toolchains
+          rustup toolchain uninstall stable
+          ln -s "$toolchains/1.99.1-$host" "$toolchains/stable-$host"
+          version=$(rustup run stable rustc --version)
+          echo "$version"
+          [[ "$version" == 'rustc 1.99.1 '* ]]
+
+      # android-all has no Rust cache: it is rarely built, and three ABIs are not worth
+      # their share of the 10 GB the PR checks use too.
+      - if: env.PLATFORM == 'android'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust -> ../${{ env.RS_TARGET_DIR }}
+          shared-key: app-android-ndk${{ steps.ndk.outputs.version }}
+          cache-bin: false
+
+      # Downloads only, no build outputs. Without it every build fetches all of them again,
+      # and Maven Central answers shared runners with 429 (Too Many Requests) at times.
+      - if: env.PLATFORM == 'android'
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+          key: app-gradle-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: app-gradle-
+
+      # The release build type signs with the debug key, which the Android Gradle plugin
+      # reads from $ANDROID_USER_HOME (and silently generates when it is missing).
+      # Restored only now and removed after the check, so the setup actions never see it.
+      - name: Restore the debug keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::secret ANDROID_DEBUG_KEYSTORE_B64 is empty or not set"
+            exit 1
+          fi
+          umask 077
+          mkdir -p "$RUNNER_TEMP/android"
+          if ! printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/android/debug.keystore"; then
+            echo "::error::secret ANDROID_DEBUG_KEYSTORE_B64 is not valid base64"
+            exit 1
+          fi
+          echo "ANDROID_USER_HOME=$RUNNER_TEMP/android" >> "$GITHUB_ENV"
+
+      # Only a split build drops the plugins' libraries of the other ABIs. The property keeps
+      # the version code of a normal build, so either APK installs over the other.
+      - name: Build the APK
+        run: |
+          touch "$RUNNER_TEMP/build-start"
+          mkdir "$RUNNER_TEMP/artifact"
+          out=build/app/outputs/flutter-apk
+          if [ "$PLATFORM" = android ]; then
+            tool/build_apk.sh --release --target-platform android-arm64 --split-per-abi \
+              --android-project-arg force-version-code-ignoring-abi=true
+            apk=$out/app-arm64-v8a-release.apk
+          else
+            tool/build_apk.sh --release
+            apk=$out/app-release.apk
+          fi
+          cp "$apk" "$RUNNER_TEMP/artifact/app-release.apk"
+
+      # A cache that restores nothing does not fail the job; this shows it. Warm: a few
+      # (the workspace's own crates). Cold: all of them.
+      - &count-crates
+        name: Count the compiled Rust crates
+        run: |
+          all=$(find "$RS_TARGET_DIR" -path '*/deps/*' -name '*.rmeta' | wc -l)
+          new=$(find "$RS_TARGET_DIR" -path '*/deps/*' -name '*.rmeta' -newer "$RUNNER_TEMP/build-start" | wc -l)
+          echo "compiled $new of $all library crates, the rest came from the cache"
+
+      - name: Check the signing certificate
+        run: |
+          apksigner=$(printf '%s\n' "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          certs=$("$apksigner" verify --print-certs "$RUNNER_TEMP/artifact/app-release.apk")
+          actual=$(grep -oP 'certificate SHA-256 digest: \K[0-9a-f]+' <<< "$certs" | sort -u)
+          if [ "$actual" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::APK signed with certificate '$actual', expected $EXPECTED_CERT_SHA256"
+            exit 1
+          fi
+          echo "certificate $actual"
+
+      - name: Remove the debug keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/android/debug.keystore"
+
+      - name: Collect the artifact
+        run: |
+          printf 'sha=%s\nplatform=%s\n' "$GITHUB_SHA" "$PLATFORM" > "$RUNNER_TEMP/artifact/build-info.txt"
+          ls -l "$RUNNER_TEMP/artifact"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hilody-${{ env.PLATFORM }}-${{ github.sha }}
+          path: ${{ runner.temp }}/artifact/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
+
+  linux:
+    name: Linux
+    if: github.ref_name == 'ci-build/linux'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      RS_TARGET_DIR: build/linux/x64/release/plugins/rust_lib_kanaru/cargokit_build
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      # What CMake asks for (linux/, the plugins). libmpv is loaded at run time, not linked.
+      - name: Install the build packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev
+
+      - uses: ./.github/actions/flutter-setup
+        with:
+          sqlite3-cache: 'false'
+
+      # Same toolchain as the Android job.
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: 1.99.1
+
+      - *pin-stable-toolchain
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust -> ../${{ env.RS_TARGET_DIR }}
+          shared-key: app-linux
+          cache-bin: false
+
+      - name: Build the bundle
+        run: |
+          touch "$RUNNER_TEMP/build-start"
+          flutter build linux --release
+
+      - *count-crates
+
+      - name: Check the linked libraries
+        run: |
+          cd build/linux/x64/release/bundle
+          test -x hilody
+          failed=0
+          for file in hilody lib/*.so; do
+            missing=$(ldd "$file" | awk '/not found/ {print $1}')
+            # libjvm is expected to be absent: the desktop app never starts a JVM.
+            if [ "$file" = lib/libdartjni.so ] && [ "$missing" = libjvm.so ]; then
+              missing=
+            fi
+            if [ -n "$missing" ]; then
+              echo "::error::$file misses ${missing//$'\n'/ }"
+              failed=1
+            fi
+            # Program interpreter and RUNPATH.
+            if readelf -ld "$file" | grep /nix/store; then
+              echo "::error::$file points into /nix/store"
+              failed=1
+            fi
+          done
+          exit $failed
+
+      # tar keeps the executable bit and symlinks, which the artifact zip drops.
+      - name: Collect the artifact
+        run: |
+          mkdir "$RUNNER_TEMP/artifact"
+          tar -C build/linux/x64/release -czf "$RUNNER_TEMP/artifact/bundle.tar.gz" bundle
+          printf 'sha=%s\nplatform=linux\n' "$GITHUB_SHA" > "$RUNNER_TEMP/artifact/build-info.txt"
+          ls -l "$RUNNER_TEMP/artifact"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hilody-linux-${{ github.sha }}
+          path: ${{ runner.temp }}/artifact/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
