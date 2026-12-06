@@ -20,8 +20,8 @@ import 'message_list.dart';
 /// page: the body (history, the no-plugin guide, the empty greeting or the
 /// message list) over the composer (none in the history and the guide).
 ///
-/// It keeps no state of its own that must outlive it: the draft, the scroll
-/// anchor, the history flag and the rename state live in keep-alive providers
+/// It keeps no state of its own that must outlive it: the draft, the history
+/// flag and the rename state live in keep-alive providers
 /// (`state/chat_view/`), so the panel swapping to the queue and back, or the
 /// panel and the page handing over, lose nothing. It reads nothing the player
 /// publishes; the shell holds the panel back until the player exists anyway.
@@ -44,15 +44,14 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
       if (!mounted) return;
       unawaited(ref.read(chatViewProvider.notifier).ensureConversation());
     });
-    // Another conversation (new, deleted, opened from the history): the note of a refused send and the scroll
-    // place, which described the old one.
+    // Another conversation (new, deleted, opened from the history): the note
+    // of a refused send described the old one.
     ref.listenManual(chatSessionProvider.select((s) => s.conversationId), (
       previous,
       next,
     ) {
       if (previous != null && previous != next) {
         ref.read(composerSendNoticeProvider.notifier).clear();
-        ref.read(chatScrollAnchorProvider.notifier).set(null);
       }
     });
   }

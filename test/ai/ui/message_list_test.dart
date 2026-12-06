@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
 import 'package:kanaru/src/ai/domain/conversation/parts.dart';
@@ -103,6 +104,43 @@ void main() {
       final p = _position(tester);
       expect(p.maxScrollExtent, greaterThan(0));
       expect(p.pixels, p.maxScrollExtent);
+    });
+
+    testWidgets('closing and opening the chat starts at the newest message', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(tester);
+      await setup.setMessages(tester, _long(20));
+      final position = _position(tester);
+      position.jumpTo(position.pixels - 3000);
+      await tester.pump();
+      await tester.pump();
+      expect(
+        tester.widget<ChatJumpButton>(find.byType(ChatJumpButton)).visible,
+        isTrue,
+      );
+
+      // Close the chat (the surface goes away), then open it again.
+      final app = tester.widget<UncontrolledProviderScope>(
+        find.byType(UncontrolledProviderScope),
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: setup.container,
+          child: const SizedBox(),
+        ),
+      );
+      await tester.pumpWidget(app);
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+      }
+
+      final p = _position(tester);
+      expect(p.pixels, p.maxScrollExtent);
+      expect(
+        tester.widget<ChatJumpButton>(find.byType(ChatJumpButton)).visible,
+        isFalse,
+      );
     });
 
     testWidgets('open 1000-message conversation reads one page', (

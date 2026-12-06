@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../state/chat_messages_provider.dart';
 import '../state/chat_providers.dart';
-import '../state/chat_view/chat_view_state.dart';
 import '../state/chat_view/message_view.dart';
 import 'assistant_message.dart';
 import 'chat_card_slot.dart';
@@ -53,8 +52,6 @@ class ChatMessageList extends ConsumerStatefulWidget {
 class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   final _controller = ScrollController();
   final _centerKey = GlobalKey();
-  // One slot per drawn row: a message can draw two (its text and its card).
-  final _slots = <Key, _SlotState>{};
   final _knownCache = <int, KnownIdsEntry>{};
   final _showJump = ValueNotifier<bool>(false);
   late int _centerId;
@@ -75,11 +72,8 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   void initState() {
     super.initState();
     final messages = widget.messages.messages;
-    final anchor = ref.read(chatScrollAnchorProvider);
-    final restored = anchor != null && messages.any((m) => m.id == anchor);
-    _centerId = restored ? anchor : messages.first.id;
-    _following = !restored;
-    _showJump.value = restored;
+    // A chat always opens at the newest message, following the end.
+    _centerId = messages.first.id;
   }
 
   @override
@@ -147,7 +141,6 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     // The button follows the spec: more than one screen above the end.
     _showJump.value = fromEnd > m.viewportDimension;
     if (m.pixels - m.minScrollExtent < _olderTrigger) _loadOlder();
-    if (n is ScrollEndNotification) _rememberPlace();
     return false;
   }
 
@@ -163,32 +156,6 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
           .catchError((Object e, StackTrace s) => _log.warning('older', e, s))
           .whenComplete(() => _loadingOlder = false),
     );
-  }
-
-  /// Saves the message at the top of the view (null at the end) so a rebuilt
-  /// chat opens where the reader was.
-  void _rememberPlace() {
-    final anchor = ref.read(chatScrollAnchorProvider.notifier);
-    if (_following) {
-      anchor.set(null);
-      return;
-    }
-    final box = context.findRenderObject();
-    if (box is! RenderBox || !box.attached) return;
-    final top = box.localToGlobal(Offset.zero).dy;
-    int? best;
-    double bestTop = double.infinity;
-    for (final slot in _slots.values) {
-      final r = slot.context.findRenderObject();
-      if (r is! RenderBox || !r.attached) continue;
-      final y = r.localToGlobal(Offset.zero).dy;
-      // First message whose bottom edge is inside the view.
-      if (y + r.size.height > top && y < bestTop) {
-        bestTop = y;
-        best = slot.messageId;
-      }
-    }
-    anchor.set(best);
   }
 
   void _jumpToEnd() {
@@ -231,12 +198,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
       ),
     };
     // Keyed by row kind too: a failed answer draws its text and its card.
-    return _Slot(
-      key: ValueKey('${item.runtimeType}-$id'),
-      messageId: id,
-      owner: this,
-      child: child,
-    );
+    return KeyedSubtree(key: ValueKey('${item.runtimeType}-$id'), child: child);
   }
 
   Widget _spaced(Widget child) => Padding(
@@ -305,44 +267,6 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
       ),
     );
   }
-}
-
-/// Registers a row with the list so it can tell which message is on top.
-class _Slot extends StatefulWidget {
-  const _Slot({
-    super.key,
-    required this.messageId,
-    required this.owner,
-    required this.child,
-  });
-
-  final int messageId;
-  final _ChatMessageListState owner;
-  final Widget child;
-
-  @override
-  State<_Slot> createState() => _SlotState();
-}
-
-class _SlotState extends State<_Slot> {
-  int get messageId => widget.messageId;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.owner._slots[widget.key!] = this;
-  }
-
-  @override
-  void dispose() {
-    if (widget.owner._slots[widget.key] == this) {
-      widget.owner._slots.remove(widget.key);
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }
 
 /// "Từ đây dùng Gemini · gemini-2.5-flash", centred between two short rules.

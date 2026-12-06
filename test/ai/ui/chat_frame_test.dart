@@ -347,16 +347,6 @@ void main() {
       expect(setup.container.read(composerSendNoticeProvider), isNull);
       expect(find.textContaining('could not be saved'), findsNothing);
     });
-
-    testWidgets('the scroll place of the old conversation is dropped', (
-      tester,
-    ) async {
-      final setup = await _pump(tester);
-      setup.container.read(chatScrollAnchorProvider.notifier).set(42);
-      await setup.container.read(chatSessionProvider.notifier).open(7);
-      await tester.pump();
-      expect(setup.container.read(chatScrollAnchorProvider), isNull);
-    });
   });
 
   group('menu', () {
