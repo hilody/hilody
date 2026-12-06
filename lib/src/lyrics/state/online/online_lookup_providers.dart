@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../library/state/scan/read_rules_settings.dart';
 import '../../../database/state/database_providers.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../playback/state/playback_providers.dart';
@@ -108,6 +109,8 @@ final onlineLookupsProvider = Provider<OnlineLookups>((ref) {
     backoff: ref.watch(onlineBackoffProvider),
     now: _clockOf(ref),
     sources: () => ref.read(lyricsSourcesProvider),
+    // Read at each lookup: a change of the separators needs no restart.
+    artistRules: () => ref.read(currentReadRulesProvider).artistSplit,
     debounce: ref.watch(lookupDebounceProvider),
     parse: ref.watch(lyricsParseRunnerProvider),
     onOutcomes: (outcomes) {

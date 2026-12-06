@@ -353,8 +353,8 @@
     }
   },
   "lyricsPickerBadgeOff": "Nguồn đang tắt",
-  "lyricsPickerDeltaMatch": "khớp",
-  "lyricsPickerDeltaMatchTip": "Thời lượng khớp với bài",
+  "lyricsPickerDeltaEqual": "±0 s",
+  "lyricsPickerDeltaEqualTip": "Bằng thời lượng bài",
   "lyricsPickerDeltaLonger": "+{seconds} s",
   "@lyricsPickerDeltaLonger": {
     "placeholders": {
@@ -381,6 +381,22 @@
   },
   "lyricsPickerDeltaShorterTip": "Ngắn hơn bài {seconds} giây: có thể là bản khác (live, remix…)",
   "@lyricsPickerDeltaShorterTip": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "lyricsPickerDeltaLongerNearTip": "Dài hơn bài {seconds} giây",
+  "@lyricsPickerDeltaLongerNearTip": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "lyricsPickerDeltaShorterNearTip": "Ngắn hơn bài {seconds} giây",
+  "@lyricsPickerDeltaShorterNearTip": {
     "placeholders": {
       "seconds": {
         "type": "int"

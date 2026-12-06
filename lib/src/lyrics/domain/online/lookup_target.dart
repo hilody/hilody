@@ -31,6 +31,7 @@ class LookupTarget {
           ? null
           : searchTitle(title, artist: artist, artists: artists),
       artist: artist == null ? null : searchArtist(artist),
+      artists: [for (final a in artists) searchArtist(a)],
       album: query.album,
       duration: query.duration,
     );

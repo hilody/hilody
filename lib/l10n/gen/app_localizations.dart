@@ -8482,17 +8482,17 @@ abstract class AppLocalizations {
   /// **'Source is off'**
   String get lyricsPickerBadgeOff;
 
-  /// No description provided for @lyricsPickerDeltaMatch.
+  /// No description provided for @lyricsPickerDeltaEqual.
   ///
   /// In en, this message translates to:
-  /// **'match'**
-  String get lyricsPickerDeltaMatch;
+  /// **'±0 s'**
+  String get lyricsPickerDeltaEqual;
 
-  /// No description provided for @lyricsPickerDeltaMatchTip.
+  /// No description provided for @lyricsPickerDeltaEqualTip.
   ///
   /// In en, this message translates to:
-  /// **'Length matches the song'**
-  String get lyricsPickerDeltaMatchTip;
+  /// **'Same length as the song'**
+  String get lyricsPickerDeltaEqualTip;
 
   /// No description provided for @lyricsPickerDeltaLonger.
   ///
@@ -8517,6 +8517,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{seconds} seconds shorter than the song: may be another version (live, remix…)'**
   String lyricsPickerDeltaShorterTip(int seconds);
+
+  /// No description provided for @lyricsPickerDeltaLongerNearTip.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s longer than the song'**
+  String lyricsPickerDeltaLongerNearTip(int seconds);
+
+  /// No description provided for @lyricsPickerDeltaShorterNearTip.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s shorter than the song'**
+  String lyricsPickerDeltaShorterNearTip(int seconds);
 
   /// No description provided for @lyricsPickerSearching.
   ///

@@ -1,5 +1,6 @@
 import '../../../library/domain/scan/artist_split.dart';
 import '../../../media/domain/library_keys.dart';
+import 'lyrics_artist_names.dart';
 import 'lyrics_match_keys.dart';
 import 'lyrics_match_similarity.dart';
 
@@ -28,14 +29,6 @@ bool isUnknownArtist(String artist) {
       _unknownArtists.contains(sortForm(artist));
 }
 
-final _comma = RegExp(r'\s*,\s*');
-
-List<String> _tagNames(String tag) => [
-  for (final part in splitArtists([tag]))
-    for (final name in part.split(_comma))
-      if (name.trim().isNotEmpty) name.trim(),
-];
-
 bool _namesMatch(String mine, String theirs) {
   if (mine == theirs) return true;
   if (mine.runes.length <= _shortNameMax ||
@@ -45,40 +38,59 @@ bool _namesMatch(String mine, String theirs) {
   return atLeast(similarity(mine, theirs), artistSimilarityMin);
 }
 
-/// Whether the library's artist tag [local] and the record's artist string
-/// [remote] share a person: the two strings are equal as wholes (`Earth, Wind
-/// & Fire`), or any name of the tag equals or is [artistSimilarityMin] similar
-/// to any name of the record. Placeholder names never count.
-bool artistMatches(String? local, String remote) {
+/// Whether the library's artist tag [local] (and the track's [localArtists],
+/// when it has them) and the record's artist string [remote] share a person:
+/// the two strings are equal as wholes (`Earth, Wind & Fire`), or any name of
+/// the local side equals or is [artistSimilarityMin] similar to any name of
+/// the record. Both sides are cut the same way ([matchArtistNames] with the
+/// user's [rules]). Placeholder names never count.
+bool artistMatches(
+  String? local,
+  String remote, {
+  List<String> localArtists = const [],
+  ArtistSplitRules? rules,
+}) {
   if (local == null) return false;
   final remoteFull = foldArtist(remote);
   final localFull = foldArtist(local);
   if (localFull.isEmpty || remoteFull.isEmpty) return false;
   if (!isUnknownArtist(local) && localFull == remoteFull) return true;
   final theirs = [
-    for (final name in remoteArtistNames(remote))
+    for (final name in matchArtistNames(remote, rules: rules))
       if (!isUnknownArtist(name)) foldArtist(name),
   ]..removeWhere((n) => n.isEmpty);
-  // The old app's tag split: library separators, then `,` (it was one of
-  // its default separators); never `&` or ` x `.
-  for (final name in _tagNames(local)) {
-    if (isUnknownArtist(name)) continue;
-    final mine = foldArtist(name);
-    if (mine.isEmpty) continue;
-    if (theirs.any((t) => _namesMatch(mine, t))) return true;
+  for (final source in [local, ...localArtists]) {
+    for (final name in matchArtistNames(source, rules: rules)) {
+      if (isUnknownArtist(name)) continue;
+      final mine = foldArtist(name);
+      if (mine.isEmpty) continue;
+      if (theirs.any((t) => _namesMatch(mine, t))) return true;
+    }
   }
   return false;
 }
 
-/// Whether the first real artist of the tag [local] is, after folding, the
-/// whole [remote] string or one of its names. The strict form of
-/// [artistMatches], for a result that has no duration to back it up.
-bool artistMatchesExactly(String? local, String remote) {
-  final primary = primaryArtist(local);
-  if (primary == null || isUnknownArtist(primary)) return false;
-  final mine = foldArtist(primary);
+/// Whether the record [remote] is exactly the tag [local]: equal to the whole
+/// tag after folding, or every real name of the tag (cut like
+/// [artistMatches]) is one of the record's names after folding. The strict
+/// form of [artistMatches], for a result that has no duration to back it up:
+/// a record by one member of a band does not pass.
+bool artistMatchesExactly(
+  String? local,
+  String remote, {
+  ArtistSplitRules? rules,
+}) {
+  if (local == null || isUnknownArtist(local)) return false;
+  final whole = foldArtist(local);
+  if (whole.isEmpty) return false;
+  if (foldArtist(remote) == whole) return true;
+  final mine = {
+    for (final name in matchArtistNames(local, rules: rules))
+      if (!isUnknownArtist(name)) foldArtist(name),
+  }..remove('');
   if (mine.isEmpty) return false;
-  if (foldArtist(remote) == mine) return true;
-  return remoteArtistNames(remote)
-      .any((name) => !isUnknownArtist(name) && foldArtist(name) == mine);
+  final theirs = {
+    for (final name in matchArtistNames(remote, rules: rules)) foldArtist(name),
+  };
+  return mine.every(theirs.contains);
 }

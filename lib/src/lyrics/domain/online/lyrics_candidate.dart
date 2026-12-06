@@ -1,12 +1,22 @@
 /// What to look for: the tags of a song, or the free text of the manual
 /// search (no title: the title field stays null and the ranking is manual).
 class LyricsQuery {
-  const LyricsQuery({this.title, this.artist, this.album, this.duration});
+  const LyricsQuery({
+    this.title,
+    this.artist,
+    this.artists = const [],
+    this.album,
+    this.duration,
+  });
 
   final String? title;
 
   /// The library artist tag, possibly several names (`A; B`).
   final String? artist;
+
+  /// The track's artists as a list, when it has one (an online track's
+  /// plugin list). Used for matching only, not for the cache key.
+  final List<String> artists;
   final String? album;
   final Duration? duration;
 }

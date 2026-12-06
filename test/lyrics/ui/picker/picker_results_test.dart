@@ -419,7 +419,7 @@ void main() {
       });
 
       group('length difference', () {
-        testWidgets('"match" within 3 s, signed seconds in error beyond, '
+        testWidgets('signed seconds always, error beyond 3 s, '
             'nothing without a length', (tester) async {
           final script = SearchScript()
             ..answers['*'] = {
@@ -440,18 +440,21 @@ void main() {
           await settle(tester);
           final scheme = Theme.of(tester.element(find.text('Choose lyrics')))
               .colorScheme;
-          expect(find.text('match'), findsNWidgets(2));
+          expect(find.text('±0 s'), findsOneWidget);
+          expect(_colorOf(tester, '±0 s'), scheme.onSurfaceVariant);
+          expect(_colorOf(tester, '+3 s'), scheme.onSurfaceVariant);
           expect(_colorOf(tester, '+4 s'), scheme.error);
           expect(_colorOf(tester, '−5 s'), scheme.error);
-          expect(find.text('+3 s'), findsNothing);
           expect(
             tester.widget<Text>(find.text('+4 s')).style?.fontWeight,
             FontWeight.w700,
           );
           expect(
-            tester.widget<Text>(find.text('match').first).style?.color,
-            scheme.primary,
+            tester.widget<Text>(find.text('+3 s')).style?.fontWeight,
+            isNot(FontWeight.w700),
           );
+          expect(find.byTooltip('Same length as the song'), findsOneWidget);
+          expect(find.byTooltip('3 s longer than the song'), findsOneWidget);
           expect(
             find.byTooltip(
               '4 seconds longer than the song: may be another version '

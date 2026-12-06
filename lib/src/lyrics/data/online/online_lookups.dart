@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:logging/logging.dart';
 
+import '../../../library/domain/scan/artist_split.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/online/lookup_outcome.dart';
@@ -58,6 +59,8 @@ class _Job {
   bool running = false;
 }
 
+ArtistSplitRules _defaultRules() => ArtistSplitRules.defaults;
+
 /// Runs the automatic lookups. Owns the jobs, their timers and the cache
 /// writes; lives as long as the app and never touches a provider ref, so a
 /// late answer cannot write through a disposed one.
@@ -77,6 +80,7 @@ class OnlineLookups {
     required this._now,
     required this._sources,
     required this._onOutcomes,
+    this._artistRules = _defaultRules,
     this.debounce = Duration.zero,
     this.skipRetry = const Duration(seconds: 30),
     this._timer = _realTimer,
@@ -90,6 +94,7 @@ class OnlineLookups {
   final DateTime Function() _now;
   final List<LyricsSource> Function() _sources;
   final void Function(Map<String, LookupOutcome>) _onOutcomes;
+  final ArtistSplitRules Function() _artistRules;
   final TimerFactory _timer;
   final IsolateRunner _parse;
 
@@ -272,6 +277,7 @@ class OnlineLookups {
         target: target,
         rejected: rejected,
         cancel: cancel,
+        artistRules: _artistRules(),
       );
       if (_stale(job, epoch)) return;
       switch (result) {

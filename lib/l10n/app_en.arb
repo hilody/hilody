@@ -4031,8 +4031,8 @@
     }
   },
   "lyricsPickerBadgeOff": "Source is off",
-  "lyricsPickerDeltaMatch": "match",
-  "lyricsPickerDeltaMatchTip": "Length matches the song",
+  "lyricsPickerDeltaEqual": "±0 s",
+  "lyricsPickerDeltaEqualTip": "Same length as the song",
   "lyricsPickerDeltaLonger": "+{seconds} s",
   "@lyricsPickerDeltaLonger": {
     "placeholders": {
@@ -4059,6 +4059,22 @@
   },
   "lyricsPickerDeltaShorterTip": "{seconds} seconds shorter than the song: may be another version (live, remix…)",
   "@lyricsPickerDeltaShorterTip": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "lyricsPickerDeltaLongerNearTip": "{seconds} s longer than the song",
+  "@lyricsPickerDeltaLongerNearTip": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "lyricsPickerDeltaShorterNearTip": "{seconds} s shorter than the song",
+  "@lyricsPickerDeltaShorterNearTip": {
     "placeholders": {
       "seconds": {
         "type": "int"

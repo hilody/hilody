@@ -5765,10 +5765,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsPickerBadgeOff => 'Source is off';
 
   @override
-  String get lyricsPickerDeltaMatch => 'match';
+  String get lyricsPickerDeltaEqual => '±0 s';
 
   @override
-  String get lyricsPickerDeltaMatchTip => 'Length matches the song';
+  String get lyricsPickerDeltaEqualTip => 'Same length as the song';
 
   @override
   String lyricsPickerDeltaLonger(int seconds) {
@@ -5788,6 +5788,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String lyricsPickerDeltaShorterTip(int seconds) {
     return '$seconds seconds shorter than the song: may be another version (live, remix…)';
+  }
+
+  @override
+  String lyricsPickerDeltaLongerNearTip(int seconds) {
+    return '$seconds s longer than the song';
+  }
+
+  @override
+  String lyricsPickerDeltaShorterNearTip(int seconds) {
+    return '$seconds s shorter than the song';
   }
 
   @override
