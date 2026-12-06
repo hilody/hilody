@@ -33,8 +33,8 @@ const _tipShared =
     "• Music must be in shared storage (for example Music or Download), not "
     "inside another app's Android › data folder.";
 const _tipRestart =
-    '• Restart the phone so Android rescans all storage, then reopen Kanaru.';
-const _hintPlain = 'Kanaru scans these folders and everything inside them.';
+    '• Restart the phone so Android rescans all storage, then reopen Hilody.';
+const _hintPlain = 'Hilody scans these folders and everything inside them.';
 
 final _granted = perms(
   MediaPermissionStatus.granted,
@@ -429,7 +429,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Kanaru scans these folders · about 10 songs'),
+        find.text('Hilody scans these folders · about 10 songs'),
         findsOneWidget,
       );
     });

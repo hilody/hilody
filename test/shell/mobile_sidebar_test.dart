@@ -120,7 +120,7 @@ void main() {
     final h = await _pump(tester);
     await _open(tester);
     expect(h.open, isTrue);
-    expect(_row('Kanaru'), findsOneWidget);
+    expect(_row('Hilody'), findsOneWidget);
     for (final label in [
       'Alpha',
       'Beta',

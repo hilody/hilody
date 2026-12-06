@@ -68,7 +68,7 @@ void main() {
         expect(find.text('Fresh'), findsOneWidget);
         // An entry that needs a newer app has no row, only the footer count.
         expect(find.text('Future'), findsNothing);
-        expect(find.text('1 plugin needs a newer Kanaru'), findsOneWidget);
+        expect(find.text('1 plugin needs a newer Hilody'), findsOneWidget);
         expect(
           find.text(
             'Plugins run in a sandbox and can only connect to the '
@@ -221,7 +221,7 @@ void main() {
       ),
     );
     expect(find.bySemanticsLabel(RegExp('Has a problem')), findsOneWidget);
-    expect(find.text('Needs Kanaru Pro'), findsNothing);
+    expect(find.text('Needs Hilody Pro'), findsNothing);
     expect(find.text('Reinstall from file'), findsNothing);
     handle.dispose();
   });

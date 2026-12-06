@@ -24,7 +24,7 @@ import 'setup_mode.dart';
 
 final _log = Logger('screens.first_run');
 
-/// The folders Kanaru scans: rows with a remove cross, then "Add folder".
+/// The folders Hilody scans: rows with a remove cross, then "Add folder".
 ///
 /// In [SetupMode.settings] an edit rescans in the background, removing asks
 /// first and the last folder cannot be removed. The Android estimate and the

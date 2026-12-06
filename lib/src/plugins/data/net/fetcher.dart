@@ -15,9 +15,8 @@ const connectTimeout = Duration(seconds: 10);
 const totalTimeout = Duration(seconds: 20);
 
 /// Sent when the caller gives no User-Agent. The app passes its own with the
-/// version: `Kanaru/<version> (+<repository>)`.
-const defaultUserAgent =
-    'Kanaru (+https://github.com/kanaru313/kanaru-community)';
+/// version: `Hilody/<version> (+<repository>)`.
+const defaultUserAgent = 'Hilody (+https://github.com/hilody/hilody)';
 
 /// The only way the plugin feature reaches the network: GET of a catalog, a
 /// plugin zip or an icon. It sends no user data and uses no credentials.

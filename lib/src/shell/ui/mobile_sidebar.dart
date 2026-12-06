@@ -85,7 +85,7 @@ class _Head extends StatelessWidget {
         children: [
           const SizedBox(width: KSpace.x3),
           const KanaruLogo(size: KIconSize.lg),
-          Text('Kanaru', style: Theme.of(context).textTheme.titleMedium),
+          Text('Hilody', style: Theme.of(context).textTheme.titleMedium),
         ],
       ),
     );

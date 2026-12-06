@@ -1,4 +1,4 @@
-package io.github.kanaru313.kanaru_community
+package io.github.hilody.hilody
 
 import android.content.Intent
 import android.os.Bundle

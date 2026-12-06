@@ -43,7 +43,7 @@ const _tipShared =
     "• Music must be in shared storage (for example Music or Download), not "
     "inside another app's Android › data folder.";
 const _tipRestart =
-    '• Restart the phone so Android rescans all storage, then reopen Kanaru.';
+    '• Restart the phone so Android rescans all storage, then reopen Hilody.';
 
 final _made = <FakeCatalog>[];
 

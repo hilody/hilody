@@ -65,7 +65,7 @@ void main() {
 
   test('200 upserts, file database on a background isolate', () async {
     final dir = Directory.systemTemp.createTempSync('kanaru-upsert-cost');
-    final db = AppDatabase.file(File('${dir.path}/kanaru.db'));
+    final db = AppDatabase.file(File('${dir.path}/hilody.db'));
     addTearDown(() async {
       await db.close();
       dir.deleteSync(recursive: true);
@@ -78,7 +78,7 @@ void main() {
 
   test('200 mixed cards, file database on a background isolate', () async {
     final dir = Directory.systemTemp.createTempSync('kanaru-upsert-cost');
-    final db = AppDatabase.file(File('${dir.path}/kanaru.db'));
+    final db = AppDatabase.file(File('${dir.path}/hilody.db'));
     addTearDown(() async {
       await db.close();
       dir.deleteSync(recursive: true);

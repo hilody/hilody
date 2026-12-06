@@ -43,12 +43,13 @@ Uint8List zipOfManifest(
 }
 
 void main() {
-  test('a streaming package keeps all 10 scripts and the manifest bytes', () {
+  test('a streaming package keeps all 11 scripts and the manifest bytes', () {
     final bytes = File('$_fixtures/streaming__youtube.json').readAsBytesSync();
     final zip = zipOfManifest(bytes);
     final package = readOk(zip);
     expect(package.manifest.kind, PluginKind.streaming);
-    expect(package.scripts.keys, hasLength(10));
+    // The 10 contract scripts plus the plugin-defined `tab` script.
+    expect(package.scripts.keys, hasLength(11));
     expect(
       package.scripts.keys,
       unorderedEquals([for (final f in package.manifest.scripts.values) f]),

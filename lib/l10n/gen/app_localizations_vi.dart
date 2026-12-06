@@ -70,7 +70,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appRescan => 'Quét lại thư viện';
 
   @override
-  String get scanSetupWelcomeTitle => 'Chào mừng đến Kanaru';
+  String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override
   String get scanSetupWelcomeSubtitle =>
@@ -91,7 +91,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get scanSetupPermissionImagesSubtitle =>
-      'Chỉ để đọc ảnh bìa (cover.jpg) trong thư mục nhạc. Kanaru không xem ảnh hay video của bạn.';
+      'Chỉ để đọc ảnh bìa (cover.jpg) trong thư mục nhạc. Hilody không xem ảnh hay video của bạn.';
 
   @override
   String get scanSetupPermissionAllowedLabel => 'Đã cấp';
@@ -117,11 +117,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get scanSetupPermissionNote =>
-      'Cần cả hai quyền để tiếp tục. Kanaru không xin quyền “Truy cập mọi tệp”.';
+      'Cần cả hai quyền để tiếp tục. Hilody không xin quyền “Truy cập mọi tệp”.';
 
   @override
   String get scanSetupPermissionBlockedNote =>
-      'Quyền đã bị từ chối nhiều lần nên Android không hỏi lại. Bật cả hai quyền trong Cài đặt › Ứng dụng › Kanaru › Quyền, rồi quay lại đây.';
+      'Quyền đã bị từ chối nhiều lần nên Android không hỏi lại. Bật cả hai quyền trong Cài đặt › Ứng dụng › Hilody › Quyền, rồi quay lại đây.';
 
   @override
   String get scanSetupAudioDenied => 'Cần quyền nhạc để tìm bài trong máy.';
@@ -181,11 +181,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get scanSetupFoldersHint =>
-      'Kanaru quét các thư mục này và mọi thư mục con.';
+      'Hilody quét các thư mục này và mọi thư mục con.';
 
   @override
   String scanSetupFoldersHintCount(int count) {
-    return 'Kanaru quét các thư mục này · khoảng $count bài';
+    return 'Hilody quét các thư mục này · khoảng $count bài';
   }
 
   @override
@@ -281,7 +281,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get scanSetupStillNoMusicTipRestart =>
-      'Khởi động lại điện thoại để Android quét lại toàn bộ bộ nhớ, rồi mở lại Kanaru.';
+      'Khởi động lại điện thoại để Android quét lại toàn bộ bộ nhớ, rồi mở lại Hilody.';
 
   @override
   String get scanSetupStillNoMusicCard => 'Android vẫn chưa thấy bài nhạc nào.';
@@ -750,7 +750,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String playbackNoticeFailedFormat(String title, String source) {
-    return 'Không phát được “$title”: Kanaru chưa phát được định dạng của $source';
+    return 'Không phát được “$title”: Hilody chưa phát được định dạng của $source';
   }
 
   @override
@@ -823,12 +823,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String playbackNoticeSkippedLocked(String title) {
-    return 'Bỏ qua “$title”: cần Kanaru Pro';
+    return 'Bỏ qua “$title”: cần Hilody Pro';
   }
 
   @override
   String playbackNoticeSkippedLockedMany(String title, String others) {
-    return 'Bỏ qua “$title” và $others bài nữa: cần Kanaru Pro';
+    return 'Bỏ qua “$title” và $others bài nữa: cần Hilody Pro';
   }
 
   @override
@@ -1192,7 +1192,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get libraryLanguagesNote =>
-      'Lấy từ tag ngôn ngữ của bài; bài không có tag thì Kanaru tự nhận diện. Đổi trong Cài đặt › Thư viện.';
+      'Lấy từ tag ngôn ngữ của bài; bài không có tag thì Hilody tự nhận diện. Đổi trong Cài đặt › Thư viện.';
 
   @override
   String get libraryFoldersAll => 'Tất cả thư mục';
@@ -1279,7 +1279,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get libraryLanguageUnknownNote =>
-      'Các bài này không có tag ngôn ngữ và Kanaru không nhận diện được (thường là nhạc không lời). Thêm tag ngôn ngữ trong Sửa thông tin bài, hoặc đổi cách nhận diện trong Cài đặt › Thư viện.';
+      'Các bài này không có tag ngôn ngữ và Hilody không nhận diện được (thường là nhạc không lời). Thêm tag ngôn ngữ trong Sửa thông tin bài, hoặc đổi cách nhận diện trong Cài đặt › Thư viện.';
 
   @override
   String get libraryMenuGoAlbum => 'Đi tới album';
@@ -1732,7 +1732,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get libraryInfoScanErrorBody =>
-      'Tệp hỏng hoặc có định dạng Kanaru chưa đọc được thẻ.';
+      'Tệp hỏng hoặc có định dạng Hilody chưa đọc được thẻ.';
 
   @override
   String get libraryInfoTaglessTitle => 'Tệp này thiếu hầu hết thẻ';
@@ -2617,7 +2617,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get coverHintCopied =>
-      'Ảnh được chép vào dữ liệu của Kanaru; tệp gốc và tag không đổi';
+      'Ảnh được chép vào dữ liệu của Hilody; tệp gốc và tag không đổi';
 
   @override
   String get coverScopeAlbum => 'Áp dụng cho album ở mọi nơi';
@@ -2742,7 +2742,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsRootAdvancedDesc => 'Nhật ký, quyền riêng tư, đặt lại';
 
   @override
-  String get settingsRootPro => 'Kanaru Pro';
+  String get settingsRootPro => 'Hilody Pro';
 
   @override
   String get settingsRootProFreeDesc =>
@@ -3175,7 +3175,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsAboutEditionFree => 'Bản miễn phí';
 
   @override
-  String get settingsAboutEditionPro => 'Kanaru Pro';
+  String get settingsAboutEditionPro => 'Hilody Pro';
 
   @override
   String get settingsAboutLicenses => 'Giấy phép mã nguồn mở';
@@ -3366,11 +3366,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsAppearanceWindowFrameDesc =>
-      'Dùng thanh tiêu đề và viền cửa sổ của hệ thống thay cho thanh của Kanaru.';
+      'Dùng thanh tiêu đề và viền cửa sổ của hệ thống thay cho thanh của Hilody.';
 
   @override
   String get settingsAppearanceWindowFrameApply =>
-      'Áp dụng sau khi mở lại Kanaru';
+      'Áp dụng sau khi mở lại Hilody';
 
   @override
   String get settingsAppearanceTextSizeDefault => 'Mặc định';
@@ -3610,7 +3610,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsArtistSplitIntro =>
-      'Một bài nhiều nghệ sĩ: Kanaru tách tên theo các dấu này.';
+      'Một bài nhiều nghệ sĩ: Hilody tách tên theo các dấu này.';
 
   @override
   String get settingsArtistSplitExample => 'Ví dụ';
@@ -3712,7 +3712,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsLibraryLanguageSourceCaption =>
-      'Cách Kanaru biết bài hát thuộc ngôn ngữ nào (tab Ngôn ngữ).';
+      'Cách Hilody biết bài hát thuộc ngôn ngữ nào (tab Ngôn ngữ).';
 
   @override
   String get settingsLibraryLanguageBoth => 'Tag, rồi tự nhận diện';
@@ -5157,7 +5157,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String lyricsPausedMessage(String time) {
-    return 'Các nguồn lời đang tạm dừng tới $time: máy chủ báo quá nhiều yêu cầu. Tới giờ đó Kanaru tự tìm lại.';
+    return 'Các nguồn lời đang tạm dừng tới $time: máy chủ báo quá nhiều yêu cầu. Tới giờ đó Hilody tự tìm lại.';
   }
 
   @override
@@ -5946,7 +5946,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String lyricsTranslatePausedLine(String time) {
-    return 'Máy chủ báo quá nhiều yêu cầu (429) · Kanaru dịch lại sau $time';
+    return 'Máy chủ báo quá nhiều yêu cầu (429) · Hilody dịch lại sau $time';
   }
 
   @override
@@ -6368,7 +6368,7 @@ class AppLocalizationsVi extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count plugin cần Kanaru mới hơn',
+      other: '$count plugin cần Hilody mới hơn',
     );
     return '$_temp0';
   }
@@ -6391,7 +6391,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsNoRepoBody =>
-      'Kanaru không có sẵn repository nào. Repository là một danh sách plugin (tệp plugins.json) do người viết plugin đăng.';
+      'Hilody không có sẵn repository nào. Repository là một danh sách plugin (tệp plugins.json) do người viết plugin đăng.';
 
   @override
   String get pluginsNoRepoStep1 =>
@@ -6714,11 +6714,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsPkgConsentInstall =>
-      'Cài plugin là bạn đồng ý cho nó gửi dữ liệu tới các địa chỉ này. Kanaru không hỏi thêm khi plugin chạy.';
+      'Cài plugin là bạn đồng ý cho nó gửi dữ liệu tới các địa chỉ này. Hilody không hỏi thêm khi plugin chạy.';
 
   @override
   String get pluginsPkgConsentUpdate =>
-      'Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Kanaru không hỏi thêm khi plugin chạy.';
+      'Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Hilody không hỏi thêm khi plugin chạy.';
 
   @override
   String get pluginsPkgFacts => 'Dữ kiện tĩnh';
@@ -6823,14 +6823,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsPkgNoticeStale =>
-      'Plugin đã thay đổi trong lúc bạn xem. Kanaru đã kiểm lại gói: hãy xem lại trước khi cài.';
+      'Plugin đã thay đổi trong lúc bạn xem. Hilody đã kiểm lại gói: hãy xem lại trước khi cài.';
 
   @override
   String get pluginsPkgNoticeExpired =>
-      'Gói chờ quá lâu nên Kanaru đã kiểm lại.';
+      'Gói chờ quá lâu nên Hilody đã kiểm lại.';
 
   @override
-  String get pluginsPkgProTitle => 'Cần Kanaru Pro';
+  String get pluginsPkgProTitle => 'Cần Hilody Pro';
 
   @override
   String get pluginsPkgFilePickerFailed => 'Không mở được hộp chọn tệp.';
@@ -6856,16 +6856,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'Plugin chỉ được khai tên miền công khai (https).';
 
   @override
-  String get pluginsProblemNewerTitle => 'Cần Kanaru mới hơn';
+  String get pluginsProblemNewerTitle => 'Cần Hilody mới hơn';
 
   @override
   String pluginsProblemNewerBody(String name) {
-    return '$name dùng API plugin mới hơn bản Kanaru này hỗ trợ. Hãy cập nhật Kanaru rồi cài lại.';
+    return '$name dùng API plugin mới hơn bản Hilody này hỗ trợ. Hãy cập nhật Hilody rồi cài lại.';
   }
 
   @override
   String pluginsProblemNewerBodyVersion(String name, String version, int max) {
-    return '$name dùng API plugin mới hơn bản Kanaru này hỗ trợ (apiVersion $version, bản này hỗ trợ tới $max). Hãy cập nhật Kanaru rồi cài lại.';
+    return '$name dùng API plugin mới hơn bản Hilody này hỗ trợ (apiVersion $version, bản này hỗ trợ tới $max). Hãy cập nhật Hilody rồi cài lại.';
   }
 
   @override
@@ -6900,11 +6900,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsReasonNeedsNewerApp =>
-      'Cần Kanaru mới hơn: plugin dùng API plugin mới hơn bản này hỗ trợ';
+      'Cần Hilody mới hơn: plugin dùng API plugin mới hơn bản này hỗ trợ';
 
   @override
   String get pluginsReasonUnsupportedKind =>
-      'plugin.json: type không phải loại plugin Kanaru này chạy được';
+      'plugin.json: type không phải loại plugin Hilody này chạy được';
 
   @override
   String pluginsReasonBadHost(String detail) {
@@ -6953,7 +6953,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsReasonCheckUnavailable =>
-      'Kanaru chưa kiểm tra được script lúc này (thành phần chạy plugin không tải được) nên chưa biết gói có hợp lệ không';
+      'Hilody chưa kiểm tra được script lúc này (thành phần chạy plugin không tải được) nên chưa biết gói có hợp lệ không';
 
   @override
   String get pluginsReasonSameVersion =>
@@ -7032,7 +7032,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsLinkHelper =>
-      'Kanaru tải gói, kiểm rồi hiện màn cài; chưa cài gì cho tới khi bạn bấm Cài.';
+      'Hilody tải gói, kiểm rồi hiện màn cài; chưa cài gì cho tới khi bạn bấm Cài.';
 
   @override
   String get pluginsLinkHelperCatalog =>
@@ -7070,7 +7070,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsUpdateReasonStorage => 'không ghi được vào máy';
 
   @override
-  String get pluginsUpdateReasonPro => 'cần Kanaru Pro';
+  String get pluginsUpdateReasonPro => 'cần Hilody Pro';
 
   @override
   String get pluginsUpdateReasonOther => 'có lỗi xảy ra';
@@ -7518,7 +7518,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String pluginsPausedBody(String time) {
-    return 'Kanaru hỏi lại nguồn này sau $time. Các nguồn khác vẫn tìm bình thường.';
+    return 'Hilody hỏi lại nguồn này sau $time. Các nguồn khác vẫn tìm bình thường.';
   }
 
   @override
@@ -7535,7 +7535,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsLogsCaption =>
-      'Mỗi lần plugin chạy lỗi hoặc ghi ra console. Kanaru che giá trị cài đặt, bộ nhớ riêng và token mà nó biết. Plugin vẫn có thể tự ghi thông tin khác: xem lại trước khi chia sẻ.';
+      'Mỗi lần plugin chạy lỗi hoặc ghi ra console. Hilody che giá trị cài đặt, bộ nhớ riêng và token mà nó biết. Plugin vẫn có thể tự ghi thông tin khác: xem lại trước khi chia sẻ.';
 
   @override
   String pluginsLogsFooter(String path) {
@@ -7751,11 +7751,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsReasonLottie =>
-      'Cần bản Kanaru mới hơn để dùng hình động Lottie';
+      'Cần bản Hilody mới hơn để dùng hình động Lottie';
 
   @override
   String pluginsProblemNewerBodyLottie(String name) {
-    return '$name dùng con trỏ hoạt ảnh Lottie, bản Kanaru này chưa hỗ trợ. Hãy cập nhật Kanaru rồi cài lại.';
+    return '$name dùng con trỏ hoạt ảnh Lottie, bản Hilody này chưa hỗ trợ. Hãy cập nhật Hilody rồi cài lại.';
   }
 
   @override
@@ -7775,7 +7775,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgCheckingSeekbar => 'Kiểm plugin.json, tên tệp, ảnh';
 
   @override
-  String get pluginsPkgFactsHint => 'Kanaru tự tính từ gói; AI không sửa được.';
+  String get pluginsPkgFactsHint => 'Hilody tự tính từ gói; AI không sửa được.';
 
   @override
   String get pluginsPkgFactsHintTooltip => 'Giải thích về dữ kiện tĩnh';
@@ -7822,7 +7822,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsSkCodeNone =>
-      'Không có tệp mã: Kanaru tự vẽ theo khai báo, trong dải thanh tua';
+      'Không có tệp mã: Hilody tự vẽ theo khai báo, trong dải thanh tua';
 
   @override
   String pluginsSkBaseStar(String base) {
@@ -8004,7 +8004,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get fontsImportBody =>
-      'Chỉ nhập phông bạn có quyền dùng. Kanaru chép tệp .ttf / .otf vào thư mục dữ liệu của app.';
+      'Chỉ nhập phông bạn có quyền dùng. Hilody chép tệp .ttf / .otf vào thư mục dữ liệu của app.';
 
   @override
   String get fontsImportPick => 'Chọn tệp…';
@@ -8035,7 +8035,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get fontsRemoveBody =>
-      'Tệp phông đã nhập bị xoá khỏi Kanaru. Muốn dùng lại phải nhập lại.';
+      'Tệp phông đã nhập bị xoá khỏi Hilody. Muốn dùng lại phải nhập lại.';
 
   @override
   String get fontsRemoveConfirm => 'Xoá';
@@ -8101,7 +8101,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatGuideBody =>
-      'Kanaru không có máy chủ AI riêng. Bạn dùng dịch vụ của mình; dữ liệu đi thẳng tới dịch vụ đó.';
+      'Hilody không có máy chủ AI riêng. Bạn dùng dịch vụ của mình; dữ liệu đi thẳng tới dịch vụ đó.';
 
   @override
   String get aiChatGuideCloudTitle => 'Dịch vụ đám mây';
@@ -8798,7 +8798,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatCardWhyChangedAfterAllow =>
-      'Việc này đã thay đổi sau khi bạn cho phép, nên Kanaru không chạy.';
+      'Việc này đã thay đổi sau khi bạn cho phép, nên Hilody không chạy.';
 
   @override
   String get aiChatCardWhyNotAllowed => 'Việc này không còn được phép chạy.';
@@ -8816,7 +8816,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatCardUnknownClosed =>
-      'Kanaru bị đóng khi việc này đang chạy nên không biết đã xong chưa.';
+      'Hilody bị đóng khi việc này đang chạy nên không biết đã xong chưa.';
 
   @override
   String get aiChatCardUnknownTimedOut =>
@@ -8863,25 +8863,25 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatErrRateBody =>
-      'Plugin báo lỗi 429 (quá nhiều yêu cầu). Hết đếm ngược thì bấm Thử lại; Kanaru không tự gửi lại.';
+      'Plugin báo lỗi 429 (quá nhiều yêu cầu). Hết đếm ngược thì bấm Thử lại; Hilody không tự gửi lại.';
 
   @override
   String get aiChatErrRateBodyNoClock =>
-      'Plugin báo lỗi 429 (quá nhiều yêu cầu). Đợi một lúc rồi bấm Thử lại; Kanaru không tự gửi lại.';
+      'Plugin báo lỗi 429 (quá nhiều yêu cầu). Đợi một lúc rồi bấm Thử lại; Hilody không tự gửi lại.';
 
   @override
   String get aiChatErrBusyTitle => 'Lượt trước chưa dừng hẳn';
 
   @override
   String get aiChatErrBusyBody =>
-      'Kanaru đang kết thúc lượt trả lời trước. Thử lại sau giây lát.';
+      'Hilody đang kết thúc lượt trả lời trước. Thử lại sau giây lát.';
 
   @override
   String get aiChatErrBusyStuckTitle => 'Lượt trước vẫn chưa dừng';
 
   @override
   String get aiChatErrBusyStuckBody =>
-      'Đã thử 3 lần mà lượt trước vẫn chưa kết thúc. Khởi động lại Kanaru rồi thử lại.';
+      'Đã thử 3 lần mà lượt trước vẫn chưa kết thúc. Khởi động lại Hilody rồi thử lại.';
 
   @override
   String aiChatErrKeyTitle(String plugin) {
@@ -8936,7 +8936,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatErrTooLargeBody =>
-      'Kanaru đã rút gọn các lượt cũ mà vẫn quá giới hạn gửi. Mở cuộc mới, hoặc gửi một tin ngắn hơn.';
+      'Hilody đã rút gọn các lượt cũ mà vẫn quá giới hạn gửi. Mở cuộc mới, hoặc gửi một tin ngắn hơn.';
 
   @override
   String get aiChatErrBlockedTitle => 'Model không trả lời yêu cầu này';
@@ -8975,7 +8975,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiChatErrHostBody =>
-      'Địa chỉ này không có trong danh sách plugin đã khai khi cài, nên Kanaru chặn.';
+      'Địa chỉ này không có trong danh sách plugin đã khai khi cài, nên Hilody chặn.';
 
   @override
   String get aiChatErrUpdatedTitle => 'Plugin vừa được cập nhật';
@@ -9018,15 +9018,15 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get aiChatErrCutOffTitle => 'Lượt trả lời bị ngắt khi đóng Kanaru';
+  String get aiChatErrCutOffTitle => 'Lượt trả lời bị ngắt khi đóng Hilody';
 
   @override
   String get aiChatErrCutOffBody =>
-      'Phần đã nhận vẫn ở trên. Kanaru không tự gửi lại khi mở; bấm Thử lại để AI làm tiếp.';
+      'Phần đã nhận vẫn ở trên. Hilody không tự gửi lại khi mở; bấm Thử lại để AI làm tiếp.';
 
   @override
   String get aiChatErrCutOffBodyEmpty =>
-      'Kanaru chưa nhận được chữ nào của câu trả lời trước khi đóng. Kanaru không tự gửi lại khi mở; bấm Thử lại để AI trả lời.';
+      'Hilody chưa nhận được chữ nào của câu trả lời trước khi đóng. Hilody không tự gửi lại khi mở; bấm Thử lại để AI trả lời.';
 
   @override
   String get aiChatActionOpenPlugin => 'Mở plugin';
@@ -9522,7 +9522,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String aiSetEdBodyHint(String input) {
-    return 'Biến do Kanaru điền lúc gửi; thiếu dữ liệu thì không gửi gì, chữ ở nguyên trong ô. $input là chỗ bạn gõ tiếp: bấm chip có $input chỉ điền prompt vào ô nhập, con trỏ đặt ở đó. Không có biến tự tạo.';
+    return 'Biến do Hilody điền lúc gửi; thiếu dữ liệu thì không gửi gì, chữ ở nguyên trong ô. $input là chỗ bạn gõ tiếp: bấm chip có $input chỉ điền prompt vào ô nhập, con trỏ đặt ở đó. Không có biến tự tạo.';
   }
 
   @override
@@ -9557,7 +9557,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetEdPreviewHint =>
-      'Điền bằng dữ liệu ví dụ (bài Blinding Lights), không phải bài đang phát. Khi bấm chip, Kanaru điền dữ liệu thật lúc gửi.';
+      'Điền bằng dữ liệu ví dụ (bài Blinding Lights), không phải bài đang phát. Khi bấm chip, Hilody điền dữ liệu thật lúc gửi.';
 
   @override
   String get aiSetEdPreviewEmpty => 'Gõ prompt ở trên để xem trước.';
@@ -9913,7 +9913,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineSourcesUnpin => 'Bỏ ghim';
 
   @override
-  String get onlineSourcesLockedHint => 'Cần Kanaru Pro';
+  String get onlineSourcesLockedHint => 'Cần Hilody Pro';
 
   @override
   String get onlineSourcesFreeLine =>
@@ -10131,7 +10131,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String onlineSaveBody(String name, String source) {
-    return 'Kanaru tải hết các trang của “$name” trên $source rồi mới lưu.';
+    return 'Hilody tải hết các trang của “$name” trên $source rồi mới lưu.';
   }
 
   @override
@@ -10186,7 +10186,7 @@ class AppLocalizationsVi extends AppLocalizations {
     );
     final String capString = capNumberFormat.format(cap);
 
-    return 'Playlist có $totalString bài: Kanaru lưu $capString bài đầu.';
+    return 'Playlist có $totalString bài: Hilody lưu $capString bài đầu.';
   }
 
   @override

@@ -211,7 +211,7 @@
   "aiSetEdLabelPlaceholder": "vd. Giải nghĩa lời",
   "aiSetEdLabelHelp": "Chữ trên chip ở ô nhập chat",
   "aiSetEdBodyTitle": "Prompt",
-  "aiSetEdBodyHint": "Biến do Kanaru điền lúc gửi; thiếu dữ liệu thì không gửi gì, chữ ở nguyên trong ô. {input} là chỗ bạn gõ tiếp: bấm chip có {input} chỉ điền prompt vào ô nhập, con trỏ đặt ở đó. Không có biến tự tạo.",
+  "aiSetEdBodyHint": "Biến do Hilody điền lúc gửi; thiếu dữ liệu thì không gửi gì, chữ ở nguyên trong ô. {input} là chỗ bạn gõ tiếp: bấm chip có {input} chỉ điền prompt vào ô nhập, con trỏ đặt ở đó. Không có biến tự tạo.",
   "@aiSetEdBodyHint": {
     "placeholders": {
       "input": {
@@ -272,7 +272,7 @@
     }
   },
   "aiSetEdPreviewTitle": "Xem trước",
-  "aiSetEdPreviewHint": "Điền bằng dữ liệu ví dụ (bài Blinding Lights), không phải bài đang phát. Khi bấm chip, Kanaru điền dữ liệu thật lúc gửi.",
+  "aiSetEdPreviewHint": "Điền bằng dữ liệu ví dụ (bài Blinding Lights), không phải bài đang phát. Khi bấm chip, Hilody điền dữ liệu thật lúc gửi.",
   "aiSetEdPreviewEmpty": "Gõ prompt ở trên để xem trước.",
   "aiSetEdPreviewUnknown": "Biến không có",
   "aiSetEdPreviewOff": "{variable} · công cụ “{group}” đang tắt",

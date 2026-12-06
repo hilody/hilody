@@ -319,7 +319,7 @@ void main() {
         ..preview = RemovePreview(
           installId: sampleId('neon'),
           name: 'Neon',
-          author: 'kanaru313',
+          author: 'hilody',
           version: 1,
           kind: PluginKind.seekbar,
         );
@@ -362,7 +362,7 @@ void main() {
   RemovePreview previewOf(String slug, String name) => RemovePreview(
     installId: sampleId(slug),
     name: name,
-    author: 'kanaru313',
+    author: 'hilody',
     version: 1,
     kind: PluginKind.seekbar,
   );

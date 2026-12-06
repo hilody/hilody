@@ -508,7 +508,7 @@ A plugin of type `ai-chat` declares one script, `chat`. `execute(input)` runs as
 Also absent: `eval` and `Function`. The globals are deleted, so `eval(...)`
 and `Function(...)` throw `ReferenceError`. Any read of `.constructor` on a
 function (plain, async, generator, async generator, including bound functions
-and classes) throws `TypeError: Kanaru plugins cannot compile code at run time
+and classes) throws `TypeError: Hilody plugins cannot compile code at run time
 (eval / Function are disabled)`. A plugin cannot compile code at run time; the
 only code that runs is the package's own files. `load(name)` is not affected.
 

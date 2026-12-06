@@ -1,4 +1,4 @@
-# Kanaru
+# Hilody
 
 A Material 3 music player built with Flutter. Local files come first; remote
 sources and plugins follow. Targets Android (primary) and Linux desktop, each
@@ -8,7 +8,7 @@ This repository is the core app (source available) and the only Flutter runner.
 Additional features can be added through extension packages (see
 [ARCHITECTURE.md](ARCHITECTURE.md)).
 
-License: Kanaru EULA, source available for personal use (see [LICENSE](LICENSE)).
+License: Hilody EULA, source available for personal use (see [LICENSE](LICENSE)).
 Versions published before 25 November 2026 were released under
 GPL-3.0-or-later and stay under it for copies already received.
 
@@ -66,7 +66,7 @@ CI runs the same script one part per job: `tool/check static`, `tool/check app-t
 (shard I of N, 1-based; the app tests are split by file), `tool/check ui-tests`.
 `tool/check app-tests 2/6 -- -j 1` passes the args after `--` to `flutter test`.
 
-It runs `dart run tool/merge_arb.dart --check`, `tool/check_reuse`, `flutter gen-l10n`, `flutter analyze`, `dart analyze`, `dart run tool/check_architecture.dart`,
+It runs `dart run tool/merge_arb.dart --check`, `tool/check_reuse`, `tool/check_names`, `flutter gen-l10n`, `flutter analyze`, `dart analyze`, `dart run tool/check_architecture.dart`,
 `flutter test` in the app, in `packages/kanaru_ui` and the gate's own tests in
 `tool/architecture_lint`. Run it before opening a PR; CI runs the same checks, split into parallel jobs.
 
@@ -79,12 +79,12 @@ also rejects `// ignore:` comments for them, so the gate cannot be silenced.
 
 ## Running isolated
 
-Data lives in `<XDG data home>/kanaru/` (database `kanaru.db`),
-config and cache likewise under `kanaru`. To keep a dev run away from
+Data lives in `<XDG data home>/hilody/` (database `hilody.db`),
+config and cache likewise under `hilody`. To keep a dev run away from
 real data, set all three XDG variables:
 
 ```bash
-R=/tmp/kanaru-dev
+R=/tmp/hilody-dev
 XDG_CONFIG_HOME=$R/config XDG_DATA_HOME=$R/data XDG_CACHE_HOME=$R/cache \
   flutter run -d linux
 ```

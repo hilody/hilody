@@ -10,13 +10,13 @@ void main() {
     test('strips the app-specific suffix', () {
       expect(
         AndroidStorageVolumes.rootFromAppDir(
-          '/storage/emulated/0/Android/data/io.github.kanaru313.kanaru/files',
+          '/storage/emulated/0/Android/data/io.github.hilody.hilody/files',
         ),
         '/storage/emulated/0',
       );
       expect(
         AndroidStorageVolumes.rootFromAppDir(
-          '/storage/1A2B-3C4D/Android/data/io.github.kanaru313.kanaru/files',
+          '/storage/1A2B-3C4D/Android/data/io.github.hilody.hilody/files',
         ),
         '/storage/1A2B-3C4D',
       );

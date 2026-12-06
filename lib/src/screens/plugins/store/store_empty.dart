@@ -117,7 +117,7 @@ class NoMatchNotice extends StatelessWidget {
   }
 }
 
-/// "n plugin cần Kanaru mới hơn" and the sandbox sentence.
+/// "n plugin cần Hilody mới hơn" and the sandbox sentence.
 class StoreFooter extends StatelessWidget {
   const StoreFooter({super.key, required this.newerAppCount});
 

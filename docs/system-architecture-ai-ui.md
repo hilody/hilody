@@ -344,7 +344,7 @@ stored row:
 - **Cut off when the app closed:** the running write is `unknown`
   (`UnknownResultCard`), the streamed text stays with "Đã dừng", then the
   assistant row (`stopped` + `cutOffByClose`) shows the "Lượt trả lời bị ngắt khi
-  đóng Kanaru" card with [Thử lại].
+  đóng Hilody" card with [Thử lại].
 - **Tests:** `test/ai/ui/cards/` (`card_harness.dart` pumps one card through
   `buildChatCard` in Vietnamese over `FakeChatSession`, which now fakes `allow`,
   `deny`, `retry`, `replayQueue` and `setView`).

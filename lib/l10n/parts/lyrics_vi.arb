@@ -199,7 +199,7 @@
     }
   },
   "lyricsPausedTitle": "Nguồn lời đang tạm dừng",
-  "lyricsPausedMessage": "Các nguồn lời đang tạm dừng tới {time}: máy chủ báo quá nhiều yêu cầu. Tới giờ đó Kanaru tự tìm lại.",
+  "lyricsPausedMessage": "Các nguồn lời đang tạm dừng tới {time}: máy chủ báo quá nhiều yêu cầu. Tới giờ đó Hilody tự tìm lại.",
   "@lyricsPausedMessage": {
     "placeholders": {
       "time": {
@@ -877,7 +877,7 @@
       }
     }
   },
-  "lyricsTranslatePausedLine": "Máy chủ báo quá nhiều yêu cầu (429) · Kanaru dịch lại sau {time}",
+  "lyricsTranslatePausedLine": "Máy chủ báo quá nhiều yêu cầu (429) · Hilody dịch lại sau {time}",
   "@lyricsTranslatePausedLine": {
     "placeholders": {
       "time": {

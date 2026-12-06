@@ -57,7 +57,7 @@
     }
   },
   "onlineRateLimitedMessage": "Showing what was loaded before.",
-  "onlineInvalidDataTitle": "{source} returned data Kanaru cannot read",
+  "onlineInvalidDataTitle": "{source} returned data Hilody cannot read",
   "@onlineInvalidDataTitle": {
     "placeholders": {
       "source": {
@@ -205,7 +205,7 @@
   },
   "onlineSourcesPin": "Pin to top",
   "onlineSourcesUnpin": "Unpin",
-  "onlineSourcesLockedHint": "Needs Kanaru Pro",
+  "onlineSourcesLockedHint": "Needs Hilody Pro",
   "onlineSourcesFreeLine": "The Free version uses one music source. Pro uses several.",
   "onlineSourcesEmpty": "No music sources yet.",
   "onlineSourcesNoMatch": "No source matches “{query}”.",
@@ -369,7 +369,7 @@
   "onlineSaveHint": "Copy the songs into one of your playlists",
   "onlineFavoriteAdded": "Added to Favorites",
   "onlineFavoriteRemoved": "Removed from Favorites",
-  "onlineSaveBody": "Kanaru loads every page of “{name}” on {source} before saving.",
+  "onlineSaveBody": "Hilody loads every page of “{name}” on {source} before saving.",
   "@onlineSaveBody": {
     "placeholders": {
       "name": {
@@ -424,7 +424,7 @@
       }
     }
   },
-  "onlineSaveCap": "The playlist has {total} songs: Kanaru saves the first {cap}.",
+  "onlineSaveCap": "The playlist has {total} songs: Hilody saves the first {cap}.",
   "@onlineSaveCap": {
     "placeholders": {
       "total": {

@@ -64,7 +64,8 @@ void main() {
     }
   });
 
-  test('streaming manifests keep all 10 script keys and the regexp', () {
+  test('streaming manifests keep all 10 contract script keys, their tab '
+      'script and the regexp', () {
     final streaming = {
       for (final e in texts.entries)
         if (e.key.startsWith('streaming__')) e.key: _parsed(e.key, e.value),
@@ -72,7 +73,9 @@ void main() {
     expect(streaming, hasLength(13));
     for (final MapEntry(key: name, value: manifest) in streaming.entries) {
       expect(manifest.kind, PluginKind.streaming, reason: name);
-      expect(manifest.scripts.keys, _streamingKeys, reason: name);
+      // `tab` is a plugin-defined script (home tabs point at it), declared
+      // after the contract keys by every shipped source.
+      expect(manifest.scripts.keys, [..._streamingKeys, 'tab'], reason: name);
       expect(manifest.regexp, isNotNull, reason: name);
       // The model keeps the files exactly as declared.
       final raw = jsonDecode(texts[name]!) as Map<String, Object?>;

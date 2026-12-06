@@ -12,7 +12,7 @@ enum InstallProblemKind {
   /// "Không cài được" with a box of reasons.
   invalid,
 
-  /// "Cần Kanaru mới hơn": no box.
+  /// "Cần Hilody mới hơn": no box.
   newerApp,
 
   /// "Gói không khớp danh sách": the differences and a refresh-and-retry.

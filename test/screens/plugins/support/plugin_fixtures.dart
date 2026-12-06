@@ -35,7 +35,7 @@ CatalogEntry entryOf(
   String slug, {
   String? name,
   PluginKind? kind = PluginKind.lyrics,
-  String author = 'kanaru313',
+  String author = 'hilody',
   List<String> languages = const [],
 }) => CatalogEntry(
   slug: slug,
@@ -53,7 +53,7 @@ PluginRow liveRow(
   String id, {
   String name = 'Demo',
   String kind = 'lyrics',
-  String? author = 'kanaru313',
+  String? author = 'hilody',
   String origin = 'repo',
 }) => PluginRow(
   installId: id,
@@ -77,7 +77,7 @@ StoreItem itemOf(
   PluginRepoRow? repo,
   String? name,
   PluginKind? kind = PluginKind.lyrics,
-  String author = 'kanaru313',
+  String author = 'hilody',
   List<String> languages = const [],
 }) {
   final id = 'id-$slug';

@@ -110,7 +110,7 @@ void main() {
       final time = DateFormat('HH:mm').format(until.toLocal());
       expect(
         find.text(
-          'Kanaru asks this source again after $time. '
+          'Hilody asks this source again after $time. '
           'Other sources still search as usual.',
         ),
         findsOneWidget,

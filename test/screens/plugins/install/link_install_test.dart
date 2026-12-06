@@ -43,7 +43,7 @@ void main() {
           expect(find.text('Link to the .zip package'), findsWidgets);
           expect(
             find.text(
-              'Kanaru downloads the package and checks it, then shows the install screen. Nothing is installed until you tap Install.',
+              'Hilody downloads the package and checks it, then shows the install screen. Nothing is installed until you tap Install.',
             ),
             findsOneWidget,
           );
@@ -61,7 +61,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Invalid URL'), findsOneWidget);
         expect(
-          find.textContaining('Kanaru downloads the package'),
+          find.textContaining('Hilody downloads the package'),
           findsNothing,
         );
         expect(ops.prepared, isEmpty);

@@ -73,8 +73,8 @@ Future<void> verifyDevSchema(
   ]..sort();
   if (differing.isEmpty) return;
   throw StateError(
-    'kanaru.db was created by an older build of schema v1; delete it '
-    '(kanaru.db, kanaru.db-wal and kanaru.db-shm together): $path. '
+    'hilody.db was created by an older build of schema v1; delete it '
+    '(hilody.db, hilody.db-wal and hilody.db-shm together): $path. '
     'Differing schema objects: ${differing.join(', ')}',
   );
 }

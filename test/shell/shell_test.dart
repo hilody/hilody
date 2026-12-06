@@ -211,7 +211,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, 1280);
-    expect(find.text('Kanaru'), findsOneWidget);
+    expect(find.text('Hilody'), findsOneWidget);
     expect(_sidebarWidth(tester), 240);
     await tester.tap(_byTooltip('Show or hide the sidebar'));
     await tester.pumpAndSettle();

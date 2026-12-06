@@ -106,7 +106,7 @@ void main() {
         );
       }
       // Installed rows show the author of the installed plugin.
-      expect(find.text('kanaru313'), findsNWidgets(2));
+      expect(find.text('hilody'), findsNWidgets(2));
       expect(find.text('cat'), findsOneWidget);
       // Exactly one control per row: Update, trash, Install.
       expect(byIconButton('Update Upd'), findsOneWidget);

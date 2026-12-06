@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The Kanaru app icon (dark squircle, white stem, coral wedge) in fixed
+/// The Hilody app icon (dark squircle, white stem, coral wedge) in fixed
 /// colours, so it is never theme-tinted (a tinted one-colour glyph looked
 /// poor). Mirrors the scalable app icon
-/// `packaging/linux/icons/hicolor/scalable/apps/io.github.kanaru313.kanaru_community.svg`
+/// `packaging/linux/icons/hicolor/scalable/apps/io.github.hilody.hilody.svg`
 /// (viewBox 128); change both together (`packaging/branding/README.md`).
 class KanaruLogo extends StatelessWidget {
   const KanaruLogo({super.key, required this.size, this.semanticLabel});

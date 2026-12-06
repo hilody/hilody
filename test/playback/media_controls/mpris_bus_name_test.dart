@@ -4,7 +4,7 @@ import 'package:kanaru/src/platform/data/media_controls/mpris/mpris_bus_name.dar
 
 void main() {
   test('the first name is the app name', () {
-    expect(mprisBusName, 'org.mpris.MediaPlayer2.kanaru_community');
+    expect(mprisBusName, 'org.mpris.MediaPlayer2.hilody');
     expect(mprisBusNameCandidates(77), [
       mprisBusName,
       '$mprisBusName.instance77',

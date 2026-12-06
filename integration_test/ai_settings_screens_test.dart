@@ -488,7 +488,7 @@ void main() {
                   row: StoreRowView(
                     installId: 'id-ai',
                     name: 'Chat',
-                    author: 'kanaru313',
+                    author: 'hilody',
                     kind: PluginKind.aiChat,
                     state: StoreItemState.installed,
                   ),

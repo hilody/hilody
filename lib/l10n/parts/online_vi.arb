@@ -205,7 +205,7 @@
   },
   "onlineSourcesPin": "Ghim lên đầu",
   "onlineSourcesUnpin": "Bỏ ghim",
-  "onlineSourcesLockedHint": "Cần Kanaru Pro",
+  "onlineSourcesLockedHint": "Cần Hilody Pro",
   "onlineSourcesFreeLine": "Bản Free dùng một nguồn nhạc. Pro dùng nhiều nguồn.",
   "onlineSourcesEmpty": "Chưa có nguồn nhạc nào.",
   "onlineSourcesNoMatch": "Không có nguồn nào khớp “{query}”.",
@@ -369,7 +369,7 @@
   "onlineSaveHint": "Chép các bài vào một playlist của bạn",
   "onlineFavoriteAdded": "Đã thêm vào Yêu thích",
   "onlineFavoriteRemoved": "Đã bỏ khỏi Yêu thích",
-  "onlineSaveBody": "Kanaru tải hết các trang của “{name}” trên {source} rồi mới lưu.",
+  "onlineSaveBody": "Hilody tải hết các trang của “{name}” trên {source} rồi mới lưu.",
   "@onlineSaveBody": {
     "placeholders": {
       "name": {
@@ -424,7 +424,7 @@
       }
     }
   },
-  "onlineSaveCap": "Playlist có {total} bài: Kanaru lưu {cap} bài đầu.",
+  "onlineSaveCap": "Playlist có {total} bài: Hilody lưu {cap} bài đầu.",
   "@onlineSaveCap": {
     "placeholders": {
       "total": {

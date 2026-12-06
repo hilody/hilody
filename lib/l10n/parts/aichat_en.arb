@@ -72,7 +72,7 @@
   "@aiChatGuideTitle": {
     "description": "Heading shown when no AI chat plugin is installed."
   },
-  "aiChatGuideBody": "Kanaru has no AI server of its own. You use your own service; data goes straight to it.",
+  "aiChatGuideBody": "Hilody has no AI server of its own. You use your own service; data goes straight to it.",
   "@aiChatGuideBody": {
     "description": "Line under the heading shown when no AI chat plugin is installed."
   },
@@ -1047,7 +1047,7 @@
   },
   "aiChatCardDeniedNotAllowed": "Declined: no longer allowed",
   "@aiChatCardDeniedNotAllowed": {
-    "description": "Title of a card Kanaru refused to run after the user allowed it."
+    "description": "Title of a card Hilody refused to run after the user allowed it."
   },
   "aiChatCardExpired": "Expired",
   "@aiChatCardExpired": {
@@ -1090,7 +1090,7 @@
   "@aiChatCardWhyModelChanged": {
     "description": "Reason line of a card refused after the user allowed it."
   },
-  "aiChatCardWhyChangedAfterAllow": "This changed after you allowed it, so Kanaru did not run it.",
+  "aiChatCardWhyChangedAfterAllow": "This changed after you allowed it, so Hilody did not run it.",
   "@aiChatCardWhyChangedAfterAllow": {
     "description": "Reason line of a card refused after the user allowed it."
   },
@@ -1115,7 +1115,7 @@
       }
     }
   },
-  "aiChatCardUnknownClosed": "Kanaru was closed while this was running, so it is not known whether it finished.",
+  "aiChatCardUnknownClosed": "Hilody was closed while this was running, so it is not known whether it finished.",
   "@aiChatCardUnknownClosed": {
     "description": "First sentence of the unknown-result card."
   },
@@ -1189,12 +1189,12 @@
       }
     }
   },
-  "aiChatErrRateBody": "The plugin reported error 429 (too many requests). When the countdown ends, tap Try again; Kanaru never resends on its own.",
-  "aiChatErrRateBodyNoClock": "The plugin reported error 429 (too many requests). Wait a moment, then tap Try again; Kanaru never resends on its own.",
+  "aiChatErrRateBody": "The plugin reported error 429 (too many requests). When the countdown ends, tap Try again; Hilody never resends on its own.",
+  "aiChatErrRateBodyNoClock": "The plugin reported error 429 (too many requests). Wait a moment, then tap Try again; Hilody never resends on its own.",
   "aiChatErrBusyTitle": "The previous turn has not stopped yet",
-  "aiChatErrBusyBody": "Kanaru is still finishing the previous answer. Try again in a moment.",
+  "aiChatErrBusyBody": "Hilody is still finishing the previous answer. Try again in a moment.",
   "aiChatErrBusyStuckTitle": "The previous turn still has not stopped",
-  "aiChatErrBusyStuckBody": "Tried 3 times and the previous turn has not ended. Restart Kanaru and try again.",
+  "aiChatErrBusyStuckBody": "Tried 3 times and the previous turn has not ended. Restart Hilody and try again.",
   "aiChatErrKeyTitle": "{plugin} did not accept the API key",
   "@aiChatErrKeyTitle": {
     "placeholders": {
@@ -1249,7 +1249,7 @@
     }
   },
   "aiChatErrTooLargeTitle": "This conversation is too long to send",
-  "aiChatErrTooLargeBody": "Kanaru shortened the older turns and it is still over the send limit. Start a new conversation, or send a shorter message.",
+  "aiChatErrTooLargeBody": "Hilody shortened the older turns and it is still over the send limit. Start a new conversation, or send a shorter message.",
   "aiChatErrBlockedTitle": "The model will not answer this request",
   "aiChatErrBlockedBody": "{model} refused (the provider's reason). Rephrase it, or change the model in the input box.",
   "@aiChatErrBlockedBody": {
@@ -1293,7 +1293,7 @@
     }
   },
   "aiChatErrHostTitleNoHost": "The plugin is not allowed to call this address",
-  "aiChatErrHostBody": "This address is not in the list the plugin declared at install, so Kanaru blocks it.",
+  "aiChatErrHostBody": "This address is not in the list the plugin declared at install, so Hilody blocks it.",
   "aiChatErrUpdatedTitle": "The plugin was just updated",
   "aiChatErrUpdatedBody": "{plugin} was updated during the answer, so this turn stopped. What was received stays above.",
   "@aiChatErrUpdatedBody": {
@@ -1339,9 +1339,9 @@
       }
     }
   },
-  "aiChatErrCutOffTitle": "The answer was cut off when Kanaru closed",
-  "aiChatErrCutOffBody": "What was received stays above. Kanaru does not resend when it opens; tap Try again to let the AI go on.",
-  "aiChatErrCutOffBodyEmpty": "Nothing of the answer had arrived when Kanaru closed. Kanaru does not resend when it opens; tap Try again to let the AI answer.",
+  "aiChatErrCutOffTitle": "The answer was cut off when Hilody closed",
+  "aiChatErrCutOffBody": "What was received stays above. Hilody does not resend when it opens; tap Try again to let the AI go on.",
+  "aiChatErrCutOffBodyEmpty": "Nothing of the answer had arrived when Hilody closed. Hilody does not resend when it opens; tap Try again to let the AI answer.",
   "aiChatActionOpenPlugin": "Open plugin",
   "@aiChatActionOpenPlugin": {
     "description": "Button of the broken-plugin error card."

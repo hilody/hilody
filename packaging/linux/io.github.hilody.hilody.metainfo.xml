@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.hilody.hilody</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary=https://github.com/hilody/hilody/blob/main/LICENSE</project_license>
+  <name>Hilody</name>
+  <summary>Music player for your local library</summary>
+  <description>
+    <p>Hilody is a Material 3 music player for local files. It indexes your music folders, reads tags and cover art, and plays common lossy and lossless formats.</p>
+  </description>
+  <developer id="io.github.hilody">
+    <name>Hilody contributors</name>
+  </developer>
+  <launchable type="desktop-id">io.github.hilody.hilody.desktop</launchable>
+  <url type="homepage">https://github.com/hilody/hilody</url>
+  <url type="bugtracker">https://github.com/hilody/hilody/issues</url>
+  <provides>
+    <binary>hilody</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.0" date="2026-11-18"/>
+  </releases>
+</component>

@@ -278,7 +278,7 @@ void main() {
     expect(find.text('Delete the font “Alpha”?'), findsOneWidget);
     expect(
       find.text(
-        'The imported font file is deleted from Kanaru. To use it again you have to import it again.',
+        'The imported font file is deleted from Hilody. To use it again you have to import it again.',
       ),
       findsOneWidget,
     );

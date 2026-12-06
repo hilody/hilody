@@ -221,7 +221,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:
-  /// **'Welcome to Kanaru'**
+  /// **'Welcome to Hilody'**
   String get scanSetupWelcomeTitle;
 
   /// No description provided for @scanSetupWelcomeSubtitle.
@@ -257,7 +257,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanSetupPermissionImagesSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Only to read cover art (cover.jpg) in music folders. Kanaru does not look at your photos or videos.'**
+  /// **'Only to read cover art (cover.jpg) in music folders. Hilody does not look at your photos or videos.'**
   String get scanSetupPermissionImagesSubtitle;
 
   /// No description provided for @scanSetupPermissionAllowedLabel.
@@ -305,13 +305,13 @@ abstract class AppLocalizations {
   /// No description provided for @scanSetupPermissionNote.
   ///
   /// In en, this message translates to:
-  /// **'Both are needed to continue. Kanaru does not ask for “All files access”.'**
+  /// **'Both are needed to continue. Hilody does not ask for “All files access”.'**
   String get scanSetupPermissionNote;
 
   /// No description provided for @scanSetupPermissionBlockedNote.
   ///
   /// In en, this message translates to:
-  /// **'Android will not ask again because the permission was denied several times. Turn on both permissions in Settings › Apps › Kanaru › Permissions, then come back here.'**
+  /// **'Android will not ask again because the permission was denied several times. Turn on both permissions in Settings › Apps › Hilody › Permissions, then come back here.'**
   String get scanSetupPermissionBlockedNote;
 
   /// No description provided for @scanSetupAudioDenied.
@@ -419,13 +419,13 @@ abstract class AppLocalizations {
   /// No description provided for @scanSetupFoldersHint.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru scans these folders and everything inside them.'**
+  /// **'Hilody scans these folders and everything inside them.'**
   String get scanSetupFoldersHint;
 
   /// No description provided for @scanSetupFoldersHintCount.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru scans these folders · about {count, plural, =1{1 song} other{{count} songs}}'**
+  /// **'Hilody scans these folders · about {count, plural, =1{1 song} other{{count} songs}}'**
   String scanSetupFoldersHintCount(int count);
 
   /// No description provided for @scanSetupFoldersNeedPermission.
@@ -443,7 +443,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanSetupFoldersNoSystemMusic.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru could not find the system Music folder. Add the folder that holds your music.'**
+  /// **'Hilody could not find the system Music folder. Add the folder that holds your music.'**
   String get scanSetupFoldersNoSystemMusic;
 
   /// No description provided for @scanSetupAddFolder.
@@ -575,7 +575,7 @@ abstract class AppLocalizations {
   /// No description provided for @scanSetupStillNoMusicTipRestart.
   ///
   /// In en, this message translates to:
-  /// **'Restart the phone so Android rescans all storage, then reopen Kanaru.'**
+  /// **'Restart the phone so Android rescans all storage, then reopen Hilody.'**
   String get scanSetupStillNoMusicTipRestart;
 
   /// No description provided for @scanSetupStillNoMusicCard.
@@ -1343,7 +1343,7 @@ abstract class AppLocalizations {
   /// No description provided for @playbackNoticeFailedFormat.
   ///
   /// In en, this message translates to:
-  /// **'Could not play “{title}”: Kanaru cannot play {source}\'s format yet'**
+  /// **'Could not play “{title}”: Hilody cannot play {source}\'s format yet'**
   String playbackNoticeFailedFormat(String title, String source);
 
   /// No description provided for @playbackNoticeFailedGone.
@@ -1419,13 +1419,13 @@ abstract class AppLocalizations {
   /// No description provided for @playbackNoticeSkippedLocked.
   ///
   /// In en, this message translates to:
-  /// **'Skipped “{title}”: needs Kanaru Pro'**
+  /// **'Skipped “{title}”: needs Hilody Pro'**
   String playbackNoticeSkippedLocked(String title);
 
   /// No description provided for @playbackNoticeSkippedLockedMany.
   ///
   /// In en, this message translates to:
-  /// **'Skipped “{title}” and {others} more: need Kanaru Pro'**
+  /// **'Skipped “{title}” and {others} more: need Hilody Pro'**
   String playbackNoticeSkippedLockedMany(String title, String others);
 
   /// No description provided for @libraryTabSongs.
@@ -2007,7 +2007,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryLanguagesNote.
   ///
   /// In en, this message translates to:
-  /// **'From the language tag of each song; songs without a tag are detected by Kanaru. Change this in Settings › Library.'**
+  /// **'From the language tag of each song; songs without a tag are detected by Hilody. Change this in Settings › Library.'**
   String get libraryLanguagesNote;
 
   /// No description provided for @libraryFoldersAll.
@@ -2151,7 +2151,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryLanguageUnknownNote.
   ///
   /// In en, this message translates to:
-  /// **'These songs have no language tag and Kanaru could not detect one (often instrumentals). Add a language tag in Edit info, or change how languages are detected in Settings › Library.'**
+  /// **'These songs have no language tag and Hilody could not detect one (often instrumentals). Add a language tag in Edit info, or change how languages are detected in Settings › Library.'**
   String get libraryLanguageUnknownNote;
 
   /// No description provided for @libraryMenuGoAlbum.
@@ -2883,7 +2883,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryInfoScanErrorBody.
   ///
   /// In en, this message translates to:
-  /// **'The file is damaged or in a format Kanaru cannot read tags from.'**
+  /// **'The file is damaged or in a format Hilody cannot read tags from.'**
   String get libraryInfoScanErrorBody;
 
   /// No description provided for @libraryInfoTaglessTitle.
@@ -4207,7 +4207,7 @@ abstract class AppLocalizations {
   /// Hint under the preview when an image is chosen.
   ///
   /// In en, this message translates to:
-  /// **'The image is copied into Kanaru\'s data; the original file and tags are unchanged'**
+  /// **'The image is copied into Hilody\'s data; the original file and tags are unchanged'**
   String get coverHintCopied;
 
   /// Footer scope of the album cover dialog.
@@ -4441,7 +4441,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsRootPro.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru Pro'**
+  /// **'Hilody Pro'**
   String get settingsRootPro;
 
   /// No description provided for @settingsRootProFreeDesc.
@@ -5221,7 +5221,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAboutEditionPro.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru Pro'**
+  /// **'Hilody Pro'**
   String get settingsAboutEditionPro;
 
   /// No description provided for @settingsAboutLicenses.
@@ -5545,13 +5545,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsAppearanceWindowFrameDesc.
   ///
   /// In en, this message translates to:
-  /// **'Use the system title bar and window border instead of the Kanaru bar.'**
+  /// **'Use the system title bar and window border instead of the Hilody bar.'**
   String get settingsAppearanceWindowFrameDesc;
 
   /// No description provided for @settingsAppearanceWindowFrameApply.
   ///
   /// In en, this message translates to:
-  /// **'Applies after Kanaru is reopened'**
+  /// **'Applies after Hilody is reopened'**
   String get settingsAppearanceWindowFrameApply;
 
   /// No description provided for @settingsAppearanceTextSizeDefault.
@@ -5845,7 +5845,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsArtistSplitIntro.
   ///
   /// In en, this message translates to:
-  /// **'One song, several artists: Kanaru splits the names at these marks.'**
+  /// **'One song, several artists: Hilody splits the names at these marks.'**
   String get settingsArtistSplitIntro;
 
   /// No description provided for @settingsArtistSplitExample.
@@ -6007,7 +6007,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsLibraryLanguageSourceCaption.
   ///
   /// In en, this message translates to:
-  /// **'How Kanaru decides which language a song is in (Language tab).'**
+  /// **'How Hilody decides which language a song is in (Language tab).'**
   String get settingsLibraryLanguageSourceCaption;
 
   /// No description provided for @settingsLibraryLanguageBoth.
@@ -8239,7 +8239,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsPausedMessage.
   ///
   /// In en, this message translates to:
-  /// **'The lyrics sources are paused until {time}: the server reported too many requests. Kanaru searches again then.'**
+  /// **'The lyrics sources are paused until {time}: the server reported too many requests. Hilody searches again then.'**
   String lyricsPausedMessage(String time);
 
   /// No description provided for @lyricsKindSynced.
@@ -8407,7 +8407,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsBarAutoSub.
   ///
   /// In en, this message translates to:
-  /// **'Keep it so Kanaru does not search again'**
+  /// **'Keep it so Hilody does not search again'**
   String get lyricsBarAutoSub;
 
   /// No description provided for @lyricsBarKeptTitle.
@@ -9450,7 +9450,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsTranslatePausedLine.
   ///
   /// In en, this message translates to:
-  /// **'The server reports too many requests (429) · Kanaru translates again after {time}'**
+  /// **'The server reports too many requests (429) · Hilody translates again after {time}'**
   String lyricsTranslatePausedLine(String time);
 
   /// No description provided for @lyricsTranslateNetworkTitle.
@@ -10140,7 +10140,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsFooterNewer.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{1 plugin needs a newer Kanaru} other{{count} plugins need a newer Kanaru}}'**
+  /// **'{count, plural, one{1 plugin needs a newer Hilody} other{{count} plugins need a newer Hilody}}'**
   String pluginsFooterNewer(int count);
 
   /// No description provided for @pluginsSandboxNote.
@@ -10176,7 +10176,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsNoRepoBody.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru has no built-in repository. A repository is a list of plugins (a plugins.json file) published by plugin authors.'**
+  /// **'Hilody has no built-in repository. A repository is a list of plugins (a plugins.json file) published by plugin authors.'**
   String get pluginsNoRepoBody;
 
   /// No description provided for @pluginsNoRepoStep1.
@@ -10662,13 +10662,13 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsPkgConsentInstall.
   ///
   /// In en, this message translates to:
-  /// **'Installing a plugin means you agree to let it send data to these addresses. Kanaru does not ask again when the plugin runs.'**
+  /// **'Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.'**
   String get pluginsPkgConsentInstall;
 
   /// No description provided for @pluginsPkgConsentUpdate.
   ///
   /// In en, this message translates to:
-  /// **'Updating means you agree to let the plugin send data to the new addresses too. Kanaru does not ask again when the plugin runs.'**
+  /// **'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.'**
   String get pluginsPkgConsentUpdate;
 
   /// No description provided for @pluginsPkgFacts.
@@ -10848,19 +10848,19 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsPkgNoticeStale.
   ///
   /// In en, this message translates to:
-  /// **'The plugin changed while you were looking. Kanaru checked the package again: review it before installing.'**
+  /// **'The plugin changed while you were looking. Hilody checked the package again: review it before installing.'**
   String get pluginsPkgNoticeStale;
 
   /// No description provided for @pluginsPkgNoticeExpired.
   ///
   /// In en, this message translates to:
-  /// **'The package waited too long, so Kanaru checked it again.'**
+  /// **'The package waited too long, so Hilody checked it again.'**
   String get pluginsPkgNoticeExpired;
 
   /// No description provided for @pluginsPkgProTitle.
   ///
   /// In en, this message translates to:
-  /// **'Needs Kanaru Pro'**
+  /// **'Needs Hilody Pro'**
   String get pluginsPkgProTitle;
 
   /// No description provided for @pluginsPkgFilePickerFailed.
@@ -10902,19 +10902,19 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsProblemNewerTitle.
   ///
   /// In en, this message translates to:
-  /// **'Needs a newer Kanaru'**
+  /// **'Needs a newer Hilody'**
   String get pluginsProblemNewerTitle;
 
   /// No description provided for @pluginsProblemNewerBody.
   ///
   /// In en, this message translates to:
-  /// **'{name} uses a newer plugin API than this Kanaru supports. Update Kanaru, then install it again.'**
+  /// **'{name} uses a newer plugin API than this Hilody supports. Update Hilody, then install it again.'**
   String pluginsProblemNewerBody(String name);
 
   /// No description provided for @pluginsProblemNewerBodyVersion.
   ///
   /// In en, this message translates to:
-  /// **'{name} uses a newer plugin API than this Kanaru supports (apiVersion {version}, this version supports up to {max}). Update Kanaru, then install it again.'**
+  /// **'{name} uses a newer plugin API than this Hilody supports (apiVersion {version}, this version supports up to {max}). Update Hilody, then install it again.'**
   String pluginsProblemNewerBodyVersion(String name, String version, int max);
 
   /// No description provided for @pluginsReasonTooLarge.
@@ -10968,13 +10968,13 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsReasonNeedsNewerApp.
   ///
   /// In en, this message translates to:
-  /// **'Needs a newer Kanaru: the plugin uses a newer plugin API than this version supports'**
+  /// **'Needs a newer Hilody: the plugin uses a newer plugin API than this version supports'**
   String get pluginsReasonNeedsNewerApp;
 
   /// No description provided for @pluginsReasonUnsupportedKind.
   ///
   /// In en, this message translates to:
-  /// **'plugin.json: type is not a kind of plugin this Kanaru runs'**
+  /// **'plugin.json: type is not a kind of plugin this Hilody runs'**
   String get pluginsReasonUnsupportedKind;
 
   /// No description provided for @pluginsReasonBadHost.
@@ -11034,7 +11034,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsReasonCheckUnavailable.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru can’t check scripts right now (the plugin runtime did not load), so it can’t tell whether the package is valid'**
+  /// **'Hilody can’t check scripts right now (the plugin runtime did not load), so it can’t tell whether the package is valid'**
   String get pluginsReasonCheckUnavailable;
 
   /// No description provided for @pluginsReasonSameVersion.
@@ -11166,7 +11166,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsLinkHelper.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru downloads the package and checks it, then shows the install screen. Nothing is installed until you tap Install.'**
+  /// **'Hilody downloads the package and checks it, then shows the install screen. Nothing is installed until you tap Install.'**
   String get pluginsLinkHelper;
 
   /// No description provided for @pluginsLinkHelperCatalog.
@@ -11232,7 +11232,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsUpdateReasonPro.
   ///
   /// In en, this message translates to:
-  /// **'needs Kanaru Pro'**
+  /// **'needs Hilody Pro'**
   String get pluginsUpdateReasonPro;
 
   /// No description provided for @pluginsUpdateReasonOther.
@@ -11946,7 +11946,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsPausedBody.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru asks this source again after {time}. Other sources still search as usual.'**
+  /// **'Hilody asks this source again after {time}. Other sources still search as usual.'**
   String pluginsPausedBody(String time);
 
   /// No description provided for @pluginsLogsTitle.
@@ -11976,7 +11976,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsLogsCaption.
   ///
   /// In en, this message translates to:
-  /// **'Every time the plugin fails or writes to the console. Kanaru hides the settings values, own storage and tokens it knows of. A plugin can still write other information: look before you share.'**
+  /// **'Every time the plugin fails or writes to the console. Hilody hides the settings values, own storage and tokens it knows of. A plugin can still write other information: look before you share.'**
   String get pluginsLogsCaption;
 
   /// No description provided for @pluginsLogsFooter.
@@ -12270,13 +12270,13 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsReasonLottie.
   ///
   /// In en, this message translates to:
-  /// **'Needs a newer Kanaru to use the Lottie animation'**
+  /// **'Needs a newer Hilody to use the Lottie animation'**
   String get pluginsReasonLottie;
 
   /// No description provided for @pluginsProblemNewerBodyLottie.
   ///
   /// In en, this message translates to:
-  /// **'{name} uses an animated Lottie thumb, which this version of Kanaru does not support yet. Update Kanaru, then install it again.'**
+  /// **'{name} uses an animated Lottie thumb, which this version of Hilody does not support yet. Update Hilody, then install it again.'**
   String pluginsProblemNewerBodyLottie(String name);
 
   /// No description provided for @pluginsPkgNoData.
@@ -12306,7 +12306,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsPkgFactsHint.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru works these out from the package; the AI cannot change them.'**
+  /// **'Hilody works these out from the package; the AI cannot change them.'**
   String get pluginsPkgFactsHint;
 
   /// No description provided for @pluginsPkgFactsHintTooltip.
@@ -12378,7 +12378,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSkCodeNone.
   ///
   /// In en, this message translates to:
-  /// **'No code files: Kanaru draws it from the declaration, inside the seek bar band'**
+  /// **'No code files: Hilody draws it from the declaration, inside the seek bar band'**
   String get pluginsSkCodeNone;
 
   /// No description provided for @pluginsSkBaseStar.
@@ -12678,7 +12678,7 @@ abstract class AppLocalizations {
   /// Body of the import dialog.
   ///
   /// In en, this message translates to:
-  /// **'Only import fonts you have the right to use. Kanaru copies the .ttf / .otf file into the app\'s data folder.'**
+  /// **'Only import fonts you have the right to use. Hilody copies the .ttf / .otf file into the app\'s data folder.'**
   String get fontsImportBody;
 
   /// Button of the import dialog that opens the file picker.
@@ -12726,7 +12726,7 @@ abstract class AppLocalizations {
   /// Body of the delete confirmation.
   ///
   /// In en, this message translates to:
-  /// **'The imported font file is deleted from Kanaru. To use it again you have to import it again.'**
+  /// **'The imported font file is deleted from Hilody. To use it again you have to import it again.'**
   String get fontsRemoveBody;
 
   /// Destructive button of the delete confirmation.
@@ -12852,7 +12852,7 @@ abstract class AppLocalizations {
   /// Line under the heading shown when no AI chat plugin is installed.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru has no AI server of its own. You use your own service; data goes straight to it.'**
+  /// **'Hilody has no AI server of its own. You use your own service; data goes straight to it.'**
   String get aiChatGuideBody;
 
   /// Title of the cloud option of the no-plugin guide.
@@ -13809,7 +13809,7 @@ abstract class AppLocalizations {
   /// **'Declined (you sent another message)'**
   String get aiChatCardDeniedByNewMessage;
 
-  /// Title of a card Kanaru refused to run after the user allowed it.
+  /// Title of a card Hilody refused to run after the user allowed it.
   ///
   /// In en, this message translates to:
   /// **'Declined: no longer allowed'**
@@ -13872,7 +13872,7 @@ abstract class AppLocalizations {
   /// Reason line of a card refused after the user allowed it.
   ///
   /// In en, this message translates to:
-  /// **'This changed after you allowed it, so Kanaru did not run it.'**
+  /// **'This changed after you allowed it, so Hilody did not run it.'**
   String get aiChatCardWhyChangedAfterAllow;
 
   /// Reason line of a card refused after the user allowed it.
@@ -13902,7 +13902,7 @@ abstract class AppLocalizations {
   /// First sentence of the unknown-result card.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru was closed while this was running, so it is not known whether it finished.'**
+  /// **'Hilody was closed while this was running, so it is not known whether it finished.'**
   String get aiChatCardUnknownClosed;
 
   /// First sentence of the unknown-result card.
@@ -13974,13 +13974,13 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatErrRateBody.
   ///
   /// In en, this message translates to:
-  /// **'The plugin reported error 429 (too many requests). When the countdown ends, tap Try again; Kanaru never resends on its own.'**
+  /// **'The plugin reported error 429 (too many requests). When the countdown ends, tap Try again; Hilody never resends on its own.'**
   String get aiChatErrRateBody;
 
   /// No description provided for @aiChatErrRateBodyNoClock.
   ///
   /// In en, this message translates to:
-  /// **'The plugin reported error 429 (too many requests). Wait a moment, then tap Try again; Kanaru never resends on its own.'**
+  /// **'The plugin reported error 429 (too many requests). Wait a moment, then tap Try again; Hilody never resends on its own.'**
   String get aiChatErrRateBodyNoClock;
 
   /// No description provided for @aiChatErrBusyTitle.
@@ -13992,7 +13992,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatErrBusyBody.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru is still finishing the previous answer. Try again in a moment.'**
+  /// **'Hilody is still finishing the previous answer. Try again in a moment.'**
   String get aiChatErrBusyBody;
 
   /// No description provided for @aiChatErrBusyStuckTitle.
@@ -14004,7 +14004,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatErrBusyStuckBody.
   ///
   /// In en, this message translates to:
-  /// **'Tried 3 times and the previous turn has not ended. Restart Kanaru and try again.'**
+  /// **'Tried 3 times and the previous turn has not ended. Restart Hilody and try again.'**
   String get aiChatErrBusyStuckBody;
 
   /// No description provided for @aiChatErrKeyTitle.
@@ -14082,7 +14082,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatErrTooLargeBody.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru shortened the older turns and it is still over the send limit. Start a new conversation, or send a shorter message.'**
+  /// **'Hilody shortened the older turns and it is still over the send limit. Start a new conversation, or send a shorter message.'**
   String get aiChatErrTooLargeBody;
 
   /// No description provided for @aiChatErrBlockedTitle.
@@ -14136,7 +14136,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatErrHostBody.
   ///
   /// In en, this message translates to:
-  /// **'This address is not in the list the plugin declared at install, so Kanaru blocks it.'**
+  /// **'This address is not in the list the plugin declared at install, so Hilody blocks it.'**
   String get aiChatErrHostBody;
 
   /// No description provided for @aiChatErrUpdatedTitle.
@@ -14202,19 +14202,19 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatErrCutOffTitle.
   ///
   /// In en, this message translates to:
-  /// **'The answer was cut off when Kanaru closed'**
+  /// **'The answer was cut off when Hilody closed'**
   String get aiChatErrCutOffTitle;
 
   /// No description provided for @aiChatErrCutOffBody.
   ///
   /// In en, this message translates to:
-  /// **'What was received stays above. Kanaru does not resend when it opens; tap Try again to let the AI go on.'**
+  /// **'What was received stays above. Hilody does not resend when it opens; tap Try again to let the AI go on.'**
   String get aiChatErrCutOffBody;
 
   /// No description provided for @aiChatErrCutOffBodyEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Nothing of the answer had arrived when Kanaru closed. Kanaru does not resend when it opens; tap Try again to let the AI answer.'**
+  /// **'Nothing of the answer had arrived when Hilody closed. Hilody does not resend when it opens; tap Try again to let the AI answer.'**
   String get aiChatErrCutOffBodyEmpty;
 
   /// Button of the broken-plugin error card.
@@ -15042,7 +15042,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetEdBodyHint.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru fills in variables when sending; with no data it sends nothing and the text stays in the box. {input} is where you type next: tapping a chip with {input} only fills the prompt into the box, with the cursor there. There are no custom variables.'**
+  /// **'Hilody fills in variables when sending; with no data it sends nothing and the text stays in the box. {input} is where you type next: tapping a chip with {input} only fills the prompt into the box, with the cursor there. There are no custom variables.'**
   String aiSetEdBodyHint(String input);
 
   /// No description provided for @aiSetEdBodyPlaceholder.
@@ -15090,7 +15090,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetEdPreviewHint.
   ///
   /// In en, this message translates to:
-  /// **'Filled with sample data (the song Blinding Lights), not the playing song. When you tap the chip, Kanaru fills in the real data when sending.'**
+  /// **'Filled with sample data (the song Blinding Lights), not the playing song. When you tap the chip, Hilody fills in the real data when sending.'**
   String get aiSetEdPreviewHint;
 
   /// No description provided for @aiSetEdPreviewEmpty.
@@ -15336,7 +15336,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineInvalidDataTitle.
   ///
   /// In en, this message translates to:
-  /// **'{source} returned data Kanaru cannot read'**
+  /// **'{source} returned data Hilody cannot read'**
   String onlineInvalidDataTitle(String source);
 
   /// No description provided for @onlineInvalidDataMessage.
@@ -15660,7 +15660,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSourcesLockedHint.
   ///
   /// In en, this message translates to:
-  /// **'Needs Kanaru Pro'**
+  /// **'Needs Hilody Pro'**
   String get onlineSourcesLockedHint;
 
   /// No description provided for @onlineSourcesFreeLine.
@@ -15996,7 +15996,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSaveBody.
   ///
   /// In en, this message translates to:
-  /// **'Kanaru loads every page of “{name}” on {source} before saving.'**
+  /// **'Hilody loads every page of “{name}” on {source} before saving.'**
   String onlineSaveBody(String name, String source);
 
   /// No description provided for @onlineSaveProgress.
@@ -16026,7 +16026,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSaveCap.
   ///
   /// In en, this message translates to:
-  /// **'The playlist has {total} songs: Kanaru saves the first {cap}.'**
+  /// **'The playlist has {total} songs: Hilody saves the first {cap}.'**
   String onlineSaveCap(int total, int cap);
 
   /// No description provided for @onlineSaveRateLimited.

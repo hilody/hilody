@@ -261,7 +261,7 @@ void main() {
           );
           expect(find.text('Found automatically on LRCLIB'), findsOneWidget);
           expect(
-            find.text('Keep it so Kanaru does not search again'),
+            find.text('Keep it so Hilody does not search again'),
             findsOneWidget,
           );
           expect(_button('Wrong song'), findsOneWidget);

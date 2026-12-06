@@ -179,8 +179,8 @@ void main() {
     expect(log, isEmpty);
   });
 
-  test('database file name is kanaru.db, never library.db', () {
-    expect(databaseFileName, 'kanaru.db');
+  test('database file name is hilody.db, never library.db', () {
+    expect(databaseFileName, 'hilody.db');
     expect(databaseFileName, isNot('library.db'));
   });
 

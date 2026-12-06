@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'support/finders.dart';
 import 'support/host.dart';
 
-const _short = 'Kanaru scans these folders and every subfolder.';
+const _short = 'Hilody scans these folders and every subfolder.';
 final _long = List.filled(30, 'Một câu giải thích khá dài.').join(' ');
 
 Widget _icon(String message, {String? title}) => Center(

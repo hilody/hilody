@@ -93,7 +93,7 @@ void main() {
     expect(p['PlaybackStatus'], const DBusString('Playing'));
     expect(p['CanSeek'], const DBusBoolean(true));
     final root = await remote.getAllProperties(mprisRootInterface);
-    expect(root['Identity'], const DBusString('Kanaru'));
+    expect(root['Identity'], const DBusString('Hilody'));
     expect(root['CanRaise'], const DBusBoolean(false));
   }, skip: skip);
 

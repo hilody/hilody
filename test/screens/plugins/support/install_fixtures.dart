@@ -187,7 +187,7 @@ Future<void> pumpFlowHost(
           const AsyncData([
             RepoView(
               id: 1,
-              name: 'Kanaru Plugins',
+              name: 'Hilody Plugins',
               url: 'https://repo1.example.com/plugins.json',
               pluginCount: 3,
             ),

@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Name gate: the app was renamed from Kanaru to Hilody before its first
+# release. Fails when the old GitHub org or the old platform id comes back
+# anywhere in the tree, or when the old product name appears as a whole word in
+# a place users see.
+#
+# Internal names stay on purpose and never match: the package `kanaru`
+# (`package:kanaru/`), `kanaru_ui`, the crates `kanaru_*`, classes such as
+# `KanaruLogo`, and protocol or data ids such as `kanaru/documents`,
+# `kanaru-settings` and `.kanaru-tmp-` (lowercase, or part of a longer
+# identifier).
+#
+#   tool/check_names [root]   check the tracked files at root (default: repo root)
+#
+# History files may keep the old names: list them in HISTORY (pathspecs).
+# Exit 0 = clean, 1 = a hit (listed on stderr), 2 = git grep failed.
+set -euo pipefail
+export LC_ALL=C
+
+root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
+
+# Split so this file does not match its own rules.
+old_org='kanaru''313'
+old_app_id='kanaru''_community'
+old_name='Kan''aru'
+
+# Changelogs and other history (none yet).
+HISTORY=(CHANGELOG.md docs/project-changelog.md)
+# Places users see: UI code and strings, platform labels and window titles,
+# Linux packaging, the public README and licence, the plugin-runtime error
+# plugins and the plugin log show.
+VISIBLE=(lib/ android/app/src/main/AndroidManifest.xml linux/runner/ packaging/ README.md LICENSE
+  rust/crates/kanaru_plugin_runtime/src/globals/no_eval.rs)
+# Platform files where the old name was lowercase (window title, Exec=,
+# <binary>, BINARY_NAME): any case, whole word. Internal names such as
+# ic_stat_kanaru or rust_lib_kanaru are not whole words; linux/flutter/
+# (generated) is left out.
+PLATFORM=(linux/runner/ linux/CMakeLists.txt packaging/linux/ android/app/src/main/AndroidManifest.xml
+  android/app/build.gradle.kts)
+
+excludes=()
+for f in "${HISTORY[@]}"; do excludes+=(":(exclude)$f"); done
+
+status=0
+# $1 = what the hit means; the rest are `git grep` arguments.
+scan() {
+  local label=$1 out rc=0
+  shift
+  out=$(git -C "$root" grep -n -I "$@") || rc=$?
+  if ((rc == 0)); then
+    printf '%s\n' "$out" | sed "s|^|$label: |" >&2
+    status=1
+  elif ((rc != 1)); then
+    echo "check_names: git grep failed (exit $rc)" >&2
+    exit 2
+  fi
+}
+
+scan 'old org or app id' -e "$old_org" -e "$old_app_id" -- . "${excludes[@]}"
+scan 'old app name' -w -e "$old_name" -- "${VISIBLE[@]}" "${excludes[@]}"
+scan 'old app name (platform, any case)' -i -w -e "$old_name" -- "${PLATFORM[@]}" "${excludes[@]}"
+
+if ((status)); then
+  echo "check_names: use Hilody, io.github.hilody.hilody and github.com/hilody/hilody" >&2
+fi
+exit "$status"

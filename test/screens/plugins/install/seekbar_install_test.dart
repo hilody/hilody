@@ -54,7 +54,7 @@ void main() {
           find.text('Seek bar plugin · version 2 · someone (self-declared)'),
           findsOneWidget,
         );
-        expect(find.text('From repository Kanaru Plugins'), findsOneWidget);
+        expect(find.text('From repository Hilody Plugins'), findsOneWidget);
         expect(find.text('A glowing bar'), findsOneWidget);
 
         // Nothing is sent anywhere: one visible line, no host block.
@@ -69,7 +69,7 @@ void main() {
         expect(find.text('Code'), findsOneWidget);
         expect(
           find.text(
-            'No code files: Kanaru draws it from the declaration, inside the seek bar band',
+            'No code files: Hilody draws it from the declaration, inside the seek bar band',
           ),
           findsOneWidget,
         );

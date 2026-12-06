@@ -21,7 +21,7 @@ Future<void> _pump(
       repos: const [
         RepoView(
           id: 1,
-          name: 'Kanaru Plugins',
+          name: 'Hilody Plugins',
           url: repoAddress,
           pluginCount: 3,
         ),
@@ -54,7 +54,7 @@ void main() {
         size: size,
       );
       expect(find.text('Installed from'), findsOneWidget);
-      expect(find.text('Repo: Kanaru Plugins'), findsOneWidget);
+      expect(find.text('Repo: Hilody Plugins'), findsOneWidget);
       expect(find.text(repoAddress), findsOneWidget);
       expect(find.text('Sends data to'), findsOneWidget);
       expect(find.text('music.example.com'), findsOneWidget);

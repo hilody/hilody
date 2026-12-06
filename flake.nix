@@ -1,5 +1,5 @@
 {
-  description = "Kanaru — music player (Flutter + Material 3)";
+  description = "Hilody — music player (Flutter + Material 3)";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";

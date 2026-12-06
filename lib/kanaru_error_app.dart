@@ -10,7 +10,7 @@ class KanaruErrorApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Kanaru',
+      title: 'Hilody',
       home: Scaffold(
         body: SafeArea(
           child: Padding(
@@ -19,7 +19,9 @@ class KanaruErrorApp extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Kanaru could not start.\nKanaru không thể khởi động.'),
+                  const Text(
+                    'Hilody could not start.\nHilody không thể khởi động.',
+                  ),
                   const SizedBox(height: 16),
                   Text('$error'),
                 ],

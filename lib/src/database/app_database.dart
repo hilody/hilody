@@ -8,7 +8,7 @@ import 'app_database.drift.dart';
 import 'schema_guard.dart';
 import 'tables.dart';
 
-/// Settings every Kanaru database connection needs. Extensions open on
+/// Settings every Hilody database connection needs. Extensions open on
 /// `AppDatabase.openedConnection()`, never on an executor of their own. Pass it
 /// as `NativeDatabase(setup:)` / `createInBackground(setup:)`; [AppDatabase]
 /// repeats the per-connection pragmas (foreign keys, triggers, limits) when it
@@ -109,7 +109,7 @@ class AppDatabase extends $AppDatabase {
   /// the database opened; prefer [openedConnection].
   DatabaseConnection get sharedConnection => connection;
 
-  /// Copies the pages of the `-wal` log into `kanaru.db`
+  /// Copies the pages of the `-wal` log into `hilody.db`
   /// (`PRAGMA wal_checkpoint(PASSIVE)`: SQLite never blocks readers or writers
   /// for it). On the single drift connection the call queues behind any
   /// transaction in progress, so `busy` cannot happen today. SQLite only does it

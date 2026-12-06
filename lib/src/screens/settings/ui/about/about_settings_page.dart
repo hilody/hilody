@@ -9,7 +9,7 @@ import '../../state/app_edition.dart';
 import '../settings_scaffold.dart';
 
 /// The licence id shown on the page; the same as the repository's.
-const String kanaruLicenseId = 'Kanaru EULA';
+const String kanaruLicenseId = 'Hilody EULA';
 
 /// About: name and edition, licence, and the native libraries in use.
 class AboutSettingsPage extends ConsumerWidget {
@@ -42,7 +42,7 @@ class AboutSettingsPage extends ConsumerWidget {
               title: Text(l10n.settingsAboutLicenses),
               trailing: const Icon(KIcons.chevronRight),
               onTap: () =>
-                  showLicensePage(context: context, applicationName: 'Kanaru'),
+                  showLicensePage(context: context, applicationName: 'Hilody'),
             ),
           ],
         ),
@@ -69,7 +69,7 @@ class _Header extends StatelessWidget {
         const KGap(KSpace.x4),
         const KanaruLogo(size: KSpace.x10),
         const KGap(KSpace.x3),
-        Text('Kanaru', style: textTheme.headlineSmall),
+        Text('Hilody', style: textTheme.headlineSmall),
         const KGap(KSpace.x1),
         Text(
           edition,

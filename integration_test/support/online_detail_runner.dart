@@ -41,7 +41,7 @@ enum DetailVariant {
   /// Like [pagedHeld], the plugin gives no total.
   pagedNoTotal,
 
-  /// Like [pagedHeld], total 2400 (more than the 1000 Kanaru saves).
+  /// Like [pagedHeld], total 2400 (more than the 1000 Hilody saves).
   pagedBig,
 
   /// Page 2 fails with a rate limit.

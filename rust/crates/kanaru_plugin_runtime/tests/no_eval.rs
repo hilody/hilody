@@ -10,7 +10,7 @@ use kanaru_plugin_runtime::ScriptStatus as S;
 
 /// The exact text of the `TypeError` every `.constructor` route throws.
 const CONSTRUCTOR_ERROR: &str =
-    "Kanaru plugins cannot compile code at run time (eval / Function are disabled)";
+    "Hilody plugins cannot compile code at run time (eval / Function are disabled)";
 
 fn run_expr(expr: &str) -> kanaru_plugin_runtime::ScriptResult {
     run_script(
@@ -129,7 +129,7 @@ fn error_is_a_type_error_with_the_documented_text() {
     assert_eq!(r.status, S::Ok, "{r:?}");
     assert_eq!(
         r.output_json,
-        r#"[true,"Kanaru plugins cannot compile code at run time (eval / Function are disabled)"]"#
+        r#"[true,"Hilody plugins cannot compile code at run time (eval / Function are disabled)"]"#
     );
 }
 

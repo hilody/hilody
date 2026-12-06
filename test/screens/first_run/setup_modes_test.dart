@@ -52,7 +52,7 @@ void main() {
       await pumpFirstRun(tester);
       expect(find.byType(KHelpIcon), findsNothing);
       expect(
-        find.text('Kanaru scans these folders and everything inside them.'),
+        find.text('Hilody scans these folders and everything inside them.'),
         findsOneWidget,
       );
       expect(
@@ -78,7 +78,7 @@ void main() {
       );
       expect(find.byType(KHelpIcon), findsNWidgets(3));
       expect(
-        find.text('Kanaru scans these folders and everything inside them.'),
+        find.text('Hilody scans these folders and everything inside them.'),
         findsNothing,
       );
     });

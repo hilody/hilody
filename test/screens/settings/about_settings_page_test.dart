@@ -9,9 +9,9 @@ void main() {
     tester,
   ) async {
     await pumpSettings(tester, location: SettingsPaths.about);
-    expect(find.text('Kanaru'), findsOneWidget);
+    expect(find.text('Hilody'), findsOneWidget);
     expect(find.text('Free edition'), findsOneWidget);
-    expect(find.text('Kanaru EULA'), findsOneWidget);
+    expect(find.text('Hilody EULA'), findsOneWidget);
     expect(find.text('License'), findsOneWidget);
     expect(find.text('Open source licenses'), findsOneWidget);
     expect(find.text('Native libraries'), findsOneWidget);
@@ -24,7 +24,7 @@ void main() {
       location: SettingsPaths.about,
       overrides: [appEditionProvider.overrideWithValue(AppEdition.pro)],
     );
-    expect(find.text('Kanaru Pro'), findsOneWidget);
+    expect(find.text('Hilody Pro'), findsOneWidget);
     expect(find.text('Free edition'), findsNothing);
   });
 

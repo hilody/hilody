@@ -34,9 +34,8 @@ Future<void> _initAndroid() async {
     builder: AndroidMediaHandler.new,
     config: const AudioServiceConfig(
       androidNotificationIcon: 'drawable/ic_stat_kanaru',
-      androidNotificationChannelId:
-          'io.github.kanaru313.kanaru_community.playback',
-      androidNotificationChannelName: 'Kanaru',
+      androidNotificationChannelId: 'io.github.hilody.hilody.playback',
+      androidNotificationChannelName: 'Hilody',
       androidStopForegroundOnPause: true,
     ),
   );

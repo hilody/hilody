@@ -55,10 +55,10 @@ void main() {
     );
     expect(noticeText(vi, removed), 'Bỏ qua “Shape of You”: plugin đã gỡ');
     expect(noticeText(vi, removedMany), contains('và 2 bài nữa: plugin đã gỡ'));
-    expect(noticeText(vi, locked), 'Bỏ qua “Shape of You”: cần Kanaru Pro');
+    expect(noticeText(vi, locked), 'Bỏ qua “Shape of You”: cần Hilody Pro');
     expect(
       noticeText(vi, lockedMany),
-      contains('và 2 bài nữa: cần Kanaru Pro'),
+      contains('và 2 bài nữa: cần Hilody Pro'),
     );
     expect(noticeText(en, removed), contains('plugin was removed'));
     expect(noticeText(en, lockedMany), contains('2 more'));

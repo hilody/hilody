@@ -9,7 +9,7 @@ import 'plugin_services_provider.dart';
 /// the "38 KB / 64 KB" line of the plugin page.
 const pluginStorageQuotaKb = 64;
 
-/// Lyrics a lyrics plugin found and Kanaru saved: how many songs and the
+/// Lyrics a lyrics plugin found and Hilody saved: how many songs and the
 /// size of their text in bytes. "Not found" rows hold no lyrics and are not
 /// counted.
 class SavedLyricsStats {

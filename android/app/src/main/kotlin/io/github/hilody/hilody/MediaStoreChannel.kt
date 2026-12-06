@@ -1,4 +1,4 @@
-package io.github.kanaru313.kanaru_community
+package io.github.hilody.hilody
 
 import android.content.Context
 import android.media.MediaScannerConnection

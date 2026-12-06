@@ -129,7 +129,7 @@ void main() {
           ),
           reason: SkipReason.refusedNow,
           title: 'Đã từ chối: không còn được phép',
-          why: 'Việc này đã thay đổi sau khi bạn cho phép, nên Kanaru không chạy.',
+          why: 'Việc này đã thay đổi sau khi bạn cho phép, nên Hilody không chạy.',
         ),
         (
           name: 'refused in Auto mode (no confirm part, read from the text)',

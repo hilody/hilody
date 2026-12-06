@@ -117,7 +117,7 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
     final textFactor = ref.watch(appTextScaleProvider) / 100;
     final motion = ref.watch(appMotionProvider);
     return MaterialApp.router(
-      title: 'Kanaru',
+      title: 'Hilody',
       theme: theme,
       darkTheme: theme,
       // A cover change re-themes at once; tweening the whole app's colours

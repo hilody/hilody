@@ -48,7 +48,7 @@ shows the truth. It never throws. Its `FontRegistrar` is passed as the
 
 ## Catalog download
 
-Release `fonts-v1` of `kanaru313/kanaru-community` hosts the zips
+Release `fonts-v1` of `hilody/hilody` hosts the zips
 (`catalogReleaseBase`). `FontDownloader` fetches through `HttpFetcher` (public
 addresses only, body capped at twice the declared size), checks the SHA-256
 **before** writing anything, unzips (a flat list of `.ttf` / `.otf` plus the

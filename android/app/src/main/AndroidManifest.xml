@@ -12,7 +12,7 @@
     <!-- Never MANAGE_EXTERNAL_STORAGE. POST_NOTIFICATIONS is not declared:
          media-session notifications are exempt on Android 13+. -->
     <application
-        android:label="Kanaru"
+        android:label="Hilody"
         android:enableOnBackInvokedCallback="true"
         android:requestLegacyExternalStorage="true"
         android:dataExtractionRules="@xml/data_extraction_rules"

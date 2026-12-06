@@ -5,7 +5,7 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Logo glyph of packaging/linux/icons/hicolor/scalable/apps/io.github.kanaru313.kanaru_community.svg
+    <!-- Logo glyph of packaging/linux/icons/hicolor/scalable/apps/io.github.hilody.hilody.svg
          (viewBox 128): the 128 box maps onto the visible 72 dp of the 108 dp
          adaptive canvas (scale 0.5625), glyph centre (65, 64) on (54, 54);
          its bounds stay inside the 66 dp safe circle. -->

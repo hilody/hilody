@@ -121,7 +121,7 @@
   "@coverHintResetPlaylist": {
     "description": "Hint under the preview: automatic chosen while a custom cover exists (playlist)."
   },
-  "coverHintCopied": "The image is copied into Kanaru's data; the original file and tags are unchanged",
+  "coverHintCopied": "The image is copied into Hilody's data; the original file and tags are unchanged",
   "@coverHintCopied": {
     "description": "Hint under the preview when an image is chosen."
   },

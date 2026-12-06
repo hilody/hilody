@@ -16,7 +16,7 @@ import '../../../support/icon_button_finders.dart';
 StoreRowView _row(String id, String name) => StoreRowView(
   installId: id,
   name: name,
-  author: 'kanaru313',
+  author: 'hilody',
   kind: PluginKind.lyrics,
   state: StoreItemState.updateAvailable,
 );

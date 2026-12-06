@@ -301,7 +301,7 @@ void main() {
     );
     expect(
       vi.lyricsTranslatePausedLine('21:05'),
-      'Máy chủ báo quá nhiều yêu cầu (429) · Kanaru dịch lại sau 21:05',
+      'Máy chủ báo quá nhiều yêu cầu (429) · Hilody dịch lại sau 21:05',
     );
     expect(vi.lyricsTranslatePartialTitle(6, 16), 'Mới dịch được 6/16 dòng');
     expect(
