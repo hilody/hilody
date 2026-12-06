@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../ai/state/chat_return.dart';
 import '../../ai/state/chat_view/page_suggestions.dart';
 import '../../ai/ui/play_context_label_sync.dart';
 import '../../extension/state/extension_providers.dart';
@@ -186,8 +187,14 @@ class _AppShellState extends ConsumerState<AppShell> {
           if (mounted) ref.read(rightPanelProvider.notifier).close();
         });
       }
-    } else if (chatPageOnTop(GoRouter.of(context))) {
-      _chatToPanel();
+    } else {
+      // No phone chat to come back to on the desktop shell.
+      if (ref.read(chatReturnProvider) != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) ref.read(chatReturnProvider.notifier).clear();
+        });
+      }
+      if (chatPageOnTop(GoRouter.of(context))) _chatToPanel();
     }
   }
 

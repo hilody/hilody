@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/kanaru.dart';
 import 'package:kanaru/src/ai/ai_extension.dart';
@@ -14,6 +16,9 @@ import 'package:kanaru/src/ai/ui/chat_page_mobile.dart';
 import 'package:kanaru/src/ai/ui/chat_surface.dart';
 import 'package:kanaru/src/playback/state/player_ready.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:kanaru/src/screens/screens_extension.dart';
+import 'package:kanaru/src/ai/state/chat_return.dart';
+import 'package:kanaru/src/plugins/domain/plugin_page_location.dart';
 import 'package:kanaru/src/shell/state/right_panel.dart';
 import 'package:kanaru/src/shell/ui/right_panel/right_panel_host.dart'
     show rightPanelFrameKey;
@@ -27,6 +32,38 @@ import '../support/icon_button_finders.dart';
 import '../support/memory_settings_store.dart';
 import '../support/nav_fixture.dart';
 import 'support/desktop_now_playing_host.dart';
+
+/// A shell tab whose page shows its `extra`, to prove what a return restores.
+class _Probe implements KanaruExtension {
+  const _Probe();
+  @override
+  String get id => 'probe';
+  @override
+  void register(ExtensionRegistry r) => r
+    ..addNavItem(
+      NavItem(
+        id: 'probe',
+        path: '/probe',
+        icon: KIcons.placeholder,
+        selectedIcon: KIcons.placeholder,
+        label: (_) => 'Probe',
+        order: 300,
+      ),
+    )
+    ..addRoute(
+      GoRoute(
+        path: '/probe',
+        builder: (_, state) => Scaffold(
+          body: Column(
+            children: [
+              const PageHeader(title: 'Probe'),
+              Text('probe ${state.uri.query} ${state.extra}'),
+            ],
+          ),
+        ),
+      ),
+    );
+}
 
 const _chatTip = 'AI chat (Ctrl+J)';
 const _greeting = 'What do you want to ask about your music?';
@@ -59,11 +96,12 @@ Future<(ProviderContainer, FakeChatSession)> _pumpApp(
   WidgetTester tester, {
   required double width,
   MemorySettingsStore? settings,
+  List<KanaruExtension>? extensions,
 }) async {
   final session = FakeChatSession();
   final container = await pumpKanaruApp(
     tester,
-    extensions: [const NavFixture(), const AiExtension()],
+    extensions: extensions ?? [const NavFixture(), const AiExtension()],
     width: width,
     settings: settings,
     overrides: [
@@ -299,6 +337,220 @@ void main() {
       await tester.pumpAndSettle();
       expect(_stack(container).last, '/chat');
       expect(find.byType(ChatPageMobile), findsOneWidget);
+    });
+
+    group('settings opened from the chat (Settings is a shell branch)', () {
+      Future<ProviderContainer> open(
+        WidgetTester tester, {
+        String location = '/settings/ai',
+      }) async {
+        final (container, _) = await _pumpApp(
+          tester,
+          width: 400,
+          extensions: [const ScreensExtension(), const AiExtension()],
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('AI chat'));
+        await tester.pumpAndSettle();
+        container.read(chatHostProvider).openSettings(location);
+        await tester.pumpAndSettle();
+        expect(_stack(container).last, location.split('?').first);
+        return container;
+      }
+
+      void expectChat(WidgetTester tester, ProviderContainer c) {
+        expect(_stack(c).last, '/chat');
+        expect(find.byType(ChatPageMobile), findsOneWidget);
+        expect(c.read(chatReturnProvider), isNull);
+        expect(tester.takeException(), isNull);
+      }
+
+      testWidgets('system Back shows the chat again, draft kept', (
+        tester,
+      ) async {
+        final c = await open(tester);
+        c
+            .read(composerDraftProvider.notifier)
+            .set(const TextEditingValue(text: 'half a question'));
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+        expect(c.read(composerDraftProvider).text, 'half a question');
+        expect(_stack(c).where((l) => l == '/chat'), hasLength(1));
+        // Back from the chat closes it onto the page it covered.
+        await tester.tap(byIconButton('Close chat'));
+        await tester.pumpAndSettle();
+        expect(_stack(c).last, '/');
+      });
+
+      testWidgets('a plugin page opened by the composer notice returns too', (
+        tester,
+      ) async {
+        final location = pluginPageLocation(
+          'demo',
+          section: pluginPageConfigSection,
+        );
+        final c = await open(tester, location: location);
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+      });
+
+      testWidgets('the page back arrow does the same', (tester) async {
+        final c = await open(tester);
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+      });
+
+      testWidgets('a page pushed above keeps the return, wherever it lives', (
+        tester,
+      ) async {
+        final c = await open(tester);
+        unawaited(
+          c
+              .read(routerProvider)
+              .push(pluginPageLocation('demo', section: null)),
+        );
+        await tester.pumpAndSettle();
+        expect(c.read(chatReturnProvider), isNotNull);
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expect(_stack(c).last, '/settings/ai');
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+      });
+
+      testWidgets('the page under the chat comes back with query and extra', (
+        tester,
+      ) async {
+        final (c, _) = await _pumpApp(
+          tester,
+          width: 400,
+          extensions: [
+            const ScreensExtension(),
+            const AiExtension(),
+            const _Probe(),
+          ],
+        );
+        c.read(routerProvider).go('/probe?q=abc', extra: 'hint');
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('AI chat'));
+        await tester.pumpAndSettle();
+        c.read(chatHostProvider).openSettings('/settings/ai');
+        await tester.pumpAndSettle();
+
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+        await tester.tap(byIconButton('Close chat'));
+        await tester.pumpAndSettle();
+        expect(find.text('probe q=abc hint'), findsOneWidget);
+      });
+
+      testWidgets('a pushed page under the chat keeps its query too', (
+        tester,
+      ) async {
+        final (c, _) = await _pumpApp(
+          tester,
+          width: 400,
+          extensions: [
+            const ScreensExtension(),
+            const AiExtension(),
+            const _Probe(),
+          ],
+        );
+        unawaited(c.read(routerProvider).push('/probe?q=pushed', extra: 'e2'));
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('AI chat'));
+        await tester.pumpAndSettle();
+        c.read(chatHostProvider).openSettings('/settings/ai');
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+        await tester.tap(byIconButton('Close chat'));
+        await tester.pumpAndSettle();
+        expect(find.text('probe q=pushed e2'), findsOneWidget);
+      });
+
+      testWidgets('a library-style page closes the chat, no return', (
+        tester,
+      ) async {
+        final (c, _) = await _pumpApp(
+          tester,
+          width: 400,
+          extensions: [
+            const ScreensExtension(),
+            const AiExtension(),
+            const _Probe(),
+          ],
+        );
+        await tester.tap(byIconButton('AI chat'));
+        await tester.pumpAndSettle();
+        c.read(chatHostProvider).openSettings('/probe?q=see');
+        await tester.pumpAndSettle();
+        expect(c.read(chatReturnProvider), isNull);
+        expect(_stack(c), isNot(contains('/chat')));
+        expect(find.text('probe q=see null'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      for (final under in ['/settings', '/settings/ai/prompt/new']) {
+        testWidgets('chat opened over $under returns to it promptly', (
+          tester,
+        ) async {
+          final (c, _) = await _pumpApp(
+            tester,
+            width: 400,
+            extensions: [const ScreensExtension(), const AiExtension()],
+          );
+          final router = c.read(routerProvider);
+          router.go(under);
+          await tester.pumpAndSettle();
+          openChatPage(router);
+          await tester.pumpAndSettle();
+          c.read(chatHostProvider).openSettings('/settings/ai');
+          await tester.pumpAndSettle();
+          expect(_stack(c).last, '/settings/ai');
+
+          expect(await tester.binding.handlePopRoute(), isTrue);
+          // Well under the 2 s safety timeout of the wait.
+          for (var i = 0; i < 5; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          expect(_stack(c).last, '/chat');
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      testWidgets('go navigation away clears the return', (tester) async {
+        final c = await open(tester);
+        c.read(routerProvider).go('/');
+        await tester.pumpAndSettle();
+        expect(c.read(chatReturnProvider), isNull);
+        c.read(routerProvider).go('/settings/ai');
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+        expect(_stack(c), isNot(contains('/chat')));
+      });
+
+      testWidgets('a deeper page pops to the AI page, then to the chat', (
+        tester,
+      ) async {
+        final c = await open(tester);
+        unawaited(c.read(routerProvider).push('/settings/ai/prompt/new'));
+        await tester.pumpAndSettle();
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expect(_stack(c).last, '/settings/ai');
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+      });
     });
 
     testWidgets('the close button pops the page', (tester) async {

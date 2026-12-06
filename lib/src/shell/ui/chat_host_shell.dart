@@ -1,9 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show VoidCallback;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../ai/state/chat_return.dart';
 import '../../ai/ui/chat_host.dart';
+import '../../ai/ui/chat_return.dart';
 import '../../playback/state/mini_player_flight.dart';
 import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
 import '../state/right_panel.dart';
@@ -91,7 +95,73 @@ class ChatHostShell implements ChatHost {
 
   @override
   // The panel sits beside the page, so `go` swaps the page under it. On the
-  // phone the chat is a page: push, so Back returns to the chat.
-  void openSettings(String location) =>
-      isPanel ? _router().go(location) : unawaited(_router().push(location));
+  // phone the chat is a page. A page outside the shell pushes over it. A
+  // Settings page is a shell branch route, which cannot be pushed over a page
+  // of the same shell: `go` there and remember the way back (the page the chat
+  // covered, then the chat). Any other shell page (a playlist) closes the chat
+  // and follows the tab's own Back rules.
+  void openSettings(String location) {
+    final router = _router();
+    if (isPanel) {
+      router.go(location);
+      return;
+    }
+    final inShell = router.configuration
+        .findMatch(Uri.parse(location))
+        .matches
+        .any((m) => m is ShellRouteMatch);
+    if (!inShell) {
+      unawaited(router.push(location));
+      return;
+    }
+    final under = locationUnderChat(router);
+    if (under == null || !isSettingsLocation(location)) {
+      _ref.read(chatReturnProvider.notifier).clear();
+      router.go(location);
+      return;
+    }
+    _ref
+        .read(chatReturnProvider.notifier)
+        .set(
+          ChatReturn(
+            openedPath: Uri.parse(location).path,
+            underLocation: under.location,
+            underExtra: under.extra,
+          ),
+        );
+    router.go(location);
+    _watchReturn(router);
+  }
+
+  VoidCallback? _stopWatching;
+
+  /// Drops the remembered return once the settings page it was made for is
+  /// no longer in the stack (popped, or replaced by a tab, the sidebar or a
+  /// link); pages pushed above it keep it.
+  void _watchReturn(GoRouter router) {
+    _stopWatching?.call();
+    // The first notifications may still describe the old stack: wait until
+    // the opened page has been seen before treating its absence as leaving.
+    var seen = false;
+    void listener() {
+      final pending = _ref.read(chatReturnProvider);
+      if (pending == null) {
+        _stopWatching?.call();
+        return;
+      }
+      if (pathInStack(router, pending.openedPath)) {
+        seen = true;
+      } else if (seen) {
+        _ref.read(chatReturnProvider.notifier).clear();
+        _stopWatching?.call();
+      }
+    }
+
+    router.routerDelegate.addListener(listener);
+    seen = pathInStack(router, _ref.read(chatReturnProvider)?.openedPath ?? '');
+    _stopWatching = () {
+      router.routerDelegate.removeListener(listener);
+      _stopWatching = null;
+    };
+  }
 }

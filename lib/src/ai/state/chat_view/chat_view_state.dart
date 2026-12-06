@@ -145,22 +145,9 @@ final chatViewProvider = NotifierProvider<ChatViewNotifier, ChatViewState>(
   ChatViewNotifier.new,
 );
 
-/// The message the list was scrolled to (its id), so it comes back to the
-/// same place after the chat was rebuilt. Null: at the newest message.
-class ChatScrollAnchor extends Notifier<int?> {
-  @override
-  int? build() => null;
-
-  void set(int? messageId) => state = messageId;
-}
-
-final chatScrollAnchorProvider = NotifierProvider<ChatScrollAnchor, int?>(
-  ChatScrollAnchor.new,
-);
-
 /// Keeps the open conversation's messages loaded while the chat is off screen
 /// (the panel swapped to the queue, a hand-over), so coming back keeps the
-/// pages already loaded and the scroll anchor stays valid. Released when
+/// pages already loaded. Released when
 /// another conversation opens. The chat surface watches it once; it is not
 /// auto-disposed, so it outlives the surface.
 final chatMessagesHoldProvider = Provider<void>((ref) {

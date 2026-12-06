@@ -277,7 +277,8 @@ class _RenderEmptyLayout extends RenderBox
     final width = constraints.maxWidth;
     final inner = BoxConstraints.tightFor(width: width - _padding.horizontal);
     final loose = inner.loosen();
-    _header.layout(loose, parentUsesSize: true);
+    // Tight width: the header's column fills the body and centres its items.
+    _header.layout(inner, parentUsesSize: true);
     final below = _below?..layout(loose, parentUsesSize: true);
     final headerH = _header.size.height;
     final belowH = below?.size.height ?? 0;

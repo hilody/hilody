@@ -6,6 +6,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../ai/ui/chat_return.dart';
 import '../../../library/ui/router_top_location.dart';
 import '../../../platform/state/settings_save_status_provider.dart';
 
@@ -80,7 +81,9 @@ class SettingsScaffold extends ConsumerStatefulWidget {
   @override
   ConsumerState<SettingsScaffold> createState() => _SettingsScaffoldState();
 
-  static void _back(BuildContext context, String parent) {
+  static void _back(BuildContext context, WidgetRef ref, String parent) {
+    // A page the phone chat opened leads back to the chat.
+    if (returnToChatIfPending(ref, GoRouter.of(context))) return;
     if (context.canPop()) {
       context.pop();
     } else {
@@ -238,7 +241,7 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
           title: widget.title,
           onBack: parent == null
               ? null
-              : () => SettingsScaffold._back(context, parent),
+              : () => SettingsScaffold._back(context, ref, parent),
           backTooltip: parent == null ? null : l10n.tooltipBack,
           actions: widget.actions,
         ),
@@ -286,14 +289,16 @@ class _SettingsScaffoldState extends ConsumerState<SettingsScaffold> {
                         context,
                         parent == null
                             ? null
-                            : () => SettingsScaffold._back(context, parent),
+                            : () =>
+                                  SettingsScaffold._back(context, ref, parent),
                       )
                     else
                       PageHeader(
                         title: widget.title,
                         onBack: parent == null
                             ? null
-                            : () => SettingsScaffold._back(context, parent),
+                            : () =>
+                                  SettingsScaffold._back(context, ref, parent),
                         backTooltip: parent == null ? null : l10n.tooltipBack,
                         actions: widget.actions,
                       ),
