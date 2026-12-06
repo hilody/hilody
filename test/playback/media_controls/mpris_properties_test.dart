@@ -31,8 +31,8 @@ void main() {
   group('root', () {
     test('fixed identity, no raise or quit, no track list', () {
       final r = mprisRootProperties();
-      expect(r['Identity'], const DBusString('Kanaru'));
-      expect(r['DesktopEntry'], const DBusString('io.github.kanaru313.kanaru_community'));
+      expect(r['Identity'], const DBusString('Hilody'));
+      expect(r['DesktopEntry'], const DBusString('io.github.hilody.hilody'));
       expect(r['CanRaise'], const DBusBoolean(false));
       expect(r['CanQuit'], const DBusBoolean(false));
       expect(r['HasTrackList'], const DBusBoolean(false));
@@ -62,7 +62,7 @@ void main() {
         'mpris:artUrl',
       });
       expect(m['mpris:trackid'], isA<DBusObjectPath>());
-      expect(m['mpris:trackid'], DBusObjectPath('/io/github/kanaru313/kanaru_community/entry/42'));
+      expect(m['mpris:trackid'], DBusObjectPath('/io/github/hilody/hilody/entry/42'));
       expect(m['mpris:length'], const DBusInt64(200000000));
       expect(m['xesam:artist'], DBusArray.string(const ['A', 'B']));
       expect(m['xesam:album'], const DBusString('Album'));

@@ -182,8 +182,8 @@ Iterable<Element> _remoteCovers(Finder? scope) {
   );
 }
 
-/// The `mpris:artUrl` of Kanaru's MPRIS player, or null when this is not
-/// Linux or no Kanaru player is readable (the caller then logs it for the
+/// The `mpris:artUrl` of Hilody's MPRIS player, or null when this is not
+/// Linux or no Hilody player is readable (the caller then logs it for the
 /// driver to check by hand). Tries `playerctl` first, then `busctl --user`.
 Future<String?> mprisArtUrl(WidgetTester tester) async {
   if (!Platform.isLinux) return null;
@@ -199,7 +199,7 @@ Future<String?> _artViaPlayerctl() async {
     final names = (list.stdout as String)
         .split('\n')
         .map((s) => s.trim())
-        .where((s) => s.toLowerCase().contains('kanaru'));
+        .where((s) => s.toLowerCase().contains('hilody'));
     for (final name in names) {
       final art = await Process.run('playerctl', [
         '-p',
@@ -228,7 +228,7 @@ Future<String?> _artViaBusctl() async {
         r'org\.mpris\.MediaPlayer2\.\S+',
       ).allMatches(list.stdout as String))
         m.group(0)!,
-    }.where((n) => n.toLowerCase().contains('kanaru'));
+    }.where((n) => n.toLowerCase().contains('hilody'));
     for (final name in names) {
       final res = await Process.run('busctl', [
         '--user',

@@ -4,8 +4,8 @@ import 'package:logging/logging.dart';
 final _log = Logger('mpris');
 
 /// The well-known name of the app (the part after the standard prefix is the
-/// desktop-entry style id with dots replaced by underscores).
-const mprisBusName = 'org.mpris.MediaPlayer2.kanaru_community';
+/// app name, as the binary is called).
+const mprisBusName = 'org.mpris.MediaPlayer2.hilody';
 
 /// How many `.instance<pid>_<n>` names to try after the plain ones.
 const _maxExtraNames = 5;
@@ -33,7 +33,9 @@ Future<String?> acquireMprisBusName(
     final reply = await request(name);
     if (reply == DBusRequestNameReply.primaryOwner ||
         reply == DBusRequestNameReply.alreadyOwner) {
-      if (name != mprisBusName) _log.info('$mprisBusName is taken, using $name');
+      if (name != mprisBusName) {
+        _log.info('$mprisBusName is taken, using $name');
+      }
       return name;
     }
   }

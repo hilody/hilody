@@ -15,11 +15,11 @@
 #          /tmp/kanaru-it/ (recreated for every test file), the fixtures copied
 #          there and announced as XDG_MUSIC_DIR, so the app's own first-run
 #          default picks them up (no folder picker). Waits (30 s) for a
-#          previous `kanaru` process to exit; it never kills one.
+#          previous `hilody` process to exit; it never kills one.
 # android: $ANDROID_SERIAL (default 12f5c1bf0505). WARNING: `flutter test`
 #          installs the debug app fresh for every file and UNINSTALLS it
-#          afterwards, so the installed Kanaru build and ALL its data on the
-#          phone are removed (the user allows wiping Kanaru dev data). Fixtures
+#          afterwards, so the installed Hilody build and ALL its data on the
+#          phone are removed (the user allows wiping Hilody dev data). Fixtures
 #          are pushed to /sdcard/Music/kanaru-it/ and indexed; a background
 #          loop keeps granting READ_MEDIA_AUDIO / READ_MEDIA_IMAGES with
 #          `pm grant` until the test ends (no system dialog). The Nix SDK
@@ -45,7 +45,7 @@ done
 PLATFORM=${1:-}
 TEST=${2:-}
 FIXTURES=$ROOT/integration_test/fixtures/music
-APP_ID=io.github.kanaru313.kanaru_community
+APP_ID=io.github.hilody.hilody
 
 # One `flutter test` per file: each launches the app once (one `runKanaru`
 # per process), and a second launch right after the first can fail while the
@@ -62,9 +62,9 @@ case "$PLATFORM" in
     failed=0
     for file in "${FILES[@]}"; do
       waited=0
-      while pgrep -x kanaru >/dev/null; do
+      while pgrep -x hilody >/dev/null; do
         if [ "$waited" -ge 30 ]; then
-          echo "integration_test: a kanaru process is still running (pid $(pgrep -x kanaru | tr '\n' ' ')); not started by this script, not killing it" >&2
+          echo "integration_test: a hilody process is still running (pid $(pgrep -x hilody | tr '\n' ' ')); not started by this script, not killing it" >&2
           exit 1
         fi
         sleep 1
@@ -83,7 +83,7 @@ case "$PLATFORM" in
     SERIAL=${ANDROID_SERIAL:-12f5c1bf0505}
     ADB=(adb -s "$SERIAL")
     "${ADB[@]}" get-state >/dev/null
-    echo "integration_test: WARNING: the installed Kanaru app and its data on $SERIAL will be removed" >&2
+    echo "integration_test: WARNING: the installed Hilody app and its data on $SERIAL will be removed" >&2
 
     DIR=/sdcard/Music/kanaru-it
     scan_media() {

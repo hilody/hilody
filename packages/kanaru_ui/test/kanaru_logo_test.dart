@@ -94,7 +94,7 @@ void main() {
   test('geometry and colors match the scalable SVG icon', () {
     final svg = File(
       '../../packaging/linux/icons/hicolor/scalable/apps/'
-      'io.github.kanaru313.kanaru_community.svg',
+      'io.github.hilody.hilody.svg',
     ).readAsStringSync();
     for (final literal in [
       'rx="30"',
@@ -117,12 +117,12 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _host(const KanaruLogo(size: 24, semanticLabel: 'Kanaru')),
+      _host(const KanaruLogo(size: 24, semanticLabel: 'Hilody')),
     );
-    expect(find.bySemanticsLabel('Kanaru'), findsOneWidget);
+    expect(find.bySemanticsLabel('Hilody'), findsOneWidget);
 
     await tester.pumpWidget(_host(const KanaruLogo(size: 24)));
-    expect(find.bySemanticsLabel('Kanaru'), findsNothing);
+    expect(find.bySemanticsLabel('Hilody'), findsNothing);
     expect(
       find.descendant(
         of: find.byType(KanaruLogo),

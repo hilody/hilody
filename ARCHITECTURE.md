@@ -104,7 +104,7 @@ does, in this order:
 3. Open `SettingsStore` (`configDir/settings.json`). Never throws: an
    unusable file is moved aside and the store starts empty.
 4. Load the device id (`dataDir/device_id`, created when missing).
-5. Open `AppDatabase` (`dataDir/kanaru.db`) and force it open so migrations
+5. Open `AppDatabase` (`dataDir/hilody.db`) and force it open so migrations
    and `beforeOpen` (`PRAGMA foreign_keys = ON`) run now.
 6. Build the `ExtensionRegistry` and install built-in plus bundled
    extensions, in that order.
@@ -367,9 +367,9 @@ A ULID in `dataDir/device_id`, loaded at bootstrap, exposed as
 
 ## Platform identifiers
 
-- MPRIS bus name: `org.mpris.MediaPlayer2.kanaru_community`. A second instance
+- MPRIS bus name: `org.mpris.MediaPlayer2.hilody`. A second instance
   (or a hot restart while the first holds the name) uses
-  `org.mpris.MediaPlayer2.kanaru_community.instance<pid>`. Lane B implements it
+  `org.mpris.MediaPlayer2.hilody.instance<pid>`. Lane B implements it
   in `platform/data/media_controls/`.
 - Platform differences (paths, media controls, file access, secrets, window)
   sit behind interfaces in `platform/`, with a Linux and an Android
@@ -401,7 +401,7 @@ in one locale, or an unknown part file.
 
 ## Database
 
-- One drift database, one file (`kanaru.db`). `AppDatabase` owns
+- One drift database, one file (`hilody.db`). `AppDatabase` owns
   `schemaVersion`; tables live in `lib/src/database/tables/<module>_<group>_tables.dart`,
   and SQL-only objects (FTS5 tables, triggers, seed rows) in a sibling `.drift` file.
 - The table-by-table spec of schema v1 is in

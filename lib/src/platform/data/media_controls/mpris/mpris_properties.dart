@@ -6,10 +6,10 @@ const mprisObjectPath = '/org/mpris/MediaPlayer2';
 const mprisRootInterface = 'org.mpris.MediaPlayer2';
 const mprisPlayerInterface = 'org.mpris.MediaPlayer2.Player';
 const mprisNoTrackPath = '/org/mpris/MediaPlayer2/TrackList/NoTrack';
-const _trackPathPrefix = '/io/github/kanaru313/kanaru_community/entry';
+const _trackPathPrefix = '/io/github/hilody/hilody/entry';
 
 /// Desktop file id (without `.desktop`) of the app.
-const mprisDesktopEntry = 'io.github.kanaru313.kanaru_community';
+const mprisDesktopEntry = 'io.github.hilody.hilody';
 
 /// Properties never sent in `PropertiesChanged`: clients read them (or hear
 /// `Seeked`).
@@ -27,7 +27,7 @@ Map<String, DBusValue> mprisRootProperties() => {
   'CanSetFullscreen': const DBusBoolean(false),
   'CanRaise': const DBusBoolean(false),
   'HasTrackList': const DBusBoolean(false),
-  'Identity': const DBusString('Kanaru'),
+  'Identity': const DBusString('Hilody'),
   'DesktopEntry': const DBusString(mprisDesktopEntry),
   'SupportedUriSchemes': DBusArray.string(const []),
   'SupportedMimeTypes': DBusArray.string(const []),

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Monochrome status-bar icon (logo glyph) for the playback notification:
-     packaging/linux/icons/hicolor/symbolic/apps/io.github.kanaru313.kanaru_community-symbolic.svg. -->
+     packaging/linux/icons/hicolor/symbolic/apps/io.github.hilody.hilody-symbolic.svg. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

@@ -927,10 +927,10 @@ signalled.
 ### Linux: MPRIS (`platform/data/media_controls/mpris/`)
 
 - `org.mpris.MediaPlayer2` and `.Player` on `/org/mpris/MediaPlayer2` over `dbus`. Bus name
-  `org.mpris.MediaPlayer2.kanaru_community`, then `.instance<pid>`, then `.instance<pid>_1` to `_5`,
+  `org.mpris.MediaPlayer2.hilody`, then `.instance<pid>`, then `.instance<pid>_1` to `_5`,
   always with `doNotQueue` (without it the bus queues and never refuses). None free: idle and one
   log line.
-- Root: `Identity` Kanaru, `DesktopEntry` `io.github.kanaru313.kanaru_community`, `CanRaise` false,
+- Root: `Identity` Hilody, `DesktopEntry` `io.github.hilody.hilody`, `CanRaise` false,
   `CanQuit` false, `HasTrackList` false, empty scheme and MIME lists.
 - Player: `PlaybackStatus` (Stopped comes from the app state), `LoopStatus` (see Repeat mapping), `Shuffle`, `Volume`,
   `Rate`/`MinimumRate`/`MaximumRate` 1, `Position` (microseconds, live), `Can*`, `CanControl`.
@@ -961,7 +961,7 @@ runs over a wrapping base only ends the count. Same mapping as the old app.
 ### Android: `audio_service` and `audio_session`
 
 - `initAndroidMediaSession()` (startup hook, once per process) runs `AudioService.init` with the
-  `drawable/ic_stat_kanaru` icon, channel `io.github.kanaru313.kanaru_community.playback`, and
+  `drawable/ic_stat_kanaru` icon, channel `io.github.hilody.hilody.playback`, and
   configures the audio session for music. `AndroidMediaHandler` maps `play/pause/stop/skip*/seek/
   setShuffleMode/setRepeatMode/click` to commands; headset `click` is `PlayPause`.
 - `AndroidMediaControls.update` publishes the `MediaItem` and a `PlaybackState` (previous, play or
@@ -1437,7 +1437,7 @@ Pitfalls the old app hit, and where the design answers them:
   strings were published. Answer: one snapshot call, a complete key test.
 - `artUri` leaked a proxy URL and token. Answer: `file://` only.
 - The bus name clashed between debug and release builds and hot restarts.
-  Answer: `org.mpris.MediaPlayer2.kanaru_community`, with the `.instance<pid>`
+  Answer: `org.mpris.MediaPlayer2.hilody`, with the `.instance<pid>`
   fallback (see [ARCHITECTURE.md](../ARCHITECTURE.md#platform-identifiers)).
 
 Remote playback, ported from the old app and what changed (the old app's `OpenCoordinator`, `HandedOutUrls`, hook and

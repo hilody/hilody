@@ -148,7 +148,7 @@ void main() {
       final pos = await obj.getProperty(mprisPlayerInterface, 'Position');
       expect((pos as DBusGetPropertyResponse).values[0].asVariant(), const DBusInt64(40000000));
       final all = await obj.getAllProperties(mprisRootInterface);
-      expect((all as DBusGetAllPropertiesResponse).values[0].asStringVariantDict()['Identity'], const DBusString('Kanaru'));
+      expect((all as DBusGetAllPropertiesResponse).values[0].asStringVariantDict()['Identity'], const DBusString('Hilody'));
       expect(await errorOf(obj.getProperty(mprisPlayerInterface, 'Nope')), 'org.freedesktop.DBus.Error.UnknownProperty');
       expect(await errorOf(obj.getProperty('x.y', 'A')), 'org.freedesktop.DBus.Error.UnknownInterface');
       expect(await errorOf(obj.getAllProperties('x.y')), 'org.freedesktop.DBus.Error.UnknownInterface');
