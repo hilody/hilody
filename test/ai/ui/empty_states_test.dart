@@ -51,6 +51,42 @@ double _headerCentre(WidgetTester tester, String title, String body) {
 }
 
 void main() {
+  for (final width in [420.0, 800.0]) {
+    testWidgets('guide header is centred horizontally at $width', (
+      tester,
+    ) async {
+      final l10n = await _pump(
+        tester,
+        const ChatNoPluginGuide(),
+        size: Size(width, 800),
+      );
+      for (final r in [
+        tester.getRect(find.byIcon(KIcons.ai)),
+        tester.getRect(find.text(l10n.aiChatGuideTitle)),
+        tester.getRect(find.text(l10n.aiChatGuideBody)),
+      ]) {
+        expect(r.center.dx, closeTo(width / 2, 0.5));
+      }
+    });
+
+    testWidgets('greeting header is centred horizontally at $width', (
+      tester,
+    ) async {
+      final l10n = await _pump(
+        tester,
+        const ChatEmptyGreeting(chips: SizedBox(key: _chipsKey, height: 120)),
+        size: Size(width, 800),
+      );
+      for (final r in [
+        tester.getRect(find.byIcon(KIcons.ai)),
+        tester.getRect(find.text(l10n.aiChatEmptyTitle)),
+        tester.getRect(find.text(l10n.aiChatEmptyBody)),
+      ]) {
+        expect(r.center.dx, closeTo(width / 2, 0.5));
+      }
+    });
+  }
+
   testWidgets('guide group is pinned to the bottom, header clear of it', (
     tester,
   ) async {
@@ -91,10 +127,7 @@ void main() {
     final text = tester.getRect(find.text(l10n.aiChatEmptyBody));
 
     expect(800 - chips.bottom, closeTo(KSpace.x2, 0.5));
-    expect(
-      chips.top - text.bottom,
-      greaterThanOrEqualTo(KSpace.x4),
-    );
+    expect(chips.top - text.bottom, greaterThanOrEqualTo(KSpace.x4));
     expect(title.top, greaterThan(0));
   });
 
