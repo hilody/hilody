@@ -18,6 +18,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../support/memory_settings_store.dart';
 
+import '../../../support/async_settle.dart';
 import '../../support/fake_plugin_runner.dart';
 import '../../support/lyrics_harness.dart';
 import '../../support/online_lookup_rig.dart' show songTarget;
@@ -252,12 +253,13 @@ void main() {
           ),
         ),
       );
-      for (var i = 0; i < 30; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)),
-        );
-        await tester.pump();
-      }
+      await pumpUntil(
+        tester,
+        () =>
+            find.text('Lyrics').evaluate().isNotEmpty &&
+            find.byType(LyricsSectionSkeleton).evaluate().isEmpty,
+        what: 'the lyrics group to leave its skeleton',
+      );
     }
 
     testWidgets('not playing, nothing stored: the group says no lyrics yet', (
