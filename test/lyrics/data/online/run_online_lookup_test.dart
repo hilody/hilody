@@ -2,7 +2,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/data/online/lyrics_run_client.dart';
 import 'package:kanaru/src/lyrics/data/online/run_online_lookup.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
+import 'package:kanaru/src/lyrics/domain/online/lookup_target.dart';
+import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_cache_pick.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
 import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
@@ -154,4 +157,32 @@ void main() {
     });
     expect((runner.calls.single.input! as Map)['album'], isNull);
   });
+
+  test(
+    'a video-style title is searched cleaned and ranks as a good match',
+    () async {
+      runner.answer(
+        _id,
+        'search',
+        searchAnswer([searchItem(title: 'Song', lyrics: inlineLyrics)]),
+      );
+      final target = LookupTarget(
+        trackId: const TrackId(1),
+        query: const LyricsQuery(
+          title: 'Artist - Song (Official Video)',
+          artist: 'Artist',
+          duration: Duration(milliseconds: 200000),
+        ),
+        artists: const ['Artist'],
+      );
+      final found = await runOnlineLookup(
+        client: client,
+        installId: _id,
+        target: target,
+        rejected: const RejectedResults(),
+      ) as LookupFound;
+      expect(found.chosen.title, 'Song');
+      expect((runner.calls.first.input! as Map)['title'], 'Song');
+    },
+  );
 }

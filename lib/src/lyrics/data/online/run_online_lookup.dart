@@ -60,12 +60,12 @@ Future<SourceLookup> runOnlineLookup({
   required RejectedResults rejected,
   RunCancel? cancel,
 }) async {
-  final query = target.query;
+  final query = target.searchQuery;
   final searched = await client.searchByTags(
     installId,
     title: query.title,
     artist: primaryArtist(query.artist),
-    artists: target.artists,
+    artists: [for (final a in target.artists) searchArtist(a)],
     album: query.album,
     duration: query.duration,
     cancel: cancel,

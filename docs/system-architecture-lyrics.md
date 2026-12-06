@@ -259,7 +259,7 @@ Code: `lib/src/lyrics/` (`domain/`, `data/`, `state/`). Only `data/` imports
 - **Providers** (`state/`): `lyricsFactsProvider(id)` (stream),
   `localLyricsReadProvider(id)` (resolver + loader; re-runs only when the
   file identity changes, so a choice write or a setting flip reads nothing; an
-  unplayable track is `LocalLyricsRead.unavailable`, no I/O; a cancelled
+  unplayable track is `LocalLyricsRead.unavailable`, no I/O; a remote (online) track, and a transient `remote` resolver failure, read as "no local lyrics" (`LocalLyricsRead()`, no I/O) so the normal order (choice, kept copy, cache, lookup) applies to them; `unavailable` stays for tracks that cannot play (missing, hidden, CUE, no mount, removed source, uninstalled plugin (`sourceRemoved`), Pro-locked, unknown track); a cancelled
   request never completes, nobody consumes it), `trackLyricsProvider(id)`
   (a refresh of the same track keeps what it shows; `TrackLyrics`: `LyricsLoading`, `LyricsShown`, `LyricsNone`, `LyricsOff`,
   `LyricsUnavailable`; applies the selection order and the choice),
@@ -427,6 +427,12 @@ Lyrics plugins (`metadata.type = lyrics`: `search` and `lyrics` scripts) add a s
 - **Failure backoff** (`OnlineBackoff`, in memory): at least 60 s plus up to 30 % jitter, a service's own `Retry-After` clamped to 1 s .. 15 min, never shorter than a running one; per source; a manual retry (`retryAll`) or a new manual search lifts it. Clock and randomness are injected.
 - **End without a result.** When no source gave a result and not every enabled source has a cache row, the end is recorded per cache key as a `LookupOutcome` (`LookupFailed(reason, asked, retryAt)` or `LookupPaused(until)`, built by `stateWithoutRun` from the sources, the backoff and the skipped ones) in `lookupOutcomesProvider`, so the track stops showing `LyricsSearching`. The service keeps no retry clock: `trackLyricsProvider` of the playing track arms one wake timer at `retryAt` / the pause end (cancelled when the state is recomputed or disposed), which recomputes the state; the expired end is then ignored and the lookup starts again. A rebuilt service starts with no recorded ends. A change of the sources by value (id, switch, order, problem, version, name, pause), of `lyrics.auto_search` or of the loaded flag (`reset()`; a recompute that changes no source does not) clears every outcome and restarts what runs. There is no loop on rebuilds: a recorded end is live until its time.
 - **Large texts.** Plugin output and cached or kept text above 16 KiB is read and parsed through the parse jobs (`lyrics_parse_jobs.dart`); the cache and pin store writes still check the text on the calling isolate (`storableLyrics`, a one-time cost per write).
+
+### Search title cleaning (`domain/online/lyrics_match_keys.dart`)
+
+- `searchTitle(title, {artist, artists})` and `searchArtist(artist)` clean the tags of every automatic lookup, local tracks too: bracketed or ` - ` suffix noise (official video, lyrics, MV, HD, remaster, `ft.` credits; the same noise set as `normalizeTitle`) is removed, a trailing ` ft. X` / ` feat. X` / ` featuring X` is cut (never across a ` - `, and `Artist ft. X - Title` keeps its title; an `Artist ft. X` head is compared without its credit), an `Artist - ` head is removed only when it equals the track's artist (or one of its names), and a YouTube channel suffix (` - Topic`, `VEVO`) is dropped from the artist. A bracketed `(With …)` stays (unlike in ranking). Titles over 500 characters are not cleaned. Words that name another recording (live, remix, acoustic, instrumental, version, cover, demo, karaoke) are kept. Case and diacritics stay; an empty result gives the original title.
+- `LookupTarget.searchQuery` carries the cleaned query. `runOnlineLookup` uses it for the `search` input and for ranking and the match gate; the picker's prefilled text uses the same functions. Text the user typed is never cleaned.
+- **The cache key stays on the raw tags** (`onlineLyricsCacheKey(query)`), so no cache row is orphaned and nothing is migrated. Consequence, accepted: a YouTube upload "Ed Sheeran - Shape of You" and a local "Shape of You" keep two cache rows and two lookups.
 
 ### Manual search (`data/online/online_search.dart`, `state/online/online_search_provider.dart`)
 

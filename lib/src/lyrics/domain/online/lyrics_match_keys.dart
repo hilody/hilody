@@ -79,6 +79,86 @@ String normalizeTitle(String title) {
   return fallback.isEmpty ? folded.trim() : fallback;
 }
 
+final _headDash = RegExp(r'\s[-–—]\s');
+final _tailDash = RegExp(r'\s[-–—]\s(?!.*\s[-–—]\s)');
+// Only `ft.` / `feat.` (with the dot) or `featuring`, so `Six Ft Under` stays,
+// and never across a ` - `, so `Artist ft. X - Title` keeps its title.
+final _trailingFeat = RegExp(
+  r'\s+(?:feat\.|ft\.|featuring)\s+(?:(?!\s[-–—]\s)[^()\[\]])*$',
+  caseSensitive: false,
+);
+final _withWord = RegExp(r'^\s*with\b');
+
+// Noise of a title being searched. `(With Me)` is part of a real title there
+// (the shared noise set drops it for comparing only).
+bool _isSearchNoise(String folded) =>
+    !_withWord.hasMatch(folded) && _isNoise(folded);
+
+// Longer titles are not cleaned: the regexes below backtrack quadratically.
+const _maxCleanLength = 500;
+final _channelTopic = RegExp(r'\s+-\s+topic$', caseSensitive: false);
+final _channelVevo = RegExp(r'(?<=\S)vevo$', caseSensitive: false);
+final _spaces = RegExp(r'\s{2,}');
+
+/// An artist as sent to a lyrics plugin: a YouTube channel suffix (` - Topic`,
+/// trailing `VEVO`) removed, else unchanged.
+String searchArtist(String artist) {
+  final cut = artist
+      .trim()
+      .replaceFirst(_channelTopic, '')
+      .replaceFirst(_channelVevo, '')
+      .trim();
+  return cut.isEmpty ? artist.trim() : cut;
+}
+
+/// A title as searched and ranked: bracketed or ` - ` suffix noise and a
+/// trailing `ft. X` removed, and an `Artist - ` head removed when it names the
+/// track's artist ([artist], [artists] or a part of [artist]). Case and
+/// diacritics stay as written. Never cuts live, remix, acoustic or other
+/// words that name another recording. An empty result gives [title] trimmed.
+/// Not used for the cache key (that keeps the raw tags).
+String searchTitle(
+  String title, {
+  String? artist,
+  List<String> artists = const [],
+}) {
+  final original = title.trim();
+  if (original.length > _maxCleanLength) return original;
+  var text = original.replaceAllMapped(
+    _groups,
+    (m) => _isSearchNoise(_fold(m[0]!.substring(1, m[0]!.length - 1)))
+        ? ' '
+        : m[0]!,
+  );
+  for (var m = _tailDash.firstMatch(text); m != null;) {
+    if (!_isSearchNoise(_fold(text.substring(m.end)))) break;
+    final head = text.substring(0, m.start).trim();
+    if (head.isEmpty) break;
+    text = head;
+    m = _tailDash.firstMatch(text);
+  }
+  text = text.replaceFirst(_trailingFeat, '').trim();
+  final names = <String>{
+    for (final a in artists) foldArtist(searchArtist(a)),
+    if (artist != null) ...[
+      foldArtist(artist),
+      foldArtist(searchArtist(artist)),
+      for (final n in remoteArtistNames(artist)) foldArtist(searchArtist(n)),
+    ],
+  }..remove('');
+  final head = _headDash.firstMatch(text);
+  if (head != null &&
+      names.contains(
+        foldArtist(
+          text.substring(0, head.start).replaceFirst(_trailingFeat, ''),
+        ),
+      )) {
+    text = text.substring(head.end);
+  }
+  text = text.replaceAll(_spaces, ' ').trim();
+  return text.isEmpty ? original : text;
+}
+
 /// [normalizeTitle] with the spaces removed, so `Night Call` equals
 /// `Nightcall`.
 String joinedTitle(String normalizedTitle) =>

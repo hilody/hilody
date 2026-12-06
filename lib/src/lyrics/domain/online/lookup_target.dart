@@ -20,6 +20,22 @@ class LookupTarget {
   /// Tracks of the same song share it, and so one lookup and one cache row.
   final String cacheKey;
 
+  /// The tags as searched and ranked: title and artist cleaned of video and
+  /// channel noise ([searchTitle], [searchArtist]). The cache key still uses
+  /// the raw [query].
+  LyricsQuery get searchQuery {
+    final title = query.title;
+    final artist = query.artist;
+    return LyricsQuery(
+      title: title == null
+          ? null
+          : searchTitle(title, artist: artist, artists: artists),
+      artist: artist == null ? null : searchArtist(artist),
+      album: query.album,
+      duration: query.duration,
+    );
+  }
+
   /// Whether the tags are enough for an automatic lookup.
   bool get searchable => isAutoSearchable(query);
 
