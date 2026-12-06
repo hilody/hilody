@@ -1,3 +1,5 @@
+import 'package:material_color_utilities/material_color_utilities.dart'
+    show Hct;
 import 'package:material_ui/material_ui.dart';
 
 /// Colours of a list row (`KMediaCard`): the neutral fill every row draws and
@@ -23,6 +25,24 @@ abstract final class KRowColors {
     ],
     stops: const [0, 0.25, 1],
   );
+
+  /// Tone of the dark-theme selected fill: with white text the tone distance
+  /// (60) keeps the contrast at 4.5:1 or more by construction.
+  static const double _darkSelectedTone = 40;
+
+  /// Fill of a row in the multi-select set. Light: `secondaryFixedDim`. Dark:
+  /// the hue and chroma of `secondary` at tone 40, so it follows a cover-seeded
+  /// scheme. Pickers keep `secondaryContainer`.
+  static Color selected(ColorScheme scheme, Brightness brightness) {
+    if (brightness != Brightness.dark) return scheme.secondaryFixedDim;
+    final hct = Hct.fromInt(scheme.secondary.toARGB32());
+    return Color(Hct.from(hct.hue, hct.chroma, _darkSelectedTone).toInt());
+  }
+
+  /// Text and icon colour on [selected]: `onSecondaryFixed` on light, white on
+  /// dark.
+  static Color onSelected(ColorScheme scheme, Brightness brightness) =>
+      brightness == Brightness.dark ? Colors.white : scheme.onSecondaryFixed;
 
   /// Alpha of the secondary text and icons on a playing or selected row.
   static const double containerSoftAlpha = 0.85;

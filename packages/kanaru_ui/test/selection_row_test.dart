@@ -645,6 +645,30 @@ void main() {
     }
     expect(lefts, [24, 24]);
   });
+
+  _pickerTintTest();
+}
+
+void _pickerTintTest() {
+  testWidgets('a selected picker row settles on secondaryContainer, not the '
+      'multi-select fill', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        SelectionRow(
+          title: const Text('A'),
+          leading: const SizedBox(width: 24, height: 24),
+          selected: true,
+          alikeOptions: true,
+          onTap: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final scheme = buildKanaruTheme(brightness: Brightness.light).colorScheme;
+    expect(_tint(tester), scheme.secondaryContainer);
+    expect(_tint(tester), isNot(KRowColors.selected(scheme, Brightness.light)));
+  });
 }
 
 /// Tint colour currently painted behind the row (the ShapeDecoration fill).

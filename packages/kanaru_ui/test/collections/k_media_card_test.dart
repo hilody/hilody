@@ -176,7 +176,7 @@ void main() {
     });
   }
 
-  testWidgets('current is a gradient, selected secondaryContainer, plain the '
+  testWidgets('current is a gradient, selected the A1 fill, plain the '
       'fill; unfilled keeps the old colours', (tester) async {
     useWindow(tester, const Size(400, 800));
     Color? fill() => tester
@@ -194,7 +194,7 @@ void main() {
     await tester.pumpWidget(host(_card(current: true)));
     expect(fill(), Colors.transparent);
     await tester.pumpWidget(host(_card(selected: true)));
-    expect(fill(), scheme.secondaryContainer);
+    expect(fill(), KRowColors.selected(scheme, Brightness.light));
     await tester.pumpWidget(host(_card(style: KMediaCardStyle.card)));
     expect(fill(), KRowColors.fill(Brightness.light));
     await tester.pumpWidget(
@@ -611,9 +611,10 @@ void main() {
       await tester.pumpWidget(host(tintedCard(current: false, selected: true)));
       expect(
         glyphOf(tester, 'More'),
-        scheme.onSecondaryContainer.withValues(
-          alpha: KRowColors.containerSoftAlpha,
-        ),
+        KRowColors.onSelected(
+          scheme,
+          Brightness.light,
+        ).withValues(alpha: KRowColors.containerSoftAlpha),
       );
     });
 

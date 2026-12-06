@@ -8,13 +8,14 @@ import '../../theme/k_row_colors.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
 import '../k_cover.dart';
-import '../k_equalizer_icon.dart';
 import '../k_gap.dart';
 import '../k_icon_button.dart';
 import 'k_end_hit_extension.dart';
 import 'k_media_card_frame.dart';
+import 'k_media_card_number.dart';
 import 'k_media_card_right_column.dart';
 import 'k_media_card_text.dart';
+import 'k_row_number_style.dart';
 
 export 'k_media_card_text.dart' show KMediaCardMetrics;
 
@@ -61,6 +62,9 @@ class KMediaCard extends StatefulWidget {
     this.line3,
     this.leading,
     this.position,
+    this.ranked = false,
+    this.positionMax,
+    this.paused = false,
     this.circleLeading = false,
     this.top,
     this.bottom,
@@ -88,10 +92,6 @@ class KMediaCard extends StatefulWidget {
   }) : assert(
          onAction == null || actionLabel != null,
          'the play button needs a label for its tooltip and screen reader',
-       ),
-       assert(
-         position == null || leading == null,
-         'a numbered row has no cover: position and leading are exclusive',
        );
 
   final String title;
@@ -109,11 +109,31 @@ class KMediaCard extends StatefulWidget {
   /// The cover only (56 dp).
   final Widget? leading;
 
-  /// Track number of a numbered row (an album's track list): the card draws
-  /// the number in a [numberWidth] column in place of the cover, and the
-  /// equalizer instead of it while [current]. The row is then as tall as its
-  /// text. Exclusive with [leading].
+  /// The row's number: track number or rank, 1-based. Null means the list has
+  /// no numbers (the cover is kept in both number styles); 0 means a numbered
+  /// list whose row has no number (no badge; an empty column, so the row lines
+  /// up with its neighbours). A numbered row draws the number itself, as a
+  /// badge on the [leading] cover or in a column in place of it, by the
+  /// [KRowNumberStyleScope]; the style is read only when this is not null.
   final int? position;
+
+  /// [position] is a rank in a chart: the first three are emphasised, and the
+  /// badge stays on a [missing] row.
+  final bool ranked;
+
+  /// The largest number of the list: sizes the number column, so every row
+  /// lines up (defaults to [position]).
+  final int? positionMax;
+
+  /// The [current] row's playback is paused: the number column shows the play
+  /// glyph in place of the bars.
+  final bool paused;
+
+  /// Key of the cover badge (tests and callers find it by this).
+  static const Key numberBadgeKey = ValueKey('media-card-number-badge');
+
+  /// Key of the number column.
+  static const Key numberColumnKey = ValueKey('media-card-number-column');
 
   /// The leading is round (artists): the selection check is clipped to match.
   final bool circleLeading;
@@ -151,7 +171,8 @@ class KMediaCard extends StatefulWidget {
   /// state is not conveyed by colour alone.
   final String? currentLabel;
 
-  /// In the multi-select set: tinted `secondaryContainer`, check on the cover.
+  /// In the multi-select set: tinted `KRowColors.selected` (pickers, with
+  /// `coverMark` false, keep `secondaryContainer`), check on the cover.
   final bool selected;
 
   /// A multi-select is active: unselected covers show the ring mark.
@@ -203,7 +224,8 @@ class KMediaCard extends StatefulWidget {
   static const double sidePadding = KSpace.x2;
   static const double coverSize = 56;
 
-  /// Width of the number column of a numbered row; the gap after it is 8 dp.
+  /// Least width of the number column of a numbered row; the gap after it is
+  /// 8 dp. Wider for a number with many digits at a large text scale.
   static const double numberWidth = 40;
   static const double _padV = 10;
   static const BorderRadius _radius = BorderRadius.all(Radius.circular(14));
@@ -246,41 +268,77 @@ class _KMediaCardState extends State<KMediaCard> {
         (widget.style == KMediaCardStyle.auto && mobile);
     // The playing row (also when selected) draws a gradient over a
     // transparent material; every other state is one colour.
+    final brightness = Theme.of(context).brightness;
+    // Only the multi-select of items uses the selected pair; pickers keep the
+    // container colours.
+    final selectedFill = widget.coverMark
+        ? KRowColors.selected(scheme, brightness)
+        : scheme.secondaryContainer;
+    final selectedInk = widget.coverMark
+        ? KRowColors.onSelected(scheme, brightness)
+        : scheme.onSecondaryContainer;
     final background = widget.current
         ? Colors.transparent
         : widget.selected
-        ? scheme.secondaryContainer
+        ? selectedFill
         : widget.filled
         ? KRowColors.fill(Theme.of(context).brightness)
         : flat
         // Same hue at alpha 0, so selecting fades the tint in without a grey
         // pass (lerping from 0x00000000 would go through grey).
-        ? scheme.secondaryContainer.withValues(alpha: 0)
+        ? selectedFill.withValues(alpha: 0)
         : scheme.surfaceContainerLow;
     final ink = widget.current
         ? scheme.onPrimaryContainer
         : widget.selected
-        ? scheme.onSecondaryContainer
+        ? selectedInk
         : scheme.onSurface;
     final soft = widget.current || widget.selected
         ? ink.withValues(alpha: KRowColors.containerSoftAlpha)
         : scheme.onSurfaceVariant;
 
     // Height of the row content: the right column and the tap absorbers fill it.
-    final rowHeight =
-        widget.leading != null || (widget.loading && widget.position == null)
+    final numbered = widget.position != null;
+    final column =
+        numbered && KRowNumberStyleScope.of(context) == KRowNumberStyle.column;
+    final rowHeight = widget.leading != null || numbered || widget.loading
         ? math.max(KMediaCard.coverSize, KMediaCardMetrics.textBlock(scaler))
         : KMediaCardMetrics.textBlock(scaler);
     // A loading card without a cover still draws a cover-sized block.
-    final leading =
-        widget.leading ??
-        (widget.loading && widget.position == null
-            ? KCover.loading(
-                size: KMediaCard.coverSize,
-                radius: KMediaCard.coverRadius,
-                circle: widget.circleLeading,
-              )
-            : null);
+    final leading = column
+        ? null
+        : widget.leading ??
+              (widget.loading
+                  ? KCover.loading(
+                      size: KMediaCard.coverSize,
+                      radius: KMediaCard.coverRadius,
+                      circle: widget.circleLeading,
+                    )
+                  : null);
+
+    // The cover badge: not on a selected row, a loading row, a row without a
+    // number, nor on a missing track's number (a missing rank keeps it).
+    final showBadge =
+        !column &&
+        leading != null &&
+        !widget.loading &&
+        !widget.selected &&
+        kHasRowNumber(widget.position) &&
+        !(widget.missing && !widget.ranked);
+    final numberWidth = column
+        ? kMediaCardNumberColumnWidth(
+            context,
+            widest: math.max(widget.positionMax ?? 0, widget.position!),
+            minWidth: KMediaCard.numberWidth,
+          )
+        : 0.0;
+    // The mark of a dimmed, selected card stays fully opaque: it is drawn
+    // over the dimmed card, on the cover's (or number column's) spot.
+    final markOutsideDim =
+        widget.coverMark &&
+        _dim &&
+        widget.selected &&
+        (leading != null || column);
 
     final side = KMediaCard.sidePadding;
     Widget content(bool engaged) => Padding(
@@ -294,10 +352,18 @@ class _KMediaCardState extends State<KMediaCard> {
       ),
       child: Row(
         children: [
-          if (widget.position != null) ...[
-            _NumberColumn(
+          if (column) ...[
+            KMediaCardNumberColumn(
+              key: KMediaCard.numberColumnKey,
               position: widget.position!,
+              width: numberWidth,
+              height: rowHeight,
+              ranked: widget.ranked,
               current: widget.current,
+              paused: widget.paused,
+              selecting: widget.coverMark && widget.selecting,
+              selected: widget.coverMark && widget.selected,
+              hidden: markOutsideDim,
               color: soft,
               ink: ink,
             ),
@@ -321,6 +387,12 @@ class _KMediaCardState extends State<KMediaCard> {
                       selected: widget.selected,
                       selecting: widget.selecting,
                     ),
+                  ),
+                if (showBadge)
+                  KMediaCardCoverBadge(
+                    key: KMediaCard.numberBadgeKey,
+                    number: widget.position!,
+                    ranked: widget.ranked,
                   ),
               ],
             ),
@@ -381,10 +453,6 @@ class _KMediaCardState extends State<KMediaCard> {
       ),
     );
 
-    // The check of a dimmed, selected card stays fully opaque: it is drawn
-    // over the dimmed card, on the cover's spot.
-    final markOutsideDim =
-        widget.coverMark && _dim && widget.selected && leading != null;
     Widget card(Widget dimmedCard) => Stack(
       fit: StackFit.passthrough,
       children: [
@@ -394,24 +462,24 @@ class _KMediaCardState extends State<KMediaCard> {
         if (markOutsideDim)
           PositionedDirectional(
             start: KMediaCard.sidePadding,
-            // The cover is centred in the row, which is as high as the
-            // taller of the cover and the text block.
-            top:
-                KMediaCard._padV +
-                (math.max(
-                          KMediaCard.coverSize,
-                          KMediaCardMetrics.textBlock(scaler),
-                        ) -
-                        KMediaCard.coverSize) /
-                    2,
-            width: KMediaCard.coverSize,
-            height: KMediaCard.coverSize,
+            // The cover (or column) is centred in the row, which is as high
+            // as the taller of the cover and the text block.
+            top: KMediaCard._padV,
+            width: column ? numberWidth : KMediaCard.coverSize,
+            height: rowHeight,
             child: IgnorePointer(
-              child: KMediaCardCoverCheck(
-                circle: widget.circleLeading,
-                selected: true,
-                selecting: true,
-              ),
+              child: column
+                  ? KMediaCardNumberMark(width: numberWidth, height: rowHeight)
+                  : Center(
+                      child: SizedBox.square(
+                        dimension: KMediaCard.coverSize,
+                        child: KMediaCardCoverCheck(
+                          circle: widget.circleLeading,
+                          selected: true,
+                          selecting: true,
+                        ),
+                      ),
+                    ),
             ),
           ),
       ],
@@ -442,47 +510,6 @@ class _KMediaCardState extends State<KMediaCard> {
               onLongPress: widget.onLongPress,
               builder: (context, engaged) => content(engaged),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The number column of a numbered row: the track number in tabular figures,
-/// or the equalizer when the row is the current one. The number is read as
-/// "n." before the title.
-class _NumberColumn extends StatelessWidget {
-  const _NumberColumn({
-    required this.position,
-    required this.current,
-    required this.color,
-    required this.ink,
-  });
-
-  final int position;
-  final bool current;
-  final Color color;
-  final Color ink;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
-      color: color,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    return SizedBox(
-      width: KMediaCard.numberWidth,
-      // heightFactor 1: the column is as tall as its content, never the list.
-      child: Center(
-        heightFactor: 1,
-        // Both branches are read as "n." before the title.
-        child: Semantics(
-          label: '$position.',
-          child: ExcludeSemantics(
-            child: current
-                ? KEqualizerIcon(playing: true, size: KIconSize.sm, color: ink)
-                : Text('$position', style: style),
           ),
         ),
       ),
