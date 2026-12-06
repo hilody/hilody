@@ -8,6 +8,7 @@ import 'package:kanaru/src/online/state/see_all/see_all_ref.dart';
 import 'package:kanaru/src/online/ui/genre/online_genre_list_page.dart';
 import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
+import 'package:kanaru/src/online/ui/see_all/online_more_page.dart';
 
 import 'genre/genre_support.dart';
 import 'online_ui_support.dart';
@@ -136,6 +137,40 @@ void main() {
         unawaited(h.router.push('/online/source/$sourceId/more$query'));
         await tester.pumpAndSettle();
         expect(h.location, '/online/search/$sourceId');
+      });
+    }
+  });
+
+  group('paged route', () {
+    testWidgets('a valid query opens the more page and runs its script', (
+      tester,
+    ) async {
+      final env = await pumpGenre(
+        tester,
+        location: '/online/source/$sourceId/paged?sc=more&in=tok&t=Hot',
+      );
+      expect(find.byType(OnlineMorePage), findsOneWidget);
+      expect(env.client.pages.single.script?.script, 'more');
+    });
+
+    for (final query in [
+      '',
+      '?sc=more',
+      '?sc=genre&t=Hot',
+      '?sc=more&t=Hot&g=2',
+      '?sc=more&t=Hot&ar=',
+    ]) {
+      testWidgets('a link with "$query" leaves after the frame', (
+        tester,
+      ) async {
+        final env = await pumpGenre(
+          tester,
+          location: '/online/source/$sourceId/paged$query',
+        );
+        await tester.pumpAndSettle();
+        expect(env.h.location, '/online');
+        expect(find.byType(OnlineMorePage), findsNothing);
+        expect(env.client.calls, isEmpty);
       });
     }
   });

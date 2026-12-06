@@ -12,7 +12,8 @@ import '../states/online_icons.dart';
 
 /// The failure of the first page of an album, playlist or artist page, under
 /// the header. [name] is what the page is called ("After Hours"): the gone view
-/// and the retry view say it. [onRetry] tries the first page again.
+/// and the retry view say it. [onRetry] tries the first page again; null
+/// when nothing can: the band is shown alone, with no Thử lại.
 class DetailFailedView extends StatelessWidget {
   const DetailFailedView({
     super.key,
@@ -29,7 +30,7 @@ class DetailFailedView extends StatelessWidget {
   final String name;
   final String installId;
   final String sourceName;
-  final VoidCallback onRetry;
+  final VoidCallback? onRetry;
   final DateTime? retryAt;
   final Duration? span;
 
@@ -37,11 +38,24 @@ class DetailFailedView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final kind = failure.kind;
+    final retry = onRetry;
     // Under a floating dock the message still sits in the middle.
     Widget centred(Widget child) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       child: child,
     );
+    if (retry == null) {
+      // Nothing can be tried again: the band alone, with no Thử lại.
+      return _Strip(
+        child: OnlineFailureBand(
+          failure: failure,
+          installId: installId,
+          sourceName: sourceName,
+          retryAt: retryAt,
+          span: span,
+        ),
+      );
+    }
     if (kind == OnlineFailureKind.gone) {
       // The server-down look with its own title and no second line.
       return centred(
@@ -52,7 +66,7 @@ class DetailFailedView extends StatelessWidget {
             title: l10n.onlineDetailGone(name, sourceName),
             actions: [
               FilledButton.tonal(
-                onPressed: onRetry,
+                onPressed: retry,
                 child: Text(l10n.onlineRetry),
               ),
             ],
@@ -61,15 +75,15 @@ class DetailFailedView extends StatelessWidget {
       );
     }
     if (kind == OnlineFailureKind.busy || kind == OnlineFailureKind.internal) {
-      return centred(TabFailureView(tabTitle: name, onRetry: onRetry));
+      return centred(TabFailureView(tabTitle: name, onRetry: retry));
     }
     return switch (failureStyleOf(kind)) {
       OnlineFailureStyle.pluginMissing => const SizedBox.shrink(),
       OnlineFailureStyle.offline => centred(
-        OnlineFailureView.offline(onRetry: onRetry),
+        OnlineFailureView.offline(onRetry: retry),
       ),
       OnlineFailureStyle.serverDown => centred(
-        OnlineFailureView.serverDown(sourceName: sourceName, onRetry: onRetry),
+        OnlineFailureView.serverDown(sourceName: sourceName, onRetry: retry),
       ),
       _ => _Strip(
         child: OnlineFailureBand(
@@ -78,7 +92,7 @@ class DetailFailedView extends StatelessWidget {
           sourceName: sourceName,
           retryAt: retryAt,
           span: span,
-          onRetry: onRetry,
+          onRetry: retry,
         ),
       ),
     };

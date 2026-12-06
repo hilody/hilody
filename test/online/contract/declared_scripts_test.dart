@@ -62,4 +62,15 @@ void main() {
     expect(c.genre, isTrue);
     expect(c.album, isFalse);
   });
+
+  test('isScriptName checks the shape only', () {
+    for (final ok in ['more', 'tab.js', 'a-b_c', 'a' * 64]) {
+      expect(isScriptName(ok), isTrue, reason: ok);
+    }
+    // Fixed keys are well-formed names: declaring them is resolve's job.
+    expect(isScriptName('stream'), isTrue);
+    for (final bad in ['', '.', '..', '../x', 'a/b', 'a b', 'a' * 65]) {
+      expect(isScriptName(bad), isFalse, reason: bad);
+    }
+  });
 }

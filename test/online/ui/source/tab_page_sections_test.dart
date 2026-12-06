@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart' show Brightness;
 
 import '../../../../packages/kanaru_ui/test/support/finders.dart'
     show byIconButton;
+import '../../state/browse/browse_fixtures.dart' show call;
 import 'source_page_support.dart';
 
 PageSection _shelf(int n) => PageSection(
@@ -18,6 +19,61 @@ PageSection _shelf(int n) => PageSection(
 );
 
 void main() {
+  testWidgets('a list with a more script shows › at 3 rows and opens paged', (
+    tester,
+  ) async {
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedSections([
+          PageSection(
+            title: 'Hot',
+            layout: SectionLayout.list,
+            cards: songs(3),
+            moreCall: call('more', 'tok'),
+          ),
+        ]),
+      ),
+      height: 2000,
+      withRouter: true,
+    );
+    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('paged /online/source/audius/paged?sc=more&in=tok&t=Hot'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'a card shelf with a more script opens paged with the grid hint',
+    (tester) async {
+      await pumpTab(
+        tester,
+        readyPage(
+          loadedSections([
+            PageSection(
+              title: 'Playlists',
+              layout: SectionLayout.shelf,
+              cards: _shelf(3).cards,
+              moreCall: call('more'),
+            ),
+          ]),
+        ),
+        height: 2000,
+        withRouter: true,
+      );
+      await tester.tap(byIconButton('Xem tất cả'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'paged /online/source/audius/paged?sc=more&in&t=Playlists&g=1',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('a cut list opens Xem tất cả of its own tab and index', (
     tester,
   ) async {

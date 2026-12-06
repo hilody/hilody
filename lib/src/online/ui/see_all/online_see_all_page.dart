@@ -1,7 +1,4 @@
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../library/ui/detail/detail_header.dart';
@@ -22,8 +19,9 @@ import '../../state/see_all/see_all_ref.dart';
 import '../../state/see_all/see_all_section.dart';
 import '../search/online_locations.dart';
 import '../search/online_source_gate.dart';
-import '../search/play_feedback.dart';
 import '../source/flat_tab.dart';
+import '../states/paged_play.dart';
+import '../states/readable_width.dart';
 import 'section_gone.dart';
 
 /// The Xem tất cả page of one section: every card the section loaded, drawn
@@ -92,8 +90,8 @@ class _LoadedState extends ConsumerState<_Loaded> {
 
   void _playAt(int index, {bool shuffle = false}) {
     final listKey = _listKey;
-    if (listKey == null || index < 0 || index >= _queue.length) return;
-    playOnlineCard(
+    if (listKey == null) return;
+    playPagedAt(
       context,
       ref,
       installId: widget.installId,
@@ -136,34 +134,31 @@ class _LoadedState extends ConsumerState<_Loaded> {
       title: section.title,
       titleInContent: false,
       fallback: OnlineLocations.root,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: FormFactor.of(context) == FormFactor.desktop
-                ? KLayout.readable
-                : double.infinity,
-          ),
-          child: CustomScrollView(
-            slivers: [
-              ...flatTabSlivers(
+      child: ReadableWidth(
+        child: CustomScrollView(
+          slivers: [
+            ...flatTabSlivers(
+              context,
+              tab,
+              tab.content as TabFlat,
+              listKey: listKey,
+              installId: widget.installId,
+              sourceName: widget.sourceName,
+              onPlay: (card) => _playAt(indexOfCard(_queue, card)),
+              onPlayAll: () => _playAt(0),
+              onShuffle: () => playPagedShuffle(
                 context,
-                tab,
-                tab.content as TabFlat,
-                listKey: listKey,
+                ref,
                 installId: widget.installId,
+                listKey: listKey,
                 sourceName: widget.sourceName,
-                onPlay: (card) => _playAt(indexOfCard(_queue, card)),
-                onPlayAll: () => _playAt(0),
-                onShuffle: () {
-                  if (_queue.isEmpty) return;
-                  _playAt(math.Random().nextInt(_queue.length), shuffle: true);
-                },
-                onRetry: () {},
+                queue: _queue,
+                mounted: () => mounted,
               ),
-              const SelectionInsetSliver(),
-            ],
-          ),
+              onRetry: () {},
+            ),
+            const SelectionInsetSliver(),
+          ],
         ),
       ),
     );

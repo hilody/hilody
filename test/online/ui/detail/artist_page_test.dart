@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_detail.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
+import 'package:kanaru/src/online/domain/contract/script_call.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../online_ui_support.dart' show sourceId;
@@ -135,6 +137,34 @@ void main() {
     // The page lists all seven rows.
     expect(find.byType(KMediaCard), findsNWidgets(7));
     expect(find.text('7 bài'), findsOneWidget);
+  });
+
+  testWidgets('a list with a more script opens the paged page with ar', (
+    tester,
+  ) async {
+    final h = await _open(
+      tester,
+      sections: [
+        PageSection(
+          title: 'Bài nổi bật',
+          layout: SectionLayout.list,
+          cards: [for (var i = 0; i < 3; i++) _hit(i)],
+          moreCall: const ScriptCall(
+            installId: sourceId,
+            script: 'more',
+            input: 'tok',
+          ),
+        ),
+      ],
+    );
+    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final top = h.router.routerDelegate.currentConfiguration.last;
+    expect(
+      (top as ImperativeRouteMatch).matches.uri.toString(),
+      '/online/source/$sourceId/paged?sc=more&in=tok&t=B%C3%A0i+n%E1%BB%95i+b%E1%BA%ADt&ar=ar1',
+    );
   });
 
   testWidgets('a section of five rows has no `›`', (tester) async {

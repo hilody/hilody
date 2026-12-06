@@ -1,6 +1,3 @@
-import 'dart:async';
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,21 +12,18 @@ import '../../state/genre/genre_key.dart';
 import '../../state/paged/paged_key.dart';
 import '../../state/paged/paged_page_controller.dart';
 import '../../state/paged/paged_page_state.dart';
-import '../../state/paged/paged_tab.dart';
 import '../../state/search/online_list_key.dart';
 import '../../state/search/online_play.dart' show playedIdsProvider;
 import '../../state/search/play_queue_cards.dart' show indexOfCard;
 import '../../state/see_all/see_all_ref.dart';
-import '../detail/detail_failure_views.dart';
 import '../search/online_locations.dart';
 import '../see_all/section_opener.dart';
 import '../search/online_source_gate.dart';
-import '../search/play_feedback.dart';
-import '../source/tab_body_slivers.dart';
+import '../states/paged_page_body.dart';
+import '../states/paged_play.dart';
+import '../states/readable_width.dart';
 import '../states/results_skeleton.dart';
 import 'genre_head_line.dart';
-import 'genre_readable.dart';
-import 'near_end_listener.dart';
 
 /// The page of one genre: a single list answer is a flat list with a play
 /// bar, every row and paging; several sections read like a Khám phá tab with
@@ -85,8 +79,8 @@ class _LoadedState extends ConsumerState<_Loaded> {
   OnlineListKey get _listKey => PagedListKey(_key!);
 
   void _playAt(int index, {bool shuffle = false}) {
-    if (_key == null || index < 0 || index >= _queue.length) return;
-    playOnlineCard(
+    if (_key == null) return;
+    playPagedAt(
       context,
       ref,
       installId: widget.installId,
@@ -128,63 +122,39 @@ class _LoadedState extends ConsumerState<_Loaded> {
       title: failed ? '' : title,
       titleInContent: false,
       fallback: OnlineLocations.root,
-      child: GenreReadable(
-        child: switch (state) {
-          PagedPageLoading() => CustomScrollView(
+      child: ReadableWidth(
+        child: PagedPageBody(
+          state: state,
+          controller: controller,
+          title: title,
+          installId: widget.installId,
+          sourceName: widget.sourceName,
+          listKey: _listKey,
+          skeleton: CustomScrollView(
             slivers: [
               SliverToBoxAdapter(child: head),
               const SliverToBoxAdapter(child: ResultsSkeleton()),
             ],
           ),
-          PagedPageNeedsConfig(:final fieldTitles) => DetailNeedsConfigView(
+          head: head,
+          emptyMessage: l10n.onlineDetailEmpty,
+          onPlay: (card) => _playAt(indexOfCard(_queue, card)),
+          onPlayAll: () => _playAt(0),
+          onShuffle: () => playPagedShuffle(
+            context,
+            ref,
             installId: widget.installId,
+            listKey: _listKey,
             sourceName: widget.sourceName,
-            fieldTitles: fieldTitles,
+            queue: _queue,
+            mounted: () => mounted,
           ),
-          PagedPageFailed(:final failure, :final retryAt, :final span) =>
-            DetailFailedView(
-              failure: failure,
-              name: title,
-              installId: widget.installId,
-              sourceName: widget.sourceName,
-              retryAt: retryAt,
-              span: span,
-              onRetry: () => unawaited(controller.retry()),
-            ),
-          PagedPageLoaded(:final tab) => NearEndListener(
-            // Ignored while one loads, when none is left, and for sections.
-            onNearEnd: controller.loadMore,
-            child: CustomScrollView(
-              slivers: [
-                if (!pagedTabIsEmpty(tab)) SliverToBoxAdapter(child: head),
-                ...tabBodySlivers(
-                  context,
-                  tab,
-                  listKey: _listKey,
-                  installId: widget.installId,
-                  sourceName: widget.sourceName,
-                  title: title,
-                  emptyMessage: l10n.onlineDetailEmpty,
-                  onPlay: (card) => _playAt(indexOfCard(_queue, card)),
-                  onPlayAll: () => _playAt(0),
-                  onShuffle: () {
-                    if (_queue.isEmpty) return;
-                    _playAt(
-                      math.Random().nextInt(_queue.length),
-                      shuffle: true,
-                    );
-                  },
-                  onRetry: () => unawaited(controller.retry()),
-                  onSeeAll: sectionOpener(
-                    context,
-                    widget.installId,
-                    (section) => GenreSeeAll(widget.input, section),
-                  ),
-                ),
-              ],
-            ),
+          onSeeAll: sectionOpener(
+            context,
+            widget.installId,
+            (section) => GenreSeeAll(widget.input, section),
           ),
-        },
+        ),
       ),
     );
   }

@@ -87,6 +87,7 @@ mixin DetailBodyPlay<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     context,
     installId,
     (section) => DetailSeeAll(detailKey.kind, detailKey.id, section),
+    ownArtist: isArtistPage ? detailKey.id : null,
   );
 
   void playAll({required bool shuffle}) {
