@@ -44,7 +44,7 @@ import 'support/harness.dart';
 /// modal, and the `T` key and the pill's right click toggling. Skipped when
 /// the catalog cannot be reached. Asserts state (providers, semantics, widget
 /// types); the screenshots, written to `/tmp/kanaru-it/shots` (override with
-/// `KANARU_IT_SHOTS`), are for comparing with the mockup by eye.
+/// `HILODY_IT_SHOTS`), are for comparing with the mockup by eye.
 ///
 /// Run (through the main checkout's `main-build.sh`):
 /// `tool/integration_test.sh linux integration_test/lyrics_translation_test.dart`
@@ -156,7 +156,7 @@ void main() {
         final image = await boundary.toImage();
         final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
         final dir = Directory(
-          Platform.environment['KANARU_IT_SHOTS'] ?? '/tmp/kanaru-it/shots',
+          Platform.environment['HILODY_IT_SHOTS'] ?? '/tmp/kanaru-it/shots',
         )..createSync(recursive: true);
         File('${dir.path}/$name.png')
             .writeAsBytesSync(bytes.buffer.asUint8List());

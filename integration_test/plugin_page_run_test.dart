@@ -39,7 +39,7 @@ const _pluginName = 'Demo Lyrics';
 /// Lỗi), the 429 band and the remove dialog. The plugin is installed through
 /// the real install path from a zip built here; the run data comes from two
 /// real runs of its scripts (no network). Screenshots (app window only, in
-/// `$KANARU_SHOT_DIR`, default `/tmp/kanaru-plugin-page-run/shots`) are for
+/// `$HILODY_SHOT_DIR`, default `/tmp/kanaru-plugin-page-run/shots`) are for
 /// comparing with mockup 09 by eye and never fail the test.
 ///
 /// Run: `tool/integration_test.sh linux plugin_page_run_test.dart` (through
@@ -62,7 +62,7 @@ void main() {
         AppLocalizations.of(tester.element(find.byType(Navigator).first));
 
     final shotDir = Directory(
-      Platform.environment['KANARU_SHOT_DIR'] ??
+      Platform.environment['HILODY_SHOT_DIR'] ??
           '/tmp/kanaru-plugin-page-run/shots',
     )..createSync(recursive: true);
 

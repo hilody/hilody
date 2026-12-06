@@ -10,7 +10,7 @@ const _xdgVariables = ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME'];
 /// Why the fixture seed must not run with [env], or null when it may. The
 /// seed writes a database and settings; pointed at the user's real folders it
 /// would replace their library and queue, so it needs the explicit opt-in
-/// `KANARU_SEED=1` and all three XDG roots set to folders under `/tmp/`.
+/// `HILODY_SEED=1` and all three XDG roots set to folders under `/tmp/`.
 ///
 /// [resolve] turns a folder into its real path (symbolic links followed); it
 /// defaults to the file system, and a folder that does not exist yet is
@@ -19,8 +19,8 @@ String? seedEnvironmentProblem(
   Map<String, String> env, {
   String Function(String path)? resolve,
 }) {
-  if (env['KANARU_SEED'] != '1') {
-    return 'Refusing to seed: set KANARU_SEED=1 to confirm this is a '
+  if (env['HILODY_SEED'] != '1') {
+    return 'Refusing to seed: set HILODY_SEED=1 to confirm this is a '
         'throwaway run.';
   }
   final real = resolve ?? _resolve;

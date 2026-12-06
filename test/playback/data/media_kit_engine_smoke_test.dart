@@ -16,9 +16,9 @@ import 'package:media_kit/media_kit.dart';
 import '../../support/async_settle.dart';
 import '../support/remote_loopback.dart';
 
-/// Opt-in: loads libmpv. Run with `KANARU_MPV_SMOKE=1 flutter test <file>`.
+/// Opt-in: loads libmpv. Run with `HILODY_MPV_SMOKE=1 flutter test <file>`.
 /// `ao=null`: nothing is played aloud.
-final _enabled = Platform.environment['KANARU_MPV_SMOKE'] == '1';
+final _enabled = Platform.environment['HILODY_MPV_SMOKE'] == '1';
 
 Uint8List _wav(int seconds) {
   const rate = 8000;
@@ -105,7 +105,7 @@ void main() {
     expect(int.parse(await engine.get('playlist-count')), 1);
     expect(await engine.get('sub-auto'), 'no');
     expect(await engine.get('keep-open'), 'yes');
-  }, skip: _enabled ? false : 'set KANARU_MPV_SMOKE=1 to load libmpv');
+  }, skip: _enabled ? false : 'set HILODY_MPV_SMOKE=1 to load libmpv');
 
   test('ReplayGain options are set in mpv and read back', () async {
     final engine = await newEngine();
@@ -119,7 +119,7 @@ void main() {
     await engine.setReplayGain(ReplayGainOptions.engineDefault);
     expect(await engine.get('replaygain'), 'no');
     expect(await engine.get('replaygain-clip'), 'no');
-  }, skip: _enabled ? false : 'set KANARU_MPV_SMOKE=1 to load libmpv');
+  }, skip: _enabled ? false : 'set HILODY_MPV_SMOKE=1 to load libmpv');
 
   test('a reload while playing does not fail', () async {
     final engine = await newEngine();
@@ -136,7 +136,7 @@ void main() {
     await engine.load(m(2, 'b.wav'), play: true);
     await loaded;
     expect(events.whereType<EngineFailed>(), isEmpty);
-  }, skip: _enabled ? false : 'set KANARU_MPV_SMOKE=1 to load libmpv');
+  }, skip: _enabled ? false : 'set HILODY_MPV_SMOKE=1 to load libmpv');
 
   test('the end is reported once; a late next advances and stays paused if asked', () async {
     final engine = await newEngine();
@@ -177,7 +177,7 @@ void main() {
     expect(await engine.get('path'), endsWith('b.wav'));
     expect(await engine.get('playlist-pos'), '0');
     expect(double.tryParse(await engine.get('time-pos')) ?? 0, lessThan(1.5));
-  }, skip: _enabled ? false : 'set KANARU_MPV_SMOKE=1 to load libmpv');
+  }, skip: _enabled ? false : 'set HILODY_MPV_SMOKE=1 to load libmpv');
 
   _remoteLoopbackGroup(() => dir);
 }
@@ -212,7 +212,7 @@ class _Rig {
 /// the proxy and a test-only port (no proxy exists yet).
 void _remoteLoopbackGroup(Directory Function() tempDir) {
   group('remote loopback', () {
-    const skipMsg = 'set KANARU_MPV_SMOKE=1 to load libmpv';
+    const skipMsg = 'set HILODY_MPV_SMOKE=1 to load libmpv';
     late LoopbackServer server;
     late LoopbackServer big;
     late DateTime groupStart;

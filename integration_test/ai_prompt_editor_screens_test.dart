@@ -19,7 +19,7 @@ import 'support/ai_settings_shots.dart';
 /// The prompt editor of Settings › Trò chuyện AI (D2: "Prompt mới" / "Sửa
 /// prompt"), on both shell sizes, in Vietnamese. The real Settings routes
 /// over an in-memory store. Asserts state (finders), never pixels; the
-/// screenshots (`NN-<state>-<shell>.png` in `$KANARU_IT_SHOTS`, default
+/// screenshots (`NN-<state>-<shell>.png` in `$HILODY_IT_SHOTS`, default
 /// `/tmp/kanaru-it/shots-ai-settings`) are for comparing with
 /// `mockups/screens/06-settings.md` § Trình sửa prompt by eye.
 ///

@@ -92,7 +92,7 @@ Cargo workspace with `kanaru_media`, `kanaru_plugin_runtime` and
   `crates/kanaru_plugin_runtime/tests/` (`common/mod.rs` shares one runtime per test
   binary behind a lock; `contract`, `crypto`, `failure_data`, `limits`, `storage`,
   `hostile`, `lifecycle`, `prelude_drift`, `fetch`, `stream_fetch`, `streaming_run`, `html`, `html_memory`, `html_fuzz`);
-  `compat_repo.rs` runs every plugin of a repository named by `KANARU_PLUGIN_REPO`
+  `compat_repo.rs` runs every plugin of a repository named by `HILODY_PLUGIN_REPO`
   against a fake host (local only, skips without the variable; dev-dependencies
   `ureq` and `zip`); the feature `test-hooks` adds the `__testLog` and `__testPanic`
   script globals.

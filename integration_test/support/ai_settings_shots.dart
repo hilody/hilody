@@ -27,7 +27,7 @@ Future<AppLocalizations> loadViStrings() =>
     AppLocalizations.delegate.load(aiSettingsLocale);
 
 /// Writes a screenshot of the whole window (root layer only) to
-/// `$KANARU_IT_SHOTS/<name>-<shell>.png`. For the eye only: a failure is
+/// `$HILODY_IT_SHOTS/<name>-<shell>.png`. For the eye only: a failure is
 /// logged, never fails the test.
 Future<void> aiSettingsShot(
   WidgetTester tester,
@@ -42,7 +42,7 @@ Future<void> aiSettingsShot(
       final image = await layer.toImage(Offset.zero & view.size);
       final bytes = (await image.toByteData(format: ui.ImageByteFormat.png))!;
       final dir = Directory(
-        Platform.environment['KANARU_IT_SHOTS'] ??
+        Platform.environment['HILODY_IT_SHOTS'] ??
             '/tmp/kanaru-it/shots-ai-settings',
       )..createSync(recursive: true);
       File('${dir.path}/$name-$shell.png')

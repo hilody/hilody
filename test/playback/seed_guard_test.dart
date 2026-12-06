@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/seed_guard.dart';
 
 Map<String, String> _ok() => {
-  'KANARU_SEED': '1',
+  'HILODY_SEED': '1',
   'XDG_CONFIG_HOME': '/tmp/kanaru-lane-b/config',
   'XDG_DATA_HOME': '/tmp/kanaru-lane-b/data',
   'XDG_CACHE_HOME': '/tmp/kanaru-lane-b/cache',
@@ -16,11 +16,11 @@ void main() {
     expect(seedEnvironmentProblem(_ok(), resolve: same), isNull);
   });
 
-  test('without KANARU_SEED=1 it refuses', () {
-    final env = _ok()..remove('KANARU_SEED');
-    expect(seedEnvironmentProblem(env, resolve: same), contains('KANARU_SEED=1'));
-    env['KANARU_SEED'] = 'yes';
-    expect(seedEnvironmentProblem(env, resolve: same), contains('KANARU_SEED=1'));
+  test('without HILODY_SEED=1 it refuses', () {
+    final env = _ok()..remove('HILODY_SEED');
+    expect(seedEnvironmentProblem(env, resolve: same), contains('HILODY_SEED=1'));
+    env['HILODY_SEED'] = 'yes';
+    expect(seedEnvironmentProblem(env, resolve: same), contains('HILODY_SEED=1'));
   });
 
   for (final name in ['XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME']) {

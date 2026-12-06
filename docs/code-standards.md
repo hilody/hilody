@@ -295,7 +295,7 @@ rebase conflict, take either side and run the two commands again.
   not compete for the CPU) and `cargo clippy -D warnings`. CI installs the Rust
   toolchain with `dtolnay/rust-toolchain` pinned by commit SHA at the version of the
   flake's Rust (`nix develop -c rustc --version`): bump both together, and the
-  cargo cache key carries that version. The plugin compat test needs `KANARU_PLUGIN_REPO`
+  cargo cache key carries that version. The plugin compat test needs `HILODY_PLUGIN_REPO`
   and skips itself without it; the gate and CI never set it.
 - `kanaru_media` and `kanaru_plugin_runtime` have no FFI and do not depend on
   each other; only `kanaru_bridge` knows flutter_rust_bridge. Explicit DTOs,

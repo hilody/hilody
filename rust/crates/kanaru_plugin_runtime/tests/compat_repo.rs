@@ -1,11 +1,11 @@
 //! Runs every plugin of a plugin repository against a fake host, to check that
-//! the JS host API still fits real plugins. Local only: set `KANARU_PLUGIN_REPO`
+//! the JS host API still fits real plugins. Local only: set `HILODY_PLUGIN_REPO`
 //! to the URL of a `plugins.json` served over plain HTTP, for example from a
 //! clone of the plugins repository:
 //!
 //! ```text
 //! python3 -m http.server 8765 --bind 127.0.0.1
-//! KANARU_PLUGIN_REPO=http://127.0.0.1:8765/plugins.json \
+//! HILODY_PLUGIN_REPO=http://127.0.0.1:8765/plugins.json \
 //!     cargo test -p kanaru_plugin_runtime --test compat_repo -- --nocapture
 //! ```
 //!
@@ -153,13 +153,13 @@ fn missing_global(result: &ScriptResult) -> Option<String> {
 
 #[test]
 fn plugins_of_a_repository_run_against_a_fake_host() {
-    let Ok(repo) = std::env::var("KANARU_PLUGIN_REPO") else {
-        println!("skipped: KANARU_PLUGIN_REPO not set");
+    let Ok(repo) = std::env::var("HILODY_PLUGIN_REPO") else {
+        println!("skipped: HILODY_PLUGIN_REPO not set");
         return;
     };
     assert!(
         repo.starts_with("http://"),
-        "KANARU_PLUGIN_REPO must be a plain http URL on localhost, got {repo}"
+        "HILODY_PLUGIN_REPO must be a plain http URL on localhost, got {repo}"
     );
     let base = &repo[..repo.rfind('/').unwrap() + 1];
     let _t = common::test();

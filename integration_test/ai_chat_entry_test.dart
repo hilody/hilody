@@ -40,7 +40,7 @@ import 'support/ai_chat_harness.dart';
 /// plain widget test and on the Linux device.
 ///
 /// It asserts state (finders, semantics), never pixels. Screenshots
-/// `NN-<state>-<shell>.png` go to `$KANARU_IT_SHOTS` (default
+/// `NN-<state>-<shell>.png` go to `$HILODY_IT_SHOTS` (default
 /// `/tmp/kanaru-it/shots-ai-chat`) for comparing with `mockups/*/08-ai-chat`.
 ///
 /// This file: the entry points (P1, P2, P5).

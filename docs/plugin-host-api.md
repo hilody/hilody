@@ -521,7 +521,7 @@ function prototype and `globalThis` for the global object.
 
 `rust/crates/kanaru_plugin_runtime/tests/compat_repo.rs` runs every plugin of a
 plugin repository against a fake host (every fetch answered `200 {}`), locally
-only: `KANARU_PLUGIN_REPO=http://127.0.0.1:8765/plugins.json cargo test -p
+only: `HILODY_PLUGIN_REPO=http://127.0.0.1:8765/plugins.json cargo test -p
 kanaru_plugin_runtime --test compat_repo -- --nocapture`, with the repository
 folder served by `python3 -m http.server 8765 --bind 127.0.0.1`. Without the
 variable the test skips itself, so CI never runs it. It fails on `Internal`,

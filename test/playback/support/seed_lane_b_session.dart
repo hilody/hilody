@@ -2,15 +2,15 @@
 // throwaway library and a saved playback session so the app can be run
 // against known data:
 //
-//   KANARU_SEED=1 \
+//   HILODY_SEED=1 \
 //   XDG_CONFIG_HOME=/tmp/kanaru-lane-b/config \
 //   XDG_DATA_HOME=/tmp/kanaru-lane-b/data \
 //   XDG_CACHE_HOME=/tmp/kanaru-lane-b/cache \
 //   flutter test test/playback/support/seed_lane_b_session.dart
 //
 // It refuses to run unless all three XDG roots are under /tmp/ (see
-// seed_guard.dart). Optional: KANARU_SEED_TRACKS (default 6) and
-// KANARU_SEED_ANDROID_ROOT=<dir on the phone> to store that folder as the
+// seed_guard.dart). Optional: HILODY_SEED_TRACKS (default 6) and
+// HILODY_SEED_ANDROID_ROOT=<dir on the phone> to store that folder as the
 // mount root instead of the local one (push the generated files there).
 import 'dart:io';
 import 'dart:math';
@@ -69,10 +69,10 @@ void main() {
     final problem = seedEnvironmentProblem(env);
     if (problem != null) fail(problem);
 
-    final count = int.tryParse(env['KANARU_SEED_TRACKS'] ?? '') ?? 6;
+    final count = int.tryParse(env['HILODY_SEED_TRACKS'] ?? '') ?? 6;
     final musicDir = Directory('/tmp/kanaru-lane-b/music')
       ..createSync(recursive: true);
-    final mountRoot = env['KANARU_SEED_ANDROID_ROOT'] ?? musicDir.path;
+    final mountRoot = env['HILODY_SEED_ANDROID_ROOT'] ?? musicDir.path;
     final perFile = _sampleRate * _seconds;
     for (var i = 0; i < count; i++) {
       File(p.join(musicDir.path, 'tone-${i + 1}.wav'))

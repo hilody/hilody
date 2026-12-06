@@ -2,7 +2,7 @@
 # Rust gate: cargokit patch marker, format, the unsafe grep, cargo audit,
 # tests, clippy. The cheap checks come first.
 # Run from anywhere inside the nix shell (`tool/check --rust` calls it; CI runs
-# it too). The plugin compat test needs KANARU_PLUGIN_REPO and skips itself
+# it too). The plugin compat test needs HILODY_PLUGIN_REPO and skips itself
 # without it, so this gate never sets it.
 set -euo pipefail
 cd "$(dirname "$0")/.."

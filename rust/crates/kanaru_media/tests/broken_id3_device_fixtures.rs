@@ -3,8 +3,8 @@
 //! ffmpeg. Ignored by default; run it by hand:
 //!
 //! ```sh
-//! KANARU_BROKEN_ID3_BASE=<dir with base.mp3, base.wav, base.aiff, base.flac> \
-//! KANARU_BROKEN_ID3_OUT=<output dir> \
+//! HILODY_BROKEN_ID3_BASE=<dir with base.mp3, base.wav, base.aiff, base.flac> \
+//! HILODY_BROKEN_ID3_OUT=<output dir> \
 //! cargo test -p kanaru_media --test broken_id3_device_fixtures -- --ignored
 //! ```
 //!
@@ -71,10 +71,10 @@ impl Format {
 }
 
 #[test]
-#[ignore = "writes device fixtures; needs KANARU_BROKEN_ID3_BASE and KANARU_BROKEN_ID3_OUT"]
+#[ignore = "writes device fixtures; needs HILODY_BROKEN_ID3_BASE and HILODY_BROKEN_ID3_OUT"]
 fn write_broken_id3_device_fixtures() {
-    let base_dir = env_path("KANARU_BROKEN_ID3_BASE");
-    let out_dir = env_path("KANARU_BROKEN_ID3_OUT");
+    let base_dir = env_path("HILODY_BROKEN_ID3_BASE");
+    let out_dir = env_path("HILODY_BROKEN_ID3_OUT");
     std::fs::create_dir_all(&out_dir).expect("create the output directory");
     let mut written = Vec::new();
     for format in FORMATS {
