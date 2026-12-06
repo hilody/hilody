@@ -66,19 +66,28 @@ sealed class RemoteCoverResult {
 
 /// The cover is on disk as two small JPEGs: 256 px and 1024 px.
 final class RemoteCoverFiles extends RemoteCoverResult {
-  const RemoteCoverFiles({required this.thumbPath, required this.fullPath});
+  const RemoteCoverFiles({
+    required this.thumbPath,
+    required this.fullPath,
+    this.coverKey,
+  });
 
   final String thumbPath;
   final String fullPath;
+
+  /// Content key of the image (same scheme as local covers); null when the
+  /// producer does not know it.
+  final String? coverKey;
 
   @override
   bool operator ==(Object other) =>
       other is RemoteCoverFiles &&
       thumbPath == other.thumbPath &&
-      fullPath == other.fullPath;
+      fullPath == other.fullPath &&
+      coverKey == other.coverKey;
 
   @override
-  int get hashCode => Object.hash(thumbPath, fullPath);
+  int get hashCode => Object.hash(thumbPath, fullPath, coverKey);
 
   @override
   String toString() => 'RemoteCoverFiles';

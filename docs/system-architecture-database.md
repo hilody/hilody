@@ -464,6 +464,8 @@ Owner: library. File: `tables/library_cover_tables.dart`. Sync: cache (may be dr
 | `version` | INTEGER | NOT NULL | | Version of the algorithm that produced the row. |
 | `updated_at` | INTEGER | NOT NULL | | |
 
+Writers: the scanner (song covers), `CustomCoverStore` (custom covers) and the online colour source (`OnlineCoverColors`: plugin covers, lazily, only for covers someone asked colours for, e.g. the playing song). Online keys are not referenced by any row until a library track or custom cover adopts the same image; a future sweep of unreferenced colours may drop them, and the next play recomputes them. Once an adopted cover sets `tracks.cover_key`, the sweep keeps its row.
+
 ### custom_covers: Coded in wave 1
 
 Owner: library. File: `tables/library_cover_tables.dart`, trigger in `tables/custom_cover_triggers.drift`. Sync: per device for now. A synced version needs `uid`, `updated_at` and `deleted_at` (a hard delete for "back to automatic" cannot propagate) and must carry the image files. Songs and the Favorites playlist are not supported (Favorites shows its automatic cover; `CustomCoverStore` rejects its uid).

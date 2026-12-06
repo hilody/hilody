@@ -2,6 +2,9 @@ import 'package:flutter/painting.dart' show Color;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../media/domain/cover_colors.dart';
+import '../../../media/domain/remote_covers.dart';
+import '../../../media/state/remote_cover_colors_provider.dart';
 import '../../../playback/state/cover_providers.dart';
 import '../../state/custom_cover_providers.dart';
 import '../../state/shown_cover_provider.dart';
@@ -68,7 +71,25 @@ DetailTint watchCoverTint(WidgetRef ref, String? coverKey) {
   if (!colors.hasValue) {
     return colors.hasError ? DetailTint.none : const DetailTint(loading: true);
   }
-  final value = colors.requireValue;
+  return _tintOfColors(colors.requireValue);
+}
+
+/// The tint of a plugin item's cover [cover] (null: none), read with the same
+/// urgent request as the full-size cover the page shows, so both share one
+/// load. Loading while the cover or its colours are not known yet; no cover,
+/// a miss, gray or an error leave the page untinted.
+DetailTint watchRemoteCoverTint(WidgetRef ref, RemoteCoverRef? cover) {
+  if (cover == null) return DetailTint.none;
+  final colors = ref.watch(
+    remoteCoverColorsProvider((ref: cover, urgent: true)),
+  );
+  if (!colors.hasValue) {
+    return colors.hasError ? DetailTint.none : const DetailTint(loading: true);
+  }
+  return _tintOfColors(colors.requireValue);
+}
+
+DetailTint _tintOfColors(CoverColors? value) {
   if (value == null) return DetailTint.none;
   final ints = value.palette.isEmpty ? [value.seed] : value.palette;
   return DetailTint(palette: [for (final c in ints) Color(c)]);

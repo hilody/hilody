@@ -81,6 +81,10 @@ class OnlineCoverCache implements RemoteCovers {
   RemoteCoverNone _later() =>
       RemoteCoverNone(retryAt: _clock.now().add(_memory.pause));
 
+  /// A new empty scratch folder in the cache root (see
+  /// [DiskLru.newRootTempDir]); the caller deletes it.
+  Future<Directory> newScratchDir() => _lru.newRootTempDir();
+
   void _emit(RemoteCoverChange change) {
     if (!_closed) _changes.add(change);
   }
@@ -155,7 +159,11 @@ class OnlineCoverCache implements RemoteCovers {
     final hit = await _lru.lookup(group, job.itemKey);
     if (_stop(job)) return const RemoteCoverNone();
     if (hit != null) {
-      return RemoteCoverFiles(thumbPath: hit.thumbPath, fullPath: hit.fullPath);
+      return RemoteCoverFiles(
+        thumbPath: hit.thumbPath,
+        fullPath: hit.fullPath,
+        coverKey: hit.coverKey,
+      );
     }
     final url = job.url;
     if (url == null) return const RemoteCoverNone();
