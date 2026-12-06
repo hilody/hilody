@@ -52,9 +52,7 @@ class LyricsRunClient {
     'lyrics',
     lyricsScriptInput(remoteId),
     cancel,
-    (json) => json.length > lyricsIsolateThreshold
-        ? _run(() => readLyricsOutput(json))
-        : Future.value(readLyricsOutput(json)),
+    (json) => _readLyricsText(_run, json),
     (body) => body == null,
   );
 
@@ -67,9 +65,7 @@ class LyricsRunClient {
     'search',
     input,
     cancel,
-    (json) => json.length > lyricsIsolateThreshold
-        ? _run(() => readLyricsSearchOutput(json, providerId: installId))
-        : Future.value(readLyricsSearchOutput(json, providerId: installId)),
+    (json) => _readSearchText(_run, json, installId),
     (read) => read.candidates.isEmpty,
   );
 
@@ -121,6 +117,23 @@ class LyricsRunClient {
     }
   }
 }
+
+// The isolate computations are built here, outside the client: a closure made
+// inside a method would capture `this` (the client and its runner, with their
+// futures and ports), which cannot be sent to an isolate. Only the answer text
+// and the install id travel.
+Future<LyricsBody?> _readLyricsText(IsolateRunner run, String json) =>
+    json.length > lyricsIsolateThreshold
+    ? run(() => readLyricsOutput(json))
+    : Future.value(readLyricsOutput(json));
+
+Future<SearchRead> _readSearchText(
+  IsolateRunner run,
+  String json,
+  String providerId,
+) => json.length > lyricsIsolateThreshold
+    ? run(() => readLyricsSearchOutput(json, providerId: providerId))
+    : Future.value(readLyricsSearchOutput(json, providerId: providerId));
 
 /// The input of the `lyrics` script for a result id.
 ///

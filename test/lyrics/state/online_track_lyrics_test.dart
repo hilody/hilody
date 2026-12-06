@@ -7,6 +7,9 @@ import 'package:kanaru/src/lyrics/data/online/pin_store.dart';
 import 'package:kanaru/src/lyrics/domain/embedded_lyrics.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
+import 'package:kanaru/src/lyrics/domain/online/lyrics_match_keys.dart';
+import 'package:kanaru/src/lyrics/state/stored_track_lyrics_provider.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_choice_commands.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
 import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
@@ -14,6 +17,7 @@ import 'package:kanaru/src/lyrics/state/online/online_commands_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/online_lookup_providers.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
 import '../support/fake_plugin_runner.dart';
@@ -79,6 +83,199 @@ void main() {
     },
   );
 
+  Future<void> keepPin(TrackId id, String plugin) => PinStore(h.db)
+      .put(
+        id,
+        providerId: plugin,
+        providerName: 'lrclib',
+        remoteId: 'k',
+        syncedText: '[00:01.00] kept',
+        now: 1,
+      )
+      .then((_) {});
+
+  group('remote tracks', () {
+    Future<TrackId> remote({String title = 'Song'}) async {
+      final id = await song('r.flac', title: title);
+      h.resolver.answers[id] = RemoteStream(
+        Uri.parse('http://127.0.0.1:1/t/x'),
+        null,
+        installId: 'inst-1',
+        sourceName: 'Zing',
+      );
+      return id;
+    }
+
+    test('playing: searched with its tags, then shown and cached', () async {
+      final plugin = await h.installLyrics('lrclib');
+      h.runner.answer(
+        plugin,
+        'search',
+        searchAnswer([searchItem(lyrics: '[00:01.00] hello')]),
+      );
+      final id = await remote();
+      h.play(id);
+      final seen = <TrackLyrics>[];
+      final sub = h.container.listen(
+        trackLyricsProvider(id),
+        (_, n) => seen.add(n),
+        fireImmediately: true,
+      );
+      await h.until(() => sub.read() is LyricsShown);
+      expect(seen.whereType<LyricsSearching>(), isNotEmpty);
+      expect(h.runner.callsOf(plugin, 'search'), 1);
+      expect((h.runner.calls.single.input! as Map)['title'], 'Song');
+      expect((sub.read() as LyricsShown).lyrics.online!.providerId, plugin);
+      sub.close();
+
+      // Next run of the app: a new container over the same rows reads the
+      // cache and asks nobody.
+      h.container.dispose();
+      final next = h.newContainer();
+      addTearDown(next.dispose);
+      final again = next.listen(trackLyricsProvider(id), (_, _) {});
+      await h.until(() => again.read() is LyricsShown);
+      expect(h.runner.callsOf(plugin, 'search'), 1);
+    });
+
+    test('a manual choice on a remote track wins', () async {
+      final plugin = await h.installLyrics('lrclib');
+      final id = await remote();
+      await keepPin(id, plugin);
+      h.play(id);
+      final sub = watch(id);
+      await h.until(() => sub.read() is LyricsShown);
+      expect((sub.read() as LyricsShown).lyrics.online!.how.name, 'kept');
+      expect(h.runner.calls, isEmpty);
+    });
+
+    test(
+      'a plugin removed with nothing stored is unavailable (regression guard)',
+      () async {
+        await h.installLyrics('lrclib');
+        final id = await remote();
+        h.resolver.answers[id] = const Unplayable(
+          UnplayableReason.sourceRemoved,
+        );
+        h.play(id);
+        final sub = watch(id);
+        await h.until(() => sub.read() is! LyricsLoading);
+        expect(
+          sub.read(),
+          const LyricsUnavailable(UnplayableReason.sourceRemoved),
+        );
+      },
+    );
+
+    test(
+      'a plugin removed with a cached row still shows it (regression guard)',
+      () async {
+        final plugin = await h.installLyrics('lrclib');
+        final id = await remote();
+        await OnlineCacheStore(h.db).putFound(
+          songTarget().cacheKey,
+          plugin,
+          remoteId: 'x',
+          syncedText: '[00:01.00] cached',
+          remoteDurationMs: 200000,
+          now: h.clock.millisecondsSinceEpoch,
+        );
+        h.resolver.answers[id] = const Unplayable(
+          UnplayableReason.sourceRemoved,
+        );
+        h.play(id);
+        final sub = watch(id);
+        await h.until(() => sub.read() is LyricsShown);
+      },
+    );
+
+    test('a transient resolver failure still looks the lyrics up', () async {
+      final plugin = await h.installLyrics('lrclib');
+      h.runner.answer(
+        plugin,
+        'search',
+        searchAnswer([searchItem(lyrics: '[00:01.00] hello')]),
+      );
+      final id = await remote();
+      h.resolver.answers[id] = const Unplayable(UnplayableReason.remote);
+      h.play(id);
+      final sub = watch(id);
+      await h.until(() => sub.read() is LyricsShown);
+      expect(h.runner.callsOf(plugin, 'search'), 1);
+    });
+
+    test('playing, only the stored lyrics watched: no lookup', () async {
+      final plugin = await h.installLyrics('lrclib');
+      final id = await remote();
+      h.play(id);
+      final stored = h.container.listen(
+        storedTrackLyricsProvider(id),
+        (_, _) {},
+      );
+      await h.until(() => stored.read() is! LyricsLoading);
+      await pumpEventQueue();
+      await pumpEventQueue();
+      expect(
+        stored.read(),
+        const LyricsNone(reason: LyricsNoneReason.notPlaying),
+      );
+      expect(h.runner.callsOf(plugin), 0);
+    });
+
+    test('not playing: no lookup, read as not playing', () async {
+      final plugin = await h.installLyrics('lrclib');
+      final id = await remote();
+      final other = await song('b.flac', title: 'Other');
+      h.play(other);
+      final sub = watch(id);
+      await h.until(() => sub.read() is! LyricsLoading);
+      await pumpEventQueue();
+      expect(sub.read(), const LyricsNone(reason: LyricsNoneReason.notPlaying));
+      final stored = h.container.listen(
+        storedTrackLyricsProvider(id),
+        (_, _) {},
+      );
+      await h.until(() => stored.read() is! LyricsLoading);
+      expect(
+        stored.read(),
+        const LyricsNone(reason: LyricsNoneReason.notPlaying),
+      );
+      expect(h.runner.callsOf(plugin), 0);
+    });
+
+    test(
+      'the search uses the cleaned title; the cache key stays raw',
+      () async {
+        final plugin = await h.installLyrics('lrclib');
+        h.runner.answer(
+          plugin,
+          'search',
+          searchAnswer([
+            searchItem(title: 'Shape of You', lyrics: '[00:01.00] hi'),
+          ]),
+        );
+        final id = await remote(
+          title: 'Artist - Shape of You (Official Video)',
+        );
+        h.play(id);
+        final sub = watch(id);
+        await h.until(() => sub.read() is LyricsShown);
+        expect((h.runner.calls.first.input! as Map)['title'], 'Shape of You');
+        final rows = await h.db.select(h.db.onlineLyrics).get();
+        expect(
+          rows.single.cacheKey,
+          onlineLyricsCacheKey(
+            const LyricsQuery(
+              title: 'Artist - Shape of You (Official Video)',
+              artist: 'Artist',
+              duration: Duration(milliseconds: 200000),
+            ),
+          ),
+        );
+      },
+    );
+  });
+
   test('a track that is not playing never starts a lookup', () async {
     final plugin = await h.installLyrics('lrclib');
     h.runner.answer(plugin, 'search', searchAnswer([searchItem(lyrics: 'x')]));
@@ -110,17 +307,6 @@ void main() {
     expect((sub.read() as LyricsShown).lyrics.origin, LyricsOrigin.tag);
     expect(h.runner.callsOf(plugin), 0);
   });
-
-  Future<void> keepPin(TrackId id, String plugin) => PinStore(h.db)
-      .put(
-        id,
-        providerId: plugin,
-        providerName: 'lrclib',
-        remoteId: 'k',
-        syncedText: '[00:01.00] kept',
-        now: 1,
-      )
-      .then((_) {});
 
   test('a kept copy beats the file; the file choice beats the kept copy; no lookup', () async {
     final plugin = await h.installLyrics('lrclib');

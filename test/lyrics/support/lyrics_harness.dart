@@ -58,35 +58,38 @@ class LyricsHarness {
     Stream<NowPlaying>? nowPlayingStream,
   }) : runner = FakePluginRunner(slots: runnerSlots) {
     db = openTestDb();
-    container = ProviderContainer(
-      overrides: [
-        appDatabaseProvider.overrideWithValue(db),
-        settingsStoreProvider.overrideWithValue(settings),
-        localLyricsReaderProvider.overrideWithValue(reader),
-        playableResolverProvider.overrideWithValue(resolver),
-        playerPhaseOverride(phase),
-        appPathsProvider.overrideWithValue(
-          TestAppPaths.single(Directory.systemTemp),
-        ),
-        pluginRunnerProvider.overrideWithValue(runner),
-        nowPlayingProvider.overrideWith(
-          (ref) => nowPlayingStream ?? _nowPlayingStream(),
-        ),
-        lookupDebounceProvider.overrideWithValue(Duration.zero),
-        lyricsWakeTimerProvider.overrideWithValue((after, run) {
-          final timer = ManualTimer(after, run);
-          wakeTimers.add(timer);
-          return timer;
-        }),
-        lyricsParseRunnerProvider.overrideWithValue(<R>(f) async => await f()),
-        lyricsClockProvider.overrideWithValue(
-          () => clock.millisecondsSinceEpoch,
-        ),
-        onlineRandomProvider.overrideWithValue(() => 0),
-        ...extra,
-      ],
-    );
+    _overrides = [
+      appDatabaseProvider.overrideWithValue(db),
+      settingsStoreProvider.overrideWithValue(settings),
+      localLyricsReaderProvider.overrideWithValue(reader),
+      playableResolverProvider.overrideWithValue(resolver),
+      playerPhaseOverride(phase),
+      appPathsProvider.overrideWithValue(
+        TestAppPaths.single(Directory.systemTemp),
+      ),
+      pluginRunnerProvider.overrideWithValue(runner),
+      nowPlayingProvider.overrideWith(
+        (ref) => nowPlayingStream ?? _nowPlayingStream(),
+      ),
+      lookupDebounceProvider.overrideWithValue(Duration.zero),
+      lyricsWakeTimerProvider.overrideWithValue((after, run) {
+        final timer = ManualTimer(after, run);
+        wakeTimers.add(timer);
+        return timer;
+      }),
+      lyricsParseRunnerProvider.overrideWithValue(<R>(f) async => await f()),
+      lyricsClockProvider.overrideWithValue(() => clock.millisecondsSinceEpoch),
+      onlineRandomProvider.overrideWithValue(() => 0),
+      ...extra,
+    ];
+    container = ProviderContainer(overrides: _overrides);
   }
+
+  late final List<Override> _overrides;
+
+  /// A second container over the same database, reader, resolver and runner:
+  /// what a later app run sees (nothing of the first one's memory).
+  ProviderContainer newContainer() => ProviderContainer(overrides: _overrides);
 
   late final AppDatabase db;
   late final ProviderContainer container;

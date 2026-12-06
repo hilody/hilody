@@ -1,4 +1,13 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/database/tables.dart';
+import 'package:kanaru/src/lyrics/data/online/online_cache_store.dart';
+import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:kanaru/src/lyrics/ui/song_info/song_info_lyrics_section.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
@@ -9,6 +18,10 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../support/memory_settings_store.dart';
 
+import '../../../support/async_settle.dart';
+import '../../support/fake_plugin_runner.dart';
+import '../../support/lyrics_harness.dart';
+import '../../support/online_lookup_rig.dart' show songTarget;
 import 'song_info_lyrics_host.dart';
 
 const _ref = OnlineLyricsRef(
@@ -197,5 +210,113 @@ void main() {
     await show(tester, LyricsShown(synced(8)), textScale: 2);
     expect(tester.takeException(), isNull);
     expect(find.text('See all lyrics ›'), findsOneWidget);
+  });
+
+  group('an online track, with the real providers', () {
+    late LyricsHarness h;
+    setUp(() => h = LyricsHarness());
+    tearDown(() => h.dispose());
+
+    Future<TrackId> remoteTrack(WidgetTester tester) async {
+      final id = await h.addTrackRow('r.flac');
+      await (h.db.update(
+        h.db.tracks,
+      )..where((t) => t.id.equals(id.value))).write(
+        const TracksCompanion(
+          title: Value('Song'),
+          artist: Value('Artist'),
+          durationMs: Value(200000),
+        ),
+      );
+      h.resolver.answers[id] = RemoteStream(
+        Uri.parse('http://127.0.0.1:1/t/x'),
+        null,
+        installId: 'inst-1',
+        sourceName: 'Zing',
+      );
+      return id;
+    }
+
+    Future<void> pumpSection(WidgetTester tester, TrackId id) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: h.container,
+          child: MaterialApp(
+            theme: buildKanaruTheme(brightness: Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ListView(
+                children: [SongInfoLyricsSection(trackId: id.value)],
+              ),
+            ),
+          ),
+        ),
+      );
+      await pumpUntil(
+        tester,
+        () =>
+            find.text('Lyrics').evaluate().isNotEmpty &&
+            find.byType(LyricsSectionSkeleton).evaluate().isEmpty,
+        what: 'the lyrics group to leave its skeleton',
+      );
+    }
+
+    testWidgets('not playing, nothing stored: the group says no lyrics yet', (
+      tester,
+    ) async {
+      late TrackId id;
+      await tester.runAsync(() async => id = await remoteTrack(tester));
+      await pumpSection(tester, id);
+      expect(find.text('Lyrics'), findsOneWidget);
+      expect(find.text('No lyrics yet'), findsOneWidget);
+      expect(h.runner.calls, isEmpty);
+    });
+
+    testWidgets('after a lookup while playing: source row and preview', (
+      tester,
+    ) async {
+      late TrackId id;
+      late ProviderSubscription<TrackLyrics> sub;
+      await tester.runAsync(() async {
+        id = await remoteTrack(tester);
+        final plugin = await h.installLyrics('lrclib');
+        h.runner.answer(
+          plugin,
+          'search',
+          searchAnswer([searchItem(lyrics: '[00:01.00] found line')]),
+        );
+        h.play(id);
+        sub = h.container.listen(trackLyricsProvider(id), (_, _) {});
+        await h.until(() => sub.read() is LyricsShown);
+      });
+      addTearDown(sub.close);
+      await pumpSection(tester, id);
+      expect(find.text('Lyrics'), findsOneWidget);
+      expect(find.textContaining('found automatically'), findsOneWidget);
+      expect(find.text('found line'), findsOneWidget);
+    });
+
+    testWidgets(
+      'cached online lyrics: the group shows them (regression guard)',
+      (tester) async {
+        late TrackId id;
+        await tester.runAsync(() async {
+          id = await remoteTrack(tester);
+          final plugin = await h.installLyrics('lrclib');
+          await OnlineCacheStore(h.db).putFound(
+            songTarget().cacheKey,
+            plugin,
+            remoteId: 'x',
+            syncedText: '[00:01.00] cached line',
+            remoteDurationMs: 200000,
+            now: h.clock.millisecondsSinceEpoch,
+          );
+        });
+        await pumpSection(tester, id);
+        expect(find.text('cached line'), findsOneWidget);
+        expect(find.text('No lyrics yet'), findsNothing);
+      },
+    );
   });
 }

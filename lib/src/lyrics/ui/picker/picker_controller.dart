@@ -5,18 +5,24 @@ import 'package:logging/logging.dart';
 
 import '../../../media/domain/track_id.dart';
 import '../../domain/lyrics_facts.dart';
+import '../../domain/online/lyrics_match_keys.dart';
 import '../../domain/online/online_search_state.dart';
 import '../../state/online/online_search_provider.dart';
 import '../../state/track_lyrics_providers.dart';
 
 final _log = Logger('lyrics_picker');
 
-/// The text the picker starts from: "title artist" of the song, empty when it
-/// has neither.
+/// The text the picker starts from: "title artist" of the song, cleaned of
+/// video and channel noise like an automatic search, empty when it has
+/// neither.
 String defaultQueryText(LyricsFacts? facts) {
+  final title = facts?.title;
+  final artist = facts?.artist;
   final parts = [
-    facts?.title?.trim() ?? '',
-    facts?.artist?.trim() ?? '',
+    title == null || title.trim().isEmpty
+        ? ''
+        : searchTitle(title, artist: artist, artists: facts!.artists),
+    artist == null ? '' : searchArtist(artist),
   ].where((p) => p.isNotEmpty);
   return parts.join(' ');
 }

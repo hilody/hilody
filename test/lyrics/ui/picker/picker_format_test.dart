@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics_facts.dart';
 import 'package:kanaru/src/lyrics/ui/picker/picker_controller.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/lyrics/ui/picker/picker_format.dart';
 
 import 'picker_harness.dart';
@@ -42,6 +44,20 @@ void main() {
   group('defaultQueryText', () {
     test('title and artist', () {
       expect(defaultQueryText(songFacts()), 'Song Singer');
+    });
+
+    test('video noise and an artist head are left out', () {
+      final facts = LyricsFacts(
+        trackId: const TrackId(1),
+        trackRevision: null,
+        lrcLocator: null,
+        lrcRevision: null,
+        off: false,
+        title: 'Singer - Song (Official Video)',
+        artist: 'Singer - Topic',
+        artists: const ['Singer'],
+      );
+      expect(defaultQueryText(facts), 'Song Singer');
     });
 
     test('nothing known', () {

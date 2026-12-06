@@ -117,7 +117,7 @@ void main() {
     await h.until(() => sub.read() is LyricsNoSource);
   });
 
-  test('a remote stream is unavailable and nothing is read', () async {
+  test('a remote stream has no local lyrics and nothing is read', () async {
     final id = await h.addTrackRow('a.flac');
     h.resolver.answers[id] = RemoteStream(
       Uri.parse('http://127.0.0.1:1/t/x'),
@@ -126,7 +126,8 @@ void main() {
       sourceName: 'Zing',
     );
     final sub = await watch(id);
-    expect(sub.read(), const LyricsUnavailable(UnplayableReason.remote));
+    expect(sub.read(), isNot(isA<LyricsUnavailable>()));
+    expect(sub.read(), const LyricsNoSource());
     expect(h.reader.tagReads, isEmpty);
   });
 
