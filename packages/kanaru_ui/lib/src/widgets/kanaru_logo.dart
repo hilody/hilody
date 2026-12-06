@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The Hilody app icon (dark squircle, white stem, coral wedge) in fixed
-/// colours, so it is never theme-tinted (a tinted one-colour glyph looked
-/// poor). Mirrors the scalable app icon
+/// The Hilody app icon (dark squircle, two white stems, coral play triangle)
+/// in fixed colours, so it is never theme-tinted (a tinted one-colour glyph
+/// looked poor). Mirrors the scalable app icon
 /// `packaging/linux/icons/hicolor/scalable/apps/io.github.hilody.hilody.svg`
 /// (viewBox 128); change both together (`packaging/branding/README.md`).
 class KanaruLogo extends StatelessWidget {
@@ -32,7 +32,7 @@ class KanaruLogo extends StatelessWidget {
 abstract final class KanaruLogoColors {
   static const background = Color(0xFF1B1F2A);
   static const stem = Color(0xFFFFFFFF);
-  static const wedge = Color(0xFFFFB4A2);
+  static const play = Color(0xFFFFB4A2);
 }
 
 /// Side of the icon's source viewBox.
@@ -47,26 +47,30 @@ Path kanaruLogoBackground(double size) => _scaled(
   size,
 );
 
-/// White stem for a [size] square.
+/// The two white stems for a [size] square.
 @visibleForTesting
-Path kanaruLogoStem(double size) => _scaled(
-  Path()..addRRect(RRect.fromLTRBR(30, 28, 46, 100, const Radius.circular(8))),
-  size,
-);
-
-/// Rounded wedge for a [size] square.
-@visibleForTesting
-Path kanaruLogoWedge(double size) {
-  const corner = Radius.circular(6);
+Path kanaruLogoStems(double size) {
+  const corner = Radius.circular(8);
   return _scaled(
     Path()
-      ..moveTo(52.441, 59.169)
-      ..lineTo(90.441, 31.169)
-      ..arcToPoint(const Offset(100, 36), radius: corner)
-      ..lineTo(100, 92)
-      ..arcToPoint(const Offset(90.441, 96.831), radius: corner)
-      ..lineTo(52.441, 68.831)
-      ..arcToPoint(const Offset(52.441, 59.169), radius: corner)
+      ..addRRect(RRect.fromLTRBR(26, 28, 42, 100, corner))
+      ..addRRect(RRect.fromLTRBR(86, 28, 102, 100, corner)),
+    size,
+  );
+}
+
+/// Rounded play triangle between the stems for a [size] square.
+@visibleForTesting
+Path kanaruLogoPlay(double size) {
+  const leftCorner = Radius.circular(4.5);
+  return _scaled(
+    Path()
+      ..moveTo(51, 47.5)
+      ..arcToPoint(const Offset(57.8, 43.6), radius: leftCorner)
+      ..lineTo(78.8, 59.8)
+      ..arcToPoint(const Offset(78.8, 68.2), radius: const Radius.circular(5.2))
+      ..lineTo(57.8, 84.4)
+      ..arcToPoint(const Offset(51, 80.5), radius: leftCorner)
       ..close(),
     size,
   );
@@ -86,11 +90,11 @@ class KanaruLogoPainter extends CustomPainter {
   const KanaruLogoPainter();
 
   static final _background = kanaruLogoBackground(_viewBox);
-  static final _stem = kanaruLogoStem(_viewBox);
-  static final _wedge = kanaruLogoWedge(_viewBox);
+  static final _stems = kanaruLogoStems(_viewBox);
+  static final _play = kanaruLogoPlay(_viewBox);
   static final _backgroundPaint = Paint()..color = KanaruLogoColors.background;
   static final _stemPaint = Paint()..color = KanaruLogoColors.stem;
-  static final _wedgePaint = Paint()..color = KanaruLogoColors.wedge;
+  static final _playPaint = Paint()..color = KanaruLogoColors.play;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -99,8 +103,8 @@ class KanaruLogoPainter extends CustomPainter {
       ..save()
       ..scale(scale)
       ..drawPath(_background, _backgroundPaint)
-      ..drawPath(_stem, _stemPaint)
-      ..drawPath(_wedge, _wedgePaint)
+      ..drawPath(_stems, _stemPaint)
+      ..drawPath(_play, _playPaint)
       ..restore();
   }
 

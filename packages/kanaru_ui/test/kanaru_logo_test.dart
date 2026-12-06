@@ -35,7 +35,7 @@ void main() {
   test('colors are the fixed icon colors', () {
     expect(KanaruLogoColors.background, const Color(0xFF1B1F2A));
     expect(KanaruLogoColors.stem, const Color(0xFFFFFFFF));
-    expect(KanaruLogoColors.wedge, const Color(0xFFFFB4A2));
+    expect(KanaruLogoColors.play, const Color(0xFFFFB4A2));
   });
 
   testWidgets('does not change with the theme', (tester) async {
@@ -61,34 +61,51 @@ void main() {
 
   test('stem bounds follow the SVG and scale with size', () {
     _expectRect(
-      kanaruLogoStem(128).getBounds(),
-      const Rect.fromLTRB(30, 28, 46, 100),
+      kanaruLogoStems(128).getBounds(),
+      const Rect.fromLTRB(26, 28, 102, 100),
     );
     _expectRect(
-      kanaruLogoStem(64).getBounds(),
-      const Rect.fromLTRB(15, 14, 23, 50),
+      kanaruLogoStems(64).getBounds(),
+      const Rect.fromLTRB(13, 14, 51, 50),
     );
   });
 
-  test('wedge has the notch, interior and rounded corners', () {
-    final wedge = kanaruLogoWedge(128);
-    final stem = kanaruLogoStem(128);
-    expect(wedge.contains(const Offset(80, 64)), isTrue);
-    expect(wedge.contains(const Offset(49, 64)), isFalse);
-    expect(stem.contains(const Offset(49, 64)), isFalse);
-    // Square corners would contain these points; the arcs round them off.
-    expect(wedge.contains(const Offset(99.5, 31.5)), isFalse);
-    expect(wedge.contains(const Offset(99.5, 96.5)), isFalse);
-    expect(wedge.contains(const Offset(99, 40)), isTrue);
-    final bounds = wedge.getBounds();
-    expect(bounds.right, closeTo(100, 0.01));
+  test('two separate rounded stems', () {
+    final stems = kanaruLogoStems(128);
+    expect(stems.contains(const Offset(34, 64)), isTrue);
+    expect(stems.contains(const Offset(94, 64)), isTrue);
+    // The space between the stems is open.
+    expect(stems.contains(const Offset(44, 64)), isFalse);
+    expect(stems.contains(const Offset(64, 64)), isFalse);
+    expect(stems.contains(const Offset(84, 64)), isFalse);
+    // Rounded ends: the square corners are cut off, the end centres stay.
+    expect(stems.contains(const Offset(26.5, 28.5)), isFalse);
+    expect(stems.contains(const Offset(101.5, 99.5)), isFalse);
+    expect(stems.contains(const Offset(34, 28.5)), isTrue);
+    expect(stems.contains(const Offset(94, 99.5)), isTrue);
+  });
+
+  test('play triangle sits between the stems with rounded corners', () {
+    final play = kanaruLogoPlay(128);
+    final stems = kanaruLogoStems(128);
+    expect(play.contains(const Offset(65, 64)), isTrue);
+    // Flat left side at x = 51, clear of both stems.
+    expect(play.contains(const Offset(51.5, 64)), isTrue);
+    expect(play.contains(const Offset(50.5, 64)), isFalse);
+    for (final gap in const [Offset(46, 64), Offset(83, 64)]) {
+      expect(play.contains(gap), isFalse);
+      expect(stems.contains(gap), isFalse);
+    }
+    // Sharp corners would reach these points; the arcs round them off.
+    expect(play.contains(const Offset(82.5, 64)), isFalse);
+    expect(play.contains(const Offset(51.5, 40)), isFalse);
+    expect(play.contains(const Offset(51.5, 88)), isFalse);
     // Probes inside each arc's bulge: a flipped arc direction misses them.
-    expect(wedge.contains(const Offset(97, 32)), isTrue);
-    expect(wedge.contains(const Offset(97, 96)), isTrue);
-    expect(wedge.contains(const Offset(50.5, 64)), isTrue);
-    // The left arc bulges to x = 50.0 (getBounds is control-point loose).
-    expect(wedge.contains(const Offset(50.2, 64)), isTrue);
-    expect(wedge.contains(const Offset(49.8, 64)), isFalse);
+    // The tip arc bulges to x = 80.93.
+    expect(play.contains(const Offset(80.5, 64)), isTrue);
+    expect(play.contains(const Offset(81.3, 64)), isFalse);
+    expect(play.contains(const Offset(53, 44.5)), isTrue);
+    expect(play.contains(const Offset(53, 83.5)), isTrue);
   });
 
   test('geometry and colors match the scalable SVG icon', () {
@@ -99,18 +116,19 @@ void main() {
     for (final literal in [
       'rx="30"',
       'fill="#1B1F2A"',
-      'x="30" y="28" width="16" height="72" rx="8"',
+      'x="26" y="28" width="16" height="72" rx="8"',
+      'x="86" y="28" width="16" height="72" rx="8"',
       'fill="#FFFFFF"',
-      'd="M52.441 59.169 L90.441 31.169 A6 6 0 0 1 100 36 L100 92 '
-          'A6 6 0 0 1 90.441 96.831 L52.441 68.831 '
-          'A6 6 0 0 1 52.441 59.169 Z"',
+      'd="M51 47.5 A4.5 4.5 0 0 1 57.8 43.6 L78.8 59.8 '
+          'A5.2 5.2 0 0 1 78.8 68.2 L57.8 84.4 '
+          'A4.5 4.5 0 0 1 51 80.5 Z"',
       'fill="#FFB4A2"',
     ]) {
       expect(svg, contains(literal));
     }
     expect(KanaruLogoColors.background, const Color(0xFF1B1F2A));
     expect(KanaruLogoColors.stem, const Color(0xFFFFFFFF));
-    expect(KanaruLogoColors.wedge, const Color(0xFFFFB4A2));
+    expect(KanaruLogoColors.play, const Color(0xFFFFB4A2));
   });
 
   testWidgets('announces the label when given, else is excluded', (
