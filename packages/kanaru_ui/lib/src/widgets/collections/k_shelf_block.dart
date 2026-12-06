@@ -1,4 +1,3 @@
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
@@ -10,8 +9,8 @@ import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
 import '../k_icon_button.dart';
+import 'shelf_drag_row.dart';
 
-part 'k_shelf_block_body.dart';
 part 'k_shelf_block_head.dart';
 
 /// Rounded card around a titled, collapsible row of fixed-width items
@@ -81,7 +80,7 @@ class KShelfBlock extends StatelessWidget {
         : KMotion.normal;
     final body = SizedBox(
       height: height + _bodyBottom,
-      child: _BodyRow(
+      child: ShelfDragRow(
         itemCount: itemCount,
         itemBuilder: itemBuilder,
         itemWidth: itemWidth,

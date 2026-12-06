@@ -22,9 +22,7 @@ void main() {
     );
   });
 
-  testWidgets('a desktop shelf of more than four cards has arrows', (
-    tester,
-  ) async {
+  testWidgets('a desktop search shelf has no arrows and no ›', (tester) async {
     final shelf = SearchResults(
       sections: [
         PageSection(
@@ -43,13 +41,15 @@ void main() {
       rowsLoaded: 0,
     );
     await openResults(tester, shelf, width: 1280);
-    expect(byIconButton('Cuộn lùi'), findsOneWidget);
-    expect(byIconButton('Cuộn tới'), findsOneWidget);
+    expect(byIconButton('Cuộn lùi'), findsNothing);
+    expect(byIconButton('Cuộn tới'), findsNothing);
+    expect(byIconButton('Xem tất cả'), findsNothing);
   });
 
-  testWidgets('a mobile shelf has no arrows', (tester) async {
+  testWidgets('a mobile search shelf has no arrows and no ›', (tester) async {
     await openResults(tester, resultsOf());
     expect(byIconButton('Cuộn tới'), findsNothing);
+    expect(byIconButton('Xem tất cả'), findsNothing);
   });
 
   testWidgets('mobile content uses the whole width', (tester) async {

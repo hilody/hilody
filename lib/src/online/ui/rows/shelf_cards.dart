@@ -24,11 +24,13 @@ List<OnlineCard> shelfTracks(PageSection section) {
 }
 
 /// The sliver of a `shelf` section: a sideways row of [OnlineCardTile]s. A
-/// track card plays the shelf's tracks from it on [listKey].
+/// track card plays the shelf's tracks from it on [listKey]. [onSeeAll] adds
+/// the `›` of the title (null: a plain title).
 List<Widget> shelfSlivers(
   BuildContext context,
   PageSection section, {
   required OnlineListKey listKey,
+  VoidCallback? onSeeAll,
 }) {
   final l10n = AppLocalizations.of(context);
   final desktop = FormFactor.of(context) == FormFactor.desktop;
@@ -45,8 +47,9 @@ List<Widget> shelfSlivers(
           itemWidth: width,
           height: width + KGridCard.footerExtent(scaler),
           padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
-          scrollBackLabel: l10n.onlineShelfScrollBack,
-          scrollForwardLabel: l10n.onlineShelfScrollForward,
+          onSeeAll: onSeeAll,
+          seeAllTooltip: l10n.libraryShelfSeeAll,
+          seeAllLabel: l10n.onlineSeeAllOf(section.title ?? ''),
           itemBuilder: (_, i) => Consumer(
             builder: (context, ref, _) => OnlineCardTile(
               card: section.cards[i],

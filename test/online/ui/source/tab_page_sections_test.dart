@@ -57,10 +57,33 @@ void main() {
     );
   });
 
-  testWidgets('no arrow on five rows or a shelf', (tester) async {
+  testWidgets('no arrow on five rows; the titled shelf has one', (
+    tester,
+  ) async {
     await pumpTab(
       tester,
       readyPage(loadedSections([listSection('Hot', 5), _shelf(9)])),
+      height: 2000,
+      withRouter: true,
+    );
+    expect(byIconButton('Xem tất cả'), findsOneWidget);
+    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('see all /online/source/audius/more?from=tab&tab=0&s=1'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('an untitled shelf has no arrow', (tester) async {
+    const untitled = PageSection(layout: SectionLayout.shelf, cards: []);
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedSections([
+          PageSection(layout: untitled.layout, cards: _shelf(5).cards),
+        ]),
+      ),
       height: 2000,
     );
     expect(byIconButton('Xem tất cả'), findsNothing);
@@ -123,20 +146,14 @@ void main() {
     }
   });
 
-  testWidgets('shelf arrows show on desktop for more than four cards', (
-    tester,
-  ) async {
+  testWidgets('a desktop shelf has no ‹ › buttons, only the ›', (tester) async {
     await pumpTab(tester, readyPage(loadedSections([_shelf(6)])), width: 1280);
-    expect(byIconButton('Cuộn lùi'), findsOneWidget);
-    expect(byIconButton('Cuộn tới'), findsOneWidget);
-  });
-
-  testWidgets('shelf arrows stay away for four cards', (tester) async {
-    await pumpTab(tester, readyPage(loadedSections([_shelf(4)])), width: 1280);
+    expect(byIconButton('Cuộn lùi'), findsNothing);
     expect(byIconButton('Cuộn tới'), findsNothing);
+    expect(byIconButton('Xem tất cả'), findsOneWidget);
   });
 
-  testWidgets('shelf arrows stay away on mobile', (tester) async {
+  testWidgets('a mobile shelf has no ‹ › buttons', (tester) async {
     await pumpTab(tester, readyPage(loadedSections([_shelf(6)])));
     expect(byIconButton('Cuộn tới'), findsNothing);
   });
