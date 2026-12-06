@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/detail/detail_header.dart';
+import '../../../library/ui/detail/detail_tint.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_state.dart';
 import '../../state/detail/online_detail_controller.dart';
+import '../rows/online_card_cover.dart';
 import '../rows/online_card_kind_label.dart';
 import '../search/online_locations.dart';
 import '../search/online_source_gate.dart';
@@ -101,7 +103,18 @@ class _Loaded extends ConsumerWidget {
     final loaded = state is DetailLoaded ? state : null;
     final empty =
         loaded != null && loaded.rows.isEmpty && loaded.sections.isEmpty;
+    // The tint follows the cover the hero shows: only a loaded page with a
+    // hero has one; the skeleton waits plain, failures and the empty view none.
+    final tint = switch (state) {
+      DetailLoading() => const DetailTint(loading: true),
+      DetailLoaded(:final header) when !empty => watchRemoteCoverTint(
+        ref,
+        onlineItemCoverRef(installId, kind, id, header.artworkUrl),
+      ),
+      _ => DetailTint.none,
+    };
     return DetailFrame(
+      tint: tint,
       title: loaded?.header.title ?? '',
       titleInContent: !empty,
       fallback: OnlineLocations.root,
