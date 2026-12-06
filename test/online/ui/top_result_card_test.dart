@@ -485,4 +485,22 @@ void main() {
     expect(covers.loads.single.ref.installId, sourceId);
     expect(covers.loads.single.ref.itemId, 'top-1');
   });
+
+  testWidgets(
+    'the artist card cover has a round outline, a track a square one',
+    (tester) async {
+      await _pump(tester, artistCard);
+      await tester.pump();
+      var d =
+          tester.widget<DecoratedBox>(find.byKey(kCoverOutlineKey)).decoration
+              as BoxDecoration;
+      expect(d.shape, BoxShape.circle);
+      await _pump(tester, albumCard);
+      await tester.pump();
+      d =
+          tester.widget<DecoratedBox>(find.byKey(kCoverOutlineKey)).decoration
+              as BoxDecoration;
+      expect(d.shape, BoxShape.rectangle);
+    },
+  );
 }

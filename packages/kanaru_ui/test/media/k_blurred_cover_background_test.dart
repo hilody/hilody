@@ -170,4 +170,68 @@ void main() {
       expect(at, 1.0);
     });
   });
+
+  group('cover outline', () {
+    Widget host(Widget child) => Directionality(
+      textDirection: TextDirection.ltr,
+      child: MediaQuery(
+        data: const MediaQueryData(),
+        child: Theme(
+          data: ThemeData(),
+          child: Center(child: child),
+        ),
+      ),
+    );
+
+    BoxDecoration outline(WidgetTester tester) =>
+        tester.widget<DecoratedBox>(find.byKey(kCoverOutlineKey)).decoration
+            as BoxDecoration;
+
+    const cover = KCover(image: null, size: 48, placeholderSeed: 'a');
+
+    testWidgets('a cover in the backdrop has a 1 dp white 25 % outline', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          const SizedBox(
+            width: 100,
+            height: 100,
+            child: KBlurredCoverBackground(
+              image: null,
+              palette: null,
+              child: cover,
+            ),
+          ),
+        ),
+      );
+      final d = outline(tester);
+      expect(d.shape, BoxShape.rectangle);
+      expect(d.borderRadius, KRadius.sm);
+      final side = (d.border! as Border).top;
+      expect(side.width, 1);
+      expect(side.color, const Color(0x40FFFFFF));
+    });
+
+    testWidgets('a round cover gets a round outline', (tester) async {
+      await tester.pumpWidget(
+        host(
+          const KCoverOutlineScope(
+            child: KCover(
+              image: null,
+              size: 48,
+              placeholderSeed: 'a',
+              circle: true,
+            ),
+          ),
+        ),
+      );
+      expect(outline(tester).shape, BoxShape.circle);
+    });
+
+    testWidgets('a cover outside the backdrop has none', (tester) async {
+      await tester.pumpWidget(host(cover));
+      expect(find.byKey(kCoverOutlineKey), findsNothing);
+    });
+  });
 }

@@ -41,6 +41,23 @@ class KCoverPlaceholderColors {
   final Color ink;
 }
 
+/// Key of the outline a [KCover] draws inside a [KCoverOutlineScope], for
+/// tests.
+const kCoverOutlineKey = ValueKey<String>('kCoverOutline');
+
+/// Covers below this widget get a 1 dp white 25 % outline on their own shape,
+/// so a small cover does not melt into a backdrop made from the same picture
+/// ([KBlurredCoverBackground] provides it). Covers elsewhere have none.
+class KCoverOutlineScope extends InheritedWidget {
+  const KCoverOutlineScope({super.key, required super.child});
+
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<KCoverOutlineScope>() != null;
+
+  @override
+  bool updateShouldNotify(KCoverOutlineScope oldWidget) => false;
+}
+
 /// Square (or round) cover art. Decodes at `size x devicePixelRatio`, shows
 /// the loading box while decoding, fades the image in and falls back to a
 /// placeholder (colour picked from [placeholderSeed]) when [image] is null or
@@ -91,9 +108,12 @@ class KCover extends StatelessWidget {
   Widget build(BuildContext context) {
     if (loading) {
       final box = _LoadingBox(size: size);
-      return circle
-          ? ClipOval(child: box)
-          : ClipRRect(borderRadius: radius ?? KRadius.sm, child: box);
+      return _outlined(
+        context,
+        circle
+            ? ClipOval(child: box)
+            : ClipRRect(borderRadius: radius ?? KRadius.sm, child: box),
+      );
     }
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final px = (size * dpr).ceil();
@@ -134,9 +154,29 @@ class KCover extends StatelessWidget {
               );
             },
           );
-    return circle
-        ? ClipOval(child: content)
-        : ClipRRect(borderRadius: radius ?? KRadius.sm, child: content);
+    return _outlined(
+      context,
+      circle
+          ? ClipOval(child: content)
+          : ClipRRect(borderRadius: radius ?? KRadius.sm, child: content),
+    );
+  }
+
+  /// Inside a [KCoverOutlineScope]: the clipped cover with a 1 dp white 25 %
+  /// border on top, following its shape.
+  Widget _outlined(BuildContext context, Widget clipped) {
+    if (!KCoverOutlineScope.of(context)) return clipped;
+    const side = BorderSide(color: Color(0x40FFFFFF));
+    return DecoratedBox(
+      key: kCoverOutlineKey,
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        shape: circle ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: circle ? null : radius ?? KRadius.sm,
+        border: Border.fromBorderSide(side),
+      ),
+      child: clipped,
+    );
   }
 }
 

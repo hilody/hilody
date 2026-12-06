@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_motion.dart';
+import '../k_cover.dart';
 import '../k_icon_button_colors.dart';
 import 'blurred_cover_scrim.dart';
 
@@ -30,6 +31,7 @@ const _bleed = 24.0;
 /// - [image] / [palette]: both null or empty = not known: the neutral dark
 ///   surface only. When both are there the picture and the scrim fade in over
 ///   [KMotion.coverFade] (at once with animations off).
+/// - Covers ([KCover]) inside [child] get a 1 dp white 25 % outline.
 /// - [child] gets a white foreground in either theme: `onSurface` white,
 ///   `onSurfaceVariant` white 85 %, `primary` white (focus ring, filled icon)
 ///   with a dark `onPrimary` (a filled button is white with a dark label),
@@ -94,9 +96,13 @@ class KBlurredCoverBackground extends StatelessWidget {
           child: KIconButtonColors(
             rest: white,
             hover: white,
-            child: DefaultTextStyle.merge(
-              style: const TextStyle(color: white),
-              child: child,
+            // Covers on the card get a thin white outline (the picture
+            // behind is the same image).
+            child: KCoverOutlineScope(
+              child: DefaultTextStyle.merge(
+                style: const TextStyle(color: white),
+                child: child,
+              ),
             ),
           ),
         ),
