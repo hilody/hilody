@@ -14,7 +14,7 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/seek_bar_style_provider.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KFocusRing, KSeekGestureArea;
+import 'package:kanaru_ui/kanaru_ui.dart' show KFocusRing;
 
 import 'support/fixtures.dart';
 import 'support/harness.dart';
