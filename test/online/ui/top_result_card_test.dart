@@ -339,11 +339,25 @@ void main() {
     });
   });
 
-  group('tint', () {
-    CoverTintBackground tint(WidgetTester tester) =>
-        tester.widget<CoverTintBackground>(find.byType(CoverTintBackground));
+  group('backdrop', () {
+    // The blurred picture: a resized image drawn to cover at high quality.
+    final backdropImage = find.byWidgetPredicate(
+      (w) =>
+          w is Image &&
+          w.image is ResizeImage &&
+          w.fit == BoxFit.cover &&
+          w.filterQuality == FilterQuality.high,
+    );
+    KBlurredCoverBackground back(WidgetTester tester) => tester
+        .widget<KBlurredCoverBackground>(find.byType(KBlurredCoverBackground));
 
-    testWidgets('no palette before the colours are known', (tester) async {
+    const files = RemoteCoverFiles(
+      thumbPath: '/cache/online-covers/g/c.thumb.jpg',
+      fullPath: '/cache/online-covers/g/c.full.jpg',
+    );
+
+    testWidgets('neutral surface with no picture and no palette before the '
+        'cover and its colours are known', (tester) async {
       await _pump(
         tester,
         topSong,
@@ -353,12 +367,13 @@ void main() {
           ),
         ],
       );
-      expect(tint(tester).palette, isNull);
-      expect(tint(tester).loading, isTrue);
+      expect(back(tester).image, isNull);
+      expect(back(tester).palette, isNull);
+      expect(backdropImage, findsNothing);
     });
 
-    testWidgets('the cover palette once they are; shares the thumbnail load '
-        'and keeps the primary colour readable', (tester) async {
+    testWidgets('a small picture of the thumbnail and the palette once known; '
+        'one request for both, not urgent', (tester) async {
       final urgent = <bool>[];
       await _pump(
         tester,
@@ -370,15 +385,77 @@ void main() {
               CoverColors(seed: 0xFF000001, palette: [0xFF112233]),
             );
           }),
+          remoteCoverProvider.overrideWith((ref, request) {
+            urgent.add(request.urgent);
+            return files;
+          }),
         ],
       );
-      expect(tint(tester).palette, [const Color(0xFF112233)]);
-      expect(tint(tester).loading, isFalse);
+      expect(back(tester).palette, [const Color(0xFF112233)]);
+      final image = back(tester).image! as ResizeImage;
+      expect((image.imageProvider as FileImage).file.path, files.thumbPath);
+      expect(image.width, lessThanOrEqualTo(64));
+      expect(backdropImage, findsOneWidget);
       expect(urgent, isNotEmpty);
       expect(urgent, everyElement(isFalse));
-      final scheme = Theme.of(tester.element(find.byType(CoverTintBackground)))
-          .colorScheme;
-      expect(tint(tester).nonText, [scheme.primary]);
+    });
+
+    Color? colour(WidgetTester tester, String text) =>
+        tester.widget<Text>(find.text(text)).style?.color;
+
+    void expectWhite(WidgetTester tester) {
+      expect(colour(tester, 'Blinding Lights'), const Color(0xFFFFFFFF));
+      final line = colour(tester, 'The Weeknd')!;
+      expect(line.withValues(alpha: 1), const Color(0xFFFFFFFF));
+      expect(line.a, closeTo(0.85, 0.01));
+      final theme = Theme.of(tester.element(find.text('Blinding Lights')));
+      expect(theme.colorScheme.brightness, Brightness.light);
+      expect(theme.colorScheme.primary, const Color(0xFFFFFFFF));
+    }
+
+    testWidgets('the focus ring sits outside the card and uses the page '
+        'primary', (tester) async {
+      await _pump(tester, topSong);
+      final ring = find.byType(KFocusRing);
+      expect(
+        find.descendant(
+          of: find.byType(KBlurredCoverBackground),
+          matching: ring,
+        ),
+        findsNothing,
+      );
+      final page = Theme.of(tester.element(ring)).colorScheme.primary;
+      expect(page, isNot(const Color(0xFFFFFFFF)));
+      expect(tester.widget<KFocusRing>(ring).inset, 2);
+    });
+
+    testWidgets('title and lines are white in the light theme before the '
+        'picture', (tester) async {
+      await _pump(
+        tester,
+        topSong,
+        extra: [
+          remoteCoverColorsProvider.overrideWith(
+            (ref, request) => const AsyncLoading(),
+          ),
+        ],
+      );
+      expectWhite(tester);
+    });
+
+    testWidgets('and the same white once the picture is there', (tester) async {
+      await _pump(
+        tester,
+        topSong,
+        extra: [
+          remoteCoverColorsProvider.overrideWith(
+            (ref, request) => const AsyncData(
+              CoverColors(seed: 0xFFF5F2EA, palette: [0xFFF5F2EA]),
+            ),
+          ),
+        ],
+      );
+      expectWhite(tester);
     });
   });
 

@@ -1,9 +1,13 @@
+import 'dart:io' show File;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../library/ui/detail/detail_tint.dart';
+import '../../../media/domain/remote_covers.dart';
+import '../../../media/state/remote_cover_colors_provider.dart';
+import '../../../media/state/remote_covers_provider.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart' show copyableLinkProvider;
 import '../../state/search/online_list_key.dart' show OnlineListKey;
@@ -19,8 +23,9 @@ import 'online_top_result_text.dart';
 /// for an album, playlist or artist with a page; only ⋮ when the card has no
 /// page but a link to copy). What the card itself does is
 /// [OnlineCardActions]' rule: a track plays with [onPlay] and opens the song
-/// menu; an album, playlist or artist opens its page. The cover palette tints
-/// the surface once known.
+/// menu; an album, playlist or artist opens its page. The surface is the
+/// cover blurred under a
+/// dark scrim with a white foreground ([KBlurredCoverBackground]).
 ///
 /// Mobile puts the group on its own row under the head (card 160 high with
 /// it, 96 without); desktop puts it at the end of the head row (96).
@@ -98,6 +103,43 @@ class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
     );
   }
 
+  /// The small cover picture and the palette of the card's cover: the same
+  /// requests as the card's cover thumbnail, so one load serves all three.
+  ({ImageProvider? image, List<Color>? palette}) _watchBackdrop(WidgetRef ref) {
+    final request = (
+      ref: onlineCardCoverRef(widget.listKey.installId, widget.card),
+      urgent: false,
+    );
+    final cover = ref.watch(remoteCoverProvider(request)).value;
+    final colors = ref.watch(remoteCoverColorsProvider(request)).value;
+    final palette = colors == null
+        ? null
+        : [
+            for (final c
+                in colors.palette.isEmpty ? [colors.seed] : colors.palette)
+              Color(c),
+          ];
+    return (
+      image: cover is RemoteCoverFiles ? _imageOf(cover.thumbPath) : null,
+      palette: palette,
+    );
+  }
+
+  String? _imagePath;
+  ImageProvider? _image;
+
+  /// One provider per cover file, so a rebuild keeps the same image.
+  ImageProvider _imageOf(String path) {
+    if (path != _imagePath || _image == null) {
+      _imagePath = path;
+      _image = ResizeImage(FileImage(File(path)), width: _decodeWidth);
+    }
+    return _image!;
+  }
+
+  /// Width the cover is decoded at: small, the scaling up is the blur.
+  static const _decodeWidth = 48;
+
   bool _linkCopyable(WidgetRef ref) {
     final url = widget.card.webUrl;
     return url != null &&
@@ -109,7 +151,6 @@ class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
 
   Widget _surface(BuildContext context, VoidCallback? tap, bool linkCopyable) {
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final card = widget.card;
     final isTrack = card.kind == OnlineCardKind.track;
@@ -141,28 +182,22 @@ class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
       // With an action the surface's own ink takes focus, with buttons they
       // do; a card with neither still takes it so a keyboard user can land.
       canRequestFocus: tap == null && buttons == null,
+      // The ring is outside the dark surface, so it reads the page theme's
+      // `primary`, not the card's white. The key moves the surface, with its
+      // focus, between the ring's two shapes.
       child: KFocusRing(
         focused: _focused,
         radius: KRadius.lg,
         inset: 2,
-        // The tint sits under the ink: the Material is transparent so the
-        // hover / pressed layers and the cover tint both show.
         child: ClipRRect(
           key: _surfaceKey,
           borderRadius: KRadius.lg,
           child: Consumer(
             builder: (context, ref, child) {
-              final tint = watchRemoteCoverTint(
-                ref,
-                onlineCardCoverRef(widget.listKey.installId, card),
-                // The same request as the card's cover thumbnail: one load.
-                urgent: false,
-              );
-              return CoverTintBackground(
-                palette: tint.palette,
-                loading: tint.loading,
-                base: scheme.surfaceContainerHigh,
-                nonText: [scheme.primary],
+              final back = _watchBackdrop(ref);
+              return KBlurredCoverBackground(
+                image: back.image,
+                palette: back.palette,
                 child: child!,
               );
             },
