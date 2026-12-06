@@ -19,7 +19,7 @@ import '../results_test_support.dart' show songs;
 import 'genre_support.dart';
 
 const _empty = 'Trang này chưa có nội dung.';
-final _lofi = genreOf('Lo-Fi', group: 'Mood', color: 0xFF5722, input: 'lofi');
+final _lofi = genreOf('Lo-Fi', group: 'Mood', input: 'lofi');
 
 Future<GenreEnv> _open(
   WidgetTester tester, {
@@ -72,13 +72,16 @@ PageSection _shelf() => PageSection(
 
 void main() {
   group('head line', () {
-    testWidgets('shows the dot colour and "<source> · <group>"', (
+    testWidgets('shows the name-seeded dot and "<source> · <group>"', (
       tester,
     ) async {
       final env = await _open(tester);
       await _answer(tester, env, flatPage(['a']));
       expect(find.text('Audius · Mood'), findsOneWidget);
-      expect(_dot(tester), const Color(0xFFFF5722));
+      expect(
+        _dot(tester),
+        KCoverPlaceholderColors.of('Lo-Fi', Brightness.light).ink,
+      );
       expect(find.text('Lo-Fi'), findsOneWidget); // header
     });
 
@@ -86,7 +89,12 @@ void main() {
       final env = await pumpGenre(tester, location: genreLocation('lofi'));
       await _answer(tester, env, flatPage(['a']));
       expect(find.text('Audius · Thể loại'), findsOneWidget);
-      expect(_dot(tester), isNot(const Color(0xFFFF5722)));
+      expect(
+        _dot(tester),
+        Theme.of(tester.element(find.byType(GenreHeadLine)))
+            .colorScheme
+            .primary,
+      );
       expect(find.text('Thể loại'), findsOneWidget); // header
     });
 

@@ -7,9 +7,7 @@ import '../../domain/contract/read_notes.dart';
 import '../../domain/contract/script_call.dart';
 import 'output_json.dart';
 
-final _color = RegExp(r'^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$');
-
-/// Reads the output of `genre`: an array of `{title, input, group?, color?}`.
+/// Reads the output of `genre`: an array of `{title, input, group?}`.
 /// A `script` field is ignored: every entry runs `genre`. Throws
 /// [OnlineOutputException] for any other shape or when no entry is usable.
 GenreListRead readGenreListOutput(String json, DeclaredScripts scripts) {
@@ -54,7 +52,6 @@ GenreListRead readGenreListOutput(String json, DeclaredScripts scripts) {
       OnlineGenre(
         title: title,
         group: group,
-        color: _readColor(raw['color']),
         call: ScriptCall(
           installId: scripts.installId,
           script: 'genre',
@@ -84,16 +81,6 @@ String? _text(Object? value, int max) {
   if (value is! String) return null;
   final text = cleanText(value);
   return text.isEmpty || text.runes.length > max ? null : text;
-}
-
-/// `#RGB` or `#RRGGBB` as 0xRRGGBB, else null.
-int? _readColor(Object? value) {
-  if (value is! String) return null;
-  final m = _color.firstMatch(value);
-  if (m == null) return null;
-  var hex = m.group(1)!;
-  if (hex.length == 3) hex = hex.split('').map((c) => '$c$c').join();
-  return int.parse(hex, radix: 16);
 }
 
 /// Like [_text] but a longer value is cut to [max] code points.

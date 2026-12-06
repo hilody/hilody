@@ -11,7 +11,7 @@ final scripts = DeclaredScripts('inst', {'genre': 'genre.js'});
 GenreListRead read(Object? v) => readGenreListOutput(jsonEncode(v), scripts);
 
 void main() {
-  test('groups and colours, call is always genre', () {
+  test('groups, call is always genre; a colour key is ignored', () {
     final r = read([
       {'title': 'Pop', 'input': 'p', 'group': 'Music', 'color': '#abc'},
       {'title': 'Rock', 'input': 'r', 'group': 'Music', 'color': '#FF0080'},
@@ -20,11 +20,13 @@ void main() {
     ]);
     final g = r.list.groups;
     expect(g.map((e) => e.title), ['Music', null]);
-    expect(g[0].genres[0].color, 0xAABBCC);
-    expect(g[0].genres[1].color, 0xFF0080);
+    expect(g.expand((e) => e.genres).map((x) => x.title), [
+      'Pop',
+      'Rock',
+      'Misc',
+      'Bad',
+    ]);
     expect(g[1].genres[0].call.script, 'genre');
-    expect(g[1].genres[0].color, isNull);
-    expect(g[1].genres[1].color, isNull);
     expect(
       g.expand((e) => e.genres).every((x) => x.call.installId == 'inst'),
       isTrue,

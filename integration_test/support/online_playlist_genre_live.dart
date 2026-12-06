@@ -104,7 +104,7 @@ Future<void> _liveSource(
   if (genre) {
     router.push(OnlineLocations.genres(installId));
     await pumpFor(tester, 3000);
-    final tiles = find.byType(KDotTile);
+    final tiles = find.byType(KColorTile);
     var ok = tiles.evaluate().isNotEmpty;
     await shot('live-$slug-genres');
     if (ok) {

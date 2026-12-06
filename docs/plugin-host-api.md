@@ -337,7 +337,7 @@ Optional scripts that let the app show a home page, genres, albums, playlists, a
 
 **`genre`.** Run twice in two shapes:
 
-- *List*, input `{}`: an array of at most 200 `{ title (1-100), input (1 byte to 8 KiB), group? (cut to 100), color? }`, in at most 30 groups (entries of further groups are dropped); `color` is `#RGB` or `#RRGGBB`, else absent; entries in the same `group` are listed together, no `group` is its own group. A `script` field is ignored: every entry opens `genre`. An output with no valid entry is invalid. An entry without an `input` (a tile that is only a title) is dropped, so a plugin whose list has only such tiles has **no genre page**: its list is invalid.
+- *List*, input `{}`: an array of at most 200 `{ title (1-100), input (1 byte to 8 KiB), group? (cut to 100) }`, in at most 30 groups (entries of further groups are dropped); `color` is not part of the contract: the app picks the tile colour from the genre title (a library genre with exactly the same name gets the same colour) and ignores a `color` field; entries in the same `group` are listed together, no `group` is its own group. A `script` field is ignored: every entry opens `genre`. An output with no valid entry is invalid. An entry without an `input` (a tile that is only a title) is dropped, so a plugin whose list has only such tiles has **no genre page**: its list is invalid.
 - *Page*, input `{ input, next? }` (always `genre`, whatever `script` the entry carried): a page as above. A catalogue that answers the list again for every input is a plugin bug the app cannot tell apart; return only the genre's own cards.
 
 **`album`, `playlist`, `artist`.** Input `{ id, next? }`, `id` a card id the plugin gave. Output is a detail page in one of two shapes:

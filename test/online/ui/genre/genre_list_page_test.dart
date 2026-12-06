@@ -43,7 +43,11 @@ void main() {
     expect(_top(tester, 'Mood'), lessThan(_top(tester, 'Chill')));
     expect(_top(tester, 'Workout'), lessThan(_top(tester, 'Jazz')));
     // Only the titled group has a heading.
-    expect(find.byType(KDotTile), findsNWidgets(7));
+    expect(find.byType(KColorTile), findsNWidgets(7));
+    // The colour follows the name, like the library genre of that name.
+    final pop = find.widgetWithText(KColorTile, 'Pop');
+    expect(tester.widget<KColorTile>(pop).seed, 'Pop');
+    expect(tester.widget<KColorTile>(pop).subtitle, isNull);
   });
 
   testWidgets('mobile shows two columns, 412 x 800', (tester) async {
@@ -71,7 +75,7 @@ void main() {
     expect(sleep.dy, greaterThan(chill.dy));
     expect(sleep.dx, chill.dx);
     // The grid stays inside the readable width.
-    final tiles = find.byType(KDotTile);
+    final tiles = find.byType(KColorTile);
     var left = double.infinity;
     var right = 0.0;
     for (final e in tiles.evaluate()) {
@@ -98,7 +102,7 @@ void main() {
     tester,
   ) async {
     await _open(tester, answer: false);
-    expect(find.byType(KDotTile), findsNWidgets(6));
+    expect(find.byType(KColorTile), findsNWidgets(6));
     expect(find.text('Thể loại'), findsOneWidget);
     expect(find.bySemanticsLabel('Đang tải'), findsOneWidget);
   });
@@ -113,7 +117,7 @@ void main() {
     expect(find.text('Thể loại'), findsNothing);
     expect(find.textContaining('Thể loại'), findsOneWidget);
     expect(find.text('Thử lại'), findsOneWidget);
-    expect(find.byType(KDotTile), findsNothing);
+    expect(find.byType(KColorTile), findsNothing);
   });
 
   testWidgets('retry runs the list again', (tester) async {
@@ -139,7 +143,7 @@ void main() {
     );
     expect(env.client.calls, isEmpty);
     expect(find.textContaining('API key'), findsWidgets);
-    expect(find.byType(KDotTile), findsNothing);
+    expect(find.byType(KColorTile), findsNothing);
   });
 
   for (final dark in [false, true]) {
@@ -151,10 +155,8 @@ void main() {
           textScale: 2,
           brightness: dark ? Brightness.dark : Brightness.light,
         );
-        final tile = tester.getSize(find.byType(KDotTile).first);
-        expect(tile.height, greaterThan(KDotTile.minHeight));
-        final text = tester.widget<Text>(find.text('Pop'));
-        expect(text.maxLines, 1);
+        final tile = tester.getSize(find.byType(KColorTile).first);
+        expect(tile.height, greaterThan(KColorTile.minHeight));
         expect(tester.takeException(), isNull);
       },
     );

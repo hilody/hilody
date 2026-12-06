@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
 
 /// `● source · group` above the rows of one genre: a 12 dp dot of the
-/// genre's colour (the theme's `primary` without one), then the source and
+/// genre's name colour (the theme's `primary` without one), then the source and
 /// the genre's group. A page that shows it while loading and when loaded
 /// keeps its content from jumping.
 class GenreHeadLine extends StatelessWidget {
@@ -12,7 +12,7 @@ class GenreHeadLine extends StatelessWidget {
     super.key,
     required this.sourceName,
     required this.group,
-    this.color,
+    this.seed,
   });
 
   final String sourceName;
@@ -20,13 +20,17 @@ class GenreHeadLine extends StatelessWidget {
   /// The group the genre belongs to, already worded for the user.
   final String group;
 
-  /// Dot colour as `0xRRGGBB`; null = `primary`.
-  final int? color;
+  /// The genre's name: the dot takes the ink of the tile colour the library
+  /// gives that name. Null = `primary`.
+  final String? seed;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final dot = color == null ? scheme.primary : Color(0xFF000000 | color!);
+    final seed = this.seed;
+    final dot = seed == null
+        ? scheme.primary
+        : KCoverPlaceholderColors.of(seed, Theme.of(context).brightness).ink;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         libraryGutter(context),

@@ -2,18 +2,10 @@ import 'read_notes.dart';
 import 'script_call.dart';
 
 class OnlineGenre {
-  const OnlineGenre({
-    required this.title,
-    this.group,
-    this.color,
-    required this.call,
-  });
+  const OnlineGenre({required this.title, this.group, required this.call});
 
   final String title;
   final String? group;
-
-  /// 0xRRGGBB, or null.
-  final int? color;
 
   /// Script `genre` with the entry's input.
   final ScriptCall call;

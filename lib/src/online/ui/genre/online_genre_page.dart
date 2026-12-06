@@ -113,7 +113,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
     final head = GenreHeadLine(
       sourceName: widget.sourceName,
       group: genre?.group ?? l10n.onlineGenresTitle,
-      color: genre?.color,
+      seed: genre?.title,
     );
     _queue = state is PagedPageLoaded ? browseQueueCards(state.tab) : const [];
     // A failed first load leaves the header with the back button only.
