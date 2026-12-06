@@ -10,6 +10,7 @@ import 'package:kanaru/src/ai/domain/loop/driver_results.dart';
 import 'package:kanaru/src/ai/domain/loop/loop_state.dart';
 import 'package:kanaru/src/ai/domain/output/chat_readiness.dart';
 import 'package:kanaru/src/ai/domain/permission.dart';
+import 'package:kanaru/src/ai/state/ai_settings_providers.dart';
 import 'package:kanaru/src/ai/domain/settings/tool_groups.dart';
 import 'package:kanaru/src/ai/domain/tools/tool_env.dart' show TrackRow;
 import 'package:kanaru/src/ai/domain/tools/ai_tool.dart';
@@ -218,6 +219,22 @@ void main() {
     expect(await t.session.newConversation(), first);
     expect(await t.store.latestSeq(first), 0);
     expect(await t.h.db.select(t.h.db.aiConversations).get(), hasLength(1));
+  });
+
+  test('a reused empty chat takes the current default permission', () async {
+    await start();
+    final first = await t.session.newConversation();
+    expect((await t.store.conversation(first))!.permission, AiPermission.ask);
+    t.container.invalidate(chatSessionProvider);
+    await t.container
+        .read(aiDefaultPermissionProvider.notifier)
+        .set(AiPermission.readOnly);
+
+    expect(await t.session.newConversation(), first);
+    expect(
+      (await t.store.conversation(first))!.permission,
+      AiPermission.readOnly,
+    );
   });
 
   test('a reused empty chat is rebound when its plugin is gone', () async {
