@@ -70,8 +70,14 @@ final localLyricsReadProvider = FutureProvider.family<LocalLyricsRead, TrackId>(
           if (!cancel.isCancelled) rethrow;
           return await Completer<LocalLyricsRead>().future;
         }
+      // A remote track has no local file, so it has no local lyrics: the
+      // order goes on to the cache and the lookup. A `remote` failure of the
+      // resolver is transient (timeout, proxy not ready) and reads the same.
+      // Any non-plugin remote kind and a build without the online playback
+      // (no such rows today) have no local file either and take this arm.
       case RemoteStream():
-        return const LocalLyricsRead.unavailable(UnplayableReason.remote);
+      case Unplayable(reason: UnplayableReason.remote):
+        return const LocalLyricsRead();
       case Unplayable(:final reason):
         return LocalLyricsRead.unavailable(reason);
       case null:

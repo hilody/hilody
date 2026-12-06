@@ -21,7 +21,7 @@ import 'song_info_lyrics_labels.dart';
 /// The "Lời bài hát" group of the song info page, drawn after Tags. It shows
 /// what the track already has (`storedTrackLyricsProvider`: never a plugin or
 /// a network request): the source row and a preview that opens the full
-/// lyrics. A track whose file cannot be read (missing, remote) draws nothing,
+/// lyrics. A track whose file cannot be read (missing, CUE) draws nothing,
 /// or one "Không đọc được lời" row when the page shows empty fields.
 class SongInfoLyricsSection extends ConsumerWidget {
   const SongInfoLyricsSection({super.key, required this.trackId});

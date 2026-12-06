@@ -87,7 +87,7 @@ class LyricsOff extends TrackLyrics {
   int get hashCode => available.hashCode;
 }
 
-/// The track has no local file to read (missing, remote, CUE, no mount).
+/// The track has no local file to read (missing, CUE, no mount, removed source).
 class LyricsUnavailable extends TrackLyrics {
   const LyricsUnavailable(this.reason);
 
