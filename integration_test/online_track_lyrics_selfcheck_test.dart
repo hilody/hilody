@@ -17,11 +17,11 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/playback/data/media_kit_engine.dart';
+import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 import 'package:kanaru/src/playback/state/audio_engine_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
-import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
 import 'package:media_kit/media_kit.dart' hide Playable;
 import 'package:material_ui/material_ui.dart' show Brightness;
@@ -177,7 +177,7 @@ Future<void> _run(WidgetTester tester) async {
   expect(shown.online?.providerName, 'LRCLIB');
   expect(searched('Shape of You'), 'Shape of You');
   // Now Playing shows the lyrics line on screen.
-  await tester.tap(find.byType(MiniPlayer));
+  container.read(nowPlayingPanelProvider.notifier).open();
   await app.pumpUntil(
     () => find.byType(DesktopNowPlaying).evaluate().isNotEmpty,
     what: 'desktop Now Playing',
