@@ -108,11 +108,11 @@ void main() {
       );
       expect(
         noticeText(vi, format),
-        'Không phát được “Song”: Kanaru chưa phát được định dạng của Audius',
+        'Không phát được “Song”: Hilody chưa phát được định dạng của Audius',
       );
       expect(
         noticeText(en, format),
-        "Could not play “Song”: Kanaru cannot play Audius's format yet",
+        "Could not play “Song”: Hilody cannot play Audius's format yet",
       );
       const gone = TrackFailed(
         'Song',

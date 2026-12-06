@@ -311,7 +311,7 @@ void main() {
       // Three sections with a whole-section note.
       expect(find.byType(KHelpIcon), findsNWidgets(3));
       expect(
-        find.text('Kanaru scans these folders and everything inside them.'),
+        find.text('Hilody scans these folders and everything inside them.'),
         findsNothing,
       );
     });

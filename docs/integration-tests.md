@@ -24,7 +24,7 @@ Debug mode is fine for these runs. `tool/integration_test.sh [--clear] [--keep-f
   there, then runs `flutter test <file> -d linux` for each file.
 - **android:** serial from `$ANDROID_SERIAL` (default `12f5c1bf0505`).
   **`flutter test` installs the debug app fresh for every file and uninstalls
-  it afterwards: the Kanaru build installed on the phone and all its data are
+  it afterwards: the Hilody build installed on the phone and all its data are
   removed** (accepted for dev data; the script prints a warning). It pushes the
   fixtures to `/sdcard/Music/kanaru-it/`, indexes them, and runs a background
   loop that keeps granting `READ_MEDIA_AUDIO` and `READ_MEDIA_IMAGES` with
@@ -37,7 +37,7 @@ Debug mode is fine for these runs. `tool/integration_test.sh [--clear] [--keep-f
   `tool/android_writable_sdk.sh`, see "Building the APK" below); it refuses to
   start if one already exists and removes it on exit. MIUI may refuse the install
   (`INSTALL_FAILED_USER_RESTRICTED`) until "Install via USB" is enabled.
-- **linux:** also waits up to 30 s for a previous `kanaru` process and fails
+- **linux:** also waits up to 30 s for a previous `hilody` process and fails
   naming its pid; it never kills one.
 
 ## Building the APK

@@ -7,7 +7,7 @@ import '../../domain/conversation/parts.dart';
 import '../../domain/loop/card_results.dart';
 import 'card_texts.dart';
 
-/// A write whose outcome is not known: Kanaru closed (or the tool timed out)
+/// A write whose outcome is not known: Hilody closed (or the tool timed out)
 /// while it ran, and it is never run again by itself. The card says to check
 /// the queue or playlist before asking again; it has no button.
 class UnknownResultCard extends StatelessWidget {

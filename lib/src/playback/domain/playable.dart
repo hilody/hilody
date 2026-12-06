@@ -26,7 +26,7 @@ enum UnplayableReason {
   /// Its plugin is no longer installed, or the install generation changed.
   sourceRemoved,
 
-  /// The free edition does not play it; it needs Kanaru Pro.
+  /// The free edition does not play it; it needs Hilody Pro.
   proLocked,
 }
 

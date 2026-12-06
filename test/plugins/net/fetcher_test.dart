@@ -43,7 +43,7 @@ void main() {
     Duration total = const Duration(seconds: 10),
     SocketDialer? dial,
     HostResolver? resolve,
-    String userAgent = 'Kanaru/test (+https://example.test)',
+    String userAgent = 'Hilody/test (+https://example.test)',
   }) => HttpFetcher(
     resolver: resolve ?? resolver.call,
     dialer: dial ?? dialer.call,
@@ -89,7 +89,7 @@ void main() {
         expect(utf8.decode(r.bytes), '{"ok":true}');
         expect(r.kind, AddressKind.local);
         expect(r.finalUrl, local('/c.json'));
-        expect(plain.userAgents.single, 'Kanaru/test (+https://example.test)');
+        expect(plain.userAgents.single, 'Hilody/test (+https://example.test)');
       },
     );
 

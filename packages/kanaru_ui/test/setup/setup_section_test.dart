@@ -12,7 +12,7 @@ void main() {
         host(
           const SetupSection(
             title: Text('Library folders'),
-            subtitle: Text('Kanaru scans these folders and everything below.'),
+            subtitle: Text('Hilody scans these folders and everything below.'),
             children: [
               ListTile(title: Text('One')),
               ListTile(title: Text('Two')),

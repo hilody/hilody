@@ -18,7 +18,7 @@ use super::eval_classic;
 
 /// Message of the `TypeError` a plugin gets from any compile attempt.
 pub const ERROR_MESSAGE: &str =
-    "Kanaru plugins cannot compile code at run time (eval / Function are disabled)";
+    "Hilody plugins cannot compile code at run time (eval / Function are disabled)";
 
 const STRIP: &str = r#"
 (function () {

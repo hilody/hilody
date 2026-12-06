@@ -21,7 +21,7 @@ Finder _tooltip(String message) => find.byWidgetPredicate(
 void main() {
   testWidgets('has no permission group', (tester) async {
     await pumpFirstRun(tester);
-    expect(find.text('Welcome to Kanaru'), findsOneWidget);
+    expect(find.text('Welcome to Hilody'), findsOneWidget);
     expect(find.text('Permissions'), findsNothing);
     expect(find.byType(PermissionCard), findsNothing);
   });
@@ -51,7 +51,7 @@ void main() {
     await pumpFirstRun(tester);
     expect(
       find.text(
-        'Kanaru could not find the system Music folder. Add the folder that '
+        'Hilody could not find the system Music folder. Add the folder that '
         'holds your music.',
       ),
       findsOneWidget,
@@ -163,7 +163,7 @@ void main() {
     await tester.tap(find.text('Tiếng Việt').last);
     await tester.pumpAndSettle();
     expect(h.container.read(appLanguageProvider), AppLanguage.vi);
-    expect(find.text('Chào mừng đến Kanaru'), findsOneWidget);
+    expect(find.text('Chào mừng đến Hilody'), findsOneWidget);
   });
 
   testWidgets('the last enabled tab switch is locked', (tester) async {

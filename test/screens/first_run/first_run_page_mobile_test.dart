@@ -62,7 +62,7 @@ void main() {
       expect(find.text('Allow'), findsOneWidget);
       expect(
         find.text(
-          'Both are needed to continue. Kanaru does not ask for “All files '
+          'Both are needed to continue. Hilody does not ask for “All files '
           'access”.',
         ),
         findsOneWidget,
@@ -92,7 +92,7 @@ void main() {
         permission: _p(MediaPermissionStatus.permanentlyDenied, _none),
       );
       expect(find.text('Open app settings'), findsOneWidget);
-      expect(find.textContaining('Settings › Apps › Kanaru'), findsOneWidget);
+      expect(find.textContaining('Settings › Apps › Hilody'), findsOneWidget);
       await tester.tap(find.text('Open app settings'));
       await tester.pumpAndSettle();
       expect(h.fake.settingsOpened, 1);
@@ -240,7 +240,7 @@ void main() {
       expect(find.text('Internal storage › Music'), findsOneWidget);
       expect(find.text('Internal storage › Music › Ringtones'), findsOneWidget);
       expect(
-        find.text('Kanaru scans these folders · about 14 songs'),
+        find.text('Hilody scans these folders · about 14 songs'),
         findsOneWidget,
       );
       expect(find.text('14 songs'), findsOneWidget);

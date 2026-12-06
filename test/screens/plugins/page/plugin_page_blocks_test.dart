@@ -346,7 +346,7 @@ void main() {
       tester,
     ) async {
       await _pump(tester, pageData(alerts: {PluginAlert.proRequired}));
-      expect(find.text('Needs Kanaru Pro'), findsOneWidget);
+      expect(find.text('Needs Hilody Pro'), findsOneWidget);
     });
 
     testWidgets('a healthy plugin has no band', (tester) async {

@@ -42,7 +42,7 @@ void main() {
           find.text('Lyrics plugin · version 3 · someone (self-declared)'),
           findsOneWidget,
         );
-        expect(find.text('From repository Kanaru Plugins'), findsOneWidget);
+        expect(find.text('From repository Hilody Plugins'), findsOneWidget);
         expect(find.text('Demo plugin'), findsOneWidget);
         expect(find.text('Sends data to'), findsOneWidget);
         expect(find.text('music.example.com'), findsOneWidget);
@@ -276,7 +276,7 @@ void main() {
           size: size,
           onTap: (c) => _open(c, ops),
         );
-        expect(find.text('Needs Kanaru Pro'), findsOneWidget);
+        expect(find.text('Needs Hilody Pro'), findsOneWidget);
         expect(
           find.textContaining('The Free edition installs only one'),
           findsOneWidget,

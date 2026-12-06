@@ -199,7 +199,7 @@
     }
   },
   "lyricsPausedTitle": "Lyrics sources are paused",
-  "lyricsPausedMessage": "The lyrics sources are paused until {time}: the server reported too many requests. Kanaru searches again then.",
+  "lyricsPausedMessage": "The lyrics sources are paused until {time}: the server reported too many requests. Hilody searches again then.",
   "@lyricsPausedMessage": {
     "placeholders": {
       "time": {
@@ -320,7 +320,7 @@
       }
     }
   },
-  "lyricsBarAutoSub": "Keep it so Kanaru does not search again",
+  "lyricsBarAutoSub": "Keep it so Hilody does not search again",
   "lyricsBarKeptTitle": "Using the kept copy",
   "lyricsBarKeptSub": "For this song only",
   "lyricsBarReject": "Wrong song",
@@ -877,7 +877,7 @@
       }
     }
   },
-  "lyricsTranslatePausedLine": "The server reports too many requests (429) · Kanaru translates again after {time}",
+  "lyricsTranslatePausedLine": "The server reports too many requests (429) · Hilody translates again after {time}",
   "@lyricsTranslatePausedLine": {
     "placeholders": {
       "time": {

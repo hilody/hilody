@@ -229,7 +229,7 @@
       }
     }
   },
-  "playbackNoticeFailedFormat": "Không phát được “{title}”: Kanaru chưa phát được định dạng của {source}",
+  "playbackNoticeFailedFormat": "Không phát được “{title}”: Hilody chưa phát được định dạng của {source}",
   "@playbackNoticeFailedFormat": {
     "placeholders": {
       "title": {
@@ -336,7 +336,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLocked": "Bỏ qua “{title}”: cần Kanaru Pro",
+  "playbackNoticeSkippedLocked": "Bỏ qua “{title}”: cần Hilody Pro",
   "@playbackNoticeSkippedLocked": {
     "placeholders": {
       "title": {
@@ -344,7 +344,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLockedMany": "Bỏ qua “{title}” và {others} bài nữa: cần Kanaru Pro",
+  "playbackNoticeSkippedLockedMany": "Bỏ qua “{title}” và {others} bài nữa: cần Hilody Pro",
   "@playbackNoticeSkippedLockedMany": {
     "placeholders": {
       "title": {

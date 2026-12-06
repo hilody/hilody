@@ -38,7 +38,7 @@ import 'support/harness.dart';
 
 /// Lyrics translation on the real app (Linux), with the real
 /// `google-translate` plugin installed from the live catalog of
-/// `kanaru313/kanaru-plugins`: pick it, turn translation on, see the lines
+/// `hilody/hilody-plugins`: pick it, turn translation on, see the lines
 /// of a synced and of a plain song translated, see a second visit served from
 /// the cache (the plugin engine is not run again), a song change closing the
 /// modal, and the `T` key and the pill's right click toggling. Skipped when
@@ -55,7 +55,7 @@ import 'support/harness.dart';
 /// `tr-modal-service`, `tr-modal-target`, `tr-toast-on`, `tr-toast-off`.
 
 const _catalog =
-    'https://raw.githubusercontent.com/kanaru313/kanaru-plugins/main/plugins.json';
+    'https://raw.githubusercontent.com/hilody/hilody-plugins/main/plugins.json';
 const _slug = 'google-translate';
 
 /// The song with synced lyrics in its tag ("Sylt first line") and the one

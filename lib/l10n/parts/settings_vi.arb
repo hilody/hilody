@@ -22,7 +22,7 @@
   "settingsRootDataDesc": "Bộ nhớ đệm, sao lưu",
   "settingsRootAdvanced": "Nâng cao",
   "settingsRootAdvancedDesc": "Nhật ký, quyền riêng tư, đặt lại",
-  "settingsRootPro": "Kanaru Pro",
+  "settingsRootPro": "Hilody Pro",
   "settingsRootProFreeDesc": "Mua một lần · đồng bộ, nhiều nguồn, thống kê nâng cao…",
   "settingsRootProActive": "Đã kích hoạt · cảm ơn bạn",
   "settingsRootAboutDesc": "Giấy phép, thư viện native",
@@ -232,7 +232,7 @@
   "settingsSeekBarOptComet": "Sao chổi",
   "settingsSeekBarOptSparks": "Hạt",
   "settingsAboutEditionFree": "Bản miễn phí",
-  "settingsAboutEditionPro": "Kanaru Pro",
+  "settingsAboutEditionPro": "Hilody Pro",
   "settingsAboutLicenses": "Giấy phép mã nguồn mở",
   "settingsPercent": "{percent} %",
   "@settingsPercent": {
@@ -355,8 +355,8 @@
   },
   "settingsAppearancePureBlackDesc": "Nền đen hẳn khi chủ đề Tối, hợp với màn OLED.",
   "settingsAppearanceMotionDesc": "Tắt thì trang và sheet hiện ngay, không trượt.",
-  "settingsAppearanceWindowFrameDesc": "Dùng thanh tiêu đề và viền cửa sổ của hệ thống thay cho thanh của Kanaru.",
-  "settingsAppearanceWindowFrameApply": "Áp dụng sau khi mở lại Kanaru",
+  "settingsAppearanceWindowFrameDesc": "Dùng thanh tiêu đề và viền cửa sổ của hệ thống thay cho thanh của Hilody.",
+  "settingsAppearanceWindowFrameApply": "Áp dụng sau khi mở lại Hilody",
   "settingsAppearanceTextSizeDefault": "Mặc định",
   "settingsSectionHintTooltip": "Giải thích {section}",
   "@settingsSectionHintTooltip": {
@@ -534,7 +534,7 @@
       }
     }
   },
-  "settingsArtistSplitIntro": "Một bài nhiều nghệ sĩ: Kanaru tách tên theo các dấu này.",
+  "settingsArtistSplitIntro": "Một bài nhiều nghệ sĩ: Hilody tách tên theo các dấu này.",
   "settingsArtistSplitExample": "Ví dụ",
   "settingsArtistSplitExampleNote": "Danh sách mặc định không có , và & vì nhiều tên nhóm chứa chúng. Muốn tách theo chúng thì thêm vào đây, rồi thêm các tên nhóm đó vào Không tách.",
   "settingsArtistSplitSeparators": "Dấu tách",
@@ -613,7 +613,7 @@
   },
   "settingsArtistSplitRestored": "Đã khôi phục mặc định",
   "settingsLibraryLanguageSource": "Nguồn ngôn ngữ",
-  "settingsLibraryLanguageSourceCaption": "Cách Kanaru biết bài hát thuộc ngôn ngữ nào (tab Ngôn ngữ).",
+  "settingsLibraryLanguageSourceCaption": "Cách Hilody biết bài hát thuộc ngôn ngữ nào (tab Ngôn ngữ).",
   "settingsLibraryLanguageBoth": "Tag, rồi tự nhận diện",
   "settingsLibraryLanguageBothDesc": "Dùng tag ngôn ngữ nếu tệp có, không có thì đoán từ tên bài và lời",
   "settingsLibraryLanguageTag": "Chỉ tag",

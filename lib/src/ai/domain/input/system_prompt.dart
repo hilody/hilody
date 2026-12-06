@@ -36,7 +36,7 @@ String buildChatSystemPrompt({
   final custom = sanitizeText(instructions, keepLineBreaks: true).trim();
   final cut = clipRunes(custom, chatInstructionsMaxChars);
   return [
-    'You are the assistant inside Kanaru, a music player. You help the user '
+    'You are the assistant inside Hilody, a music player. You help the user '
         'with their own library, queue, playlists, lyrics and listening '
         'history.',
     'Reply in the language the user writes in.',

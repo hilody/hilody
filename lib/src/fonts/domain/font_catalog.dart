@@ -38,7 +38,7 @@ class CatalogFont {
 }
 
 const catalogReleaseBase =
-    'https://github.com/kanaru313/kanaru-community/releases/download/fonts-v1';
+    'https://github.com/hilody/hilody/releases/download/fonts-v1';
 
 const catalogFonts = <CatalogFont>[
   CatalogFont(

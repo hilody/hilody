@@ -1,6 +1,6 @@
-# Kanaru End User License Agreement (EULA)
+# Hilody End User License Agreement (EULA)
 
-**Software:** Kanaru (this repository, its packages and its native libraries)
+**Software:** Hilody (this repository, its packages and its native libraries)
 **Owner:** Nguyen Minh Hieu
 **Contact:** hieunm3103@gmail.com
 **Effective date:** 25 November 2026
@@ -12,7 +12,7 @@ granted below.
 
 ## 1. Agreement
 
-By installing, building, accessing or using Kanaru (the "Software"), including
+By installing, building, accessing or using Hilody (the "Software"), including
 its source code, you agree to this Agreement. If you do not agree, do not use
 the Software.
 
@@ -31,13 +31,13 @@ the Software.
 
 ## 3. What you may do
 
-Kanaru is **source available**. Subject to this Agreement, you get a personal,
+Hilody is **source available**. Subject to this Agreement, you get a personal,
 non-exclusive, non-transferable license, without a fee, to:
 
 - install and use the Software for personal, non-commercial use;
 - read the source code, build it and modify it for personal, non-commercial use
   or personal learning;
-- modify the source code to contribute changes back to Kanaru (section 12).
+- modify the source code to contribute changes back to Hilody (section 12).
 
 ## 4. What you may not do
 
@@ -55,7 +55,7 @@ Official builds may be redistributed free of charge, with the name, branding
 and this Agreement intact, through:
 
 - Google Play;
-- GitHub Releases of the Kanaru repository;
+- GitHub Releases of the Hilody repository;
 - Flathub;
 - the Arch User Repository (AUR) and Nix / nixpkgs, as packages that install an
   official build or build the published source without changes other than
@@ -67,7 +67,7 @@ written permission.
 
 ## 6. Name and logo
 
-"Kanaru" and the Kanaru logo identify the official Software. A modified version
+"Hilody" and the Hilody logo identify the official Software. A modified version
 or fork may not use the name or the logo, or suggest that it is the official
 Software, without written permission.
 
@@ -113,7 +113,7 @@ the effective date onward.
 
 ## 11. Paid features and accounts
 
-Kanaru may offer optional paid features. They are provided separately, may need
+Hilody may offer optional paid features. They are provided separately, may need
 an account and may have their own terms. Paying for them does not change the
 rights in this Agreement for the rest of the Software.
 

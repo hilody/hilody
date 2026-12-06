@@ -83,7 +83,7 @@ void main() {
     await _pump(tester, run: RunState());
     expect(
       find.text(
-        'Every time the plugin fails or writes to the console. Kanaru hides '
+        'Every time the plugin fails or writes to the console. Hilody hides '
         'the settings values, own storage and tokens it knows of. A plugin '
         'can still write other information: look before you share.',
       ),

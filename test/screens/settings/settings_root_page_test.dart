@@ -42,7 +42,7 @@ void main() {
       'Integrations',
       'Data and storage',
       'Advanced',
-      'Kanaru Pro',
+      'Hilody Pro',
       'About',
     ]) {
       expect(find.text(name), findsOneWidget, reason: name);

@@ -46,7 +46,7 @@ void main() {
     expect(en.scanSetupFolderSongs(2), '2 songs');
     expect(
       en.scanSetupFoldersHintCount(1),
-      'Kanaru scans these folders · about 1 song',
+      'Hilody scans these folders · about 1 song',
     );
     expect(
       lookupAppLocalizations(const Locale('vi')).scanSetupFolderSongs(1),

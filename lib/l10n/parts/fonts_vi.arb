@@ -54,7 +54,7 @@
   "@fontsImportRowDialog": {},
   "fontsImportTitle": "Nhập phông",
   "@fontsImportTitle": {},
-  "fontsImportBody": "Chỉ nhập phông bạn có quyền dùng. Kanaru chép tệp .ttf / .otf vào thư mục dữ liệu của app.",
+  "fontsImportBody": "Chỉ nhập phông bạn có quyền dùng. Hilody chép tệp .ttf / .otf vào thư mục dữ liệu của app.",
   "@fontsImportBody": {},
   "fontsImportPick": "Chọn tệp…",
   "@fontsImportPick": {},
@@ -91,7 +91,7 @@
       }
     }
   },
-  "fontsRemoveBody": "Tệp phông đã nhập bị xoá khỏi Kanaru. Muốn dùng lại phải nhập lại.",
+  "fontsRemoveBody": "Tệp phông đã nhập bị xoá khỏi Hilody. Muốn dùng lại phải nhập lại.",
   "@fontsRemoveBody": {},
   "fontsRemoveConfirm": "Xoá",
   "@fontsRemoveConfirm": {},

@@ -21,13 +21,13 @@
   "appAiChat": "Trò chuyện AI",
   "appSearch": "Tìm kiếm",
   "appRescan": "Quét lại thư viện",
-  "scanSetupWelcomeTitle": "Chào mừng đến Kanaru",
+  "scanSetupWelcomeTitle": "Chào mừng đến Hilody",
   "scanSetupWelcomeSubtitle": "Thiết lập vài thứ cơ bản. Đổi lại được trong Cài đặt bất cứ lúc nào.",
   "scanSetupPermissionsTitle": "Quyền truy cập",
   "scanSetupPermissionAudioTitle": "Nhạc và âm thanh",
   "scanSetupPermissionAudioSubtitle": "Tìm và phát bài trong máy, đọc lời .lrc",
   "scanSetupPermissionImagesTitle": "Ảnh và video",
-  "scanSetupPermissionImagesSubtitle": "Chỉ để đọc ảnh bìa (cover.jpg) trong thư mục nhạc. Kanaru không xem ảnh hay video của bạn.",
+  "scanSetupPermissionImagesSubtitle": "Chỉ để đọc ảnh bìa (cover.jpg) trong thư mục nhạc. Hilody không xem ảnh hay video của bạn.",
   "scanSetupPermissionAllowedLabel": "Đã cấp",
   "scanSetupPermissionMissingLabel": "Chưa cấp",
   "scanSetupPermissionsGranted": "Đã cấp đủ quyền",
@@ -35,8 +35,8 @@
   "scanSetupGrant": "Cấp quyền",
   "scanSetupGrantMissing": "Cấp quyền còn thiếu",
   "scanSetupOpenAppSettings": "Mở cài đặt ứng dụng",
-  "scanSetupPermissionNote": "Cần cả hai quyền để tiếp tục. Kanaru không xin quyền “Truy cập mọi tệp”.",
-  "scanSetupPermissionBlockedNote": "Quyền đã bị từ chối nhiều lần nên Android không hỏi lại. Bật cả hai quyền trong Cài đặt › Ứng dụng › Kanaru › Quyền, rồi quay lại đây.",
+  "scanSetupPermissionNote": "Cần cả hai quyền để tiếp tục. Hilody không xin quyền “Truy cập mọi tệp”.",
+  "scanSetupPermissionBlockedNote": "Quyền đã bị từ chối nhiều lần nên Android không hỏi lại. Bật cả hai quyền trong Cài đặt › Ứng dụng › Hilody › Quyền, rồi quay lại đây.",
   "scanSetupAudioDenied": "Cần quyền nhạc để tìm bài trong máy.",
   "scanSetupImagesDenied": "Cần quyền ảnh để đọc ảnh bìa trong thư mục.",
   "scanSetupImagesLimited": "Chọn một phần ảnh không đọc được cover.jpg: cần “Cho phép tất cả”.",
@@ -61,8 +61,8 @@
   "scanSetupTabDrag": "Kéo để sắp xếp",
   "scanSetupTabLocked": "Phải còn ít nhất một tab",
   "scanSetupFoldersTitle": "Thư mục nhạc",
-  "scanSetupFoldersHint": "Kanaru quét các thư mục này và mọi thư mục con.",
-  "scanSetupFoldersHintCount": "Kanaru quét các thư mục này · khoảng {count} bài",
+  "scanSetupFoldersHint": "Hilody quét các thư mục này và mọi thư mục con.",
+  "scanSetupFoldersHintCount": "Hilody quét các thư mục này · khoảng {count} bài",
   "@scanSetupFoldersHintCount": {
     "placeholders": {
       "count": {
@@ -116,7 +116,7 @@
   "scanSetupStillNoMusicTitle": "Vẫn chưa thấy bài nhạc nào",
   "scanSetupStillNoMusicBody": "Android đã quét lại nhưng không thấy tệp nhạc.",
   "scanSetupStillNoMusicTipShared": "Nhạc phải nằm trong bộ nhớ chung (ví dụ Music, Download), không nằm trong Android › data của ứng dụng khác.",
-  "scanSetupStillNoMusicTipRestart": "Khởi động lại điện thoại để Android quét lại toàn bộ bộ nhớ, rồi mở lại Kanaru.",
+  "scanSetupStillNoMusicTipRestart": "Khởi động lại điện thoại để Android quét lại toàn bộ bộ nhớ, rồi mở lại Hilody.",
   "scanSetupStillNoMusicCard": "Android vẫn chưa thấy bài nhạc nào.",
   "scanSetupRescanFailed": "Không quét lại được.",
   "scanSetupFolderListFailedTitle": "Không tải được danh sách thư mục",
@@ -491,7 +491,7 @@
       }
     }
   },
-  "playbackNoticeFailedFormat": "Không phát được “{title}”: Kanaru chưa phát được định dạng của {source}",
+  "playbackNoticeFailedFormat": "Không phát được “{title}”: Hilody chưa phát được định dạng của {source}",
   "@playbackNoticeFailedFormat": {
     "placeholders": {
       "title": {
@@ -598,7 +598,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLocked": "Bỏ qua “{title}”: cần Kanaru Pro",
+  "playbackNoticeSkippedLocked": "Bỏ qua “{title}”: cần Hilody Pro",
   "@playbackNoticeSkippedLocked": {
     "placeholders": {
       "title": {
@@ -606,7 +606,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLockedMany": "Bỏ qua “{title}” và {others} bài nữa: cần Kanaru Pro",
+  "playbackNoticeSkippedLockedMany": "Bỏ qua “{title}” và {others} bài nữa: cần Hilody Pro",
   "@playbackNoticeSkippedLockedMany": {
     "placeholders": {
       "title": {
@@ -877,7 +877,7 @@
     }
   },
   "libraryLanguageUnknown": "Chưa rõ",
-  "libraryLanguagesNote": "Lấy từ tag ngôn ngữ của bài; bài không có tag thì Kanaru tự nhận diện. Đổi trong Cài đặt › Thư viện.",
+  "libraryLanguagesNote": "Lấy từ tag ngôn ngữ của bài; bài không có tag thì Hilody tự nhận diện. Đổi trong Cài đặt › Thư viện.",
   "libraryFoldersAll": "Tất cả thư mục",
   "libraryFoldersHidden": "Các cấp bị ẩn",
   "libraryGoToFolder": "Đi tới thư mục",
@@ -953,7 +953,7 @@
   "libraryLanguageNoTag": "Không có tag ngôn ngữ",
   "libraryShowMore": "Xem thêm",
   "libraryShowLess": "Thu gọn",
-  "libraryLanguageUnknownNote": "Các bài này không có tag ngôn ngữ và Kanaru không nhận diện được (thường là nhạc không lời). Thêm tag ngôn ngữ trong Sửa thông tin bài, hoặc đổi cách nhận diện trong Cài đặt › Thư viện.",
+  "libraryLanguageUnknownNote": "Các bài này không có tag ngôn ngữ và Hilody không nhận diện được (thường là nhạc không lời). Thêm tag ngôn ngữ trong Sửa thông tin bài, hoặc đổi cách nhận diện trong Cài đặt › Thư viện.",
   "libraryMenuGoAlbum": "Đi tới album",
   "libraryMenuGoArtist": "Đi tới nghệ sĩ",
   "libraryMenuGoAlbumArtist": "Đi tới nghệ sĩ album",
@@ -1242,7 +1242,7 @@
   },
   "libraryInfoMissingBodyNoDate": "Bài vẫn trong thư viện với thông tin lần đọc cuối; sẽ có lại khi tệp quay về và quét lại.",
   "libraryInfoScanErrorTitle": "Không đọc được thẻ",
-  "libraryInfoScanErrorBody": "Tệp hỏng hoặc có định dạng Kanaru chưa đọc được thẻ.",
+  "libraryInfoScanErrorBody": "Tệp hỏng hoặc có định dạng Hilody chưa đọc được thẻ.",
   "libraryInfoTaglessTitle": "Tệp này thiếu hầu hết thẻ",
   "libraryInfoTaglessBody": "Không có nghệ sĩ, album, thể loại, năm. Tiêu đề lấy từ tên tệp. Sửa thẻ ở menu bài › Sửa thông tin bài.",
   "libraryInfoCopied": "Đã chép: {value}",
@@ -2078,7 +2078,7 @@
   "@coverHintResetPlaylist": {
     "description": "Hint under the preview: automatic chosen while a custom cover exists (playlist)."
   },
-  "coverHintCopied": "Ảnh được chép vào dữ liệu của Kanaru; tệp gốc và tag không đổi",
+  "coverHintCopied": "Ảnh được chép vào dữ liệu của Hilody; tệp gốc và tag không đổi",
   "@coverHintCopied": {
     "description": "Hint under the preview when an image is chosen."
   },
@@ -2165,7 +2165,7 @@
   "settingsRootDataDesc": "Bộ nhớ đệm, sao lưu",
   "settingsRootAdvanced": "Nâng cao",
   "settingsRootAdvancedDesc": "Nhật ký, quyền riêng tư, đặt lại",
-  "settingsRootPro": "Kanaru Pro",
+  "settingsRootPro": "Hilody Pro",
   "settingsRootProFreeDesc": "Mua một lần · đồng bộ, nhiều nguồn, thống kê nâng cao…",
   "settingsRootProActive": "Đã kích hoạt · cảm ơn bạn",
   "settingsRootAboutDesc": "Giấy phép, thư viện native",
@@ -2375,7 +2375,7 @@
   "settingsSeekBarOptComet": "Sao chổi",
   "settingsSeekBarOptSparks": "Hạt",
   "settingsAboutEditionFree": "Bản miễn phí",
-  "settingsAboutEditionPro": "Kanaru Pro",
+  "settingsAboutEditionPro": "Hilody Pro",
   "settingsAboutLicenses": "Giấy phép mã nguồn mở",
   "settingsPercent": "{percent} %",
   "@settingsPercent": {
@@ -2498,8 +2498,8 @@
   },
   "settingsAppearancePureBlackDesc": "Nền đen hẳn khi chủ đề Tối, hợp với màn OLED.",
   "settingsAppearanceMotionDesc": "Tắt thì trang và sheet hiện ngay, không trượt.",
-  "settingsAppearanceWindowFrameDesc": "Dùng thanh tiêu đề và viền cửa sổ của hệ thống thay cho thanh của Kanaru.",
-  "settingsAppearanceWindowFrameApply": "Áp dụng sau khi mở lại Kanaru",
+  "settingsAppearanceWindowFrameDesc": "Dùng thanh tiêu đề và viền cửa sổ của hệ thống thay cho thanh của Hilody.",
+  "settingsAppearanceWindowFrameApply": "Áp dụng sau khi mở lại Hilody",
   "settingsAppearanceTextSizeDefault": "Mặc định",
   "settingsSectionHintTooltip": "Giải thích {section}",
   "@settingsSectionHintTooltip": {
@@ -2677,7 +2677,7 @@
       }
     }
   },
-  "settingsArtistSplitIntro": "Một bài nhiều nghệ sĩ: Kanaru tách tên theo các dấu này.",
+  "settingsArtistSplitIntro": "Một bài nhiều nghệ sĩ: Hilody tách tên theo các dấu này.",
   "settingsArtistSplitExample": "Ví dụ",
   "settingsArtistSplitExampleNote": "Danh sách mặc định không có , và & vì nhiều tên nhóm chứa chúng. Muốn tách theo chúng thì thêm vào đây, rồi thêm các tên nhóm đó vào Không tách.",
   "settingsArtistSplitSeparators": "Dấu tách",
@@ -2756,7 +2756,7 @@
   },
   "settingsArtistSplitRestored": "Đã khôi phục mặc định",
   "settingsLibraryLanguageSource": "Nguồn ngôn ngữ",
-  "settingsLibraryLanguageSourceCaption": "Cách Kanaru biết bài hát thuộc ngôn ngữ nào (tab Ngôn ngữ).",
+  "settingsLibraryLanguageSourceCaption": "Cách Hilody biết bài hát thuộc ngôn ngữ nào (tab Ngôn ngữ).",
   "settingsLibraryLanguageBoth": "Tag, rồi tự nhận diện",
   "settingsLibraryLanguageBothDesc": "Dùng tag ngôn ngữ nếu tệp có, không có thì đoán từ tên bài và lời",
   "settingsLibraryLanguageTag": "Chỉ tag",
@@ -3842,7 +3842,7 @@
     }
   },
   "lyricsPausedTitle": "Nguồn lời đang tạm dừng",
-  "lyricsPausedMessage": "Các nguồn lời đang tạm dừng tới {time}: máy chủ báo quá nhiều yêu cầu. Tới giờ đó Kanaru tự tìm lại.",
+  "lyricsPausedMessage": "Các nguồn lời đang tạm dừng tới {time}: máy chủ báo quá nhiều yêu cầu. Tới giờ đó Hilody tự tìm lại.",
   "@lyricsPausedMessage": {
     "placeholders": {
       "time": {
@@ -4520,7 +4520,7 @@
       }
     }
   },
-  "lyricsTranslatePausedLine": "Máy chủ báo quá nhiều yêu cầu (429) · Kanaru dịch lại sau {time}",
+  "lyricsTranslatePausedLine": "Máy chủ báo quá nhiều yêu cầu (429) · Hilody dịch lại sau {time}",
   "@lyricsTranslatePausedLine": {
     "placeholders": {
       "time": {
@@ -4858,7 +4858,7 @@
   "pluginsKindAiChat": "Trò chuyện AI",
   "pluginsKindHelpAiChat": "Kết nối một dịch vụ AI để trò chuyện.",
   "pluginsAuthorUnknown": "Không rõ tác giả",
-  "pluginsFooterNewer": "{count, plural, other{{count} plugin cần Kanaru mới hơn}}",
+  "pluginsFooterNewer": "{count, plural, other{{count} plugin cần Hilody mới hơn}}",
   "@pluginsFooterNewer": {
     "placeholders": {
       "count": {
@@ -4871,7 +4871,7 @@
   "pluginsClearFilters": "Xoá bộ lọc",
   "pluginsLoadFailed": "Không đọc được danh sách plugin.",
   "pluginsNoRepoTitle": "Chưa có repository nào",
-  "pluginsNoRepoBody": "Kanaru không có sẵn repository nào. Repository là một danh sách plugin (tệp plugins.json) do người viết plugin đăng.",
+  "pluginsNoRepoBody": "Hilody không có sẵn repository nào. Repository là một danh sách plugin (tệp plugins.json) do người viết plugin đăng.",
   "pluginsNoRepoStep1": "Tìm địa chỉ tệp plugins.json của repository bạn tin, thường ghi trong trang giới thiệu (README) của người viết plugin. Địa chỉ bắt đầu bằng https://.",
   "pluginsNoRepoStep2": "Bấm Thêm repository, dán địa chỉ, rồi bấm Thêm.",
   "pluginsNoRepoStep3": "Plugin của repository hiện ở đây; bấm Cài để xem host và dữ kiện trước khi cài.",
@@ -5134,8 +5134,8 @@
   },
   "pluginsPkgNoHosts": "Không có địa chỉ cố định.",
   "pluginsPkgNewBadge": "MỚI",
-  "pluginsPkgConsentInstall": "Cài plugin là bạn đồng ý cho nó gửi dữ liệu tới các địa chỉ này. Kanaru không hỏi thêm khi plugin chạy.",
-  "pluginsPkgConsentUpdate": "Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Kanaru không hỏi thêm khi plugin chạy.",
+  "pluginsPkgConsentInstall": "Cài plugin là bạn đồng ý cho nó gửi dữ liệu tới các địa chỉ này. Hilody không hỏi thêm khi plugin chạy.",
+  "pluginsPkgConsentUpdate": "Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Hilody không hỏi thêm khi plugin chạy.",
   "pluginsPkgFacts": "Dữ kiện tĩnh",
   "pluginsPkgFactsUpdate": "Dữ kiện tĩnh · so với bản đang cài",
   "pluginsPkgAskAi": "Hỏi AI về plugin này",
@@ -5203,9 +5203,9 @@
   "pluginsPkgErrGone": "Plugin này không còn trong danh sách của repository.",
   "pluginsPkgErrUnexpected": "Có lỗi khi kiểm gói. Chưa có gì được cài.",
   "pluginsPkgErrWrite": "Không ghi được plugin vào máy. Chưa có gì thay đổi.",
-  "pluginsPkgNoticeStale": "Plugin đã thay đổi trong lúc bạn xem. Kanaru đã kiểm lại gói: hãy xem lại trước khi cài.",
-  "pluginsPkgNoticeExpired": "Gói chờ quá lâu nên Kanaru đã kiểm lại.",
-  "pluginsPkgProTitle": "Cần Kanaru Pro",
+  "pluginsPkgNoticeStale": "Plugin đã thay đổi trong lúc bạn xem. Hilody đã kiểm lại gói: hãy xem lại trước khi cài.",
+  "pluginsPkgNoticeExpired": "Gói chờ quá lâu nên Hilody đã kiểm lại.",
+  "pluginsPkgProTitle": "Cần Hilody Pro",
   "pluginsPkgFilePickerFailed": "Không mở được hộp chọn tệp.",
   "pluginsProblemTitle": "Không cài được",
   "pluginsProblemFileBody": "Tệp {name} không phải plugin hợp lệ.",
@@ -5226,8 +5226,8 @@
   },
   "pluginsProblemReasons": "Lý do",
   "pluginsProblemHostsNote": "Plugin chỉ được khai tên miền công khai (https).",
-  "pluginsProblemNewerTitle": "Cần Kanaru mới hơn",
-  "pluginsProblemNewerBody": "{name} dùng API plugin mới hơn bản Kanaru này hỗ trợ. Hãy cập nhật Kanaru rồi cài lại.",
+  "pluginsProblemNewerTitle": "Cần Hilody mới hơn",
+  "pluginsProblemNewerBody": "{name} dùng API plugin mới hơn bản Hilody này hỗ trợ. Hãy cập nhật Hilody rồi cài lại.",
   "@pluginsProblemNewerBody": {
     "placeholders": {
       "name": {
@@ -5235,7 +5235,7 @@
       }
     }
   },
-  "pluginsProblemNewerBodyVersion": "{name} dùng API plugin mới hơn bản Kanaru này hỗ trợ (apiVersion {version}, bản này hỗ trợ tới {max}). Hãy cập nhật Kanaru rồi cài lại.",
+  "pluginsProblemNewerBodyVersion": "{name} dùng API plugin mới hơn bản Hilody này hỗ trợ (apiVersion {version}, bản này hỗ trợ tới {max}). Hãy cập nhật Hilody rồi cài lại.",
   "@pluginsProblemNewerBodyVersion": {
     "placeholders": {
       "name": {
@@ -5278,8 +5278,8 @@
       }
     }
   },
-  "pluginsReasonNeedsNewerApp": "Cần Kanaru mới hơn: plugin dùng API plugin mới hơn bản này hỗ trợ",
-  "pluginsReasonUnsupportedKind": "plugin.json: type không phải loại plugin Kanaru này chạy được",
+  "pluginsReasonNeedsNewerApp": "Cần Hilody mới hơn: plugin dùng API plugin mới hơn bản này hỗ trợ",
+  "pluginsReasonUnsupportedKind": "plugin.json: type không phải loại plugin Hilody này chạy được",
   "pluginsReasonBadHost": "hosts: “{detail}” không phải tên miền công khai",
   "@pluginsReasonBadHost": {
     "placeholders": {
@@ -5358,7 +5358,7 @@
       }
     }
   },
-  "pluginsReasonCheckUnavailable": "Kanaru chưa kiểm tra được script lúc này (thành phần chạy plugin không tải được) nên chưa biết gói có hợp lệ không",
+  "pluginsReasonCheckUnavailable": "Hilody chưa kiểm tra được script lúc này (thành phần chạy plugin không tải được) nên chưa biết gói có hợp lệ không",
   "pluginsReasonSameVersion": "Gói này cùng phiên bản với bản đã cài.",
   "pluginsReasonOlderVersion": "Gói này cũ hơn bản đã cài nên không được dùng.",
   "pluginsReasonKindChange": "Gói này thuộc loại plugin khác với bản đã cài nên không được dùng. Hãy gỡ plugin rồi cài bản mới.",
@@ -5411,7 +5411,7 @@
   "pluginsLinkTitle": "Cài từ đường dẫn",
   "pluginsLinkLabel": "Đường dẫn tới gói .zip",
   "pluginsLinkHint": "https://…/plugin.zip",
-  "pluginsLinkHelper": "Kanaru tải gói, kiểm rồi hiện màn cài; chưa cài gì cho tới khi bạn bấm Cài.",
+  "pluginsLinkHelper": "Hilody tải gói, kiểm rồi hiện màn cài; chưa cài gì cho tới khi bạn bấm Cài.",
   "pluginsLinkHelperCatalog": "Đây là danh sách plugin (plugins.json), không phải gói. Thêm nó làm repository?",
   "pluginsLinkErrInvalid": "URL không hợp lệ",
   "pluginsLinkContinue": "Tiếp tục",
@@ -5439,7 +5439,7 @@
   "pluginsUpdateReasonGone": "plugin hoặc repository không còn",
   "pluginsUpdateReasonNoNewer": "chưa có bản mới hơn",
   "pluginsUpdateReasonStorage": "không ghi được vào máy",
-  "pluginsUpdateReasonPro": "cần Kanaru Pro",
+  "pluginsUpdateReasonPro": "cần Hilody Pro",
   "pluginsUpdateReasonOther": "có lỗi xảy ra",
   "pluginsUpdateNeedsReview": "Bản mới của {name} thêm host hoặc quyền mới: bấm Xem để duyệt.",
   "@pluginsUpdateNeedsReview": {
@@ -5857,7 +5857,7 @@
       }
     }
   },
-  "pluginsPausedBody": "Kanaru hỏi lại nguồn này sau {time}. Các nguồn khác vẫn tìm bình thường.",
+  "pluginsPausedBody": "Hilody hỏi lại nguồn này sau {time}. Các nguồn khác vẫn tìm bình thường.",
   "@pluginsPausedBody": {
     "placeholders": {
       "time": {
@@ -5869,7 +5869,7 @@
   "pluginsLogsFilterLabel": "Lọc nhật ký",
   "pluginsLogsAll": "Tất cả",
   "pluginsLogsErrors": "Lỗi",
-  "pluginsLogsCaption": "Mỗi lần plugin chạy lỗi hoặc ghi ra console. Kanaru che giá trị cài đặt, bộ nhớ riêng và token mà nó biết. Plugin vẫn có thể tự ghi thông tin khác: xem lại trước khi chia sẻ.",
+  "pluginsLogsCaption": "Mỗi lần plugin chạy lỗi hoặc ghi ra console. Hilody che giá trị cài đặt, bộ nhớ riêng và token mà nó biết. Plugin vẫn có thể tự ghi thông tin khác: xem lại trước khi chia sẻ.",
   "pluginsLogsFooter": "Giữ 7 ngày gần nhất (tối đa 1 MB mỗi plugin). Tệp: {path}",
   "@pluginsLogsFooter": {
     "placeholders": {
@@ -6053,8 +6053,8 @@
     }
   },
   "pluginsReasonAssetNote": "Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa 2048 px; cả gói tối đa 1 MB.",
-  "pluginsReasonLottie": "Cần bản Kanaru mới hơn để dùng hình động Lottie",
-  "pluginsProblemNewerBodyLottie": "{name} dùng con trỏ hoạt ảnh Lottie, bản Kanaru này chưa hỗ trợ. Hãy cập nhật Kanaru rồi cài lại.",
+  "pluginsReasonLottie": "Cần bản Hilody mới hơn để dùng hình động Lottie",
+  "pluginsProblemNewerBodyLottie": "{name} dùng con trỏ hoạt ảnh Lottie, bản Hilody này chưa hỗ trợ. Hãy cập nhật Hilody rồi cài lại.",
   "@pluginsProblemNewerBodyLottie": {
     "placeholders": {
       "name": {
@@ -6083,7 +6083,7 @@
     }
   },
   "pluginsPkgCheckingSeekbar": "Kiểm plugin.json, tên tệp, ảnh",
-  "pluginsPkgFactsHint": "Kanaru tự tính từ gói; AI không sửa được.",
+  "pluginsPkgFactsHint": "Hilody tự tính từ gói; AI không sửa được.",
   "pluginsPkgFactsHintTooltip": "Giải thích về dữ kiện tĩnh",
   "pluginsSkFactPackage": "Gói",
   "pluginsSkFactCode": "Mã",
@@ -6133,7 +6133,7 @@
       }
     }
   },
-  "pluginsSkCodeNone": "Không có tệp mã: Kanaru tự vẽ theo khai báo, trong dải thanh tua",
+  "pluginsSkCodeNone": "Không có tệp mã: Hilody tự vẽ theo khai báo, trong dải thanh tua",
   "pluginsSkBaseStar": "{base} · dùng được làm ★",
   "@pluginsSkBaseStar": {
     "placeholders": {
@@ -6302,7 +6302,7 @@
   "@fontsImportRowDialog": {},
   "fontsImportTitle": "Nhập phông",
   "@fontsImportTitle": {},
-  "fontsImportBody": "Chỉ nhập phông bạn có quyền dùng. Kanaru chép tệp .ttf / .otf vào thư mục dữ liệu của app.",
+  "fontsImportBody": "Chỉ nhập phông bạn có quyền dùng. Hilody chép tệp .ttf / .otf vào thư mục dữ liệu của app.",
   "@fontsImportBody": {},
   "fontsImportPick": "Chọn tệp…",
   "@fontsImportPick": {},
@@ -6339,7 +6339,7 @@
       }
     }
   },
-  "fontsRemoveBody": "Tệp phông đã nhập bị xoá khỏi Kanaru. Muốn dùng lại phải nhập lại.",
+  "fontsRemoveBody": "Tệp phông đã nhập bị xoá khỏi Hilody. Muốn dùng lại phải nhập lại.",
   "@fontsRemoveBody": {},
   "fontsRemoveConfirm": "Xoá",
   "@fontsRemoveConfirm": {},
@@ -6417,7 +6417,7 @@
   "@aiChatGuideTitle": {
     "description": "Heading shown when no AI chat plugin is installed."
   },
-  "aiChatGuideBody": "Kanaru không có máy chủ AI riêng. Bạn dùng dịch vụ của mình; dữ liệu đi thẳng tới dịch vụ đó.",
+  "aiChatGuideBody": "Hilody không có máy chủ AI riêng. Bạn dùng dịch vụ của mình; dữ liệu đi thẳng tới dịch vụ đó.",
   "@aiChatGuideBody": {
     "description": "Line under the heading shown when no AI chat plugin is installed."
   },
@@ -7433,7 +7433,7 @@
   },
   "aiChatCardDeniedNotAllowed": "Đã từ chối: không còn được phép",
   "@aiChatCardDeniedNotAllowed": {
-    "description": "Title of a card Kanaru refused to run after the user allowed it."
+    "description": "Title of a card Hilody refused to run after the user allowed it."
   },
   "aiChatCardExpired": "Đã hết hạn",
   "@aiChatCardExpired": {
@@ -7476,7 +7476,7 @@
   "@aiChatCardWhyModelChanged": {
     "description": "Reason line of a card refused after the user allowed it."
   },
-  "aiChatCardWhyChangedAfterAllow": "Việc này đã thay đổi sau khi bạn cho phép, nên Kanaru không chạy.",
+  "aiChatCardWhyChangedAfterAllow": "Việc này đã thay đổi sau khi bạn cho phép, nên Hilody không chạy.",
   "@aiChatCardWhyChangedAfterAllow": {
     "description": "Reason line of a card refused after the user allowed it."
   },
@@ -7501,7 +7501,7 @@
       }
     }
   },
-  "aiChatCardUnknownClosed": "Kanaru bị đóng khi việc này đang chạy nên không biết đã xong chưa.",
+  "aiChatCardUnknownClosed": "Hilody bị đóng khi việc này đang chạy nên không biết đã xong chưa.",
   "@aiChatCardUnknownClosed": {
     "description": "First sentence of the unknown-result card."
   },
@@ -7575,12 +7575,12 @@
       }
     }
   },
-  "aiChatErrRateBody": "Plugin báo lỗi 429 (quá nhiều yêu cầu). Hết đếm ngược thì bấm Thử lại; Kanaru không tự gửi lại.",
-  "aiChatErrRateBodyNoClock": "Plugin báo lỗi 429 (quá nhiều yêu cầu). Đợi một lúc rồi bấm Thử lại; Kanaru không tự gửi lại.",
+  "aiChatErrRateBody": "Plugin báo lỗi 429 (quá nhiều yêu cầu). Hết đếm ngược thì bấm Thử lại; Hilody không tự gửi lại.",
+  "aiChatErrRateBodyNoClock": "Plugin báo lỗi 429 (quá nhiều yêu cầu). Đợi một lúc rồi bấm Thử lại; Hilody không tự gửi lại.",
   "aiChatErrBusyTitle": "Lượt trước chưa dừng hẳn",
-  "aiChatErrBusyBody": "Kanaru đang kết thúc lượt trả lời trước. Thử lại sau giây lát.",
+  "aiChatErrBusyBody": "Hilody đang kết thúc lượt trả lời trước. Thử lại sau giây lát.",
   "aiChatErrBusyStuckTitle": "Lượt trước vẫn chưa dừng",
-  "aiChatErrBusyStuckBody": "Đã thử 3 lần mà lượt trước vẫn chưa kết thúc. Khởi động lại Kanaru rồi thử lại.",
+  "aiChatErrBusyStuckBody": "Đã thử 3 lần mà lượt trước vẫn chưa kết thúc. Khởi động lại Hilody rồi thử lại.",
   "aiChatErrKeyTitle": "{plugin} không nhận API key",
   "@aiChatErrKeyTitle": {
     "placeholders": {
@@ -7635,7 +7635,7 @@
     }
   },
   "aiChatErrTooLargeTitle": "Cuộc này quá dài để gửi",
-  "aiChatErrTooLargeBody": "Kanaru đã rút gọn các lượt cũ mà vẫn quá giới hạn gửi. Mở cuộc mới, hoặc gửi một tin ngắn hơn.",
+  "aiChatErrTooLargeBody": "Hilody đã rút gọn các lượt cũ mà vẫn quá giới hạn gửi. Mở cuộc mới, hoặc gửi một tin ngắn hơn.",
   "aiChatErrBlockedTitle": "Model không trả lời yêu cầu này",
   "aiChatErrBlockedBody": "{model} từ chối (lý do của nhà cung cấp). Diễn đạt lại, hoặc đổi model ở ô nhập.",
   "@aiChatErrBlockedBody": {
@@ -7679,7 +7679,7 @@
     }
   },
   "aiChatErrHostTitleNoHost": "Plugin không được phép gọi địa chỉ này",
-  "aiChatErrHostBody": "Địa chỉ này không có trong danh sách plugin đã khai khi cài, nên Kanaru chặn.",
+  "aiChatErrHostBody": "Địa chỉ này không có trong danh sách plugin đã khai khi cài, nên Hilody chặn.",
   "aiChatErrUpdatedTitle": "Plugin vừa được cập nhật",
   "aiChatErrUpdatedBody": "{plugin} cập nhật trong lúc trả lời nên lượt này dừng. Phần đã nhận vẫn ở trên.",
   "@aiChatErrUpdatedBody": {
@@ -7725,9 +7725,9 @@
       }
     }
   },
-  "aiChatErrCutOffTitle": "Lượt trả lời bị ngắt khi đóng Kanaru",
-  "aiChatErrCutOffBody": "Phần đã nhận vẫn ở trên. Kanaru không tự gửi lại khi mở; bấm Thử lại để AI làm tiếp.",
-  "aiChatErrCutOffBodyEmpty": "Kanaru chưa nhận được chữ nào của câu trả lời trước khi đóng. Kanaru không tự gửi lại khi mở; bấm Thử lại để AI trả lời.",
+  "aiChatErrCutOffTitle": "Lượt trả lời bị ngắt khi đóng Hilody",
+  "aiChatErrCutOffBody": "Phần đã nhận vẫn ở trên. Hilody không tự gửi lại khi mở; bấm Thử lại để AI làm tiếp.",
+  "aiChatErrCutOffBodyEmpty": "Hilody chưa nhận được chữ nào của câu trả lời trước khi đóng. Hilody không tự gửi lại khi mở; bấm Thử lại để AI trả lời.",
   "aiChatActionOpenPlugin": "Mở plugin",
   "@aiChatActionOpenPlugin": {
     "description": "Button of the broken-plugin error card."
@@ -7997,7 +7997,7 @@
   "aiSetEdLabelPlaceholder": "vd. Giải nghĩa lời",
   "aiSetEdLabelHelp": "Chữ trên chip ở ô nhập chat",
   "aiSetEdBodyTitle": "Prompt",
-  "aiSetEdBodyHint": "Biến do Kanaru điền lúc gửi; thiếu dữ liệu thì không gửi gì, chữ ở nguyên trong ô. {input} là chỗ bạn gõ tiếp: bấm chip có {input} chỉ điền prompt vào ô nhập, con trỏ đặt ở đó. Không có biến tự tạo.",
+  "aiSetEdBodyHint": "Biến do Hilody điền lúc gửi; thiếu dữ liệu thì không gửi gì, chữ ở nguyên trong ô. {input} là chỗ bạn gõ tiếp: bấm chip có {input} chỉ điền prompt vào ô nhập, con trỏ đặt ở đó. Không có biến tự tạo.",
   "@aiSetEdBodyHint": {
     "placeholders": {
       "input": {
@@ -8058,7 +8058,7 @@
     }
   },
   "aiSetEdPreviewTitle": "Xem trước",
-  "aiSetEdPreviewHint": "Điền bằng dữ liệu ví dụ (bài Blinding Lights), không phải bài đang phát. Khi bấm chip, Kanaru điền dữ liệu thật lúc gửi.",
+  "aiSetEdPreviewHint": "Điền bằng dữ liệu ví dụ (bài Blinding Lights), không phải bài đang phát. Khi bấm chip, Hilody điền dữ liệu thật lúc gửi.",
   "aiSetEdPreviewEmpty": "Gõ prompt ở trên để xem trước.",
   "aiSetEdPreviewUnknown": "Biến không có",
   "aiSetEdPreviewOff": "{variable} · công cụ “{group}” đang tắt",
@@ -8334,7 +8334,7 @@
   },
   "onlineSourcesPin": "Ghim lên đầu",
   "onlineSourcesUnpin": "Bỏ ghim",
-  "onlineSourcesLockedHint": "Cần Kanaru Pro",
+  "onlineSourcesLockedHint": "Cần Hilody Pro",
   "onlineSourcesFreeLine": "Bản Free dùng một nguồn nhạc. Pro dùng nhiều nguồn.",
   "onlineSourcesEmpty": "Chưa có nguồn nhạc nào.",
   "onlineSourcesNoMatch": "Không có nguồn nào khớp “{query}”.",
@@ -8498,7 +8498,7 @@
   "onlineSaveHint": "Chép các bài vào một playlist của bạn",
   "onlineFavoriteAdded": "Đã thêm vào Yêu thích",
   "onlineFavoriteRemoved": "Đã bỏ khỏi Yêu thích",
-  "onlineSaveBody": "Kanaru tải hết các trang của “{name}” trên {source} rồi mới lưu.",
+  "onlineSaveBody": "Hilody tải hết các trang của “{name}” trên {source} rồi mới lưu.",
   "@onlineSaveBody": {
     "placeholders": {
       "name": {
@@ -8553,7 +8553,7 @@
       }
     }
   },
-  "onlineSaveCap": "Playlist có {total} bài: Kanaru lưu {cap} bài đầu.",
+  "onlineSaveCap": "Playlist có {total} bài: Hilody lưu {cap} bài đầu.",
   "@onlineSaveCap": {
     "placeholders": {
       "total": {

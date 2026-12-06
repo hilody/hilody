@@ -10,7 +10,7 @@ import '../../state/custom_cover_providers.dart';
 const double _maxWidth = 340;
 
 /// The visible line under the preview: how to pan, what saving the automatic
-/// cover does, or that an image is copied into Kanaru's data.
+/// cover does, or that an image is copied into Hilody's data.
 class CoverHintLine extends StatelessWidget {
   const CoverHintLine({super.key, required this.kind, required this.state});
 

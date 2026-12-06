@@ -91,7 +91,7 @@
   "@fontsImportTitle": {
     "description": "Title of the dialog before the file picker."
   },
-  "fontsImportBody": "Only import fonts you have the right to use. Kanaru copies the .ttf / .otf file into the app's data folder.",
+  "fontsImportBody": "Only import fonts you have the right to use. Hilody copies the .ttf / .otf file into the app's data folder.",
   "@fontsImportBody": {
     "description": "Body of the import dialog."
   },
@@ -138,7 +138,7 @@
       }
     }
   },
-  "fontsRemoveBody": "The imported font file is deleted from Kanaru. To use it again you have to import it again.",
+  "fontsRemoveBody": "The imported font file is deleted from Hilody. To use it again you have to import it again.",
   "@fontsRemoveBody": {
     "description": "Body of the delete confirmation."
   },

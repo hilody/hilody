@@ -102,7 +102,7 @@
   "pluginsKindAiChat": "AI chat",
   "pluginsKindHelpAiChat": "Connects an AI service you can chat with.",
   "pluginsAuthorUnknown": "Unknown author",
-  "pluginsFooterNewer": "{count, plural, one{1 plugin needs a newer Kanaru} other{{count} plugins need a newer Kanaru}}",
+  "pluginsFooterNewer": "{count, plural, one{1 plugin needs a newer Hilody} other{{count} plugins need a newer Hilody}}",
   "@pluginsFooterNewer": {
     "placeholders": {
       "count": {
@@ -115,7 +115,7 @@
   "pluginsClearFilters": "Clear filters",
   "pluginsLoadFailed": "Couldn't read the plugin list.",
   "pluginsNoRepoTitle": "No repository yet",
-  "pluginsNoRepoBody": "Kanaru has no built-in repository. A repository is a list of plugins (a plugins.json file) published by plugin authors.",
+  "pluginsNoRepoBody": "Hilody has no built-in repository. A repository is a list of plugins (a plugins.json file) published by plugin authors.",
   "pluginsNoRepoStep1": "Find the address of the plugins.json file of a repository you trust, usually in the author's README. It starts with https://.",
   "pluginsNoRepoStep2": "Press Add repository, paste the address, then press Add.",
   "pluginsNoRepoStep3": "The repository's plugins appear here; press Install to see hosts and facts before installing.",
@@ -378,8 +378,8 @@
   },
   "pluginsPkgNoHosts": "No fixed address.",
   "pluginsPkgNewBadge": "NEW",
-  "pluginsPkgConsentInstall": "Installing a plugin means you agree to let it send data to these addresses. Kanaru does not ask again when the plugin runs.",
-  "pluginsPkgConsentUpdate": "Updating means you agree to let the plugin send data to the new addresses too. Kanaru does not ask again when the plugin runs.",
+  "pluginsPkgConsentInstall": "Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.",
+  "pluginsPkgConsentUpdate": "Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.",
   "pluginsPkgFacts": "Static facts",
   "pluginsPkgFactsUpdate": "Static facts · compared with the installed version",
   "pluginsPkgAskAi": "Ask AI about this plugin",
@@ -447,9 +447,9 @@
   "pluginsPkgErrGone": "This plugin is no longer in its repository’s list.",
   "pluginsPkgErrUnexpected": "Something went wrong while checking the package. Nothing has been installed.",
   "pluginsPkgErrWrite": "The plugin could not be saved on this device. Nothing has changed.",
-  "pluginsPkgNoticeStale": "The plugin changed while you were looking. Kanaru checked the package again: review it before installing.",
-  "pluginsPkgNoticeExpired": "The package waited too long, so Kanaru checked it again.",
-  "pluginsPkgProTitle": "Needs Kanaru Pro",
+  "pluginsPkgNoticeStale": "The plugin changed while you were looking. Hilody checked the package again: review it before installing.",
+  "pluginsPkgNoticeExpired": "The package waited too long, so Hilody checked it again.",
+  "pluginsPkgProTitle": "Needs Hilody Pro",
   "pluginsPkgFilePickerFailed": "Couldn’t open the file picker.",
   "pluginsProblemTitle": "Can’t install",
   "pluginsProblemFileBody": "The file {name} isn’t a valid plugin.",
@@ -470,8 +470,8 @@
   },
   "pluginsProblemReasons": "Reasons",
   "pluginsProblemHostsNote": "Plugins may only declare public domain names (https).",
-  "pluginsProblemNewerTitle": "Needs a newer Kanaru",
-  "pluginsProblemNewerBody": "{name} uses a newer plugin API than this Kanaru supports. Update Kanaru, then install it again.",
+  "pluginsProblemNewerTitle": "Needs a newer Hilody",
+  "pluginsProblemNewerBody": "{name} uses a newer plugin API than this Hilody supports. Update Hilody, then install it again.",
   "@pluginsProblemNewerBody": {
     "placeholders": {
       "name": {
@@ -479,7 +479,7 @@
       }
     }
   },
-  "pluginsProblemNewerBodyVersion": "{name} uses a newer plugin API than this Kanaru supports (apiVersion {version}, this version supports up to {max}). Update Kanaru, then install it again.",
+  "pluginsProblemNewerBodyVersion": "{name} uses a newer plugin API than this Hilody supports (apiVersion {version}, this version supports up to {max}). Update Hilody, then install it again.",
   "@pluginsProblemNewerBodyVersion": {
     "placeholders": {
       "name": {
@@ -522,8 +522,8 @@
       }
     }
   },
-  "pluginsReasonNeedsNewerApp": "Needs a newer Kanaru: the plugin uses a newer plugin API than this version supports",
-  "pluginsReasonUnsupportedKind": "plugin.json: type is not a kind of plugin this Kanaru runs",
+  "pluginsReasonNeedsNewerApp": "Needs a newer Hilody: the plugin uses a newer plugin API than this version supports",
+  "pluginsReasonUnsupportedKind": "plugin.json: type is not a kind of plugin this Hilody runs",
   "pluginsReasonBadHost": "hosts: “{detail}” is not a public domain name",
   "@pluginsReasonBadHost": {
     "placeholders": {
@@ -602,7 +602,7 @@
       }
     }
   },
-  "pluginsReasonCheckUnavailable": "Kanaru can’t check scripts right now (the plugin runtime did not load), so it can’t tell whether the package is valid",
+  "pluginsReasonCheckUnavailable": "Hilody can’t check scripts right now (the plugin runtime did not load), so it can’t tell whether the package is valid",
   "pluginsReasonSameVersion": "This package is the same version as the installed one.",
   "pluginsReasonOlderVersion": "This package is older than the installed version, so it can’t be used.",
   "pluginsReasonKindChange": "This package is another kind of plugin than the installed one, so it can’t be used. Remove the plugin, then install the new one.",
@@ -655,7 +655,7 @@
   "pluginsLinkTitle": "Install from link",
   "pluginsLinkLabel": "Link to the .zip package",
   "pluginsLinkHint": "https://…/plugin.zip",
-  "pluginsLinkHelper": "Kanaru downloads the package and checks it, then shows the install screen. Nothing is installed until you tap Install.",
+  "pluginsLinkHelper": "Hilody downloads the package and checks it, then shows the install screen. Nothing is installed until you tap Install.",
   "pluginsLinkHelperCatalog": "This is a plugin list (plugins.json), not a package. Add it as a repository?",
   "pluginsLinkErrInvalid": "Invalid URL",
   "pluginsLinkContinue": "Continue",
@@ -683,7 +683,7 @@
   "pluginsUpdateReasonGone": "the plugin or its repository is gone",
   "pluginsUpdateReasonNoNewer": "no newer version",
   "pluginsUpdateReasonStorage": "it could not be saved on this device",
-  "pluginsUpdateReasonPro": "needs Kanaru Pro",
+  "pluginsUpdateReasonPro": "needs Hilody Pro",
   "pluginsUpdateReasonOther": "something went wrong",
   "pluginsUpdateNeedsReview": "The new version of {name} adds hosts or permissions: tap Review.",
   "@pluginsUpdateNeedsReview": {
@@ -1101,7 +1101,7 @@
       }
     }
   },
-  "pluginsPausedBody": "Kanaru asks this source again after {time}. Other sources still search as usual.",
+  "pluginsPausedBody": "Hilody asks this source again after {time}. Other sources still search as usual.",
   "@pluginsPausedBody": {
     "placeholders": {
       "time": {
@@ -1113,7 +1113,7 @@
   "pluginsLogsFilterLabel": "Filter the log",
   "pluginsLogsAll": "All",
   "pluginsLogsErrors": "Errors",
-  "pluginsLogsCaption": "Every time the plugin fails or writes to the console. Kanaru hides the settings values, own storage and tokens it knows of. A plugin can still write other information: look before you share.",
+  "pluginsLogsCaption": "Every time the plugin fails or writes to the console. Hilody hides the settings values, own storage and tokens it knows of. A plugin can still write other information: look before you share.",
   "pluginsLogsFooter": "Kept for the last 7 days (at most 1 MB per plugin). File: {path}",
   "@pluginsLogsFooter": {
     "placeholders": {
@@ -1297,8 +1297,8 @@
     }
   },
   "pluginsReasonAssetNote": "Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.",
-  "pluginsReasonLottie": "Needs a newer Kanaru to use the Lottie animation",
-  "pluginsProblemNewerBodyLottie": "{name} uses an animated Lottie thumb, which this version of Kanaru does not support yet. Update Kanaru, then install it again.",
+  "pluginsReasonLottie": "Needs a newer Hilody to use the Lottie animation",
+  "pluginsProblemNewerBodyLottie": "{name} uses an animated Lottie thumb, which this version of Hilody does not support yet. Update Hilody, then install it again.",
   "@pluginsProblemNewerBodyLottie": {
     "placeholders": {
       "name": {
@@ -1327,7 +1327,7 @@
     }
   },
   "pluginsPkgCheckingSeekbar": "Checking plugin.json, file names, images",
-  "pluginsPkgFactsHint": "Kanaru works these out from the package; the AI cannot change them.",
+  "pluginsPkgFactsHint": "Hilody works these out from the package; the AI cannot change them.",
   "pluginsPkgFactsHintTooltip": "About the static facts",
   "pluginsSkFactPackage": "Package",
   "pluginsSkFactCode": "Code",
@@ -1377,7 +1377,7 @@
       }
     }
   },
-  "pluginsSkCodeNone": "No code files: Kanaru draws it from the declaration, inside the seek bar band",
+  "pluginsSkCodeNone": "No code files: Hilody draws it from the declaration, inside the seek bar band",
   "pluginsSkBaseStar": "{base} · can be the ★ style",
   "@pluginsSkBaseStar": {
     "placeholders": {

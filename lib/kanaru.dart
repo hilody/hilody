@@ -1,5 +1,5 @@
-/// Public API of the Kanaru app package, used by `kanaru_extensions` and
-/// extension packages.
+/// Public API of the app package (`package:kanaru`), used by
+/// `kanaru_extensions` and extension packages.
 library;
 
 import 'dart:io';

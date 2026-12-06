@@ -102,7 +102,7 @@ void main() {
           () => const Err(PackageUnreadable(NeedsNewerApp('3'))),
           wide: wide,
         );
-        expect(find.text('Needs a newer Kanaru'), findsOneWidget);
+        expect(find.text('Needs a newer Hilody'), findsOneWidget);
         expect(find.textContaining('apiVersion 3'), findsOneWidget);
         expect(find.text('Reasons'), findsNothing);
       });
@@ -439,7 +439,7 @@ void main() {
         expect(find.textContaining('unsafe entry name'), findsOneWidget);
       });
 
-      testWidgets('a Lottie thumb opens the newer-Kanaru dialog', (
+      testWidgets('a Lottie thumb opens the newer-Hilody dialog', (
         tester,
       ) async {
         final ops = FakeInstallOps();
@@ -458,11 +458,11 @@ void main() {
             kind: PluginKind.seekbar,
           ),
         );
-        expect(find.text('Needs a newer Kanaru'), findsOneWidget);
+        expect(find.text('Needs a newer Hilody'), findsOneWidget);
         expect(
           find.text(
-            'Vinyl uses an animated Lottie thumb, which this version of Kanaru '
-            'does not support yet. Update Kanaru, then install it again.',
+            'Vinyl uses an animated Lottie thumb, which this version of Hilody '
+            'does not support yet. Update Hilody, then install it again.',
           ),
           findsOneWidget,
         );

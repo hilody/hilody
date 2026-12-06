@@ -1,4 +1,4 @@
-# Kanaru
+# Hilody
 
 A Material 3 music player built with Flutter. Local files come first; remote
 sources and plugins follow. Targets Android (primary) and Linux desktop, each
@@ -8,7 +8,7 @@ This repository is the core app (source available) and the only Flutter runner.
 Additional features can be added through extension packages (see
 [ARCHITECTURE.md](ARCHITECTURE.md)).
 
-License: Kanaru EULA, source available for personal use (see [LICENSE](LICENSE)).
+License: Hilody EULA, source available for personal use (see [LICENSE](LICENSE)).
 Versions published before 25 November 2026 were released under
 GPL-3.0-or-later and stay under it for copies already received.
 
@@ -79,12 +79,12 @@ also rejects `// ignore:` comments for them, so the gate cannot be silenced.
 
 ## Running isolated
 
-Data lives in `<XDG data home>/kanaru/` (database `kanaru.db`),
-config and cache likewise under `kanaru`. To keep a dev run away from
+Data lives in `<XDG data home>/hilody/` (database `hilody.db`),
+config and cache likewise under `hilody`. To keep a dev run away from
 real data, set all three XDG variables:
 
 ```bash
-R=/tmp/kanaru-dev
+R=/tmp/hilody-dev
 XDG_CONFIG_HOME=$R/config XDG_DATA_HOME=$R/data XDG_CACHE_HOME=$R/cache \
   flutter run -d linux
 ```

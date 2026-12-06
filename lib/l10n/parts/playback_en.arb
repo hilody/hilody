@@ -229,7 +229,7 @@
       }
     }
   },
-  "playbackNoticeFailedFormat": "Could not play “{title}”: Kanaru cannot play {source}'s format yet",
+  "playbackNoticeFailedFormat": "Could not play “{title}”: Hilody cannot play {source}'s format yet",
   "@playbackNoticeFailedFormat": {
     "placeholders": {
       "title": {
@@ -336,7 +336,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLocked": "Skipped “{title}”: needs Kanaru Pro",
+  "playbackNoticeSkippedLocked": "Skipped “{title}”: needs Hilody Pro",
   "@playbackNoticeSkippedLocked": {
     "placeholders": {
       "title": {
@@ -344,7 +344,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLockedMany": "Skipped “{title}” and {others} more: need Kanaru Pro",
+  "playbackNoticeSkippedLockedMany": "Skipped “{title}” and {others} more: need Hilody Pro",
   "@playbackNoticeSkippedLockedMany": {
     "placeholders": {
       "title": {

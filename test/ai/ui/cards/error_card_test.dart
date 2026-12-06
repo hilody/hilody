@@ -70,17 +70,17 @@ List<_Row> _rows() => [
     message: _stored('server'),
     view: _view(ChatCardKind.previousTurnBusy),
     title: 'Lượt trước chưa dừng hẳn',
-    body: 'Kanaru đang kết thúc lượt trả lời trước. Thử lại sau giây lát.',
+    body: 'Hilody đang kết thúc lượt trả lời trước. Thử lại sau giây lát.',
     button: 'Thử lại',
   ),
   (
-    name: 'third busy asks to restart Kanaru',
+    name: 'third busy asks to restart Hilody',
     message: _stored('server'),
     view: _view(ChatCardKind.previousTurnStuck),
     title: 'Lượt trước vẫn chưa dừng',
     body:
         'Đã thử 3 lần mà lượt trước vẫn chưa kết thúc. '
-        'Khởi động lại Kanaru rồi thử lại.',
+        'Khởi động lại Hilody rồi thử lại.',
     button: 'Thử lại',
   ),
   (
@@ -135,7 +135,7 @@ List<_Row> _rows() => [
     view: null,
     title: 'Cuộc này quá dài để gửi',
     body:
-        'Kanaru đã rút gọn các lượt cũ mà vẫn quá giới hạn gửi. '
+        'Hilody đã rút gọn các lượt cũ mà vẫn quá giới hạn gửi. '
         'Mở cuộc mới, hoặc gửi một tin ngắn hơn.',
     button: 'Cuộc trò chuyện mới',
   ),
@@ -190,7 +190,7 @@ List<_Row> _rows() => [
     title: 'Plugin không được phép gọi api.anthropic.com',
     body:
         'Địa chỉ này không có trong danh sách plugin đã khai khi cài, '
-        'nên Kanaru chặn.',
+        'nên Hilody chặn.',
     button: null,
   ),
   (
@@ -251,9 +251,9 @@ List<_Row> _rows() => [
       state: AiMessageState.stopped,
     ),
     view: null,
-    title: 'Lượt trả lời bị ngắt khi đóng Kanaru',
+    title: 'Lượt trả lời bị ngắt khi đóng Hilody',
     body:
-        'Phần đã nhận vẫn ở trên. Kanaru không tự gửi lại khi mở; '
+        'Phần đã nhận vẫn ở trên. Hilody không tự gửi lại khi mở; '
         'bấm Thử lại để AI làm tiếp.',
     button: 'Thử lại',
   ),
@@ -447,7 +447,7 @@ void main() {
       expect(
         find.text(
           'Plugin báo lỗi 429 (quá nhiều yêu cầu). '
-          'Hết đếm ngược thì bấm Thử lại; Kanaru không tự gửi lại.',
+          'Hết đếm ngược thì bấm Thử lại; Hilody không tự gửi lại.',
         ),
         findsOneWidget,
       );
@@ -514,7 +514,7 @@ void main() {
       expect(
         find.text(
           'Plugin báo lỗi 429 (quá nhiều yêu cầu). '
-          'Đợi một lúc rồi bấm Thử lại; Kanaru không tự gửi lại.',
+          'Đợi một lúc rồi bấm Thử lại; Hilody không tự gửi lại.',
         ),
         findsOneWidget,
       );

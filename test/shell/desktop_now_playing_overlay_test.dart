@@ -52,7 +52,7 @@ void main() {
     // The state is kept, not rebuilt.
     expect(find.byType(PlayerBar, skipOffstage: false), findsOneWidget);
     // The top bar stays.
-    expect(find.text('Kanaru'), findsOneWidget);
+    expect(find.text('Hilody'), findsOneWidget);
   });
 
   testWidgets('a page scroll offset survives open and close', (tester) async {

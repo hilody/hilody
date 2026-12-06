@@ -23,7 +23,7 @@ void main() {
     );
     expect(
       find.text(
-        'Kanaru bị đóng khi việc này đang chạy nên không biết đã xong chưa. '
+        'Hilody bị đóng khi việc này đang chạy nên không biết đã xong chưa. '
         'Xem Hàng đợi trước khi nhờ AI làm lại.',
       ),
       findsOneWidget,

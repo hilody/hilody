@@ -223,7 +223,7 @@ void main() {
     expect(
       find.text(
         'The lyrics sources are paused until 21:05: the server reported '
-        'too many requests. Kanaru searches again then.',
+        'too many requests. Hilody searches again then.',
       ),
       findsOneWidget,
     );

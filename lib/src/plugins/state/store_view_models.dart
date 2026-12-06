@@ -49,7 +49,7 @@ class StoreView {
   /// Updates "Cập nhật tất cả" installs (the ones without new hosts).
   final int updateAllCount;
 
-  /// Matching entries that need a newer Kanaru: listed by count only.
+  /// Matching entries that need a newer Hilody: listed by count only.
   final int needsNewerAppCount;
 
   /// Repositories the user added (not filtered).

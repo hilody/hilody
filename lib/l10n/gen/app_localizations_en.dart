@@ -70,7 +70,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appRescan => 'Rescan library';
 
   @override
-  String get scanSetupWelcomeTitle => 'Welcome to Kanaru';
+  String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override
   String get scanSetupWelcomeSubtitle =>
@@ -91,7 +91,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanSetupPermissionImagesSubtitle =>
-      'Only to read cover art (cover.jpg) in music folders. Kanaru does not look at your photos or videos.';
+      'Only to read cover art (cover.jpg) in music folders. Hilody does not look at your photos or videos.';
 
   @override
   String get scanSetupPermissionAllowedLabel => 'Allowed';
@@ -117,11 +117,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanSetupPermissionNote =>
-      'Both are needed to continue. Kanaru does not ask for “All files access”.';
+      'Both are needed to continue. Hilody does not ask for “All files access”.';
 
   @override
   String get scanSetupPermissionBlockedNote =>
-      'Android will not ask again because the permission was denied several times. Turn on both permissions in Settings › Apps › Kanaru › Permissions, then come back here.';
+      'Android will not ask again because the permission was denied several times. Turn on both permissions in Settings › Apps › Hilody › Permissions, then come back here.';
 
   @override
   String get scanSetupAudioDenied =>
@@ -182,7 +182,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanSetupFoldersHint =>
-      'Kanaru scans these folders and everything inside them.';
+      'Hilody scans these folders and everything inside them.';
 
   @override
   String scanSetupFoldersHintCount(int count) {
@@ -192,7 +192,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$count songs',
       one: '1 song',
     );
-    return 'Kanaru scans these folders · about $_temp0';
+    return 'Hilody scans these folders · about $_temp0';
   }
 
   @override
@@ -204,7 +204,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanSetupFoldersNoSystemMusic =>
-      'Kanaru could not find the system Music folder. Add the folder that holds your music.';
+      'Hilody could not find the system Music folder. Add the folder that holds your music.';
 
   @override
   String get scanSetupAddFolder => 'Add folder';
@@ -301,7 +301,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scanSetupStillNoMusicTipRestart =>
-      'Restart the phone so Android rescans all storage, then reopen Kanaru.';
+      'Restart the phone so Android rescans all storage, then reopen Hilody.';
 
   @override
   String get scanSetupStillNoMusicCard => 'Android still sees no music.';
@@ -818,7 +818,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String playbackNoticeFailedFormat(String title, String source) {
-    return 'Could not play “$title”: Kanaru cannot play $source\'s format yet';
+    return 'Could not play “$title”: Hilody cannot play $source\'s format yet';
   }
 
   @override
@@ -893,12 +893,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String playbackNoticeSkippedLocked(String title) {
-    return 'Skipped “$title”: needs Kanaru Pro';
+    return 'Skipped “$title”: needs Hilody Pro';
   }
 
   @override
   String playbackNoticeSkippedLockedMany(String title, String others) {
-    return 'Skipped “$title” and $others more: need Kanaru Pro';
+    return 'Skipped “$title” and $others more: need Hilody Pro';
   }
 
   @override
@@ -1274,7 +1274,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryLanguagesNote =>
-      'From the language tag of each song; songs without a tag are detected by Kanaru. Change this in Settings › Library.';
+      'From the language tag of each song; songs without a tag are detected by Hilody. Change this in Settings › Library.';
 
   @override
   String get libraryFoldersAll => 'All folders';
@@ -1379,7 +1379,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryLanguageUnknownNote =>
-      'These songs have no language tag and Kanaru could not detect one (often instrumentals). Add a language tag in Edit info, or change how languages are detected in Settings › Library.';
+      'These songs have no language tag and Hilody could not detect one (often instrumentals). Add a language tag in Edit info, or change how languages are detected in Settings › Library.';
 
   @override
   String get libraryMenuGoAlbum => 'Go to album';
@@ -1851,7 +1851,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryInfoScanErrorBody =>
-      'The file is damaged or in a format Kanaru cannot read tags from.';
+      'The file is damaged or in a format Hilody cannot read tags from.';
 
   @override
   String get libraryInfoTaglessTitle => 'This file has almost no tags';
@@ -2910,7 +2910,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get coverHintCopied =>
-      'The image is copied into Kanaru\'s data; the original file and tags are unchanged';
+      'The image is copied into Hilody\'s data; the original file and tags are unchanged';
 
   @override
   String get coverScopeAlbum => 'Applies to the album everywhere';
@@ -3040,7 +3040,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsRootAdvancedDesc => 'Logs, privacy, reset';
 
   @override
-  String get settingsRootPro => 'Kanaru Pro';
+  String get settingsRootPro => 'Hilody Pro';
 
   @override
   String get settingsRootProFreeDesc =>
@@ -3479,7 +3479,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAboutEditionFree => 'Free edition';
 
   @override
-  String get settingsAboutEditionPro => 'Kanaru Pro';
+  String get settingsAboutEditionPro => 'Hilody Pro';
 
   @override
   String get settingsAboutLicenses => 'Open source licenses';
@@ -3685,11 +3685,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppearanceWindowFrameDesc =>
-      'Use the system title bar and window border instead of the Kanaru bar.';
+      'Use the system title bar and window border instead of the Hilody bar.';
 
   @override
   String get settingsAppearanceWindowFrameApply =>
-      'Applies after Kanaru is reopened';
+      'Applies after Hilody is reopened';
 
   @override
   String get settingsAppearanceTextSizeDefault => 'Default';
@@ -3963,7 +3963,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsArtistSplitIntro =>
-      'One song, several artists: Kanaru splits the names at these marks.';
+      'One song, several artists: Hilody splits the names at these marks.';
 
   @override
   String get settingsArtistSplitExample => 'Example';
@@ -4071,7 +4071,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsLibraryLanguageSourceCaption =>
-      'How Kanaru decides which language a song is in (Language tab).';
+      'How Hilody decides which language a song is in (Language tab).';
 
   @override
   String get settingsLibraryLanguageBoth => 'Tag, then detection';
@@ -5599,7 +5599,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lyricsPausedMessage(String time) {
-    return 'The lyrics sources are paused until $time: the server reported too many requests. Kanaru searches again then.';
+    return 'The lyrics sources are paused until $time: the server reported too many requests. Hilody searches again then.';
   }
 
   @override
@@ -5722,7 +5722,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get lyricsBarAutoSub => 'Keep it so Kanaru does not search again';
+  String get lyricsBarAutoSub => 'Keep it so Hilody does not search again';
 
   @override
   String get lyricsBarKeptTitle => 'Using the kept copy';
@@ -6406,7 +6406,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lyricsTranslatePausedLine(String time) {
-    return 'The server reports too many requests (429) · Kanaru translates again after $time';
+    return 'The server reports too many requests (429) · Hilody translates again after $time';
   }
 
   @override
@@ -6836,8 +6836,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count plugins need a newer Kanaru',
-      one: '1 plugin needs a newer Kanaru',
+      other: '$count plugins need a newer Hilody',
+      one: '1 plugin needs a newer Hilody',
     );
     return '$_temp0';
   }
@@ -6860,7 +6860,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsNoRepoBody =>
-      'Kanaru has no built-in repository. A repository is a list of plugins (a plugins.json file) published by plugin authors.';
+      'Hilody has no built-in repository. A repository is a list of plugins (a plugins.json file) published by plugin authors.';
 
   @override
   String get pluginsNoRepoStep1 =>
@@ -7186,11 +7186,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsPkgConsentInstall =>
-      'Installing a plugin means you agree to let it send data to these addresses. Kanaru does not ask again when the plugin runs.';
+      'Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.';
 
   @override
   String get pluginsPkgConsentUpdate =>
-      'Updating means you agree to let the plugin send data to the new addresses too. Kanaru does not ask again when the plugin runs.';
+      'Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.';
 
   @override
   String get pluginsPkgFacts => 'Static facts';
@@ -7297,14 +7297,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsPkgNoticeStale =>
-      'The plugin changed while you were looking. Kanaru checked the package again: review it before installing.';
+      'The plugin changed while you were looking. Hilody checked the package again: review it before installing.';
 
   @override
   String get pluginsPkgNoticeExpired =>
-      'The package waited too long, so Kanaru checked it again.';
+      'The package waited too long, so Hilody checked it again.';
 
   @override
-  String get pluginsPkgProTitle => 'Needs Kanaru Pro';
+  String get pluginsPkgProTitle => 'Needs Hilody Pro';
 
   @override
   String get pluginsPkgFilePickerFailed => 'Couldn’t open the file picker.';
@@ -7330,16 +7330,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Plugins may only declare public domain names (https).';
 
   @override
-  String get pluginsProblemNewerTitle => 'Needs a newer Kanaru';
+  String get pluginsProblemNewerTitle => 'Needs a newer Hilody';
 
   @override
   String pluginsProblemNewerBody(String name) {
-    return '$name uses a newer plugin API than this Kanaru supports. Update Kanaru, then install it again.';
+    return '$name uses a newer plugin API than this Hilody supports. Update Hilody, then install it again.';
   }
 
   @override
   String pluginsProblemNewerBodyVersion(String name, String version, int max) {
-    return '$name uses a newer plugin API than this Kanaru supports (apiVersion $version, this version supports up to $max). Update Kanaru, then install it again.';
+    return '$name uses a newer plugin API than this Hilody supports (apiVersion $version, this version supports up to $max). Update Hilody, then install it again.';
   }
 
   @override
@@ -7376,11 +7376,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsReasonNeedsNewerApp =>
-      'Needs a newer Kanaru: the plugin uses a newer plugin API than this version supports';
+      'Needs a newer Hilody: the plugin uses a newer plugin API than this version supports';
 
   @override
   String get pluginsReasonUnsupportedKind =>
-      'plugin.json: type is not a kind of plugin this Kanaru runs';
+      'plugin.json: type is not a kind of plugin this Hilody runs';
 
   @override
   String pluginsReasonBadHost(String detail) {
@@ -7429,7 +7429,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsReasonCheckUnavailable =>
-      'Kanaru can’t check scripts right now (the plugin runtime did not load), so it can’t tell whether the package is valid';
+      'Hilody can’t check scripts right now (the plugin runtime did not load), so it can’t tell whether the package is valid';
 
   @override
   String get pluginsReasonSameVersion =>
@@ -7513,7 +7513,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsLinkHelper =>
-      'Kanaru downloads the package and checks it, then shows the install screen. Nothing is installed until you tap Install.';
+      'Hilody downloads the package and checks it, then shows the install screen. Nothing is installed until you tap Install.';
 
   @override
   String get pluginsLinkHelperCatalog =>
@@ -7552,7 +7552,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'it could not be saved on this device';
 
   @override
-  String get pluginsUpdateReasonPro => 'needs Kanaru Pro';
+  String get pluginsUpdateReasonPro => 'needs Hilody Pro';
 
   @override
   String get pluginsUpdateReasonOther => 'something went wrong';
@@ -8048,7 +8048,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String pluginsPausedBody(String time) {
-    return 'Kanaru asks this source again after $time. Other sources still search as usual.';
+    return 'Hilody asks this source again after $time. Other sources still search as usual.';
   }
 
   @override
@@ -8065,7 +8065,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsLogsCaption =>
-      'Every time the plugin fails or writes to the console. Kanaru hides the settings values, own storage and tokens it knows of. A plugin can still write other information: look before you share.';
+      'Every time the plugin fails or writes to the console. Hilody hides the settings values, own storage and tokens it knows of. A plugin can still write other information: look before you share.';
 
   @override
   String pluginsLogsFooter(String path) {
@@ -8289,11 +8289,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsReasonLottie =>
-      'Needs a newer Kanaru to use the Lottie animation';
+      'Needs a newer Hilody to use the Lottie animation';
 
   @override
   String pluginsProblemNewerBodyLottie(String name) {
-    return '$name uses an animated Lottie thumb, which this version of Kanaru does not support yet. Update Kanaru, then install it again.';
+    return '$name uses an animated Lottie thumb, which this version of Hilody does not support yet. Update Hilody, then install it again.';
   }
 
   @override
@@ -8315,7 +8315,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsPkgFactsHint =>
-      'Kanaru works these out from the package; the AI cannot change them.';
+      'Hilody works these out from the package; the AI cannot change them.';
 
   @override
   String get pluginsPkgFactsHintTooltip => 'About the static facts';
@@ -8374,7 +8374,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsSkCodeNone =>
-      'No code files: Kanaru draws it from the declaration, inside the seek bar band';
+      'No code files: Hilody draws it from the declaration, inside the seek bar band';
 
   @override
   String pluginsSkBaseStar(String base) {
@@ -8560,7 +8560,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fontsImportBody =>
-      'Only import fonts you have the right to use. Kanaru copies the .ttf / .otf file into the app\'s data folder.';
+      'Only import fonts you have the right to use. Hilody copies the .ttf / .otf file into the app\'s data folder.';
 
   @override
   String get fontsImportPick => 'Choose file…';
@@ -8592,7 +8592,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fontsRemoveBody =>
-      'The imported font file is deleted from Kanaru. To use it again you have to import it again.';
+      'The imported font file is deleted from Hilody. To use it again you have to import it again.';
 
   @override
   String get fontsRemoveConfirm => 'Delete';
@@ -8658,7 +8658,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatGuideBody =>
-      'Kanaru has no AI server of its own. You use your own service; data goes straight to it.';
+      'Hilody has no AI server of its own. You use your own service; data goes straight to it.';
 
   @override
   String get aiChatGuideCloudTitle => 'Cloud service';
@@ -9501,7 +9501,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatCardWhyChangedAfterAllow =>
-      'This changed after you allowed it, so Kanaru did not run it.';
+      'This changed after you allowed it, so Hilody did not run it.';
 
   @override
   String get aiChatCardWhyNotAllowed => 'This is no longer allowed to run.';
@@ -9520,7 +9520,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatCardUnknownClosed =>
-      'Kanaru was closed while this was running, so it is not known whether it finished.';
+      'Hilody was closed while this was running, so it is not known whether it finished.';
 
   @override
   String get aiChatCardUnknownTimedOut =>
@@ -9594,18 +9594,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatErrRateBody =>
-      'The plugin reported error 429 (too many requests). When the countdown ends, tap Try again; Kanaru never resends on its own.';
+      'The plugin reported error 429 (too many requests). When the countdown ends, tap Try again; Hilody never resends on its own.';
 
   @override
   String get aiChatErrRateBodyNoClock =>
-      'The plugin reported error 429 (too many requests). Wait a moment, then tap Try again; Kanaru never resends on its own.';
+      'The plugin reported error 429 (too many requests). Wait a moment, then tap Try again; Hilody never resends on its own.';
 
   @override
   String get aiChatErrBusyTitle => 'The previous turn has not stopped yet';
 
   @override
   String get aiChatErrBusyBody =>
-      'Kanaru is still finishing the previous answer. Try again in a moment.';
+      'Hilody is still finishing the previous answer. Try again in a moment.';
 
   @override
   String get aiChatErrBusyStuckTitle =>
@@ -9613,7 +9613,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatErrBusyStuckBody =>
-      'Tried 3 times and the previous turn has not ended. Restart Kanaru and try again.';
+      'Tried 3 times and the previous turn has not ended. Restart Hilody and try again.';
 
   @override
   String aiChatErrKeyTitle(String plugin) {
@@ -9669,7 +9669,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatErrTooLargeBody =>
-      'Kanaru shortened the older turns and it is still over the send limit. Start a new conversation, or send a shorter message.';
+      'Hilody shortened the older turns and it is still over the send limit. Start a new conversation, or send a shorter message.';
 
   @override
   String get aiChatErrBlockedTitle => 'The model will not answer this request';
@@ -9708,7 +9708,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatErrHostBody =>
-      'This address is not in the list the plugin declared at install, so Kanaru blocks it.';
+      'This address is not in the list the plugin declared at install, so Hilody blocks it.';
 
   @override
   String get aiChatErrUpdatedTitle => 'The plugin was just updated';
@@ -9753,15 +9753,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiChatErrCutOffTitle =>
-      'The answer was cut off when Kanaru closed';
+      'The answer was cut off when Hilody closed';
 
   @override
   String get aiChatErrCutOffBody =>
-      'What was received stays above. Kanaru does not resend when it opens; tap Try again to let the AI go on.';
+      'What was received stays above. Hilody does not resend when it opens; tap Try again to let the AI go on.';
 
   @override
   String get aiChatErrCutOffBodyEmpty =>
-      'Nothing of the answer had arrived when Kanaru closed. Kanaru does not resend when it opens; tap Try again to let the AI answer.';
+      'Nothing of the answer had arrived when Hilody closed. Hilody does not resend when it opens; tap Try again to let the AI answer.';
 
   @override
   String get aiChatActionOpenPlugin => 'Open plugin';
@@ -10261,7 +10261,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String aiSetEdBodyHint(String input) {
-    return 'Kanaru fills in variables when sending; with no data it sends nothing and the text stays in the box. $input is where you type next: tapping a chip with $input only fills the prompt into the box, with the cursor there. There are no custom variables.';
+    return 'Hilody fills in variables when sending; with no data it sends nothing and the text stays in the box. $input is where you type next: tapping a chip with $input only fills the prompt into the box, with the cursor there. There are no custom variables.';
   }
 
   @override
@@ -10296,7 +10296,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSetEdPreviewHint =>
-      'Filled with sample data (the song Blinding Lights), not the playing song. When you tap the chip, Kanaru fills in the real data when sending.';
+      'Filled with sample data (the song Blinding Lights), not the playing song. When you tap the chip, Hilody fills in the real data when sending.';
 
   @override
   String get aiSetEdPreviewEmpty => 'Type the prompt above to preview it.';
@@ -10448,7 +10448,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String onlineInvalidDataTitle(String source) {
-    return '$source returned data Kanaru cannot read';
+    return '$source returned data Hilody cannot read';
   }
 
   @override
@@ -10656,7 +10656,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineSourcesUnpin => 'Unpin';
 
   @override
-  String get onlineSourcesLockedHint => 'Needs Kanaru Pro';
+  String get onlineSourcesLockedHint => 'Needs Hilody Pro';
 
   @override
   String get onlineSourcesFreeLine =>
@@ -10887,7 +10887,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String onlineSaveBody(String name, String source) {
-    return 'Kanaru loads every page of “$name” on $source before saving.';
+    return 'Hilody loads every page of “$name” on $source before saving.';
   }
 
   @override
@@ -10942,7 +10942,7 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     final String capString = capNumberFormat.format(cap);
 
-    return 'The playlist has $totalString songs: Kanaru saves the first $capString.';
+    return 'The playlist has $totalString songs: Hilody saves the first $capString.';
   }
 
   @override

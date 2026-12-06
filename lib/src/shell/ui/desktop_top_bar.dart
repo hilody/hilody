@@ -89,7 +89,7 @@ class DesktopTopBar extends ConsumerWidget {
                   children: [
                     const KanaruLogo(size: KIconSize.md),
                     Text(
-                      'Kanaru',
+                      'Hilody',
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ],

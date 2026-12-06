@@ -72,7 +72,7 @@
   "@aiChatGuideTitle": {
     "description": "Heading shown when no AI chat plugin is installed."
   },
-  "aiChatGuideBody": "Kanaru không có máy chủ AI riêng. Bạn dùng dịch vụ của mình; dữ liệu đi thẳng tới dịch vụ đó.",
+  "aiChatGuideBody": "Hilody không có máy chủ AI riêng. Bạn dùng dịch vụ của mình; dữ liệu đi thẳng tới dịch vụ đó.",
   "@aiChatGuideBody": {
     "description": "Line under the heading shown when no AI chat plugin is installed."
   },
@@ -1047,7 +1047,7 @@
   },
   "aiChatCardDeniedNotAllowed": "Đã từ chối: không còn được phép",
   "@aiChatCardDeniedNotAllowed": {
-    "description": "Title of a card Kanaru refused to run after the user allowed it."
+    "description": "Title of a card Hilody refused to run after the user allowed it."
   },
   "aiChatCardExpired": "Đã hết hạn",
   "@aiChatCardExpired": {
@@ -1090,7 +1090,7 @@
   "@aiChatCardWhyModelChanged": {
     "description": "Reason line of a card refused after the user allowed it."
   },
-  "aiChatCardWhyChangedAfterAllow": "Việc này đã thay đổi sau khi bạn cho phép, nên Kanaru không chạy.",
+  "aiChatCardWhyChangedAfterAllow": "Việc này đã thay đổi sau khi bạn cho phép, nên Hilody không chạy.",
   "@aiChatCardWhyChangedAfterAllow": {
     "description": "Reason line of a card refused after the user allowed it."
   },
@@ -1115,7 +1115,7 @@
       }
     }
   },
-  "aiChatCardUnknownClosed": "Kanaru bị đóng khi việc này đang chạy nên không biết đã xong chưa.",
+  "aiChatCardUnknownClosed": "Hilody bị đóng khi việc này đang chạy nên không biết đã xong chưa.",
   "@aiChatCardUnknownClosed": {
     "description": "First sentence of the unknown-result card."
   },
@@ -1189,12 +1189,12 @@
       }
     }
   },
-  "aiChatErrRateBody": "Plugin báo lỗi 429 (quá nhiều yêu cầu). Hết đếm ngược thì bấm Thử lại; Kanaru không tự gửi lại.",
-  "aiChatErrRateBodyNoClock": "Plugin báo lỗi 429 (quá nhiều yêu cầu). Đợi một lúc rồi bấm Thử lại; Kanaru không tự gửi lại.",
+  "aiChatErrRateBody": "Plugin báo lỗi 429 (quá nhiều yêu cầu). Hết đếm ngược thì bấm Thử lại; Hilody không tự gửi lại.",
+  "aiChatErrRateBodyNoClock": "Plugin báo lỗi 429 (quá nhiều yêu cầu). Đợi một lúc rồi bấm Thử lại; Hilody không tự gửi lại.",
   "aiChatErrBusyTitle": "Lượt trước chưa dừng hẳn",
-  "aiChatErrBusyBody": "Kanaru đang kết thúc lượt trả lời trước. Thử lại sau giây lát.",
+  "aiChatErrBusyBody": "Hilody đang kết thúc lượt trả lời trước. Thử lại sau giây lát.",
   "aiChatErrBusyStuckTitle": "Lượt trước vẫn chưa dừng",
-  "aiChatErrBusyStuckBody": "Đã thử 3 lần mà lượt trước vẫn chưa kết thúc. Khởi động lại Kanaru rồi thử lại.",
+  "aiChatErrBusyStuckBody": "Đã thử 3 lần mà lượt trước vẫn chưa kết thúc. Khởi động lại Hilody rồi thử lại.",
   "aiChatErrKeyTitle": "{plugin} không nhận API key",
   "@aiChatErrKeyTitle": {
     "placeholders": {
@@ -1249,7 +1249,7 @@
     }
   },
   "aiChatErrTooLargeTitle": "Cuộc này quá dài để gửi",
-  "aiChatErrTooLargeBody": "Kanaru đã rút gọn các lượt cũ mà vẫn quá giới hạn gửi. Mở cuộc mới, hoặc gửi một tin ngắn hơn.",
+  "aiChatErrTooLargeBody": "Hilody đã rút gọn các lượt cũ mà vẫn quá giới hạn gửi. Mở cuộc mới, hoặc gửi một tin ngắn hơn.",
   "aiChatErrBlockedTitle": "Model không trả lời yêu cầu này",
   "aiChatErrBlockedBody": "{model} từ chối (lý do của nhà cung cấp). Diễn đạt lại, hoặc đổi model ở ô nhập.",
   "@aiChatErrBlockedBody": {
@@ -1293,7 +1293,7 @@
     }
   },
   "aiChatErrHostTitleNoHost": "Plugin không được phép gọi địa chỉ này",
-  "aiChatErrHostBody": "Địa chỉ này không có trong danh sách plugin đã khai khi cài, nên Kanaru chặn.",
+  "aiChatErrHostBody": "Địa chỉ này không có trong danh sách plugin đã khai khi cài, nên Hilody chặn.",
   "aiChatErrUpdatedTitle": "Plugin vừa được cập nhật",
   "aiChatErrUpdatedBody": "{plugin} cập nhật trong lúc trả lời nên lượt này dừng. Phần đã nhận vẫn ở trên.",
   "@aiChatErrUpdatedBody": {
@@ -1339,9 +1339,9 @@
       }
     }
   },
-  "aiChatErrCutOffTitle": "Lượt trả lời bị ngắt khi đóng Kanaru",
-  "aiChatErrCutOffBody": "Phần đã nhận vẫn ở trên. Kanaru không tự gửi lại khi mở; bấm Thử lại để AI làm tiếp.",
-  "aiChatErrCutOffBodyEmpty": "Kanaru chưa nhận được chữ nào của câu trả lời trước khi đóng. Kanaru không tự gửi lại khi mở; bấm Thử lại để AI trả lời.",
+  "aiChatErrCutOffTitle": "Lượt trả lời bị ngắt khi đóng Hilody",
+  "aiChatErrCutOffBody": "Phần đã nhận vẫn ở trên. Hilody không tự gửi lại khi mở; bấm Thử lại để AI làm tiếp.",
+  "aiChatErrCutOffBodyEmpty": "Hilody chưa nhận được chữ nào của câu trả lời trước khi đóng. Hilody không tự gửi lại khi mở; bấm Thử lại để AI trả lời.",
   "aiChatActionOpenPlugin": "Mở plugin",
   "@aiChatActionOpenPlugin": {
     "description": "Button of the broken-plugin error card."

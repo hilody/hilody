@@ -21,13 +21,13 @@
   "appAiChat": "AI chat",
   "appSearch": "Search",
   "appRescan": "Rescan library",
-  "scanSetupWelcomeTitle": "Welcome to Kanaru",
+  "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",
   "scanSetupPermissionAudioTitle": "Music and audio",
   "scanSetupPermissionAudioSubtitle": "Find and play songs on the device, read .lrc lyrics",
   "scanSetupPermissionImagesTitle": "Photos and videos",
-  "scanSetupPermissionImagesSubtitle": "Only to read cover art (cover.jpg) in music folders. Kanaru does not look at your photos or videos.",
+  "scanSetupPermissionImagesSubtitle": "Only to read cover art (cover.jpg) in music folders. Hilody does not look at your photos or videos.",
   "scanSetupPermissionAllowedLabel": "Allowed",
   "scanSetupPermissionMissingLabel": "Not allowed",
   "scanSetupPermissionsGranted": "All permissions allowed",
@@ -35,8 +35,8 @@
   "scanSetupGrant": "Allow",
   "scanSetupGrantMissing": "Allow the missing permission",
   "scanSetupOpenAppSettings": "Open app settings",
-  "scanSetupPermissionNote": "Both are needed to continue. Kanaru does not ask for “All files access”.",
-  "scanSetupPermissionBlockedNote": "Android will not ask again because the permission was denied several times. Turn on both permissions in Settings › Apps › Kanaru › Permissions, then come back here.",
+  "scanSetupPermissionNote": "Both are needed to continue. Hilody does not ask for “All files access”.",
+  "scanSetupPermissionBlockedNote": "Android will not ask again because the permission was denied several times. Turn on both permissions in Settings › Apps › Hilody › Permissions, then come back here.",
   "scanSetupAudioDenied": "Music permission is needed to find songs on the device.",
   "scanSetupImagesDenied": "Photos permission is needed to read cover art in music folders.",
   "scanSetupImagesLimited": "Choosing only some photos cannot read cover.jpg: choose “Allow all”.",
@@ -61,8 +61,8 @@
   "scanSetupTabDrag": "Drag to reorder",
   "scanSetupTabLocked": "At least one tab stays on",
   "scanSetupFoldersTitle": "Music folders",
-  "scanSetupFoldersHint": "Kanaru scans these folders and everything inside them.",
-  "scanSetupFoldersHintCount": "Kanaru scans these folders · about {count, plural, =1{1 song} other{{count} songs}}",
+  "scanSetupFoldersHint": "Hilody scans these folders and everything inside them.",
+  "scanSetupFoldersHintCount": "Hilody scans these folders · about {count, plural, =1{1 song} other{{count} songs}}",
   "@scanSetupFoldersHintCount": {
     "placeholders": {
       "count": {
@@ -72,7 +72,7 @@
   },
   "scanSetupFoldersNeedPermission": "Allow music access to see the folders that have music.",
   "scanSetupFoldersEmpty": "No folder chosen yet.",
-  "scanSetupFoldersNoSystemMusic": "Kanaru could not find the system Music folder. Add the folder that holds your music.",
+  "scanSetupFoldersNoSystemMusic": "Hilody could not find the system Music folder. Add the folder that holds your music.",
   "scanSetupAddFolder": "Add folder",
   "scanSetupAddFolderDialog": "Add folder…",
   "scanSetupFolderSuggested": "Suggested",
@@ -116,7 +116,7 @@
   "scanSetupStillNoMusicTitle": "Still no music found",
   "scanSetupStillNoMusicBody": "Android rescanned but found no music files.",
   "scanSetupStillNoMusicTipShared": "Music must be in shared storage (for example Music or Download), not inside another app's Android › data folder.",
-  "scanSetupStillNoMusicTipRestart": "Restart the phone so Android rescans all storage, then reopen Kanaru.",
+  "scanSetupStillNoMusicTipRestart": "Restart the phone so Android rescans all storage, then reopen Hilody.",
   "scanSetupStillNoMusicCard": "Android still sees no music.",
   "scanSetupRescanFailed": "Could not rescan.",
   "scanSetupFolderListFailedTitle": "Could not load the folder list",
@@ -491,7 +491,7 @@
       }
     }
   },
-  "playbackNoticeFailedFormat": "Could not play “{title}”: Kanaru cannot play {source}'s format yet",
+  "playbackNoticeFailedFormat": "Could not play “{title}”: Hilody cannot play {source}'s format yet",
   "@playbackNoticeFailedFormat": {
     "placeholders": {
       "title": {
@@ -598,7 +598,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLocked": "Skipped “{title}”: needs Kanaru Pro",
+  "playbackNoticeSkippedLocked": "Skipped “{title}”: needs Hilody Pro",
   "@playbackNoticeSkippedLocked": {
     "placeholders": {
       "title": {
@@ -606,7 +606,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLockedMany": "Skipped “{title}” and {others} more: need Kanaru Pro",
+  "playbackNoticeSkippedLockedMany": "Skipped “{title}” and {others} more: need Hilody Pro",
   "@playbackNoticeSkippedLockedMany": {
     "placeholders": {
       "title": {
@@ -877,7 +877,7 @@
     }
   },
   "libraryLanguageUnknown": "Unknown",
-  "libraryLanguagesNote": "From the language tag of each song; songs without a tag are detected by Kanaru. Change this in Settings › Library.",
+  "libraryLanguagesNote": "From the language tag of each song; songs without a tag are detected by Hilody. Change this in Settings › Library.",
   "libraryFoldersAll": "All folders",
   "libraryFoldersHidden": "Hidden levels",
   "libraryGoToFolder": "Go to folder",
@@ -953,7 +953,7 @@
   "libraryLanguageNoTag": "No language tag",
   "libraryShowMore": "Show more",
   "libraryShowLess": "Show less",
-  "libraryLanguageUnknownNote": "These songs have no language tag and Kanaru could not detect one (often instrumentals). Add a language tag in Edit info, or change how languages are detected in Settings › Library.",
+  "libraryLanguageUnknownNote": "These songs have no language tag and Hilody could not detect one (often instrumentals). Add a language tag in Edit info, or change how languages are detected in Settings › Library.",
   "libraryMenuGoAlbum": "Go to album",
   "libraryMenuGoArtist": "Go to artist",
   "libraryMenuGoAlbumArtist": "Go to album artist",
@@ -1242,7 +1242,7 @@
   },
   "libraryInfoMissingBodyNoDate": "The song stays in the library with what was read last; it returns when the file is back and scanned again.",
   "libraryInfoScanErrorTitle": "Tags could not be read",
-  "libraryInfoScanErrorBody": "The file is damaged or in a format Kanaru cannot read tags from.",
+  "libraryInfoScanErrorBody": "The file is damaged or in a format Hilody cannot read tags from.",
   "libraryInfoTaglessTitle": "This file has almost no tags",
   "libraryInfoTaglessBody": "No artist, album, genre or year. The title comes from the file name. Edit tags in the song menu › Edit song info.",
   "libraryInfoCopied": "Copied: {value}",
@@ -2091,7 +2091,7 @@
   "@coverHintResetPlaylist": {
     "description": "Hint under the preview: automatic chosen while a custom cover exists (playlist)."
   },
-  "coverHintCopied": "The image is copied into Kanaru's data; the original file and tags are unchanged",
+  "coverHintCopied": "The image is copied into Hilody's data; the original file and tags are unchanged",
   "@coverHintCopied": {
     "description": "Hint under the preview when an image is chosen."
   },
@@ -2178,7 +2178,7 @@
   "settingsRootDataDesc": "Cache, backup",
   "settingsRootAdvanced": "Advanced",
   "settingsRootAdvancedDesc": "Logs, privacy, reset",
-  "settingsRootPro": "Kanaru Pro",
+  "settingsRootPro": "Hilody Pro",
   "settingsRootProFreeDesc": "One-time purchase · sync, many sources, advanced stats…",
   "settingsRootProActive": "Activated · thank you",
   "settingsRootAboutDesc": "License, native libraries",
@@ -2388,7 +2388,7 @@
   "settingsSeekBarOptComet": "Comet",
   "settingsSeekBarOptSparks": "Sparks",
   "settingsAboutEditionFree": "Free edition",
-  "settingsAboutEditionPro": "Kanaru Pro",
+  "settingsAboutEditionPro": "Hilody Pro",
   "settingsAboutLicenses": "Open source licenses",
   "settingsPercent": "{percent} %",
   "@settingsPercent": {
@@ -2511,8 +2511,8 @@
   },
   "settingsAppearancePureBlackDesc": "A fully black background in the Dark theme, good for OLED screens.",
   "settingsAppearanceMotionDesc": "Off: pages and sheets appear at once, without sliding.",
-  "settingsAppearanceWindowFrameDesc": "Use the system title bar and window border instead of the Kanaru bar.",
-  "settingsAppearanceWindowFrameApply": "Applies after Kanaru is reopened",
+  "settingsAppearanceWindowFrameDesc": "Use the system title bar and window border instead of the Hilody bar.",
+  "settingsAppearanceWindowFrameApply": "Applies after Hilody is reopened",
   "settingsAppearanceTextSizeDefault": "Default",
   "settingsSectionHintTooltip": "About {section}",
   "@settingsSectionHintTooltip": {
@@ -2690,7 +2690,7 @@
       }
     }
   },
-  "settingsArtistSplitIntro": "One song, several artists: Kanaru splits the names at these marks.",
+  "settingsArtistSplitIntro": "One song, several artists: Hilody splits the names at these marks.",
   "settingsArtistSplitExample": "Example",
   "settingsArtistSplitExampleNote": "The default list has no , or & because many band names contain them. To split on them, add them here, then add those band names to Keep whole.",
   "settingsArtistSplitSeparators": "Separators",
@@ -2769,7 +2769,7 @@
   },
   "settingsArtistSplitRestored": "Defaults restored",
   "settingsLibraryLanguageSource": "Language source",
-  "settingsLibraryLanguageSourceCaption": "How Kanaru decides which language a song is in (Language tab).",
+  "settingsLibraryLanguageSourceCaption": "How Hilody decides which language a song is in (Language tab).",
   "settingsLibraryLanguageBoth": "Tag, then detection",
   "settingsLibraryLanguageBothDesc": "Use the file's language tag, else guess from the title and lyrics",
   "settingsLibraryLanguageTag": "Tag only",
@@ -3877,7 +3877,7 @@
     }
   },
   "lyricsPausedTitle": "Lyrics sources are paused",
-  "lyricsPausedMessage": "The lyrics sources are paused until {time}: the server reported too many requests. Kanaru searches again then.",
+  "lyricsPausedMessage": "The lyrics sources are paused until {time}: the server reported too many requests. Hilody searches again then.",
   "@lyricsPausedMessage": {
     "placeholders": {
       "time": {
@@ -3998,7 +3998,7 @@
       }
     }
   },
-  "lyricsBarAutoSub": "Keep it so Kanaru does not search again",
+  "lyricsBarAutoSub": "Keep it so Hilody does not search again",
   "lyricsBarKeptTitle": "Using the kept copy",
   "lyricsBarKeptSub": "For this song only",
   "lyricsBarReject": "Wrong song",
@@ -4555,7 +4555,7 @@
       }
     }
   },
-  "lyricsTranslatePausedLine": "The server reports too many requests (429) · Kanaru translates again after {time}",
+  "lyricsTranslatePausedLine": "The server reports too many requests (429) · Hilody translates again after {time}",
   "@lyricsTranslatePausedLine": {
     "placeholders": {
       "time": {
@@ -4893,7 +4893,7 @@
   "pluginsKindAiChat": "AI chat",
   "pluginsKindHelpAiChat": "Connects an AI service you can chat with.",
   "pluginsAuthorUnknown": "Unknown author",
-  "pluginsFooterNewer": "{count, plural, one{1 plugin needs a newer Kanaru} other{{count} plugins need a newer Kanaru}}",
+  "pluginsFooterNewer": "{count, plural, one{1 plugin needs a newer Hilody} other{{count} plugins need a newer Hilody}}",
   "@pluginsFooterNewer": {
     "placeholders": {
       "count": {
@@ -4906,7 +4906,7 @@
   "pluginsClearFilters": "Clear filters",
   "pluginsLoadFailed": "Couldn't read the plugin list.",
   "pluginsNoRepoTitle": "No repository yet",
-  "pluginsNoRepoBody": "Kanaru has no built-in repository. A repository is a list of plugins (a plugins.json file) published by plugin authors.",
+  "pluginsNoRepoBody": "Hilody has no built-in repository. A repository is a list of plugins (a plugins.json file) published by plugin authors.",
   "pluginsNoRepoStep1": "Find the address of the plugins.json file of a repository you trust, usually in the author's README. It starts with https://.",
   "pluginsNoRepoStep2": "Press Add repository, paste the address, then press Add.",
   "pluginsNoRepoStep3": "The repository's plugins appear here; press Install to see hosts and facts before installing.",
@@ -5169,8 +5169,8 @@
   },
   "pluginsPkgNoHosts": "No fixed address.",
   "pluginsPkgNewBadge": "NEW",
-  "pluginsPkgConsentInstall": "Installing a plugin means you agree to let it send data to these addresses. Kanaru does not ask again when the plugin runs.",
-  "pluginsPkgConsentUpdate": "Updating means you agree to let the plugin send data to the new addresses too. Kanaru does not ask again when the plugin runs.",
+  "pluginsPkgConsentInstall": "Installing a plugin means you agree to let it send data to these addresses. Hilody does not ask again when the plugin runs.",
+  "pluginsPkgConsentUpdate": "Updating means you agree to let the plugin send data to the new addresses too. Hilody does not ask again when the plugin runs.",
   "pluginsPkgFacts": "Static facts",
   "pluginsPkgFactsUpdate": "Static facts · compared with the installed version",
   "pluginsPkgAskAi": "Ask AI about this plugin",
@@ -5238,9 +5238,9 @@
   "pluginsPkgErrGone": "This plugin is no longer in its repository’s list.",
   "pluginsPkgErrUnexpected": "Something went wrong while checking the package. Nothing has been installed.",
   "pluginsPkgErrWrite": "The plugin could not be saved on this device. Nothing has changed.",
-  "pluginsPkgNoticeStale": "The plugin changed while you were looking. Kanaru checked the package again: review it before installing.",
-  "pluginsPkgNoticeExpired": "The package waited too long, so Kanaru checked it again.",
-  "pluginsPkgProTitle": "Needs Kanaru Pro",
+  "pluginsPkgNoticeStale": "The plugin changed while you were looking. Hilody checked the package again: review it before installing.",
+  "pluginsPkgNoticeExpired": "The package waited too long, so Hilody checked it again.",
+  "pluginsPkgProTitle": "Needs Hilody Pro",
   "pluginsPkgFilePickerFailed": "Couldn’t open the file picker.",
   "pluginsProblemTitle": "Can’t install",
   "pluginsProblemFileBody": "The file {name} isn’t a valid plugin.",
@@ -5261,8 +5261,8 @@
   },
   "pluginsProblemReasons": "Reasons",
   "pluginsProblemHostsNote": "Plugins may only declare public domain names (https).",
-  "pluginsProblemNewerTitle": "Needs a newer Kanaru",
-  "pluginsProblemNewerBody": "{name} uses a newer plugin API than this Kanaru supports. Update Kanaru, then install it again.",
+  "pluginsProblemNewerTitle": "Needs a newer Hilody",
+  "pluginsProblemNewerBody": "{name} uses a newer plugin API than this Hilody supports. Update Hilody, then install it again.",
   "@pluginsProblemNewerBody": {
     "placeholders": {
       "name": {
@@ -5270,7 +5270,7 @@
       }
     }
   },
-  "pluginsProblemNewerBodyVersion": "{name} uses a newer plugin API than this Kanaru supports (apiVersion {version}, this version supports up to {max}). Update Kanaru, then install it again.",
+  "pluginsProblemNewerBodyVersion": "{name} uses a newer plugin API than this Hilody supports (apiVersion {version}, this version supports up to {max}). Update Hilody, then install it again.",
   "@pluginsProblemNewerBodyVersion": {
     "placeholders": {
       "name": {
@@ -5313,8 +5313,8 @@
       }
     }
   },
-  "pluginsReasonNeedsNewerApp": "Needs a newer Kanaru: the plugin uses a newer plugin API than this version supports",
-  "pluginsReasonUnsupportedKind": "plugin.json: type is not a kind of plugin this Kanaru runs",
+  "pluginsReasonNeedsNewerApp": "Needs a newer Hilody: the plugin uses a newer plugin API than this version supports",
+  "pluginsReasonUnsupportedKind": "plugin.json: type is not a kind of plugin this Hilody runs",
   "pluginsReasonBadHost": "hosts: “{detail}” is not a public domain name",
   "@pluginsReasonBadHost": {
     "placeholders": {
@@ -5393,7 +5393,7 @@
       }
     }
   },
-  "pluginsReasonCheckUnavailable": "Kanaru can’t check scripts right now (the plugin runtime did not load), so it can’t tell whether the package is valid",
+  "pluginsReasonCheckUnavailable": "Hilody can’t check scripts right now (the plugin runtime did not load), so it can’t tell whether the package is valid",
   "pluginsReasonSameVersion": "This package is the same version as the installed one.",
   "pluginsReasonOlderVersion": "This package is older than the installed version, so it can’t be used.",
   "pluginsReasonKindChange": "This package is another kind of plugin than the installed one, so it can’t be used. Remove the plugin, then install the new one.",
@@ -5446,7 +5446,7 @@
   "pluginsLinkTitle": "Install from link",
   "pluginsLinkLabel": "Link to the .zip package",
   "pluginsLinkHint": "https://…/plugin.zip",
-  "pluginsLinkHelper": "Kanaru downloads the package and checks it, then shows the install screen. Nothing is installed until you tap Install.",
+  "pluginsLinkHelper": "Hilody downloads the package and checks it, then shows the install screen. Nothing is installed until you tap Install.",
   "pluginsLinkHelperCatalog": "This is a plugin list (plugins.json), not a package. Add it as a repository?",
   "pluginsLinkErrInvalid": "Invalid URL",
   "pluginsLinkContinue": "Continue",
@@ -5474,7 +5474,7 @@
   "pluginsUpdateReasonGone": "the plugin or its repository is gone",
   "pluginsUpdateReasonNoNewer": "no newer version",
   "pluginsUpdateReasonStorage": "it could not be saved on this device",
-  "pluginsUpdateReasonPro": "needs Kanaru Pro",
+  "pluginsUpdateReasonPro": "needs Hilody Pro",
   "pluginsUpdateReasonOther": "something went wrong",
   "pluginsUpdateNeedsReview": "The new version of {name} adds hosts or permissions: tap Review.",
   "@pluginsUpdateNeedsReview": {
@@ -5892,7 +5892,7 @@
       }
     }
   },
-  "pluginsPausedBody": "Kanaru asks this source again after {time}. Other sources still search as usual.",
+  "pluginsPausedBody": "Hilody asks this source again after {time}. Other sources still search as usual.",
   "@pluginsPausedBody": {
     "placeholders": {
       "time": {
@@ -5904,7 +5904,7 @@
   "pluginsLogsFilterLabel": "Filter the log",
   "pluginsLogsAll": "All",
   "pluginsLogsErrors": "Errors",
-  "pluginsLogsCaption": "Every time the plugin fails or writes to the console. Kanaru hides the settings values, own storage and tokens it knows of. A plugin can still write other information: look before you share.",
+  "pluginsLogsCaption": "Every time the plugin fails or writes to the console. Hilody hides the settings values, own storage and tokens it knows of. A plugin can still write other information: look before you share.",
   "pluginsLogsFooter": "Kept for the last 7 days (at most 1 MB per plugin). File: {path}",
   "@pluginsLogsFooter": {
     "placeholders": {
@@ -6088,8 +6088,8 @@
     }
   },
   "pluginsReasonAssetNote": "Images of a seek bar plugin: PNG or WebP, not animated, at most 512 KB each and 2048 px on each side; the whole package at most 1 MB.",
-  "pluginsReasonLottie": "Needs a newer Kanaru to use the Lottie animation",
-  "pluginsProblemNewerBodyLottie": "{name} uses an animated Lottie thumb, which this version of Kanaru does not support yet. Update Kanaru, then install it again.",
+  "pluginsReasonLottie": "Needs a newer Hilody to use the Lottie animation",
+  "pluginsProblemNewerBodyLottie": "{name} uses an animated Lottie thumb, which this version of Hilody does not support yet. Update Hilody, then install it again.",
   "@pluginsProblemNewerBodyLottie": {
     "placeholders": {
       "name": {
@@ -6118,7 +6118,7 @@
     }
   },
   "pluginsPkgCheckingSeekbar": "Checking plugin.json, file names, images",
-  "pluginsPkgFactsHint": "Kanaru works these out from the package; the AI cannot change them.",
+  "pluginsPkgFactsHint": "Hilody works these out from the package; the AI cannot change them.",
   "pluginsPkgFactsHintTooltip": "About the static facts",
   "pluginsSkFactPackage": "Package",
   "pluginsSkFactCode": "Code",
@@ -6168,7 +6168,7 @@
       }
     }
   },
-  "pluginsSkCodeNone": "No code files: Kanaru draws it from the declaration, inside the seek bar band",
+  "pluginsSkCodeNone": "No code files: Hilody draws it from the declaration, inside the seek bar band",
   "pluginsSkBaseStar": "{base} · can be the ★ style",
   "@pluginsSkBaseStar": {
     "placeholders": {
@@ -6374,7 +6374,7 @@
   "@fontsImportTitle": {
     "description": "Title of the dialog before the file picker."
   },
-  "fontsImportBody": "Only import fonts you have the right to use. Kanaru copies the .ttf / .otf file into the app's data folder.",
+  "fontsImportBody": "Only import fonts you have the right to use. Hilody copies the .ttf / .otf file into the app's data folder.",
   "@fontsImportBody": {
     "description": "Body of the import dialog."
   },
@@ -6421,7 +6421,7 @@
       }
     }
   },
-  "fontsRemoveBody": "The imported font file is deleted from Kanaru. To use it again you have to import it again.",
+  "fontsRemoveBody": "The imported font file is deleted from Hilody. To use it again you have to import it again.",
   "@fontsRemoveBody": {
     "description": "Body of the delete confirmation."
   },
@@ -6505,7 +6505,7 @@
   "@aiChatGuideTitle": {
     "description": "Heading shown when no AI chat plugin is installed."
   },
-  "aiChatGuideBody": "Kanaru has no AI server of its own. You use your own service; data goes straight to it.",
+  "aiChatGuideBody": "Hilody has no AI server of its own. You use your own service; data goes straight to it.",
   "@aiChatGuideBody": {
     "description": "Line under the heading shown when no AI chat plugin is installed."
   },
@@ -7521,7 +7521,7 @@
   },
   "aiChatCardDeniedNotAllowed": "Declined: no longer allowed",
   "@aiChatCardDeniedNotAllowed": {
-    "description": "Title of a card Kanaru refused to run after the user allowed it."
+    "description": "Title of a card Hilody refused to run after the user allowed it."
   },
   "aiChatCardExpired": "Expired",
   "@aiChatCardExpired": {
@@ -7564,7 +7564,7 @@
   "@aiChatCardWhyModelChanged": {
     "description": "Reason line of a card refused after the user allowed it."
   },
-  "aiChatCardWhyChangedAfterAllow": "This changed after you allowed it, so Kanaru did not run it.",
+  "aiChatCardWhyChangedAfterAllow": "This changed after you allowed it, so Hilody did not run it.",
   "@aiChatCardWhyChangedAfterAllow": {
     "description": "Reason line of a card refused after the user allowed it."
   },
@@ -7589,7 +7589,7 @@
       }
     }
   },
-  "aiChatCardUnknownClosed": "Kanaru was closed while this was running, so it is not known whether it finished.",
+  "aiChatCardUnknownClosed": "Hilody was closed while this was running, so it is not known whether it finished.",
   "@aiChatCardUnknownClosed": {
     "description": "First sentence of the unknown-result card."
   },
@@ -7663,12 +7663,12 @@
       }
     }
   },
-  "aiChatErrRateBody": "The plugin reported error 429 (too many requests). When the countdown ends, tap Try again; Kanaru never resends on its own.",
-  "aiChatErrRateBodyNoClock": "The plugin reported error 429 (too many requests). Wait a moment, then tap Try again; Kanaru never resends on its own.",
+  "aiChatErrRateBody": "The plugin reported error 429 (too many requests). When the countdown ends, tap Try again; Hilody never resends on its own.",
+  "aiChatErrRateBodyNoClock": "The plugin reported error 429 (too many requests). Wait a moment, then tap Try again; Hilody never resends on its own.",
   "aiChatErrBusyTitle": "The previous turn has not stopped yet",
-  "aiChatErrBusyBody": "Kanaru is still finishing the previous answer. Try again in a moment.",
+  "aiChatErrBusyBody": "Hilody is still finishing the previous answer. Try again in a moment.",
   "aiChatErrBusyStuckTitle": "The previous turn still has not stopped",
-  "aiChatErrBusyStuckBody": "Tried 3 times and the previous turn has not ended. Restart Kanaru and try again.",
+  "aiChatErrBusyStuckBody": "Tried 3 times and the previous turn has not ended. Restart Hilody and try again.",
   "aiChatErrKeyTitle": "{plugin} did not accept the API key",
   "@aiChatErrKeyTitle": {
     "placeholders": {
@@ -7723,7 +7723,7 @@
     }
   },
   "aiChatErrTooLargeTitle": "This conversation is too long to send",
-  "aiChatErrTooLargeBody": "Kanaru shortened the older turns and it is still over the send limit. Start a new conversation, or send a shorter message.",
+  "aiChatErrTooLargeBody": "Hilody shortened the older turns and it is still over the send limit. Start a new conversation, or send a shorter message.",
   "aiChatErrBlockedTitle": "The model will not answer this request",
   "aiChatErrBlockedBody": "{model} refused (the provider's reason). Rephrase it, or change the model in the input box.",
   "@aiChatErrBlockedBody": {
@@ -7767,7 +7767,7 @@
     }
   },
   "aiChatErrHostTitleNoHost": "The plugin is not allowed to call this address",
-  "aiChatErrHostBody": "This address is not in the list the plugin declared at install, so Kanaru blocks it.",
+  "aiChatErrHostBody": "This address is not in the list the plugin declared at install, so Hilody blocks it.",
   "aiChatErrUpdatedTitle": "The plugin was just updated",
   "aiChatErrUpdatedBody": "{plugin} was updated during the answer, so this turn stopped. What was received stays above.",
   "@aiChatErrUpdatedBody": {
@@ -7813,9 +7813,9 @@
       }
     }
   },
-  "aiChatErrCutOffTitle": "The answer was cut off when Kanaru closed",
-  "aiChatErrCutOffBody": "What was received stays above. Kanaru does not resend when it opens; tap Try again to let the AI go on.",
-  "aiChatErrCutOffBodyEmpty": "Nothing of the answer had arrived when Kanaru closed. Kanaru does not resend when it opens; tap Try again to let the AI answer.",
+  "aiChatErrCutOffTitle": "The answer was cut off when Hilody closed",
+  "aiChatErrCutOffBody": "What was received stays above. Hilody does not resend when it opens; tap Try again to let the AI go on.",
+  "aiChatErrCutOffBodyEmpty": "Nothing of the answer had arrived when Hilody closed. Hilody does not resend when it opens; tap Try again to let the AI answer.",
   "aiChatActionOpenPlugin": "Open plugin",
   "@aiChatActionOpenPlugin": {
     "description": "Button of the broken-plugin error card."
@@ -8137,7 +8137,7 @@
   "aiSetEdLabelPlaceholder": "e.g. Explain the lyrics",
   "aiSetEdLabelHelp": "Text on the chip in the chat input",
   "aiSetEdBodyTitle": "Prompt",
-  "aiSetEdBodyHint": "Kanaru fills in variables when sending; with no data it sends nothing and the text stays in the box. {input} is where you type next: tapping a chip with {input} only fills the prompt into the box, with the cursor there. There are no custom variables.",
+  "aiSetEdBodyHint": "Hilody fills in variables when sending; with no data it sends nothing and the text stays in the box. {input} is where you type next: tapping a chip with {input} only fills the prompt into the box, with the cursor there. There are no custom variables.",
   "@aiSetEdBodyHint": {
     "placeholders": {
       "input": {
@@ -8198,7 +8198,7 @@
     }
   },
   "aiSetEdPreviewTitle": "Preview",
-  "aiSetEdPreviewHint": "Filled with sample data (the song Blinding Lights), not the playing song. When you tap the chip, Kanaru fills in the real data when sending.",
+  "aiSetEdPreviewHint": "Filled with sample data (the song Blinding Lights), not the playing song. When you tap the chip, Hilody fills in the real data when sending.",
   "aiSetEdPreviewEmpty": "Type the prompt above to preview it.",
   "aiSetEdPreviewUnknown": "No such variable",
   "aiSetEdPreviewOff": "{variable} · the “{group}” tool is off",
@@ -8326,7 +8326,7 @@
     }
   },
   "onlineRateLimitedMessage": "Showing what was loaded before.",
-  "onlineInvalidDataTitle": "{source} returned data Kanaru cannot read",
+  "onlineInvalidDataTitle": "{source} returned data Hilody cannot read",
   "@onlineInvalidDataTitle": {
     "placeholders": {
       "source": {
@@ -8474,7 +8474,7 @@
   },
   "onlineSourcesPin": "Pin to top",
   "onlineSourcesUnpin": "Unpin",
-  "onlineSourcesLockedHint": "Needs Kanaru Pro",
+  "onlineSourcesLockedHint": "Needs Hilody Pro",
   "onlineSourcesFreeLine": "The Free version uses one music source. Pro uses several.",
   "onlineSourcesEmpty": "No music sources yet.",
   "onlineSourcesNoMatch": "No source matches “{query}”.",
@@ -8638,7 +8638,7 @@
   "onlineSaveHint": "Copy the songs into one of your playlists",
   "onlineFavoriteAdded": "Added to Favorites",
   "onlineFavoriteRemoved": "Removed from Favorites",
-  "onlineSaveBody": "Kanaru loads every page of “{name}” on {source} before saving.",
+  "onlineSaveBody": "Hilody loads every page of “{name}” on {source} before saving.",
   "@onlineSaveBody": {
     "placeholders": {
       "name": {
@@ -8693,7 +8693,7 @@
       }
     }
   },
-  "onlineSaveCap": "The playlist has {total} songs: Kanaru saves the first {cap}.",
+  "onlineSaveCap": "The playlist has {total} songs: Hilody saves the first {cap}.",
   "@onlineSaveCap": {
     "placeholders": {
       "total": {

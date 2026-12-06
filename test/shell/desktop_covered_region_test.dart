@@ -70,7 +70,7 @@ void main() {
     expect(find.byType(PlayerBar), findsNothing);
     expect(find.byKey(const ValueKey('sidebar')), findsNothing);
     expect(find.text('page /'), findsNothing);
-    expect(find.text('Kanaru'), findsOneWidget); // the top bar stays
+    expect(find.text('Hilody'), findsOneWidget); // the top bar stays
 
     c.read(nowPlayingPanelProvider.notifier).setCovered(false);
     await tester.pump();

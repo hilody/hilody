@@ -120,7 +120,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Đã dừng'), findsOneWidget);
-      expect(find.text('Lượt trả lời bị ngắt khi đóng Kanaru'), findsOneWidget);
+      expect(find.text('Lượt trả lời bị ngắt khi đóng Hilody'), findsOneWidget);
       // The unknown card has no button; the error card has the only one.
       expect(find.byType(KActionCard), findsNWidgets(2));
       await tester.tap(find.text('Thử lại'));

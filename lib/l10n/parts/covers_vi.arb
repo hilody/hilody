@@ -121,7 +121,7 @@
   "@coverHintResetPlaylist": {
     "description": "Hint under the preview: automatic chosen while a custom cover exists (playlist)."
   },
-  "coverHintCopied": "Ảnh được chép vào dữ liệu của Kanaru; tệp gốc và tag không đổi",
+  "coverHintCopied": "Ảnh được chép vào dữ liệu của Hilody; tệp gốc và tag không đổi",
   "@coverHintCopied": {
     "description": "Hint under the preview when an image is chosen."
   },

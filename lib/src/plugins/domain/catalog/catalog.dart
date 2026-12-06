@@ -88,7 +88,7 @@ class CatalogEntry {
   /// [supportedPluginFeatures].
   final List<String> features;
 
-  /// The store lists the entry under "Cần Kanaru mới hơn" and offers no
+  /// The store lists the entry under "Cần Hilody mới hơn" and offers no
   /// install: the app does not know its type or its API version.
   bool get needsNewerApp =>
       kind == null ||

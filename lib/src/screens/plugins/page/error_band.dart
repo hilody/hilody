@@ -14,7 +14,7 @@ import '../plugin_paths.dart';
 import 'repair_flow.dart';
 
 /// The one red band under the update band, with one button. What it says,
-/// first match wins: a second music source on Free ("Cần Kanaru Pro"), the
+/// first match wins: a second music source on Free ("Cần Hilody Pro"), the
 /// package folder missing or unreadable ([Cài lại], or the sentence alone for
 /// a file install), a required setting with no value ([Mở cấu hình]).
 class PluginErrorBand extends ConsumerStatefulWidget {
@@ -105,7 +105,7 @@ class _PluginErrorBandState extends ConsumerState<PluginErrorBand> {
 }
 
 /// The red band of a plugin the server told to slow down (a 429): it says
-/// when Kanaru asks again and opens the log. The page shows it in place of
+/// when Hilody asks again and opens the log. The page shows it in place of
 /// [PluginErrorBand] and only while the pause lasts. The length in the title
 /// is read once per pause (it does not count down while the page is open).
 class PluginPausedBand extends StatefulWidget {

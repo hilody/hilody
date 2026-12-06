@@ -263,7 +263,7 @@
   "aiSetEdLabelPlaceholder": "e.g. Explain the lyrics",
   "aiSetEdLabelHelp": "Text on the chip in the chat input",
   "aiSetEdBodyTitle": "Prompt",
-  "aiSetEdBodyHint": "Kanaru fills in variables when sending; with no data it sends nothing and the text stays in the box. {input} is where you type next: tapping a chip with {input} only fills the prompt into the box, with the cursor there. There are no custom variables.",
+  "aiSetEdBodyHint": "Hilody fills in variables when sending; with no data it sends nothing and the text stays in the box. {input} is where you type next: tapping a chip with {input} only fills the prompt into the box, with the cursor there. There are no custom variables.",
   "@aiSetEdBodyHint": {
     "placeholders": {
       "input": {
@@ -324,7 +324,7 @@
     }
   },
   "aiSetEdPreviewTitle": "Preview",
-  "aiSetEdPreviewHint": "Filled with sample data (the song Blinding Lights), not the playing song. When you tap the chip, Kanaru fills in the real data when sending.",
+  "aiSetEdPreviewHint": "Filled with sample data (the song Blinding Lights), not the playing song. When you tap the chip, Hilody fills in the real data when sending.",
   "aiSetEdPreviewEmpty": "Type the prompt above to preview it.",
   "aiSetEdPreviewUnknown": "No such variable",
   "aiSetEdPreviewOff": "{variable} · the “{group}” tool is off",

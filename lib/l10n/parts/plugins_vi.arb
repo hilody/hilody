@@ -102,7 +102,7 @@
   "pluginsKindAiChat": "Trò chuyện AI",
   "pluginsKindHelpAiChat": "Kết nối một dịch vụ AI để trò chuyện.",
   "pluginsAuthorUnknown": "Không rõ tác giả",
-  "pluginsFooterNewer": "{count, plural, other{{count} plugin cần Kanaru mới hơn}}",
+  "pluginsFooterNewer": "{count, plural, other{{count} plugin cần Hilody mới hơn}}",
   "@pluginsFooterNewer": {
     "placeholders": {
       "count": {
@@ -115,7 +115,7 @@
   "pluginsClearFilters": "Xoá bộ lọc",
   "pluginsLoadFailed": "Không đọc được danh sách plugin.",
   "pluginsNoRepoTitle": "Chưa có repository nào",
-  "pluginsNoRepoBody": "Kanaru không có sẵn repository nào. Repository là một danh sách plugin (tệp plugins.json) do người viết plugin đăng.",
+  "pluginsNoRepoBody": "Hilody không có sẵn repository nào. Repository là một danh sách plugin (tệp plugins.json) do người viết plugin đăng.",
   "pluginsNoRepoStep1": "Tìm địa chỉ tệp plugins.json của repository bạn tin, thường ghi trong trang giới thiệu (README) của người viết plugin. Địa chỉ bắt đầu bằng https://.",
   "pluginsNoRepoStep2": "Bấm Thêm repository, dán địa chỉ, rồi bấm Thêm.",
   "pluginsNoRepoStep3": "Plugin của repository hiện ở đây; bấm Cài để xem host và dữ kiện trước khi cài.",
@@ -378,8 +378,8 @@
   },
   "pluginsPkgNoHosts": "Không có địa chỉ cố định.",
   "pluginsPkgNewBadge": "MỚI",
-  "pluginsPkgConsentInstall": "Cài plugin là bạn đồng ý cho nó gửi dữ liệu tới các địa chỉ này. Kanaru không hỏi thêm khi plugin chạy.",
-  "pluginsPkgConsentUpdate": "Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Kanaru không hỏi thêm khi plugin chạy.",
+  "pluginsPkgConsentInstall": "Cài plugin là bạn đồng ý cho nó gửi dữ liệu tới các địa chỉ này. Hilody không hỏi thêm khi plugin chạy.",
+  "pluginsPkgConsentUpdate": "Cập nhật là bạn đồng ý cho plugin gửi dữ liệu tới cả các địa chỉ mới. Hilody không hỏi thêm khi plugin chạy.",
   "pluginsPkgFacts": "Dữ kiện tĩnh",
   "pluginsPkgFactsUpdate": "Dữ kiện tĩnh · so với bản đang cài",
   "pluginsPkgAskAi": "Hỏi AI về plugin này",
@@ -447,9 +447,9 @@
   "pluginsPkgErrGone": "Plugin này không còn trong danh sách của repository.",
   "pluginsPkgErrUnexpected": "Có lỗi khi kiểm gói. Chưa có gì được cài.",
   "pluginsPkgErrWrite": "Không ghi được plugin vào máy. Chưa có gì thay đổi.",
-  "pluginsPkgNoticeStale": "Plugin đã thay đổi trong lúc bạn xem. Kanaru đã kiểm lại gói: hãy xem lại trước khi cài.",
-  "pluginsPkgNoticeExpired": "Gói chờ quá lâu nên Kanaru đã kiểm lại.",
-  "pluginsPkgProTitle": "Cần Kanaru Pro",
+  "pluginsPkgNoticeStale": "Plugin đã thay đổi trong lúc bạn xem. Hilody đã kiểm lại gói: hãy xem lại trước khi cài.",
+  "pluginsPkgNoticeExpired": "Gói chờ quá lâu nên Hilody đã kiểm lại.",
+  "pluginsPkgProTitle": "Cần Hilody Pro",
   "pluginsPkgFilePickerFailed": "Không mở được hộp chọn tệp.",
   "pluginsProblemTitle": "Không cài được",
   "pluginsProblemFileBody": "Tệp {name} không phải plugin hợp lệ.",
@@ -470,8 +470,8 @@
   },
   "pluginsProblemReasons": "Lý do",
   "pluginsProblemHostsNote": "Plugin chỉ được khai tên miền công khai (https).",
-  "pluginsProblemNewerTitle": "Cần Kanaru mới hơn",
-  "pluginsProblemNewerBody": "{name} dùng API plugin mới hơn bản Kanaru này hỗ trợ. Hãy cập nhật Kanaru rồi cài lại.",
+  "pluginsProblemNewerTitle": "Cần Hilody mới hơn",
+  "pluginsProblemNewerBody": "{name} dùng API plugin mới hơn bản Hilody này hỗ trợ. Hãy cập nhật Hilody rồi cài lại.",
   "@pluginsProblemNewerBody": {
     "placeholders": {
       "name": {
@@ -479,7 +479,7 @@
       }
     }
   },
-  "pluginsProblemNewerBodyVersion": "{name} dùng API plugin mới hơn bản Kanaru này hỗ trợ (apiVersion {version}, bản này hỗ trợ tới {max}). Hãy cập nhật Kanaru rồi cài lại.",
+  "pluginsProblemNewerBodyVersion": "{name} dùng API plugin mới hơn bản Hilody này hỗ trợ (apiVersion {version}, bản này hỗ trợ tới {max}). Hãy cập nhật Hilody rồi cài lại.",
   "@pluginsProblemNewerBodyVersion": {
     "placeholders": {
       "name": {
@@ -522,8 +522,8 @@
       }
     }
   },
-  "pluginsReasonNeedsNewerApp": "Cần Kanaru mới hơn: plugin dùng API plugin mới hơn bản này hỗ trợ",
-  "pluginsReasonUnsupportedKind": "plugin.json: type không phải loại plugin Kanaru này chạy được",
+  "pluginsReasonNeedsNewerApp": "Cần Hilody mới hơn: plugin dùng API plugin mới hơn bản này hỗ trợ",
+  "pluginsReasonUnsupportedKind": "plugin.json: type không phải loại plugin Hilody này chạy được",
   "pluginsReasonBadHost": "hosts: “{detail}” không phải tên miền công khai",
   "@pluginsReasonBadHost": {
     "placeholders": {
@@ -602,7 +602,7 @@
       }
     }
   },
-  "pluginsReasonCheckUnavailable": "Kanaru chưa kiểm tra được script lúc này (thành phần chạy plugin không tải được) nên chưa biết gói có hợp lệ không",
+  "pluginsReasonCheckUnavailable": "Hilody chưa kiểm tra được script lúc này (thành phần chạy plugin không tải được) nên chưa biết gói có hợp lệ không",
   "pluginsReasonSameVersion": "Gói này cùng phiên bản với bản đã cài.",
   "pluginsReasonOlderVersion": "Gói này cũ hơn bản đã cài nên không được dùng.",
   "pluginsReasonKindChange": "Gói này thuộc loại plugin khác với bản đã cài nên không được dùng. Hãy gỡ plugin rồi cài bản mới.",
@@ -655,7 +655,7 @@
   "pluginsLinkTitle": "Cài từ đường dẫn",
   "pluginsLinkLabel": "Đường dẫn tới gói .zip",
   "pluginsLinkHint": "https://…/plugin.zip",
-  "pluginsLinkHelper": "Kanaru tải gói, kiểm rồi hiện màn cài; chưa cài gì cho tới khi bạn bấm Cài.",
+  "pluginsLinkHelper": "Hilody tải gói, kiểm rồi hiện màn cài; chưa cài gì cho tới khi bạn bấm Cài.",
   "pluginsLinkHelperCatalog": "Đây là danh sách plugin (plugins.json), không phải gói. Thêm nó làm repository?",
   "pluginsLinkErrInvalid": "URL không hợp lệ",
   "pluginsLinkContinue": "Tiếp tục",
@@ -683,7 +683,7 @@
   "pluginsUpdateReasonGone": "plugin hoặc repository không còn",
   "pluginsUpdateReasonNoNewer": "chưa có bản mới hơn",
   "pluginsUpdateReasonStorage": "không ghi được vào máy",
-  "pluginsUpdateReasonPro": "cần Kanaru Pro",
+  "pluginsUpdateReasonPro": "cần Hilody Pro",
   "pluginsUpdateReasonOther": "có lỗi xảy ra",
   "pluginsUpdateNeedsReview": "Bản mới của {name} thêm host hoặc quyền mới: bấm Xem để duyệt.",
   "@pluginsUpdateNeedsReview": {
@@ -1101,7 +1101,7 @@
       }
     }
   },
-  "pluginsPausedBody": "Kanaru hỏi lại nguồn này sau {time}. Các nguồn khác vẫn tìm bình thường.",
+  "pluginsPausedBody": "Hilody hỏi lại nguồn này sau {time}. Các nguồn khác vẫn tìm bình thường.",
   "@pluginsPausedBody": {
     "placeholders": {
       "time": {
@@ -1113,7 +1113,7 @@
   "pluginsLogsFilterLabel": "Lọc nhật ký",
   "pluginsLogsAll": "Tất cả",
   "pluginsLogsErrors": "Lỗi",
-  "pluginsLogsCaption": "Mỗi lần plugin chạy lỗi hoặc ghi ra console. Kanaru che giá trị cài đặt, bộ nhớ riêng và token mà nó biết. Plugin vẫn có thể tự ghi thông tin khác: xem lại trước khi chia sẻ.",
+  "pluginsLogsCaption": "Mỗi lần plugin chạy lỗi hoặc ghi ra console. Hilody che giá trị cài đặt, bộ nhớ riêng và token mà nó biết. Plugin vẫn có thể tự ghi thông tin khác: xem lại trước khi chia sẻ.",
   "pluginsLogsFooter": "Giữ 7 ngày gần nhất (tối đa 1 MB mỗi plugin). Tệp: {path}",
   "@pluginsLogsFooter": {
     "placeholders": {
@@ -1297,8 +1297,8 @@
     }
   },
   "pluginsReasonAssetNote": "Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa 2048 px; cả gói tối đa 1 MB.",
-  "pluginsReasonLottie": "Cần bản Kanaru mới hơn để dùng hình động Lottie",
-  "pluginsProblemNewerBodyLottie": "{name} dùng con trỏ hoạt ảnh Lottie, bản Kanaru này chưa hỗ trợ. Hãy cập nhật Kanaru rồi cài lại.",
+  "pluginsReasonLottie": "Cần bản Hilody mới hơn để dùng hình động Lottie",
+  "pluginsProblemNewerBodyLottie": "{name} dùng con trỏ hoạt ảnh Lottie, bản Hilody này chưa hỗ trợ. Hãy cập nhật Hilody rồi cài lại.",
   "@pluginsProblemNewerBodyLottie": {
     "placeholders": {
       "name": {
@@ -1327,7 +1327,7 @@
     }
   },
   "pluginsPkgCheckingSeekbar": "Kiểm plugin.json, tên tệp, ảnh",
-  "pluginsPkgFactsHint": "Kanaru tự tính từ gói; AI không sửa được.",
+  "pluginsPkgFactsHint": "Hilody tự tính từ gói; AI không sửa được.",
   "pluginsPkgFactsHintTooltip": "Giải thích về dữ kiện tĩnh",
   "pluginsSkFactPackage": "Gói",
   "pluginsSkFactCode": "Mã",
@@ -1377,7 +1377,7 @@
       }
     }
   },
-  "pluginsSkCodeNone": "Không có tệp mã: Kanaru tự vẽ theo khai báo, trong dải thanh tua",
+  "pluginsSkCodeNone": "Không có tệp mã: Hilody tự vẽ theo khai báo, trong dải thanh tua",
   "pluginsSkBaseStar": "{base} · dùng được làm ★",
   "@pluginsSkBaseStar": {
     "placeholders": {

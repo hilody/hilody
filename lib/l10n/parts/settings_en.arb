@@ -22,7 +22,7 @@
   "settingsRootDataDesc": "Cache, backup",
   "settingsRootAdvanced": "Advanced",
   "settingsRootAdvancedDesc": "Logs, privacy, reset",
-  "settingsRootPro": "Kanaru Pro",
+  "settingsRootPro": "Hilody Pro",
   "settingsRootProFreeDesc": "One-time purchase · sync, many sources, advanced stats…",
   "settingsRootProActive": "Activated · thank you",
   "settingsRootAboutDesc": "License, native libraries",
@@ -232,7 +232,7 @@
   "settingsSeekBarOptComet": "Comet",
   "settingsSeekBarOptSparks": "Sparks",
   "settingsAboutEditionFree": "Free edition",
-  "settingsAboutEditionPro": "Kanaru Pro",
+  "settingsAboutEditionPro": "Hilody Pro",
   "settingsAboutLicenses": "Open source licenses",
   "settingsPercent": "{percent} %",
   "@settingsPercent": {
@@ -355,8 +355,8 @@
   },
   "settingsAppearancePureBlackDesc": "A fully black background in the Dark theme, good for OLED screens.",
   "settingsAppearanceMotionDesc": "Off: pages and sheets appear at once, without sliding.",
-  "settingsAppearanceWindowFrameDesc": "Use the system title bar and window border instead of the Kanaru bar.",
-  "settingsAppearanceWindowFrameApply": "Applies after Kanaru is reopened",
+  "settingsAppearanceWindowFrameDesc": "Use the system title bar and window border instead of the Hilody bar.",
+  "settingsAppearanceWindowFrameApply": "Applies after Hilody is reopened",
   "settingsAppearanceTextSizeDefault": "Default",
   "settingsSectionHintTooltip": "About {section}",
   "@settingsSectionHintTooltip": {
@@ -534,7 +534,7 @@
       }
     }
   },
-  "settingsArtistSplitIntro": "One song, several artists: Kanaru splits the names at these marks.",
+  "settingsArtistSplitIntro": "One song, several artists: Hilody splits the names at these marks.",
   "settingsArtistSplitExample": "Example",
   "settingsArtistSplitExampleNote": "The default list has no , or & because many band names contain them. To split on them, add them here, then add those band names to Keep whole.",
   "settingsArtistSplitSeparators": "Separators",
@@ -613,7 +613,7 @@
   },
   "settingsArtistSplitRestored": "Defaults restored",
   "settingsLibraryLanguageSource": "Language source",
-  "settingsLibraryLanguageSourceCaption": "How Kanaru decides which language a song is in (Language tab).",
+  "settingsLibraryLanguageSourceCaption": "How Hilody decides which language a song is in (Language tab).",
   "settingsLibraryLanguageBoth": "Tag, then detection",
   "settingsLibraryLanguageBothDesc": "Use the file's language tag, else guess from the title and lyrics",
   "settingsLibraryLanguageTag": "Tag only",
