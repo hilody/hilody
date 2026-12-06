@@ -8,9 +8,10 @@ import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/genre/genre_key.dart';
 import 'package:kanaru/src/online/state/genre/genre_list_controller.dart';
 import 'package:kanaru/src/online/state/genre/genre_list_state.dart';
-import 'package:kanaru/src/online/state/genre/genre_page_controller.dart';
-import 'package:kanaru/src/online/state/genre/genre_page_state.dart';
+import 'package:kanaru/src/online/state/paged/paged_page_controller.dart';
+import 'package:kanaru/src/online/state/paged/paged_page_state.dart';
 import 'package:kanaru/src/online/state/online_browse_providers.dart';
+import 'package:kanaru/src/online/state/paged/paged_key.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 
@@ -23,7 +24,7 @@ import '../browse/browse_test_support.dart'
 export '../browse/browse_test_support.dart'
     show browseKey, flatPage, pageOk, sectionPage, settle, testScripts, track;
 
-const genreKey = (browse: browseKey, input: 'lofi');
+final genreKey = genrePageKey(browseKey, 'lofi');
 
 OnlineGenre genreOf(
   String title, {
@@ -107,14 +108,15 @@ class ListRig extends GenreRig<GenreListState> {
 ListRig listRig({bool configMissing = false, PluginRow? row}) =>
     ListRig(configMissing: configMissing, row: row);
 
-class PageRig extends GenreRig<GenrePageState> {
-  PageRig({super.configMissing, super.row, this.key = genreKey})
-    : super(provider: onlineGenrePageProvider(key));
+class PageRig extends GenreRig<PagedPageState> {
+  PageRig({super.configMissing, super.row, PagedKey? key})
+    : key = key ?? genreKey,
+      super(provider: onlinePagedPageProvider(key ?? genreKey));
 
-  final GenreKey key;
+  final PagedKey key;
 
-  OnlineGenrePageController get controller =>
-      container.read(onlineGenrePageProvider(key).notifier);
+  OnlinePagedPageController get controller =>
+      container.read(onlinePagedPageProvider(key).notifier);
 
-  GenrePageLoaded get loaded => state as GenrePageLoaded;
+  PagedPageLoaded get loaded => state as PagedPageLoaded;
 }

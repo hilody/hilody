@@ -4,7 +4,7 @@ import '../browse/browse_queue.dart' show browseListRows;
 import '../browse/source_page_state.dart';
 import '../browse/tab_state.dart';
 import '../detail/detail_state.dart';
-import '../genre/genre_page_state.dart';
+import '../paged/paged_page_state.dart';
 
 /// The loaded cards of one titled section that has a Xem tất cả page. A
 /// record, so two lookups of an unchanged section are equal ([cards] is the
@@ -78,8 +78,8 @@ SeeAllSection? detailSeeAllSection(
 
 /// Section [section] of a loaded genre page that answered with sections.
 /// A flat answer has no section.
-SeeAllSection? genreSeeAllSection(GenrePageState state, int section) {
-  if (state is! GenrePageLoaded) return null;
+SeeAllSection? pagedSeeAllSection(PagedPageState state, int section) {
+  if (state is! PagedPageLoaded) return null;
   final content = state.tab.content;
   if (content is! TabSections || section >= content.sections.length) {
     return null;

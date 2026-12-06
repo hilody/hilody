@@ -5,8 +5,10 @@ import 'package:logging/logging.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/failure/online_failure.dart';
 
-/// Which load of a paged page.
-enum PagedLoad { first, next }
+/// Which load of a paged page. [refresh] is the first page again while the
+/// page keeps its rows: it runs like [first] (no token) but its owner applies
+/// it differently.
+enum PagedLoad { first, next, refresh }
 
 /// The run core of a page that loads a first answer, then `next` pages, one
 /// run at a time: generation, cancel, pause while covered, owed loads, one

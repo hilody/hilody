@@ -16,6 +16,7 @@ String? ownArtistOf(OnlineListKey listKey) => switch (listKey) {
     detail.id,
   SeeAllListKey(ref: DetailSeeAll(kind: OnlineCardKind.artist, :final id)) =>
     id,
+  PagedListKey(:final ownArtist?) => ownArtist,
   _ => null,
 };
 

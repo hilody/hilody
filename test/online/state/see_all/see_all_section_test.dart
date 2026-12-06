@@ -5,7 +5,7 @@ import 'package:kanaru/src/online/domain/contract/script_call.dart';
 import 'package:kanaru/src/online/state/browse/source_page_state.dart';
 import 'package:kanaru/src/online/state/browse/tab_state.dart';
 import 'package:kanaru/src/online/state/detail/detail_state.dart';
-import 'package:kanaru/src/online/state/genre/genre_page_state.dart';
+import 'package:kanaru/src/online/state/paged/paged_page_state.dart';
 import 'package:kanaru/src/online/state/see_all/see_all_section.dart';
 
 import '../../ui/source/source_page_support.dart';
@@ -190,12 +190,12 @@ void main() {
   });
 
   group('genre', () {
-    GenrePageLoaded sections(List<PageSection> list) =>
-        GenrePageLoaded(loadedSections(list));
+    PagedPageLoaded sections(List<PageSection> list) =>
+        PagedPageLoaded(loadedSections(list));
 
     test('a titled list of six is cut', () {
       final s = listSection('Hot', 6);
-      final got = genreSeeAllSection(sections([s]), 0);
+      final got = pagedSeeAllSection(sections([s]), 0);
       expect(got?.title, 'Hot');
       expect(got?.cards, same(s.cards));
     });
@@ -209,15 +209,15 @@ void main() {
         ),
         listSection('Hot', 7),
       ]);
-      expect(genreSeeAllSection(page, 0)?.title, 'Shelf');
-      expect(genreSeeAllSection(page, 1)?.title, 'Hot');
-      expect(genreSeeAllSection(page, 2), isNull);
+      expect(pagedSeeAllSection(page, 0)?.title, 'Shelf');
+      expect(pagedSeeAllSection(page, 1)?.title, 'Hot');
+      expect(pagedSeeAllSection(page, 2), isNull);
     });
 
     test('five cards or fewer, untitled and missing are null', () {
-      expect(genreSeeAllSection(sections([listSection('Five', 5)]), 0), isNull);
+      expect(pagedSeeAllSection(sections([listSection('Five', 5)]), 0), isNull);
       expect(
-        genreSeeAllSection(
+        pagedSeeAllSection(
           sections([PageSection(layout: SectionLayout.list, cards: songs(8))]),
           0,
         ),
@@ -227,20 +227,20 @@ void main() {
 
     test('a flat answer and every state but loaded are null', () {
       expect(
-        genreSeeAllSection(GenrePageLoaded(loadedFlat(songs(30))), 0),
+        pagedSeeAllSection(PagedPageLoaded(loadedFlat(songs(30))), 0),
         isNull,
       );
-      for (final s in <GenrePageState>[
-        const GenrePageLoading(),
-        const GenrePageNeedsConfig([]),
+      for (final s in <PagedPageState>[
+        const PagedPageLoading(),
+        const PagedPageNeedsConfig([]),
       ]) {
-        expect(genreSeeAllSection(s, 0), isNull);
+        expect(pagedSeeAllSection(s, 0), isNull);
       }
     });
 
     test('the same lookup twice is equal (a select does not rebuild)', () {
       final page = sections([listSection('Hot', 6)]);
-      expect(genreSeeAllSection(page, 0), genreSeeAllSection(page, 0));
+      expect(pagedSeeAllSection(page, 0), pagedSeeAllSection(page, 0));
     });
   });
 }

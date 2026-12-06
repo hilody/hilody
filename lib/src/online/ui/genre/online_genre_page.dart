@@ -12,9 +12,10 @@ import '../../domain/contract/online_card.dart';
 import '../../state/browse/browse_key.dart';
 import '../../state/browse/browse_queue.dart';
 import '../../state/genre/genre_key.dart';
-import '../../state/genre/genre_page_controller.dart';
-import '../../state/genre/genre_page_state.dart';
-import '../../state/genre/genre_tab.dart';
+import '../../state/paged/paged_key.dart';
+import '../../state/paged/paged_page_controller.dart';
+import '../../state/paged/paged_page_state.dart';
+import '../../state/paged/paged_tab.dart';
 import '../../state/search/online_list_key.dart';
 import '../../state/search/online_play.dart' show playedIdsProvider;
 import '../../state/search/play_queue_cards.dart' show indexOfCard;
@@ -79,9 +80,9 @@ class _Loaded extends ConsumerStatefulWidget {
 
 class _LoadedState extends ConsumerState<_Loaded> {
   List<OnlineCard> _queue = const [];
-  GenreKey? _key;
+  PagedKey? _key;
 
-  OnlineListKey get _listKey => GenreListKey(_key!);
+  OnlineListKey get _listKey => PagedListKey(_key!);
 
   void _playAt(int index, {bool shuffle = false}) {
     if (_key == null || index < 0 || index >= _queue.length) return;
@@ -107,9 +108,9 @@ class _LoadedState extends ConsumerState<_Loaded> {
       installedAt: row.installedAt,
       packageSha256: row.packageSha256,
     );
-    final GenreKey key = _key = (browse: browse, input: widget.input);
-    final state = ref.watch(onlineGenrePageProvider(key));
-    final controller = ref.read(onlineGenrePageProvider(key).notifier);
+    final PagedKey key = _key = genrePageKey(browse, widget.input);
+    final state = ref.watch(onlinePagedPageProvider(key));
+    final controller = ref.read(onlinePagedPageProvider(key).notifier);
     // Keeps the playing mark alive for cards that no row listens for.
     ref.watch(playedIdsProvider(_listKey));
     final l10n = AppLocalizations.of(context);
@@ -120,27 +121,27 @@ class _LoadedState extends ConsumerState<_Loaded> {
       group: genre?.group ?? l10n.onlineGenresTitle,
       color: genre?.color,
     );
-    _queue = state is GenrePageLoaded ? browseQueueCards(state.tab) : const [];
+    _queue = state is PagedPageLoaded ? browseQueueCards(state.tab) : const [];
     // A failed first load leaves the header with the back button only.
-    final failed = state is GenrePageFailed || state is GenrePageNeedsConfig;
+    final failed = state is PagedPageFailed || state is PagedPageNeedsConfig;
     return DetailFrame(
       title: failed ? '' : title,
       titleInContent: false,
       fallback: OnlineLocations.root,
       child: GenreReadable(
         child: switch (state) {
-          GenrePageLoading() => CustomScrollView(
+          PagedPageLoading() => CustomScrollView(
             slivers: [
               SliverToBoxAdapter(child: head),
               const SliverToBoxAdapter(child: ResultsSkeleton()),
             ],
           ),
-          GenrePageNeedsConfig(:final fieldTitles) => DetailNeedsConfigView(
+          PagedPageNeedsConfig(:final fieldTitles) => DetailNeedsConfigView(
             installId: widget.installId,
             sourceName: widget.sourceName,
             fieldTitles: fieldTitles,
           ),
-          GenrePageFailed(:final failure, :final retryAt, :final span) =>
+          PagedPageFailed(:final failure, :final retryAt, :final span) =>
             DetailFailedView(
               failure: failure,
               name: title,
@@ -150,12 +151,12 @@ class _LoadedState extends ConsumerState<_Loaded> {
               span: span,
               onRetry: () => unawaited(controller.retry()),
             ),
-          GenrePageLoaded(:final tab) => NearEndListener(
+          PagedPageLoaded(:final tab) => NearEndListener(
             // Ignored while one loads, when none is left, and for sections.
             onNearEnd: controller.loadMore,
             child: CustomScrollView(
               slivers: [
-                if (!genreTabIsEmpty(tab)) SliverToBoxAdapter(child: head),
+                if (!pagedTabIsEmpty(tab)) SliverToBoxAdapter(child: head),
                 ...tabBodySlivers(
                   context,
                   tab,

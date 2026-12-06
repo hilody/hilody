@@ -1,6 +1,6 @@
 import '../browse/browse_key.dart';
 import '../detail/detail_key.dart';
-import '../genre/genre_key.dart';
+import '../paged/paged_key.dart';
 import '../see_all/see_all_ref.dart';
 import 'online_search_controller.dart' show SearchKey;
 
@@ -82,19 +82,24 @@ final class SeeAllListKey extends OnlineListKey {
   int get hashCode => Object.hash(SeeAllListKey, ref, page);
 }
 
-/// The page of one genre: its rows and its play-all queue share one mark.
-final class GenreListKey extends OnlineListKey {
-  const GenreListKey(this.genre);
+/// A paged page (a genre, a section's more page): its rows and its play-all
+/// queue share one mark. [ownArtist] is the artist whose page opened it, so
+/// the song menu there never links back to that artist.
+final class PagedListKey extends OnlineListKey {
+  const PagedListKey(this.page, {this.ownArtist});
 
-  final GenreKey genre;
+  final PagedKey page;
+  final String? ownArtist;
 
   @override
-  String get installId => genre.browse.installId;
+  String get installId => page.browse.installId;
 
   @override
   bool operator ==(Object other) =>
-      other is GenreListKey && other.genre == genre;
+      other is PagedListKey &&
+      other.page == page &&
+      other.ownArtist == ownArtist;
 
   @override
-  int get hashCode => Object.hash(GenreListKey, genre);
+  int get hashCode => Object.hash(PagedListKey, page, ownArtist);
 }
