@@ -5,6 +5,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_page.dart';
+import '../../state/see_all/see_all_section.dart' show sectionHasSeeAll;
 import '../../state/search/online_play.dart' show OnlineListKey;
 import 'online_card_open.dart' show PlayCard;
 import 'online_song_row.dart';
@@ -15,8 +16,10 @@ import 'shelf_cards.dart';
 export 'online_card_open.dart' show PlayCard;
 
 /// The slivers of one section: `top` a card, `list` rows (at most
-/// [maxListRows] when given), `shelf` a sideways shelf. A titled `list`
-/// section cut to [maxListRows] gets the `›` of [onSeeAll] (null: none).
+/// [maxListRows] when given), `shelf` a sideways shelf. A non-null [onSeeAll]
+/// draws a `›` (and makes the title open it) on every section that has a Xem
+/// tất cả page ([sectionHasSeeAll]): a titled shelf, a titled `list` with a
+/// plugin `more` script, or a titled `list` cut to [maxListRows]. Null: none.
 /// [listKey] names the list a played card belongs to.
 /// [onPlay] plays a track of a `top` or `list` section with the page's queue;
 /// a shelf plays its own tracks (see [shelfSlivers]). [showPlays] adds the play
@@ -34,6 +37,17 @@ List<Widget> onlineSectionSlivers(
 }) {
   final l10n = AppLocalizations.of(context);
   final gutter = libraryGutter(context);
+  final seeAll =
+      onSeeAll != null &&
+          sectionHasSeeAll(
+            layout: section.layout,
+            title: section.title,
+            cards: section.cards.length,
+            maxListRows: maxListRows,
+            more: section.moreCall != null,
+          )
+      ? onSeeAll
+      : null;
   switch (section.layout) {
     case SectionLayout.top:
       return [
@@ -58,13 +72,7 @@ List<Widget> onlineSectionSlivers(
           : section.cards.take(maxListRows).toList();
       return [
         if (section.title != null)
-          sectionTitleSliver(
-            section.title!,
-            gutter,
-            onSeeAll: maxListRows != null && section.cards.length > maxListRows
-                ? onSeeAll
-                : null,
-          ),
+          sectionTitleSliver(section.title!, gutter, onSeeAll: seeAll),
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: libraryRowGutter(context)),
           sliver: SliverFixedExtentList(
@@ -85,7 +93,7 @@ List<Widget> onlineSectionSlivers(
         ),
       ];
     case SectionLayout.shelf:
-      return shelfSlivers(context, section, listKey: listKey);
+      return shelfSlivers(context, section, listKey: listKey, onSeeAll: seeAll);
   }
 }
 
@@ -99,14 +107,8 @@ Widget sectionTitleSliver(
 }) => SliverPadding(
   padding: EdgeInsets.symmetric(horizontal: gutter),
   sliver: SliverToBoxAdapter(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: KLayout.minTarget),
-      child: onSeeAll == null
-          ? Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: SectionTitleText(text),
-            )
-          : SectionSeeAllTitle(text: text, onSeeAll: onSeeAll),
-    ),
+    child: onSeeAll == null
+        ? SectionTitleText(text)
+        : SectionSeeAllTitle(text: text, onSeeAll: onSeeAll),
   ),
 );

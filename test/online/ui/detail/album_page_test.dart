@@ -12,6 +12,8 @@ import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../../../packages/kanaru_ui/test/support/finders.dart'
+    show byIconButton;
 import '../online_ui_support.dart' show iconButton, sourceId;
 import '../results_test_support.dart' show searchKey;
 import 'detail_support.dart';
@@ -65,7 +67,10 @@ void main() {
       tester,
       answerWith(
         head: _head,
-        tracks: [albumSong(0, album: 'Dawn FM'), albumSong(1, album: 'Dawn FM')],
+        tracks: [
+          albumSong(0, album: 'Dawn FM'),
+          albumSong(1, album: 'Dawn FM'),
+        ],
       ),
     );
     expect(find.text('Alone Again'), findsOneWidget);
@@ -258,6 +263,27 @@ void main() {
     expect(find.text('Repeat'), findsNothing);
     expect(find.text('Album khác của The Weeknd'), findsOneWidget);
     expect(find.text('Starboy'), findsOneWidget);
+  });
+
+  testWidgets('a shelf has a `›` that opens its Xem tất cả', (tester) async {
+    final h = await _open(
+      tester,
+      rows: 2,
+      sections: [
+        PageSection(
+          title: 'Album khác của The Weeknd',
+          layout: SectionLayout.shelf,
+          cards: const [
+            OnlineCard(kind: OnlineCardKind.album, id: 'a2', title: 'Starboy'),
+          ],
+        ),
+      ],
+    );
+    expect(byIconButton('Xem tất cả'), findsOneWidget);
+    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.pumpAndSettle();
+    expect(h.location, '/online/source/$sourceId/more');
+    expect(find.text('Hết danh sách'), findsOneWidget);
   });
 
   testWidgets('the next page loads near the end; no end-of-list line', (

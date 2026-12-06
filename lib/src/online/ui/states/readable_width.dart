@@ -1,10 +1,10 @@
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The body of a genre page: the readable width on desktop, the full width
-/// on mobile.
-class GenreReadable extends StatelessWidget {
-  const GenreReadable({super.key, required this.child});
+/// The body of a genre, Xem tất cả or more page: the readable width on
+/// desktop, the full width on mobile.
+class ReadableWidth extends StatelessWidget {
+  const ReadableWidth({super.key, required this.child});
 
   final Widget child;
 

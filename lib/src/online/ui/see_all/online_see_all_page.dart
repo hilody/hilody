@@ -1,7 +1,4 @@
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../library/ui/detail/detail_header.dart';
@@ -13,16 +10,20 @@ import '../../state/browse/browse_queue.dart';
 import '../../state/browse/source_page_controller.dart';
 import '../../state/browse/tab_state.dart';
 import '../../state/detail/online_detail_controller.dart';
-import '../../state/genre/genre_page_controller.dart';
+import '../../state/genre/genre_key.dart';
+import '../../state/paged/paged_page_controller.dart';
 import '../../state/search/online_list_key.dart';
+import '../../state/search/online_search_controller.dart'
+    show SearchKey, onlineSourceSearchProvider;
 import '../../state/search/online_play.dart' show playedIdsProvider;
 import '../../state/search/play_queue_cards.dart' show indexOfCard;
 import '../../state/see_all/see_all_ref.dart';
 import '../../state/see_all/see_all_section.dart';
 import '../search/online_locations.dart';
 import '../search/online_source_gate.dart';
-import '../search/play_feedback.dart';
 import '../source/flat_tab.dart';
+import '../states/paged_play.dart';
+import '../states/readable_width.dart';
 import 'section_gone.dart';
 
 /// The Xem tất cả page of one section: every card the section loaded, drawn
@@ -74,20 +75,41 @@ class _LoadedState extends ConsumerState<_Loaded> {
     TabSeeAll(:final tab, :final section) => ref.watch(
       sourcePageProvider(key).select((s) => tabSeeAllSection(s, tab, section)),
     ),
-    ArtistSeeAll(:final id, :final section) => ref.watch(
-      onlineDetailProvider((browse: key, kind: OnlineCardKind.artist, id: id))
-          .select((s) => artistSeeAllSection(s, section)),
+    DetailSeeAll(:final kind, :final id, :final section) => ref.watch(
+      onlineDetailProvider((browse: key, kind: kind, id: id)).select(
+        (s) => detailSeeAllSection(
+          s,
+          section,
+          cutLists: kind == OnlineCardKind.artist,
+        ),
+      ),
     ),
     GenreSeeAll(:final input, :final section) => ref.watch(
-      onlineGenrePageProvider((browse: key, input: input))
-          .select((s) => genreSeeAllSection(s, section)),
+      onlinePagedPageProvider(genrePageKey(key, input))
+          .select((s) => pagedSeeAllSection(s, section)),
     ),
+    SearchSeeAll(:final query, :final section) => _watchSearch((
+      installId: key.installId,
+      query: query,
+    ), section),
   };
+
+  /// The search results only while a search of that query is alive; never
+  /// creates one (a link must not start a plugin run), so without it the
+  /// section is gone.
+  SeeAllSection? _watchSearch(SearchKey search, int section) =>
+      // ignore: deprecated_member_use -- riverpod 3.5 has no `.exist` yet
+      ref.exists(onlineSourceSearchProvider(search))
+      ? ref.watch(
+          onlineSourceSearchProvider(search)
+              .select((s) => searchSeeAllSection(s, section)),
+        )
+      : null;
 
   void _playAt(int index, {bool shuffle = false}) {
     final listKey = _listKey;
-    if (listKey == null || index < 0 || index >= _queue.length) return;
-    playOnlineCard(
+    if (listKey == null) return;
+    playPagedAt(
       context,
       ref,
       installId: widget.installId,
@@ -130,34 +152,31 @@ class _LoadedState extends ConsumerState<_Loaded> {
       title: section.title,
       titleInContent: false,
       fallback: OnlineLocations.root,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: FormFactor.of(context) == FormFactor.desktop
-                ? KLayout.readable
-                : double.infinity,
-          ),
-          child: CustomScrollView(
-            slivers: [
-              ...flatTabSlivers(
+      child: ReadableWidth(
+        child: CustomScrollView(
+          slivers: [
+            ...flatTabSlivers(
+              context,
+              tab,
+              tab.content as TabFlat,
+              listKey: listKey,
+              installId: widget.installId,
+              sourceName: widget.sourceName,
+              onPlay: (card) => _playAt(indexOfCard(_queue, card)),
+              onPlayAll: () => _playAt(0),
+              onShuffle: () => playPagedShuffle(
                 context,
-                tab,
-                tab.content as TabFlat,
-                listKey: listKey,
+                ref,
                 installId: widget.installId,
+                listKey: listKey,
                 sourceName: widget.sourceName,
-                onPlay: (card) => _playAt(indexOfCard(_queue, card)),
-                onPlayAll: () => _playAt(0),
-                onShuffle: () {
-                  if (_queue.isEmpty) return;
-                  _playAt(math.Random().nextInt(_queue.length), shuffle: true);
-                },
-                onRetry: () {},
+                queue: _queue,
+                mounted: () => mounted,
               ),
-              const SelectionInsetSliver(),
-            ],
-          ),
+              onRetry: () {},
+            ),
+            const SelectionInsetSliver(),
+          ],
         ),
       ),
     );

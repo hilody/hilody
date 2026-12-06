@@ -1,9 +1,16 @@
-part of 'k_shelf_block.dart';
+import 'package:flutter/gestures.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Item row of a [KShelfBlock]: scrolls by mouse drag too, shows a grab
-/// cursor (grabbing while a mouse button is held). Cards keep their own cursors.
-class _BodyRow extends StatefulWidget {
-  const _BodyRow({
+import '../../tokens/k_space.dart';
+import '../k_gap.dart';
+
+/// Sideways item row of a shelf: scrolls by mouse drag too (Shift + wheel is
+/// Flutter's default), shows a grab cursor (grabbing while a mouse button is
+/// held), no scrollbar. Cards keep their own cursors. Shared by [KShelf] and
+/// `KShelfBlock`.
+class ShelfDragRow extends StatefulWidget {
+  const ShelfDragRow({
+    super.key,
     required this.itemCount,
     required this.itemBuilder,
     required this.itemWidth,
@@ -13,13 +20,13 @@ class _BodyRow extends StatefulWidget {
   final int itemCount;
   final IndexedWidgetBuilder itemBuilder;
   final double itemWidth;
-  final EdgeInsets padding;
+  final EdgeInsetsGeometry padding;
 
   @override
-  State<_BodyRow> createState() => _BodyRowState();
+  State<ShelfDragRow> createState() => _ShelfDragRowState();
 }
 
-class _BodyRowState extends State<_BodyRow> {
+class _ShelfDragRowState extends State<ShelfDragRow> {
   bool _dragging = false;
 
   void _setDragging(bool value) {

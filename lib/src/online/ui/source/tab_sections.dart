@@ -5,6 +5,7 @@ import '../../state/browse/browse_queue.dart';
 import '../../state/browse/tab_state.dart';
 import '../../state/search/online_play.dart' show OnlineListKey;
 import '../rows/online_section.dart';
+import '../see_all/section_opener.dart';
 import 'lazy_section.dart';
 
 /// Whether a sections tab has anything to draw: a section with cards, or a
@@ -16,8 +17,8 @@ bool sectionsHaveContent(List<PageSection> sections) =>
 /// with no cards is dropped; a lazy one asks for its cards from layout
 /// through [onNeeded] / [onGone] / [onRetry] (called with its index in
 /// [sections]). With [skipLazy] a lazy section is not drawn, and the others
-/// keep their index. [onSeeAll] (given the section's index) opens the Xem
-/// tất cả page of a `list` section cut to [browseListRows].
+/// keep their index. [onSeeAll] (given the section's index and the section as
+/// drawn) opens the page behind the `›` of a section that has one.
 List<Widget> tabSectionSlivers(
   BuildContext context,
   TabLoaded tab,
@@ -27,7 +28,7 @@ List<Widget> tabSectionSlivers(
   required void Function(int section) onNeeded,
   required void Function(int section) onGone,
   required void Function(int section) onRetry,
-  void Function(int section)? onSeeAll,
+  SectionOpen? onSeeAll,
   bool skipLazy = false,
 }) {
   List<Widget> slivers(PageSection section, int i) => onlineSectionSlivers(
@@ -36,7 +37,7 @@ List<Widget> tabSectionSlivers(
     listKey: listKey,
     onPlay: onPlay,
     maxListRows: browseListRows,
-    onSeeAll: onSeeAll == null ? null : () => onSeeAll(i),
+    onSeeAll: onSeeAll == null ? null : () => onSeeAll(i, section),
   );
   return [
     for (var i = 0; i < sections.length; i++)
@@ -55,6 +56,7 @@ List<Widget> tabSectionSlivers(
                 layout: sections[i].layout,
                 cards: cards,
                 ranked: sections[i].ranked,
+                moreCall: sections[i].moreCall,
               ),
               i,
             ),

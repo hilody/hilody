@@ -167,7 +167,8 @@ void main() {
     tester.view.physicalSize = const Size(412, 4000);
     await tester.pumpAndSettle();
     expect(find.byType(OnlineSongRow), findsNWidgets(8));
-    expect(iconButton(KIcons.chevronRight), findsNothing);
+    // Only the Mixes shelf has a ›; the list has none.
+    expect(iconButton(KIcons.chevronRight), findsOneWidget);
   });
 
   testWidgets('the list of a chip shows 5 rows and a › that picks the chip', (
@@ -202,6 +203,29 @@ void main() {
     _expectChip(tester, 'Tất cả', on: false);
     expect(page.fakes.keys, ['videos']);
     expect(find.byType(OnlineSongRow), findsNWidgets(8));
+    semantics.dispose();
+  });
+
+  testWidgets('a shelf with a chip filter: › picks that chip', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final view = firstResults(
+      OnlinePage(
+        filters: _filters,
+        sections: [
+          PageSection(
+            title: 'Playlists',
+            layout: SectionLayout.shelf,
+            cards: [playlistCard, albumCard],
+            moreFilter: 'playlists',
+          ),
+        ],
+      ),
+    );
+    await _open(tester, view, chips: {'playlists': _gridView()});
+    await tester.tap(iconButton(KIcons.chevronRight));
+    await tester.pumpAndSettle();
+    _expectChip(tester, 'Playlists', on: true);
+    _expectChip(tester, 'Tất cả', on: false);
     semantics.dispose();
   });
 

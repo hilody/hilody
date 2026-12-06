@@ -69,7 +69,8 @@ Widget _root(BuildContext _) => const PageHeaderScope(
   child: OnlineSourceRoot(),
 );
 
-/// Opens the source root of the scripted source on [shell].
+/// Opens the source root of the scripted source on [shell]. [scripted] and
+/// [scripts] replace the default plugin and its manifest keys.
 Future<PgRig> openPgRig(
   WidgetTester tester,
   ShotShell shell,
@@ -77,9 +78,11 @@ Future<PgRig> openPgRig(
   PgVariant variant = PgVariant.normal,
   Completer<void>? gate,
   double textScale = 1,
+  PgScript? scripted,
+  Map<String, Object?> scripts = pgScripts,
 }) async {
   await tester.pumpWidget(const SizedBox());
-  final script = PgScript(variant, gate: gate);
+  final script = scripted ?? PgScript(variant, gate: gate);
   final play = PlayRecorder();
   addTearDown(play.close);
   final saver = FakeSavePlaylist();
@@ -103,7 +106,7 @@ Future<PgRig> openPgRig(
       installedPluginsProvider.overrideWith(
         (ref) => Stream.value([audiusInstalled()]),
       ),
-      pluginRowsProvider.overrideWithValue(OnlineTestRows(pgScripts)),
+      pluginRowsProvider.overrideWithValue(OnlineTestRows(scripts)),
       pluginActivityProvider.overrideWith(
         (ref) => Stream.value(const PluginActivitySnapshot()),
       ),
@@ -127,7 +130,7 @@ Future<PgRig> openPgRig(
         ),
       ),
       onlineCapabilitiesProvider(sourceId)
-          .overrideWithValue(OnlineCapabilities.fromScripts(pgScripts.keys)),
+          .overrideWithValue(OnlineCapabilities.fromScripts(scripts.keys)),
       nowPlayingProvider.overrideWith((ref) => play.nowPlaying),
       onlinePlayActionProvider.overrideWithValue(play),
       onlineTrackWriterProvider.overrideWithValue(CountingWriter()),

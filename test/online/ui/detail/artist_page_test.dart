@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_detail.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
+import 'package:kanaru/src/online/domain/contract/script_call.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../online_ui_support.dart' show sourceId;
@@ -109,7 +111,8 @@ void main() {
   ) async {
     final h = await _open(tester);
     expect(find.text('Bài nổi bật'), findsOneWidget);
-    expect(byIconButton('Xem tất cả'), findsOneWidget);
+    // The cut list and the Album shelf each have one.
+    expect(byIconButton('Xem tất cả'), findsNWidgets(2));
     expect(find.byType(KMediaCard), findsNWidgets(5));
     // The compact number format puts its own kind of space in the text.
     expect(
@@ -128,7 +131,7 @@ void main() {
     tester,
   ) async {
     final h = await _open(tester);
-    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.tap(byIconButton('Xem tất cả').first);
     await tester.pumpAndSettle();
     expect(h.location, '/online/source/$sourceId/more');
     // The page lists all seven rows.
@@ -136,7 +139,35 @@ void main() {
     expect(find.text('7 bài'), findsOneWidget);
   });
 
-  testWidgets('a section of five rows or a shelf has no `›`', (tester) async {
+  testWidgets('a list with a more script opens the paged page with ar', (
+    tester,
+  ) async {
+    final h = await _open(
+      tester,
+      sections: [
+        PageSection(
+          title: 'Bài nổi bật',
+          layout: SectionLayout.list,
+          cards: [for (var i = 0; i < 3; i++) _hit(i)],
+          moreCall: const ScriptCall(
+            installId: sourceId,
+            script: 'more',
+            input: 'tok',
+          ),
+        ),
+      ],
+    );
+    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final top = h.router.routerDelegate.currentConfiguration.last;
+    expect(
+      (top as ImperativeRouteMatch).matches.uri.toString(),
+      '/online/source/$sourceId/paged?sc=more&in=tok&t=B%C3%A0i+n%E1%BB%95i+b%E1%BA%ADt&ar=ar1',
+    );
+  });
+
+  testWidgets('a section of five rows has no `›`', (tester) async {
     await _open(
       tester,
       sections: [
@@ -148,6 +179,15 @@ void main() {
       ],
     );
     expect(byIconButton('Xem tất cả'), findsNothing);
+  });
+
+  testWidgets('a shelf `›` opens its cards as a grid', (tester) async {
+    final h = await _open(tester);
+    await tester.tap(byIconButton('Xem tất cả').last);
+    await tester.pumpAndSettle();
+    expect(h.location, '/online/source/$sourceId/more');
+    expect(find.text('Album'), findsWidgets);
+    expect(find.text('Hết danh sách'), findsOneWidget);
   });
 
   testWidgets('the artist\'s own tracks are plain rows with covers', (

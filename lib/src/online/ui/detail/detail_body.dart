@@ -139,8 +139,9 @@ class _DetailBodyState extends ConsumerState<DetailBody>
             listKey: listKey,
             onPlay: (card) => playInSection(loaded.sections[i], card),
             maxListRows: isArtistPage ? browseListRows : null,
-            // Only an artist page cuts its lists, so only it has a `›`.
-            onSeeAll: isArtistPage ? () => openSeeAll(i) : null,
+            // Only an artist page cuts its lists; every page's shelves (and
+            // lists with a `more` script) have a `›`.
+            onSeeAll: () => openSection(i, loaded.sections[i]),
             showPlays: isArtistPage,
           ),
         DetailPagingFooter(

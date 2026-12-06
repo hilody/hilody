@@ -14,7 +14,9 @@ import '../menus/online_menu_present.dart';
 String? ownArtistOf(OnlineListKey listKey) => switch (listKey) {
   DetailListKey(:final detail) when detail.kind == OnlineCardKind.artist =>
     detail.id,
-  SeeAllListKey(ref: ArtistSeeAll(:final id)) => id,
+  SeeAllListKey(ref: DetailSeeAll(kind: OnlineCardKind.artist, :final id)) =>
+    id,
+  PagedListKey(:final ownArtist?) => ownArtist,
   _ => null,
 };
 

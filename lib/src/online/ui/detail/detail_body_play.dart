@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/online_card.dart';
@@ -15,7 +14,7 @@ import '../../state/search/online_play.dart' show DetailListKey;
 import '../../state/search/play_queue_cards.dart';
 import '../../state/see_all/see_all_ref.dart';
 import '../menus/online_menu_actions.dart';
-import '../search/online_locations.dart';
+import '../see_all/section_opener.dart';
 import '../search/play_feedback.dart';
 
 /// What the detail body does when a row or a hero button is pressed: play a
@@ -83,9 +82,12 @@ mixin DetailBodyPlay<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     menuActions.radio(context, seed, detailSourceName, cancel: _radioCancel),
   );
 
-  /// Opens the Xem tất cả page of the artist's section [section].
-  void openSeeAll(int section) => context.push<void>(
-    OnlineLocations.seeAll(installId, ArtistSeeAll(detailKey.id, section)),
+  /// Opens the page behind the `›` of a section of this page.
+  SectionOpen get openSection => sectionOpener(
+    context,
+    installId,
+    (section) => DetailSeeAll(detailKey.kind, detailKey.id, section),
+    ownArtist: isArtistPage ? detailKey.id : null,
   );
 
   void playAll({required bool shuffle}) {

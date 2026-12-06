@@ -152,6 +152,10 @@ Future<FakePage> pumpTab(
                   path: 'online/source/:installId/more',
                   builder: (_, state) => Text('see all ${state.uri}'),
                 ),
+                GoRoute(
+                  path: 'online/source/:installId/paged',
+                  builder: (_, state) => Text('paged ${state.uri}'),
+                ),
               ],
             ),
           ],

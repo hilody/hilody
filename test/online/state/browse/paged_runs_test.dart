@@ -212,6 +212,30 @@ void main() {
     expect(rig.calls.single.next, isNull);
   });
 
+  test('a refresh sends no token and is applied as a refresh', () async {
+    final rig = _Rig();
+    rig.runs.start(PagedLoad.refresh);
+    await settle();
+    expect(rig.calls.single.next, isNull);
+    rig.calls.single.answer(_ok(1));
+    await settle();
+    expect(rig.applied.single.$1, PagedLoad.refresh);
+  });
+
+  test('a refresh asked while paused runs once on resume', () async {
+    final rig = _Rig();
+    rig.runs.pause();
+    rig.runs.start(PagedLoad.refresh);
+    await settle();
+    expect(rig.calls, isEmpty);
+    rig.runs.resume();
+    await settle();
+    expect(rig.calls, hasLength(1));
+    rig.calls.single.answer(_ok(1));
+    await settle();
+    expect(rig.applied.single.$1, PagedLoad.refresh);
+  });
+
   test('pluginChanged is retried once, silently', () async {
     final rig = _Rig();
     rig.runs.start(PagedLoad.first);

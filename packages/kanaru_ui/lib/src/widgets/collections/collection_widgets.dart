@@ -13,6 +13,7 @@ export 'k_grid_heading.dart';
 export 'k_list_sort_filter_bar.dart';
 export 'k_media_card.dart';
 export 'k_media_card_skeleton_list.dart';
+export 'k_see_all_title.dart';
 export 'k_shelf.dart';
 export 'k_shelf_block.dart';
 export 'k_sort_dialog.dart';

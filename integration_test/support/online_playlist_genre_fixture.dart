@@ -44,9 +44,11 @@ Future<RunOutcome> _after(RunOutcome o) =>
 /// The scripted plugin of one [variant]; [gate] holds what the `held`
 /// variants hold until it completes.
 class PgScript {
-  PgScript(this.variant, {this.gate}) {
+  /// [wire] false leaves the runner empty for a subclass that scripts its
+  /// own plugin (the section-more self-check).
+  PgScript(this.variant, {this.gate, bool wire = true}) {
     runner = FakePluginRunner();
-    _wire();
+    if (wire) _wire();
   }
 
   final PgVariant variant;

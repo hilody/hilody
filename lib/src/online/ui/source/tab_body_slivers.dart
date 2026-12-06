@@ -6,6 +6,7 @@ import '../../domain/contract/online_page.dart' show PageSection;
 import '../../state/browse/tab_state.dart';
 import '../../state/search/online_play.dart' show OnlineListKey;
 import '../rows/online_section.dart' show PlayCard;
+import '../see_all/section_opener.dart' show SectionOpen;
 import 'flat_tab.dart';
 import 'tab_failure_view.dart';
 import 'tab_sections.dart';
@@ -30,7 +31,7 @@ class LazyCallbacks {
 /// then the room under a selection bar. Without [lazy] a lazy section is not
 /// drawn (its cards can never arrive).
 ///
-/// [onSeeAll] opens the Xem tất cả page of a cut section by its index.
+/// [onSeeAll] opens the page behind the `›` of a section by its index.
 /// [title] names the page in the refresh band's text. The scroll view and its
 /// storage key stay with the caller.
 List<Widget> tabBodySlivers(
@@ -45,7 +46,7 @@ List<Widget> tabBodySlivers(
   required VoidCallback onPlayAll,
   required VoidCallback onShuffle,
   required VoidCallback onRetry,
-  void Function(int section)? onSeeAll,
+  SectionOpen? onSeeAll,
   LazyCallbacks? lazy,
 }) {
   final refresh = tab.refreshFailure;
@@ -108,7 +109,7 @@ List<Widget> _sectionSlivers(
   List<PageSection> sections, {
   required OnlineListKey listKey,
   required PlayCard onPlay,
-  required void Function(int section)? onSeeAll,
+  required SectionOpen? onSeeAll,
   required LazyCallbacks? lazy,
 }) {
   // Without lazy callbacks a lazy section is not drawn, so it cannot count

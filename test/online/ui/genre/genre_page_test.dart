@@ -208,13 +208,24 @@ void main() {
       final env = await _open(tester);
       await _answer(tester, env, sectionPage([_list('Hot', 6), _shelf()]));
       expect(find.byType(OnlineSongRow), findsNWidgets(5));
-      await tester.tap(iconButton(KIcons.chevronRight));
+      await tester.tap(iconButton(KIcons.chevronRight).first);
       await tester.pumpAndSettle();
       expect(
         env.h.locationWithQuery,
         OnlineLocations.seeAll(sourceId, const GenreSeeAll('lofi', 0)),
       );
       expect(find.byType(OnlineSongRow), findsNWidgets(6));
+    });
+
+    testWidgets('a shelf has a › to its own Xem tất cả', (tester) async {
+      final env = await _open(tester);
+      await _answer(tester, env, sectionPage([_list('Hot', 3), _shelf()]));
+      await tester.tap(iconButton(KIcons.chevronRight));
+      await tester.pumpAndSettle();
+      expect(
+        env.h.locationWithQuery,
+        OnlineLocations.seeAll(sourceId, const GenreSeeAll('lofi', 1)),
+      );
     });
   });
 

@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/contract/online_card.dart';
@@ -5,9 +6,12 @@ import '../../domain/contract/online_page.dart';
 import '../../state/search/online_play.dart' show SearchListKey;
 import '../../state/search/online_search_controller.dart' show SearchKey;
 import '../../state/search/online_search_state.dart';
+import '../../state/see_all/see_all_ref.dart' show SearchSeeAll;
+import '../../state/see_all/see_all_section.dart' show sectionHasSeeAll;
 import '../rows/online_section.dart';
 import '../states/first_page_states.dart';
 import 'one_kind_slivers.dart';
+import 'online_locations.dart';
 import 'paging_footer.dart';
 
 /// Rows of a list that has its own chip, before the `›`.
@@ -39,7 +43,8 @@ List<PageSection> searchShownSections(
 
 /// The slivers of loaded results: the rate-limit strip, the rows (one-kind
 /// view or the plugin's sections) and the paging footer. A list that has its
-/// own chip shows 5 rows and a `›` that picks that chip.
+/// own chip shows 5 rows and a `›` that picks that chip; a titled shelf
+/// without a chip opens its loaded cards.
 List<Widget> resultsSlivers(
   BuildContext context,
   SearchResults results, {
@@ -64,7 +69,7 @@ List<Widget> resultsSlivers(
     if (results.oneKind)
       ...oneKindSlivers(context, results, listKey: listKey, onPlay: onPlay)
     else
-      for (final section in results.sections)
+      for (final (index, section) in results.sections.indexed)
         ...onlineSectionSlivers(
           context,
           section,
@@ -75,6 +80,18 @@ List<Widget> resultsSlivers(
           onSeeAll: switch (section.moreFilter) {
             final input? when onChip != null && chipInputs.contains(input) =>
               () => onChip(input),
+            _
+                when sectionHasSeeAll(
+                  layout: section.layout,
+                  title: section.title,
+                  cards: section.cards.length,
+                ) =>
+              () => context.push<void>(
+                OnlineLocations.seeAll(
+                  searchKey.installId,
+                  SearchSeeAll(searchKey.query, index),
+                ),
+              ),
             _ => null,
           },
         ),

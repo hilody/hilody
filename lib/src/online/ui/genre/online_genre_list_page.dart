@@ -13,8 +13,8 @@ import '../../state/genre/genre_list_state.dart';
 import '../detail/detail_failure_views.dart';
 import '../search/online_locations.dart';
 import '../search/online_source_gate.dart';
+import '../states/readable_width.dart';
 import 'genre_list_slivers.dart';
-import 'genre_readable.dart';
 
 /// The Thể loại page of one install: the genres of its `genre.js`, grouped
 /// as the plugin gave them. The source gate sends the user to the online
@@ -57,7 +57,7 @@ class _Loaded extends ConsumerWidget {
       title: failed ? '' : title,
       titleInContent: false,
       fallback: OnlineLocations.root,
-      child: GenreReadable(
+      child: ReadableWidth(
         child: switch (state) {
           GenreListLoading() => CustomScrollView(
             slivers: genreListSkeletonSlivers(context, l10n.onlineLoading),

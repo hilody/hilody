@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter/widgets.dart' show BuildContext, Widget;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/tables.dart' show PluginRow;
 import 'package:kanaru/src/online/domain/contract/genre_list.dart';
@@ -51,6 +52,7 @@ Future<GenreEnv> pumpGenre(
   OnlineCapabilities capabilities = genreCaps,
   AsyncValue<PluginRow?>? plugin,
   List<Override> overrides = const [],
+  Widget? Function(BuildContext)? rootBody,
 }) async {
   final client = FakeBrowse();
   final play = BrowsePlay();
@@ -61,6 +63,7 @@ Future<GenreEnv> pumpGenre(
     textScale: textScale,
     brightness: brightness,
     plugin: plugin,
+    rootBody: rootBody,
     overrides: [
       onlineBrowseClientProvider.overrideWithValue(client),
       onlineSourceScriptsProvider(sourceId)

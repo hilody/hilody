@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/browse/tab_state.dart';
 import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart' show CustomScrollView;
 
 import '../../../../packages/kanaru_ui/test/support/finders.dart'
     show byIconButton;
+import '../../state/browse/browse_fixtures.dart' show call;
 import 'source_page_support.dart';
 
 TabLoaded _sixLazy({Map<int, LazyState> lazy = const {}}) => loadedSections([
@@ -69,6 +71,32 @@ void main() {
     );
     expect(find.text('Hot'), findsOneWidget);
     expect(find.byType(OnlineSongRow), findsNWidgets(3));
+  });
+
+  testWidgets('a loading lazy shelf has no ›', (tester) async {
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedSections(
+          [lazySection('Fresh', layout: SectionLayout.shelf)],
+          lazy: {0: const LazyLoading()},
+        ),
+      ),
+    );
+    expect(byIconButton('Xem tất cả'), findsNothing);
+  });
+
+  testWidgets('a loaded lazy shelf has a ›', (tester) async {
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedSections(
+          [lazySection('Fresh', layout: SectionLayout.shelf)],
+          lazy: {0: LazyLoaded(songs(3))},
+        ),
+      ),
+    );
+    expect(byIconButton('Xem tất cả'), findsOneWidget);
   });
 
   testWidgets('an empty answer draws nothing for the section', (tester) async {
@@ -167,5 +195,36 @@ void main() {
       ),
     );
     expect(byIconButton('Xem tất cả'), findsNothing);
+  });
+
+  testWidgets('a loaded lazy section with more shows › and opens paged', (
+    tester,
+  ) async {
+    final base = lazySection('Fresh');
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedSections(
+          [
+            PageSection(
+              title: base.title,
+              layout: base.layout,
+              cards: const [],
+              lazy: base.lazy,
+              moreCall: call('more', 'tok'),
+            ),
+          ],
+          lazy: {0: LazyLoaded(songs(2))},
+        ),
+      ),
+      height: 2000,
+      withRouter: true,
+    );
+    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('paged /online/source/audius/paged?sc=more&in=tok&t=Fresh'),
+      findsOneWidget,
+    );
   });
 }
