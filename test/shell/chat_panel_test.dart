@@ -14,6 +14,9 @@ import 'package:kanaru/src/ai/ui/chat_page_mobile.dart';
 import 'package:kanaru/src/ai/ui/chat_surface.dart';
 import 'package:kanaru/src/playback/state/player_ready.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:kanaru/src/screens/screens_extension.dart';
+import 'package:kanaru/src/ai/state/chat_return.dart';
+import 'package:kanaru/src/plugins/domain/plugin_page_location.dart';
 import 'package:kanaru/src/shell/state/right_panel.dart';
 import 'package:kanaru/src/shell/ui/right_panel/right_panel_host.dart'
     show rightPanelFrameKey;
@@ -59,11 +62,12 @@ Future<(ProviderContainer, FakeChatSession)> _pumpApp(
   WidgetTester tester, {
   required double width,
   MemorySettingsStore? settings,
+  List<KanaruExtension>? extensions,
 }) async {
   final session = FakeChatSession();
   final container = await pumpKanaruApp(
     tester,
-    extensions: [const NavFixture(), const AiExtension()],
+    extensions: extensions ?? [const NavFixture(), const AiExtension()],
     width: width,
     settings: settings,
     overrides: [
@@ -299,6 +303,116 @@ void main() {
       await tester.pumpAndSettle();
       expect(_stack(container).last, '/chat');
       expect(find.byType(ChatPageMobile), findsOneWidget);
+    });
+
+    group('settings opened from the chat (Settings is a shell branch)', () {
+      Future<ProviderContainer> open(
+        WidgetTester tester, {
+        String location = '/settings/ai',
+      }) async {
+        final (container, _) = await _pumpApp(
+          tester,
+          width: 400,
+          extensions: [const ScreensExtension(), const AiExtension()],
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('AI chat'));
+        await tester.pumpAndSettle();
+        container.read(chatHostProvider).openSettings(location);
+        await tester.pumpAndSettle();
+        expect(_stack(container).last, location.split('?').first);
+        return container;
+      }
+
+      void expectChat(WidgetTester tester, ProviderContainer c) {
+        expect(_stack(c).last, '/chat');
+        expect(find.byType(ChatPageMobile), findsOneWidget);
+        expect(c.read(chatReturnProvider), isNull);
+        expect(tester.takeException(), isNull);
+      }
+
+      testWidgets('system Back shows the chat again, draft kept', (
+        tester,
+      ) async {
+        final c = await open(tester);
+        c
+            .read(composerDraftProvider.notifier)
+            .set(const TextEditingValue(text: 'half a question'));
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+        expect(c.read(composerDraftProvider).text, 'half a question');
+        expect(_stack(c).where((l) => l == '/chat'), hasLength(1));
+        // Back from the chat closes it onto the page it covered.
+        await tester.tap(byIconButton('Close chat'));
+        await tester.pumpAndSettle();
+        expect(_stack(c).last, '/');
+      });
+
+      testWidgets('a plugin page opened by the composer notice returns too', (
+        tester,
+      ) async {
+        final location = pluginPageLocation(
+          'demo',
+          section: pluginPageConfigSection,
+        );
+        final c = await open(tester, location: location);
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+      });
+
+      testWidgets('the page back arrow does the same', (tester) async {
+        final c = await open(tester);
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+      });
+
+      testWidgets('a page pushed above keeps the return, wherever it lives', (
+        tester,
+      ) async {
+        final c = await open(tester);
+        unawaited(
+          c
+              .read(routerProvider)
+              .push(pluginPageLocation('demo', section: null)),
+        );
+        await tester.pumpAndSettle();
+        expect(c.read(chatReturnProvider), isNotNull);
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expect(_stack(c).last, '/settings/ai');
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+      });
+
+      testWidgets('go navigation away clears the return', (tester) async {
+        final c = await open(tester);
+        c.read(routerProvider).go('/');
+        await tester.pumpAndSettle();
+        expect(c.read(chatReturnProvider), isNull);
+        c.read(routerProvider).go('/settings/ai');
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+        expect(_stack(c), isNot(contains('/chat')));
+      });
+
+      testWidgets('a deeper page pops to the AI page, then to the chat', (
+        tester,
+      ) async {
+        final c = await open(tester);
+        unawaited(c.read(routerProvider).push('/settings/ai/prompt/new'));
+        await tester.pumpAndSettle();
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expect(_stack(c).last, '/settings/ai');
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+        expectChat(tester, c);
+      });
     });
 
     testWidgets('the close button pops the page', (tester) async {

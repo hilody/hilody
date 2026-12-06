@@ -5,6 +5,8 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../ai/state/chat_return.dart';
+import '../../ai/ui/chat_return.dart';
 import '../../extension/state/extension_providers.dart';
 import '../../extension/state/registry_entries.dart';
 import '../../library/ui/selection/selection_bar.dart';
@@ -115,8 +117,11 @@ class MobileShell extends ConsumerWidget {
   /// 3. At Home the app exits. This is done here, not left to the system: a
   ///    hidden branch that still has a pushed page keeps go_router's Back
   ///    claim, which would swallow Back at Home.
-  Future<bool> _onBack(BuildContext context) async {
+  Future<bool> _onBack(BuildContext context, WidgetRef ref) async {
     if (ModalRoute.of(context)?.isCurrent == false) return false;
+    // Settings opened from the phone chat: Back shows the chat again, before
+    // the branch navigator pops its own pages.
+    if (returnToChatIfPending(ref, GoRouter.of(context))) return true;
     final home = items.indexWhere((i) => i.path == '/');
     final current = navigationShell.currentIndex;
     if (home < 0 || current >= items.length) return false;
@@ -171,7 +176,9 @@ class MobileShell extends ConsumerWidget {
         });
     final selected = tabs.indexOf(navigationShell.currentIndex);
     final sidebarOpen = ref.watch(mobileSidebarOpenProvider);
-    final shellTakesBack = _leavesTab(homeBranch, location);
+    final shellTakesBack =
+        chatReturnAt(ref.watch(chatReturnProvider), location) ||
+        _leavesTab(homeBranch, location);
     // With predictive back enabled Android hands Back to Flutter only when the
     // framework says it can handle it, and no navigator can pop at a branch
     // root or at a page opened with `go`. The PopScope makes the route report
@@ -184,11 +191,11 @@ class MobileShell extends ConsumerWidget {
         if (sidebarOpen) {
           ref.read(mobileSidebarOpenProvider.notifier).close();
         } else {
-          _onBack(context);
+          _onBack(context, ref);
         }
       },
       child: BackButtonListener(
-        onBackButtonPressed: () => _onBack(context),
+        onBackButtonPressed: () => _onBack(context, ref),
         child: PageHeaderScope(
           // Settings root: a back to Home replaces the menu button, which is
           // also what keeps the sidebar closed there.

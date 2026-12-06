@@ -1,9 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show VoidCallback;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../ai/state/chat_return.dart';
 import '../../ai/ui/chat_host.dart';
+import '../../ai/ui/chat_return.dart';
 import '../../playback/state/mini_player_flight.dart';
 import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
 import '../state/right_panel.dart';
@@ -91,7 +95,63 @@ class ChatHostShell implements ChatHost {
 
   @override
   // The panel sits beside the page, so `go` swaps the page under it. On the
-  // phone the chat is a page: push, so Back returns to the chat.
-  void openSettings(String location) =>
-      isPanel ? _router().go(location) : unawaited(_router().push(location));
+  // phone the chat is a page and settings pages are shell branch routes, which
+  // cannot be pushed over a page of the same shell: `go` there and remember
+  // the way back (the page the chat covered, then the chat).
+  void openSettings(String location) {
+    final router = _router();
+    if (isPanel) {
+      router.go(location);
+      return;
+    }
+    final under = _locationUnderChat(router);
+    // A page outside the shell pushes over the chat as usual.
+    final inShell = router.configuration
+        .findMatch(Uri.parse(location))
+        .matches
+        .any((m) => m is ShellRouteMatch);
+    if (under == null || !inShell) {
+      unawaited(router.push(location));
+      return;
+    }
+    final path = Uri.parse(location).path;
+    _ref
+        .read(chatReturnProvider.notifier)
+        .set(ChatReturn(settingsPath: path, underLocation: under));
+    _watchReturn(router);
+    router.go(location);
+  }
+
+  VoidCallback? _stopWatching;
+
+  /// Drops the remembered return once the settings page it was made for is
+  /// no longer in the stack (popped, or replaced by a tab, the sidebar or a
+  /// link); pages pushed above it keep it.
+  void _watchReturn(GoRouter router) {
+    _stopWatching?.call();
+    void listener() {
+      final pending = _ref.read(chatReturnProvider);
+      if (pending == null) {
+        _stopWatching?.call();
+      } else if (!pathInStack(router, pending.settingsPath)) {
+        _ref.read(chatReturnProvider.notifier).clear();
+        _stopWatching?.call();
+      }
+    }
+
+    router.routerDelegate.addListener(listener);
+    _stopWatching = () {
+      router.routerDelegate.removeListener(listener);
+      _stopWatching = null;
+    };
+  }
+}
+
+/// The deepest location of the page below the chat page, null when the chat
+/// is not in the stack or is its first page.
+String? _locationUnderChat(GoRouter router) {
+  final matches = router.routerDelegate.currentConfiguration.matches;
+  final chat = matches.indexWhere((m) => m.matchedLocation == chatPath);
+  if (chat <= 0) return null;
+  return leafLocation(matches[chat - 1]);
 }
