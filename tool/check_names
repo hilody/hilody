@@ -27,8 +27,16 @@ old_name='Kan''aru'
 # Changelogs and other history (none yet).
 HISTORY=(CHANGELOG.md docs/project-changelog.md)
 # Places users see: UI code and strings, platform labels and window titles,
-# Linux packaging, the public README and licence.
-VISIBLE=(lib/ android/app/src/main/AndroidManifest.xml linux/runner/ packaging/ README.md LICENSE)
+# Linux packaging, the public README and licence, the plugin-runtime error
+# plugins and the plugin log show.
+VISIBLE=(lib/ android/app/src/main/AndroidManifest.xml linux/runner/ packaging/ README.md LICENSE
+  rust/crates/kanaru_plugin_runtime/src/globals/no_eval.rs)
+# Platform files where the old name was lowercase (window title, Exec=,
+# <binary>, BINARY_NAME): any case, whole word. Internal names such as
+# ic_stat_kanaru or rust_lib_kanaru are not whole words; linux/flutter/
+# (generated) is left out.
+PLATFORM=(linux/runner/ linux/CMakeLists.txt packaging/linux/ android/app/src/main/AndroidManifest.xml
+  android/app/build.gradle.kts)
 
 excludes=()
 for f in "${HISTORY[@]}"; do excludes+=(":(exclude)$f"); done
@@ -50,6 +58,7 @@ scan() {
 
 scan 'old org or app id' -e "$old_org" -e "$old_app_id" -- . "${excludes[@]}"
 scan 'old app name' -w -e "$old_name" -- "${VISIBLE[@]}" "${excludes[@]}"
+scan 'old app name (platform, any case)' -i -w -e "$old_name" -- "${PLATFORM[@]}" "${excludes[@]}"
 
 if ((status)); then
   echo "check_names: use Hilody, io.github.hilody.hilody and github.com/hilody/hilody" >&2

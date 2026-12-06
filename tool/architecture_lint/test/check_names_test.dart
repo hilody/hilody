@@ -11,6 +11,7 @@ import 'package:test/test.dart';
 final _oldOrg = ['kanaru', '313'].join();
 final _oldAppId = ['io.github.', _oldOrg, '.kanaru', '_community'].join();
 final _oldName = ['Kan', 'aru'].join();
+final _oldLower = _oldName.toLowerCase();
 
 void main() {
   late String script;
@@ -45,8 +46,8 @@ void main() {
     return root;
   }
 
-  ProcessResult check(Directory root) =>
-      Process.runSync('bash', [script, root.path]);
+  ProcessResult check(Directory root, {Map<String, String>? environment}) =>
+      Process.runSync('bash', [script, root.path], environment: environment);
 
   String err(ProcessResult r) => '${r.stderr}';
 
@@ -88,11 +89,56 @@ void main() {
       'packaging/linux/app.desktop',
       'README.md',
       'LICENSE',
+      'rust/crates/kanaru_plugin_runtime/src/globals/no_eval.rs',
     ]) {
       final r = check(repo({path: 'Welcome to $_oldName\n'}));
       expect(r.exitCode, 1, reason: path);
       expect(err(r), contains('old app name: $path:1:'), reason: path);
     }
+  });
+
+  test('the old name in lowercase fails in platform files', () {
+    for (final MapEntry(key: path, value: line) in {
+      'linux/runner/my_application.cc':
+          'gtk_window_set_title(window, "$_oldLower");',
+      'packaging/linux/app.desktop': 'Exec=$_oldLower %U',
+      'packaging/linux/app.metainfo.xml': '<binary>$_oldLower</binary>',
+      'linux/CMakeLists.txt': 'set(BINARY_NAME "$_oldLower")',
+      'android/app/build.gradle.kts': 'applicationId = "io.$_oldLower.app"',
+      'android/app/src/main/AndroidManifest.xml':
+          'android:label="${_oldName.toUpperCase()}"',
+    }.entries) {
+      final r = check(repo({path: '$line\n'}));
+      expect(r.exitCode, 1, reason: path);
+      expect(
+        err(r),
+        contains('old app name (platform, any case): $path:1:'),
+        reason: path,
+      );
+    }
+  });
+
+  test('internal names in platform files pass', () {
+    final r = check(
+      repo({
+        'android/app/src/main/AndroidManifest.xml':
+            'android:icon="@drawable/ic_stat_$_oldLower"\n',
+        'linux/CMakeLists.txt': 'list(APPEND PLUGINS rust_lib_$_oldLower)\n',
+        'linux/flutter/generated_plugins.cmake': 'rust_lib_$_oldLower\n',
+        'lib/a.dart': "const channel = '$_oldLower/documents';\n",
+      }),
+    );
+    expect(r.exitCode, 0, reason: err(r));
+  });
+
+  test('the old name in lowercase outside platform files passes', () {
+    final r = check(
+      repo({
+        'lib/a.dart': "import 'package:$_oldLower/x.dart';\n",
+        'rust/crates/x/src/lib.rs': 'const T: &str = "$_oldLower-lyrics";\n',
+      }),
+    );
+    expect(r.exitCode, 0, reason: err(r));
   });
 
   test('the old name outside the visible places passes', () {
@@ -118,7 +164,15 @@ void main() {
   test('a git failure is reported, not taken as clean', () {
     final notRepo = Directory.systemTemp.createTempSync('check_names_');
     temps.add(notRepo);
-    final r = check(notRepo);
+    // Stop git at the temp dir's parent, so a git work tree above the temp
+    // folder (TMPDIR inside a checkout) cannot answer for it.
+    final r = check(
+      notRepo,
+      environment: {
+        ...Platform.environment,
+        'GIT_CEILING_DIRECTORIES': notRepo.parent.path,
+      },
+    );
     expect(r.exitCode, 2, reason: err(r));
   });
 }
