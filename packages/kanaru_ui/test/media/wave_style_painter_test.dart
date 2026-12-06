@@ -259,7 +259,6 @@ void main() {
           inset: seekInset,
           devicePixelRatio: 1,
           style: style,
-          focusColor: const Color(0xFFFFFFFF),
           heights: heights,
         ).paint(canvas, size),
       );

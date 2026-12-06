@@ -42,7 +42,6 @@ Future<PaintProbe> _draw(
       inset: 0,
       devicePixelRatio: 1,
       style: style,
-      focusColor: Colors.black,
       heights: _heights,
     ),
     _size,

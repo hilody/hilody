@@ -1,7 +1,7 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru_ui/src/widgets/media/seek_clock.dart';
@@ -121,6 +121,23 @@ void main() {
         isNull,
       );
     });
+  });
+
+  group('focus', () {
+    testWidgets(
+      'Tab onto the band draws the ring, a touch elsewhere hides it',
+      (tester) async {
+        await tester.pumpWidget(host(Center(child: _bar())));
+        KFocusRing ring() => tester.widget<KFocusRing>(find.byType(KFocusRing));
+        expect(ring().visible, isFalse);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(ring().visible, isTrue);
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pump();
+        expect(ring().visible, isFalse);
+      },
+    );
   });
 
   group('picture', () {

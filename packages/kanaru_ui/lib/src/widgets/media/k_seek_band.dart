@@ -141,6 +141,7 @@ class KSeekBand extends StatelessWidget {
       cancelUpDistance: cancelLabel != null ? seekCancelUpDistance : null,
       holdDelay: bubbleLabel != null ? seekHoldDelay : null,
       onScrub: onScrub,
+      focusRing: true,
       builder: _withBubble,
     );
   }
