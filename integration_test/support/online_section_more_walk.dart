@@ -66,8 +66,9 @@ Future<void> walkTabMore(
   // Track shelf with `more`: one page of 10, the end at once.
   await openSeeAll(tester, 'Hot Tracks');
   expect(find.text(l10n.onlineDetailSongCount(10)), findsWidgets);
-  expect(find.text(l10n.onlineEndOfList), findsOneWidget);
   await shot('more-shelf-tracks');
+  await scrollToEnd(tester);
+  expect(find.text(l10n.onlineEndOfList), findsOneWidget);
   await back(tester, rig, '/online');
 
   // Playlist shelf with `more`: a grid with no play bar, two pages.
