@@ -698,8 +698,10 @@ while a timer runs. Focus goes back to `returnFocus` when it closes.
 
 - **Entries** (`sleep_timer_entries.dart`, each watches small `select`s, so only the entries rebuild per second):
   `SleepTimerDesktopEntry` (player bar, desktop Now Playing header: the icon while off, a `KPill` while running, one
-  `FocusNode` for both looks), `SleepTimerRingButton` (mobile header, running only: round button with a progress ring,
-  falls back to the ⋮ node when Tắt removes it). `SleepEntryFocus` and `SleepReturnFocus` (`sleep_timer_return_focus.dart`) pick the
+  `FocusNode` for both looks), `SleepTimerTile` (mobile: third tile of the Now Playing button row, always in the tree: the timer icon while off; while
+  running a progress ring (minutes) or the filled timer with a dot (tracks, end of …) plus a short label, which `KActionTile`
+  shows only when it fits; the widest label of the run, two-digit hours included, is measured so a tick never flickers it).
+  Focus returns to the tile after the modal, Tắt included, because the tile never leaves. `SleepEntryFocus` and `SleepReturnFocus` (`sleep_timer_return_focus.dart`) pick the
   node to focus at close time, because the entry's own node may be gone.
 - **Announcements (policy)**: the modal says by itself when it closes on a timer that ended. The entries never announce an
   expiry (a bar, a header and the modal can be on screen together; each speaking would repeat it). Tooltips show seconds; the
@@ -1135,17 +1137,17 @@ route above the shell. It slides up with the `bouncy` spring played as a curve o
   the frame); at desktop width it first calls `nowPlayingPanelProvider.open()`, so a resize drag across 1200 dp ends
   with the panel open and no route. While the player has not answered yet it does not leave. The panel state lives in
   `playback/state/now_playing_panel.dart` so `screens/` can reach it.
-- `MobileNowPlaying` (`ui/mobile/`): header (56, 72 from 200 % text; `[⌄]` left, `[ring slot][⋮]` right, the title block
-  centred on the full width; the ring slot is always reserved so the title never moves) with a drag-to-close area covering all of
+- `MobileNowPlaying` (`ui/mobile/`): header (56, 72 from 200 % text; `[⌄]` left, `[⋮]` right, each side slot one 40 dp button wide so the
+  title block is centred on the full width; no sleep timer ring) with a drag-to-close area covering all of
   the space between the side slots (release past 120 dp closes, less
-  springs back; the ring shows while a sleep timer runs), cover (the only flexible block, inside `NowPlayingScrollPage` of kanaru_ui: the cover gets viewport height - 8 - 24 - `reservedBelow` (title to button row) - 16, clamped to 200..`min(420, width - 64)` by `NowPlayingCoverBox`; at 200 and still too tall the page scrolls), title row (always two lines: an empty artist line keeps its height), `NowPlayingSeekControls` (seek slot over the controls, shared with the lyrics footer: a translucent strip of the band just above the play disc also plays / pauses on a tap; drags and holds still reach the band), controls, button row, lyrics
-  card (`LyricsCard`, a button that opens the lyrics screen through `NowPlayingPage`), info card (`TrackInfoCard`: always two one-line rows, ellipsized; `KSkeletonLine`s while the info loads; two empty lines of the same height when the track row is gone or the read failed). Every block has a height fixed per text scale, so nothing moves between songs. It sits on `CoverTintBackground` fed by `playingCoverColorsProvider`; the seed of the playing cover also themes the app (see "Playing cover and app theme").
+  springs back), cover (the only flexible block, inside `NowPlayingScrollPage` of kanaru_ui: the cover gets viewport height - 8 - 24 - `reservedBelow` (title to button row, time row and its gap included) - 16, clamped to 200..`min(420, width - 64)` by `NowPlayingCoverBox`; at 200 and still too tall the page scrolls), title row (always two lines: an empty artist line keeps its height), `NowPlayingSeekControls` (seek slot, `PlaybackTimeRow`, gap 8, controls; shared with the lyrics footer: a translucent strip exactly over the time row and the gap, as wide as the play disc and taking none of the band, plays / pauses on a tap; every tap on the band seeks; the strip adds no semantics), controls (`NowPlayingControls` in a `KTransportRow`: `[Previous 32 · Play 72 · Next 32]` centred, gap 12, Shuffle and Repeat 24 each centred between the column edge and the outer glyph; Repeat opens its menu above), button row (`NowPlayingButtonRow`, four `KActionTile`s: Queue, Ask AI, Sleep timer, Sound (disabled, "Âm thanh · Sắp có")), lyrics
+  card (`LyricsCard`, a button that opens the lyrics screen through `NowPlayingPage`), info card (`TrackInfoCard`: two one-line rows, album · artist and the play count, ellipsized; the format is on the time row; `KSkeletonLine`s while the info loads; two empty lines of the same height when the track row is gone or the read failed). Every block has a height fixed per text scale, so nothing moves between songs. It sits on `CoverTintBackground` fed by `playingCoverColorsProvider`; the seed of the playing cover also themes the app (see "Playing cover and app theme").
   It owns a `FlightSource` (cover, text, play, next pieces) for the queue flights.
 - **Lyrics screen** (`ui/mobile/lyrics_screen_route.dart`, `lyrics_screen.dart`, `lyrics_screen_header.dart`): an opaque full-screen
   `ModalRoute` on the root navigator that slides up (`KMotion.pageIn`, none under reduced motion) over `/now-playing`, on the cover tint.
   Header 56 (`[⌄]`, cover 40, title / artist, the lyrics source button, the live `TranslateButton` (opens "Dịch lời"; see
-  `system-architecture-lyrics-translation.md` § Entry points), `[♥]`), `LyricsBody(surface: screen)`, footer (waveform seek slot, then
-  elapsed / previous / play 64 / next / total). Closing: ⌄, Back, a pull down on the header or footer, or a pull down past the top of the
+  `system-architecture-lyrics-translation.md` § Entry points), `[♥]`), `LyricsBody(surface: screen)`, footer (waveform seek slot, time row, gap 8, then
+  Shuffle 20 · Previous 24 · Play 56 (icon 32) · Next 24 · Repeat 20 in a `KTransportRow`, the compact `NowPlayingControls`). Closing: ⌄, Back, a pull down on the header or footer, or a pull down past the top of the
   lyrics (overscroll only; scrolling the lyrics never closes it); past 100 dp the screen closes, less springs back (`KSpring.gentle`).
   **One close path**: `closeLyricsScreen(route, {animated})` (route still active and not already closing; pops when it is the top route and
   animated, else `removeRoute`, so it never pops another route). It is used by the screen's own ways out, by its "no track" listener, and by

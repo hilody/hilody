@@ -1226,6 +1226,12 @@ abstract class AppLocalizations {
   /// **'Ask AI'**
   String get playbackAskAi;
 
+  /// No description provided for @playbackSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get playbackSound;
+
   /// No description provided for @playbackRemoveFromQueue.
   ///
   /// In en, this message translates to:

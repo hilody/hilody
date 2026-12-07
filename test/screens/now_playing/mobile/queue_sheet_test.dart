@@ -69,7 +69,7 @@ Future<UiHost> _openFromNowPlaying(
   await tester.pump();
   await _frames(tester, 5);
   await settleIo(tester);
-  await tester.tap(byIconButton('Queue'));
+  await tester.tap(byActionTile('Queue'));
   await tester.pump();
   await _frames(tester);
   await settleIo(tester);
@@ -223,7 +223,7 @@ void main() {
           )
           .first,
     );
-    await tester.tap(byIconButton('Queue'));
+    await tester.tap(byActionTile('Queue'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     final mid = tester.getRect(find.byType(StripCover));
@@ -402,7 +402,7 @@ void main() {
     await tester.pump();
     await _frames(tester, 5);
     await settleIo(tester);
-    await tester.tap(byIconButton('Queue'));
+    await tester.tap(byActionTile('Queue'));
     await tester.pump();
     await _frames(tester);
     await settleIo(tester);
@@ -503,7 +503,7 @@ void main() {
     await tester.pump();
     await _frames(tester, 5);
     await settleIo(tester);
-    await tester.tap(byIconButton('Queue'));
+    await tester.tap(byActionTile('Queue'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     // The sheet is at its final place at once (the route animation is

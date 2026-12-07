@@ -414,6 +414,7 @@
   "playbackGoAlbum": "Go to album",
   "playbackGoArtist": "Go to artist",
   "playbackAskAi": "Ask AI",
+  "playbackSound": "Sound",
   "playbackRemoveFromQueue": "Remove from queue",
   "playbackQueueStale": "That track is no longer in the queue",
   "playbackPickArtist": "Choose an artist",

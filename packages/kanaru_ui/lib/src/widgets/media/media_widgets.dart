@@ -8,6 +8,7 @@ export 'k_blurred_cover_background.dart';
 export 'page_ground.dart' show KPageGround;
 export 'readable_gradient_stops.dart'
     show maxGradientStops, readableGradientStops;
+export 'k_action_tile.dart';
 export 'k_count_stepper.dart';
 export 'k_lyrics_metrics.dart';
 export 'k_menu_edge_inset.dart';
@@ -37,6 +38,7 @@ export 'waveform_painter.dart' hide WaveformBandPainter;
 export 'waveform_phase.dart' show KWaveformStatus;
 export 'k_time_row.dart';
 export 'k_toggle_icon_button.dart';
+export 'k_transport_row.dart';
 export 'now_playing_cover_box.dart';
 export 'now_playing_scroll_page.dart';
 export 'now_playing_split_geometry.dart';

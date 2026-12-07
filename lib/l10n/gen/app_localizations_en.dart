@@ -728,6 +728,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackAskAi => 'Ask AI';
 
   @override
+  String get playbackSound => 'Sound';
+
+  @override
   String get playbackRemoveFromQueue => 'Remove from queue';
 
   @override

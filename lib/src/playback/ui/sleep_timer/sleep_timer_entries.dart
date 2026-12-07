@@ -91,6 +91,7 @@ class _RunningPill extends ConsumerWidget {
     switch (s.mode) {
       case SleepTimerMode.minutes:
         final longest = s.setLength > s.remaining ? s.setLength : s.remaining;
+        if (longest >= const Duration(hours: 10)) return '00:00:00';
         return longest >= const Duration(hours: 1) ? '0:00:00' : '00:00';
       case SleepTimerMode.tracks:
         return texts.l10n.sleepTimerTracksCount(
@@ -120,25 +121,25 @@ class _RunningPill extends ConsumerWidget {
   }
 }
 
-/// The mobile entry: a round button with a progress ring, only while a timer
-/// runs (the timer is started from the ⋮ menu). The ring fills with what is
-/// left of a minutes timer; the other modes show a dot.
+/// The mobile entry: the third tile of the button row on Now Playing. It is
+/// always there: the timer icon while off, a progress ring (minutes) or the
+/// filled timer with a dot (tracks, end of …) plus a short label while a timer
+/// runs. The ring fills with what is left of a minutes timer. Whether the label
+/// fits is the tile's own rule ([KActionTile]).
 ///
-/// Focus returns to this button when the modal closes. When Tắt removes it,
-/// focus goes to [fallbackFocus] (the ⋮ button).
-class SleepTimerRingButton extends ConsumerStatefulWidget {
-  const SleepTimerRingButton({super.key, this.fallbackFocus, this.opener});
+/// The tile never leaves the tree, so focus always returns to it when the modal
+/// closes, also after Tắt. It is disabled while no track is loaded.
+class SleepTimerTile extends ConsumerStatefulWidget {
+  const SleepTimerTile({super.key, this.opener});
 
-  final FocusNode? fallbackFocus;
   final SleepTimerOpener? opener;
 
   @override
-  ConsumerState<SleepTimerRingButton> createState() =>
-      _SleepTimerRingButtonState();
+  ConsumerState<SleepTimerTile> createState() => _SleepTimerTileState();
 }
 
-class _SleepTimerRingButtonState extends ConsumerState<SleepTimerRingButton> {
-  final _focus = SleepEntryFocus(debugLabel: 'sleep timer ring');
+class _SleepTimerTileState extends ConsumerState<SleepTimerTile> {
+  final _focus = SleepEntryFocus(debugLabel: 'sleep timer tile');
 
   @override
   void dispose() {
@@ -146,31 +147,39 @@ class _SleepTimerRingButtonState extends ConsumerState<SleepTimerRingButton> {
     super.dispose();
   }
 
-  void _open() {
-    _focus.fallback = widget.fallbackFocus;
-    _focus.open(context, widget.opener ?? openSleepTimerModal);
-  }
+  void _open() => _focus.open(context, widget.opener ?? openSleepTimerModal);
 
   @override
   Widget build(BuildContext context) {
-    if (!ref.watch(hasCurrentTrackProvider)) return const SizedBox.shrink();
+    final hasTrack = ref.watch(hasCurrentTrackProvider);
     final s = ref.watch(sleepTimerProvider);
-    if (!s.active) return const SizedBox.shrink();
     final texts = SleepTimerTexts.of(context);
+    final onPressed = hasTrack ? _open : null;
+    if (!s.active) {
+      return KActionTile(
+        icon: KIcons.sleepTimer,
+        tooltip: texts.l10n.playbackSleepTimer,
+        focusNode: _focus.node,
+        onPressed: onPressed,
+      );
+    }
     final length = s.setLength.inMilliseconds;
-    return KIconButton(
-      shape: KIconButtonShape.circle,
-      tooltip: texts.entryLabel(s),
-      semanticLabel: texts.entryLabel(s, minutePrecision: true),
-      focusNode: _focus.node,
-      onPressed: _open,
-      child: KProgressRingIcon(
+    return KActionTile(
+      glyph: KProgressRingIcon(
         icon: KIcons.sleepTimerActive,
         progress: s.mode == SleepTimerMode.minutes && length > 0
             ? s.remaining.inMilliseconds / length
             : null,
         held: s.countingPaused,
       ),
+      label: texts.pillLabel(s),
+      widestLabel: _RunningPill._widest(texts, s),
+      active: true,
+      held: s.countingPaused,
+      tooltip: texts.entryLabel(s),
+      semanticLabel: texts.entryLabel(s, minutePrecision: true),
+      focusNode: _focus.node,
+      onPressed: onPressed,
     );
   }
 }

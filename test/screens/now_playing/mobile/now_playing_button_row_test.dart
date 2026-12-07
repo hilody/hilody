@@ -1,44 +1,66 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
+import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/support/ui_host.dart';
-import '../../../support/async_settle.dart';
+import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
+
+/// The row as the page lays it out: 24 dp from each screen edge.
+Future<UiHost> _open(
+  WidgetTester tester, {
+  VoidCallback? onQueue,
+  double width = 412,
+  double textScale = 1,
+}) => pumpWithPlayer(
+  tester,
+  Align(
+    alignment: Alignment.topCenter,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      child: NowPlayingButtonRow(onQueue: onQueue),
+    ),
+  ),
+  overrides: [
+    sleepTimerProvider.overrideWith(FakeSleepTimer.new),
+    ...sleepEstimates(),
+  ],
+  size: Size(width, 915),
+  textScale: textScale,
+);
+
+FakeSleepTimer _timer(UiHost host) =>
+    host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer;
+
+Finder get _tiles => find.byType(KActionTile);
 
 void main() {
-  // Tile i of the row: four equal tiles, 8 dp apart, the row's full height.
-  Rect tile(WidgetTester tester, int i) {
-    final row = tester.getRect(find.byType(NowPlayingButtonRow));
-    final w = (row.width - 3 * 8) / 4;
-    return Rect.fromLTWH(row.left + i * (w + 8), row.top, w, row.height);
-  }
+  testWidgets('Queue, Ask AI, Sleep timer, Sound: in this order, equal, 52 '
+      'high, 8 apart', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _open(tester, onQueue: () {});
+    expect(_tiles, findsNWidgets(4));
+    final rects = [for (var i = 0; i < 4; i++) tester.getRect(_tiles.at(i))];
+    for (final r in rects) {
+      expect(r.height, 52);
+      expect(r.width, closeTo(rects.first.width, 0.01));
+    }
+    for (var i = 1; i < 4; i++) {
+      expect(rects[i].left - rects[i - 1].right, 8);
+    }
+    expect(
+      [for (var i = 0; i < 4; i++) tester.getSemantics(_tiles.at(i)).label],
+      ['Queue', 'Ask AI · Coming soon', 'Sleep timer', 'Sound · Coming soon'],
+    );
+    handle.dispose();
+  });
 
-  Future<UiHost> open(WidgetTester tester, VoidCallback onQueue) =>
-      pumpWithPlayer(
-        tester,
-        Align(
-          alignment: Alignment.topCenter,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: NowPlayingButtonRow(onQueue: onQueue),
-          ),
-        ),
-      );
-
-  Future<void> settle(WidgetTester tester) async {
-    await tester.pump(const Duration(milliseconds: 150));
-    await tester.pump(KMotion.press);
-  }
-
-  testWidgets('the whole tile is the button, corners and edges included', (
-    tester,
-  ) async {
+  testWidgets('the whole queue tile is the button, corners and edges '
+      'included', (tester) async {
     var queue = 0;
-    await open(tester, () => queue++);
-    final t = tile(tester, 3);
-    expect(tester.getSize(find.byType(KIconButton).last), t.size);
+    await _open(tester, onQueue: () => queue++);
+    final t = tester.getRect(_tiles.first);
     for (final p in [
       t.topLeft + const Offset(2, 2),
       t.topRight + const Offset(-2, 2),
@@ -48,64 +70,119 @@ void main() {
       t.topCenter + const Offset(0, 2),
     ]) {
       await tester.tapAt(p);
-      await settle(tester);
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(KMotion.press);
     }
     expect(queue, 6);
   });
 
-  testWidgets('shuffle fires from the tile corners', (tester) async {
-    final host = await open(tester, () {});
-    final t = tile(tester, 0);
-    expect(host.container.read(shuffleSettingProvider), isFalse);
-    // The controller's work needs real time: tap in the real zone.
-    Future<void> tapReal(Offset p) async {
-      await tester.runAsync(() async {
-        await tester.tapAt(p);
-        await host.h.settle();
-      });
-      await tester.pump();
-      await settleIo(tester);
-      await settle(tester);
-    }
-
-    await tapReal(t.topLeft + const Offset(2, 2));
-    expect(host.container.read(shuffleSettingProvider), isTrue);
-    await tapReal(t.bottomRight + const Offset(-2, -2));
-    expect(host.container.read(shuffleSettingProvider), isFalse);
-  });
-
-  testWidgets('repeat opens its menu from a tile corner', (tester) async {
-    await open(tester, () {});
-    final t = tile(tester, 1);
-    await tester.tapAt(t.bottomLeft + const Offset(2, -2));
-    await tester.pumpAndSettle();
-    expect(find.text('Repeat the whole queue'), findsOneWidget);
-  });
-
-  testWidgets('Ask AI is one disabled button node covering the tile', (
-    tester,
-  ) async {
+  testWidgets('Ask AI and Sound are one disabled button node each, covering '
+      'the tile', (tester) async {
     final handle = tester.ensureSemantics();
-    await open(tester, () {});
-    final t = tile(tester, 2);
-    final ai = find.byType(KIconButton).at(2);
-    expect(tester.getSize(ai), t.size);
-    final node = tester.getSemantics(ai);
-    expect(node, isSemantics(isButton: true, isEnabled: false));
-    expect(node.label, contains('Coming soon'));
-    expect(node.rect.size, t.size);
+    await _open(tester, onQueue: () {});
+    for (final (i, label) in [
+      (1, 'Ask AI · Coming soon'),
+      (3, 'Sound · Coming soon'),
+    ]) {
+      final node = tester.getSemantics(_tiles.at(i));
+      expect(node, isSemantics(label: label, isButton: true, isEnabled: false));
+      expect(node.rect.size, tester.getSize(_tiles.at(i)));
+    }
     handle.dispose();
   });
 
-  testWidgets('the focus ring sits evenly inside every tile', (tester) async {
-    await open(tester, () {});
-    for (var i = 0; i < 4; i++) {
-      final t = tile(tester, i);
-      final ring = tester.getRect(find.byKey(KIconButton.ringKey).at(i));
-      expect(ring.left - t.left, KSpace.x1, reason: 'tile $i left');
-      expect(t.right - ring.right, KSpace.x1, reason: 'tile $i right');
-      expect(ring.top - t.top, KSpace.x1, reason: 'tile $i top');
-      expect(t.bottom - ring.bottom, KSpace.x1, reason: 'tile $i bottom');
-    }
+  testWidgets('Sound has its tooltip and never fires', (tester) async {
+    await _open(tester, onQueue: () {});
+    expect(tester.widget<KActionTile>(_tiles.at(3)).onPressed, isNull);
+    expect(
+      tester.widget<KActionTile>(_tiles.at(3)).tooltip,
+      'Sound · Coming soon',
+    );
+  });
+
+  final timers = <(String, SleepTimerState)>[
+    ('minutes', runningMinutes()),
+    (
+      '1 h 30',
+      runningMinutes(remaining: const Duration(hours: 1, minutes: 29)),
+    ),
+    ('720 minutes', runningMinutes(remaining: const Duration(hours: 12))),
+    ('held', runningMinutes(held: true)),
+    ('tracks', runningTracks()),
+    ('end of album', runningEndOf(SleepTimerMode.endOfAlbum)),
+    ('end of queue', runningEndOf(SleepTimerMode.endOfQueue)),
+  ];
+
+  for (final (width, scale) in [
+    (412.0, 1.0),
+    (412.0, 1.3),
+    (412.0, 2.0),
+    (360.0, 1.0),
+    (360.0, 1.3),
+    (360.0, 2.0),
+  ]) {
+    testWidgets('sleep tile at $width dp, ${scale * 100} % text: no overflow, '
+        'nothing moves between states', (tester) async {
+      final host = await _open(tester, width: width, textScale: scale);
+      final off = tester.getRect(_tiles.at(2));
+      final others = [
+        for (final i in [0, 1, 3]) tester.getRect(_tiles.at(i)),
+      ];
+      for (final (name, state) in timers) {
+        _timer(host).set(state);
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: name);
+        expect(tester.getRect(_tiles.at(2)), off, reason: name);
+        expect(
+          [
+            for (final i in [0, 1, 3]) tester.getRect(_tiles.at(i)),
+          ],
+          others,
+          reason: name,
+        );
+      }
+      _timer(host).set(const SleepTimerState.off());
+      await tester.pump();
+      expect(tester.getRect(_tiles.at(2)), off);
+    });
+  }
+
+  testWidgets('the sleep label shows on a roomy tile and goes at 200 % text', (
+    tester,
+  ) async {
+    final host = await _open(tester, width: 700);
+    _timer(host).set(runningMinutes());
+    await tester.pump();
+    final label = find.descendant(
+      of: _tiles.at(2),
+      matching: find.text('23:41'),
+    );
+    expect(label, findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    final big = await _open(tester, width: 700, textScale: 2);
+    _timer(big).set(runningMinutes());
+    await tester.pump();
+    expect(
+      find.descendant(of: _tiles.at(2), matching: find.text('23:41')),
+      findsNothing,
+    );
+    // The ring is still there and the state is in the name.
+    expect(find.byType(KProgressRingIcon), findsOneWidget);
+  });
+
+  testWidgets('a tap on the sleep tile opens the timer; focus returns to it '
+      'after Tắt', (tester) async {
+    final host = await _open(tester);
+    _timer(host).set(runningMinutes());
+    await tester.pump();
+    await tester.tap(_tiles.at(2));
+    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('Turn off timer'));
+    expect(_timer(host).state.active, isFalse);
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.widget<KActionTile>(_tiles.at(2)).focusNode!.hasPrimaryFocus,
+      isTrue,
+    );
   });
 }

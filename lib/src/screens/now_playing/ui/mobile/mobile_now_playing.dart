@@ -38,11 +38,13 @@ const double nowPlayingCloseDistance = 120;
 const double _titleSeekGap = KSpace.x2;
 const double _controlsButtonsGap = KSpace.x5;
 
-/// Height from the title to the end of the button row.
+/// Height from the title to the end of the button row: title block, seek band,
+/// time row with its gap, controls, button row.
 double _reservedBelow(BuildContext context) =>
     _TitleRow.heightFor(context) +
     _titleSeekGap +
     nowPlayingSeekSlotHeight +
+    nowPlayingTimeBlockHeight(context) +
     nowPlayingControlsHeight +
     _controlsButtonsGap +
     nowPlayingButtonRowHeight;

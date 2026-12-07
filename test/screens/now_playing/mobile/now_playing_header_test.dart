@@ -41,10 +41,13 @@ Future<UiHost> _open(WidgetTester tester, {double textScale = 1}) async {
 FakeSleepTimer _timer(UiHost host) =>
     host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer;
 
-Finder get _ring => find.byType(KProgressRingIcon);
+Finder get _headerRing => find.descendant(
+  of: find.byType(NowPlayingHeader),
+  matching: find.byType(KProgressRingIcon),
+);
 
 void main() {
-  testWidgets('the ring shows only while a timer runs; the title stays put', (
+  testWidgets('no ring in the header: a running timer moves nothing', (
     tester,
   ) async {
     final host = await _open(tester);
@@ -52,34 +55,42 @@ void main() {
     final title = find.text('1/6');
     final before = tester.getRect(title);
     final semanticsBefore = tester.getSemantics(title).rect;
-    expect(_ring, findsNothing);
-
-    _timer(host).set(runningMinutes());
-    await tester.pump();
-    expect(_ring, findsOneWidget);
-    expect(tester.getRect(title), before);
-    expect(tester.getSemantics(title).rect, semanticsBefore);
-    // Left of ⋮.
-    expect(
-      tester.getCenter(_ring).dx,
-      lessThan(tester.getCenter(byIconButton('More')).dx),
-    );
-
-    _timer(host).set(const SleepTimerState.off());
-    await tester.pump();
-    expect(_ring, findsNothing);
-    expect(tester.getRect(title), before);
+    for (final state in [
+      runningMinutes(),
+      runningTracks(),
+      const SleepTimerState.off(),
+    ]) {
+      _timer(host).set(state);
+      await tester.pump();
+      expect(_headerRing, findsNothing);
+      expect(tester.getRect(title), before);
+      expect(tester.getSemantics(title).rect, semanticsBefore);
+    }
     handle.dispose();
   });
 
-  testWidgets('the title is centred on the screen, with or without the ring', (
-    tester,
-  ) async {
-    final host = await _open(tester);
+  testWidgets('the title is centred on the screen and the side slots are 40 '
+      'dp', (tester) async {
+    await _open(tester);
     expect(tester.getCenter(find.text('1/6')).dx, closeTo(195, 0.5));
-    _timer(host).set(runningTracks());
-    await tester.pump();
-    expect(tester.getCenter(find.text('1/6')).dx, closeTo(195, 0.5));
+    final header = tester.getRect(find.byType(NowPlayingHeader));
+    final close = tester.getRect(byIconButton('Minimise'));
+    final more = tester.getRect(byIconButton('More'));
+    expect(close.left, header.left);
+    expect(close.width, 40);
+    expect(more.right, header.right);
+    expect(more.width, 40);
+    // The title area (the drag handle) takes everything between them.
+    final handle = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(NowPlayingHeader),
+            matching: find.byType(GestureDetector),
+          )
+          .first,
+    );
+    expect(handle.left, close.right);
+    expect(handle.right, more.left);
   });
 
   testWidgets('a pull that starts at 25 % width, with no album, closes', (
@@ -111,35 +122,5 @@ void main() {
     _timer(host).set(runningMinutes());
     await tester.pump();
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a tap on the ring opens the timer on its running screen', (
-    tester,
-  ) async {
-    final host = await _open(tester);
-    _timer(host).set(runningMinutes());
-    await tester.pump();
-    await tester.tap(_ring);
-    await tester.pumpAndSettle();
-    expect(find.text('Turn off timer'), findsOneWidget);
-  });
-
-  testWidgets('Tắt removes the ring and focus lands on ⋮', (tester) async {
-    final host = await _open(tester);
-    _timer(host).set(runningMinutes());
-    await tester.pump();
-    await tester.tap(_ring);
-    await tester.pumpAndSettle();
-    await tapVisible(tester, find.text('Turn off timer'));
-    expect(_timer(host).state.active, isFalse);
-    expect(_ring, findsNothing);
-    expect(tester.takeException(), isNull);
-    expect(
-      tester
-          .widget<KIconButton>(byIconButton('More'))
-          .focusNode!
-          .hasPrimaryFocus,
-      isTrue,
-    );
   });
 }

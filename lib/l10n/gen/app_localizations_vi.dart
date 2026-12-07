@@ -678,6 +678,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackAskAi => 'Hỏi AI';
 
   @override
+  String get playbackSound => 'Âm thanh';
+
+  @override
   String get playbackRemoveFromQueue => 'Bỏ khỏi hàng đợi';
 
   @override

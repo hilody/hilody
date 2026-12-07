@@ -43,7 +43,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     await settleIo(tester);
-    await tester.tap(byIconButton('Queue'));
+    await tester.tap(byActionTile('Queue'));
     await tester.pump();
     for (var i = 0; i < 8; i++) {
       await tester.pump(const Duration(milliseconds: 100));

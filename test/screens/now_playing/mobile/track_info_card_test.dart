@@ -65,10 +65,14 @@ Finder _inCard(Finder f) =>
     find.descendant(of: find.byType(TrackInfoCard), matching: f);
 
 void main() {
-  testWidgets('shows album · artist, then the technical line', (tester) async {
+  testWidgets('shows album · artist, then the play count only', (tester) async {
     await _pump(tester, _full);
     expect(find.text('${'A' * 200} · Art'), findsOneWidget);
-    expect(find.textContaining('FLAC · 44.1 kHz · 900 kbps'), findsOneWidget);
+    expect(_inCard(find.text('3 plays')), findsOneWidget);
+    // The format, rate and bitrate live in the time row, not here.
+    for (final part in ['FLAC', 'kHz', 'kbps']) {
+      expect(_inCard(find.textContaining(part)), findsNothing, reason: part);
+    }
   });
 
   testWidgets('a 200-character album stays on one line', (tester) async {
@@ -111,7 +115,6 @@ void main() {
     tester,
   ) async {
     await _pump(tester, _base);
-    // Only the plays count is known on the technical line.
     expect(find.textContaining('play'), findsOneWidget);
     expect(_inCard(find.text('')), findsOneWidget);
   });
@@ -128,7 +131,7 @@ void main() {
     expect(_inCard(find.byType(Text)), findsNothing);
     expect(_inCard(find.bySemanticsLabel(RegExp('.'))), findsNothing);
     await _pump(tester, _full);
-    expect(_inCard(find.bySemanticsLabel(RegExp('FLAC'))), findsOneWidget);
+    expect(_inCard(find.bySemanticsLabel(RegExp('3 plays'))), findsOneWidget);
     semantics.dispose();
   });
 
@@ -147,7 +150,7 @@ void main() {
   testWidgets('known info wins over a loading flag', (tester) async {
     await _pump(tester, _full, loading: true);
     expect(_inCard(find.byType(KSkeletonLine)), findsNothing);
-    expect(find.textContaining('FLAC'), findsOneWidget);
+    expect(_inCard(find.text('3 plays')), findsOneWidget);
   });
 
   for (final brightness in Brightness.values) {

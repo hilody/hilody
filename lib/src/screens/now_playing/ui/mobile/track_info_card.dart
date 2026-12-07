@@ -3,10 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../media/domain/track_info.dart';
-import '../../../../playback/ui/track_format_lines.dart';
 
-/// "Album · artist" and "format · sample rate · bitrate · plays" for the
-/// current track.
+/// "Album · artist" and the play count for the current track (the format
+/// lives in the time row).
 ///
 /// Always two lines of one line each at the current text scale, so the card
 /// is as high for every song: a missing album and artist keeps an empty first
@@ -58,16 +57,10 @@ class TrackInfoCard extends StatelessWidget {
     } else {
       final l10n = AppLocalizations.of(context);
       final who = [?i.album, ?i.artist].join(' · ');
-      final tech = [
-        ?i.format,
-        if (i.sampleRate != null)
-          l10n.playbackInfoSampleRate(khzText(i.sampleRate!)),
-        if (i.bitrate != null) l10n.playbackInfoBitrate(i.bitrate!),
-        l10n.playbackInfoPlays(i.playCount),
-      ].join(' · ');
+      final plays = l10n.playbackInfoPlays(i.playCount);
       lines = _Lines(
         first: _line(who, whoStyle, scaler),
-        second: _line(tech, techStyle, scaler),
+        second: _line(plays, techStyle, scaler),
       );
     }
     return SizedBox(

@@ -10,6 +10,13 @@ Finder byIconButton(String tooltip) => find.byWidgetPredicate(
   description: 'KIconButton "$tooltip"',
 );
 
+/// Finds a [KActionTile] (a tile of the Now Playing button row) by its
+/// tooltip text.
+Finder byActionTile(String tooltip) => find.byWidgetPredicate(
+  (widget) => widget is KActionTile && widget.tooltip == tooltip,
+  description: 'KActionTile "$tooltip"',
+);
+
 /// What a test needs to know of an icon button that can be either the light
 /// [KIconButton] or the Material one (a toggle swaps between them).
 typedef IconButtonState = ({
