@@ -578,8 +578,8 @@ subtitle of the default option); a choice is written at once through the setting
 ### Nguồn lời trực tuyến block (`lyrics_sources_section.dart`)
 
 The block lists `lyricsSourceListProvider`: the row "Nguồn đang phát" (`playingSourceId`) and the lyrics plugins in the saved order. The row is an ordinary
-`ReorderableToggleItem`: `KIcons.playCircle` (24, `onSurfaceVariant`), title "Nguồn đang phát", subtitle "Lời của plugin đang phát · có lời: <tên>" with the names of
-`streamingLyricsSourcesProvider` in its order (none: "Chưa có nguồn nào đã cài cho lời"; off appends " · chỉ lấy khi bạn bấm"), never a problem line or a link to a plugin
+`ReorderableToggleItem`: `KIcons.playCircle` (24, `onSurfaceVariant`), title "Nguồn đang phát", subtitle "Lời của plugin đang phát" when `streamingLyricsSourcesProvider` has an installed
+music source with lyrics, no plugin name (none: "Chưa có nguồn nào đã cài cho lời"; no subtitle until every music source's manifest is read; off appends " · chỉ lấy khi bạn bấm"), never a problem line or a link to a plugin
 page. It is always in the list (also with no lyrics plugin), counted in "n / N nguồn đang bật", draggable, and the toggle toast names it. "Chưa có nguồn lời nào đang bật"
 shows on the auto-search row only when every row, this one included, is off. The plugin page's "Tự tìm lời" position counts the same list.
 The block is a `ReorderableToggleList` (kanaru_ui) with `keepOneOn: false` (every source may be off). `ReorderableToggleItem` carries

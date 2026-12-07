@@ -6070,9 +6070,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsSettingsPlayingSource => 'Playing source';
 
   @override
-  String lyricsSettingsPlayingSourceSub(String names) {
-    return 'Lyrics from the playing plugin · has lyrics: $names';
-  }
+  String get lyricsSettingsPlayingSourceSub => 'Lyrics from the playing plugin';
 
   @override
   String get lyricsSettingsPlayingSourceNone =>

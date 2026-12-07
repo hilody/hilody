@@ -4291,14 +4291,7 @@
     }
   },
   "lyricsSettingsPlayingSource": "Nguồn đang phát",
-  "lyricsSettingsPlayingSourceSub": "Lời của plugin đang phát · có lời: {names}",
-  "@lyricsSettingsPlayingSourceSub": {
-    "placeholders": {
-      "names": {
-        "type": "String"
-      }
-    }
-  },
+  "lyricsSettingsPlayingSourceSub": "Lời của plugin đang phát",
   "lyricsSettingsPlayingSourceNone": "Chưa có nguồn nào đã cài cho lời",
   "lyricsSettingsPlayingSourceOff": "{line} · chỉ lấy khi bạn bấm",
   "@lyricsSettingsPlayingSourceOff": {

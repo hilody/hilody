@@ -392,7 +392,7 @@ void main() {
       });
     }
 
-    testWidgets('subtitle names the installed sources that have lyrics', (
+    testWidgets('subtitle says some installed source has lyrics, naming none', (
       tester,
     ) async {
       await _open(
@@ -400,12 +400,9 @@ void main() {
         const [],
         extra: streaming(['NhacCuaTui', 'YouTube']),
       );
-      expect(
-        find.text(
-          'Lyrics from the playing plugin · has lyrics: NhacCuaTui, YouTube',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('Lyrics from the playing plugin'), findsOneWidget);
+      expect(find.textContaining('NhacCuaTui'), findsNothing);
+      expect(find.textContaining('YouTube'), findsNothing);
     });
 
     testWidgets('a music source still being read: no subtitle yet', (
@@ -454,9 +451,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text(
-          'Lyrics from the playing plugin · has lyrics: YouTube · only fetched when you tap',
-        ),
+        find.text('Lyrics from the playing plugin · only fetched when you tap'),
         findsOneWidget,
       );
       expect(find.text('1 / 2 sources on'), findsOneWidget);

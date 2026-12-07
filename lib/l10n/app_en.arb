@@ -4326,14 +4326,7 @@
     }
   },
   "lyricsSettingsPlayingSource": "Playing source",
-  "lyricsSettingsPlayingSourceSub": "Lyrics from the playing plugin · has lyrics: {names}",
-  "@lyricsSettingsPlayingSourceSub": {
-    "placeholders": {
-      "names": {
-        "type": "String"
-      }
-    }
-  },
+  "lyricsSettingsPlayingSourceSub": "Lyrics from the playing plugin",
   "lyricsSettingsPlayingSourceNone": "No installed source has lyrics",
   "lyricsSettingsPlayingSourceOff": "{line} · only fetched when you tap",
   "@lyricsSettingsPlayingSourceOff": {

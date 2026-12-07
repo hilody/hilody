@@ -8881,8 +8881,8 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSettingsPlayingSourceSub.
   ///
   /// In en, this message translates to:
-  /// **'Lyrics from the playing plugin · has lyrics: {names}'**
-  String lyricsSettingsPlayingSourceSub(String names);
+  /// **'Lyrics from the playing plugin'**
+  String get lyricsSettingsPlayingSourceSub;
 
   /// No description provided for @lyricsSettingsPlayingSourceNone.
   ///

@@ -36,9 +36,8 @@ class LyricsSourcesSection extends ConsumerWidget {
     final sources = loaded
         ? ref.watch(lyricsSourceListProvider)
         : const <LyricsSource>[];
-    final streaming = loaded
-        ? ref.watch(streamingLyricsSourcesProvider).values
-        : const <LyricsSource>[];
+    final hasStreaming =
+        loaded && ref.watch(streamingLyricsSourcesProvider).isNotEmpty;
     // A music source whose manifest is still being read is not "without
     // lyrics" yet: the row says nothing until every one is known.
     final streamingKnown = loaded && _streamingKnown(ref);
@@ -59,7 +58,7 @@ class LyricsSourcesSection extends ConsumerWidget {
             keepOneOn: false,
             items: [
               for (final s in sources)
-                _item(context, l10n, s, streaming, streamingKnown),
+                _item(context, l10n, s, hasStreaming, streamingKnown),
             ],
             onReorder: (from, to) => _reorder(actions, sources, from, to),
             onToggle: (id, enabled) =>
@@ -123,11 +122,11 @@ class LyricsSourcesSection extends ConsumerWidget {
     BuildContext context,
     AppLocalizations l10n,
     LyricsSource s,
-    Iterable<LyricsSource> streaming,
+    bool hasStreaming,
     bool streamingKnown,
   ) {
     if (s.id == playingSourceId) {
-      return _playingItem(context, l10n, s, streaming, streamingKnown);
+      return _playingItem(context, l10n, s, hasStreaming, streamingKnown);
     }
     final base = switch (s.origin) {
       LyricsSourceOrigin.repo => l10n.lyricsSettingsSourceRepo(s.version),
@@ -162,13 +161,13 @@ class LyricsSourcesSection extends ConsumerWidget {
     BuildContext context,
     AppLocalizations l10n,
     LyricsSource s,
-    Iterable<LyricsSource> streaming,
+    bool hasStreaming,
     bool streamingKnown,
   ) {
-    final names = [for (final p in streaming) p.name];
-    final base = names.isEmpty
-        ? l10n.lyricsSettingsPlayingSourceNone
-        : l10n.lyricsSettingsPlayingSourceSub(names.join(', '));
+    // No plugin name here: only whether some installed source has lyrics.
+    final base = hasStreaming
+        ? l10n.lyricsSettingsPlayingSourceSub
+        : l10n.lyricsSettingsPlayingSourceNone;
     final name = l10n.lyricsSettingsPlayingSource;
     return ReorderableToggleItem<String>(
       value: s.id,

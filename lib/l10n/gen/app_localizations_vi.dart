@@ -5614,9 +5614,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsSettingsPlayingSource => 'Nguồn đang phát';
 
   @override
-  String lyricsSettingsPlayingSourceSub(String names) {
-    return 'Lời của plugin đang phát · có lời: $names';
-  }
+  String get lyricsSettingsPlayingSourceSub => 'Lời của plugin đang phát';
 
   @override
   String get lyricsSettingsPlayingSourceNone =>
