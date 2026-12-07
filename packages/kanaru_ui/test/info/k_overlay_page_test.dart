@@ -136,6 +136,7 @@ void main() {
     expect(byIconButton('Close'), findsNothing);
     expect(_barrier(), findsNothing);
     expect(byIconButton('Eye 1'), findsOneWidget);
+    expect(tester.getRect(find.byIcon(KIcons.back)).left, 16);
     expect(tester.getSize(find.text('Layer 1')).height, lessThan(56));
   });
 

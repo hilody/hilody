@@ -10,13 +10,9 @@ import 'sleep_timer_modal_host.dart';
 
 const _desktop = Size(1300, 800);
 
-/// Entries on a desktop-size window, with a stand-in for the ⋮ button the
-/// ring button falls back to.
+/// Entries on a desktop-size window.
 class _Host {
-  _Host(this.more);
-
   late UiHost ui;
-  final FocusNode more;
   int shellEscapes = 0;
   int parentBuilds = 0;
 
@@ -30,12 +26,10 @@ class _Host {
 Future<_Host> _pump(
   WidgetTester tester, {
   bool play = true,
-  bool ring = false,
+  bool tile = false,
   SleepTimerOpener? opener,
 }) async {
-  final more = FocusNode(debugLabel: 'more');
-  addTearDown(more.dispose);
-  final host = _Host(more);
+  final host = _Host();
   addTearDown(host.entryShown.dispose);
   host.ui = await pumpWithPlayer(
     tester,
@@ -55,11 +49,7 @@ Future<_Host> _pump(
                     ? SleepTimerDesktopEntry(opener: opener)
                     : const SizedBox(),
               ),
-              if (ring) SleepTimerRingButton(fallbackFocus: more),
-              Focus(
-                focusNode: more,
-                child: const SizedBox(width: 24, height: 24),
-              ),
+              if (tile) const SizedBox(width: 160, child: SleepTimerTile()),
             ],
           );
         },
@@ -80,7 +70,10 @@ Finder get _icon => find.byWidgetPredicate(
   (w) => w is KIconButton && w.icon == KIcons.sleepTimer,
 );
 Finder get _modal => find.byType(KStartArea);
-Finder get _ring => find.byType(KProgressRingIcon);
+Finder get _dot => find.byType(KDotIcon);
+Finder get _tile => find.byType(KActionTile);
+Finder _inTile(String text) =>
+    find.descendant(of: _tile, matching: find.text(text));
 
 FocusNode _pillNode(WidgetTester tester) =>
     tester.widget<KPill>(_pill).focusNode!;
@@ -181,6 +174,11 @@ void main() {
       );
       await tester.pump();
       expect(tester.widget<KPill>(_pill).widestLabel, '0:00:00');
+      // 720 minutes read "12:00:00": two-digit hours need the wider box.
+      host.timer.set(runningMinutes(remaining: const Duration(hours: 12)));
+      await tester.pump();
+      expect(tester.widget<KPill>(_pill).label, '12:00:00');
+      expect(tester.widget<KPill>(_pill).widestLabel, '00:00:00');
     });
 
     testWidgets('a tick changes the label; the rest of the screen is idle', (
@@ -310,90 +308,133 @@ void main() {
     });
   });
 
-  group('ring button', () {
-    testWidgets('only while a timer runs', (tester) async {
-      final host = await _pump(tester, ring: true);
-      expect(_ring, findsNothing);
-      host.timer.set(runningMinutes());
-      await tester.pump();
-      expect(_ring, findsOneWidget);
-      host.timer.set(const SleepTimerState.off());
-      await tester.pump();
-      expect(_ring, findsNothing);
-    });
-
-    testWidgets('minutes: a ring of what is left; held; tooltips', (
+  group('tile', () {
+    testWidgets('always there: the timer icon and "Sleep" while off', (
       tester,
     ) async {
-      final host = await _pump(tester, ring: true);
+      await _pump(tester, tile: true);
+      final tile = tester.widget<KActionTile>(_tile);
+      expect(tile.icon, KIcons.sleepTimer);
+      expect(tile.tooltip, 'Sleep timer');
+      expect(tile.caption, 'Sleep');
+      expect(_inTile('Sleep'), findsOneWidget);
+      expect(tile.onPressed, isNotNull);
+      expect(_dot, findsNothing);
+    });
+
+    testWidgets('no track: the tile stays, disabled', (tester) async {
+      await _pump(tester, tile: true, play: false);
+      expect(tester.widget<KActionTile>(_tile).onPressed, isNull);
+    });
+
+    testWidgets('minutes: a dot icon, the value as caption, held, tooltips', (
+      tester,
+    ) async {
+      final host = await _pump(tester, tile: true);
       final handle = tester.ensureSemantics();
       host.timer.set(runningMinutes());
       await tester.pump();
-      final ring = tester.widget<KProgressRingIcon>(_ring);
-      expect(ring.progress, closeTo(1421 / 2700, 0.001));
-      expect(ring.held, isFalse);
-      final button = tester.widget<KIconButton>(
-        find.ancestor(of: _ring, matching: find.byType(KIconButton)),
-      );
-      expect(button.tooltip, 'Sleep timer: 23:41 left');
-      expect(button.semanticLabel, 'Sleep timer: 24 minutes left');
+      expect(tester.widget<KDotIcon>(_dot).held, isFalse);
+      expect(tester.widget<KDotIcon>(_dot).icon, KIcons.sleepTimerActive);
+      final tile = tester.widget<KActionTile>(_tile);
+      expect(tile.caption, '23:41');
+      expect(tile.active, isTrue);
+      expect(tile.held, isFalse);
+      expect(tile.tooltip, 'Sleep timer: 23:41 left');
+      expect(tile.semanticLabel, 'Sleep timer: 24 minutes left');
+      expect(_inTile('23:41'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('Sleep timer: 24 minutes left'),
-        findsWidgets,
+        tester.getSemantics(_tile),
+        isSemantics(
+          label: 'Sleep timer: 24 minutes left',
+          isButton: true,
+          isEnabled: true,
+        ),
       );
       host.timer.set(runningMinutes(held: true));
       await tester.pump();
-      expect(tester.widget<KProgressRingIcon>(_ring).held, isTrue);
+      expect(tester.widget<KDotIcon>(_dot).held, isTrue);
+      expect(tester.widget<KActionTile>(_tile).held, isTrue);
+      expect(
+        tester.getSemantics(_tile).label,
+        'Sleep timer: 24 minutes left (counting paused)',
+      );
       handle.dispose();
     });
 
-    testWidgets('tracks and end-of modes: a dot, no ring', (tester) async {
-      final host = await _pump(tester, ring: true);
-      for (final state in [
-        runningTracks(),
-        runningEndOf(SleepTimerMode.endOfAlbum),
-      ]) {
+    for (final (name, state, label) in [
+      ('tracks', runningTracks(), '3 tracks'),
+      ('end of track', runningEndOf(SleepTimerMode.endOfTrack), 'Track'),
+      ('end of album', runningEndOf(SleepTimerMode.endOfAlbum), 'Album'),
+      ('end of queue', runningEndOf(SleepTimerMode.endOfQueue), 'Queue end'),
+    ]) {
+      testWidgets('$name: the same dot icon, and "$label"', (tester) async {
+        final host = await _pump(tester, tile: true);
         host.timer.set(state);
         await tester.pump();
-        expect(tester.widget<KProgressRingIcon>(_ring).progress, isNull);
-      }
+        expect(_dot, findsOneWidget);
+        expect(tester.widget<KActionTile>(_tile).caption, label);
+        expect(_inTile(label), findsOneWidget);
+      });
+    }
+
+    testWidgets('a long timer shows hours in the caption, still one line', (
+      tester,
+    ) async {
+      final host = await _pump(tester, tile: true);
+      host.timer.set(runningMinutes(remaining: const Duration(hours: 12)));
+      await tester.pump();
+      expect(tester.widget<KActionTile>(_tile).caption, '12:00:00');
+      expect(_inTile('12:00:00'), findsOneWidget);
     });
 
     testWidgets('a tap opens the modal on the running screen', (tester) async {
-      final host = await _pump(tester, ring: true);
+      final host = await _pump(tester, tile: true);
       host.timer.set(runningTracks());
       await tester.pump();
-      await tester.tap(_ring);
+      await tester.tap(_tile);
       await tester.pumpAndSettle();
       expect(find.text('Turn off timer'), findsOneWidget);
     });
 
-    testWidgets('Esc returns focus to the ring', (tester) async {
-      final host = await _pump(tester, ring: true);
+    testWidgets('off: a tap opens the tiles screen', (tester) async {
+      await _pump(tester, tile: true);
+      await tester.tap(_tile);
+      await tester.pumpAndSettle();
+      expect(_modal, findsOneWidget);
+    });
+
+    testWidgets('Esc returns focus to the tile', (tester) async {
+      final host = await _pump(tester, tile: true);
       host.timer.set(runningMinutes());
       await tester.pump();
-      await tester.tap(_ring);
+      await tester.tap(_tile);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
-      final button = tester.widget<KIconButton>(
-        find.ancestor(of: _ring, matching: find.byType(KIconButton)),
+      expect(
+        tester.widget<KActionTile>(_tile).focusNode!.hasPrimaryFocus,
+        isTrue,
       );
-      expect(button.focusNode!.hasPrimaryFocus, isTrue);
     });
 
-    testWidgets('Tắt removes the ring and focus goes to the fallback', (
+    testWidgets('Tắt: the tile stays, shows the icon and keeps focus', (
       tester,
     ) async {
-      final host = await _pump(tester, ring: true);
+      final host = await _pump(tester, tile: true);
       host.timer.set(runningMinutes());
       await tester.pump();
-      await tester.tap(_ring);
+      await tester.tap(_tile);
       await tester.pumpAndSettle();
       await tapVisible(tester, find.text('Turn off timer'));
-      expect(_ring, findsNothing);
+      expect(host.timer.state.active, isFalse);
       expect(tester.takeException(), isNull);
-      expect(host.more.hasPrimaryFocus, isTrue);
+      expect(_tile, findsOneWidget);
+      expect(_dot, findsNothing);
+      final tile = tester.widget<KActionTile>(_tile);
+      expect(tile.icon, KIcons.sleepTimer);
+      expect(tile.caption, 'Sleep');
+      expect(tile.focusNode!.hasPrimaryFocus, isTrue);
     });
   });
 }

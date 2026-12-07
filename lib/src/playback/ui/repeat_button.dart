@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
@@ -9,16 +12,29 @@ import '../state/playback_settings_providers.dart';
 import '../state/queue_view_provider.dart';
 import 'repeat_menu.dart';
 
-/// The repeat button: opens the repeat menu; its icon and tooltip show the
-/// active mode and, under a counted repeat, the plays left. Lit (primary
-/// colour and dot) unless the queue stops at its end; disabled while the queue
-/// is empty. It watches the repeat fields only, so playback progress does not
-/// rebuild it.
+/// The repeat button: a tap steps through off → all → one → off (from a
+/// counted repeat or a reshuffled one it goes to off); a hold, a right click,
+/// the Menu key or Shift+F10 open the repeat menu and never step. Its icon and
+/// tooltip show the active mode and, under a counted repeat, the plays left.
+/// Lit (primary colour and dot) unless the queue stops at its end; disabled
+/// while the queue is empty. It watches the repeat fields only, so playback
+/// progress does not rebuild it.
 class RepeatButton extends ConsumerStatefulWidget {
-  const RepeatButton({super.key, this.padding});
+  const RepeatButton({
+    super.key,
+    this.padding,
+    this.iconSize,
+    this.menuAbove = false,
+  });
 
   /// Around the glyph; the default of `KToggleIconButton` when null.
   final EdgeInsetsGeometry? padding;
+
+  /// Glyph size; the default of `KToggleIconButton` when null.
+  final double? iconSize;
+
+  /// Opens the menu above the button (when there is room) instead of below.
+  final bool menuAbove;
 
   @override
   ConsumerState<RepeatButton> createState() => _RepeatButtonState();
@@ -29,6 +45,20 @@ class _RepeatButtonState extends ConsumerState<RepeatButton> {
 
   /// Number the counted row arms with while no count runs.
   int _draft = 1;
+
+  void _openMenu() {
+    if (!_menu.isOpen) _menu.open();
+  }
+
+  /// A press while the menu is open closes it, as it always did; otherwise it
+  /// steps the mode.
+  void _cycle() {
+    if (_menu.isOpen) {
+      _menu.close();
+      return;
+    }
+    unawaited(ref.read(playerControllerProvider).cycleRepeat());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,51 +84,58 @@ class _RepeatButtonState extends ConsumerState<RepeatButton> {
       });
     }
 
-    return MenuAnchor(
+    return KEdgeInsetMenu(
       controller: _menu,
-      reservedPadding: KMenuEdgeInset.reservedPadding,
-      style: KMenuEdgeInset.style(),
-      alignmentOffset: KMenuEdgeInset.alignmentOffset,
-      menuChildren: [
-        KMenuEdgeInset.surface(
-          color: scheme.surfaceContainerHighest,
-          child: RepeatMenuRows(
-            mode: mode,
-            times: counting ? times : 0,
-            stopped: stopped || empty,
-            draft: _draft,
-            onMode: (m) {
-              _menu.close();
-              ref.read(playerControllerProvider).setRepeat(m);
-            },
-            onCount: (n) {
-              if (empty) return;
-              _menu.close();
-              ref.read(playerControllerProvider).setRepeatTimes(n);
-            },
-            onStep: (n) {
-              if (empty) return;
-              if (counting) {
-                ref.read(playerControllerProvider).setRepeatTimes(n);
-              } else {
-                setState(() => _draft = n);
-              }
-            },
+      color: scheme.surfaceContainerHighest,
+      above: widget.menuAbove,
+      menu: RepeatMenuRows(
+        mode: mode,
+        times: counting ? times : 0,
+        stopped: stopped || empty,
+        draft: _draft,
+        onMode: (m) {
+          _menu.close();
+          ref.read(playerControllerProvider).setRepeat(m);
+        },
+        onCount: (n) {
+          if (empty) return;
+          _menu.close();
+          ref.read(playerControllerProvider).setRepeatTimes(n);
+        },
+        onStep: (n) {
+          if (empty) return;
+          if (counting) {
+            ref.read(playerControllerProvider).setRepeatTimes(n);
+          } else {
+            setState(() => _draft = n);
+          }
+        },
+      ),
+      // Right click, Menu key and Shift+F10 open the menu; the hold is the
+      // button's own (with its haptic).
+      builder: (context, controller, _) => KContextRegion(
+        longPressOpens: false,
+        onOpen: (_) {
+          if (!empty) _openMenu();
+        },
+        child: KToggleIconButton(
+          iconWidget: KRepeatIcon(
+            glyph: counting ? KRepeatGlyph.counted : repeatGlyph(mode),
+            count: counting ? times : 0,
           ),
+          active: counting || mode != RepeatMode.off,
+          iconSize: widget.iconSize,
+          padding:
+              widget.padding ??
+              const EdgeInsets.symmetric(horizontal: KSpace.x2),
+          tooltip: repeatLabel(l10n, mode, counting ? times : 0),
+          onPressed: empty ? null : _cycle,
+          onLongPress: _openMenu,
+          customSemanticsActions: {
+            CustomSemanticsAction(label: l10n.playbackRepeatAllModes):
+                _openMenu,
+          },
         ),
-      ],
-      builder: (context, controller, _) => KToggleIconButton(
-        iconWidget: KRepeatIcon(
-          glyph: counting ? KRepeatGlyph.counted : repeatGlyph(mode),
-          count: counting ? times : 0,
-        ),
-        active: counting || mode != RepeatMode.off,
-        padding:
-            widget.padding ?? const EdgeInsets.symmetric(horizontal: KSpace.x2),
-        tooltip: repeatLabel(l10n, mode, counting ? times : 0),
-        onPressed: empty
-            ? null
-            : () => controller.isOpen ? controller.close() : controller.open(),
       ),
     );
   }

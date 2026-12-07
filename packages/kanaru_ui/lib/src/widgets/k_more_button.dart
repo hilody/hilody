@@ -52,28 +52,32 @@ class _ViaKeyboardTrackerState extends State<ViaKeyboardTracker> {
 
 /// The ⋮ button of a row, card or page: a [KIconButton] (small icon, padding
 /// 8 each way so the slot is easy to hit; [large] for a page hero: a medium
-/// icon with padding 12). [onPressed] is told whether the
-/// button was activated with the keyboard, so the menu it opens can focus its
-/// first row.
+/// icon with padding 12; [header] beside the medium buttons of a page or
+/// panel header). [onPressed] is told whether the button was activated with
+/// the keyboard, so the menu it opens can focus its first row.
 class KMoreButton extends StatelessWidget {
   const KMoreButton({
     super.key,
     required this.tooltip,
     required this.onPressed,
     this.large = false,
+    this.header = false,
   });
 
   final String tooltip;
 
   /// A medium icon in a 48 dp box, for a page's hero row.
   final bool large;
+
+  /// A medium icon with padding 8, the size of the other header buttons.
+  final bool header;
   final void Function({required bool viaKeyboard}) onPressed;
 
   @override
   Widget build(BuildContext context) => ViaKeyboardTracker(
     builder: (context, viaKeyboard) => KIconButton(
       tooltip: tooltip,
-      size: large ? KIconSize.md : KIconSize.sm,
+      size: large || header ? KIconSize.md : KIconSize.sm,
       padding: EdgeInsets.all(large ? KSpace.x3 : KSpace.x2),
       onPressed: () => onPressed(viaKeyboard: viaKeyboard()),
       icon: KIcons.moreVert,

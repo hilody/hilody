@@ -72,6 +72,7 @@ List<KFlightLayer> queueFlightLayers(
   KFlightLayer(
     from: source.rectOf(FlightPiece.next),
     to: strip.next,
-    builder: (context, rect, t) => StripNext(t: t),
+    builder: (context, rect, t) =>
+        StripNext(t: t, prominent: source.look?.prominentNext ?? true),
   ),
 ];

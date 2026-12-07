@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_icon_size.dart';
@@ -16,6 +17,8 @@ class KToggleIconButton extends StatelessWidget {
     required this.active,
     required this.onPressed,
     required this.tooltip,
+    this.onLongPress,
+    this.customSemanticsActions,
     this.iconSize,
     this.padding = const EdgeInsets.symmetric(horizontal: KSpace.x2),
   }) : assert(
@@ -30,6 +33,12 @@ class KToggleIconButton extends StatelessWidget {
   final Widget? iconWidget;
   final bool active;
   final VoidCallback? onPressed;
+
+  /// Hold (with haptic feedback), see [KIconButton.onLongPress].
+  final VoidCallback? onLongPress;
+
+  /// Extra actions for screen readers, see [KIconButton.customSemanticsActions].
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
   final String tooltip;
   final double? iconSize;
 
@@ -46,6 +55,8 @@ class KToggleIconButton extends StatelessWidget {
     return KIconButton(
       tooltip: tooltip,
       onPressed: onPressed,
+      onLongPress: onLongPress,
+      customSemanticsActions: customSemanticsActions,
       selected: active,
       size: iconSize ?? KIconSize.md,
       padding: padding,

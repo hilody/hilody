@@ -38,12 +38,19 @@ const double nowPlayingCloseDistance = 120;
 const double _titleSeekGap = KSpace.x2;
 const double _controlsButtonsGap = KSpace.x5;
 
-/// Height from the title to the end of the button row.
+/// Height of [NowPlayingSeekControls] on the page: seek band, time row with
+/// its gap, controls.
+double _seekControlsHeight(BuildContext context) =>
+    nowPlayingSeekSlotHeight +
+    nowPlayingTimeBlockHeight(context) +
+    nowPlayingControlsHeight;
+
+/// Height from the title to the end of the button row: title block, seek
+/// block, button row.
 double _reservedBelow(BuildContext context) =>
     _TitleRow.heightFor(context) +
     _titleSeekGap +
-    nowPlayingSeekSlotHeight +
-    nowPlayingControlsHeight +
+    _seekControlsHeight(context) +
     _controlsButtonsGap +
     nowPlayingButtonRowHeight;
 
@@ -156,9 +163,18 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                             trackId: trackId,
                           ),
                           const SizedBox(height: _titleSeekGap),
-                          NowPlayingSeekControls(
-                            discSize: nowPlayingControlsHeight,
-                            controls: NowPlayingControls(flight: widget.flight),
+                          // A fixed size: the bar and the time lay out again
+                          // on every playback tick, and that stops here
+                          // instead of going through the whole page.
+                          SizedBox(
+                            width: double.infinity,
+                            height: _seekControlsHeight(context),
+                            child: NowPlayingSeekControls(
+                              discSize: nowPlayingControlsHeight,
+                              controls: NowPlayingControls(
+                                flight: widget.flight,
+                              ),
+                            ),
                           ),
                           const SizedBox(height: _controlsButtonsGap),
                           NowPlayingButtonRow(onQueue: widget.onQueue),

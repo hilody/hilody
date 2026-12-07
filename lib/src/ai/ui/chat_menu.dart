@@ -36,6 +36,7 @@ class ChatMenu extends ConsumerWidget {
           ),
         if (!renaming || menuWhileRenaming)
           KMoreButton(
+            header: true,
             tooltip: l10n.aiChatMenuTooltip,
             onPressed: ({required viaKeyboard}) =>
                 unawaited(_open(context, ref, viaKeyboard: viaKeyboard)),

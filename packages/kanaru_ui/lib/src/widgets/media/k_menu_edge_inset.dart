@@ -1,3 +1,4 @@
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_shape.dart';
@@ -33,13 +34,16 @@ abstract final class KMenuEdgeInset {
   /// leave the margin, and the default 8 dp reserve would squeeze the panel.
   static const EdgeInsets reservedPadding = EdgeInsets.zero;
 
-  /// Panel without a surface of its own: the [surface] draws it.
-  static MenuStyle style() => const MenuStyle(
-    backgroundColor: WidgetStatePropertyAll(Colors.transparent),
-    surfaceTintColor: WidgetStatePropertyAll(Colors.transparent),
-    shadowColor: WidgetStatePropertyAll(Colors.transparent),
-    elevation: WidgetStatePropertyAll(0),
-    padding: WidgetStatePropertyAll(EdgeInsets.zero),
+  /// Panel without a surface of its own: the [surface] draws it. With
+  /// [anchorTop] the panel hangs from the top edge of the anchor instead of
+  /// its bottom edge (see [KEdgeInsetMenu]).
+  static MenuStyle style({bool anchorTop = false}) => MenuStyle(
+    backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+    surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+    shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+    elevation: const WidgetStatePropertyAll(0),
+    padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+    alignment: anchorTop ? AlignmentDirectional.topStart : null,
   );
 
   /// The visible menu surface (default menu elevation and radius), inset from
@@ -58,4 +62,146 @@ abstract final class KMenuEdgeInset {
           child: child,
         ),
       );
+}
+
+/// A [MenuAnchor] with the [KMenuEdgeInset] parts wired together, and an
+/// optional placement above the anchor.
+///
+/// With [above] the menu is measured once it is built (it stays invisible for
+/// that one frame) and placed with the lower edge of its surface at the top
+/// edge of the anchor. When there is not enough room above (the anchor is too
+/// near the top of the overlay or the safe area) it opens below instead, as
+/// without [above]. Sideways, [KMenuEdgeInset] keeps the surface
+/// [KMenuEdgeInset.inset] from both window edges in either placement. System
+/// Back closes the open menu first (when a `Router` is above).
+class KEdgeInsetMenu extends StatefulWidget {
+  const KEdgeInsetMenu({
+    super.key,
+    required this.controller,
+    required this.color,
+    required this.menu,
+    required this.builder,
+    this.above = false,
+  });
+
+  final MenuController controller;
+
+  /// Fill of the menu surface.
+  final Color color;
+
+  /// The rows; the surface around them is added here.
+  final Widget menu;
+
+  /// The anchor (the button that opens the menu).
+  final MenuAnchorChildBuilder builder;
+
+  /// Opens upwards when there is room, else downwards.
+  final bool above;
+
+  @override
+  State<KEdgeInsetMenu> createState() => _KEdgeInsetMenuState();
+}
+
+class _KEdgeInsetMenuState extends State<KEdgeInsetMenu> {
+  final _menuKey = GlobalKey();
+  bool _open = false;
+
+  /// Height of the menu panel (surface plus shadow room) measured while it is
+  /// open; null until then. Only used with `above`.
+  double? _height;
+
+  /// Whether the measured menu fits between the safe area and the anchor.
+  bool _fitsAbove = false;
+
+  void _opened() {
+    _open = true;
+    if (widget.above) setState(() => _height = null);
+  }
+
+  void _closed() => _open = false;
+
+  void _measure() {
+    if (!mounted || !_open || !widget.above) return;
+    final menu = _menuKey.currentContext?.findRenderObject();
+    final anchor = context.findRenderObject();
+    final overlayContext = Overlay.maybeOf(context)?.context;
+    final overlay = overlayContext?.findRenderObject();
+    if (overlayContext == null ||
+        menu is! RenderBox ||
+        anchor is! RenderBox ||
+        overlay is! RenderBox ||
+        !menu.hasSize ||
+        !anchor.attached) {
+      return;
+    }
+    final height = menu.size.height;
+    final anchorTop = anchor.localToGlobal(Offset.zero, ancestor: overlay).dy;
+    // The overlay's own padding: the anchor may sit under a SafeArea, which
+    // zeroes the padding its context sees.
+    final safeTop = MediaQuery.paddingOf(overlayContext).top;
+    final fits = anchorTop + KMenuEdgeInset.shadowRoom - height >= safeTop;
+    if (height != _height || fits != _fitsAbove) {
+      setState(() {
+        _height = height;
+        _fitsAbove = fits;
+      });
+    }
+  }
+
+  /// System Back closes the open menu and goes no further. The listener sits
+  /// in the menu's own overlay content, so it exists only while the menu is
+  /// open and the anchor's tree is untouched. Apps without a `Router` above
+  /// (a plain Navigator, a test host) have no back dispatcher to listen to.
+  Widget _closeOnBack(Widget child) {
+    if (Router.maybeOf(context) == null) return child;
+    return BackButtonListener(
+      onBackButtonPressed: () async {
+        widget.controller.close();
+        return true;
+      },
+      child: child,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final height = _height;
+    final measuring = widget.above && height == null;
+    final placeAbove = widget.above && height != null && _fitsAbove;
+    if (widget.above) {
+      // The rows grow with the text scale: measure again when it changes.
+      MediaQuery.textScalerOf(context);
+      SchedulerBinding.instance.addPostFrameCallback((_) => _measure());
+    }
+    Widget surface = KMenuEdgeInset.surface(
+      color: widget.color,
+      child: widget.menu,
+    );
+    if (widget.above) {
+      // Invisible and untouchable until measured, so the first frame does
+      // not show the menu in the wrong place.
+      surface = Opacity(
+        opacity: measuring ? 0 : 1,
+        child: IgnorePointer(
+          ignoring: measuring,
+          child: KeyedSubtree(key: _menuKey, child: surface),
+        ),
+      );
+    }
+    return MenuAnchor(
+      controller: widget.controller,
+      reservedPadding: KMenuEdgeInset.reservedPadding,
+      style: KMenuEdgeInset.style(anchorTop: placeAbove),
+      alignmentOffset: placeAbove
+          ? Offset(
+              KMenuEdgeInset.alignmentOffset.dx,
+              KMenuEdgeInset.shadowRoom - height,
+            )
+          : KMenuEdgeInset.alignmentOffset,
+      onOpen: _opened,
+      onClose: _closed,
+      menuChildren: [_closeOnBack(surface)],
+      builder: widget.builder,
+    );
+  }
 }

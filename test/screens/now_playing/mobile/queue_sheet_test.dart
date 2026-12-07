@@ -69,7 +69,7 @@ Future<UiHost> _openFromNowPlaying(
   await tester.pump();
   await _frames(tester, 5);
   await settleIo(tester);
-  await tester.tap(byIconButton('Queue'));
+  await tester.tap(byActionTile('Queue'));
   await tester.pump();
   await _frames(tester);
   await settleIo(tester);
@@ -223,7 +223,7 @@ void main() {
           )
           .first,
     );
-    await tester.tap(byIconButton('Queue'));
+    await tester.tap(byActionTile('Queue'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     final mid = tester.getRect(find.byType(StripCover));
@@ -402,7 +402,7 @@ void main() {
     await tester.pump();
     await _frames(tester, 5);
     await settleIo(tester);
-    await tester.tap(byIconButton('Queue'));
+    await tester.tap(byActionTile('Queue'));
     await tester.pump();
     await _frames(tester);
     await settleIo(tester);
@@ -493,6 +493,105 @@ void main() {
     },
   );
 
+  /// Distance between two colours (sum of channel differences).
+  double apart(Color a, Color b) =>
+      (a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs();
+
+  /// Colour of the strip's flying Next on each frame of [frames].
+  Future<List<Color>> nextColours(WidgetTester tester, int frames) async {
+    final colours = <Color>[];
+    for (var i = 0; i < frames; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final next = find.descendant(
+        of: find.byType(StripNext),
+        matching: byIconButton('Next'),
+      );
+      if (next.evaluate().isNotEmpty) colours.add(glyphColorOf(tester, next));
+    }
+    return colours;
+  }
+
+  testWidgets('the Next that flies from Now Playing blends from onSurface to '
+      'the strip colour, in no single step', (tester) async {
+    final host = await pumpWithPlayer(
+      tester,
+      const Text('home'),
+      routes: _routes,
+      size: const Size(390, 844),
+    );
+    host.router!.push('/now-playing');
+    await tester.pump();
+    await _frames(tester, 5);
+    await settleIo(tester);
+    final scheme = Theme.of(tester.element(find.byType(MobileNowPlaying)))
+        .colorScheme;
+    await tester.tap(byActionTile('Queue'));
+    await tester.pump();
+    final colours = await nextColours(tester, 40);
+    await _frames(tester);
+    final span = apart(scheme.onSurface, scheme.onSurfaceVariant);
+    expect(span, greaterThan(0));
+    // Starts at the page's colour, ends at the strip's, never jumps.
+    expect(apart(colours.first, scheme.onSurface), lessThan(span * 0.4));
+    for (var i = 1; i < colours.length; i++) {
+      expect(
+        apart(colours[i], colours[i - 1]),
+        lessThan(span * 0.4),
+        reason: 'frame $i',
+      );
+    }
+    final settled = glyphColorOf(
+      tester,
+      find.descendant(
+        of: find.byType(StripNext),
+        matching: byIconButton('Next'),
+      ),
+    );
+    expect(settled, scheme.onSurfaceVariant);
+    // And back: closing flies it home with no jump at the page's end.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    final back = await nextColours(tester, 40);
+    for (var i = 1; i < back.length; i++) {
+      expect(apart(back[i], back[i - 1]), lessThan(span * 0.4), reason: '$i');
+    }
+    expect(apart(back.last, scheme.onSurface), lessThan(span * 0.4));
+    await _frames(tester, 3);
+  });
+
+  testWidgets('the Next that flies from the mini player keeps its colour', (
+    tester,
+  ) async {
+    final source = FlightSource();
+    addTearDown(source.dispose);
+    await pumpWithPlayer(
+      tester,
+      Builder(
+        builder: (context) => Align(
+          alignment: Alignment.bottomCenter,
+          child: MiniPlayer(
+            flight: source,
+            onOpen: () {},
+            onOpenQueue: () => showQueueSheet(context, from: source),
+          ),
+        ),
+      ),
+      size: const Size(390, 844),
+    );
+    final scheme = Theme.of(tester.element(find.byType(MiniPlayer)))
+        .colorScheme;
+    final g = await tester.startGesture(tester.getCenter(find.text('T0')));
+    await tester.pump(const Duration(milliseconds: 600));
+    await g.up();
+    await tester.pump();
+    final colours = await nextColours(tester, 40);
+    expect(colours, isNotEmpty);
+    for (final c in colours) {
+      expect(c, scheme.onSurfaceVariant);
+    }
+    await _frames(tester, 6);
+  });
+
   testWidgets('reduced motion: the sheet does not slide', (tester) async {
     tester.platformDispatcher.accessibilityFeaturesTestValue =
         const FakeAccessibilityFeatures(disableAnimations: true);
@@ -507,7 +606,7 @@ void main() {
     await tester.pump();
     await _frames(tester, 5);
     await settleIo(tester);
-    await tester.tap(byIconButton('Queue'));
+    await tester.tap(byActionTile('Queue'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     // The sheet is at its final place at once (the route animation is

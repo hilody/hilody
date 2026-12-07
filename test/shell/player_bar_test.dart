@@ -45,6 +45,18 @@ void main() {
     expect(find.byTooltip('Open Now Playing'), findsWidgets);
   });
 
+  testWidgets('Previous and Next keep the quiet colour in the player bar', (
+    tester,
+  ) async {
+    await _pump(tester, 1280);
+    final scheme = Theme.of(tester.element(find.byType(PlayerBar))).colorScheme;
+    expect(
+      glyphColorOf(tester, byIconButton('Previous')),
+      scheme.onSurfaceVariant,
+    );
+    expect(glyphColorOf(tester, byIconButton('Next')), scheme.onSurfaceVariant);
+  });
+
   group('sleep timer entry', () {
     Future<FakeSleepTimer> pumpBar(WidgetTester tester, double width) async {
       final host = await pumpWithPlayer(
@@ -219,14 +231,25 @@ void main() {
       expect(host.container.read(shuffleSettingProvider), isFalse);
     });
 
-    testWidgets('Repeat opens a menu; a row sets the mode', (tester) async {
+    testWidgets('Repeat: a tap steps the mode, a hold opens the menu', (
+      tester,
+    ) async {
       final host = await _pump(tester, 1280);
       RepeatMode mode() => host.container.read(repeatSettingProvider);
       expect(mode(), RepeatMode.off);
       await host.tap(tester, byIconButton('Stop at the end'));
       await tester.pumpAndSettle();
+      expect(mode(), RepeatMode.all, reason: 'a tap steps, no menu');
+      expect(find.byType(SelectionRow), findsNothing);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(RepeatButton)),
+      );
+      await tester.pump(const Duration(milliseconds: 700));
+      await gesture.up();
+      await tester.pumpAndSettle();
       expect(find.byType(SelectionRow), findsNWidgets(5));
-      expect(mode(), RepeatMode.off, reason: 'the button only opens it');
+      expect(mode(), RepeatMode.all, reason: 'the hold only opens it');
       await host.tap(tester, find.text('Repeat this song'));
       await tester.pumpAndSettle();
       expect(mode(), RepeatMode.one);

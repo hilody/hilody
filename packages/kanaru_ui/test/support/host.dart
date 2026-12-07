@@ -14,6 +14,7 @@ Widget host(
   Brightness brightness = Brightness.light,
   double textScale = 1.0,
   bool reduceMotion = false,
+  bool boldText = false,
 }) {
   return MaterialApp(
     theme: buildKanaruTheme(brightness: brightness),
@@ -22,6 +23,7 @@ Widget host(
         data: MediaQuery.of(context).copyWith(
           textScaler: TextScaler.linear(textScale),
           disableAnimations: reduceMotion,
+          boldText: boldText,
         ),
         child: Scaffold(body: child),
       ),

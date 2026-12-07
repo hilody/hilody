@@ -3,18 +3,25 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../playback/state/playback_providers.dart';
+import '../../../playback/ui/playback_time_row.dart';
 import 'now_playing_seek_slot.dart';
 
-/// How far above the play disc a tap still plays / pauses instead of seeking:
-/// the empty margin the band keeps under the wave zone, plus a little of the
-/// zone's own lower edge.
-const double nowPlayingPlayLift = (seekBandHeight - waveformMaxExtent) / 2 + 10;
+/// Gap between the time row and the controls under it.
+const double nowPlayingTimeControlsGap = KSpace.x2;
 
-/// The seek slot over a controls row (mobile page and lyrics footer). The
-/// strip of the band just above the play disc also toggles playback, so a tap
-/// that misses the disc by a little plays instead of jumping to a position.
-/// The strip is translucent: the band still gets the pointer, so a drag or a
-/// hold that starts there still scrubs.
+/// Height of the time row plus its gap to the controls at the current text
+/// scale: what the block between the band and the controls takes.
+double nowPlayingTimeBlockHeight(BuildContext context) =>
+    KTimeRow.heightFor(context) + nowPlayingTimeControlsGap;
+
+/// The seek slot over the time row and a controls row (mobile page and lyrics
+/// footer). The strip between the band and the play disc (the time row and the
+/// gap under it, as wide as the disc) also toggles playback, so a tap that
+/// misses the disc by a little plays instead of doing nothing. The strip takes
+/// none of the band: every tap on the band seeks.
+///
+/// The strip adds no semantics, so the two times and the format line stay
+/// reachable for a screen reader.
 class NowPlayingSeekControls extends ConsumerWidget {
   const NowPlayingSeekControls({
     super.key,
@@ -22,7 +29,11 @@ class NowPlayingSeekControls extends ConsumerWidget {
     required this.discSize,
   });
 
-  /// The row with the play disc, directly under the band.
+  /// Key of the strip, for tests.
+  @visibleForTesting
+  static const stripKey = ValueKey('now-playing-play-strip');
+
+  /// The row with the play disc, under the time row.
   final Widget controls;
 
   /// Width of the play disc, which the strip matches.
@@ -34,11 +45,16 @@ class NowPlayingSeekControls extends ConsumerWidget {
       children: [
         Column(
           mainAxisSize: MainAxisSize.min,
-          children: [const NowPlayingSeekSlot(), controls],
+          children: [
+            const NowPlayingSeekSlot(),
+            const PlaybackTimeRow(),
+            const SizedBox(height: nowPlayingTimeControlsGap),
+            controls,
+          ],
         ),
         Positioned(
-          top: nowPlayingSeekSlotHeight - nowPlayingPlayLift,
-          height: nowPlayingPlayLift,
+          top: nowPlayingSeekSlotHeight,
+          height: nowPlayingTimeBlockHeight(context),
           left: 0,
           right: 0,
           child: Center(
@@ -46,7 +62,11 @@ class NowPlayingSeekControls extends ConsumerWidget {
               child: GestureDetector(
                 behavior: HitTestBehavior.translucent,
                 onTap: () => ref.read(playerControllerProvider).playPause(),
-                child: SizedBox(width: discSize, height: nowPlayingPlayLift),
+                child: SizedBox(
+                  key: stripKey,
+                  width: discSize,
+                  height: nowPlayingTimeBlockHeight(context),
+                ),
               ),
             ),
           ),

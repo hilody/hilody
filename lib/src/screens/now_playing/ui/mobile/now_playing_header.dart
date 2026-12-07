@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/track_info_providers.dart';
-import '../../../../playback/ui/sleep_timer/sleep_timer_entries.dart';
 
 /// Height of the mobile page header.
 const double nowPlayingHeaderHeight = 56;
@@ -13,18 +12,18 @@ const double nowPlayingHeaderHeight = 56;
 /// Height from 200 % text on, so the two title lines fit.
 const double nowPlayingHeaderTallHeight = 72;
 
-/// Width of a header button (the ring button has the same 40 dp).
-const double _buttonWidth = KIconButton.defaultWidth;
+/// Between the screen edge and a header button. With the button's own padding
+/// the icon starts 16 from the edge, as in the other full-screen headers.
+const double _edge = KSpace.x2;
 
-/// Each side of the title is kept free for the buttons on the right: the ring
-/// slot (always reserved, so the title never moves when a timer starts) and ⋮.
-/// The left side takes the same width, so the title is centred on the screen.
-const double _sideWidth = _buttonWidth * 2;
+/// Each side of the title holds [_edge] and one header button: ⌄ on the left,
+/// ⋮ on the right, so the title is centred on the screen.
+const double _sideWidth = _edge + KIconButton.defaultWidth;
 
-/// `[⌄] · position over album · [ring][⋮]` (the album line is empty when the
-/// track has none). The whole part between the side slots is the drag handle
-/// the page owner attaches a gesture to ([dragHandle]).
-class NowPlayingHeader extends ConsumerStatefulWidget {
+/// `[⌄] · position over album · [⋮]` (the album line is empty when the track
+/// has none). The whole part between the side slots is the drag handle the
+/// page owner attaches a gesture to ([dragHandle]).
+class NowPlayingHeader extends ConsumerWidget {
   const NowPlayingHeader({
     super.key,
     required this.onClose,
@@ -39,21 +38,7 @@ class NowPlayingHeader extends ConsumerStatefulWidget {
   final Widget Function(Widget child) dragHandle;
 
   @override
-  ConsumerState<NowPlayingHeader> createState() => _NowPlayingHeaderState();
-}
-
-class _NowPlayingHeaderState extends ConsumerState<NowPlayingHeader> {
-  /// The ⋮ button: where focus goes when the ring button leaves.
-  final _moreFocus = FocusNode(debugLabel: 'now playing more');
-
-  @override
-  void dispose() {
-    _moreFocus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
@@ -73,7 +58,7 @@ class _NowPlayingHeaderState extends ConsumerState<NowPlayingHeader> {
           Positioned.fill(
             left: _sideWidth,
             right: _sideWidth,
-            child: widget.dragHandle(
+            child: dragHandle(
               Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -98,30 +83,24 @@ class _NowPlayingHeaderState extends ConsumerState<NowPlayingHeader> {
           ),
           Align(
             alignment: Alignment.centerLeft,
-            child: KIconButton(
-              icon: KIcons.collapse,
-              tooltip: l10n.playbackMinimize,
-              onPressed: widget.onClose,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _edge),
+              child: KIconButton(
+                icon: KIcons.collapse,
+                tooltip: l10n.playbackMinimize,
+                onPressed: onClose,
+              ),
             ),
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: _buttonWidth,
-                  child: Center(
-                    child: SleepTimerRingButton(fallbackFocus: _moreFocus),
-                  ),
-                ),
-                KIconButton(
-                  icon: KIcons.moreVert,
-                  tooltip: l10n.playbackMore,
-                  focusNode: _moreFocus,
-                  onPressed: widget.onMore,
-                ),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _edge),
+              child: KIconButton(
+                icon: KIcons.moreVert,
+                tooltip: l10n.playbackMore,
+                onPressed: onMore,
+              ),
             ),
           ),
         ],

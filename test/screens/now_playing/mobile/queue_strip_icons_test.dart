@@ -19,4 +19,30 @@ void main() {
       expect(tester.widget<KIconButton>(byIconButton('Next')).size, size);
     });
   }
+
+  // A prominent source (Now Playing) draws Next in onSurface and the strip in
+  // onSurfaceVariant; the flying one blends with t. Any other source keeps the
+  // quiet colour all the way.
+  for (final t in [0.0, 0.25, 0.5, 0.75, 1.0]) {
+    testWidgets('strip Next colour at t = $t, prominent and not', (
+      tester,
+    ) async {
+      await pumpWithPlayer(
+        tester,
+        Column(
+          children: [
+            StripNext(t: t, prominent: true),
+            StripNext(t: t),
+          ],
+        ),
+      );
+      final scheme = Theme.of(tester.element(find.byType(Column))).colorScheme;
+      final buttons = byIconButton('Next');
+      expect(
+        glyphColorOf(tester, buttons.at(0)),
+        Color.lerp(scheme.onSurfaceVariant, scheme.onSurface, 1 - t),
+      );
+      expect(glyphColorOf(tester, buttons.at(1)), scheme.onSurfaceVariant);
+    });
+  }
 }

@@ -4,14 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../playback/domain/playable.dart';
 import '../../playback/domain/playback_notice.dart';
+import '../../playback/domain/repeat_mode.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../screens/plugins/plugin_paths.dart';
 import '../../foundation/format/duration_clock.dart';
+import 'repeat_notice_toast.dart';
 
 final _log = Logger('PlaybackNotice');
 
@@ -95,6 +97,16 @@ void showPlaybackNotice(
     );
     return;
   }
+  if (notice case RepeatCycled(:final undo)) {
+    // Own toast: quick presses show the last mode, see [RepeatNoticeToast].
+    RepeatNoticeToast.show(
+      ScaffoldMessenger.of(context),
+      noticeText(l10n, notice),
+      actionLabel: undo == null ? null : l10n.playbackUndo,
+      onAction: undo == null ? null : () => unawaited(_runUndo(undo)),
+    );
+    return;
+  }
   final action = noticeAction(notice);
   VoidCallback? onAction;
   String? label;
@@ -126,6 +138,16 @@ void showPlaybackNotice(
     actionLabel: label,
     onAction: onAction,
   );
+}
+
+/// Runs a notice's undo. A player that went away meanwhile has nothing to
+/// restore, so a failure is logged, never thrown into the tap handler.
+Future<void> _runUndo(Future<void> Function() undo) async {
+  try {
+    await undo();
+  } on Object catch (e) {
+    _log.warning('undo of a notice failed: $e');
+  }
 }
 
 /// What the action button of a snack bar does.
@@ -188,6 +210,11 @@ String noticeText(
   QueueEnd() => l10n.playbackNoticeQueueEnd,
   QueueEmpty() => l10n.playbackNoticeQueueEmpty,
   FocusDenied() => l10n.playbackNoticeFocusDenied,
+  RepeatCycled(:final mode) => switch (mode) {
+    RepeatMode.off => l10n.playbackNoticeRepeatOff,
+    RepeatMode.one => l10n.playbackNoticeRepeatOne,
+    RepeatMode.all || RepeatMode.allShuffled => l10n.playbackNoticeRepeatAll,
+  },
   PausedOffline() => l10n.playbackNoticePausedOffline,
   PausedRateLimited() => rateLimitedSentence(l10n, notice, notice.remaining),
   PausedNeedsConfig(:final sourceName) => l10n.playbackNoticePausedNeedsConfig(

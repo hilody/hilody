@@ -1,4 +1,5 @@
 import 'playable.dart';
+import 'repeat_mode.dart';
 
 /// Something the player wants the user to hear about once (a toast).
 sealed class PlaybackNotice {
@@ -110,4 +111,13 @@ class QueueEmpty extends PlaybackNotice {
 /// The system refused audio focus; playback stays paused.
 class FocusDenied extends PlaybackNotice {
   const FocusDenied();
+}
+
+/// The repeat button moved to [mode]. [undo] is set when a counted repeat or
+/// "all, reshuffled" was left: it puts the mode and the remaining count back,
+/// and does nothing once either changed again or the current entry changed.
+class RepeatCycled extends PlaybackNotice {
+  const RepeatCycled(this.mode, {this.undo});
+  final RepeatMode mode;
+  final Future<void> Function()? undo;
 }

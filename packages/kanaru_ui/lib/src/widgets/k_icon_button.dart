@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_icon_size.dart';
@@ -39,6 +40,7 @@ class KIconButton extends StatefulWidget {
     this.semanticLabel,
     required this.onPressed,
     this.onLongPress,
+    this.customSemanticsActions,
     this.selected,
     this.selectedIcon,
     this.size = KIconSize.md,
@@ -95,6 +97,10 @@ class KIconButton extends StatefulWidget {
   /// Null disables the button.
   final VoidCallback? onPressed;
   final VoidCallback? onLongPress;
+
+  /// Extra actions on the button's semantics node (a screen reader's actions
+  /// menu), for what a sighted user does with a hold or a right click.
+  final Map<CustomSemanticsAction, VoidCallback>? customSemanticsActions;
 
   /// On/off state; null when the button is not a toggle.
   final bool? selected;
@@ -213,6 +219,7 @@ class _KIconButtonState extends State<KIconButton>
       enabled: _enabled,
       label: label,
       toggled: widget.selected,
+      customSemanticsActions: _enabled ? widget.customSemanticsActions : null,
       child: Tooltip(
         message: widget.tooltip,
         excludeFromSemantics: true,

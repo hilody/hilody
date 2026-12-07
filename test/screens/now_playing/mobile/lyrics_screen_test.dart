@@ -25,6 +25,8 @@ import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/playback/ui/play_pause_button.dart';
 import 'package:kanaru/src/playback/ui/playback_time_label.dart';
 import 'package:kanaru/src/playback/ui/transport_buttons.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_controls.dart';
+import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
@@ -157,15 +159,85 @@ void main() {
     await _openScreen(tester, lyrics: LyricsShown(syncedLyrics(40)));
     expect(find.byType(LyricsScreen), findsOneWidget);
     expect(byIconButton('Minimise'), findsOneWidget);
+    final screen = tester.getRect(find.byType(LyricsScreen));
+    // ⌄ and ♥ keep the edge of the Now Playing header (8 + their padding).
+    expect(
+      tester.getRect(byIconButton('Minimise')).left,
+      closeTo(screen.left + 8, 0.01),
+    );
+    expect(
+      tester.getRect(find.byType(FavoriteButton)).right,
+      closeTo(screen.right - 8, 0.01),
+    );
     expect(find.text('T0'), findsWidgets);
     expect(find.byType(FavoriteButton), findsOneWidget);
     expect(find.byType(LyricsBody), findsOneWidget);
     expect(find.byType(NowPlayingSeekSlot), findsOneWidget);
     expect(find.byType(PreviousButton), findsOneWidget);
     expect(find.byType(NextButton), findsOneWidget);
-    expect(tester.getSize(find.byType(PlayPauseButton)).width, 64);
+    expect(tester.getSize(find.byType(PlayPauseButton)).width, 56);
     // The lyrics line of the playing song is in the body.
     expect(find.text('Line 5'), findsOneWidget);
+  });
+
+  testWidgets('the footer: band, time row, gap 8, then Shuffle · Previous · '
+      'Play · Next · Repeat in one row', (tester) async {
+    await _openScreen(tester, lyrics: LyricsShown(syncedLyrics(40)));
+    final seek = tester.getRect(find.byType(NowPlayingSeekSlot));
+    final time = tester.getRect(find.byType(KTimeRow));
+    final parts = [
+      find.byType(ShuffleButton),
+      find.byType(PreviousButton),
+      find.byType(PlayPauseButton),
+      find.byType(NextButton),
+      find.byType(RepeatButton),
+    ];
+    expect(time.top, seek.bottom);
+    expect(tester.getRect(parts[2]).top, closeTo(time.bottom + 8, 0.01));
+    expect({for (final t in parts) tester.getCenter(t).dy}.length, 1);
+    final xs = [for (final t in parts) tester.getCenter(t).dx];
+    expect(xs, [...xs]..sort());
+    double glyph(Finder f) => tester
+        .getSize(find.descendant(of: f, matching: find.byType(Icon)).first)
+        .width;
+    expect(
+      [glyph(parts[0]), glyph(parts[1]), glyph(parts[3]), glyph(parts[4])],
+      [20, 24, 24, 20],
+    );
+    final column = tester.getRect(find.byType(NowPlayingSeekControls));
+    expect(
+      (tester.getRect(parts[1]).left + tester.getRect(parts[3]).right) / 2,
+      closeTo(column.center.dx, 0.01),
+    );
+    expect(tester.getRect(parts[2]).left - tester.getRect(parts[1]).right, 12);
+    // Shuffle and Repeat never overlap the buttons next to them.
+    expect(
+      tester.getRect(parts[0]).right,
+      lessThanOrEqualTo(tester.getRect(parts[1]).left),
+    );
+    expect(
+      tester.getRect(parts[4]).left,
+      greaterThanOrEqualTo(tester.getRect(parts[3]).right),
+    );
+  });
+
+  testWidgets('Repeat on the lyrics screen opens its menu above the footer '
+      'row', (tester) async {
+    await _openScreen(tester, lyrics: LyricsShown(syncedLyrics(40)));
+    final button = find.byType(RepeatButton);
+    final gesture = await tester.startGesture(tester.getCenter(button));
+    await tester.pump(const Duration(milliseconds: 700));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(SelectionRow), findsNWidgets(5));
+    expect(
+      tester.getRect(find.byType(SelectionRow).last).bottom,
+      lessThanOrEqualTo(tester.getTopLeft(button).dy),
+    );
+    expect(
+      tester.getRect(find.byType(SelectionRow).first).right,
+      lessThanOrEqualTo(390 - 16),
+    );
   });
 
   testWidgets('Dịch is inert without lyrics and live with them', (
@@ -584,11 +656,28 @@ void main() {
     expect(style.fontSize, closeTo(34 * 0.7, 1e-9));
   });
 
+  testWidgets(
+    'the footer: Previous and Next onSurface, Shuffle onSurfaceVariant',
+    (tester) async {
+      await _openScreen(tester);
+      final footer = find.byType(NowPlayingControls);
+      Finder inFooter(String tooltip) =>
+          find.descendant(of: footer, matching: byIconButton(tooltip));
+      final scheme = Theme.of(tester.element(footer)).colorScheme;
+      expect(glyphColorOf(tester, inFooter('Previous')), scheme.onSurface);
+      expect(glyphColorOf(tester, inFooter('Next')), scheme.onSurface);
+      expect(
+        glyphColorOf(tester, inFooter('Shuffle')),
+        scheme.onSurfaceVariant,
+      );
+    },
+  );
+
   testWidgets('the strip above the play disc plays; the band still seeks', (
     tester,
   ) async {
     final host = await _openScreen(tester);
     await _loadDuration(tester, host);
-    await checkPlayStrip(tester, host);
+    await checkPlayStrip(tester, host, within: find.byType(LyricsScreen));
   });
 }

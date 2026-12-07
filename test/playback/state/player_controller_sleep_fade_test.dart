@@ -278,6 +278,7 @@ void main() {
       'toggleMute': (_) => h.c.toggleMute(),
       'changeVolumeBy': (_) => h.c.changeVolumeBy(-10),
       'setRepeat': (_) => h.c.setRepeat(RepeatMode.all),
+      'cycleRepeat': (_) => h.c.cycleRepeat(),
       'setRepeatTimes': (_) => h.c.setRepeatTimes(2),
       'setShuffle': (_) => h.c.setShuffle(true),
       'reshuffleUpcoming': (_) => h.c.reshuffleUpcoming(),

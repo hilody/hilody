@@ -133,12 +133,26 @@ class StripPlay extends StatelessWidget {
   );
 }
 
+/// Next of the strip: grows with the flight like the other pieces. A
+/// [prominent] source (Now Playing) draws it in `onSurface`; the strip's own
+/// is the quiet colour, so the flying one blends between the two with [t] and
+/// changes in no single step at either end.
 class StripNext extends StatelessWidget {
-  const StripNext({super.key, required this.t});
+  const StripNext({super.key, required this.t, this.prominent = false});
 
   final double t;
+  final bool prominent;
 
   @override
-  Widget build(BuildContext context) =>
-      NextButton(iconSize: lerpDouble(KIconSize.md, KIconSize.lg, 1 - t));
+  Widget build(BuildContext context) {
+    final next = NextButton(
+      iconSize: lerpDouble(KIconSize.md, KIconSize.lg, 1 - t),
+    );
+    if (!prominent) return next;
+    final scheme = Theme.of(context).colorScheme;
+    return KIconButtonColors(
+      rest: Color.lerp(scheme.onSurfaceVariant, scheme.onSurface, 1 - t),
+      child: next,
+    );
+  }
 }
