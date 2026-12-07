@@ -3018,6 +3018,42 @@ abstract class AppLocalizations {
   /// **'Couldn\'t complete the action'**
   String get libraryActionFailed;
 
+  /// No description provided for @libraryRowPluginGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin removed'**
+  String get libraryRowPluginGone;
+
+  /// No description provided for @libraryRowNeedsPro.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Hilody Pro · {source}'**
+  String libraryRowNeedsPro(String source);
+
+  /// No description provided for @libraryRowNeedsProBare.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Hilody Pro'**
+  String get libraryRowNeedsProBare;
+
+  /// No description provided for @libraryRowPluginGoneTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin {source} was removed.'**
+  String libraryRowPluginGoneTap(String source);
+
+  /// No description provided for @libraryRowPluginGoneTapBare.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin was removed.'**
+  String get libraryRowPluginGoneTapBare;
+
+  /// No description provided for @libraryRowSourceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {source}'**
+  String libraryRowSourceNote(String source);
+
   /// No description provided for @playlistFavoritesName.
   ///
   /// In en, this message translates to:

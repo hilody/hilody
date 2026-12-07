@@ -9,6 +9,7 @@ import 'package:kanaru/src/playback/data/db_track_title_lookup.dart';
 import 'package:kanaru/src/playback/domain/track_title_lookup.dart';
 import 'package:kanaru/src/playback/data/playable_resolver.dart';
 import 'package:kanaru/src/playback/data/queue_repository.dart';
+import 'package:kanaru/src/playback/data/start_guard.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/playback_focus.dart';
@@ -109,6 +110,10 @@ class Harness {
 
     /// Where measured remote lengths go; null = the real writer on [db].
     RemoteDurationStore? durations,
+
+    /// Asked before a play replaces the queue; null = no guard. Gets the
+    /// harness, so it can read its database.
+    StartGuard Function(Harness h)? startGuard,
   }) async {
     final db = openTestDb();
     final ids = <TrackId>[];
@@ -153,6 +158,7 @@ class Harness {
     h._focusTimeout = focusTimeout;
     h._remote = remote;
     h._durations = durations;
+    h._startGuard = startGuard?.call(h);
     await prepare?.call(h);
     h._makeController();
     return h;
@@ -163,6 +169,7 @@ class Harness {
   Duration _focusTimeout = const Duration(seconds: 2);
   RemotePlayback? _remote;
   RemoteDurationStore? _durations;
+  StartGuard? _startGuard;
 
   void _makeController() {
     final real = _remote == null
@@ -192,6 +199,7 @@ class Harness {
       focusTimeout: _focusTimeout,
       remote: _remote ?? const NoRemotePlayback(),
       durations: _durations ?? RemoteDurationWriter(db),
+      startGuard: _startGuard,
       oneShot: failureTicker.call,
       stallTicker: stallTicker.call,
       monotonicMs: () => stallMs,

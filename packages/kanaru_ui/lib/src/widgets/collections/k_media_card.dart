@@ -83,6 +83,7 @@ class KMediaCard extends StatefulWidget {
     this.dimmed = false,
     this.semanticsNote,
     this.missing = false,
+    this.broken = false,
     this.editing = false,
     this.onTap,
     this.onLongPress,
@@ -198,6 +199,12 @@ class KMediaCard extends StatefulWidget {
   /// colour. Still tappable; combines with [selected] and [current].
   final bool missing;
 
+  /// The item cannot play and will not until the user acts (an online song
+  /// whose plugin was removed): dimmed, [line3] in the error colour, no
+  /// outline. Unlike [missing] the number stays. [missing] wins when both are
+  /// set.
+  final bool broken;
+
   /// The row of a list in edit mode: focusable by Tab and by click although it
   /// has no tap action (no tap callback runs); the focus ring shows while it
   /// has focus.
@@ -253,7 +260,7 @@ class _KMediaCardState extends State<KMediaCard> {
   /// mounted so the off animation plays when the selection ends.
   bool _everActive = false;
 
-  bool get _dim => widget.dimmed || widget.missing;
+  bool get _dim => widget.dimmed || widget.missing || widget.broken;
 
   @override
   Widget build(BuildContext context) {
@@ -407,7 +414,7 @@ class _KMediaCardState extends State<KMediaCard> {
               titleLines: widget.titleLines,
               line2: widget.line2,
               line3: widget.line3,
-              line3Color: widget.missing ? scheme.error : null,
+              line3Color: widget.missing || widget.broken ? scheme.error : null,
               ink: ink,
               soft: soft,
               loading: widget.loading,

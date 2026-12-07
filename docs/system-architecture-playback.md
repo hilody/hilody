@@ -21,7 +21,7 @@
 
 ```dart
 abstract interface class PlaybackCommands {
-  Future<void> playTracks(
+  Future<bool> playTracks(
     List<TrackId> tracks, {
     int startIndex = 0,
     bool shuffle = false,
@@ -35,7 +35,8 @@ abstract interface class PlaybackCommands {
 - `playTracks` replaces the queue with new entries in `tracks` order and starts
   `tracks[startIndex]`. With `shuffle`, the queue is shuffled and the started
   track comes first. Throws `ArgumentError` (no state change) when `tracks` is
-  empty or `startIndex` is out of range.
+  empty or `startIndex` is out of range. It answers `true` when the queue was
+  replaced and `false` when the start guard refused the list (below).
 - `playNext` inserts new entries right after the current one, keeping their
   order. Consecutive calls queue up behind each other.
 - `enqueue` appends new entries at the end.
@@ -45,6 +46,49 @@ abstract interface class PlaybackCommands {
   one serial command queue, in call order.
 - Library menus call `playNext` and `enqueue`; a tap calls `playTracks` with the
   visible ids and the index of the tapped row.
+
+### Start guard
+
+Every way to replace the queue ends in `PlayerController.playTracks` (the
+library through `playIds`) or `playTracksForTool` (AI tools), so one guard
+inside those two commands protects the running queue for every button. It is
+injected (`StartGuard`, `playback/data/start_guard.dart`; the controller
+imports nothing of plugins) and made in `playback_providers.dart`.
+
+- **When it refuses.** Only when every song of the list is an online row whose
+  source is removed or locked. A song that is not online or has no row lets
+  the list through, and so does any failure of the guard (logged by type
+  only): the player still skips what cannot play.
+- **Order inside the command.** (a) `checkStart` reads the rows (`loadStartRows`,
+  one light query) in chunks of `trackInfoChunkSize`, the chunk of `startIndex`
+  first, and lets the list through at the first song that is not online: a
+  normal list costs one chunk and never waits. (b) Only a chunk with nothing
+  but online rows asks for the plugin state (`StartSources`) and waits, inside
+  one limit (`startGuardWaitProvider`, 2 s), for the plugin rows
+  (`remoteSourcesProvider` answers `unknown` until they arrive) and for
+  `gate.lockedIds()` of `pluginActionsProvider` (read through `startLockedIdsProvider`, so a screen test can answer it). An error, the limit or a state
+  that is still `unknown` lets the list through. (c) A song is blocked when
+  `RemoteSources.stateOf` says it is removed (a loaded state without any
+  streaming row means removed), or when its install id is in the gate's locked
+  ids (removed wins). **The lock never comes from `RemoteSources`**: the gate
+  is what the player itself uses (live rows, package folders on disk, Pro
+  state, last-used source), so the guard cannot refuse a source the player
+  would play. The rows on screen still read the lock from
+  `remoteSourcesProvider`, which follows the plugin activity (folders found
+  missing by a scan).
+- **Reading early.** Building the player also starts `remoteSourcesProvider`
+  (its inputs stay live for the life of the container), so the wait for the
+  rows is normally zero.
+- **A refusal changes nothing**: queue, order, current entry, position, play
+  intent, shuffle, repeat, undo token, saved-queue history, play context, open
+  listen and a running sleep fade all stay (it does not go through the
+  command wrapper that ends the fade and publishes). It emits one
+  `TrackSkipped(title of tracks[startIndex], its reason, tracks.length)` and keeps
+  its place in the serial chain, so two quick plays keep their order.
+  `playTracks` returns `false`; `playTracksForTool` throws `AllTracksUnplayable`
+  (the tool reports a failed call without text). A controller closed while the
+  guard waits ends the same way, with no notice and nothing replaced.
+- `playNext` and `enqueue` are not guarded: they replace nothing.
 
 ## Now playing
 

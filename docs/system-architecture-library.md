@@ -526,9 +526,15 @@ list page, the playlist page and their behaviour:
 `isPlayableTrack` (`media/domain/track_playable.dart`) decides whether a
 library song can go in a play queue, for History, Most played, playlists,
 Favorites and saved queues: not missing and not hidden. An online (`remote`)
-song counts when its source is available; a list cannot see that yet (a song
-carries no install id), so the player checks it when the song comes up and
-skips it with a notice when its plugin was removed or is locked.
+song passes even when its plugin was removed or is locked: such songs stay in
+the queue and the player skips them with one notice. `TrackInfo.remote` carries
+the install id and account, so rows read the state from `RemoteSources`
+(`remoteSourcesProvider`, selected per row) and show it through `trackBlockOf`
+(`playback/ui/track_block.dart`, the only place from state to words): dimmed,
+the state as line 3 (a time or count in front in History and Most played), a
+tap says why instead of playing. A list in which **every** song is blocked is
+refused by the player's start guard (see the playback doc), so no button can
+replace the running queue with it; `playIds` answers `false` then.
 `PlayableQueue` is the ordered, de-duplicated id list of the playable songs of a
 list, with the place of each. The SQL twin is `playableTrackWhere` in
 `database/track_visibility.dart` (playlist to Favorites); a test keeps the two

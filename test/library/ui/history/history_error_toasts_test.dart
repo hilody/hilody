@@ -14,7 +14,7 @@ import 'history_page_harness.dart';
 
 class _BrokenPlayer extends FakePlaybackCommands {
   @override
-  Future<void> playTracks(
+  Future<bool> playTracks(
     List<TrackId> tracks, {
     int startIndex = 0,
     bool shuffle = false,

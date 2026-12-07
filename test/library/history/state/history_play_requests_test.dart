@@ -31,7 +31,7 @@ class _HeldStore extends FakeHistoryStore {
 /// Plays that throw, as a player that failed.
 class _ThrowingCommands extends FakePlaybackCommands {
   @override
-  Future<void> playTracks(
+  Future<bool> playTracks(
     List<TrackId> tracks, {
     int startIndex = 0,
     bool shuffle = false,

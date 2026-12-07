@@ -1931,6 +1931,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryActionFailed => 'Couldn\'t complete the action';
 
   @override
+  String get libraryRowPluginGone => 'Plugin removed';
+
+  @override
+  String libraryRowNeedsPro(String source) {
+    return 'Needs Hilody Pro · $source';
+  }
+
+  @override
+  String get libraryRowNeedsProBare => 'Needs Hilody Pro';
+
+  @override
+  String libraryRowPluginGoneTap(String source) {
+    return 'Plugin $source was removed.';
+  }
+
+  @override
+  String get libraryRowPluginGoneTapBare => 'Plugin was removed.';
+
+  @override
+  String libraryRowSourceNote(String source) {
+    return 'Source: $source';
+  }
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override

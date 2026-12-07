@@ -67,8 +67,14 @@ Future<void> playSavedQueue(
       return;
     }
     if (!requests.isNewest(request)) return;
-    await playIds(commands, ids, savedQueuePlayContext(info), shuffle: shuffle);
-    say(l10n.savedQueuePlaying(name, ids.length));
+    // A refused list left the running queue alone; the player said why.
+    final started = await playIds(
+      commands,
+      ids,
+      savedQueuePlayContext(info),
+      shuffle: shuffle,
+    );
+    if (started) say(l10n.savedQueuePlaying(name, ids.length));
   } on Object catch (e, s) {
     _log.warning('playing saved queue $uid failed', e, s);
     say(l10n.libraryPlayFailed);

@@ -11,6 +11,7 @@ import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../media/domain/track_lines.dart';
 import '../../../playback/state/playback_providers.dart';
+import '../../../playback/ui/track_block.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../domain/playlists/playlist_ids.dart';
 import '../../state/browse/selection_providers.dart';
@@ -56,6 +57,7 @@ class SongTile extends ConsumerWidget {
     this.onRemove,
     this.onMenu,
     this.detailLine,
+    this.detailPrefix,
     this.rank,
     this.onDelete,
     this.onUnavailableTap,
@@ -109,6 +111,11 @@ class SongTile extends ConsumerWidget {
   /// Third line in place of `album • year` (a missing row's "not in library"
   /// too): History says when the play began, Most played the play count.
   final String? detailLine;
+
+  /// The part of [detailLine] that stays when the song's source cannot play
+  /// it (the time of a play, the play count): the third line is then this,
+  /// then the state ("21:42 · Plugin đã gỡ · Audius").
+  final String? detailPrefix;
 
   /// Place in a ranking, shown by the card as a badge; the first three are
   /// emphasised. Replaces the track number.
@@ -173,6 +180,9 @@ class SongTile extends ConsumerWidget {
     void Function({bool viaKeyboard}) menu,
   ) {
     final edit = this.edit;
+    // An online song whose source cannot play it. A missing file wins.
+    final source = watchTrackSource(ref, info);
+    final block = unavailable ? null : trackBlockOf(l10n, info, source);
     final selecting = ref.watch(
       librarySelectionProvider.select((s) => !s.isEmpty),
     );
@@ -215,6 +225,7 @@ class SongTile extends ConsumerWidget {
           l10n,
           edit,
           removal,
+          block,
           CallbackShortcuts(
             bindings: edit == null
                 ? {
@@ -254,13 +265,17 @@ class SongTile extends ConsumerWidget {
                 info,
                 unknown: l10n.libraryInfoUnknownArtist,
               ),
-              line3:
-                  detailLine ??
-                  (unavailable
-                      ? l10n.playlistNotInLibrary
-                      : showAlbum
-                      ? trackAlbumLine(info)
-                      : null),
+              line3: block != null
+                  ? blockedLine(block, detailPrefix)
+                  : detailLine ??
+                        (unavailable
+                            ? l10n.playlistNotInLibrary
+                            : showAlbum
+                            ? trackAlbumLine(info)
+                            : null),
+              dimmed: block != null,
+              broken: block?.broken ?? false,
+              semanticsNote: sourceNoteOf(l10n, info, source),
               // 0, not null, for a track without a number: the row still
               // counts as numbered, so in column style it gets an empty number
               // column and its cover stays out (null would bring it back).
@@ -300,7 +315,7 @@ class SongTile extends ConsumerWidget {
               editing: edit != null,
               onLongPress: selected || !plain ? null : () => _select(ref),
               onTap: plain
-                  ? () => _tap(ref, context)
+                  ? () => _tap(ref, context, block)
                   : unavailable && edit == null
                   ? onUnavailableTap
                   : null,
@@ -326,12 +341,14 @@ class SongTile extends ConsumerWidget {
 
   /// Swipe left queues the song next, right opens its info (both stay on
   /// while a selection is active); in edit mode either way removes the entry;
-  /// a missing row has neither.
+  /// a missing row has neither. A row whose source cannot play it says why
+  /// instead of queueing.
   Widget _swipe(
     BuildContext context,
     AppLocalizations l10n,
     SongTileEdit? edit,
     SongTileRemoval removal,
+    TrackBlock? block,
     Widget child,
   ) {
     if (edit != null) {
@@ -346,7 +363,10 @@ class SongTile extends ConsumerWidget {
       end: KSwipeAction(
         icon: KIcons.playlistPlay,
         label: l10n.libraryMenuPlayNext,
-        onTrigger: () => _playNext(context),
+        // A blocked song queues nothing: the swipe says why.
+        onTrigger: block == null
+            ? () => _playNext(context)
+            : () => showAppSnackBar(context, block.message),
       ),
       start: KSwipeAction(
         icon: KIcons.info,
@@ -360,7 +380,7 @@ class SongTile extends ConsumerWidget {
 
   /// A tap or click: with Shift it extends the selection to this row, with
   /// Ctrl / ⌘ or once something is selected it toggles the row, else it plays.
-  void _tap(WidgetRef ref, BuildContext context) {
+  void _tap(WidgetRef ref, BuildContext context, TrackBlock? block) {
     final selection = ref.read(librarySelectionProvider.notifier);
     switch (songClick(selecting: !ref.read(librarySelectionProvider).isEmpty)) {
       case SongClick.range:
@@ -368,6 +388,10 @@ class SongTile extends ConsumerWidget {
       case SongClick.toggle:
         selection.toggle(info.id);
       case SongClick.play:
+        if (block != null) {
+          showAppSnackBar(context, block.message);
+          return;
+        }
         playFrom(ref, context, ids, index, playContext);
     }
   }

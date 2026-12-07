@@ -96,7 +96,7 @@ class _FailingLater extends FakePlaybackCommands {
   final Completer<void> release = Completer();
 
   @override
-  Future<void> playTracks(
+  Future<bool> playTracks(
     List<TrackId> tracks, {
     int startIndex = 0,
     bool shuffle = false,

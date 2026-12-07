@@ -7,6 +7,10 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../support/async_settle.dart';
 import '../../../support/fake_playback_commands.dart';
+
+import 'package:kanaru/src/plugins/state/remote_sources_provider.dart';
+
+import '../../../support/blocked_source_support.dart';
 import '../../history/state/fake_history_store.dart';
 import 'history_page_harness.dart';
 
@@ -36,6 +40,31 @@ void main() {
       locale: const Locale('en'),
     );
     expect(find.text('21:42 · play #6'), findsOneWidget);
+  });
+
+  testWidgets('a song of a removed plugin keeps the time, then says why', (
+    tester,
+  ) async {
+    final h = await pumpHistoryPage(
+      tester,
+      byYear: {
+        2026: [
+          playAt(
+            1,
+            DateTime(2026, 11, 20, 21, 42),
+            ordinal: 6,
+            track: onlineSong(id: 1, title: 'Shape of You'),
+          ),
+        ],
+      },
+      overrides: [remoteSourcesProvider.overrideWithValue(removedSources())],
+    );
+    expect(find.text('21:42 · Plugin đã gỡ · Audius'), findsOneWidget);
+    expect(find.text('21:42 · lần thứ 6'), findsNothing);
+    await tester.tap(find.text('Shape of You'));
+    await settleIo(tester, rounds: 1);
+    expect(find.text('Plugin Audius đã gỡ.'), findsOneWidget);
+    expect(h.playback.calls, isEmpty);
   });
 
   group('tap', () {
