@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../media/domain/track_id.dart';
+import '../../domain/lyrics_facts.dart';
+import '../../domain/online/lookup_target.dart';
 import '../../domain/online/lyrics_source.dart';
-import '../track_lyrics_providers.dart';
+import '../lyrics_facts_provider.dart';
 import 'streaming_lyrics_sources_provider.dart';
 
 /// The track's own source as a lyrics source, carrying its item: its
@@ -19,3 +21,14 @@ final playingSourceProvider = Provider.autoDispose
       final source = ref.watch(streamingLyricsSourcesProvider)[item.installId];
       return source?.withItem(item);
     });
+
+/// The lookup target of a track: its tags, and its own source's item when the
+/// track has one with lyrics ([playing]). Every caller builds it here, so
+/// the job key is the same everywhere.
+LookupTarget lookupTargetOf(LyricsFacts facts, LyricsSource? playing) =>
+    LookupTarget(
+      trackId: facts.trackId,
+      query: facts.query,
+      artists: facts.artists,
+      item: playing?.item,
+    );

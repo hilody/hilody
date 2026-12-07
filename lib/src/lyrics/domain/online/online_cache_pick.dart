@@ -62,6 +62,37 @@ bool isSourceClosed(
               !durationFits(e.remoteDurationMs, trackDuration))),
 );
 
+/// Whether the track's own source needs no new question: the track refused
+/// its lyrics (same install and item), or its row holds a result (any found
+/// row, also one the track cannot show) or a fresh miss.
+bool isPlayingSourceClosed(
+  Iterable<OnlineCacheEntry> cache,
+  LyricsSource source,
+  DateTime now,
+  RejectedResults rejected,
+) {
+  final item = source.item;
+  if (item == null) return false;
+  if (rejected.refs.contains((providerId: source.id, remoteId: item.itemId))) {
+    return true;
+  }
+  return cache.any(
+    (e) => e.providerId == source.id && (e.found || isCacheMiss(e, now)),
+  );
+}
+
+/// Where in [sources] the result [cached] came from, or null.
+int? shownSourceIndex(TrackLyrics? cached, List<LyricsSource> sources) {
+  final providerId = switch (cached) {
+    LyricsShown(:final lyrics) => lyrics.online?.providerId,
+    LyricsInstrumental(:final ref) => ref.providerId,
+    _ => null,
+  };
+  if (providerId == null) return null;
+  final at = sources.indexWhere((s) => s.id == providerId);
+  return at < 0 ? null : at;
+}
+
 /// The state a cached result of a known source gives, or null. Lyrics beat
 /// instrumental, sources keep their order, a duration further than
 /// [maxDurationDelta] from [trackDuration] and a result the track refused are
@@ -78,6 +109,7 @@ TrackLyrics? lyricsFromCache(
     remoteId: e.remoteId ?? '',
     remoteDurationMs: e.remoteDurationMs,
     how: OnlineHow.auto,
+    fromPlaying: s.item != null,
   );
   final usable = <(OnlineCacheEntry, LyricsSource)>[
     for (final s in sources)

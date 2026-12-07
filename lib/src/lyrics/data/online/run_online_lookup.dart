@@ -25,6 +25,14 @@ final class LookupFound extends SourceLookup {
   final LyricsCandidate chosen;
 }
 
+/// What the track's own source answered: its lyrics, or none.
+final class LookupOwnBody extends SourceLookup {
+  const LookupOwnBody(this.body);
+
+  /// Null when the source has no lyrics for the item.
+  final LyricsBody? body;
+}
+
 /// The source answered and has nothing for the song.
 final class LookupMiss extends SourceLookup {
   const LookupMiss();

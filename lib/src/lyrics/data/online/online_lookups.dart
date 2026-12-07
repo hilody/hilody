@@ -10,7 +10,9 @@ import '../../domain/online/lookup_target.dart';
 import '../../domain/online/lyrics_source.dart';
 import '../../domain/online/online_cache_pick.dart';
 import '../../domain/online/online_resolution_skips.dart';
-import '../../domain/lyrics_status.dart';
+import '../../domain/online/online_rows.dart';
+import '../../domain/online/open_sources.dart';
+import '../../domain/online/source_item.dart';
 import '../lyrics_parse_jobs.dart';
 import 'online_backoff.dart';
 import 'online_cache_store.dart';
@@ -20,6 +22,7 @@ import 'store_result.dart';
 import 'reject_store.dart';
 import 'run_online_lookup.dart';
 import 'lyrics_run_client.dart';
+import 'online_source_step.dart';
 import 'source_run.dart';
 
 final _log = Logger('online_lookups');
@@ -57,20 +60,29 @@ class _Job {
   RunCancel cancel = RunCancel();
   Timer? start;
   bool running = false;
+
+  /// A row or a reject changed under the running walk: it walks again from
+  /// fresh rows when it ends, and records no end from the old ones.
+  bool dirty = false;
 }
 
 ArtistSplitRules _defaultRules() => ArtistSplitRules.defaults;
+
+bool _always(TrackId _) => true;
 
 /// Runs the automatic lookups. Owns the jobs, their timers and the cache
 /// writes; lives as long as the app and never touches a provider ref, so a
 /// late answer cannot write through a disposed one.
 ///
-/// One lookup per cache key: watchers of the same key join it. Sources are
-/// asked one at a time in the user's order and the first result wins. When no
-/// source gave a result the end is recorded in [outcomes] (never cached) with
-/// its retry time. The caller that shows the end owns the wake-up: it watches
-/// again at that time (the lookup service keeps no clock of its own, so a
-/// retry cannot depend on a job that has already gone).
+/// One lookup per job key (`LookupTarget.jobKey`: the tag cache key, plus the
+/// item key of a track's own source): watchers of the same key join it.
+/// Sources are asked one at a time in the user's order and the first result
+/// that shows wins. When the sources left could not give one, the end is
+/// recorded in [outcomes] (never cached) with its wake time. The caller that
+/// shows the end owns the wake-up: it watches again at that time (the lookup
+/// service keeps no clock of its own, so a retry cannot depend on a job that
+/// has already gone). A change under a running walk (a reject, a deleted row,
+/// the started gate) goes through [recheck].
 class OnlineLookups {
   OnlineLookups({
     required this.client,
@@ -79,6 +91,7 @@ class OnlineLookups {
     required this.backoff,
     required this._now,
     required this._sources,
+    this._started = _always,
     required this._onOutcomes,
     this._artistRules = _defaultRules,
     this.debounce = Duration.zero,
@@ -92,7 +105,10 @@ class OnlineLookups {
   final RejectStore rejects;
   final OnlineBackoff backoff;
   final DateTime Function() _now;
-  final List<LyricsSource> Function() _sources;
+  final List<LyricsSource> Function(LookupTarget) _sources;
+
+  /// Whether playback of the track has started (read at run time).
+  final bool Function(TrackId) _started;
   final void Function(Map<String, LookupOutcome>) _onOutcomes;
   final ArtistSplitRules Function() _artistRules;
   final TimerFactory _timer;
@@ -113,13 +129,22 @@ class OnlineLookups {
   /// The recorded ends of lookups by cache key.
   Map<String, LookupOutcome> get outcomes => Map.unmodifiable(_outcomes);
 
+  /// Whether the job of [jobKey] exists, is watched and neither walks nor
+  /// waits to start: it will do nothing more until something wakes it.
+  bool isIdle(String jobKey) {
+    final job = _jobs[jobKey];
+    return job != null && job.watchers > 0 && !job.running && job.start == null;
+  }
+
   int get runningJobs => _jobs.values.where((j) => j.running).length;
 
   /// Starts (or joins) the lookup of [target]. The caller [LookupWatch.release]s
   /// it when the track is no longer playing.
   LookupWatch watch(LookupTarget target) {
-    if (_disposed || !target.searchable) return LookupWatch._(() {});
-    final key = target.cacheKey;
+    if (_disposed || (!target.searchable && target.item == null)) {
+      return LookupWatch._(() {});
+    }
+    final key = target.jobKey;
     final isNew = !_jobs.containsKey(key);
     final job = _jobs.putIfAbsent(key, () => _Job(target));
     job.watchers++;
@@ -154,11 +179,31 @@ class OnlineLookups {
     reset();
   }
 
-  /// Forgets the recorded end of [cacheKey] (a rejected result: the lookup
-  /// goes on with the next candidate).
-  void forget(String cacheKey) {
+  /// A row of the lookup cache was deleted or a result was refused: the
+  /// recorded end of [jobKey] (every job when null) no longer holds. A
+  /// running job walks again when it ends, one that finished but is still
+  /// watched starts again, one waiting to start reads fresh rows anyway.
+  void recheck([String? jobKey]) {
     if (_disposed) return;
-    if (_outcomes.remove(cacheKey) != null) _publish();
+    // An end outlives its job (the track may have been left), so the ends go
+    // whether or not a job still exists.
+    var dropped = false;
+    if (jobKey == null) {
+      dropped = _outcomes.isNotEmpty;
+      _outcomes.clear();
+    } else {
+      dropped = _outcomes.remove(jobKey) != null;
+    }
+    for (final entry in _jobs.entries.toList()) {
+      if (jobKey != null && entry.key != jobKey) continue;
+      final job = entry.value;
+      if (job.running) {
+        job.dirty = true;
+      } else if (job.start == null && job.watchers > 0) {
+        _schedule(entry.key, job, first: false);
+      }
+    }
+    if (dropped) _publish();
   }
 
   void dispose() {
@@ -177,11 +222,7 @@ class OnlineLookups {
     // them): drop them so the map does not grow over a session.
     final now = _now();
     _outcomes.removeWhere(
-      (_, o) => switch (o) {
-        LookupFailed(:final retryAt?) => !retryAt.isAfter(now),
-        LookupPaused(:final until) => !until.isAfter(now),
-        LookupFailed() || LookupNotFound() => false,
-      },
+      (_, o) => o.wakeAt != null && !o.wakeAt!.isAfter(now),
     );
     _onOutcomes(Map.unmodifiable(_outcomes));
   }
@@ -222,13 +263,24 @@ class OnlineLookups {
     job.running = true;
     // A recorded end that is over: this lookup replaces it.
     if (_outcomes.remove(key) != null) _publish();
-    try {
-      await _lookup(key, job, epoch);
-    } on Object catch (e) {
-      // A database failure: nothing is cached; the end is recorded as a
-      // failure so the track does not spin.
-      _log.warning('Online lyrics lookup failed: ${e.runtimeType}');
-      if (!_stale(job, epoch)) {
+    while (true) {
+      job.dirty = false;
+      Object? failure;
+      try {
+        await _lookup(key, job, epoch);
+      } on Object catch (e) {
+        // A database failure: nothing is cached; the end is recorded as a
+        // failure so the track does not spin.
+        _log.warning('Online lyrics lookup failed: ${e.runtimeType}');
+        failure = e;
+      }
+      // Whatever way the walk left (end, early return, failure) the next
+      // lines never await: a change lands either in the walk (`dirty`) or on
+      // the idle job (`recheck` starts it), never between.
+      if (job.epoch != epoch) return; // reset() restarted it
+      final stale = _stale(job, epoch);
+      if (job.dirty && !stale) continue;
+      if (failure != null && !stale) {
         _record(
           key,
           job,
@@ -239,59 +291,80 @@ class OnlineLookups {
           ),
         );
       }
-    } finally {
-      if (job.epoch == epoch) job.running = false;
+      job.running = false;
+      return;
     }
   }
 
   Future<void> _lookup(String key, _Job job, int epoch) async {
     final target = job.target;
     final cancel = job.cancel;
-    final now = _now();
     final rejected = await _rejectedOf(job);
-    final rows = await cache.readFresh(key, now: now.millisecondsSinceEpoch);
-    final entries = [for (final r in rows) await entryOfRow(r, _parse)];
+    final entries = await _entriesOf(target);
     if (_stale(job, epoch)) return;
+    final sources = _sources(target);
+    final shown = lyricsFromCache(
+      entries,
+      sources,
+      target.query.duration,
+      rejected,
+    );
+    final o = openSources(
+      sources: sources,
+      cache: entries,
+      now: _now(),
+      duration: target.query.duration,
+      rejected: rejected,
+      searchable: target.searchable,
+      shownAt: shownSourceIndex(shown, sources),
+      started: job.tracks.keys.any(_started),
+    );
     // Sources that failed or were skipped in this lookup.
     final transient = <String, SourceBackoff>{};
     final answered = <String>{};
     var refusedMiss = false;
-    final all = _sources();
-    for (final source in all) {
+    for (final source in o.open) {
       if (_stale(job, epoch)) return;
-      if (!source.enabled) continue;
-      if (isSourceClosed(
-        entries,
-        source.id,
-        _now(),
-        target.query.duration,
-        rejected,
-      )) {
-        answered.add(source.id);
-        continue;
-      }
       if (!source.askable || backoff.of(source.id) != null) continue;
-      final result = await runOnlineLookup(
+      final result = await askSource(
         client: client,
-        installId: source.id,
+        source: source,
         target: target,
         rejected: rejected,
         cancel: cancel,
         artistRules: _artistRules(),
       );
       if (_stale(job, epoch)) return;
+      final item = source.item;
       switch (result) {
         case LookupAbandoned():
           return;
-        case LookupFound(:final chosen):
-          final stored = await _storeFound(key, source.id, chosen);
+        case LookupOwnBody(:final body):
+          final stored = body != null && await _storeOwn(item!, body);
           if (_stale(job, epoch)) return;
           if (stored) {
-            // The cache stream shows the result; nothing else to record.
-            if (_outcomes.remove(key) != null) _publish();
-            return;
+            if (await _showsAfterStore(target, sources, rejected)) {
+              return _afterFound(key, job, source, o, answered, transient);
+            }
+            // The track refuses this text: the row closes the source, the
+            // walk goes on with the sources below.
+            answered.add(source.id);
+            continue;
           }
-          // Not storable (no usable text): a miss that is not cached.
+          // No lyrics (or none storable): a miss that closes the row.
+          await cache.putNotFound(
+            item!.cacheKey,
+            item.installId,
+            now: _now().millisecondsSinceEpoch,
+          );
+          answered.add(source.id);
+        case LookupFound(:final chosen):
+          final stored = await _storeFound(target.cacheKey, source.id, chosen);
+          if (_stale(job, epoch)) return;
+          if (stored && await _showsAfterStore(target, sources, rejected)) {
+            return _afterFound(key, job, source, o, answered, transient);
+          }
+          // Not storable, or stored but not shown: a miss that is not cached.
           transient[source.id] = SourceBackoff(
             until: _now().add(skipRetry),
             network: false,
@@ -303,7 +376,7 @@ class OnlineLookups {
             refusedMiss = true;
           } else {
             await cache.putNotFound(
-              key,
+              target.cacheKey,
               source.id,
               now: _now().millisecondsSinceEpoch,
             );
@@ -316,71 +389,102 @@ class OnlineLookups {
             retryAfter: retryAfter,
           );
         case LookupSourceSkipped(:final reason, :final until):
-          switch (reason) {
-            case SourceSkip.busy ||
-                SourceSkip.pluginChanged ||
-                SourceSkip.unavailable:
-              transient[source.id] = SourceBackoff(
-                until: _now().add(skipRetry),
-                network: reason == SourceSkip.busy,
-              );
-            // The runner knows better than the sources snapshot (a pause or a
-            // missing setting began after it): wait for the pause end, or
-            // look again later; a change of a source's problem resets sooner.
-            case SourceSkip.needsConfig:
-              transient[source.id] = SourceBackoff(
-                until: _now().add(skipRetry),
-                network: false,
-              );
-            case SourceSkip.paused:
-              transient[source.id] = SourceBackoff(
-                until: until ?? _now().add(skipRetry),
-                network: true,
-              );
-          }
+          transient[source.id] = skippedBackoff(
+            reason,
+            until,
+            now: _now(),
+            retry: skipRetry,
+          );
       }
     }
-    if (_stale(job, epoch)) return;
-    _record(key, job, _endOf(all, answered, transient, refusedMiss));
-  }
-
-  LookupOutcome? _endOf(
-    List<LyricsSource> all,
-    Set<String> answered,
-    Map<String, SourceBackoff> transient,
-    bool refusedMiss,
-  ) {
-    final enabled = [
-      for (final s in all)
-        if (s.enabled) s,
-    ];
-    final open = [
-      for (final s in enabled)
+    // A change landed under the walk: the next walk records the end.
+    if (_stale(job, epoch) || job.dirty) return;
+    final unanswered = [
+      for (final s in o.open)
         if (!answered.contains(s.id)) s,
     ];
-    if (open.isEmpty) {
-      // Every open source answered, one of them over a found row this track
-      // refused: no cache write closes it, so the end is recorded (a lookup
-      // must end with a write or an end whenever the resolution would still
-      // ask).
-      return refusedMiss ? const LookupNotFound() : null;
+    _record(
+      key,
+      job,
+      unanswered.isEmpty
+          ? (refusedMiss ? const LookupNotFound() : null)
+          : endOutcome(
+              eligible: o.eligible,
+              open: unanswered,
+              backoff: {...backoff.snapshot(), ...transient},
+              now: _now(),
+            ),
+    );
+  }
+
+  /// [found] stored lyrics. The cache stream shows them; the one thing left
+  /// to record is a track's own source that sits above the shown result and
+  /// could not be asked (failed, busy, paused): the resolution still has it
+  /// open, so its end (and retry time) is kept instead of a bare clear.
+  void _afterFound(
+    String key,
+    _Job job,
+    LyricsSource found,
+    OpenSources o,
+    Set<String> answered,
+    Map<String, SourceBackoff> transient,
+  ) {
+    if (job.dirty) return;
+    final sources = _sources(job.target);
+    final at = sources.indexWhere((s) => s.id == found.id);
+    final above = [
+      for (final s in o.open)
+        if (s.item != null &&
+            !answered.contains(s.id) &&
+            sources.indexWhere((x) => x.id == s.id) < at)
+          s,
+    ];
+    if (above.isEmpty) {
+      if (_outcomes.remove(key) != null) _publish();
+      return;
     }
-    final state = stateWithoutRun(open, enabled.length, {
-      ...backoff.snapshot(),
-      ...transient,
-    }, _now());
-    return switch (state) {
-      LyricsLookupPaused(:final until) => LookupPaused(until),
-      LyricsLookupFailed(:final reason, :final asked, :final retryAt) =>
-        LookupFailed(reason: reason, asked: asked, retryAt: retryAt),
-      _ => null,
-    };
+    _record(
+      key,
+      job,
+      endOutcome(
+        eligible: above,
+        open: above,
+        backoff: {...backoff.snapshot(), ...transient},
+        now: _now(),
+      ),
+    );
   }
 
   void _record(String key, _Job job, LookupOutcome? outcome) {
     if (outcome == null) return;
     _outcomes[key] = outcome;
     _publish();
+  }
+
+  /// Whether the resolution shows lyrics from the rows now: a stored result
+  /// the track refuses (its text, a duration that does not fit) shows
+  /// nothing, and the walk must go on or record an end.
+  Future<bool> _showsAfterStore(
+    LookupTarget target,
+    List<LyricsSource> sources,
+    RejectedResults rejected,
+  ) async =>
+      lyricsFromCache(
+        await _entriesOf(target),
+        sources,
+        target.query.duration,
+        rejected,
+      ) !=
+      null;
+
+  Future<List<OnlineCacheEntry>> _entriesOf(LookupTarget target) async {
+    final now = _now().millisecondsSinceEpoch;
+    final rows = [
+      ...await cache.readFresh(target.cacheKey, now: now),
+      if (target.item != null)
+        ...await cache.readFresh(target.item!.cacheKey, now: now),
+    ];
+    return [for (final r in rows) await entryOfRow(r, _parse)];
   }
 
   Future<RejectedResults> _rejectedOf(_Job job) async {
@@ -392,6 +496,20 @@ class OnlineLookups {
       hashes.addAll(set.hashes);
     }
     return RejectedResults(refs: refs, hashes: hashes);
+  }
+
+  Future<bool> _storeOwn(SourceItem item, LyricsBody body) async {
+    if (!body.isUsable) return false;
+    final stored = await cache.putFound(
+      item.cacheKey,
+      item.installId,
+      remoteId: item.itemId,
+      syncedText: body.syncedLrc,
+      plainText: body.plain,
+      instrumental: body.instrumental,
+      now: _now().millisecondsSinceEpoch,
+    );
+    return stored == StoreResult.stored;
   }
 
   Future<bool> _storeFound(

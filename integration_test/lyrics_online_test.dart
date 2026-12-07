@@ -7,6 +7,7 @@ import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
 import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:kanaru/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_source_button.dart';
@@ -93,6 +94,7 @@ void main() {
       overrides: [
         pluginRunnerProvider.overrideWithValue(runner),
         lyricsSourcesLoadedProvider.overrideWithValue(true),
+        streamingLyricsSourcesProvider.overrideWithValue(const {}),
         lyricsSourcesProvider.overrideWithValue(const [
           LyricsSource(
             id: _pluginId,

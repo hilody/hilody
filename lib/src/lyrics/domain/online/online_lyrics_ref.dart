@@ -15,6 +15,7 @@ class OnlineLyricsRef {
     required this.remoteId,
     required this.how,
     this.remoteDurationMs,
+    this.fromPlaying = false,
   });
 
   /// Install id of the plugin.
@@ -28,6 +29,10 @@ class OnlineLyricsRef {
   final int? remoteDurationMs;
   final OnlineHow how;
 
+  /// The lyrics come from the track's own source (its streaming plugin), not
+  /// from a lyrics plugin.
+  final bool fromPlaying;
+
   @override
   bool operator ==(Object other) =>
       other is OnlineLyricsRef &&
@@ -35,11 +40,18 @@ class OnlineLyricsRef {
       other.providerName == providerName &&
       other.remoteId == remoteId &&
       other.remoteDurationMs == remoteDurationMs &&
-      other.how == how;
+      other.how == how &&
+      other.fromPlaying == fromPlaying;
 
   @override
-  int get hashCode =>
-      Object.hash(providerId, providerName, remoteId, remoteDurationMs, how);
+  int get hashCode => Object.hash(
+    providerId,
+    providerName,
+    remoteId,
+    remoteDurationMs,
+    how,
+    fromPlaying,
+  );
 
   @override
   String toString() => 'OnlineLyricsRef($providerId, $remoteId, ${how.name})';

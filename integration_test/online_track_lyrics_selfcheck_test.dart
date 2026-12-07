@@ -10,6 +10,7 @@ import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
 import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:kanaru/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
 import 'package:kanaru/src/lyrics/state/stored_track_lyrics_provider.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
@@ -102,6 +103,7 @@ Future<void> _run(WidgetTester tester) async {
       ),
       pluginRunnerProvider.overrideWithValue(world.runner),
       lyricsSourcesLoadedProvider.overrideWithValue(true),
+      streamingLyricsSourcesProvider.overrideWithValue(const {}),
       lyricsSourcesProvider.overrideWithValue(const [
         LyricsSource(
           id: _lyricsPlugin,

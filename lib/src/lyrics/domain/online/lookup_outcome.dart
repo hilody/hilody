@@ -15,7 +15,12 @@ enum LookupFailReason {
 /// the lookup clears it when its retry time comes or the sources, the
 /// settings or a plugin's configuration change.
 sealed class LookupOutcome {
-  const LookupOutcome();
+  const LookupOutcome({this.wakeAt});
+
+  /// The earliest time any source still open for the track can be asked
+  /// again (null: not before a reset). The end is live until then; the
+  /// display times of the subclasses are for the text only.
+  final DateTime? wakeAt;
 }
 
 /// Every source asked failed, or was skipped for needs-config, backoff or a
@@ -23,24 +28,32 @@ sealed class LookupOutcome {
 /// scheduled, e.g. every source needs configuration); [asked] is the number of
 /// enabled sources it covered.
 class LookupFailed extends LookupOutcome {
-  const LookupFailed({required this.reason, required this.asked, this.retryAt});
+  const LookupFailed({
+    required this.reason,
+    required this.asked,
+    this.retryAt,
+    DateTime? wakeAt,
+  }) : super(wakeAt: wakeAt ?? retryAt);
 
   final LookupFailReason reason;
   final int asked;
   final DateTime? retryAt;
 }
 
-/// The lookup ended with every open source answering "no match" while a found
-/// row it refused stays in the shared cache (never overwritten by this
-/// track's miss). The track shows "not found". Nothing is scheduled: the end
-/// lives until the sources or settings change or the reject set changes.
+/// The lookup ended with every open source answering "no match", or left
+/// open only by a result it refused, or the plugins all missed while the
+/// track's own source could not be asked. The track shows "not found". It
+/// lives until [wakeAt] (the earliest retry of an open source); with a null
+/// [wakeAt] it lives until the sources or settings change or the reject set
+/// changes.
 class LookupNotFound extends LookupOutcome {
-  const LookupNotFound();
+  const LookupNotFound({super.wakeAt});
 }
 
 /// Every enabled source is paused (a rate-limit answer) until [until].
 class LookupPaused extends LookupOutcome {
-  const LookupPaused(this.until);
+  const LookupPaused(this.until, {DateTime? wakeAt})
+    : super(wakeAt: wakeAt ?? until);
 
   final DateTime until;
 }
