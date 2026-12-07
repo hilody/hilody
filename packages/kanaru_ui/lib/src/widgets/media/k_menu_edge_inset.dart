@@ -72,7 +72,8 @@ abstract final class KMenuEdgeInset {
 /// edge of the anchor. When there is not enough room above (the anchor is too
 /// near the top of the overlay or the safe area) it opens below instead, as
 /// without [above]. Sideways, [KMenuEdgeInset] keeps the surface
-/// [KMenuEdgeInset.inset] from both window edges in either placement.
+/// [KMenuEdgeInset.inset] from both window edges in either placement. System
+/// Back closes the open menu first (when a `Router` is above).
 class KEdgeInsetMenu extends StatefulWidget {
   const KEdgeInsetMenu({
     super.key,
@@ -147,6 +148,21 @@ class _KEdgeInsetMenuState extends State<KEdgeInsetMenu> {
     }
   }
 
+  /// System Back closes the open menu and goes no further. The listener sits
+  /// in the menu's own overlay content, so it exists only while the menu is
+  /// open and the anchor's tree is untouched. Apps without a `Router` above
+  /// (a plain Navigator, a test host) have no back dispatcher to listen to.
+  Widget _closeOnBack(Widget child) {
+    if (Router.maybeOf(context) == null) return child;
+    return BackButtonListener(
+      onBackButtonPressed: () async {
+        widget.controller.close();
+        return true;
+      },
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final height = _height;
@@ -184,7 +200,7 @@ class _KEdgeInsetMenuState extends State<KEdgeInsetMenu> {
           : KMenuEdgeInset.alignmentOffset,
       onOpen: _opened,
       onClose: _closed,
-      menuChildren: [surface],
+      menuChildren: [_closeOnBack(surface)],
       builder: widget.builder,
     );
   }

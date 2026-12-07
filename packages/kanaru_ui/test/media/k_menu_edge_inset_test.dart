@@ -233,4 +233,132 @@ void main() {
       );
     });
   });
+
+  group('KEdgeInsetMenu and system Back', () {
+    late int shellBacks;
+    late MenuController controller;
+    late FocusNode anchorFocus;
+
+    Future<void> pumpRouted(WidgetTester tester) async {
+      useWindow(tester, const Size(360, 800));
+      shellBacks = 0;
+      controller = MenuController();
+      anchorFocus = FocusNode();
+      addTearDown(anchorFocus.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildKanaruTheme(brightness: Brightness.light),
+          home: Router<Object>(
+            routerDelegate: _Delegate(
+              (context) => Center(
+                child: KEdgeInsetMenu(
+                  controller: controller,
+                  color: const Color(0xFFEEEEEE),
+                  above: true,
+                  menu: const SizedBox(
+                    key: Key('rows'),
+                    width: 160,
+                    height: 80,
+                  ),
+                  builder: (context, controller, _) => Focus(
+                    focusNode: anchorFocus,
+                    child: const SizedBox.square(
+                      key: Key('anchor'),
+                      dimension: 48,
+                    ),
+                  ),
+                ),
+              ),
+              () => shellBacks++,
+            ),
+            backButtonDispatcher: RootBackButtonDispatcher(),
+          ),
+        ),
+      );
+    }
+
+    Future<void> back(WidgetTester tester) async {
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('first Back closes the menu and goes no further, the second '
+        'reaches the page', (tester) async {
+      await pumpRouted(tester);
+      controller.open();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('rows')), findsOneWidget);
+      await back(tester);
+      expect(find.byKey(const Key('rows')), findsNothing);
+      expect(controller.isOpen, isFalse);
+      expect(shellBacks, 0);
+      await back(tester);
+      expect(shellBacks, 1);
+    });
+
+    testWidgets('while closed the menu takes no part in Back', (tester) async {
+      await pumpRouted(tester);
+      await back(tester);
+      expect(shellBacks, 1);
+      // Opened and closed again: the listener is gone.
+      controller.open();
+      await tester.pumpAndSettle();
+      controller.close();
+      await tester.pumpAndSettle();
+      await back(tester);
+      expect(shellBacks, 2);
+    });
+
+    testWidgets('the anchor keeps its focus when the menu opens', (
+      tester,
+    ) async {
+      await pumpRouted(tester);
+      anchorFocus.requestFocus();
+      await tester.pump();
+      final before = tester.element(find.byKey(const Key('anchor')));
+      controller.open();
+      await tester.pumpAndSettle();
+      expect(anchorFocus.hasPrimaryFocus, isTrue);
+      expect(tester.element(find.byKey(const Key('anchor'))), same(before));
+    });
+
+    testWidgets('the menu disposed while open leaves Back to the page', (
+      tester,
+    ) async {
+      await pumpRouted(tester);
+      controller.open();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await tester.binding.handlePopRoute();
+      expect(tester.takeException(), isNull);
+    });
+  });
+}
+
+/// A router delegate with a "shell" back listener above the page, counting
+/// the Back presses that reach it.
+class _Delegate extends RouterDelegate<Object> with ChangeNotifier {
+  _Delegate(this.page, this.onShellBack);
+
+  final WidgetBuilder page;
+  final VoidCallback onShellBack;
+
+  @override
+  Widget build(BuildContext context) => BackButtonListener(
+    onBackButtonPressed: () async {
+      onShellBack();
+      return true;
+    },
+    child: Navigator(
+      onGenerateRoute: (_) => MaterialPageRoute<void>(
+        builder: (context) => Scaffold(body: page(context)),
+      ),
+    ),
+  );
+
+  @override
+  Future<void> setNewRoutePath(Object configuration) async {}
+
+  @override
+  Future<bool> popRoute() async => false;
 }
