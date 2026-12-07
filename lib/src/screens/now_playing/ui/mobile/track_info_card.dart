@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../media/domain/track_info.dart';
+import '../../../../playback/ui/track_format_lines.dart';
 
 /// "Album · artist" and "format · sample rate · bitrate · plays" for the
 /// current track.
@@ -60,7 +61,7 @@ class TrackInfoCard extends StatelessWidget {
       final tech = [
         ?i.format,
         if (i.sampleRate != null)
-          l10n.playbackInfoSampleRate(_khz(i.sampleRate!)),
+          l10n.playbackInfoSampleRate(khzText(i.sampleRate!)),
         if (i.bitrate != null) l10n.playbackInfoBitrate(i.bitrate!),
         l10n.playbackInfoPlays(i.playCount),
       ].join(' · ');
@@ -110,12 +111,6 @@ class TrackInfoCard extends StatelessWidget {
           ),
         ),
       );
-
-  /// 44100 -> "44.1", 48000 -> "48".
-  static String _khz(int hz) {
-    final k = hz / 1000;
-    return k == k.roundToDouble() ? '${k.round()}' : k.toStringAsFixed(1);
-  }
 }
 
 class _Lines extends StatelessWidget {
