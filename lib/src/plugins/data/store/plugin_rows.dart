@@ -7,6 +7,7 @@ import '../../../database/app_database.dart';
 import '../../../database/tables.dart';
 import '../../domain/package/manifest_parser.dart';
 import '../../domain/package/package_limits.dart';
+import '../../domain/package/plugin_kind.dart';
 import '../../domain/package/plugin_manifest.dart';
 import 'plugin_row_types.dart';
 import 'plugin_store_rules.dart';
@@ -51,6 +52,32 @@ class PluginRows {
   Future<List<PluginRow>> live() => _liveQuery().get();
 
   Stream<List<PluginRow>> watchLive() => _liveQuery().watch();
+
+  /// Every streaming plugin, tombstones included (a removal keeps the row),
+  /// oldest install first like [watchLive]; only the columns of
+  /// [StreamingPluginRow], so no manifest is read or parsed.
+  Stream<List<StreamingPluginRow>> watchStreaming() {
+    final t = _db.plugins;
+    final query = _db.selectOnly(t)
+      ..addColumns([t.installId, t.name, t.origin, t.installedAt, t.removedAt])
+      ..where(t.kind.equals(PluginKind.streaming.wire))
+      ..orderBy([
+        OrderingTerm.asc(t.installedAt),
+        OrderingTerm.asc(t.installId),
+      ]);
+    return query.watch().map(
+      (rows) => [
+        for (final r in rows)
+          StreamingPluginRow(
+            installId: r.read(t.installId)!,
+            name: r.read(t.name)!,
+            origin: r.read(t.origin)!,
+            installedAt: r.read(t.installedAt)!,
+            removedAt: r.read(t.removedAt),
+          ),
+      ],
+    );
+  }
 
   /// The row of [installId], tombstone included.
   Future<PluginRow?> byId(String installId) => (_db.select(

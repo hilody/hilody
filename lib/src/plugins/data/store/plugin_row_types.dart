@@ -129,6 +129,52 @@ enum PluginInstallWrite {
 /// How [PluginRows.remove] ended.
 enum PluginRemoval { removed, alreadyRemoved, missing }
 
+/// The `sources.account` of a streaming install with this [origin] wire name
+/// and `installed_at`: null for a repository install (its id is the same
+/// after remove + install), and `install:<installed_at>` for a file or link
+/// install (its id is the same for the same name and author, so a new install
+/// must not inherit the old tracks). A source row belongs to the live install
+/// only when its `root` is the install id and its `account` equals this. The
+/// only place that builds the text.
+String? pluginSourceAccountOf({
+  required String origin,
+  required int installedAt,
+}) => origin == PluginOriginValues.repo ? null : 'install:$installedAt';
+
+/// [pluginSourceAccountOf] of the install [row].
+String? pluginSourceAccount(PluginRow row) =>
+    pluginSourceAccountOf(origin: row.origin, installedAt: row.installedAt);
+
+/// A streaming `plugins` row, live or a tombstone, with only the columns that
+/// decide whether the songs of the install can play: no manifest, no config.
+class StreamingPluginRow {
+  const StreamingPluginRow({
+    required this.installId,
+    required this.name,
+    required this.origin,
+    required this.installedAt,
+    required this.removedAt,
+  });
+
+  final String installId;
+  final String name;
+
+  /// The `plugins.origin` wire name.
+  final String origin;
+  final int installedAt;
+  final int? removedAt;
+
+  bool get isLive => removedAt == null;
+
+  /// `sources.account` of this install ([pluginSourceAccountOf]).
+  String? get account =>
+      pluginSourceAccountOf(origin: origin, installedAt: installedAt);
+
+  // Only the install id, like the other row types.
+  @override
+  String toString() => 'StreamingPluginRow($installId)';
+}
+
 /// Reads of a stored row that need decoding.
 extension PluginRowView on PluginRow {
   bool get isLive => removedAt == null;

@@ -2,7 +2,6 @@ import '../../../database/tables.dart' show PluginRow;
 import '../../../plugins/data/store/plugin_row_types.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/package/plugin_manifest.dart';
-import '../tracks/plugin_source_rows.dart';
 import 'upstream_judge.dart';
 
 /// One live streaming install as the proxy sees it. A value: an update

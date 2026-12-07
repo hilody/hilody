@@ -158,6 +158,7 @@ section. `tool/check_reuse --list-rules` lists the rules.
 | Lyrics content hash | `lyricsContentHash` | `lyrics/domain/lyrics_content_hash.dart` | |
 | AI built-in texts | `ai_builtin_texts.dart` | `ai/ui/ai_builtin_texts.dart` | |
 | Library tab label | `libraryTabLabel` | `library/ui/browse/library_labels.dart` | |
+| Can an online song's source play now (available, removed, locked), its plugin name | `remoteSourcesProvider` (`select` one `stateOf` answer); `RemoteSources.unknown` while loading (the first read starts it: a one-time caller reads at its own construction) | `plugins/state/remote_sources_provider.dart`, `media/domain/remote_sources.dart` | |
 | mpv property read | `MpvPropertyRead` (`tryGet`, `tryInt`, `tryDouble`) | `playback/data/mpv_options.dart` | `mpv-property` |
 | Read or write a setting with a fallback | `readSetting` / `writeSetting` | `platform/domain/setting.dart` | `settings-decode` |
 | Is a track playable | `isPlayableTrack`, `PlayableQueue`; SQL `playableTrackWhere` | `media/domain/track_playable.dart`, `database/track_visibility.dart` | `playable-rule` |

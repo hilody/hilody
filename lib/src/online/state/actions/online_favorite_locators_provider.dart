@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../database/row_uids.dart';
 import '../../../database/state/database_providers.dart';
 import '../../../database/tables.dart';
+import '../../../plugins/data/store/plugin_row_types.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../data/lookup/online_favorite_locators.dart';
-import '../../data/tracks/plugin_source_rows.dart';
 
 /// The plugin ids of the tracks of install [installId] that are in
 /// Favorites, live. One stream for every row of the source; no plugin (not

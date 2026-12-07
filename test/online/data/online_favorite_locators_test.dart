@@ -5,7 +5,6 @@ import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/library/data/favorites_repository.dart';
 import 'package:kanaru/src/online/data/lookup/online_favorite_locators.dart';
 import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
-import 'package:kanaru/src/online/data/tracks/plugin_source_rows.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
 
