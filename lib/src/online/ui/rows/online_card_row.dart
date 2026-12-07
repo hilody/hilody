@@ -19,8 +19,8 @@ import '../../../foundation/format/duration_clock.dart';
 /// opens its page when the plugin declares it, and its card menu; other kinds
 /// do nothing. The row that was last played
 /// from this page and is the current track shows the playing look.
-class OnlineSongRow extends ConsumerWidget {
-  const OnlineSongRow({
+class OnlineCardRow extends ConsumerWidget {
+  const OnlineCardRow({
     super.key,
     required this.card,
     required this.listKey,

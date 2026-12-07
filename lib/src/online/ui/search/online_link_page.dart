@@ -16,7 +16,7 @@ import '../../state/search/online_play.dart'
     show SearchListKey, playedIdsProvider;
 import '../rows/online_card_tile.dart';
 import '../rows/online_section.dart' show sectionTitleSliver;
-import '../rows/online_song_row.dart';
+import '../rows/online_card_row.dart';
 import '../states/failure_style.dart';
 import '../states/first_page_states.dart';
 import '../states/link_no_match_view.dart';
@@ -209,7 +209,7 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
           sliver: SliverToBoxAdapter(
             child: SizedBox(
               height: KMediaCard.extentOf(scaler),
-              child: OnlineSongRow(
+              child: OnlineCardRow(
                 key: ValueKey(card.id),
                 card: card,
                 listKey: _listKey,

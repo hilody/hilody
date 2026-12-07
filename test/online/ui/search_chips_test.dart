@@ -11,7 +11,7 @@ import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
 import 'package:kanaru/src/online/ui/search/results_chips.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -166,7 +166,7 @@ void main() {
     await _open(tester, resultsOf(rows: 8));
     tester.view.physicalSize = const Size(412, 4000);
     await tester.pumpAndSettle();
-    expect(find.byType(OnlineSongRow), findsNWidgets(8));
+    expect(find.byType(OnlineCardRow), findsNWidgets(8));
     // Only the Mixes shelf has a ›; the list has none.
     expect(iconButton(KIcons.chevronRight), findsOneWidget);
   });
@@ -189,7 +189,7 @@ void main() {
         ),
       },
     );
-    expect(find.byType(OnlineSongRow), findsNWidgets(5));
+    expect(find.byType(OnlineCardRow), findsNWidgets(5));
     // The paging section is cut on screen: it does not page.
     expect(
       (page.harness.container.read(
@@ -202,7 +202,7 @@ void main() {
     _expectChip(tester, 'Songs & Videos', on: true);
     _expectChip(tester, 'Tất cả', on: false);
     expect(page.fakes.keys, ['videos']);
-    expect(find.byType(OnlineSongRow), findsNWidgets(8));
+    expect(find.byType(OnlineCardRow), findsNWidgets(8));
     semantics.dispose();
   });
 
@@ -240,7 +240,7 @@ void main() {
     await _tap(tester, 'Playlists');
     expect(page.fakes.keys, ['playlists']);
     expect(find.byType(OnlineCardTile), findsNWidgets(4));
-    expect(find.byType(OnlineSongRow), findsNothing);
+    expect(find.byType(OnlineCardRow), findsNothing);
     // One-kind view: no section title.
     expect(find.text('Songs'), findsNothing);
     expect(find.text('Top result'), findsNothing);
@@ -291,7 +291,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(OnlineSongRow), findsNothing);
+    expect(find.byType(OnlineCardRow), findsNothing);
     expect(find.byType(OnlineCardTile), findsNWidgets(4));
   });
 
@@ -300,7 +300,7 @@ void main() {
     await _tap(tester, 'Playlists');
     await _tap(tester, 'Tất cả');
     expect(find.text('Top result'), findsOneWidget);
-    expect(find.byType(OnlineSongRow), findsNWidgets(5));
+    expect(find.byType(OnlineCardRow), findsNWidgets(5));
   });
 
   testWidgets('Back from a pushed page keeps the chip and its rows', (

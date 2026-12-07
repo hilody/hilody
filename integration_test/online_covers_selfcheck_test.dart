@@ -21,7 +21,7 @@ import 'package:kanaru/src/media/state/remote_covers_provider.dart';
 import 'package:kanaru/src/online/state/online_cover_providers.dart';
 import 'package:kanaru/src/online/state/search/online_search_controller.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
 import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
@@ -123,19 +123,19 @@ Future<void> _run(WidgetTester tester) async {
         if (v is SearchFailed) {
           throw TestFailure('live search failed: ${v.failure.kind.name}');
         }
-        return find.byType(OnlineSongRow).evaluate().isNotEmpty;
+        return find.byType(OnlineCardRow).evaluate().isNotEmpty;
       },
       what: '$coversPluginName results for "$query"',
       timeout: const Duration(seconds: 60),
     );
     await saveShot(tester, main, Brightness.light, 'covers-1-results');
     selfcheck(
-      '1 results: ${find.byType(OnlineSongRow).evaluate().length} rows '
+      '1 results: ${find.byType(OnlineCardRow).evaluate().length} rows '
       '(row covers are placeholders in this PR; screenshot covers-1-results)',
     );
 
     // ---- 2. play the first row, wait for the cache pair ----
-    await tester.tap(find.byType(OnlineSongRow).first);
+    await tester.tap(find.byType(OnlineCardRow).first);
     await app.pumpUntil(
       () => c.read(nowPlayingProvider).value?.playing ?? false,
       what: 'playback of the first row',

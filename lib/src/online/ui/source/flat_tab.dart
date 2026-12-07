@@ -11,7 +11,7 @@ import '../../state/browse/tab_state.dart';
 import '../../state/search/online_search_state.dart' show PagingFailed;
 import '../../state/search/online_play.dart' show OnlineListKey;
 import '../rows/online_card_tile.dart';
-import '../rows/online_song_row.dart';
+import '../rows/online_card_row.dart';
 import '../states/failure_style.dart';
 import '../states/online_failure_band.dart';
 import 'tab_play_bar.dart';
@@ -82,7 +82,7 @@ List<Widget> flatTabSlivers(
       sliver: SliverFixedExtentList(
         itemExtent: KMediaCard.extentOf(scaler),
         delegate: SliverChildBuilderDelegate(
-          (_, i) => OnlineSongRow(
+          (_, i) => OnlineCardRow(
             key: ValueKey(cards[i].id),
             card: cards[i],
             listKey: listKey,

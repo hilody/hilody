@@ -9,7 +9,7 @@ import '../../state/search/online_list_key.dart' show OnlineListKey;
 import '../../state/search/online_search_state.dart';
 import '../rows/online_card_open.dart' show PlayCard;
 import '../rows/online_card_tile.dart';
-import '../rows/online_song_row.dart';
+import '../rows/online_card_row.dart';
 
 /// The rows of a one-kind answer (one filter chosen): a card grid when its
 /// first page held no track, song rows otherwise. No title, no play bar.
@@ -45,7 +45,7 @@ List<Widget> oneKindSlivers(
       sliver: SliverFixedExtentList(
         itemExtent: KMediaCard.extentOf(scaler),
         delegate: SliverChildBuilderDelegate(
-          (_, i) => OnlineSongRow(
+          (_, i) => OnlineCardRow(
             key: ValueKey(cards[i].id),
             card: cards[i],
             listKey: listKey,

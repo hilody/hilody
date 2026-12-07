@@ -5,7 +5,7 @@ import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/browse/source_page_controller.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/online/ui/states/paged_list_skeleton.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
@@ -63,7 +63,7 @@ void main() {
       expect(env.client.pages[1].next, 'p2');
       expect(find.text('Đang tải thêm…'), findsOneWidget);
       await answerMore(tester, env, songsPage(3, prefix: 'More'), call: 1);
-      expect(find.byType(OnlineSongRow), findsNWidgets(7));
+      expect(find.byType(OnlineCardRow), findsNWidgets(7));
       expect(find.text('7 bài'), findsOneWidget);
       expect(find.text('Hết danh sách'), findsOneWidget);
     });
@@ -93,7 +93,7 @@ void main() {
         ),
       );
       expect(find.byType(OnlineCardTile), findsOneWidget);
-      expect(find.byType(OnlineSongRow), findsNothing);
+      expect(find.byType(OnlineCardRow), findsNothing);
       expect(byIconButton('Phát'), findsNothing);
     });
 
@@ -104,7 +104,7 @@ void main() {
       await answerMore(tester, env, songsPage(4, next: 'p2'));
       env.client.pages[1].answer(failed(OnlineFailureKind.network));
       await tester.pumpAndSettle();
-      expect(find.byType(OnlineSongRow), findsNWidgets(4));
+      expect(find.byType(OnlineCardRow), findsNWidgets(4));
       expect(find.text('Không tải được trang tiếp theo.'), findsOneWidget);
       await tester.tap(find.text('Thử lại'));
       await tester.pump();
@@ -200,7 +200,7 @@ void main() {
       final env = await openMore(tester, width: 1280);
       await answerMore(tester, env, songsPage(2));
       expect(
-        tester.getSize(find.byType(OnlineSongRow).first).width,
+        tester.getSize(find.byType(OnlineCardRow).first).width,
         lessThanOrEqualTo(KLayout.readable),
       );
     });
@@ -228,7 +228,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(env.client.calls, hasLength(calls));
-      expect(find.byType(OnlineSongRow), findsNWidgets(3));
+      expect(find.byType(OnlineCardRow), findsNWidgets(3));
       expect(find.text('3 bài'), findsOneWidget);
     });
 

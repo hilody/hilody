@@ -13,7 +13,7 @@ import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/library/ui/menus/more_button.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
 import 'package:kanaru/src/online/ui/rows/online_favorite_button.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 
@@ -313,7 +313,7 @@ void main() {
     final rig = MenuRig();
     await rig.pump(
       tester,
-      OnlineSongRow(card: _album, listKey: BrowseListKey(browseKey, 0)),
+      OnlineCardRow(card: _album, listKey: BrowseListKey(browseKey, 0)),
     );
     expect(find.byType(LibraryMoreButton), findsNothing);
     expect(find.byType(OnlineFavoriteButton), findsNothing);

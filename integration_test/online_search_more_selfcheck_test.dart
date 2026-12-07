@@ -17,7 +17,7 @@ import 'package:kanaru/src/online/state/search/online_search_controller.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/state/search/page_merge.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -197,7 +197,7 @@ Future<void> _chipsAndRadio(
   _expectChip(tester, 'Tất cả', on: true);
   _expectChip(tester, 'Playlists', on: false);
   expect(find.bySemanticsLabel('Radio'), findsOneWidget);
-  expect(find.byType(OnlineSongRow), findsNWidgets(5));
+  expect(find.byType(OnlineCardRow), findsNWidgets(5));
   expect(iconButton(KIcons.chevronRight), findsOneWidget);
   await snap('chips-all-top-radio');
 
@@ -210,14 +210,14 @@ Future<void> _chipsAndRadio(
   await tester.pumpAndSettle();
   _expectChip(tester, 'Songs & Videos', on: true);
   _expectChip(tester, 'Tất cả', on: false);
-  expect(find.byType(OnlineSongRow), findsWidgets);
+  expect(find.byType(OnlineCardRow), findsWidgets);
   await snap('chips-songs-rows');
 
   // One-kind chips with cards of other kinds are a grid.
   await _tapText(tester, 'Playlists');
   _expectChip(tester, 'Playlists', on: true);
   expect(find.byType(OnlineCardTile), findsWidgets);
-  expect(find.byType(OnlineSongRow), findsNothing);
+  expect(find.byType(OnlineCardRow), findsNothing);
   await snap('chips-playlists-grid');
 
   await _tapText(tester, 'Channels');
@@ -228,7 +228,7 @@ Future<void> _chipsAndRadio(
   // Back to Tất cả: the default answer is still there.
   await _tapText(tester, 'Tất cả');
   _expectChip(tester, 'Tất cả', on: true);
-  expect(find.byType(OnlineSongRow), findsNWidgets(5));
+  expect(find.byType(OnlineCardRow), findsNWidgets(5));
   await snap('chips-back-to-all');
   semantics.dispose();
 }
@@ -313,9 +313,9 @@ Future<void> _pastedLinks(
   expect(find.text('Mở link'), findsOneWidget);
   await snap('link-input-row');
   await tester.tap(find.text('Mở link'));
-  await _until(tester, () => find.byType(OnlineSongRow).evaluate().isNotEmpty);
+  await _until(tester, () => find.byType(OnlineCardRow).evaluate().isNotEmpty);
   expect(find.text('Shape of You'), findsOneWidget);
-  expect(find.byType(OnlineSongRow), findsOneWidget);
+  expect(find.byType(OnlineCardRow), findsOneWidget);
   expect(h.history, isEmpty, reason: 'a link is never a recent search');
   await snap('link-song');
 
@@ -335,7 +335,7 @@ Future<void> _pastedLinks(
     () => find.text('Không nguồn nào mở được link này.').evaluate().isNotEmpty,
   );
   expect(find.text('Tìm trong kho plugin'), findsOneWidget);
-  expect(find.byType(OnlineSongRow), findsNothing);
+  expect(find.byType(OnlineCardRow), findsNothing);
   await snap('link-no-match');
   await tester.tap(find.text('Tìm trong kho plugin'));
   await tester.pumpAndSettle();

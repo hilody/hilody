@@ -8,7 +8,7 @@ import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
@@ -150,7 +150,7 @@ void main() {
         isCurrentTrackProvider(const TrackId(7)).overrideWithValue(true),
       ],
     );
-    final row = tester.widget<OnlineSongRow>(find.byType(OnlineSongRow).at(1));
+    final row = tester.widget<OnlineCardRow>(find.byType(OnlineCardRow).at(1));
     expect(find.byType(KEqualizerIcon), findsNothing);
     h.container.read(playedIdsProvider(row.listKey).notifier).record({
       't1': const TrackId(7),
@@ -162,7 +162,7 @@ void main() {
 
   testWidgets('a row takes one number only', (tester) async {
     expect(
-      () => OnlineSongRow(
+      () => OnlineCardRow(
         card: albumSong(0),
         listKey: const SearchListKey(searchKey),
         rank: 1,

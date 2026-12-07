@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart' show OnlineListKey;
-import '../rows/online_song_row.dart';
+import '../rows/online_card_row.dart';
 
 /// The rows of the loaded `tracks` of an album, playlist or artist page.
 ///
@@ -29,7 +29,7 @@ Widget detailTrackRows(
       hasLeading: true,
     ),
     delegate: SliverChildBuilderDelegate(
-      (_, i) => OnlineSongRow(
+      (_, i) => OnlineCardRow(
         key: ValueKey(cards[i].id),
         card: cards[i],
         listKey: listKey,

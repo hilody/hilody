@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart'
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/browse/tab_state.dart' show TabFailed;
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart'
     show PagingFailed, PagingLoading;
 
@@ -27,7 +27,7 @@ void main() {
     for (final n in ['1', '2', '3', '4']) {
       expect(find.text(n), findsNothing);
     }
-    expect(find.byType(OnlineSongRow), findsNWidgets(4));
+    expect(find.byType(OnlineCardRow), findsNWidgets(4));
   });
 
   testWidgets('a list of playlists is a grid of cards', (tester) async {
@@ -36,7 +36,7 @@ void main() {
       readyPage(loadedFlat([playlistCard, albumCard, artistCard])),
     );
     expect(find.byType(OnlineCardTile), findsNWidgets(3));
-    expect(find.byType(OnlineSongRow), findsNothing);
+    expect(find.byType(OnlineCardRow), findsNothing);
     expect(find.text('Hết danh sách'), findsOneWidget);
   });
 
@@ -142,7 +142,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(OnlineSongRow), findsNWidgets(3));
+    expect(find.byType(OnlineCardRow), findsNWidgets(3));
     expect(find.text('Không tải được trang tiếp theo.'), findsOneWidget);
     await tester.tap(find.text('Thử lại'));
     expect(page.retries, 1);
@@ -176,7 +176,7 @@ void main() {
       brightness: Brightness.dark,
     );
     expect(tester.takeException(), isNull);
-    expect(find.byType(OnlineSongRow), findsNWidgets(5));
+    expect(find.byType(OnlineCardRow), findsNWidgets(5));
     expect(find.text('Hết danh sách'), findsOneWidget);
   });
 

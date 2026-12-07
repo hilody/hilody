@@ -10,7 +10,7 @@ import 'package:kanaru/src/online/state/actions/online_favorite_locators_provide
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/library/ui/menus/more_button.dart';
 import 'package:kanaru/src/online/ui/rows/online_favorite_button.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,7 +66,7 @@ void main() {
     var plays = 0;
     await _pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: song('a', 'Shape of You', artist: 'Ed Sheeran'),
         listKey: const SearchListKey(searchKey),
         onPlay: () => plays++,
@@ -101,7 +101,7 @@ void main() {
     bool showAlbum = true,
   }) => _pump(
     tester,
-    OnlineSongRow(
+    OnlineCardRow(
       card: card,
       listKey: const SearchListKey(searchKey),
       showPlays: showPlays,
@@ -150,7 +150,7 @@ void main() {
       (tester) async {
         await _pump(
           tester,
-          OnlineSongRow(
+          OnlineCardRow(
             card: OnlineCard(
               kind: kind,
               id: 'k',
@@ -176,7 +176,7 @@ void main() {
   ) async {
     await _pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: const OnlineCard(
           kind: OnlineCardKind.album,
           id: 'k',
@@ -219,7 +219,7 @@ void main() {
   testWidgets('a ranked row shows its position on the cover', (tester) async {
     await _pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: song('a', 'Blinding Lights'),
         listKey: const SearchListKey(searchKey),
         rank: 2,
@@ -237,7 +237,7 @@ void main() {
   testWidgets('a row without a rank has no badge', (tester) async {
     await _pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: song('a', 'Blinding Lights'),
         listKey: const SearchListKey(searchKey),
         onPlay: () {},
@@ -252,7 +252,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await _pump(
       tester,
-      const OnlineSongRow(card: artistCard, listKey: SearchListKey(searchKey)),
+      const OnlineCardRow(card: artistCard, listKey: SearchListKey(searchKey)),
     );
     expect(
       tester.getSemantics(find.text('Dua Lipa')),
@@ -264,7 +264,7 @@ void main() {
   testWidgets('a track row has a heart and a more button', (tester) async {
     await _pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: song('a', 'Shape of You'),
         listKey: const SearchListKey(searchKey),
         onPlay: () {},
@@ -279,7 +279,7 @@ void main() {
   ) async {
     await _pump(
       tester,
-      const OnlineSongRow(card: artistCard, listKey: SearchListKey(searchKey)),
+      const OnlineCardRow(card: artistCard, listKey: SearchListKey(searchKey)),
     );
     expect(find.byType(OnlineFavoriteButton), findsNothing);
     expect(find.byType(LibraryMoreButton), findsNothing);
@@ -288,7 +288,7 @@ void main() {
   testWidgets('the row played from this page is marked while it plays', (
     tester,
   ) async {
-    final row = OnlineSongRow(
+    final row = OnlineCardRow(
       card: song('a', 'Starboy'),
       listKey: const SearchListKey(searchKey),
       onPlay: () {},
@@ -317,7 +317,7 @@ void main() {
     await _pump(
       tester,
       covers: covers,
-      const OnlineSongRow(
+      const OnlineCardRow(
         card: OnlineCard(
           kind: OnlineCardKind.track,
           id: 'a',
@@ -341,7 +341,7 @@ void main() {
   ) async {
     await _pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: song('a', 'Starboy'),
         listKey: const SearchListKey(searchKey),
         number: 3,
@@ -359,7 +359,7 @@ void main() {
   testWidgets('the playing row shows the equalizer over its cover', (
     tester,
   ) async {
-    final row = OnlineSongRow(
+    final row = OnlineCardRow(
       card: song('a', 'Starboy'),
       listKey: const SearchListKey(searchKey),
       rank: 1,
@@ -448,7 +448,7 @@ void main() {
         home: Scaffold(
           body: Material(
             child: show
-                ? OnlineSongRow(
+                ? OnlineCardRow(
                     card: const OnlineCard(
                       kind: OnlineCardKind.track,
                       id: 'a',
