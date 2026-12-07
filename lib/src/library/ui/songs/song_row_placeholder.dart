@@ -7,15 +7,28 @@ import '../../../../l10n/gen/app_localizations.dart';
 /// `KMediaCard` (grey cover box and placeholder bars), the same size as a real
 /// row and hidden from semantics. Shared by the song lists and the selection
 /// panel. [filled] false (the selection panel, which has a surface of its
-/// own) leaves out the neutral row fill.
+/// own) leaves out the neutral row fill. [numbered] rows (an album's) keep
+/// the number column of loaded rows, [numberMax] giving its width.
 class SongRowPlaceholder extends StatelessWidget {
-  const SongRowPlaceholder({super.key, this.filled = true});
+  const SongRowPlaceholder({
+    super.key,
+    this.filled = true,
+    this.numbered = false,
+    this.numberMax,
+  });
 
   final bool filled;
+  final bool numbered;
+  final int? numberMax;
 
   @override
-  Widget build(BuildContext context) =>
-      KMediaCard(title: '', loading: true, filled: filled);
+  Widget build(BuildContext context) => KMediaCard(
+    title: '',
+    loading: true,
+    filled: filled,
+    position: numbered ? 0 : null,
+    positionMax: numberMax,
+  );
 }
 
 /// A song row whose page could not be read: "Could not load" and a Retry, in

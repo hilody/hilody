@@ -13,6 +13,7 @@ import '../../domain/queue_state.dart';
 import '../../state/playback_providers.dart';
 import '../../state/queue_row_infos.dart';
 import '../track_cover.dart';
+import '../track_row_cover.dart';
 import 'queue_row_hooks.dart';
 import '../../../foundation/format/duration_clock.dart';
 
@@ -104,6 +105,7 @@ class _QueueRowState extends ConsumerState<QueueRow> {
     final info = ref.watch(
       queueRowInfosProvider.select((m) => m[item.trackId]),
     );
+    final selecting = sel != null && ref.watch(sel.selecting);
     final duration = info?.durationMs;
     final handle = KDragHandle(
       key: _handleKey,
@@ -119,11 +121,20 @@ class _QueueRowState extends ConsumerState<QueueRow> {
       style: KMediaCardStyle.flat,
       title: info?.title ?? '',
       loading: info == null,
-      line2: info == null ? null : trackArtistLine(info),
+      line2: info == null
+          ? null
+          : trackArtistLine(info, unknown: l10n.libraryInfoUnknownArtist),
       line3: info == null ? null : trackAlbumLine(info),
-      leading: _Cover(
-        info: info,
-        current: role == QueueRowRole.current && !selected,
+      leading: TrackRowCover(
+        picture: TrackCover(
+          art: TrackArt.ofOrNone(info),
+          size: CoverSize.thumb,
+          dimension: KMediaCard.coverSize,
+          radius: KMediaCard.coverRadius,
+        ),
+        current: role == QueueRowRole.current,
+        selecting: selecting,
+        selected: selected,
       ),
       top: duration == null
           ? null
@@ -149,7 +160,7 @@ class _QueueRowState extends ConsumerState<QueueRow> {
       currentLabel: l10n.playbackNowPlaying,
       dimmed: role == QueueRowRole.played,
       selected: selected,
-      selecting: sel != null && ref.watch(sel.selecting),
+      selecting: selecting,
       onTap: _tap,
     );
     // Mobile always has a long press (select, or the menu without a selection
@@ -233,43 +244,5 @@ class _LongPressSemantics extends SemanticsGestureDelegate {
   @override
   void assignSemantics(RenderSemanticsGestureHandler renderObject) {
     renderObject.onLongPress = onLongPress;
-  }
-}
-
-class _Cover extends ConsumerWidget {
-  const _Cover({required this.info, required this.current});
-
-  final TrackInfo? info;
-  final bool current;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    const radius = KMediaCard.coverRadius;
-    final cover = TrackCover(
-      art: TrackArt.ofOrNone(info),
-      size: CoverSize.thumb,
-      dimension: KMediaCard.coverSize,
-      radius: radius,
-    );
-    if (!current) return cover;
-    final scheme = Theme.of(context).colorScheme;
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        cover,
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.scrim.withValues(alpha: 0.45),
-              borderRadius: radius,
-            ),
-          ),
-        ),
-        KEqualizerIcon(
-          playing: ref.watch(isPlayingProvider),
-          color: scheme.onPrimary,
-        ),
-      ],
-    );
   }
 }

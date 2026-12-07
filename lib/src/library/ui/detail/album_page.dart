@@ -66,6 +66,8 @@ class AlbumPage extends ConsumerWidget {
         playContext: playContext,
         durationMs: album.durationMs,
         showNumber: true,
+        numberMax: album.maxTrackNo,
+        showAlbum: false,
         builder: (context, songs) => KDetailLayout(
           header: KDetailHero(
             coverBuilder: (context, side, radius) => AlbumCover(

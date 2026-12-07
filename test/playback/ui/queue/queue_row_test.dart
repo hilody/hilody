@@ -236,10 +236,10 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(KEqualizerIcon), findsOneWidget);
-      expect(
-        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).playing,
-        isTrue,
-      );
+      final mark = tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon));
+      expect(mark.playing, isTrue);
+      // The mark is the shared playing overlay: white on the scrim.
+      expect(mark.color, Colors.white);
       final soft = scheme.onPrimaryContainer.withValues(
         alpha: KRowColors.containerSoftAlpha,
       );
@@ -618,15 +618,26 @@ void main() {
     });
   });
 
+  testWidgets('a track without an artist tag shows the unknown artist', (
+    tester,
+  ) async {
+    await pump(tester, loader: _NoArtistLoader());
+    expect(
+      tester.widget<KMediaCard>(find.byType(KMediaCard).first).line2,
+      'Unknown artist',
+    );
+  });
+
   group('lines', () {
     TrackInfo info({
       List<String> artists = const [],
+      String artist = 'Solo',
       String? album,
       int? year,
     }) => TrackInfo(
       id: const TrackId(1),
       title: 't',
-      artist: 'Solo',
+      artist: artist,
       artists: artists,
       album: album,
       year: year,
@@ -637,6 +648,13 @@ void main() {
     test('the artist line joins all artists', () {
       expect(trackArtistLine(info(artists: ['A', 'B', 'C'])), 'A, B, C');
       expect(trackArtistLine(info()), 'Solo');
+    });
+
+    test('no artist at all gives the unknown text, empty by default', () {
+      final none = info(artist: '');
+      expect(trackArtistLine(none), '');
+      expect(trackArtistLine(none, unknown: 'Unknown'), 'Unknown');
+      expect(trackArtistLine(info(), unknown: 'Unknown'), 'Solo');
     });
 
     test('an empty album gives no leading separator', () {
@@ -651,4 +669,18 @@ class _NeverLoader extends CountingLoader {
   @override
   Future<List<TrackInfo>> call(List<TrackId> ids) =>
       Completer<List<TrackInfo>>().future;
+}
+
+/// Loads tracks that carry no artist tag.
+class _NoArtistLoader extends CountingLoader {
+  @override
+  Future<List<TrackInfo>> call(List<TrackId> ids) async => [
+    for (final id in ids)
+      TrackInfo(
+        id: id,
+        title: 'Song ${id.value}',
+        status: TrackAvailability.present,
+        relPath: 'a.mp3',
+      ),
+  ];
 }

@@ -73,7 +73,7 @@ void main() {
         tester,
         top: topList([for (var r = 1; r <= 5; r++) topEntry(r)]),
       );
-      final badges = find.byKey(songTileBadgeKey);
+      final badges = find.byKey(KMediaCard.numberBadgeKey);
       expect(badges, findsNWidgets(5));
       for (var r = 1; r <= 5; r++) {
         expect(
@@ -122,7 +122,7 @@ void main() {
       );
       expect(find.text('7 lượt · không phát được'), findsOneWidget);
       // The missing row keeps its rank: 1 and 2.
-      final badges = find.byKey(songTileBadgeKey);
+      final badges = find.byKey(KMediaCard.numberBadgeKey);
       expect(badges, findsNWidgets(2));
       for (final r in [1, 2]) {
         expect(
@@ -164,6 +164,35 @@ void main() {
       await settleIo(tester, rounds: 1);
       expect(h.container.read(librarySelectionProvider).ids.single.value, 2);
       expect(h.playback.calls, isEmpty);
+    });
+
+    testWidgets('a selected row hides its rank, the others keep theirs', (
+      tester,
+    ) async {
+      await pumpMostPlayed(
+        tester,
+        top: topList([topEntry(1), topEntry(2), topEntry(3)]),
+      );
+      await tester.longPress(find.text('Song 2'));
+      await settleIo(tester, rounds: 1);
+      final badges = find.byKey(KMediaCard.numberBadgeKey);
+      expect(badges, findsNWidgets(2));
+      expect(
+        find.descendant(of: badges, matching: find.text('2')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('the rank column width follows the last rank, not the count', (
+      tester,
+    ) async {
+      // A filtered list keeps its ranks: two rows, the last one is 12th.
+      await pumpMostPlayed(tester, top: topList([topEntry(3), topEntry(12)]));
+      for (final card in tester.widgetList<KMediaCard>(
+        find.byType(KMediaCard),
+      )) {
+        expect(card.positionMax, 12);
+      }
     });
 
     testWidgets('long text at 2.0x on a narrow phone does not overflow', (

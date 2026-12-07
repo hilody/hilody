@@ -30,6 +30,7 @@ void main() {
     String? language,
     bool detected = false,
     int? year,
+    int? trackNo,
     int? durationMs,
     String? cover,
     int addedAt = 1000,
@@ -47,6 +48,7 @@ void main() {
     language: language,
     languageDetected: detected,
     year: year,
+    trackNo: trackNo,
     durationMs: durationMs,
     coverKey: cover,
     addedAt: addedAt,
@@ -54,6 +56,19 @@ void main() {
   );
 
   group('albums', () {
+    test('maxTrackNo is the largest track number of the album', () async {
+      await add('1.flac', album: 'Short', artists: ['A'], trackNo: 1);
+      await add('2.flac', album: 'Short', artists: ['A'], trackNo: 201);
+      await add('3.flac', album: 'Short', artists: ['A'], trackNo: 2);
+      await add('4.flac', album: 'Plain', artists: ['B'], trackNo: 7);
+      await add('5.flac', album: 'Bare', artists: ['C']);
+      final byTitle = {for (final a in await albumSummaries(db)) a.title: a};
+      expect(byTitle['Short']!.maxTrackNo, 201);
+      expect(byTitle['Plain']!.maxTrackNo, 7);
+      // No track has a number: null, not 0.
+      expect(byTitle['Bare']!.maxTrackNo, isNull);
+    });
+
     test('aggregate, ordered by stored sort key', () async {
       await add(
         '1.flac',

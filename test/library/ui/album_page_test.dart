@@ -87,6 +87,11 @@ void main() {
     expect(tileTitles(tester), ['Blue 1', 'Blue 2', 'Blue 3']);
     final tile = tester.widget<SongTile>(find.byType(SongTile).first);
     expect(tile.showNumber, isTrue);
+    expect(tile.showAlbum, isFalse);
+    // The album is the page: no third line on any row.
+    for (final card in tester.widgetList<KMediaCard>(find.byType(KMediaCard))) {
+      expect(card.line3, isNull);
+    }
     expect(find.text('1'), findsOneWidget);
     handle.dispose();
     await unmountApp(tester);
@@ -414,7 +419,7 @@ void main() {
   /// nothing when the card has no badge or the badge shows another number.
   Finder badgeOf(Finder card, String n) => find.ancestor(
     of: find.descendant(of: card, matching: find.text(n)),
-    matching: find.byKey(songTileBadgeKey),
+    matching: find.byKey(KMediaCard.numberBadgeKey),
   );
 
   Finder coverOf(Finder card) =>
@@ -469,7 +474,7 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('the badge is above the playing overlay, equalizer centred', (
+  testWidgets('the badge stays with the playing overlay, equalizer centred', (
     tester,
   ) async {
     final h = await _pump(tester);
@@ -478,17 +483,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     final card = find.byType(KMediaCard).first;
-    // Paint order: the badge comes after the overlay in the same Stack.
-    final stack = find
-        .ancestor(of: coverOf(card), matching: find.byType(Stack))
-        .first;
-    final children = tester.widget<Stack>(stack).children;
-    final overlay = children.indexWhere(
-      (w) => w is Positioned && w.left == 0 && w.right == 0,
-    );
-    final badge = children.indexWhere((w) => w.key == songTileBadgeKey);
-    expect(overlay, greaterThanOrEqualTo(0));
-    expect(badge, greaterThan(overlay));
     expect(find.descendant(of: card, matching: find.text('1')), findsOne);
     final cover = tester.getRect(coverOf(card));
     expect(
@@ -591,6 +585,80 @@ void main() {
     );
     expect(card, findsOneWidget);
     expect(badgeOf(card, '0'), findsNothing);
+    await unmountApp(tester);
+  });
+
+  testWidgets('column style: numbers read as "n.", no cover is built', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      header: (page) =>
+          KRowNumberStyleScope(style: KRowNumberStyle.column, child: page),
+    );
+    final cards = find.byType(KMediaCard);
+    expect(cards, findsNWidgets(3));
+    expect(find.byKey(KMediaCard.numberColumnKey), findsNWidgets(3));
+    expect(find.byKey(KMediaCard.numberBadgeKey), findsNothing);
+    expect(
+      find.descendant(of: cards, matching: find.byType(TrackCover)),
+      findsNothing,
+    );
+    expect(find.semantics.byLabel(RegExp(r'(^|\n)1\.($|\n)')), findsOne);
+    handle.dispose();
+    await unmountApp(tester);
+  });
+
+  testWidgets('column style: a song without a number shows no cover', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      header: (page) =>
+          KRowNumberStyleScope(style: KRowNumberStyle.column, child: page),
+      extra: (h) => addLibraryTrack(
+        h.db,
+        source: h.sourceId,
+        locator: 'Blue/none.flac',
+        title: 'Blue none',
+        artists: ['Zed'],
+        album: 'Blue',
+        albumArtist: 'Zed',
+        year: 2001,
+        durationMs: 60000,
+      ),
+    );
+    final card = find.ancestor(
+      of: find.text('Blue none'),
+      matching: find.byType(KMediaCard),
+    );
+    expect(card, findsOneWidget);
+    expect(coverOf(card), findsNothing);
+    await unmountApp(tester);
+  });
+
+  testWidgets('the number column width follows the album\'s largest number', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      extra: (h) => addLibraryTrack(
+        h.db,
+        source: h.sourceId,
+        locator: 'Blue/201.flac',
+        title: 'Blue 201',
+        artists: ['Zed'],
+        album: 'Blue',
+        albumArtist: 'Zed',
+        year: 2001,
+        trackNo: 201,
+        durationMs: 60000,
+      ),
+    );
+    for (final card in tester.widgetList<KMediaCard>(find.byType(KMediaCard))) {
+      expect(card.positionMax, 201);
+    }
     await unmountApp(tester);
   });
 
