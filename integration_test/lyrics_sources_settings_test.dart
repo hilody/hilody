@@ -20,8 +20,9 @@ import 'package:logging/logging.dart';
 import 'support/harness.dart';
 
 /// Settings › Lời bài on the real app (Linux, desktop width): the "Tự tìm lời"
-/// switch and the "Nguồn lời trực tuyến" block with no source, with sources
-/// (repo on, file off, one with a problem), the `?section=sources` deep link and
+/// switch and the "Nguồn lời trực tuyến" block with no plugin (only the row
+/// "Nguồn đang phát"), with sources (repo on, file off, one with a problem), the
+/// `?section=sources` deep link and
 /// the dark theme. The source list is a fixture (the installed-plugin store is
 /// covered by unit tests); the page, switches and routing are the real ones.
 /// Screenshots (PNG of the root layer) go to [_shots]. Asserts state, not pixels.
@@ -87,12 +88,13 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
 
-    // (a) no lyrics plugin
+    // (a) no lyrics plugin: the row "Nguồn đang phát" is on, so the auto
+    // search has a source and says nothing about "none on"
     await go('/settings/lyrics');
     expect(find.text(l10n().lyricsSettingsAutoFind), findsOneWidget);
     expect(
       find.textContaining(l10n().lyricsSettingsAutoFindNone),
-      findsOneWidget,
+      findsNothing,
     );
     await _shot(tester, 'a-no-plugin-top');
     await tester.scrollUntilVisible(
@@ -101,6 +103,9 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text(l10n().lyricsSettingsSources), findsOneWidget);
+    expect(find.text(l10n().lyricsSettingsPlayingSource), findsOneWidget);
+    expect(find.text(l10n().lyricsSettingsPlayingSourceNone), findsOneWidget);
+    expect(find.text(l10n().lyricsSettingsSourcesCount(1, 1)), findsOneWidget);
     await _shot(tester, 'a-no-plugin-sources');
 
     // (b) sources: repo on, repo on, file off, file on with a problem
@@ -145,6 +150,9 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
+    expect(find.text(l10n().lyricsSettingsPlayingSource), findsOneWidget);
+    // The row, LRCLIB and NetEase are on: 3 of the 5 rows.
+    expect(find.text(l10n().lyricsSettingsSourcesCount(3, 5)), findsOneWidget);
     expect(find.text('LRCLIB'), findsOneWidget);
     expect(find.text(l10n().lyricsSettingsSourceRepo(1)), findsOneWidget);
     expect(

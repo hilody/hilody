@@ -324,7 +324,8 @@ Code: `lib/src/lyrics/` (`domain/`, `data/`, `state/`). Only `data/` imports
   none with the automatic search off ("Tự tìm đang tắt" + "Tìm thủ công…"); none for a song that cannot be searched, is not the
   playing one, or has no local file (sentence only); off (desktop or mobile sentence + "Lời cho bài này"); not found ("Đã tìm ở N
   nguồn đang bật. M nguồn khác đang tắt." + "Tìm lời trực tuyến…"; with every source off a one-line sentence instead); no plugin ("Thêm
-  nguồn lời trực tuyến"); instrumental ("Không phải? Tìm lời trực tuyến…"); lookup failed (error icon, "Chưa tìm được lời", the
+  nguồn lời trực tuyến"; when the playing source answered "no lyrics" (`LyricsNoSource.missedAt`): "Không có lời" + "<tên> (nguồn đang phát)
+  không có lời cho bài này và chưa cài plugin lời nào." + "Cài plugin lời bài", same icon and target as "Thêm nguồn lời trực tuyến"); instrumental ("Không phải? Tìm lời trực tuyến…"); lookup failed (error icon, "Chưa tìm được lời", the
   reason and the retry time, `failedAreaMessage`); lookup paused (clock icon, "Nguồn lời đang tạm dừng", until when). Searching is
   `LyricsSearchingView`: a `KEmpty` layout with a spinner in the icon slot (a still arc with animations off; `KEmpty` cannot hold a
   widget). `LyricsBody` wires `onFindOnline` to `openFindOnline` and `onAddSource` to `openLyricsPluginStore`.
@@ -332,7 +333,14 @@ Code: `lib/src/lyrics/` (`domain/`, `data/`, `state/`). Only `data/` imports
   body = previous (dim) / current / next lines of synced lyrics at 18 (one line each, ellipsis, a gap line, or the time before the first line, is the same `LyricsGapMark` (pulsing only as the current row); the slot before the first and after the last line is empty), the first three lines of plain lyrics at 15, or one status line (searching: small spinner + "Đang tìm lời…"; failed: "Chưa tìm được lời · thử lại lúc 21:05"; paused: "Nguồn lời tạm dừng tới 21:05"; not found; instrumental). Online lyrics: the plugin icon (`PluginAvatar`, 16) before the plugin name in the header. One button (semantics label "title · source").
 - **Labels**: `lyricsSummaryLabel(l10n, summary, short:)` for local lyrics; `lyricsLabelOf(l10n, trackLyrics, short:)` for what a track
   shows (online: "NetEase · Đồng bộ", short = the plugin name; lookup states: "Đang tìm…", "Chưa tìm được lời", "Nguồn lời tạm dừng").
-  Strings are the `lyrics*` keys of `lib/l10n/parts/lyrics_*.arb`.
+  Strings are the `lyrics*` keys of `lib/l10n/parts/lyrics_*.arb`. `OnlineShown.fromPlaying` says the shown online lyrics are the track's own
+  source's (`OnlineLyricsRef.fromPlaying`). The source button's tooltip and spoken label and the card stay "ZingMP3 · Đồng bộ" / "ZingMP3" for
+  every online source; the song menu names the playing source's lyrics by the plugin alone (`onlineSourceLabel(..., nameOnly: true)`).
+- **Credit line** (`LyricsCreditLine`, `lyrics_credit_line.dart`): the last list item of `SyncedLyricsView` and `PlainLyricsView`, one line of
+  `bodySmall` text: "Lời: LRCLIB" for every online source (the plugin name kept with the copy), then " · Dịch bởi …" when a translation shows
+  (`translationCreditText`). Local lyrics have no "Lời: …" part. The item exists when `hasCreditItem` (online lyrics or translation on);
+  `index == lineCount` stays the credit. The source part is plain text: only the track with translation on watches
+  `translationCreditProvider`, so lyrics with translation off start no translation work. Not on the card.
 
 - **Translated lines**: with translation on, `SyncedLyricsView`, `PlainLyricsView` and the card's `CardSyncedLines` take a `trackId` and
   show each line's translation (under it or replacing it), a bar while it is coming, a credit line after the lyrics and, on the card, a
@@ -354,6 +362,19 @@ Where they are used: the card in `MobileNowPlaying`, the lyrics screen (`screens
   failed, paused, not found, no plugin, automatic search off, "Không có lời trên máy"; none for lyrics that show, off, instrumental);
   the choice rows; a divider; `LyricsFindRows`; and, outside the scroll, `LyricsOnlineBar`. Watches `trackLyricsProvider` and
   `lyricsPinProvider`; `onlineRowInfoOf(lyrics, pin)` decides the online row.
+- **Playing source row** (`PlayingSourceRow`, first of the choice rows when `playingSourceInfoProvider(track)` is not null; none for a local
+  track or a source without a `lyrics` script): `SelectionRow` with the plugin's `PluginAvatar` (24) and its name only. Subtitle by state:
+  running (small `LyricsSpinner` + "Đang lấy lời từ ZingMP3…", dimmed, inert); found ("Đồng bộ · 3:20" / "Thường · 3:20", the length left
+  out when unknown, "Nhạc không lời" for an instrumental result; a tap closes and calls `keepPlaying` in the same turn as the close, a
+  failure says "Không lưu được lời", no success toast; the chosen row only closes); missed ("Không có lời cho bài này", dimmed, inert);
+  failed ("Không lấy được lời · lỗi mạng / cần cấu hình / máy chủ báo quá nhiều yêu cầu / nguồn không trả lời" and a text action
+  [Thử lại], `SelectionRowAction.text`, a separate target from the row; the row and the button both fetch); off ("Đang tắt · chỉ lấy khi
+  bạn bấm") and notAsked ("Chưa lấy · bấm để lấy"): a tap fetches and the modal stays, the row becomes the chosen one when the lyrics
+  arrive. A fetch is `playingSourceFetchProvider.fetch(track)`, which belongs to the app: closing the modal does not cancel it and nothing
+  of the row is used after the await but the `LyricsNotices` taken before it ("Đã lấy lời từ ZingMP3" for `used` / `cached`, nothing for
+  the other results). A double tap fetches once (the run's own guard). "Bản trực tuyến" is not drawn when its copy is the source's (two
+  chosen rows otherwise) and is drawn when it is another plugin's; the bottom bar still offers keep / refuse for an automatic copy of the
+  source ("Tự tìm thấy trên ZingMP3"). "Lời trong file" stays, dimmed, for online tracks.
 - **Choice rows** (`LyricsChoiceRows`, single-choice icon `SelectionRow`s, marked by tint and bold title only): "Lời trong file"
   (subtitle names tag or `.lrc` and synced or plain; disabled with "Không có lời trong file" when the file has none or the read is
   loading), "Bản trực tuyến" (only when the track has an online copy: shown, what an off choice would show, or the kept copy; icon =
@@ -372,7 +393,8 @@ Where they are used: the card in `MobileNowPlaying`, the lyrics screen (`screens
 - **Song menu entry** (`song_lyrics_entry_impl.dart`, `LyricsSongEntry`, implements the library's `SongLyricsEntry`; the app overrides
   `songLyricsEntryProvider` in `lib/kanaru.dart`): `label` makes the subtitle of "Nguồn lời bài" with one one-shot read of the
   song's choice (`watchLyricsFacts(...).first`): off → "Tắt lời"; a kept online copy (`PinStore.read`) unless the file was chosen →
-  "NetEase · Đồng bộ"; the playing song showing online lyrics → the same; else `LyricsLoader.peek` (memory cache) with `pickLocalLyrics`
+  "NetEase · Đồng bộ"; the playing song showing online lyrics → the same (for the playing source's lyrics, a kept copy whose provider is
+  `facts.item.installId` or an automatic one with `fromPlaying`: "ZingMP3" only; an instrumental result stays "Nhạc không lời"); else `LyricsLoader.peek` (memory cache) with `pickLocalLyrics`
   and the `lyrics.local_first` setting → the summary label; else null (never a file read, never a subscription). `open` calls
   `showLyricsForTrack(context, id, followsPlaying: false)`.
 - **`LyricsSourceButton`**: watches only `playingLyricsProvider`. Icon: file lyrics = `KIcons.lyrics` in `primary`; none, loading,
@@ -470,9 +492,11 @@ A streaming plugin that declares a `lyrics` script is asked for the lyrics of it
   `pluginIconProvider` and `onlineSourceRemovedProvider` (no installed lyrics plugin with that id in `installedPluginsProvider`; decided from the list alone); the name comes from the lyrics reference, so a removed plugin keeps its name.
 - `online_labels.dart`: `onlineRowSubtitle`, `onlineSourceLabel`, failure reasons (`failReasonLong` / `failReasonShort`), `failedAreaMessage`,
   (times of day come from `timeOfDayText` in foundation, always 24 h). `online_row_info.dart`: `OnlineRowInfo`, `onlineRowInfoOf`. `online_source_of.dart`:
-  `onlineShownOf(trackLyrics)`. `online_source_providers.dart`: `onlineSourceRemovedProvider`, `onlineSourceCountsProvider`.
+  `onlineShownOf(trackLyrics)` (with `fromPlaying`). `online_source_providers.dart`: `onlineSourceRemovedProvider`, `onlineSourceCountsProvider`.
 - `open_online_targets.dart` `openFindOnline(context, trackId)` is the single place that decides what "Tìm lời trực tuyến…" and "Tìm thủ
-  công…" of the lyrics area open: the Chọn lời picker, with ← back to "Lời cho bài này". `open_lyrics_plugin_store.dart`
+  công…" of the lyrics area open: the Chọn lời picker, with ← back to "Lời cho bài này"; with no lyrics plugin installed (counts loaded and 0) it
+  opens "Lời cho bài này" instead, since the picker would have nothing to search (the automatic-search-off case and the failed case both reach
+  it). `open_lyrics_plugin_store.dart`
   `openLyricsPluginStore` closes the desktop Now Playing panel and goes to `lyricsPluginStoreLocation`.
 
 ### UI › Chọn lời (`lyrics/ui/picker/`)
@@ -512,7 +536,7 @@ The song info page (`library`) draws a "Lời bài hát" group right after Tags.
 
 - **Read-only state.** The section watches `storedTrackLyricsProvider(TrackId)` (`state/stored_track_lyrics_provider.dart`). It and `trackLyricsProvider` share one body, `resolveLyricsState(ref, id, lookup:)`: the same selection (choice, kept copy, local lyrics, cached online result) and the same file read (`localLyricsReadProvider`). With `lookup: false` it never watches `lookupDriverProvider`, never arms the retry timer and ignores which track is playing, so opening the info starts no plugin and no network request, even for the playing track with auto search on. A track that would need a lookup answers `LyricsNone(reason: notPlaying)`; a lookup still running for Now Playing reads the same until its result is cached, then the stored copy shows.
 - **State to group.** Shown: source row + preview block. Off: source "Lyrics off", preview of `available` when there is one. Instrumental: source row only. None, searching, not found, no source, failed, paused: "Chưa có lời" and the line "Thêm lời ở menu bài › Nguồn lời bài" (no search button). Loading: skeleton (still when animations are off). Unavailable: nothing, or one "Không đọc được lời" row when `songInfoShowEmptyProvider` (the info page's eye) is on (`lyrics` may import `library` state).
-- **Source row.** `song_info_lyrics_labels.dart`: tag, `.lrc` file name (from `LyricsFacts.lrcLocator`, copyable), kept online copy ("Bản trực tuyến đã giữ · plugin"). An auto-found online copy and an instrumental result use the lyrics area's own `onlineRowSubtitle` / `onlineRowInfoOf` (`online/online_labels.dart`), so both screens word them the same.
+- **Source row.** `song_info_lyrics_labels.dart`: tag, `.lrc` file name (from `LyricsFacts.lrcLocator`, copyable), kept online copy ("Bản trực tuyến đã giữ · plugin"). The playing source's copy, automatic or kept (`fromPlaying`: the track's own source, `playingSourceProvider`, is the copy's provider; a removed plugin is not), is the plugin name alone ("ZingMP3"), in the row and in the full-lyrics strip; opening it starts no run. An auto-found online copy and an instrumental result use the lyrics area's own `onlineRowSubtitle` / `onlineRowInfoOf` (`online/online_labels.dart`), so both screens word them the same.
 - **Preview block.** One button (hover 8 %, `primary` focus border): kind pill, "N dòng", the first five lines without timestamps fading out, "Xem cả lời ›".
 - **Full lyrics modal.** `showKOverlayPage(maxWidth: 560)` (box on tablet and desktop, page on a phone); Back, Esc and ✕ close only it. Header: title with the song name (page bar) or "name · artist" (box), the `KIcons.timestamps` `KInfoToggleButton` for timestamps, "Chép lời". Timestamps default off and are remembered in `lyrics.info_show_timestamps` (`song_info_lyrics_prefs.dart`); plain lyrics disable the toggle and say why. On: a 44 px `m:ss` column and the gap mark at instrumental gaps. Lines use the lyrics area's plain style; desktop makes the text selectable.
 
@@ -553,9 +577,14 @@ subtitle of the default option); a choice is written at once through the setting
 
 ### Nguồn lời trực tuyến block (`lyrics_sources_section.dart`)
 
+The block lists `lyricsSourceListProvider`: the row "Nguồn đang phát" (`playingSourceId`) and the lyrics plugins in the saved order. The row is an ordinary
+`ReorderableToggleItem`: `KIcons.playCircle` (24, `onSurfaceVariant`), title "Nguồn đang phát", subtitle "Lời của plugin đang phát · có lời: <tên>" with the names of
+`streamingLyricsSourcesProvider` in its order (none: "Chưa có nguồn nào đã cài cho lời"; off appends " · chỉ lấy khi bạn bấm"), never a problem line or a link to a plugin
+page. It is always in the list (also with no lyrics plugin), counted in "n / N nguồn đang bật", draggable, and the toggle toast names it. "Chưa có nguồn lời nào đang bật"
+shows on the auto-search row only when every row, this one included, is off. The plugin page's "Tự tìm lời" position counts the same list.
 The block is a `ReorderableToggleList` (kanaru_ui) with `keepOneOn: false` (every source may be off). `ReorderableToggleItem` carries
 `leading` (the `PluginAvatar`, 24 dp), `subtitle`, `problem` and `onProblemTap` as intent; the first-run tabs list does not use them.
-The section subtitle "n / N nguồn đang bật" shows only when N > 0, and rows show only once `lyricsSourcesLoadedProvider` is true
+The section subtitle "n / N nguồn đang bật" shows when N > 0 (the row makes it always so once loaded), and rows show only once `lyricsSourcesLoadedProvider` is true
 (no flash of the empty state). A switch or a drag calls `lyricsSourceActionsProvider` (`LyricsSourceActions.setEnabled` / `.reorder`),
 which writes the full `[{id, on}]` list in the new order to `lyrics.online_sources`; `lyricsSourcesProvider` (what the automatic
 lookup, the picker and the manual search read) reacts at once and the value survives a restart. A switch also shows a SnackBar

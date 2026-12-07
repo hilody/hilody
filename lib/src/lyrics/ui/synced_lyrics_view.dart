@@ -269,13 +269,15 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
                           side,
                           height * (1 - lyricsAnchor),
                         ),
-                        // With translation on, one more item: the credit line.
+                        // Online or translated: one more item, the credit line.
                         itemCount:
-                            lyrics.lines.length + (layout == null ? 0 : 1),
+                            lyrics.lines.length +
+                            (hasCreditItem(lyrics, layout) ? 1 : 0),
                         itemBuilder: (context, i) {
                           if (i == lyrics.lines.length) {
-                            return translationCreditItem(
-                              id!,
+                            return lyricsCreditItem(
+                              lyrics,
+                              translatedTrack: layout == null ? null : id,
                               centered: widget.align == LyricsAlign.center,
                             );
                           }

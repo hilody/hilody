@@ -12,6 +12,8 @@ import '../../../playback/state/seek_plugin_use_provider.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/install_ops.dart';
 import '../../../plugins/state/plugin_run_info_provider.dart';
+import '../../../plugins/state/plugin_store_providers.dart'
+    show pluginConfigStatusProvider;
 import 'remove_plugin_dialog.dart';
 
 final _log = Logger('plugin_remove');
@@ -45,7 +47,14 @@ Future<bool> removePluginFlow(
     container.read(pluginStorageBytesProvider(installId).future),
     0,
   );
-  final saved = preview.kind == PluginKind.lyrics
+  // A music source with a `lyrics` script keeps saved lyrics too.
+  final savesLyrics =
+      preview.kind == PluginKind.lyrics ||
+      (preview.kind == PluginKind.streaming &&
+          hasLyricsScript(
+            container.read(pluginConfigStatusProvider(installId)).value,
+          ));
+  final saved = savesLyrics
       ? await _readOr(
           container.read(savedLyricsStatsProvider(installId).future),
           SavedLyricsStats.none,
@@ -62,6 +71,7 @@ Future<bool> removePluginFlow(
       preview: preview,
       storageKb: (storageBytes / 1024).ceil(),
       savedLyrics: saved.count,
+      keepsLyrics: savesLyrics,
       seekNote: seekUse == null ? null : _seekNote(l10n, seekUse),
     ),
     confirmLabel: l10n.pluginsRemoveConfirm,

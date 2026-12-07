@@ -8803,7 +8803,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSettingsSourcesHint.
   ///
   /// In en, this message translates to:
-  /// **'Order of the search when it runs by itself: drag to sort. A source that is off is only searched when you tap “Search online lyrics…”. A plugin installed from a repository starts on and goes to the end of the list. A plugin installed from a file or a link starts off (searched only when you tap) until you turn it on.'**
+  /// **'Order of the search when it runs by itself: drag to sort. Lyrics on this device are always used first. Playing source: the lyrics of the plugin that is playing an online song. A source that is off is only used when you tap it in “Lyrics for this song”. A plugin installed from a repository starts on and goes to the end of the list. A plugin installed from a file or a link starts off (searched only when you tap) until you turn it on.'**
   String get lyricsSettingsSourcesHint;
 
   /// No description provided for @lyricsSettingsSourceRepo.
@@ -8871,6 +8871,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name}: off · only searched when you tap'**
   String lyricsSettingsSourceOffToast(String name);
+
+  /// No description provided for @lyricsSettingsPlayingSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing source'**
+  String get lyricsSettingsPlayingSource;
+
+  /// No description provided for @lyricsSettingsPlayingSourceSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics from the playing plugin · has lyrics: {names}'**
+  String lyricsSettingsPlayingSourceSub(String names);
+
+  /// No description provided for @lyricsSettingsPlayingSourceNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No installed source has lyrics'**
+  String get lyricsSettingsPlayingSourceNone;
+
+  /// No description provided for @lyricsSettingsPlayingSourceOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{line} · only fetched when you tap'**
+  String lyricsSettingsPlayingSourceOff(String line);
 
   /// No description provided for @lyricsInfoGroup.
   ///
@@ -9908,6 +9932,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Right-click or T: turn translation on or off'**
   String get lyricsTranslateEntryHintDesktop;
+
+  /// No description provided for @lyricsSourceRowRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting lyrics from {plugin}…'**
+  String lyricsSourceRowRunning(String plugin);
+
+  /// No description provided for @lyricsSourceRowMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'No lyrics for this song'**
+  String get lyricsSourceRowMissed;
+
+  /// No description provided for @lyricsSourceRowFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t get lyrics · {reason}'**
+  String lyricsSourceRowFailed(String reason);
+
+  /// No description provided for @lyricsSourceRowRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get lyricsSourceRowRetry;
+
+  /// No description provided for @lyricsSourceRowOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off · only fetched when you tap'**
+  String get lyricsSourceRowOff;
+
+  /// No description provided for @lyricsSourceRowNotAsked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not fetched · tap to fetch'**
+  String get lyricsSourceRowNotAsked;
+
+  /// No description provided for @lyricsFailShortRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'the server reports too many requests'**
+  String get lyricsFailShortRateLimited;
+
+  /// No description provided for @lyricsToastFetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Got lyrics from {plugin}'**
+  String lyricsToastFetched(String plugin);
+
+  /// No description provided for @lyricsNoSourceMissedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{plugin} (the playing source) has no lyrics for this song and no lyrics plugin is installed.'**
+  String lyricsNoSourceMissedMessage(String plugin);
+
+  /// No description provided for @lyricsStatusNoSourceMissed.
+  ///
+  /// In en, this message translates to:
+  /// **'{plugin} has no lyrics for this song · no lyrics plugin installed'**
+  String lyricsStatusNoSourceMissed(String plugin);
+
+  /// No description provided for @lyricsInstallLyricsPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Install a lyrics plugin'**
+  String get lyricsInstallLyricsPlugin;
+
+  /// No description provided for @lyricsCreditSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics: {plugin}'**
+  String lyricsCreditSource(String plugin);
 
   /// No description provided for @pluginsStoreTitle.
   ///
@@ -12596,6 +12692,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn’t choose {name}'**
   String pluginsSkUseFailed(String name);
+
+  /// No description provided for @pluginsDataSavedLyricsMisses.
+  ///
+  /// In en, this message translates to:
+  /// **'None yet · {count, plural, =1{1 song} other{{count} songs}} without lyrics'**
+  String pluginsDataSavedLyricsMisses(int count);
 
   /// Title of the block of fonts shipped with the app.
   ///

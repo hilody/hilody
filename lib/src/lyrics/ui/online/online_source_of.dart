@@ -7,6 +7,7 @@ class OnlineShown {
     required this.providerName,
     required this.synced,
     this.instrumental = false,
+    this.fromPlaying = false,
   });
 
   final String providerId;
@@ -15,6 +16,10 @@ class OnlineShown {
   final String providerName;
   final bool synced;
   final bool instrumental;
+
+  /// The lyrics are the track's own source's (its streaming plugin), not a
+  /// lyrics plugin's.
+  final bool fromPlaying;
 }
 
 /// The online source of [lyrics]; null for anything that is not shown online
@@ -24,12 +29,14 @@ OnlineShown? onlineShownOf(TrackLyrics lyrics) => switch (lyrics) {
     providerId: lyrics.online!.providerId,
     providerName: lyrics.online!.providerName,
     synced: lyrics.synced,
+    fromPlaying: lyrics.online!.fromPlaying,
   ),
   LyricsInstrumental(:final ref) => OnlineShown(
     providerId: ref.providerId,
     providerName: ref.providerName,
     synced: false,
     instrumental: true,
+    fromPlaying: ref.fromPlaying,
   ),
   _ => null,
 };

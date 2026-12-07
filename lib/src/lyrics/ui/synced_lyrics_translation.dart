@@ -8,7 +8,7 @@ import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_providers.dart';
 import 'lyrics_line.dart';
 import 'translation/line_translation.dart';
-import 'translation/translation_credit.dart';
+import 'lyrics_credit_line.dart';
 
 /// Lines with a translation or a bar under them are taller: whenever what the
 /// lines show changes, [reanchor] runs. The signal is the map itself (a new
@@ -46,8 +46,22 @@ Widget translatedLine({
   );
 }
 
-/// The credit line after the last lyric line.
-Widget translationCreditItem(TrackId id, {required bool centered}) => Padding(
+/// Whether the lyrics list ends with a credit line: online lyrics name their
+/// source, and a shown translation names its maker.
+bool hasCreditItem(Lyrics lyrics, TranslationLayout? layout) =>
+    lyrics.online != null || layout != null;
+
+/// The credit line after the last lyric line. [translatedTrack] is the track
+/// while translation is on, else null.
+Widget lyricsCreditItem(
+  Lyrics lyrics, {
+  required TrackId? translatedTrack,
+  required bool centered,
+}) => Padding(
   padding: const EdgeInsets.symmetric(horizontal: lyricsLineInset),
-  child: TranslationCreditLine(trackId: id, centered: centered),
+  child: LyricsCreditLine(
+    sourceName: lyrics.online?.providerName,
+    translatedTrack: translatedTrack,
+    centered: centered,
+  ),
 );

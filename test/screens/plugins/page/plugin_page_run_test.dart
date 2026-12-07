@@ -12,7 +12,8 @@ import '../support/page_fixtures.dart';
 import '../support/plugin_fixtures.dart';
 import '../support/run_fixtures.dart';
 
-const _lyricsOn = 'In use · 2 of 3 · change in Settings › Lyrics › Sources';
+// The row "Playing source" counts: 3 plugins make 4 rows.
+const _lyricsOn = 'In use · 3 of 4 · change in Settings › Lyrics › Sources';
 const _lyricsOff =
     'Off: searches only when you tap “Find lyrics online…” · '
     'change in Settings › Lyrics › Sources';

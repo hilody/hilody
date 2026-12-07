@@ -5558,7 +5558,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsSettingsSourcesHint =>
-      'Thứ tự tìm khi tự tìm, kéo để sắp xếp. Nguồn tắt chỉ được tìm khi bạn bấm “Tìm lời trực tuyến…”. Plugin cài từ kho: bật, thêm cuối danh sách. Plugin cài từ tệp / đường dẫn: tắt (chỉ tìm khi bạn bấm) tới khi bạn bật.';
+      'Thứ tự tìm khi tự tìm, kéo để sắp xếp. Lời trong máy luôn được dùng trước. Nguồn đang phát: lời của chính plugin đang phát bài trực tuyến. Nguồn tắt chỉ được dùng khi bạn bấm trong “Lời cho bài này”. Plugin cài từ kho: bật, thêm cuối danh sách. Plugin cài từ tệp / đường dẫn: tắt (chỉ tìm khi bạn bấm) tới khi bạn bật.';
 
   @override
   String lyricsSettingsSourceRepo(int version) {
@@ -5608,6 +5608,23 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String lyricsSettingsSourceOffToast(String name) {
     return '$name: tắt · chỉ tìm khi bạn bấm';
+  }
+
+  @override
+  String get lyricsSettingsPlayingSource => 'Nguồn đang phát';
+
+  @override
+  String lyricsSettingsPlayingSourceSub(String names) {
+    return 'Lời của plugin đang phát · có lời: $names';
+  }
+
+  @override
+  String get lyricsSettingsPlayingSourceNone =>
+      'Chưa có nguồn nào đã cài cho lời';
+
+  @override
+  String lyricsSettingsPlayingSourceOff(String line) {
+    return '$line · chỉ lấy khi bạn bấm';
   }
 
   @override
@@ -6230,6 +6247,54 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get lyricsTranslateEntryHintDesktop =>
       'Chuột phải hoặc T: bật hoặc tắt bản dịch';
+
+  @override
+  String lyricsSourceRowRunning(String plugin) {
+    return 'Đang lấy lời từ $plugin…';
+  }
+
+  @override
+  String get lyricsSourceRowMissed => 'Không có lời cho bài này';
+
+  @override
+  String lyricsSourceRowFailed(String reason) {
+    return 'Không lấy được lời · $reason';
+  }
+
+  @override
+  String get lyricsSourceRowRetry => 'Thử lại';
+
+  @override
+  String get lyricsSourceRowOff => 'Đang tắt · chỉ lấy khi bạn bấm';
+
+  @override
+  String get lyricsSourceRowNotAsked => 'Chưa lấy · bấm để lấy';
+
+  @override
+  String get lyricsFailShortRateLimited => 'máy chủ báo quá nhiều yêu cầu';
+
+  @override
+  String lyricsToastFetched(String plugin) {
+    return 'Đã lấy lời từ $plugin';
+  }
+
+  @override
+  String lyricsNoSourceMissedMessage(String plugin) {
+    return '$plugin (nguồn đang phát) không có lời cho bài này và chưa cài plugin lời nào.';
+  }
+
+  @override
+  String lyricsStatusNoSourceMissed(String plugin) {
+    return '$plugin không có lời cho bài này · chưa cài plugin lời';
+  }
+
+  @override
+  String get lyricsInstallLyricsPlugin => 'Cài plugin lời bài';
+
+  @override
+  String lyricsCreditSource(String plugin) {
+    return 'Lời: $plugin';
+  }
 
   @override
   String get pluginsStoreTitle => 'Kho plugin';
@@ -7958,6 +8023,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String pluginsSkUseFailed(String name) {
     return 'Không chọn được $name';
+  }
+
+  @override
+  String pluginsDataSavedLyricsMisses(int count) {
+    return 'Chưa có · $count bài không có lời';
   }
 
   @override

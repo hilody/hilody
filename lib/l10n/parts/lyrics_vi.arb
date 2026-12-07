@@ -579,7 +579,7 @@
       }
     }
   },
-  "lyricsSettingsSourcesHint": "Thứ tự tìm khi tự tìm, kéo để sắp xếp. Nguồn tắt chỉ được tìm khi bạn bấm “Tìm lời trực tuyến…”. Plugin cài từ kho: bật, thêm cuối danh sách. Plugin cài từ tệp / đường dẫn: tắt (chỉ tìm khi bạn bấm) tới khi bạn bật.",
+  "lyricsSettingsSourcesHint": "Thứ tự tìm khi tự tìm, kéo để sắp xếp. Lời trong máy luôn được dùng trước. Nguồn đang phát: lời của chính plugin đang phát bài trực tuyến. Nguồn tắt chỉ được dùng khi bạn bấm trong “Lời cho bài này”. Plugin cài từ kho: bật, thêm cuối danh sách. Plugin cài từ tệp / đường dẫn: tắt (chỉ tìm khi bạn bấm) tới khi bạn bật.",
   "lyricsSettingsSourceRepo": "Plugin · bản {version}",
   "@lyricsSettingsSourceRepo": {
     "placeholders": {
@@ -643,6 +643,24 @@
   "@lyricsSettingsSourceOffToast": {
     "placeholders": {
       "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsSettingsPlayingSource": "Nguồn đang phát",
+  "lyricsSettingsPlayingSourceSub": "Lời của plugin đang phát · có lời: {names}",
+  "@lyricsSettingsPlayingSourceSub": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsSettingsPlayingSourceNone": "Chưa có nguồn nào đã cài cho lời",
+  "lyricsSettingsPlayingSourceOff": "{line} · chỉ lấy khi bạn bấm",
+  "@lyricsSettingsPlayingSourceOff": {
+    "placeholders": {
+      "line": {
         "type": "String"
       }
     }
@@ -1127,5 +1145,59 @@
     }
   },
   "lyricsTranslateToastOff": "Đã tắt bản dịch",
-  "lyricsTranslateEntryHintDesktop": "Chuột phải hoặc T: bật hoặc tắt bản dịch"
+  "lyricsTranslateEntryHintDesktop": "Chuột phải hoặc T: bật hoặc tắt bản dịch",
+  "lyricsSourceRowRunning": "Đang lấy lời từ {plugin}…",
+  "@lyricsSourceRowRunning": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsSourceRowMissed": "Không có lời cho bài này",
+  "lyricsSourceRowFailed": "Không lấy được lời · {reason}",
+  "@lyricsSourceRowFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsSourceRowRetry": "Thử lại",
+  "lyricsSourceRowOff": "Đang tắt · chỉ lấy khi bạn bấm",
+  "lyricsSourceRowNotAsked": "Chưa lấy · bấm để lấy",
+  "lyricsFailShortRateLimited": "máy chủ báo quá nhiều yêu cầu",
+  "lyricsToastFetched": "Đã lấy lời từ {plugin}",
+  "@lyricsToastFetched": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsNoSourceMissedMessage": "{plugin} (nguồn đang phát) không có lời cho bài này và chưa cài plugin lời nào.",
+  "@lyricsNoSourceMissedMessage": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsStatusNoSourceMissed": "{plugin} không có lời cho bài này · chưa cài plugin lời",
+  "@lyricsStatusNoSourceMissed": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsInstallLyricsPlugin": "Cài plugin lời bài",
+  "lyricsCreditSource": "Lời: {plugin}",
+  "@lyricsCreditSource": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  }
 }

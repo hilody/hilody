@@ -8,11 +8,12 @@ import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_settings.dart';
+import 'lyrics_credit_line.dart';
 import 'lyrics_text_styles.dart';
+import 'synced_lyrics_translation.dart' show hasCreditItem;
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
 import 'translation/translated_line_text.dart';
-import 'translation/translation_credit.dart';
 import 'translation/translation_text_styles.dart';
 
 /// Unsynchronized lyrics: the whole text, smaller than synced lines, no
@@ -94,12 +95,14 @@ class PlainLyricsView extends ConsumerWidget {
                   sidePadding,
                   KSpace.x6 + MediaQuery.paddingOf(context).bottom,
                 ),
-                // With translation on, one more item: the credit line.
-                itemCount: lines.length + (layout == null ? 0 : 1),
+                // Online or translated: one more item, the credit line.
+                itemCount:
+                    lines.length + (hasCreditItem(lyrics, layout) ? 1 : 0),
                 itemBuilder: (context, i) {
                   if (i == lines.length) {
-                    return TranslationCreditLine(
-                      trackId: id!,
+                    return LyricsCreditLine(
+                      sourceName: lyrics.online?.providerName,
+                      translatedTrack: layout == null ? null : id,
                       centered: align == LyricsAlign.center,
                     );
                   }

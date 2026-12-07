@@ -32,6 +32,7 @@ Lyrics onlineLyrics({
   OnlineHow how = OnlineHow.auto,
   bool synced = true,
   int? durationMs = 252000,
+  bool fromPlaying = false,
 }) => Lyrics(
   lines: const [LyricLine(Duration.zero, 'La la')],
   synced: synced,
@@ -42,6 +43,7 @@ Lyrics onlineLyrics({
     remoteId: 'r1',
     how: how,
     remoteDurationMs: durationMs,
+    fromPlaying: fromPlaying,
   ),
 );
 

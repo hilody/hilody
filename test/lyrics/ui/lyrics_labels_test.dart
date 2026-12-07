@@ -1,8 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_summary.dart';
+import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_labels.dart';
+import 'package:kanaru/src/lyrics/ui/online/online_labels.dart';
+import 'package:kanaru/src/lyrics/ui/online/online_source_of.dart';
+
+import 'online/online_ui_overrides.dart' show onlineLyrics;
 
 void main() {
   final en = AppLocalizationsEn();
@@ -20,6 +26,66 @@ void main() {
       final label = lyricsSummaryLabel(en, summary);
       expect(label.isEmpty, empty.contains(summary), reason: '$summary');
     }
+  });
+
+  group('lyrics of the playing source and of a lyrics plugin', () {
+    final own = onlineLyrics(
+      id: 'zing',
+      name: 'ZingMP3',
+      fromPlaying: true,
+      how: OnlineHow.kept,
+    );
+    final plugin = onlineLyrics(name: 'NetEase');
+
+    test('the shown source knows whether it is the playing one', () {
+      expect(onlineShownOf(LyricsShown(own))!.fromPlaying, isTrue);
+      expect(onlineShownOf(LyricsShown(plugin))!.fromPlaying, isFalse);
+      expect(
+        onlineShownOf(LyricsInstrumental(own.online!))!.fromPlaying,
+        isTrue,
+      );
+    });
+
+    test('the button and tooltip say name and kind for both', () {
+      expect(lyricsLabelOf(en, LyricsShown(own)), 'ZingMP3 · Synced');
+      expect(lyricsLabelOf(en, LyricsShown(plugin)), 'NetEase · Synced');
+    });
+
+    test('the card names the plugin only for both', () {
+      expect(lyricsLabelOf(en, LyricsShown(own), short: true), 'ZingMP3');
+      expect(lyricsLabelOf(en, LyricsShown(plugin), short: true), 'NetEase');
+    });
+
+    test('the menu label of the playing source is its name only', () {
+      expect(
+        onlineSourceLabel(en, plugin: 'ZingMP3', synced: true, nameOnly: true),
+        'ZingMP3',
+      );
+      expect(
+        onlineSourceLabel(en, plugin: 'NetEase', synced: true),
+        'NetEase · Synced',
+      );
+      // An instrumental result has no kind and no name in the menu.
+      expect(
+        onlineSourceLabel(
+          en,
+          plugin: 'ZingMP3',
+          synced: false,
+          instrumental: true,
+          nameOnly: true,
+        ),
+        'Instrumental',
+      );
+    });
+
+    test('the Vietnamese words of the spec', () {
+      final vi = AppLocalizationsVi();
+      expect(lyricsLabelOf(vi, LyricsShown(own)), 'ZingMP3 · Đồng bộ');
+      expect(
+        onlineSourceLabel(vi, plugin: 'ZingMP3', synced: true, nameOnly: true),
+        'ZingMP3',
+      );
+    });
   });
 
   test('the Vietnamese labels of the spec', () {
