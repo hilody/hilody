@@ -38,6 +38,8 @@ class DetailSongsHost extends ConsumerStatefulWidget {
     this.hasSongs = true,
     this.durationMs,
     this.showNumber = false,
+    this.showAlbum = true,
+    this.numberMax,
   });
 
   final BrowseList list;
@@ -53,6 +55,10 @@ class DetailSongsHost extends ConsumerStatefulWidget {
   final PlayContext playContext;
   final int? durationMs;
   final bool showNumber;
+  final bool showAlbum;
+
+  /// The largest track number of the list (see `SongSlivers.numberMax`).
+  final int? numberMax;
 
   /// Builds the page around the song [slivers].
   final Widget Function(BuildContext context, List<Widget> slivers) builder;
@@ -174,6 +180,8 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
           filter: _filter.text,
           playContext: widget.playContext,
           showNumber: widget.showNumber,
+          showAlbum: widget.showAlbum,
+          numberMax: widget.numberMax,
         ),
       ],
       const SelectionInsetSliver(),

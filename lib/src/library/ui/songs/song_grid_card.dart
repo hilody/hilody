@@ -14,7 +14,7 @@ import '../../../media/domain/track_info.dart';
 import '../../../media/domain/track_lines.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../foundation/format/duration_clock.dart';
-import '../../../playback/ui/song_playing_overlay.dart';
+import '../../../playback/ui/track_row_cover.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../../state/browse/selection_providers.dart';
 import '../browse/play_actions.dart';
@@ -82,7 +82,10 @@ class SongGridCard extends ConsumerWidget {
         child: KGridCard(
           filled: true,
           title: info.title,
-          subtitle: trackArtistLine(info),
+          subtitle: trackArtistLine(
+            info,
+            unknown: l10n.libraryInfoUnknownArtist,
+          ),
           detail: songCardDetail(info),
           current: current,
           currentLabel: l10n.libraryNowPlaying,
@@ -94,21 +97,17 @@ class SongGridCard extends ConsumerWidget {
           onMenu: () => _menu(context, ref, viaKeyboard: true),
           onTap: () => _tap(ref, context),
           onLongPress: selected ? null : () => _select(ref),
-          coverBuilder: (context, side) => Stack(
-            children: [
-              TrackCover(
-                art: TrackArt.of(info),
-                size: CoverSize.thumb,
-                dimension: side,
-                radius: KGridCard.filledCoverRadius,
-              ),
-              if (current)
-                const Positioned.fill(
-                  child: SongPlayingOverlay(
-                    radius: KGridCard.filledCoverRadius,
-                  ),
-                ),
-            ],
+          coverBuilder: (context, side) => TrackRowCover(
+            picture: TrackCover(
+              art: TrackArt.of(info),
+              size: CoverSize.thumb,
+              dimension: side,
+              radius: KGridCard.filledCoverRadius,
+            ),
+            current: current,
+            selecting: selecting,
+            selected: selected,
+            radius: KGridCard.filledCoverRadius,
           ),
         ),
       ),

@@ -10,6 +10,7 @@ import '../../media/domain/cover_files.dart';
 import '../../media/domain/track_art.dart';
 import '../../media/domain/track_id.dart';
 import '../../media/domain/track_info.dart';
+import '../../media/domain/track_lines.dart';
 import '../../playback/state/track_info_providers.dart';
 import '../../playback/ui/track_cover.dart';
 import 'track_actions.dart';
@@ -81,7 +82,10 @@ class _Row extends ConsumerWidget {
           .catchError((Object e, StackTrace s) => _log.warning('menu', e, s)),
     );
 
-    final artist = info.artist ?? '';
+    final artist = trackArtistLine(
+      info,
+      unknown: l10n.libraryInfoUnknownArtist,
+    );
     return KContextRegion(
       onOpen: (at) => menu(viaKeyboard: at == null),
       child: Material(
@@ -122,15 +126,14 @@ class _Row extends ConsumerWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      if (artist.isNotEmpty)
-                        Text(
-                          artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                      Text(
+                        artist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
                         ),
+                      ),
                     ],
                   ),
                 ),

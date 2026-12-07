@@ -36,6 +36,25 @@ void main() {
     );
   });
 
+  testWidgets('a numbered placeholder keeps the number slot and width', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      mobile,
+      const SongRowPlaceholder(numbered: true, numberMax: 201),
+    );
+    final card = tester.widget<KMediaCard>(find.byType(KMediaCard));
+    expect(card.position, 0);
+    expect(card.positionMax, 201);
+    expect(card.loading, isTrue);
+  });
+
+  testWidgets('a plain placeholder has no number', (tester) async {
+    await _pump(tester, mobile, const SongRowPlaceholder());
+    expect(tester.widget<KMediaCard>(find.byType(KMediaCard)).position, isNull);
+  });
+
   testWidgets('placeholder draws a 56 dp loading cover, radius 10', (
     tester,
   ) async {

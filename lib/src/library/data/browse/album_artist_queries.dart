@@ -60,6 +60,7 @@ Future<List<AlbumSummary>> albumSummaries(
         durationMs: r.read<int>('duration'),
         coverKey: r.readNullable<String>('cover'),
         addedAt: r.read<int>('added'),
+        maxTrackNo: r.readNullable<int>('max_track_no'),
       ),
   ];
 }
@@ -112,7 +113,8 @@ Future<List<AlbumSummary>> albumSummaries(
         "AND ${visibleTrackWhere('t2')}))) AS artist, "
         'MAX(t.year) AS year, COUNT(*) AS tracks, '
         'SUM(coalesce(t.duration_ms, 0)) AS duration, '
-        'MIN(t.cover_key) AS cover, MAX(t.added_at) AS added '
+        'MIN(t.cover_key) AS cover, MAX(t.added_at) AS added, '
+        'MAX(t.track_no) AS max_track_no '
         'FROM tracks t WHERE ${where.sql} '
         'GROUP BY t.album_artist_key, t.album_title_key '
         'ORDER BY $order, t.album_artist_key, t.album_title_key',

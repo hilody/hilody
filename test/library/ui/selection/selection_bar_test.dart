@@ -138,6 +138,29 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('a panel row of a song without artist says it is unknown', (
+    tester,
+  ) async {
+    final h = await pumpSelection(tester);
+    final id = await addLibraryTrack(
+      h.db,
+      source: h.sourceId,
+      locator: 'lone.flac',
+      title: 'Lone',
+      durationMs: 60000,
+    );
+    h.selection.toggle(TrackId(id));
+    await tester.pump();
+    await tester.tap(_button('Show the selected songs'));
+    await h.settle(tester, rounds: 3);
+    final card = find.descendant(
+      of: find.byType(SelectedSongRow),
+      matching: find.byType(KMediaCard),
+    );
+    expect(tester.widget<KMediaCard>(card).line2, 'Unknown artist');
+    await unmountApp(tester);
+  });
+
   testWidgets('selection panel loading rows have no row fill', (tester) async {
     final h = await pumpSelection(tester);
     final ids = await allIds(h);

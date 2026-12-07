@@ -321,7 +321,11 @@ stored row:
   `chatConfirmPreviewProvider` asks the tool's `describe` again on the library
   as it is now (summary = playlist name, songs); a refusal or an error leaves
   the card with what the call says. Rows come from `TrackRowsPreview` (cover 40,
-  title, artist; text from the stored snapshot, cover from one batched `trackRowLoaderProvider` read per batch of rows shown, again when "+N bài" opens more, not a watch per row; "Không còn trong thư viện" only for ids whose read finished with no row, a failed read leaves them blank and is retried).
+  title, artist; the title is the stored snapshot's (a song stored by id only
+  takes it from the library), the artist line comes from the library once its
+  read finished (every artist, else the stored artist, else "Không rõ nghệ sĩ";
+  while loading, after a failed read or when the song is gone: the stored
+  artist, else no line), cover from one batched `trackRowLoaderProvider` read per batch of rows shown, again when "+N bài" opens more, not a watch per row; "Không còn trong thư viện" only for ids whose read finished with no row, a failed read leaves them blank and is retried).
 - **Error card source of truth:** the stored `ErrorPart` gives the kind through
   `cardOfStoredError`; for the newest row `chatLiveOutcomeProvider` (the
   session's `lastView`) wins, because it knows the host, the busy and timeout

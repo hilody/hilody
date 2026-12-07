@@ -27,7 +27,6 @@ import '../menus/open_menu.dart';
 import 'song_tile_cover.dart';
 import 'song_tile_edit.dart';
 
-export 'song_tile_cover.dart' show songTileBadgeKey;
 export 'song_tile_edit.dart' show SongTileEdit;
 
 /// One song row of every song list: cover, title / artists / `album • year`,
@@ -36,8 +35,8 @@ export 'song_tile_edit.dart' show SongTileEdit;
 /// favourite), so a change elsewhere rebuilds nothing else.
 ///
 /// [ids] is the list the row belongs to, as the list currently holds it, and
-/// [index] the row's place in it. With [showNumber] the track number is a
-/// badge in the cover's end-bottom corner (album pages).
+/// [index] the row's place in it. With [showNumber] the track number is shown
+/// by the card (album pages), [numberMax] being the list's largest number.
 class SongTile extends ConsumerWidget {
   const SongTile({
     super.key,
@@ -46,6 +45,8 @@ class SongTile extends ConsumerWidget {
     required this.ids,
     required this.playContext,
     this.showNumber = false,
+    this.showAlbum = true,
+    this.numberMax,
     this.origin = const MenuOrigin.list(),
     this.markCurrent = true,
     this.menuExtras = const [],
@@ -65,6 +66,14 @@ class SongTile extends ConsumerWidget {
   final List<TrackId> ids;
   final PlayContext playContext;
   final bool showNumber;
+
+  /// False leaves the third line empty (album pages: every row is that
+  /// album). A missing row's status and [detailLine] still win.
+  final bool showAlbum;
+
+  /// The largest number of the list ([rank] or track number), so every row's
+  /// number column has the same width.
+  final int? numberMax;
 
   /// The page the list is on, so the song's menu never links back to it.
   final MenuOrigin origin;
@@ -101,8 +110,8 @@ class SongTile extends ConsumerWidget {
   /// too): History says when the play began, Most played the play count.
   final String? detailLine;
 
-  /// Place in a ranking, shown as a badge in the cover's bottom-end corner;
-  /// the first three are emphasised. Replaces the track number badge.
+  /// Place in a ranking, shown by the card as a badge; the first three are
+  /// emphasised. Replaces the track number.
   final int? rank;
 
   /// The Delete key on the focused row (outside edit mode, which removes
@@ -164,6 +173,9 @@ class SongTile extends ConsumerWidget {
     void Function({bool viaKeyboard}) menu,
   ) {
     final edit = this.edit;
+    final selecting = ref.watch(
+      librarySelectionProvider.select((s) => !s.isEmpty),
+    );
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final plain = edit == null && !unavailable;
     final removeLabel =
@@ -173,7 +185,6 @@ class SongTile extends ConsumerWidget {
         : l10n.playlistMenuRemoveEntry;
     // One ✕ at most: a missing row's, or the desktop one of an edit row.
     final showEditX = edit != null && (desktop || unavailable);
-    final markNumber = showNumber && !selected && (info.trackNo ?? 0) > 0;
     // A missing row that answers a tap and has a menu of its own.
     final reachable =
         unavailable &&
@@ -239,17 +250,29 @@ class SongTile extends ConsumerWidget {
                   },
             child: KMediaCard(
               title: info.title,
-              line2: trackArtistLine(info),
+              line2: trackArtistLine(
+                info,
+                unknown: l10n.libraryInfoUnknownArtist,
+              ),
               line3:
                   detailLine ??
                   (unavailable
                       ? l10n.playlistNotInLibrary
-                      : trackAlbumLine(info)),
+                      : showAlbum
+                      ? trackAlbumLine(info)
+                      : null),
+              // 0, not null, for a track without a number: the row still
+              // counts as numbered, so in column style it gets an empty number
+              // column and its cover stays out (null would bring it back).
+              position: rank ?? (showNumber ? info.trackNo ?? 0 : null),
+              ranked: rank != null,
+              positionMax: numberMax,
+              paused: current && !ref.watch(isPlayingProvider),
               leading: SongTileCover(
                 info: info,
                 current: current,
-                number: markNumber ? info.trackNo : null,
-                rank: rank,
+                selecting: selecting,
+                selected: selected,
                 missing: unavailable,
               ),
               top: duration == null
@@ -272,9 +295,7 @@ class SongTile extends ConsumerWidget {
               current: current,
               currentLabel: l10n.libraryNowPlaying,
               selected: selected,
-              selecting: ref.watch(
-                librarySelectionProvider.select((s) => !s.isEmpty),
-              ),
+              selecting: selecting,
               missing: unavailable,
               editing: edit != null,
               onLongPress: selected || !plain ? null : () => _select(ref),

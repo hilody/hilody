@@ -81,6 +81,8 @@ class SongSlivers extends ConsumerStatefulWidget {
     required this.filter,
     required this.playContext,
     this.showNumber = false,
+    this.showAlbum = true,
+    this.numberMax,
     this.grid = false,
   });
 
@@ -89,6 +91,12 @@ class SongSlivers extends ConsumerStatefulWidget {
   final String filter;
   final PlayContext playContext;
   final bool showNumber;
+
+  /// False leaves every row's third line empty (an album page).
+  final bool showAlbum;
+
+  /// The largest track number of the list, for the number column width.
+  final int? numberMax;
 
   /// Song cards in a grid instead of rows (same window, same selection).
   final bool grid;
@@ -205,7 +213,10 @@ class _SongSliversState extends ConsumerState<SongSlivers> {
                           extent: extent,
                           onRetry: _window.invalidate,
                         )
-                      : const SongRowPlaceholder();
+                      : SongRowPlaceholder(
+                          numbered: widget.showNumber,
+                          numberMax: widget.numberMax,
+                        );
                 }
                 // Keyed by track: a row whose index now holds another song
                 // starts over, so a swipe begun on the old one never acts on
@@ -217,6 +228,8 @@ class _SongSliversState extends ConsumerState<SongSlivers> {
                   ids: ids,
                   playContext: widget.playContext,
                   showNumber: widget.showNumber,
+                  showAlbum: widget.showAlbum,
+                  numberMax: widget.numberMax,
                   origin: origin,
                 );
               },

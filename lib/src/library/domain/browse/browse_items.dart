@@ -9,6 +9,7 @@ class AlbumSummary {
     required this.durationMs,
     required this.coverKey,
     required this.addedAt,
+    this.maxTrackNo,
   });
 
   final String key;
@@ -20,6 +21,10 @@ class AlbumSummary {
   final String? coverKey;
   final int addedAt;
 
+  /// The largest track number of the album's tracks (null when none has
+  /// one): the width of the number column on its page.
+  final int? maxTrackNo;
+
   @override
   bool operator ==(Object other) =>
       other is AlbumSummary &&
@@ -30,7 +35,8 @@ class AlbumSummary {
       other.trackCount == trackCount &&
       other.durationMs == durationMs &&
       other.coverKey == coverKey &&
-      other.addedAt == addedAt;
+      other.addedAt == addedAt &&
+      other.maxTrackNo == maxTrackNo;
 
   @override
   int get hashCode => Object.hash(
@@ -42,6 +48,7 @@ class AlbumSummary {
     durationMs,
     coverKey,
     addedAt,
+    maxTrackNo,
   );
 }
 

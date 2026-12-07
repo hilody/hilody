@@ -28,7 +28,10 @@ class SelectedSongRow extends StatelessWidget {
       // The panel is a surface of its own: no row fill.
       filled: false,
       title: info.title,
-      line2: trackArtistLine(info),
+      line2: trackArtistLine(
+        info,
+        unknown: AppLocalizations.of(context).libraryInfoUnknownArtist,
+      ),
       line3: trackAlbumLine(info),
       leading: ExcludeSemantics(
         child: TrackCover(

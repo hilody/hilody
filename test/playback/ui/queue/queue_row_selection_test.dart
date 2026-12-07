@@ -125,6 +125,8 @@ void main() {
       await tester.pump();
       expect(checkIn(row(4)), findsOneWidget);
       expect(checkIn(row(3)), findsNothing);
+      // The current row is not selected, but a selection is active: no bars.
+      expect(find.byType(KEqualizerIcon), findsNothing);
 
       pick(tester, 2); // current: the ✓ replaces the equalizer
       await tester.pump();
@@ -137,9 +139,14 @@ void main() {
       expect(minOpacityAbove(checkIn(row(0))), 1);
       expect(minOpacityAbove(find.text('Song 0')), lessThan(1));
 
-      pick(tester, 2); // deselected: the equalizer is back
+      pick(tester, 2); // deselected, others still selected: still no bars
       await tester.pump();
       expect(checkIn(row(2)), findsNothing);
+      expect(find.byType(KEqualizerIcon), findsNothing);
+
+      pick(tester, 4);
+      pick(tester, 0); // the selection ends: the bars are back
+      await tester.pump();
       expect(find.byType(KEqualizerIcon), findsOneWidget);
     });
 

@@ -1182,8 +1182,11 @@ the `TrackId` anchor of this provider, because a track can be queued twice.
   Shift click (desktop; Shift extends from the last clicked row in the order on
   screen), Ctrl+A, or "Select" in a song's menu. While a selection exists a tap
   on any `SongTile` toggles it instead of playing. A selected tile is tinted
-  `secondaryContainer` with a check over its cover; a selected row that is
-  also playing keeps the playing gradient and gets the check.
+  `KRowColors.selected` (light `secondaryFixedDim`, dark secondary tone 40;
+  pickers keep `secondaryContainer`) with a check over its cover; a selected
+  row that is also playing keeps the playing gradient and gets the check. While
+  a selection exists the playing song shows no bars, selected or not (see
+  `TrackRowCover` below); its playing background stays.
 - Ctrl+A (`SelectAllShortcut`): a global key handler registered by the song
   list that is on screen, so it works right after a click on the sidebar. It
   adds the songs of `activeTrackListProvider` to the selection (it does not
@@ -1308,8 +1311,8 @@ also on the detail pages); emptying or closing the field applies at once. On
 the mobile shell Back closes the field first.
 
 `play_actions.dart`: `playFrom`, `playAll`, `shuffleAll` (shuffle with a random
-start) and `playScope` / `shuffleScope` (read the ids of a scope with a direct
-`songIds` call through `scopeIdsReaderProvider`, then play; for a ▶ on a tile
+start) and `playScope` (reads the ids of a scope with a direct
+`songIds` call through `scopeIdsReaderProvider`, then plays; for a ▶ on a tile
 that does not hold its ids). A newer library play request wins: a read that
 finishes after one started later is dropped. The container, commands and root
 context are taken before the read, so the play still happens, or the failure
@@ -1393,9 +1396,13 @@ covered or hidden.
 
 `lib/src/library/ui/songs/{song_tile,song_list,songs_page}.dart`.
 
-- `SongTile(info, index, ids, playContext, {showNumber})` on `KMediaCard`:
+- `SongTile(info, index, ids, playContext, {showNumber, numberMax, showAlbum, rank})` on `KMediaCard`:
   cover (`TrackCover`, seed album key else title), title, artists joined with
-  ", " (else the artist tag), `album • year`, duration `m:ss` over the heart.
+  ", " (else the artist tag, else "Unknown artist": `trackArtistLine(info,
+  unknown:)`, the same line 2 in `SongGridCard`, `SelectedSongRow`, `QueueRow`
+  and the AI chat track row, so line 2 is never empty), `album • year`
+  (`showAlbum: false` leaves line 3 empty, as on album pages; a missing row's
+  status and `detailLine` still win), duration `m:ss` over the heart.
   The ♥ and ⋮ are `KIconButton`s (small icon, padding 8, so 36 dp boxes, no
   48 dp minimum); the duration sits 2 dp above the ♥ glyph and the pair is
   centred in the row. The gaps beside the right column, ▶ and ⋮ take a tap
@@ -1423,12 +1430,27 @@ covered or hidden.
   else (list bar, empty area) still changes the sub-tab. Every row has the neutral
   `KRowColors.fill`; the playing row is the `KRowColors.playingGradient`
   (`primaryContainer` to `tertiaryContainer`) with the equalizer over the cover. With `showNumber`
-  (album pages) the track number is a badge in the cover's bottom-right corner
-  (4 dp inset, `scrim` at 55 % with white `labelSmall` tabular text, text scale
-  clamped to 1.3, round for one digit and wider for 2-3, none without a track
-  number): the card has no leading slot before the cover, so it sits where it does in every
-  list (placeholder rows too). The badge is drawn above the playing scrim and
-  equalizer (which stays centred) and is hidden while the row is selected. The
+  (album pages) the number is the card's, not the tile's: `SongTile` passes
+  `position: rank ?? (showNumber ? info.trackNo ?? 0 : null)` (0, not null, for
+  a track without a number: the row still counts as numbered, so in column
+  style it gets an empty number column and no cover; null would bring the
+  cover back), `ranked`,
+  `positionMax: numberMax` and `paused` (watched only while the row is
+  current) to `KMediaCard`, which draws the badge on the cover or the column
+  before the text by `KRowNumberStyleScope`, hides it on selected rows (a
+  missing row keeps a rank, loses a track number) and shows the equalizer or
+  the play glyph in the column on the playing row. `numberMax` is the
+  list's largest number so every row's column has one width: the album page
+  passes `AlbumSummary.maxTrackNo` (`MAX(track_no)` in the existing album
+  summaries query, null when no track has a number), Most played the last
+  entry's rank (ranks survive filtering, so the length is not the maximum).
+  `SongRowPlaceholder(numbered, numberMax)` keeps the same slot while loading.
+  The cover of every track row is `TrackRowCover` (`playback/ui/track_row_cover.dart`):
+  `SongTileCover`, `SongGridCard` and `QueueRow` pass the picture, `current`
+  and the real `selecting` / `selected`; the cover alone decides that the bars
+  show only when `current && !selecting && !selected`, so no call site adds its
+  own `!selected`. The playing mark is `kanaru_ui`'s `KPlayingOverlay` (white
+  bars over the 45 % scrim), also in the queue. The
   selection panel's `SelectedSongRow` puts the drag handle in
   `accessory` (the same `KDragHandle` as the queue row: 40 dp with a grab
   cursor on desktop, 48 dp on mobile, a tap swallowed) and ⋮ in `trailing`. The tile
@@ -1467,6 +1489,7 @@ covered or hidden.
   switch (`LibraryViewToggle`: one icon on mobile, a double button on desktop)
   is stored per list. Albums, genres and languages open as a grid, every other list as
   rows, on both shells. Tiles get their summary by value and watch nothing.
+  Line 2 of an album is `albumByLine` (`artist • year`), "Unknown artist" when it has neither.
 - Album ▶ plays the album in track order (`playScope` with the `albumTracks`
   default sort), artist ▶ plays every song of the artist (`detailSongs`
   default); both with the album / artist `PlayContext`.
@@ -1555,7 +1578,9 @@ routes in `ui/browse/library_routes.dart`.
   artist page, ` · year`; the year alone when there is no artist; plain text
   when the album has no artist key), line three `N songs · length` (the sticky
   list bar under it repeats the count on purpose) and the buttons. The page is tinted (see "Detail page tint"). Rows are
-  `SongTile(showNumber: true)`; no disc headers and no "other albums".
+  `SongTile(showNumber: true, numberMax: album.maxTrackNo, showAlbum: false)`
+  (line 3 empty: every row is that album); no disc headers and no "other
+  albums".
 - Artist: round photo (not faded; the page is tinted like an album), the name,
   line two `N albums` (own; else `Appears on N albums`; left out when neither),
   line three `N songs · length` (from `groupTotalsProvider(playScope)`, the
@@ -1781,7 +1806,7 @@ callbacks come from the caller. Width-based layout lives here.
 
 | Widget | Notes |
 |---|---|
-| `KMediaCard` | Row card of the song, album track, queue, selection panel, folder, genre, language, album and artist rows. Three text lines always reserved (`titleLines: 2` lets a long name wrap over the title and second line, which is then not shown, in the same height); slots in order `leading` (cover only), text, right column (internal to `kanaru_ui`, not exported: `top` duration over `bottom` heart, same horizontal centre, laid out from the measured `bottom` box so the text sits 2 dp above the visible icon with a 48 dp mobile button, a 40 dp desktop one or a bare icon; the heart box stays whole, the text ignores the pointer, and the heart has the same height with or without a duration), no gap after the right column or play button (heart, play and ⋮ boxes sit 48 dp apart); `accessory` to `trailing` keeps 4 dp, optional round `onAction` (always on mobile, hover or focus on desktop), `accessory` (the queue and selection-panel drag handle, both shells), `trailing` (the ⋮, always visible); `style` (`KMediaCardStyle.auto` is flat full-width on mobile and a rounded card on desktop; lists use `libraryRowGutter`, 0 on mobile), `loading` placeholder bars at the same height, and for a null `leading` a `KCover.loading` block (56 dp, radius 10, round with `circleLeading`; `KCover.loading` is the neutral `surfaceContainerHigh` box for "image not yet known", no icon, no shimmer; the seed placeholder stays for "no cover" or a failed image); icon buttons take the card's ink on tinted rows; states `current`, `selected` (check over the leading), `dimmed`. Background: every row draws `KRowColors.fill` (white 5 % on a dark theme, black 4.5 % on a light one, translucent over whatever is under it) in both styles, so the desktop card no longer uses `surfaceContainerLow`; `filled: false` (selection panel rows, `SelectedSongRow` and `SongRowPlaceholder(filled: false)`) keeps the old look (flat transparent, card `surfaceContainerLow`); `current` (also with `selected`) paints `KRowColors.playingGradient` (`primaryContainer` solid to 25 %, then `tertiaryContainer`, start to end, mirrored in RTL) over a transparent `Material` through an `Ink`; `selected` is `secondaryContainer`; secondary text and icons on playing and selected rows are the row ink at `KRowColors.containerSoftAlpha` (85 %); hover and press are `onSurface` 8 % / 10 % state layers on the row's `InkWell`; keyboard focus on the row itself (not a button inside it) draws a 2 dp `primary` ring in the row shape only in keyboard highlight mode; the widget tree is the same in every state (the frame lives in the package-private `k_media_card_frame.dart`), so a state flip never remounts the row or drops focus; `dimmed` wraps the filled row in the 0.5 opacity. `KMediaCard.extentOf(TextScaler)` is the exact height with its bottom gap, for fixed list extents (it assumes a 56 dp leading; `hasLeading: false` for cards without one); `currentLabel` gives the playing state a screen-reader value; a test pins it to the laid-out height at 1.0, 1.3 and 1.5 |
+| `KMediaCard` | Row card of the song, album track, queue, selection panel, folder, genre, language, album and artist rows. Three text lines always reserved (`titleLines: 2` lets a long name wrap over the title and second line, which is then not shown, in the same height); slots in order `leading` (cover only), text, right column (internal to `kanaru_ui`, not exported: `top` duration over `bottom` heart, same horizontal centre, laid out from the measured `bottom` box so the text sits 2 dp above the visible icon with a 48 dp mobile button, a 40 dp desktop one or a bare icon; the heart box stays whole, the text ignores the pointer, and the heart has the same height with or without a duration), no gap after the right column or play button (heart, play and ⋮ boxes sit 48 dp apart); `accessory` to `trailing` keeps 4 dp, optional round `onAction` (always on mobile, hover or focus on desktop), `accessory` (the queue and selection-panel drag handle, both shells), `trailing` (the ⋮, always visible); `style` (`KMediaCardStyle.auto` is flat full-width on mobile and a rounded card on desktop; lists use `libraryRowGutter`, 0 on mobile), `loading` placeholder bars at the same height, and for a null `leading` a `KCover.loading` block (56 dp, radius 10, round with `circleLeading`; `KCover.loading` is the neutral `surfaceContainerHigh` box for "image not yet known", no icon, no shimmer; the seed placeholder stays for "no cover" or a failed image); icon buttons take the card's ink on tinted rows; states `current`, `selected` (check over the leading), `dimmed`. Background: every row draws `KRowColors.fill` (white 5 % on a dark theme, black 4.5 % on a light one, translucent over whatever is under it) in both styles, so the desktop card no longer uses `surfaceContainerLow`; `filled: false` (selection panel rows, `SelectedSongRow` and `SongRowPlaceholder(filled: false)`) keeps the old look (flat transparent, card `surfaceContainerLow`); `current` (also with `selected`) paints `KRowColors.playingGradient` (`primaryContainer` solid to 25 %, then `tertiaryContainer`, start to end, mirrored in RTL) over a transparent `Material` through an `Ink`; `selected` is `KRowColors.selected` (light `secondaryFixedDim`, dark secondary tone 40; pickers keep `secondaryContainer`); secondary text and icons on playing and selected rows are the row ink at `KRowColors.containerSoftAlpha` (85 %); hover and press are `onSurface` 8 % / 10 % state layers on the row's `InkWell`; keyboard focus on the row itself (not a button inside it) draws a 2 dp `primary` ring in the row shape only in keyboard highlight mode; the widget tree is the same in every state (the frame lives in the package-private `k_media_card_frame.dart`), so a state flip never remounts the row or drops focus; `dimmed` wraps the filled row in the 0.5 opacity. `KMediaCard.extentOf(TextScaler)` is the exact height with its bottom gap, for fixed list extents (it assumes a 56 dp leading; `hasLeading: false` for cards without one); `currentLabel` gives the playing state a screen-reader value; a test pins it to the laid-out height at 1.0, 1.3 and 1.5 |
 | `KMoreButton`, `ViaKeyboardTracker` | The ⋮ button (`packages/kanaru_ui/.../widgets/k_more_button.dart`): `onPressed({required bool viaKeyboard})` tells a menu opened by Enter or Space from a pointer or assistive tap; the tracker holds that flag and resets it on a pointer press. `LibraryMoreButton` wraps it with the library's tooltip |
 | `KListSortFilterBar` | 40 tall on both shells: `leading` group, view switch, sort chip (label only, `"Nghệ sĩ +2"` when more criteria), "Đảo thứ tự" (`KIconButton`, icon from the direction of the first criterion) and filter toggle. The chip is announced as `<tooltip>: <label>`; it passes an anchor key to `onSortPressed`. The ▶ and ⤨ of a list bar are flat `KIconButton`s (xs 16, `KIconEmphasis.primary`) |
 | `showKSortPopover<T>` | The sort dropdown, centred under the chip on both shells (clamped to the screen, 16 dp margin, shifts inward near an edge): "Nâng cao…" first, divider, then criteria (`KSortCriterion`) as compact icon rows (text 14, icon 20, the chosen one in `primary`; each row has a 40 dp hit area and a 36 dp centred visible shape on both shells, `KLayout.dropdownRowHeight` / `dropdownRowVisible`); no direction row. Width follows the content (160 to 280), height at most 360, criteria scroll. Picking closes it and is the result. Root navigator; Esc closes. It shares the vertical placement logic with `selection_picker.dart` (below the anchor, above when there is no room) but centres horizontally (follow-up: export one helper) |
@@ -1938,8 +1963,8 @@ and the page is tinted from the first cover (`watchCoverTint` in `detail/detail_
   handle checks the messenger is still mounted (the holder also closes the toast
   when the container is disposed).
 - `SongTile` got four intent parameters for these pages: `detailLine`,
-  `rank` (badge in the cover's end-bottom corner, replaces the track number,
-  `primary` fill for ranks 1-3), `onDelete`, `onUnavailableTap` (a missing row
+  `rank` (drawn by `KMediaCard` as a badge or number column, replaces the
+  track number, `primary` for ranks 1-3, hidden while the row is selected), `onDelete`, `onUnavailableTap` (a missing row
   that has `onUnavailableTap` and its own `onMenu` also gets a ⋮).
 
 ### Single-song page
@@ -2097,7 +2122,7 @@ imports `data/` or `database/`: it watches `mostPlayedRangeProvider`,
   songs in rank order, so a tap plays them from the tapped row
   (`PlayContextKind.mostPlayed`). A song whose file is gone is dimmed, says "can't
   play", answers a tap with a toast, is left out of every play action and its ⋮
-  holds only "History of this song"; `SongTile` draws no rank badge for it.
+  holds only "History of this song"; a missing row keeps its rank.
   The ⋮ of a playable row is the song menu plus "History of this song"
   (`/playlists/most-played/track/:id`); nothing is deleted here.
 - **Page ⋮** (`buildMostPlayedMenu`): Play (by rank), Shuffle, Add to playlist

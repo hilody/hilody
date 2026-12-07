@@ -11,6 +11,7 @@ import 'package:kanaru/src/library/state/favorites_providers.dart';
 import 'package:kanaru/src/library/ui/songs/song_grid_card.dart';
 import 'package:kanaru/src/library/ui/songs/song_tile.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/playback/domain/now_playing.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../support/fake_playback_commands.dart';
@@ -70,6 +71,50 @@ void main() {
       CollectionView.grid,
     );
     expect(tester.takeException(), isNull);
+    await unmountApp(tester);
+  });
+
+  testWidgets('a card of a song without artist says the artist is unknown', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester, initial: '/library/songs');
+    await addLibraryTrack(
+      h.db,
+      source: h.sourceId,
+      locator: 'Lone.flac',
+      title: 'Lone',
+      durationMs: 185000,
+    );
+    await h.settle(tester);
+    await tester.tap(byIconButton('Grid'));
+    await h.settle(tester);
+    expect(find.byType(SongGridCard), findsOneWidget);
+    expect(find.text('Unknown artist'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
+  testWidgets('a playing card has no bars while a selection is active', (
+    tester,
+  ) async {
+    final (h, ids) = await _pumpGrid(tester);
+    h.setNowPlaying(
+      NowPlaying(entryId: 1, trackId: TrackId(ids[0]), playing: true),
+    );
+    await h.settle(tester);
+    expect(find.byType(KEqualizerIcon), findsOneWidget);
+    // Another card is selected: the playing one is not, and shows no bars.
+    h.container.read(librarySelectionProvider.notifier).toggle(TrackId(ids[1]));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(KEqualizerIcon), findsNothing);
+    // Selecting the playing card itself: still none.
+    h.container.read(librarySelectionProvider.notifier).toggle(TrackId(ids[0]));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(KEqualizerIcon), findsNothing);
+    // The selection ends: the bars are back.
+    h.container.read(librarySelectionProvider.notifier).toggle(TrackId(ids[1]));
+    h.container.read(librarySelectionProvider.notifier).toggle(TrackId(ids[0]));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(KEqualizerIcon), findsOneWidget);
     await unmountApp(tester);
   });
 

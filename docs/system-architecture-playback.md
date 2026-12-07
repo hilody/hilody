@@ -1029,11 +1029,12 @@ Rules:
 `TrackRowCover(picture, current, selecting, selected)` (`playback/ui/track_row_cover.dart`) is the shared
 "picture + playing mark" of a track row. The mark shows only when `current && !selecting && !selected`
 (the row keeps its playing background either way). In the number column of a numbered row the selection
-mark wins over the bars or play glyph. It stacks `SongPlayingOverlay`, the only widget that watches `isPlayingProvider`, which
+mark wins over the bars or play glyph. It stacks `SongPlayingOverlay`, which watches `isPlayingProvider` and
 feeds `KPlayingOverlay` in `kanaru_ui`: a 45 % `scrim` with a white equalizer, or the white play glyph while
-paused. The number badge is not part of it: `KMediaCard` draws it. Library rows, song grid cards and online
-rows stack `SongPlayingOverlay` themselves; `TrackRowCover` has no caller yet, and the queue row still draws
-its own mark.
+paused. The number badge is not part of it: `KMediaCard` draws it. `SongTileCover`, `SongGridCard` and the
+queue row use `TrackRowCover`, so the queue mark is the same white one; only the online row still stacks
+`SongPlayingOverlay` itself (`online_song_row.dart`). `SongTile` also watches `isPlayingProvider`, for its
+current row only, to pass `paused` to the card; the play button and the waveform seek bar watch it too.
 
 ## Queue UI
 

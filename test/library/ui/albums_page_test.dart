@@ -67,6 +67,28 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('an album without artist and year says the artist is unknown', (
+    tester,
+  ) async {
+    final h = await _pump(tester);
+    await addLibraryTrack(
+      h.db,
+      source: h.sourceId,
+      locator: 'Bare/1.flac',
+      title: 'Bare 1',
+      album: 'Bare',
+      durationMs: 120000,
+    );
+    await h.settle(tester);
+    // Grid card.
+    expect(find.text('Unknown artist'), findsOneWidget);
+    await tester.tap(byIconButton('List'));
+    await h.settle(tester, rounds: 1);
+    // List row: line 2 of the same album.
+    expect(find.text('Unknown artist'), findsOneWidget);
+    await unmountApp(tester);
+  });
+
   testWidgets('the view switch shows rows and is remembered', (tester) async {
     final h = await _pump(tester);
     await tester.tap(byIconButton('List'));

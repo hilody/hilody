@@ -37,6 +37,9 @@ Widget mostPlayedRows(BuildContext context, List<TopEntry> entries) {
             entry: entry,
             queue: queue,
             playContext: playContext,
+            // Ranks survive filtering: the last rank, not the length, is
+            // the widest number.
+            numberMax: entries.last.rank,
           ),
         );
       },
@@ -55,6 +58,7 @@ class MostPlayedRow extends StatelessWidget {
     required this.entry,
     required this.queue,
     required this.playContext,
+    this.numberMax,
   });
 
   final TopEntry entry;
@@ -62,6 +66,9 @@ class MostPlayedRow extends StatelessWidget {
 
   /// Where a tap starts the playback from (the list's source).
   final PlayContext playContext;
+
+  /// The list's largest rank, for the width of the rank column.
+  final int? numberMax;
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +83,7 @@ class MostPlayedRow extends StatelessWidget {
       ids: queue.ids,
       playContext: playContext,
       rank: entry.rank,
+      numberMax: numberMax,
       unavailable: missing,
       detailLine: missing
           ? l10n.historyMostPlayedRowMissing(plays)
