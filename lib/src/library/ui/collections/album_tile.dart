@@ -19,11 +19,19 @@ import '../menus/menu_origin.dart';
 import '../menus/more_button.dart';
 import '../menus/open_menu.dart';
 
-/// `artist • year` (list) or `artist · year` (grid): whichever parts exist.
-String albumByLine(AlbumSummary album, {String separator = ' • '}) => [
-  if (album.artist != null && album.artist!.isNotEmpty) album.artist!,
-  if (album.year != null) '${album.year}',
-].join(separator);
+/// `artist • year` (list) or `artist · year` (grid): whichever parts exist;
+/// [unknown] when neither does.
+String albumByLine(
+  AlbumSummary album, {
+  String separator = ' • ',
+  String unknown = '',
+}) {
+  final line = [
+    if (album.artist != null && album.artist!.isNotEmpty) album.artist!,
+    if (album.year != null) '${album.year}',
+  ].join(separator);
+  return line.isEmpty ? unknown : line;
+}
 
 final _log = Logger('library.album_tile');
 
@@ -71,7 +79,7 @@ class AlbumTile extends ConsumerWidget {
       onOpen: (at) => _menu(context, album, origin, viaKeyboard: at == null),
       child: KMediaCard(
         title: album.title,
-        line2: albumByLine(album),
+        line2: albumByLine(album, unknown: l10n.libraryInfoUnknownArtist),
         line3: l10n.libraryAlbumStats(
           album.trackCount,
           minutesOf(album.durationMs),
@@ -164,7 +172,11 @@ class AlbumCard extends StatelessWidget {
       child: KGridCard(
         filled: true,
         title: album.title,
-        subtitle: albumByLine(album, separator: ' · '),
+        subtitle: albumByLine(
+          album,
+          separator: ' · ',
+          unknown: AppLocalizations.of(context).libraryInfoUnknownArtist,
+        ),
         onTap: () => _open(context, album),
         menuLabel: AppLocalizations.of(context).libraryMenuMore,
         onMenu: () => _menu(context, album, origin, viaKeyboard: true),

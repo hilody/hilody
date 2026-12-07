@@ -9,6 +9,8 @@ import 'package:kanaru/src/ai/ui/chat_markdown.dart';
 import 'package:kanaru/src/ai/ui/track_actions.dart';
 import 'package:kanaru/src/library/state/browse/song_list_providers.dart'
     show trackRowLoaderProvider;
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -203,6 +205,53 @@ void main() {
         expect(find.text('[[t:7]]', findRichText: true), findsNothing);
       },
     );
+
+    testWidgets('a track without an artist tag shows the unknown artist', (
+      tester,
+    ) async {
+      final setup = await pumpChatList(
+        tester,
+        library: {
+          7: TrackInfo(
+            id: const TrackId(7),
+            title: 'Lac troi',
+            status: TrackAvailability.present,
+            relPath: 'a.flac',
+          ),
+        },
+      );
+      await setup.setMessages(tester, [
+        _toolResult(1, 'search_library', '{"items":["7|Lac troi||x|2017"]}'),
+        _answer(2, '[[t:7]]'),
+      ]);
+      expect(find.text('Lac troi'), findsOneWidget);
+      expect(find.text('Unknown artist'), findsOneWidget);
+    });
+
+    testWidgets('a track with several artists lists them all', (tester) async {
+      final setup = await pumpChatList(
+        tester,
+        library: {
+          7: TrackInfo(
+            id: const TrackId(7),
+            title: 'Lac troi',
+            artist: 'Son Tung',
+            artists: const ['Son Tung', 'Snoop Dogg'],
+            status: TrackAvailability.present,
+            relPath: 'a.flac',
+          ),
+        },
+      );
+      await setup.setMessages(tester, [
+        _toolResult(
+          1,
+          'search_library',
+          '{"items":["7|Lac troi|Son Tung|x|2017"]}',
+        ),
+        _answer(2, '[[t:7]]'),
+      ]);
+      expect(find.text('Son Tung, Snoop Dogg'), findsOneWidget);
+    });
 
     testWidgets('track refs as list items become track rows, unknown stays', (
       tester,
