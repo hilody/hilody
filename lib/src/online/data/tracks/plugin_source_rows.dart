@@ -7,15 +7,6 @@ import '../../../database/tombstone_upsert.dart';
 import '../../../plugins/data/store/plugin_row_types.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 
-/// The `sources.account` of the streaming install [row]: null for a
-/// repository install (its id is the same after remove + install), and
-/// `install:<installed_at>` for a file or link install (its id is the same
-/// for the same name and author, so a new install must not inherit the old
-/// tracks). A source row belongs to the live install only when its `root`
-/// is the install id and its `account` equals this.
-String? pluginSourceAccount(PluginRow row) =>
-    row.origin == PluginOriginValues.repo ? null : 'install:${row.installedAt}';
-
 /// The `sources` row of one streaming install.
 class PluginSourceRef {
   const PluginSourceRef({

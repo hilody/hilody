@@ -2,10 +2,10 @@ import 'track_id.dart';
 import 'track_info.dart';
 
 /// Whether a library song can be put in a play queue: not missing and not
-/// hidden. An online (`remote`) song counts when its source is available. The
-/// list cannot see that yet (a song carries no install id), so the player
-/// checks it when the song comes up and skips it with a notice when its
-/// plugin was removed or is locked.
+/// hidden. An online (`remote`) song passes even when its plugin was removed
+/// or is locked: such songs stay in the queue on purpose and the player skips
+/// them with a notice. Lists read the state of the source from
+/// `RemoteSources` (`TrackInfo.remote` carries the install id).
 bool isPlayableTrack(TrackInfo t) =>
     t.status != TrackAvailability.missing &&
     t.status != TrackAvailability.hidden;
