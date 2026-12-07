@@ -1,7 +1,10 @@
 import '../../../plugins/data/run/plugin_runner.dart';
 import '../../../plugins/data/run/run_cancel.dart';
+import '../../../plugins/domain/net/cancel_token.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
+import '../../../plugins/domain/run/run_outcome.dart';
 import '../../../plugins/domain/run/run_request.dart';
+import '../../../plugins/domain/run/source_lyrics_port.dart';
 import '../../domain/online/candidate_reader.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import '../lyrics_parse_jobs.dart';
@@ -13,10 +16,15 @@ const lyricsRunTimeout = Duration(seconds: 30);
 /// Runs the `search` and `lyrics` scripts of lyrics plugins and reads their
 /// output. Only tags are ever sent: never a path, a uid or a file name.
 class LyricsRunClient {
-  LyricsRunClient(this._runner, {this._run = runInIsolate});
+  LyricsRunClient(
+    this._runner, {
+    this._run = runInIsolate,
+    this._sourceLyrics = const NoSourceLyrics(),
+  });
 
   final PluginRunner _runner;
   final IsolateRunner _run;
+  final SourceLyricsPort _sourceLyrics;
 
   /// Automatic lookup: `search` by the song's tags (a missing tag is null).
   Future<SourceRun<SearchRead>> searchByTags(
@@ -56,6 +64,35 @@ class LyricsRunClient {
     (body) => body == null,
   );
 
+  /// The lyrics of the track [itemId] of a streaming plugin (its `lyrics`
+  /// script). Null data, and a script error that says the item is gone or
+  /// cannot be served (`unavailable`, `unsupported`), are "no lyrics".
+  Future<SourceRun<LyricsBody?>> fetchSourceLyrics(
+    String installId,
+    String itemId, {
+    String? account,
+    CancelToken? cancel,
+  }) async {
+    final outcome = await _sourceLyrics.run(
+      installId,
+      itemId,
+      account: account,
+      cancel: cancel,
+    );
+    if (outcome is RunScriptError &&
+        (outcome.kind == RunErrorKind.unavailable ||
+            outcome.kind == RunErrorKind.unsupported)) {
+      return const SourceOk<LyricsBody?>(null);
+    }
+    return _decide<LyricsBody?>(
+      installId,
+      'lyrics',
+      outcome,
+      (json) => _readLyricsText(_run, json),
+      (body) => body == null,
+    );
+  }
+
   Future<SourceRun<SearchRead>> _search(
     String installId,
     Map<String, Object?> input,
@@ -87,6 +124,17 @@ class LyricsRunClient {
       ),
       cancel: cancel,
     );
+    return _decide(installId, script, outcome, read, isEmpty);
+  }
+
+  /// Turns a finished run into the lookup's answer; both plugin kinds share it.
+  Future<SourceRun<T>> _decide<T>(
+    String installId,
+    String script,
+    RunOutcome outcome,
+    Future<T> Function(String json) read,
+    bool Function(T value) isEmpty,
+  ) async {
     switch (decideRun(outcome)) {
       case DecisionAbandoned():
         return const SourceAbandoned();

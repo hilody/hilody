@@ -9,6 +9,7 @@ const fixedStreamingScripts = {
   'search',
   'stream',
   'autocomplete',
+  'lyrics',
   'home',
   'genre',
   'album',

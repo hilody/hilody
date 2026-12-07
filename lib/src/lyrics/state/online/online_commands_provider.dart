@@ -6,6 +6,7 @@ import '../../domain/lyrics_status.dart';
 import '../../domain/online/lookup_target.dart';
 import '../lyrics_choice_commands.dart';
 import '../track_lyrics_providers.dart';
+import 'playing_source_provider.dart';
 import 'online_lookup_providers.dart';
 
 /// Keep, reject and choose online lyrics. Reads what a track shows at the
@@ -24,12 +25,18 @@ final onlineLyricsCommandsProvider = Provider<OnlineLyricsCommands>(
       LyricsInstrumental(:final ref) => ref,
       _ => null,
     },
-    cacheKeyOf: (track) {
+    cacheKeyOf: (track, providerId) {
       final f = ref.read(lyricsFactsProvider(track)).value;
-      return f == null
-          ? null
-          : LookupTarget(trackId: track, query: f.query).cacheKey;
+      if (f == null) return null;
+      final item = f.item;
+      if (item != null && item.installId == providerId) return item.cacheKey;
+      return LookupTarget(trackId: track, query: f.query).cacheKey;
     },
-    onRejected: (key) => ref.read(onlineLookupsProvider).forget(key),
+    onRejected: (track) {
+      final f = ref.read(lyricsFactsProvider(track)).value;
+      if (f == null) return;
+      final target = lookupTargetOf(f, ref.read(playingSourceProvider(track)));
+      ref.read(onlineLookupsProvider).recheck(target.jobKey);
+    },
   ),
 );

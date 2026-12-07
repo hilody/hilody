@@ -1,5 +1,6 @@
 import '../../../plugins/data/run/plugin_runner.dart';
 import '../../../plugins/data/run/run_cancel.dart';
+import '../../../plugins/domain/net/cancel_token.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/run/run_outcome.dart';
 import '../../../plugins/domain/run/run_request.dart';
@@ -19,6 +20,9 @@ const streamRunTimeout = Duration(seconds: 20);
 
 /// How long a `stream` call waits for its turn.
 const streamQueueWait = Duration(seconds: 5);
+
+/// How long a source `lyrics` call waits for its turn (and again after a cut).
+const lyricsQueueWait = Duration(seconds: 10);
 
 /// The only way the online module runs a streaming plugin's scripts.
 ///
@@ -114,6 +118,50 @@ class StreamingRunClient {
         (json) => readStreamIn(_isolate, json),
       ),
     );
+  }
+
+  /// Runs the install's `lyrics` script for [itemId] and returns the raw
+  /// outcome (the lyrics module reads it). Not priority and not urgent: any
+  /// waiting `stream` cuts it once (it runs again), a second cut or a wait
+  /// over [lyricsQueueWait] is [RunBusy]; a search is never cut by it. The
+  /// input is never logged and a rate limit does not pause the plugin.
+  /// [guard] runs inside the turn: a non-null answer ends the call with it
+  /// and nothing is run. A throwing [guard] throws from here.
+  Future<RunOutcome> lyrics(
+    String installId,
+    String itemId, {
+    CancelToken? cancel,
+    Future<RunOutcome?> Function()? guard,
+  }) async {
+    if (itemId.isEmpty) throw ArgumentError('itemId must not be empty');
+    final request = PluginRunRequest(
+      installId: installId,
+      script: 'lyrics',
+      input: {'id': itemId},
+      timeout: pageRunTimeout,
+      kinds: const {PluginKind.streaming},
+      logInput: false,
+      pausesOnRateLimit: false,
+    );
+    try {
+      final result = await _queue.run<RunOutcome>(
+        installId,
+        (turn) async =>
+            await guard?.call() ?? await _runner.run(request, cancel: turn),
+        preemptedIf: endedByCaller,
+        yieldsToPriority: true,
+        cancel: cancel,
+        maxWait: lyricsQueueWait,
+      );
+      return switch (result) {
+        QueueRan(:final value) => value,
+        // Only the caller's own cancel gets here: a cut is run again.
+        QueueCancelled() => const RunCancelled(RunCancelReason.caller),
+        QueuePreempted() => const RunBusy(),
+      };
+    } on QueueWaitExceeded {
+      return const RunBusy();
+    }
   }
 
   /// Writes a proxy-side stream failure to the plugin's run log.

@@ -2,7 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/data/online/lyrics_run_client.dart';
 import 'package:kanaru/src/lyrics/data/online/source_run.dart';
 import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
+import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
+import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
+import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:kanaru/src/plugins/domain/run/source_lyrics_port.dart';
 
 import '../../support/fake_plugin_runner.dart';
 
@@ -244,4 +248,133 @@ void main() {
       expect(runner.calls[1].input, '42');
     });
   });
+  group('lyrics of a streaming plugin', () {
+    late _ScriptedPort port;
+    late LyricsRunClient source;
+    setUp(() {
+      port = _ScriptedPort();
+      source = LyricsRunClient(runner, sourceLyrics: port);
+    });
+
+    Future<SourceRun<LyricsBody?>> fetch() =>
+        source.fetchSourceLyrics(_id, 'track', account: 'acc');
+
+    LyricsBody? body(SourceRun<LyricsBody?> run) =>
+        (run as SourceOk<LyricsBody?>).value;
+
+    test('the port gets the install, the item and the account', () async {
+      final cancel = RunCancel();
+      await source.fetchSourceLyrics(
+        _id,
+        'track',
+        account: 'acc',
+        cancel: cancel,
+      );
+      expect(port.asked, [(_id, 'track', 'acc', cancel)]);
+      expect(runner.calls, isEmpty);
+    });
+
+    test('null is no lyrics', () async {
+      port.outcome = lyricsAnswer();
+      expect(body(await fetch()), isNull);
+    });
+
+    test('instrumental, lrc and txt are read', () async {
+      port.outcome = lyricsAnswer(instrumental: true);
+      expect(body(await fetch())!.instrumental, isTrue);
+      port.outcome = lyricsAnswer(synced: '[00:01.00]hi');
+      expect(body(await fetch())!.syncedLrc, contains('hi'));
+      port.outcome = lyricsAnswer(plain: 'words');
+      expect(body(await fetch())!.plain, 'words');
+    });
+
+    test('an output the reader rejects is invalid and reported', () async {
+      port.outcome = const RunOk('{"data": 5}');
+      expectFailed(await fetch(), SourceFailKind.invalid);
+      expect(runner.rejectedOutputs.single.$1, _id);
+      expect(runner.rejectedOutputs.single.$2, 'lyrics');
+    });
+
+    test(
+      'null with a failed fetch inside is a failure, not no lyrics',
+      () async {
+        port.outcome = const RunOk(
+          'null',
+          fetchFailure: FetchFailureInfo(kind: FetchFailureKind.network),
+        );
+        expectFailed(await fetch(), SourceFailKind.network);
+      },
+    );
+
+    test('unsupported and unavailable script errors are no lyrics', () async {
+      for (final kind in [RunErrorKind.unsupported, RunErrorKind.unavailable]) {
+        port.outcome = RunScriptError(kind, 'x');
+        final run = await fetch();
+        expect(run, isA<SourceOk<LyricsBody?>>(), reason: '$kind');
+        expect(body(run), isNull, reason: '$kind');
+      }
+    });
+
+    test('other script errors are failures', () async {
+      final cases = {
+        RunErrorKind.auth: SourceFailKind.server,
+        RunErrorKind.server: SourceFailKind.server,
+        RunErrorKind.rateLimited: SourceFailKind.rateLimited,
+        RunErrorKind.quota: SourceFailKind.rateLimited,
+        RunErrorKind.invalidResponse: SourceFailKind.invalid,
+      };
+      for (final e in cases.entries) {
+        port.outcome = RunScriptError(e.key, 'x');
+        expectFailed(await fetch(), e.value);
+      }
+    });
+
+    test('a failed run is not no lyrics', () async {
+      port.outcome = const RunFailed(RunFailReason.timeout);
+      expectFailed(await fetch(), SourceFailKind.network);
+    });
+
+    test('skips and the caller\'s cancel', () async {
+      port.outcome = const RunBusy();
+      expect((await fetch() as SourceSkipped).reason, SourceSkip.busy);
+      port.outcome = const RunUnavailable(RunUnavailableReason.noScript);
+      expect((await fetch() as SourceSkipped).reason, SourceSkip.unavailable);
+      port.outcome = const RunCancelled(RunCancelReason.caller);
+      expect(await fetch(), isA<SourceAbandoned<LyricsBody?>>());
+    });
+
+    test('the default port has no lyrics to give', () async {
+      final run = await client.fetchSourceLyrics(_id, 'track');
+      expect((run as SourceSkipped).reason, SourceSkip.unavailable);
+    });
+
+    test(
+      'lyrics plugins keep unavailable and unsupported as failures',
+      () async {
+        for (final kind in [
+          RunErrorKind.unsupported,
+          RunErrorKind.unavailable,
+        ]) {
+          runner.answer(_id, 'lyrics', RunScriptError(kind, 'x'));
+          expectFailed(await lyrics(), SourceFailKind.server);
+        }
+      },
+    );
+  });
+}
+
+class _ScriptedPort implements SourceLyricsPort {
+  RunOutcome outcome = const RunOk('null');
+  final asked = <(String, String, String?, CancelToken?)>[];
+
+  @override
+  Future<RunOutcome> run(
+    String installId,
+    String itemId, {
+    String? account,
+    CancelToken? cancel,
+  }) async {
+    asked.add((installId, itemId, account, cancel));
+    return outcome;
+  }
 }

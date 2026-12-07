@@ -133,15 +133,19 @@ class LyricsNotFound extends TrackLyrics {
   int get hashCode => Object.hash('notFound', asked, off);
 }
 
-/// No lyrics plugin is installed.
+/// No lyrics plugin is installed. [missedAt] names the track's own source
+/// when it was asked and has no lyrics for the track (a fresh miss).
 class LyricsNoSource extends TrackLyrics {
-  const LyricsNoSource();
+  const LyricsNoSource({this.missedAt});
+
+  final String? missedAt;
 
   @override
-  bool operator ==(Object other) => other is LyricsNoSource;
+  bool operator ==(Object other) =>
+      other is LyricsNoSource && other.missedAt == missedAt;
 
   @override
-  int get hashCode => 'noSource'.hashCode;
+  int get hashCode => Object.hash('noSource', missedAt);
 }
 
 /// An online source says the song has no words.

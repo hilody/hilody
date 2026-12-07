@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:drift/drift.dart' show TableUpdateQuery, UpdateKind;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../library/state/scan/read_rules_settings.dart';
@@ -10,6 +11,7 @@ import '../../../media/domain/track_id.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/player_ready.dart';
 import '../../../plugins/state/plugin_run_provider.dart';
+import '../../../plugins/state/source_lyrics_port_provider.dart';
 import '../../data/lyrics_parse_jobs.dart';
 import '../../data/online/online_backoff.dart';
 import '../../data/online/online_cache_store.dart';
@@ -22,9 +24,12 @@ import '../../domain/online/lookup_outcome.dart';
 import '../../domain/online/lookup_target.dart';
 import '../../domain/online/online_cache_pick.dart';
 import '../../domain/online/online_rows.dart';
+import '../../domain/online/playing_source_row.dart';
 import '../lyrics_choice_commands.dart';
 import '../lyrics_settings.dart';
 import 'lyrics_sources_provider.dart';
+import 'playback_started_provider.dart';
+import 'streaming_lyrics_sources_provider.dart';
 
 Duration? _noRetry(int count, Object error) => null;
 
@@ -66,6 +71,7 @@ final lyricsRunClientProvider = Provider<LyricsRunClient>(
   (ref) => LyricsRunClient(
     ref.watch(pluginRunnerProvider),
     run: ref.watch(lyricsParseRunnerProvider),
+    sourceLyrics: ref.watch(sourceLyricsPortProvider),
   ),
 );
 
@@ -74,7 +80,14 @@ final lookupDebounceProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 1),
 );
 
-/// The recorded ends of automatic lookups by cache key, for the resolution.
+/// Starts the timers of the lookups (the debounce and the restart of an idle
+/// job); tests replace it to fire them by hand.
+final lookupTimerProvider = Provider<TimerFactory>(
+  (ref) =>
+      (after, run) => Timer(after, run),
+);
+
+/// The recorded ends of automatic lookups by job key, for the resolution.
 class LookupOutcomes extends Notifier<Map<String, LookupOutcome>> {
   @override
   Map<String, LookupOutcome> build() => const {};
@@ -108,10 +121,21 @@ final onlineLookupsProvider = Provider<OnlineLookups>((ref) {
     rejects: ref.watch(rejectStoreProvider),
     backoff: ref.watch(onlineBackoffProvider),
     now: _clockOf(ref),
-    sources: () => ref.read(lyricsSourcesProvider),
+    // The list for this track: its own source takes the place of the row.
+    sources: (target) {
+      final item = target.item;
+      final own = item == null
+          ? null
+          : ref
+                .read(streamingLyricsSourcesProvider)[item.installId]
+                ?.withItem(item);
+      return sourcesForTrack(ref.read(lyricsSourceListProvider), own);
+    },
+    started: (id) => ref.read(playbackStartedProvider) == id,
     // Read at each lookup: a change of the separators needs no restart.
     artistRules: () => ref.read(currentReadRulesProvider).artistSplit,
     debounce: ref.watch(lookupDebounceProvider),
+    timer: ref.watch(lookupTimerProvider),
     parse: ref.watch(lyricsParseRunnerProvider),
     onOutcomes: (outcomes) {
       if (ref.mounted) {
@@ -125,11 +149,30 @@ final onlineLookupsProvider = Provider<OnlineLookups>((ref) {
   });
   // By value: a recompute that changes no source (a plugin row touched, a
   // storage write) must not cancel and restart a running lookup.
-  ref.listen(lyricsSourcesProvider, (previous, next) {
+  ref.listen(lyricsSourceListProvider, (previous, next) {
     if (previous == null || !listEquals(previous, next)) lookups.reset();
+  });
+  ref.listen(streamingLyricsSourcesProvider, (previous, next) {
+    if (previous == null || !mapEquals(previous, next)) lookups.reset();
   });
   ref.listen(lyricsAutoSearchProvider, (_, _) => lookups.reset());
   ref.listen(lyricsSourcesLoadedProvider, (_, _) => lookups.reset());
+  // Playback of a track began: its own source may be asked now.
+  ref.listen(playbackStartedProvider, (_, next) {
+    if (next != null) lookups.recheckOwnSources();
+  });
+  // A deleted cache row ("Xoá lời đã lưu", a reject) can make a source
+  // open again. The lookup's own writes are inserts and never come here.
+  final db = ref.watch(appDatabaseProvider);
+  final deletes = db
+      .tableUpdates(
+        TableUpdateQuery.onTable(
+          db.onlineLyrics,
+          limitUpdateKind: UpdateKind.delete,
+        ),
+      )
+      .listen((_) => lookups.recheck());
+  ref.onDispose(deletes.cancel);
   return lookups;
 });
 

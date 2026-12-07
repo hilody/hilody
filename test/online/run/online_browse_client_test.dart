@@ -184,7 +184,7 @@ void main() {
       expect(() {
         client.related(scripts, '..', cancel: cancel);
       }, throwsArgumentError);
-      for (final fixed in ['stream', 'search', 'autocomplete']) {
+      for (final fixed in ['stream', 'search', 'autocomplete', 'lyrics']) {
         expect(
           () {
             client.page(

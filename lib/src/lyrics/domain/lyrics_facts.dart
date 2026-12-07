@@ -2,6 +2,7 @@ import 'package:collection/collection.dart';
 
 import '../../media/domain/track_id.dart';
 import 'online/lyrics_candidate.dart';
+import 'online/source_item.dart';
 
 /// What the database knows about the lyrics of one track. The audio path and
 /// whether the track is playable come from the playback resolver, never from
@@ -19,6 +20,7 @@ class LyricsFacts {
     this.artists = const [],
     this.album,
     this.duration,
+    this.item,
   });
 
   final TrackId trackId;
@@ -48,6 +50,10 @@ class LyricsFacts {
   final String? album;
   final Duration? duration;
 
+  /// The item of the streaming plugin the track belongs to; null for local
+  /// files and for a removed source. Not part of [readKey].
+  final SourceItem? item;
+
   /// The online search key of the track.
   LyricsQuery get query => LyricsQuery(
     title: title,
@@ -74,7 +80,8 @@ class LyricsFacts {
       other.artist == artist &&
       const ListEquality<String>().equals(other.artists, artists) &&
       other.album == album &&
-      other.duration == duration;
+      other.duration == duration &&
+      other.item == item;
 
   @override
   int get hashCode => Object.hash(
@@ -89,6 +96,7 @@ class LyricsFacts {
     Object.hashAll(artists),
     album,
     duration,
+    item,
   );
 }
 

@@ -6,7 +6,10 @@ import '../../playback/domain/remote_playback.dart';
 import '../../plugins/state/plugin_actions_provider.dart';
 import '../../plugins/state/plugin_run_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
+import '../../plugins/domain/run/source_lyrics_port.dart';
+import '../data/lyrics/online_source_lyrics.dart';
 import '../data/playback/remote_playback_impl.dart';
+import '../data/proxy/install_watcher.dart';
 import '../data/proxy/proxy_limits.dart';
 import 'online_data_providers.dart';
 
@@ -38,4 +41,22 @@ final onlineRemotePlaybackProvider = Provider<RemotePlayback>((ref) {
   );
   ref.onDispose(() => unawaited(impl.close()));
   return impl;
+});
+
+/// The `lyrics` script of streaming plugins, for the lyrics module. Keeps its
+/// own view of the live installs (the account check) and closes it on dispose.
+final onlineSourceLyricsProvider = Provider<SourceLyricsPort>((ref) {
+  final installs = InstallWatcher(ref.read(pluginRowsProvider), onDrop: (_) {});
+  ref.onDispose(() => unawaited(installs.close()));
+  return OnlineSourceLyrics(
+    runs: ref.read(streamingRunClientProvider),
+    lockedIds: ref.read(onlineStreamingLocksProvider),
+    viewOf: (id) async {
+      // The first rows snapshot may not have arrived yet.
+      if (!installs.isReady) {
+        await installs.ready.timeout(const Duration(seconds: 2));
+      }
+      return installs.view(id);
+    },
+  );
 });

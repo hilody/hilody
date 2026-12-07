@@ -140,6 +140,7 @@ PluginRunRequest runRequest({
   StreamOptions? stream,
   bool persistStorage = true,
   bool urgent = false,
+  bool pausesOnRateLimit = true,
 }) => PluginRunRequest(
   installId: installId ?? demoPluginId,
   script: script,
@@ -150,4 +151,5 @@ PluginRunRequest runRequest({
   stream: stream,
   persistStorage: persistStorage,
   urgent: urgent,
+  pausesOnRateLimit: pausesOnRateLimit,
 );

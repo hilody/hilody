@@ -10,6 +10,7 @@ import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
 import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:kanaru/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
 import 'package:kanaru/src/screens/settings/ui/lyrics/lyrics_settings_page.dart';
@@ -65,6 +66,7 @@ void main() {
       tester,
       overrides: [
         lyricsSourcesLoadedProvider.overrideWithValue(true),
+        streamingLyricsSourcesProvider.overrideWithValue(const {}),
         lyricsSourcesProvider.overrideWith((ref) => ref.watch(_fakeSources)),
       ],
     );

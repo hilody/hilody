@@ -30,4 +30,16 @@ void main() {
     expect(SourceLocked() == SourceUnreadable(), isFalse);
     expect(SourceNotInstalled(), SourceNotInstalled());
   });
+  test('lyrics is a fixed script name: no tab or section may call it', () {
+    expect(fixedStreamingScripts, contains('lyrics'));
+    final scripts = DeclaredScripts('i', {
+      'lyrics': 'lyrics.js',
+      'tab': 'tab.js',
+      'other': 'lyrics.js',
+    });
+    expect(scripts.resolve('lyrics'), isNull);
+    expect(scripts.resolve('lyrics.js'), isNull);
+    expect(scripts.resolve('other'), isNull);
+    expect(scripts.resolve('tab'), 'tab');
+  });
 }

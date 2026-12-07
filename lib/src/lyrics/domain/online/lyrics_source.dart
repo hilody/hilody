@@ -1,3 +1,5 @@
+import 'source_item.dart';
+
 /// Where a lyrics plugin was installed from.
 enum LyricsSourceOrigin { repo, file, link }
 
@@ -24,6 +26,7 @@ class LyricsSource {
     required this.enabled,
     this.problem,
     this.pausedUntil,
+    this.item,
   });
 
   final String id;
@@ -43,7 +46,35 @@ class LyricsSource {
   /// severe [problem] is shown.
   final DateTime? pausedUntil;
 
+  /// Set only on the track's own streaming plugin (the playing source): the
+  /// item its lyrics script is asked for. Null for lyrics plugins.
+  final SourceItem? item;
+
   bool get askable => problem == null;
+
+  /// This source with another switch.
+  LyricsSource withEnabled(bool enabled) => LyricsSource(
+    id: id,
+    name: name,
+    version: version,
+    origin: origin,
+    enabled: enabled,
+    problem: problem,
+    pausedUntil: pausedUntil,
+    item: item,
+  );
+
+  /// This source for [item]: the playing source of that track.
+  LyricsSource withItem(SourceItem item) => LyricsSource(
+    id: id,
+    name: name,
+    version: version,
+    origin: origin,
+    enabled: enabled,
+    problem: problem,
+    pausedUntil: pausedUntil,
+    item: item,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -54,11 +85,20 @@ class LyricsSource {
       other.origin == origin &&
       other.enabled == enabled &&
       other.problem == problem &&
-      other.pausedUntil == pausedUntil;
+      other.pausedUntil == pausedUntil &&
+      other.item == item;
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, version, origin, enabled, problem, pausedUntil);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    version,
+    origin,
+    enabled,
+    problem,
+    pausedUntil,
+    item,
+  );
 
   @override
   String toString() => 'LyricsSource($id, ${enabled ? 'on' : 'off'})';

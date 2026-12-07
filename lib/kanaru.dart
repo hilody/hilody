@@ -48,6 +48,7 @@ import 'src/platform/state/device_id_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
 import 'src/playback/state/playback_data_providers.dart';
+import 'src/plugins/state/source_lyrics_port_provider.dart';
 import 'src/router/state/router_provider.dart';
 import 'src/router/ui/kanaru_app.dart';
 import 'src/screens/screens_extension.dart';
@@ -94,6 +95,12 @@ final askAiEntryOverride = askAiEntryProvider.overrideWith(
 /// reads this provider once and keeps the instance (it is app-lifetime).
 final remotePlaybackOverride = remotePlaybackProvider.overrideWith(
   (ref) => ref.read(onlineRemotePlaybackProvider),
+);
+
+/// The `lyrics` script of streaming plugins runs in the online module's
+/// per-install queue.
+final sourceLyricsOverride = sourceLyricsPortProvider.overrideWith(
+  (ref) => ref.read(onlineSourceLyricsProvider),
 );
 
 /// Covers of plugin songs come from the online module's cache. The port is
@@ -183,6 +190,7 @@ Future<void> runKanaru({
         chatHostOverride,
         askAiEntryOverride,
         remotePlaybackOverride,
+        sourceLyricsOverride,
         remoteCoversOverride,
         remoteCoverColorsOverride,
         ...overrides,

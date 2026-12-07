@@ -16,6 +16,7 @@ import 'package:kanaru/src/playback/domain/now_playing.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
+import 'package:kanaru/src/plugins/state/source_lyrics_port_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
@@ -30,6 +31,7 @@ import '../../plugins/data/store_test_support.dart';
 import '../../plugins/domain/plugin_test_support.dart';
 import 'fake_local_lyrics_reader.dart';
 import 'fake_plugin_runner.dart';
+import 'fake_source_lyrics.dart';
 import 'online_lookup_rig.dart' show ManualTimer;
 import '../../support/test_app_paths.dart';
 
@@ -68,12 +70,21 @@ class LyricsHarness {
         TestAppPaths.single(Directory.systemTemp),
       ),
       pluginRunnerProvider.overrideWithValue(runner),
+      sourceLyricsPortProvider.overrideWithValue(sourceLyrics),
       nowPlayingProvider.overrideWith(
         (ref) => nowPlayingStream ?? _nowPlayingStream(),
       ),
       lookupDebounceProvider.overrideWithValue(Duration.zero),
+      lookupTimerProvider.overrideWithValue((after, run) {
+        if (after == Duration.zero) return Timer(after, run);
+        final timer = ManualTimer(after, run);
+        _born[timer] = clock;
+        lookupTimers.add(timer);
+        return timer;
+      }),
       lyricsWakeTimerProvider.overrideWithValue((after, run) {
         final timer = ManualTimer(after, run);
+        _born[timer] = clock;
         wakeTimers.add(timer);
         return timer;
       }),
@@ -98,6 +109,13 @@ class LyricsHarness {
   final resolver = FakeResolver();
   final FakePluginRunner runner;
 
+  /// The `lyrics` scripts of streaming plugins.
+  final sourceLyrics = FakeSourceLyrics();
+
+  /// The timers the lookups armed that are not zero (the restart of an idle
+  /// job); fire them by hand.
+  final lookupTimers = <ManualTimer>[];
+
   /// The wake-up timers the resolution armed; fire them by hand.
   final wakeTimers = <ManualTimer>[];
 
@@ -112,6 +130,27 @@ class LyricsHarness {
     final sub = nowPlaying.stream.listen(out.add);
     out.onCancel = sub.cancel;
   });
+
+  final _born = <ManualTimer, DateTime>{};
+
+  /// Lets [span] pass in one-second steps: the clock moves, and every timer
+  /// of the lookups and of the wake-ups whose time has come fires, as in the
+  /// app.
+  Future<void> advance(Duration span) async {
+    final end = clock.add(span);
+    while (clock.isBefore(end)) {
+      clock = clock.add(const Duration(seconds: 1));
+      for (final t in [...wakeTimers, ...lookupTimers]) {
+        final born = _born[t];
+        if (t.isActive && born != null && !born.add(t.after).isAfter(clock)) {
+          t.fire();
+        }
+      }
+      for (var i = 0; i < 4; i++) {
+        await pumpEventQueue();
+      }
+    }
+  }
 
   /// The time of the lyrics code; move it to cross a backoff or a retry.
   DateTime clock = DateTime.utc(2026, 11, 23, 12);
@@ -160,9 +199,10 @@ class LyricsHarness {
     return id;
   }
 
-  /// Makes [id] the playing track.
-  void play(TrackId id, {int entryId = 1}) {
-    final entry = NowPlaying(entryId: entryId, trackId: id, playing: true);
+  /// Makes [id] the loaded track; [playing] false is "loaded, paused" (a
+  /// track restored at app start, or one skipped to while paused).
+  void play(TrackId id, {int entryId = 1, bool playing = true}) {
+    final entry = NowPlaying(entryId: entryId, trackId: id, playing: playing);
     _lastNowPlaying = entry;
     nowPlaying.add(entry);
   }
@@ -188,6 +228,61 @@ class LyricsHarness {
               : const PluginSource.file('demo.zip'),
         );
     return testInstallId(n);
+  }
+
+  /// Installs a streaming plugin [name] whose manifest declares `lyrics`
+  /// (unless [lyrics] is false) and returns its install id.
+  Future<String> installStreamingSource(
+    String name, {
+    bool lyrics = true,
+  }) async {
+    final n = ++_plugins;
+    final manifest = streamingManifest(
+      script: {
+        'search': 'search.js',
+        'stream': 'stream.js',
+        if (lyrics) 'lyrics': 'lyrics.js',
+      },
+    );
+    (manifest['metadata']! as Map<String, Object?>)['name'] = name;
+    await container
+        .read(pluginRowsProvider)
+        .installOrRevive(
+          testInstallId(n),
+          draftOf(packageOf(manifest, const {'src/stream.js': 'x'})),
+          PluginSource.repo('https://r.example.com/p.json', 'repo$n'),
+        );
+    return testInstallId(n);
+  }
+
+  /// Adds a remote track [itemId] of the streaming plugin [installId], tagged
+  /// [title] by `Artist`, 200 s; the resolver says it has no local file.
+  Future<TrackId> addRemoteSong(
+    String installId,
+    String itemId, {
+    String title = 'Song',
+  }) async {
+    final source = await addSource(
+      db,
+      kind: SourceKind.plugin,
+      root: installId,
+      name: 'remote${_sources++}',
+    );
+    final id = await addTrack(
+      db,
+      source,
+      locator: itemId,
+      status: TrackStatus.remote,
+    );
+    await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+      TracksCompanion(
+        title: Value(title),
+        artist: const Value('Artist'),
+        durationMs: const Value(200000),
+      ),
+    );
+    resolver.answers[TrackId(id)] = const Unplayable(UnplayableReason.remote);
+    return TrackId(id);
   }
 
   /// Runs the event loop until [done] holds.
