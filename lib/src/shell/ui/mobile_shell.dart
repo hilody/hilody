@@ -285,6 +285,7 @@ class MobileShell extends ConsumerWidget {
                         hidden: MediaQuery.viewInsetsOf(context).bottom > 0,
                         topInset: MediaQuery.paddingOf(context).top,
                         miniPlayerHeight: MiniPlayer.height,
+                        miniPlayerChromeWidth: MiniPlayer.chromeWidth,
                         selection: inSettings ? null : selectionBar,
                         selectionShown: showSelection,
                         miniPlayer: showMini

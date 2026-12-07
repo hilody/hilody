@@ -23,3 +23,28 @@ double dockBottomGap(TargetPlatform platform, double systemInset) {
       : systemInset;
   return math.max(inset, dockGap);
 }
+
+/// Whether the dock puts the mini player and the bottom bar on one row: the
+/// width left after the left and right system insets is at least
+/// [KBreakpoints.compactSheet].
+bool dockIsWide(double width, double insetLeft, double insetRight) =>
+    width - insetLeft - insetRight >= KBreakpoints.compactSheet;
+
+/// Least and most width of the bottom bar in the one-row layout.
+const double dockBarMinWidth = 280;
+const double dockBarMaxWidth = 360;
+
+/// Room the mini player's title and artist keep before the bar takes more.
+const double dockMiniTextMin = 120;
+
+/// Width of the bottom bar in the one-row layout: as wide as possible
+/// ([dockBarMaxWidth] at most) while the mini player's text area keeps
+/// [dockMiniTextMin], never under [dockBarMinWidth].
+///
+/// [rowWidth] is the width of the row (both blocks and the [dockGap] between
+/// them); [miniChromeWidth] is the mini player's width without its text area.
+double dockBarWidth(double rowWidth, double miniChromeWidth) =>
+    (rowWidth - dockGap - miniChromeWidth - dockMiniTextMin).clamp(
+      dockBarMinWidth,
+      dockBarMaxWidth,
+    );

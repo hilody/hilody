@@ -36,6 +36,16 @@ class MiniPlayer extends ConsumerStatefulWidget {
   static const double height = 72;
   static const double swipeDistance = 30;
 
+  /// Width of the card without its title and artist area: left padding,
+  /// cover, the gap after it, and the Play and Next buttons. The dock keeps
+  /// the text area at its least width from this.
+  static const double chromeWidth =
+      KSpace.x2 +
+      KMediaCard.coverSize +
+      KSpace.x3 +
+      (KIconSize.lg + 2 * KSpace.x2) +
+      KIconButton.defaultWidth;
+
   final VoidCallback onOpen;
   final VoidCallback onOpenQueue;
 
