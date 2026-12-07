@@ -202,6 +202,26 @@ void main() {
       expect(taps, [2, 0]);
     });
 
+    testWidgets('a tap gives the platform tap feedback', (tester) async {
+      final sounds = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'SystemSound.play') sounds.add(call.arguments);
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await tester.pumpWidget(host(bar()));
+      await tester.tap(find.byIcon(Icons.list_outlined));
+      expect(sounds, [SystemSoundType.click.toString()]);
+    });
+
     testWidgets('a tap on the empty part of a button counts', (tester) async {
       final taps = <int>[];
       await tester.pumpWidget(host(bar(onSelected: taps.add)));

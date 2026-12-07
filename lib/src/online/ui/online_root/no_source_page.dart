@@ -27,6 +27,7 @@ class NoSourcePage extends StatelessWidget {
         OnlineSourcesButton(onPressed: onSources, focusNode: focusNode),
       ],
       child: KEmpty(
+        aboveDock: true,
         icon: KIcons.online,
         title: l10n.onlineNoSourceTitle,
         message: l10n.onlineNoSourceMessage,

@@ -33,6 +33,11 @@ class _KBottomBarButtonState extends State<KBottomBarButton> {
   bool _focused = false;
   final FocusNode _focusNode = FocusNode(debugLabel: 'KBottomBarButton');
 
+  void _tap() {
+    Feedback.forTap(context);
+    widget.onPressed();
+  }
+
   @override
   void dispose() {
     _focusNode.dispose();
@@ -69,7 +74,7 @@ class _KBottomBarButtonState extends State<KBottomBarButton> {
       focused: _focused,
       label: widget.item.label,
       excludeSemantics: true,
-      onTap: widget.onPressed,
+      onTap: _tap,
       // The screen reader's focus action moves keyboard focus to this button.
       onFocus: _focusNode.requestFocus,
       child: Tooltip(
@@ -83,7 +88,7 @@ class _KBottomBarButtonState extends State<KBottomBarButton> {
           actions: {
             ActivateIntent: CallbackAction<ActivateIntent>(
               onInvoke: (_) {
-                widget.onPressed();
+                _tap();
                 return null;
               },
             ),
@@ -93,7 +98,7 @@ class _KBottomBarButtonState extends State<KBottomBarButton> {
             onTapDown: (_) => setState(() => _pressed = true),
             onTapUp: (_) => setState(() => _pressed = false),
             onTapCancel: () => setState(() => _pressed = false),
-            onTap: widget.onPressed,
+            onTap: _tap,
             child: SizedBox(
               height: double.infinity,
               child: LayoutBuilder(

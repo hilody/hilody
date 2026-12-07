@@ -41,6 +41,8 @@ class NavItem {
   final bool mobileTab;
 
   /// Desktop: pinned at the foot of the sidebar instead of the main list.
+  /// Mobile: with [mobileTab] it is a bottom-bar button that is never
+  /// highlighted and always opens its root page, like Settings.
   final bool footer;
 
   /// Opens above the shell as a full page with its own back (the sidebar still

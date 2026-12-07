@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/shell/ui/dock_geometry.dart';
 import 'package:kanaru/src/shell/ui/mobile_dock.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -118,9 +121,51 @@ void main() {
         expect(400 - last.right, 8);
         final dock = tester.getRect(find.byType(MobileDock));
         expect(_rect(tester, shown.first).top, dock.top);
-        expect(dock.height, dock.bottom - dock.top);
       });
     }
+
+    testWidgets('stacked: a mini player card moved down onto the bar stays '
+        'behind it', (tester) async {
+      _view(tester);
+      var barTaps = 0;
+      var miniTaps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            extendBody: true,
+            body: const SizedBox.expand(),
+            bottomNavigationBar: MobileDock(
+              miniPlayerHeight: 72,
+              // The card sits where the bar is: its own height and the gap.
+              miniPlayer: Transform.translate(
+                offset: const Offset(0, 72 + 8),
+                child: GestureDetector(
+                  key: _mini,
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => miniTaps++,
+                  child: const SizedBox(height: 72),
+                ),
+              ),
+              bottomBar: GestureDetector(
+                key: _bar,
+                behavior: HitTestBehavior.opaque,
+                onTap: () => barTaps++,
+                child: const SizedBox(height: 56),
+              ),
+            ),
+          ),
+        ),
+      );
+      final bar = _rect(tester, _bar);
+      expect(
+        tester.getRect(find.byKey(_mini)).overlaps(bar),
+        isTrue,
+        reason: 'the card really covers the bar',
+      );
+      await tester.tapAt(bar.center);
+      expect(barTaps, 1);
+      expect(miniTaps, 0);
+    });
 
     testWidgets('no bar items: no bar and no gap for it', (tester) async {
       _view(tester);
@@ -311,6 +356,33 @@ void main() {
       // The dock's visible top block is the mini player.
       final miniTop = tester.getTopLeft(find.byType(KBottomBar)).dy - 8 - 72;
       expect(dockTop, closeTo(miniTop, 0.01));
+      expect(dockTop - snackSurface(tester).bottom, closeTo(8, 0.01));
+      await tester.pumpAndSettle(const Duration(seconds: 5));
+    });
+
+    testWidgets('a sheet opened from a page follows a later theme change', (
+      tester,
+    ) async {
+      _view(tester);
+      final c = await pumpShell(tester);
+      await c.read(themeChoiceProvider.notifier).set(ThemeChoice.light);
+      await tester.pumpAndSettle();
+      final page = tester.element(find.byType(Scaffold).first);
+      unawaited(
+        showModalBottomSheet<void>(
+          context: page,
+          builder: (_) => const SizedBox(height: 100, child: Text('sheet')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final sheet = tester.element(find.text('sheet'));
+      expect(Theme.of(sheet).brightness, Brightness.light);
+      await c.read(themeChoiceProvider.notifier).set(ThemeChoice.dark);
+      await tester.pumpAndSettle();
+      expect(Theme.of(sheet).brightness, Brightness.dark);
+      // The SnackBar gap is still the dock's.
+      await showSnack(tester);
+      final dockTop = tester.getTopLeft(find.byType(MobileDock)).dy;
       expect(dockTop - snackSurface(tester).bottom, closeTo(8, 0.01));
       await tester.pumpAndSettle(const Duration(seconds: 5));
     });

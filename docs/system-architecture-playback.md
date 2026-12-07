@@ -1024,7 +1024,7 @@ Rules:
   two-line SnackBar still fit above it (`dockRoomAbove`); only the selection panel shrinks for that (its body gets what the
   header leaves, `KSelectionPanel` under a bounded height). While the keyboard is open the dock is `Offstage` (state kept)
   and adds no padding. Settings passes `null`, not an empty dock, so its pages keep the system inset. A
-  `SnackBarThemeData.insetPadding` around the shell's Scaffold puts SnackBars 8 above the dock; pages pushed over the
+  `SnackBarTheme` (`insetPadding`; only the SnackBar data, so sheets opened from a page still follow the app theme) around the shell's Scaffold puts SnackBars 8 above the dock; pages pushed over the
   shell and Now Playing keep Material's margin.
 - Desktop layout: `DesktopHistoryInput > Column[top bar, Row[Expanded(Stack[Offstage(left region),
   Now Playing overlay]), RightPanelHost]]`. Now Playing covers only the left region; the right panel is a

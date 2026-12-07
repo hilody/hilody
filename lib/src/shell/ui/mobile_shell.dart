@@ -149,11 +149,8 @@ class MobileShell extends ConsumerWidget {
     return true;
   }
 
-  ThemeData _snackBarAboveDock(ThemeData theme) => theme.copyWith(
-    snackBarTheme: theme.snackBarTheme.copyWith(
-      insetPadding: const EdgeInsets.fromLTRB(15, 5, 15, dockGap),
-    ),
-  );
+  SnackBarThemeData _snackBarAboveDock(SnackBarThemeData theme) => theme
+      .copyWith(insetPadding: const EdgeInsets.fromLTRB(15, 5, 15, dockGap));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -270,10 +267,12 @@ class MobileShell extends ConsumerWidget {
               onSelect: (item) =>
                   _select(context, ref, item, current, location),
             ),
-            content: Theme(
+            content: SnackBarTheme(
               // A SnackBar sits exactly one dock gap above the dock; only this
               // shell's scaffold, so pages above it keep Material's margin.
-              data: _snackBarAboveDock(Theme.of(context)),
+              // Only the SnackBar data is captured by the sheets and dialogs
+              // opened from a page, so they keep following the app theme.
+              data: _snackBarAboveDock(SnackBarTheme.of(context)),
               child: Scaffold(
                 extendBody: true,
                 body: SafeArea(bottom: false, child: navigationShell),
