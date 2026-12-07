@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/ui/track_row_cover.dart';
-import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_list_key.dart' show OnlineListKey;
 import '../../state/search/online_play.dart' show playedIdsProvider;
@@ -15,6 +14,7 @@ import 'online_card_cover.dart';
 import 'online_card_lines.dart';
 import 'online_card_open.dart';
 import 'online_favorite_button.dart';
+import 'online_source_name.dart';
 
 /// A card of a `shelf` section or a grid, drawn like the local card of the
 /// same kind: an album a filled card; a track a filled card with `album •
@@ -65,9 +65,7 @@ class OnlineCardTile extends ConsumerWidget {
     final lines = onlineCardLines(
       l10n,
       card,
-      sourceName:
-          ref.watch(installedPluginProvider(listKey.installId)).value?.name ??
-          '',
+      sourceName: watchOnlineSourceName(ref, listKey.installId, card),
     );
     final own = onlineCardFooterExtent(MediaQuery.textScalerOf(context), [
       card,
@@ -79,7 +77,8 @@ class OnlineCardTile extends ConsumerWidget {
         card: card,
         listKey: listKey,
         onPlay: onPlay,
-        builder: (context, onTap) => _card(l10n, lines, playing, onTap),
+        builder: (context, onTap, onMenu) =>
+            _card(l10n, lines, playing, onTap, onMenu),
       ),
     );
   }
@@ -89,7 +88,9 @@ class OnlineCardTile extends ConsumerWidget {
     ({String line2, String? line3}) lines,
     bool playing,
     VoidCallback? onTap,
+    VoidCallback? onMenu,
   ) {
+    final menuLabel = onMenu == null ? null : l10n.libraryMenuMore;
     Widget cover(double side, BorderRadius? radius) => OnlineCardCover(
       installId: listKey.installId,
       card: card,
@@ -109,6 +110,8 @@ class OnlineCardTile extends ConsumerWidget {
           card: card,
         ),
         onTap: onTap,
+        menuLabel: menuLabel,
+        onMenu: onMenu,
         coverBuilder: (context, side) => TrackRowCover(
           picture: cover(side, KGridCard.filledCoverRadius),
           current: playing,
@@ -120,6 +123,8 @@ class OnlineCardTile extends ConsumerWidget {
         title: card.title,
         subtitle: lines.line2,
         onTap: onTap,
+        menuLabel: menuLabel,
+        onMenu: onMenu,
         coverBuilder: (context, side) =>
             cover(side, KGridCard.filledCoverRadius),
       ),
@@ -127,6 +132,8 @@ class OnlineCardTile extends ConsumerWidget {
         title: card.title,
         subtitle: lines.line2,
         onTap: onTap,
+        menuLabel: menuLabel,
+        onMenu: onMenu,
         coverBuilder: (context, side) => cover(side, playlistCoverRadius),
       ),
       OnlineCardKind.artist => KGridCard(
@@ -134,6 +141,8 @@ class OnlineCardTile extends ConsumerWidget {
         title: card.title,
         subtitle: lines.line2,
         onTap: onTap,
+        menuLabel: menuLabel,
+        onMenu: onMenu,
         coverBuilder: (context, side) => cover(side, null),
       ),
     };

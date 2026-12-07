@@ -6,7 +6,6 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/ui/track_row_cover.dart';
-import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
 import 'online_card_cover.dart';
@@ -14,6 +13,7 @@ import 'online_card_lines.dart';
 import 'online_card_open.dart';
 import 'online_favorite_button.dart';
 import 'online_row_actions.dart';
+import 'online_source_name.dart';
 
 /// One row of a `list` section or an album, playlist or artist page. What a
 /// tap and a long press do is [OnlineCardActions]' rule: a track plays through
@@ -69,7 +69,7 @@ class OnlineCardRow extends ConsumerWidget {
       card: card,
       listKey: listKey,
       onPlay: play == null ? null : (_) => play(),
-      builder: (context, onTap) => _row(context, ref, onTap),
+      builder: (context, onTap, _) => _row(context, ref, onTap),
     );
   }
 
@@ -84,9 +84,7 @@ class OnlineCardRow extends ConsumerWidget {
     final lines = onlineCardLines(
       l10n,
       card,
-      sourceName:
-          ref.watch(installedPluginProvider(listKey.installId)).value?.name ??
-          '',
+      sourceName: watchOnlineSourceName(ref, listKey.installId, card),
       showPlays: showPlays,
       showAlbum: showAlbum,
     );

@@ -8,12 +8,12 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/remote_covers.dart';
 import '../../../media/state/remote_cover_colors_provider.dart';
 import '../../../media/state/remote_covers_provider.dart';
-import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart' show copyableLinkProvider;
 import '../../state/search/online_list_key.dart' show OnlineListKey;
 import 'online_card_cover.dart' show onlineCardCoverRef;
 import 'online_card_open.dart';
+import 'online_source_name.dart';
 import 'online_top_result_buttons.dart';
 import 'online_top_result_content.dart';
 import 'online_top_result_text.dart';
@@ -94,18 +94,14 @@ class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
       onPlay: widget.onPlay,
       // Only a card that is not a track and has no page can still have a link
       // that copies; the answer is watched for that card alone.
-      builder: (context, tap) => Consumer(
+      builder: (context, tap, _) => Consumer(
         builder: (context, ref, _) => _surface(
           context,
           tap,
           tap == null && card.kind != OnlineCardKind.track
               ? _linkCopyable(ref)
               : false,
-          ref
-                  .watch(installedPluginProvider(widget.listKey.installId))
-                  .value
-                  ?.name ??
-              '',
+          watchOnlineSourceName(ref, widget.listKey.installId, card),
         ),
       ),
     );

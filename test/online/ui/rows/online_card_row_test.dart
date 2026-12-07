@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/database/tables.dart' show PluginRow;
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
@@ -12,9 +13,21 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../menus/menu_support.dart';
-import '../online_ui_support.dart' show sourceId;
+import '../online_ui_support.dart' show audius, sourceId;
 
 const _list = SearchListKey((installId: sourceId, query: 'q'));
+
+/// The plugin list as a test drives it: loading until [resolve] is called.
+class _SourceGate extends Notifier<AsyncValue<PluginRow?>> {
+  @override
+  AsyncValue<PluginRow?> build() => const AsyncLoading();
+
+  void resolve(PluginRow? row) => state = AsyncData(row);
+}
+
+final _sourceGate = NotifierProvider<_SourceGate, AsyncValue<PluginRow?>>(
+  _SourceGate.new,
+);
 
 AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
 
@@ -186,6 +199,37 @@ void main() {
         ),
       );
       expect(_cards(tester).single.line2, 'Album');
+    });
+
+    testWidgets('the source name joins the kind when the plugin list answers, '
+        'in the same row', (tester) async {
+      await MenuRig().pump(
+        tester,
+        ProviderScope(
+          overrides: [
+            installedPluginProvider(sourceId)
+                .overrideWith((ref) => ref.watch(_sourceGate)),
+          ],
+          child: const OnlineCardRow(
+            card: OnlineCard(
+              kind: OnlineCardKind.playlist,
+              id: 'p',
+              title: 'Chill',
+            ),
+            listKey: _list,
+          ),
+        ),
+      );
+      final row = tester.element(find.byType(OnlineCardRow));
+      expect(_cards(tester).single.line2, 'Playlist');
+      ProviderScope.containerOf(row)
+          .read(_sourceGate.notifier)
+          .resolve(audius());
+      await tester.pump();
+      // The same mounted row, not a new one.
+      expect(tester.element(find.byType(OnlineCardRow)), same(row));
+      expect(_cards(tester).single.line2, 'Playlist · Audius');
+      expect(_cards(tester).single.line3, isNull);
     });
 
     testWidgets('empty strings count as missing', (tester) async {
