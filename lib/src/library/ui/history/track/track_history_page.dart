@@ -68,6 +68,7 @@ class TrackHistoryPage extends ConsumerWidget {
         if (history.list.isEmpty)
           PlaylistStateSliver(
             child: KEmpty(
+              aboveDock: true,
               icon: KIcons.history,
               message: l10n.historyTrackEmpty,
             ),
@@ -83,6 +84,10 @@ class TrackHistoryPage extends ConsumerWidget {
   Widget _empty(AppLocalizations l10n) => HistoryPageFrame(
     title: '',
     showBack: true,
-    child: KEmpty(icon: KIcons.history, message: l10n.historyTrackEmpty),
+    child: KEmpty(
+      aboveDock: true,
+      icon: KIcons.history,
+      message: l10n.historyTrackEmpty,
+    ),
   );
 }

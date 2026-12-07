@@ -31,7 +31,11 @@ class SavedQueuesPage extends ConsumerWidget {
         context,
         async,
         (rows) => rows.isEmpty
-            ? KEmpty(icon: KIcons.queue, message: l10n.savedQueueEmpty)
+            ? KEmpty(
+                aboveDock: true,
+                icon: KIcons.queue,
+                message: l10n.savedQueueEmpty,
+              )
             : _List(rows: rows),
         skeletonRows: true,
         skeletonHeader: const _Note(),

@@ -35,7 +35,9 @@ class KEmptyPage extends StatelessWidget {
           child: Column(
             children: [
               PageHeader(title: title, actions: headerActions),
-              Expanded(child: KEmpty(icon: icon, message: message)),
+              Expanded(
+                child: KEmpty(aboveDock: true, icon: icon, message: message),
+              ),
             ],
           ),
         ),

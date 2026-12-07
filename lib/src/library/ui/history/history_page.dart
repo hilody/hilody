@@ -46,6 +46,7 @@ class HistoryPage extends ConsumerWidget {
             const HistoryRecordingNotice(),
             Expanded(
               child: KEmpty(
+                aboveDock: true,
                 icon: KIcons.history,
                 message: l10n.historyEmptyMessage,
               ),
