@@ -39,11 +39,11 @@ import 'support/online_rows_shots.dart';
 ///
 /// Real app (fixtures `row_*.flac` of `tool/make_fixtures.sh`, light and
 /// dark): Settings > Library row and value, the picker as a sheet (412 x 915)
-/// and as a 344 wide panel, at 200 % text (one column), the arrow keys, the
-/// choice by tapping a card, the library album page and Most played in column
-/// style (a playing and a paused row, the column width at 200 %), an album
-/// page scrolled on desktop while the style changes through the setting, and
-/// the stored value read back from the file by a new store, container and
+/// and as a 344 wide panel, one card per row at 100 % and 200 % text, the
+/// arrow keys, the choice by tapping a card, the library album page and Most
+/// played in column style (a playing and a paused row, the column width at
+/// 200 %), an album page scrolled on desktop while the style changes through
+/// the setting, and the stored value read back from the file by a new store, container and
 /// tree after the app tree is gone.
 ///
 /// Pictures: `numstyle-linux-<light|dark>-<state>.png` (real app) and
@@ -277,7 +277,7 @@ Future<void> _pickerStates(lib.RowsRig r, String view, bool desktop) async {
     KRowNumberStyle.onCover,
     panelWidth: desktop ? 344 : null,
   );
-  expect(look100.oneColumn, isFalse, reason: 'two columns at 100 %');
+  expect(look100.oneColumn, isTrue, reason: 'one column at 100 %');
   // The resting look first: the arrow keys leave a focus ring on a card.
   await r.shot('$view-picker-on-cover');
   await expectArrowsKeepOpen(r, KRowNumberStyle.onCover);
