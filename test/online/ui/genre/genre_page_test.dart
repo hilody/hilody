@@ -4,7 +4,7 @@ import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/see_all/see_all_ref.dart';
 import 'package:kanaru/src/online/ui/genre/genre_head_line.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -122,7 +122,7 @@ void main() {
     ) async {
       final env = await _open(tester);
       await _answer(tester, env, OnlinePage(sections: [_list('Trending', 7)]));
-      expect(find.byType(OnlineSongRow), findsNWidgets(7));
+      expect(find.byType(OnlineCardRow), findsNWidgets(7));
       expect(find.text('7 bài'), findsOneWidget);
       expect(find.text('Trending'), findsNothing);
       expect(byIconButton('Phát'), findsOneWidget);
@@ -165,7 +165,7 @@ void main() {
       );
       env.client.pages[1].answer(failed(OnlineFailureKind.network));
       await tester.pumpAndSettle();
-      expect(find.byType(OnlineSongRow), findsNWidgets(4));
+      expect(find.byType(OnlineCardRow), findsNWidgets(4));
       expect(find.text('Không tải được trang tiếp theo.'), findsOneWidget);
       await tester.tap(find.text('Thử lại'));
       await tester.pump();
@@ -215,14 +215,14 @@ void main() {
     ) async {
       final env = await _open(tester);
       await _answer(tester, env, sectionPage([_list('Hot', 6), _shelf()]));
-      expect(find.byType(OnlineSongRow), findsNWidgets(5));
+      expect(find.byType(OnlineCardRow), findsNWidgets(5));
       await tester.tap(iconButton(KIcons.chevronRight).first);
       await tester.pumpAndSettle();
       expect(
         env.h.locationWithQuery,
         OnlineLocations.seeAll(sourceId, const GenreSeeAll('lofi', 0)),
       );
-      expect(find.byType(OnlineSongRow), findsNWidgets(6));
+      expect(find.byType(OnlineCardRow), findsNWidgets(6));
     });
 
     testWidgets('a shelf has a › to its own Xem tất cả', (tester) async {
@@ -317,7 +317,7 @@ void main() {
         );
         await _answer(tester, env, flatPage(['a', 'b']));
         expect(tester.takeException(), isNull);
-        expect(find.byType(OnlineSongRow), findsNWidgets(2));
+        expect(find.byType(OnlineCardRow), findsNWidgets(2));
       });
     }
 
@@ -325,7 +325,7 @@ void main() {
       final env = await _open(tester, width: 1280);
       await _answer(tester, env, flatPage(['a', 'b']));
       expect(
-        tester.getSize(find.byType(OnlineSongRow).first).width,
+        tester.getSize(find.byType(OnlineCardRow).first).width,
         lessThanOrEqualTo(KLayout.readable),
       );
     });

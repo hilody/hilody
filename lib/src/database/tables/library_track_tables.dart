@@ -192,7 +192,9 @@ class TrackDetails extends Table {
       integer().references(Tracks, #id, onDelete: KeyAction.restrict)();
   TextColumn get comment => text().nullable()();
 
-  /// JSON of tags without a column.
+  /// JSON of tags without a column. Local rows: written by the scanner
+  /// (`releaseDate`, `description`). Online rows: only `OnlineTrackWriter`
+  /// writes it (`online` key: artist and album ids).
   TextColumn get extraTags => text().nullable()();
 
   /// Sidecar `.lrc` locator (path or file id).

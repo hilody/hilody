@@ -139,8 +139,10 @@ void main() {
       );
     });
 
-    testWidgets('album / playlist / artist: artist then subtitle, each '
-        'dropped when missing', (tester) async {
+    testWidgets('album / playlist / artist: owner, else subtitle, else '
+        '"kind · source" on line 2; the subtitle under an owner', (
+      tester,
+    ) async {
       await _pump(
         tester,
         const OnlineCard(
@@ -167,9 +169,48 @@ void main() {
       expect(find.text('50 songs'), findsOneWidget);
       expect(find.text(_en.onlineKindPlaylist), findsNothing);
 
+      // Neither an owner nor a subtitle: the kind and the source, so line 2
+      // is never empty.
       await _pump(tester, artistCard);
       expect(find.text('Dua Lipa'), findsOneWidget);
-      expect(find.text(_en.onlineKindArtist), findsNothing);
+      expect(find.text('${_en.onlineKindArtist} · Audius'), findsOneWidget);
+    });
+
+    testWidgets('artists[] stands in for a missing artist on every kind', (
+      tester,
+    ) async {
+      for (final kind in OnlineCardKind.values) {
+        await _pump(
+          tester,
+          OnlineCard(
+            kind: kind,
+            id: 'k',
+            title: 'Dawn FM',
+            artists: const [
+              CardRef(name: 'The Weeknd'),
+              CardRef(name: 'Lil Wayne'),
+            ],
+          ),
+        );
+        expect(
+          find.text('The Weeknd, Lil Wayne'),
+          findsOneWidget,
+          reason: kind.name,
+        );
+      }
+    });
+
+    testWidgets('a card with neither says "kind · source" for each kind', (
+      tester,
+    ) async {
+      for (final (kind, label) in [
+        (OnlineCardKind.album, _en.onlineKindAlbum),
+        (OnlineCardKind.playlist, _en.onlineKindPlaylist),
+        (OnlineCardKind.artist, _en.onlineKindArtist),
+      ]) {
+        await _pump(tester, OnlineCard(kind: kind, id: 'k', title: 'Dawn FM'));
+        expect(find.text('$label · Audius'), findsOneWidget, reason: label);
+      }
     });
 
     testWidgets('the card reads as "title, line 2, line 3", with buttons '

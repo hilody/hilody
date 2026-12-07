@@ -1,0 +1,119 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/format/duration_clock.dart';
+import '../../../playback/state/playback_providers.dart';
+import '../../../playback/ui/track_row_cover.dart';
+import '../../domain/contract/online_card.dart';
+import '../../state/search/online_play.dart';
+import 'online_card_cover.dart';
+import 'online_card_lines.dart';
+import 'online_card_open.dart';
+import 'online_favorite_button.dart';
+import 'online_row_actions.dart';
+import 'online_source_name.dart';
+
+/// One row of a `list` section or an album, playlist or artist page. What a
+/// tap and a long press do is [OnlineCardActions]' rule: a track plays through
+/// [onPlay] and has a ♥, a ⋮ and a song menu; an album, playlist or artist
+/// opens its page when the plugin declares it, and its card menu; other kinds
+/// do nothing. The row that was last played from this page and is the current
+/// track shows the playing look.
+///
+/// Only a track card is numbered ([rank] or [number]); an album, playlist or
+/// artist card in a numbered list keeps its cover and has no number. The two
+/// lines under the title come from [onlineCardLines].
+class OnlineCardRow extends ConsumerWidget {
+  const OnlineCardRow({
+    super.key,
+    required this.card,
+    required this.listKey,
+    this.rank,
+    this.number,
+    this.positionMax,
+    this.showPlays = false,
+    this.showAlbum = true,
+    this.onPlay,
+  }) : assert(rank == null || number == null, 'a row has one number');
+
+  final OnlineCard card;
+  final OnlineListKey listKey;
+
+  /// Place in a list the plugin ranked (1-based, every card of the list
+  /// counted): the first three are emphasised.
+  final int? rank;
+
+  /// Track number of an album or playlist page (1-based, plugin order).
+  final int? number;
+
+  /// The largest number of the list, so the number column lines up.
+  final int? positionMax;
+
+  /// Third line of a track that has no subtitle: the play count when the
+  /// plugin gave one.
+  final bool showPlays;
+
+  /// Third line of a track that has neither a subtitle nor a shown play
+  /// count: its album name. Off on an album's own page, where it would repeat.
+  final bool showAlbum;
+
+  /// Plays a track row; null = no tap. Ignored for a card that is not a track.
+  final VoidCallback? onPlay;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final play = onPlay;
+    return OnlineCardActions(
+      card: card,
+      listKey: listKey,
+      onPlay: play == null ? null : (_) => play(),
+      builder: (context, onTap, _) => _row(context, ref, onTap),
+    );
+  }
+
+  Widget _row(BuildContext context, WidgetRef ref, VoidCallback? onTap) {
+    final l10n = AppLocalizations.of(context);
+    final id = ref.watch(playedIdsProvider(listKey).select((m) => m[card.id]));
+    final playing = id != null && ref.watch(isCurrentTrackProvider(id));
+    // Only the current row listens to play / pause.
+    final paused = playing && !ref.watch(isPlayingProvider);
+    final duration = card.duration;
+    final track = card.kind == OnlineCardKind.track;
+    final lines = onlineCardLines(
+      l10n,
+      card,
+      sourceName: watchOnlineSourceName(ref, listKey.installId, card),
+      showPlays: showPlays,
+      showAlbum: showAlbum,
+    );
+    return KMediaCard(
+      title: card.title,
+      line2: lines.line2,
+      line3: lines.line3,
+      leading: TrackRowCover(
+        picture: OnlineCardCover(
+          installId: listKey.installId,
+          card: card,
+          dimension: KMediaCard.coverSize,
+          radius: KMediaCard.coverRadius,
+        ),
+        current: playing,
+      ),
+      position: track ? rank ?? number : null,
+      ranked: track && rank != null,
+      positionMax: positionMax,
+      paused: paused,
+      circleLeading: card.kind == OnlineCardKind.artist,
+      top: duration == null ? null : Text(formatClock(duration)),
+      bottom: track
+          ? OnlineFavoriteButton(installId: listKey.installId, card: card)
+          : null,
+      trailing: track ? onlineSongMoreButton(context, card, listKey) : null,
+      current: playing,
+      currentLabel: l10n.libraryNowPlaying,
+      onTap: onTap,
+    );
+  }
+}

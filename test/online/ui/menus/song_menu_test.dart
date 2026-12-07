@@ -15,7 +15,7 @@ import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
 import 'package:kanaru/src/online/ui/menus/online_menu_actions.dart';
 import 'package:kanaru/src/online/ui/menus/online_menu_present.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,7 +48,7 @@ OnlineCard _song({
 final _list = BrowseListKey(browseKey, 0);
 
 Widget _row(OnlineCard card, [OnlineListKey? key]) =>
-    OnlineSongRow(card: card, listKey: key ?? _list, onPlay: () {});
+    OnlineCardRow(card: card, listKey: key ?? _list, onPlay: () {});
 
 AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
 
@@ -327,7 +327,7 @@ void main() {
   testWidgets('two quick presses open one menu', (tester) async {
     final rig = MenuRig();
     await rig.pump(tester, _row(_song()));
-    final context = tester.element(find.byType(OnlineSongRow));
+    final context = tester.element(find.byType(OnlineCardRow));
     final first = openOnlineSongMenu(
       context,
       card: _song(),

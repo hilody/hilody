@@ -17,6 +17,7 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MediaStoreChannel.register(flutterEngine, applicationContext)
+        LinkChannel.register(flutterEngine, applicationContext)
         DocumentChannel.attach(flutterEngine, this, restored)
     }
 

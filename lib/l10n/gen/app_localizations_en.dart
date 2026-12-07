@@ -10859,9 +10859,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get onlineLyricsBadge => 'Lyrics';
-
-  @override
   String onlineGoToArtist(String name) {
     return 'Go to artist: $name';
   }

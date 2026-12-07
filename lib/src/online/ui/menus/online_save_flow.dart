@@ -16,7 +16,7 @@ import '../../state/actions/save_install_guard.dart';
 import '../../state/actions/save_all_loader.dart';
 import '../../state/detail/detail_key.dart';
 import '../../state/online_browse_providers.dart';
-import '../rows/online_card_kind_label.dart';
+import '../detail/detail_lines.dart' show detailFallbackName;
 import 'save_playlist_dialog.dart';
 import 'save_snapshot.dart';
 
@@ -56,8 +56,9 @@ Future<void> _saveAsNewPlaylist(
   final messenger = ScaffoldMessenger.maybeOf(root);
   if (messenger == null) return;
   final installId = snapshot.key.browse.installId;
-  final fallback = l10n.onlineSaveFallbackName(
-    onlineCardKindLabel(l10n, snapshot.key.kind),
+  final fallback = detailFallbackName(
+    l10n,
+    snapshot.key.kind,
     snapshot.sourceName,
   );
   var cards = saveCardsWithTail(snapshot.cards, snapshot.tail);

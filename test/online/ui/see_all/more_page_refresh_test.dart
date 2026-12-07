@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 
 import '../../state/browse/browse_fixtures.dart' show failed;
 
@@ -36,13 +36,13 @@ void main() {
       await tester.pump();
       expect(env.client.pages, hasLength(2));
       expect(env.client.pages[1].next, isNull);
-      expect(find.byType(OnlineSongRow), findsNWidgets(3));
+      expect(find.byType(OnlineCardRow), findsNWidgets(3));
       // A second one while it runs joins it.
       await tester.sendKeyEvent(LogicalKeyboardKey.f5);
       await tester.pump();
       expect(env.client.pages, hasLength(2));
       await answerMore(tester, env, songsPage(2), call: 1);
-      expect(find.byType(OnlineSongRow), findsNWidgets(2));
+      expect(find.byType(OnlineCardRow), findsNWidgets(2));
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
@@ -54,7 +54,7 @@ void main() {
       final env = await openMore(tester);
       await answerMore(tester, env, songsPage(5));
       await tester.fling(
-        find.byType(OnlineSongRow).first,
+        find.byType(OnlineCardRow).first,
         const Offset(0, 400),
         1000,
       );
@@ -72,7 +72,7 @@ void main() {
       await tester.pump();
       env.client.pages[1].answer(failed(OnlineFailureKind.network));
       await tester.pumpAndSettle();
-      expect(find.byType(OnlineSongRow), findsNWidgets(3));
+      expect(find.byType(OnlineCardRow), findsNWidgets(3));
       expect(find.text('Không làm mới được “Top Songs”.'), findsOneWidget);
     });
   });

@@ -28,6 +28,7 @@ Future<DetailHarness> _open(
   List<OnlineCard> tracks = const [],
   List<PageSection>? sections,
   double width = 412,
+  KRowNumberStyle numberStyle = KRowNumberStyle.onCover,
 }) async {
   final h = await pumpDetail(
     tester,
@@ -35,6 +36,7 @@ Future<DetailHarness> _open(
     id: 'ar1',
     nameHint: 'The Weeknd',
     width: width,
+    numberStyle: numberStyle,
   );
   await h.answer(
     tester,
@@ -204,6 +206,33 @@ void main() {
     await tester.pump();
     expect(h.play.calls.single.cards.map((c) => c.id), ['t0', 't1']);
   });
+
+  for (final style in KRowNumberStyle.values) {
+    testWidgets('the top songs have no numbers in the ${style.name} style', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        tracks: [albumSong(0), albumSong(1), albumSong(2)],
+        sections: const [],
+        numberStyle: style,
+      );
+      final cards = tester.widgetList<KMediaCard>(find.byType(KMediaCard));
+      expect(cards, hasLength(3));
+      expect(cards.map((c) => c.position), everyElement(isNull));
+      expect(cards.map((c) => c.ranked), everyElement(isFalse));
+      expect(find.byKey(KMediaCard.numberBadgeKey), findsNothing);
+      expect(find.byKey(KMediaCard.numberColumnKey), findsNothing);
+      // Both styles keep the cover.
+      expect(
+        find.descendant(
+          of: find.byType(KMediaCard),
+          matching: find.byType(KCover),
+        ),
+        findsNWidgets(3),
+      );
+    });
+  }
 
   testWidgets('an album card of the shelf opens its page', (tester) async {
     final h = await _open(

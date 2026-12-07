@@ -8,7 +8,12 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 /// size as the loaded ones, on the same two-column layout. No spinner; a
 /// screen reader hears one "Đang tải".
 class DetailSkeleton extends StatelessWidget {
-  const DetailSkeleton({super.key, this.circle = false});
+  const DetailSkeleton({super.key, this.circle = false, this.numbered = false});
+
+  /// The loaded rows are numbered (an album or playlist page; not an artist's
+  /// top songs), so in the column number style the skeleton rows start with
+  /// an empty number column and nothing shifts when they load.
+  final bool numbered;
 
   /// An artist page: the cover bar is round, like the loaded photo.
   final bool circle;
@@ -24,6 +29,7 @@ class DetailSkeleton extends StatelessWidget {
           SliverToBoxAdapter(
             child: KMediaCardSkeletonList(
               rowCount: 6,
+              numbered: numbered,
               horizontalPadding: libraryRowGutter(context),
             ),
           ),

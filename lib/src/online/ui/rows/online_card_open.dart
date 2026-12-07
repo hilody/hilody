@@ -43,14 +43,16 @@ String? onlineCardPage(
   };
 }
 
-/// The one place that decides what a tap, a long press, a right click and the
-/// menu key do on an online card, on every layout (list row, shelf card, top
-/// result, grid) of every page. [builder] draws the card and gets the tap.
+/// The one place that decides what a tap, a long press, a right click, the
+/// menu key and the screen-reader menu action do on an online card, on every
+/// layout (list row, shelf card, top result, grid) of every page. [builder]
+/// draws the card and gets the tap and the menu opener.
 ///
 /// - A track: tap = [onPlay] with [card] (the caller's queue; null = no tap);
-///   the other gestures open the online song menu of [listKey].
+///   the menu is the online song menu of [listKey].
 /// - An album, playlist or artist whose plugin declares its script: tap =
-///   its page, the other gestures = its card menu (see [_OnlineCardOpen]).
+///   its page, the menu = its card menu. The tapped card's name and owner go
+///   with the push so a page that cannot load can say which one it was.
 /// - Any other card: no tap and no menu.
 class OnlineCardActions extends ConsumerWidget {
   const OnlineCardActions({
@@ -67,70 +69,58 @@ class OnlineCardActions extends ConsumerWidget {
   /// it is on (the song menu leaves that link out).
   final OnlineListKey listKey;
   final PlayCard? onPlay;
-  final Widget Function(BuildContext context, VoidCallback? onTap) builder;
+
+  /// [onMenu] opens the card's menu as the keyboard does (anchored to the
+  /// card); null when the card has none.
+  final Widget Function(
+    BuildContext context,
+    VoidCallback? onTap,
+    VoidCallback? onMenu,
+  )
+  builder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (card.kind != OnlineCardKind.track) {
-      return _OnlineCardOpen(
-        card: card,
-        installId: listKey.installId,
-        builder: builder,
+    final installId = listKey.installId;
+    final VoidCallback? onTap;
+    final void Function({required bool viaKeyboard})? open;
+    if (card.kind == OnlineCardKind.track) {
+      final play = onPlay;
+      onTap = play == null ? null : () => play(card);
+      open = ({required viaKeyboard}) =>
+          openSongMenuOf(context, card, listKey, viaKeyboard: viaKeyboard);
+    } else {
+      final page = onlineCardPage(
+        card,
+        installId,
+        ref.watch(onlineCapabilitiesProvider(installId)),
       );
-    }
-    final play = onPlay;
-    return onlineSongMenuRegion(
-      context,
-      card,
-      listKey,
-      child: builder(context, play == null ? null : () => play(card)),
-    );
-  }
-}
-
-/// The page-and-menu half of [OnlineCardActions] for a card that is not a
-/// track, handed to [builder] as `onOpen`: opens the card's page, or null
-/// when it opens none. The tapped card's name and owner go with the push so a
-/// page that cannot load can say which one it was. A card that opens a page
-/// also opens its menu (long press, right click, menu key): the plugin
-/// declares the script the menu's play needs.
-class _OnlineCardOpen extends ConsumerWidget {
-  const _OnlineCardOpen({
-    required this.card,
-    required this.installId,
-    required this.builder,
-  });
-
-  final OnlineCard card;
-  final String installId;
-  final Widget Function(BuildContext context, VoidCallback? onOpen) builder;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final page = onlineCardPage(
-      card,
-      installId,
-      ref.watch(onlineCapabilitiesProvider(installId)),
-    );
-    final child = builder(
-      context,
-      page == null
+      onTap = page == null
           ? null
           : () => context.push<void>(
               page,
               extra: DetailHint(title: card.title, owner: card.artist),
-            ),
+            );
+      open = page == null
+          ? null
+          : ({required viaKeyboard}) => unawaited(
+              openOnlineCardMenu(
+                context,
+                card: card,
+                installId: installId,
+                viaKeyboard: viaKeyboard,
+              ),
+            );
+    }
+    final opener = open;
+    final child = builder(
+      context,
+      onTap,
+      opener == null ? null : () => opener(viaKeyboard: true),
     );
-    if (page == null) return child;
+    if (opener == null) return child;
     return KContextRegion(
-      onOpen: (at) => unawaited(
-        openOnlineCardMenu(
-          context,
-          card: card,
-          installId: installId,
-          viaKeyboard: at == null,
-        ),
-      ),
+      onOpen: (at) => opener(viaKeyboard: at == null),
       child: child,
     );
   }

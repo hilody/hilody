@@ -121,6 +121,7 @@ class _Loaded extends ConsumerWidget {
       child: switch (state) {
         DetailLoading() => DetailSkeleton(
           circle: kind == OnlineCardKind.artist,
+          numbered: kind != OnlineCardKind.artist,
         ),
         DetailNeedsConfig(:final fieldTitles) => DetailNeedsConfigView(
           installId: installId,

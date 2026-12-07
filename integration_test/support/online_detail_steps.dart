@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/online/ui/detail/online_artist_page.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,7 +59,7 @@ Finder iconTip(String tip) => find.byWidgetPredicate(
       (w is IconButton && w.tooltip == tip),
 );
 
-Finder get songRows => find.byType(OnlineSongRow);
+Finder get songRows => find.byType(OnlineCardRow);
 
 /// Opens the menu of [target] the way the shell does: right click on the
 /// desktop, long press on the phone.

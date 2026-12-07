@@ -1,0 +1,64 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/platform/data/link_opener_android.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final link = Uri.parse('https://audius.co/ed-sheeran/shape-of-you');
+  const channel = MethodChannel('kanaru/links');
+  late List<MethodCall> calls;
+  late AndroidLinkOpener opener;
+
+  void answer(Future<Object?> Function(MethodCall call) handler) {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) {
+          calls.add(call);
+          return handler(call);
+        });
+  }
+
+  setUp(() {
+    calls = [];
+    opener = AndroidLinkOpener();
+  });
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+  });
+
+  test('sends open with the link and returns the answer', () async {
+    answer((_) async => true);
+    expect(await opener.open(link), isTrue);
+    expect(calls.single.method, 'open');
+    expect(calls.single.arguments, {'url': link.toString()});
+    answer((_) async => false);
+    expect(await opener.open(link), isFalse);
+  });
+
+  test('a refused link never reaches the channel', () async {
+    answer((_) async => true);
+    for (final bad in [
+      'http://audius.co/x',
+      'file:///etc/passwd',
+      'intent://x#Intent;end',
+      'https://user@audius.co/x',
+      'https:///x',
+    ]) {
+      expect(await opener.open(Uri.parse(bad)), isFalse, reason: bad);
+    }
+    expect(calls, isEmpty);
+  });
+
+  test('a null answer, an error or a missing plugin give false', () async {
+    answer((_) async => null);
+    expect(await opener.open(link), isFalse);
+    answer((_) async => throw PlatformException(code: 'x', message: '$link'));
+    expect(await opener.open(link), isFalse);
+    answer((_) async => 'not a bool');
+    expect(await opener.open(link), isFalse);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+    expect(await opener.open(link), isFalse);
+  });
+}

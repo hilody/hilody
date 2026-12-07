@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'online_search_shots.dart';
@@ -42,7 +42,7 @@ class PageShots {
       saveShot(tester, shell, brightness, 'source-$name');
 }
 
-Finder get songRows => find.byType(OnlineSongRow);
+Finder get songRows => find.byType(OnlineCardRow);
 
 /// The vertical list of the tab on screen.
 Finder get tabScroll => find.byType(CustomScrollView).hitTestable().first;

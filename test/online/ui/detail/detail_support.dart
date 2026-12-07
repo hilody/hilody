@@ -125,6 +125,7 @@ Future<DetailHarness> pumpDetail(
   List<Override> overrides = const [],
   List<RouteBase> extraRoutes = const [],
   bool open = true,
+  KRowNumberStyle numberStyle = KRowNumberStyle.onCover,
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
@@ -191,7 +192,10 @@ Future<DetailHarness> pumpDetail(
             textScaler: TextScaler.linear(textScale),
             disableAnimations: disableAnimations,
           ),
-          child: Scaffold(body: child),
+          child: KRowNumberStyleScope(
+            style: numberStyle,
+            child: Scaffold(body: child),
+          ),
         ),
         routerConfig: router,
       ),

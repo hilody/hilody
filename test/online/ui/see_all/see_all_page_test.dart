@@ -12,7 +12,7 @@ import 'package:kanaru/src/online/state/browse/source_page_controller.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/state/see_all/see_all_ref.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/online/ui/see_all/online_see_all_page.dart';
@@ -104,14 +104,14 @@ void main() {
     await _open(tester, sections: [listSection('Hot', 7)]);
     expect(find.text('Hot'), findsOneWidget);
     expect(find.text('7 bài'), findsOneWidget);
-    expect(find.byType(OnlineSongRow), findsNWidgets(7));
+    expect(find.byType(OnlineCardRow), findsNWidgets(7));
     expect(find.text('Hết danh sách'), findsOneWidget);
   });
 
   testWidgets('a section of cards only is a grid, no play bar', (tester) async {
     await _open(tester, sections: [_albums(6)]);
     expect(find.byType(OnlineCardTile), findsWidgets);
-    expect(find.byType(OnlineSongRow), findsNothing);
+    expect(find.byType(OnlineCardRow), findsNothing);
     expect(byIconButton('Phát'), findsNothing);
     expect(find.text('Hết danh sách'), findsOneWidget);
   });
@@ -131,7 +131,7 @@ void main() {
     );
     expect(find.text('Fresh'), findsOneWidget);
     expect(find.text('4 bài'), findsOneWidget);
-    expect(find.byType(OnlineSongRow), findsNWidgets(4));
+    expect(find.byType(OnlineCardRow), findsNWidgets(4));
     expect(find.text('Hết danh sách'), findsOneWidget);
   });
 
@@ -154,7 +154,7 @@ void main() {
       ],
     );
     expect(find.byType(OnlineCardTile), findsWidgets);
-    expect(find.byType(OnlineSongRow), findsNothing);
+    expect(find.byType(OnlineCardRow), findsNothing);
     expect(byIconButton('Phát'), findsNothing);
     expect(find.text('Hết danh sách'), findsOneWidget);
   });
@@ -195,7 +195,7 @@ void main() {
     );
     expect(find.semantics.byValue('Đang phát'), findsNothing);
     final container = ProviderScope.containerOf(
-      tester.element(find.byType(OnlineSongRow).first),
+      tester.element(find.byType(OnlineCardRow).first),
     );
     container
         .read(
@@ -328,14 +328,14 @@ void main() {
         brightness: dark ? Brightness.dark : Brightness.light,
       );
       expect(tester.takeException(), isNull);
-      expect(find.byType(OnlineSongRow), findsWidgets);
+      expect(find.byType(OnlineCardRow), findsWidgets);
     });
   }
 
   testWidgets('desktop keeps the readable width', (tester) async {
     await _open(tester, width: 1400);
     expect(tester.takeException(), isNull);
-    expect(find.byType(OnlineSongRow), findsWidgets);
+    expect(find.byType(OnlineCardRow), findsWidgets);
   });
 
   group('a genre section', () {
@@ -369,7 +369,7 @@ void main() {
       expect(env.client.pages, hasLength(1));
       expect(find.text('Hot'), findsOneWidget);
       expect(find.text('7 bài'), findsOneWidget);
-      expect(find.byType(OnlineSongRow), findsNWidgets(7));
+      expect(find.byType(OnlineCardRow), findsNWidgets(7));
       await tester.tap(find.text('Save Your Tears 1'));
       await tester.pump();
       expect(env.play.calls.single.cards, hasLength(7));

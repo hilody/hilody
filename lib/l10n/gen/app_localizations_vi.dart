@@ -10103,9 +10103,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get onlineLyricsBadge => 'Lời';
-
-  @override
   String onlineGoToArtist(String name) {
     return 'Đi tới nghệ sĩ: $name';
   }

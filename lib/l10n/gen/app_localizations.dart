@@ -15939,12 +15939,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 play} other{{count} plays}}'**
   String onlinePlaysCount(int count);
 
-  /// No description provided for @onlineLyricsBadge.
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics'**
-  String get onlineLyricsBadge;
-
   /// No description provided for @onlineGoToArtist.
   ///
   /// In en, this message translates to:

@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/state/browse/source_page_controller.dart';
 import 'package:kanaru/src/online/state/see_all/see_all_ref.dart';
 import 'package:kanaru/src/online/ui/genre/online_genre_list_page.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
 import 'package:kanaru/src/online/ui/see_all/online_more_page.dart';
 
@@ -121,7 +121,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.location, '/online/source/$sourceId/more');
       expect(find.text('Hot'), findsOneWidget);
-      expect(find.byType(OnlineSongRow), findsNWidgets(7));
+      expect(find.byType(OnlineCardRow), findsNWidgets(7));
     });
 
     for (final query in [

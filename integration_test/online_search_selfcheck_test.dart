@@ -27,7 +27,7 @@ import 'package:kanaru/src/online/state/search/online_search_controller.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/state/search/play_queue_cards.dart';
 import 'package:kanaru/src/online/ui/online_root/online_search_root.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
 import 'package:kanaru/src/online/ui/search/online_results_page.dart';
 import 'package:kanaru/src/playback/domain/playback_commands.dart';
@@ -262,7 +262,7 @@ Future<void> _resultsStates(
   await snap('results-loading');
 
   await open(resultsOf(rows: 12));
-  expect(find.byType(OnlineSongRow), findsWidgets);
+  expect(find.byType(OnlineCardRow), findsWidgets);
   await snap('results-top-list-shelf');
 
   // The top result card of every kind (mockup 00-top-result-bg).
@@ -776,7 +776,7 @@ Future<void> _livePath(WidgetTester tester) async {
       if (v is SearchFailed) {
         throw TestFailure('live search failed: ${v.failure.kind.name}');
       }
-      return find.byType(OnlineSongRow).evaluate().length >= 2;
+      return find.byType(OnlineCardRow).evaluate().length >= 2;
     },
     what: 'Audius results for "$query"',
     timeout: const Duration(seconds: 60),
@@ -785,8 +785,8 @@ Future<void> _livePath(WidgetTester tester) async {
 
   final view = c.read(onlineSourceSearchProvider(key)) as SearchResults;
   final queue = playQueueCards(view.sections);
-  final row = find.byType(OnlineSongRow).at(1);
-  final tapped = tester.widget<OnlineSongRow>(row).card;
+  final row = find.byType(OnlineCardRow).at(1);
+  final tapped = tester.widget<OnlineCardRow>(row).card;
   final window = playWindow(queue, indexOfCard(queue, tapped));
   final tracksBefore = await _count(
     db,

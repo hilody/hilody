@@ -4,7 +4,7 @@ import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/ui/detail/detail_route_id.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,7 +40,7 @@ Future<_Opened> _pump(
   final rig = MenuRig(capabilities: capabilities);
   await rig.pump(
     tester,
-    OnlineSongRow(
+    OnlineCardRow(
       card: card,
       listKey: BrowseListKey(browseKey, 0),
       onPlay: () {},

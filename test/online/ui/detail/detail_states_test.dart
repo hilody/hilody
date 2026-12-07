@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_detail.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -26,6 +27,22 @@ Future<DetailHarness> _first(
 }
 
 void main() {
+  for (final (kind, numbered) in [
+    (OnlineCardKind.album, true),
+    (OnlineCardKind.playlist, true),
+    (OnlineCardKind.artist, false),
+  ]) {
+    testWidgets('the ${kind.name} skeleton rows are numbered: $numbered', (
+      tester,
+    ) async {
+      await pumpDetail(tester, kind: kind, nameHint: 'Dawn FM');
+      final skeleton = tester.widget<KMediaCardSkeletonList>(
+        find.byType(KMediaCardSkeletonList),
+      );
+      expect(skeleton.numbered, numbered);
+    });
+  }
+
   testWidgets('an answer with nothing in it is one sentence under the header', (
     tester,
   ) async {

@@ -8,7 +8,7 @@ import 'package:kanaru/src/media/state/remote_covers_provider.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../support/fake_remote_covers.dart';
@@ -61,7 +61,7 @@ void main() {
     final rig = MenuRig();
     await rig.pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: _song,
         listKey: BrowseListKey(browseKey, 0),
         onPlay: () {},
