@@ -21,6 +21,48 @@ void main() {
     expect(MediaQuery.textScalerOf(_appContext(tester)).scale(10), 12.5);
   });
 
+  testWidgets('a system font size change while running reaches dependents', (
+    tester,
+  ) async {
+    final scales = <double>[];
+    await pumpKanaruApp(tester);
+    const probeKey = ValueKey('scale-probe');
+    final navigator = Navigator.of(_appContext(tester), rootNavigator: true);
+    final entry = OverlayEntry(
+      builder: (context) {
+        scales.add(MediaQuery.textScalerOf(context).scale(10));
+        return const Positioned(
+          left: 0,
+          top: 0,
+          child: Material(
+            child: Text('Hello', key: probeKey, style: TextStyle(fontSize: 14)),
+          ),
+        );
+      },
+    );
+    navigator.overlay!.insert(entry);
+    addTearDown(() {
+      if (entry.mounted) entry.remove();
+    });
+    await tester.pump();
+    double height() => tester.getSize(find.byKey(probeKey)).height;
+    final before = height();
+    expect(scales.last, 10);
+
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pump();
+    await tester.pump();
+    expect(scales.last, 20);
+    expect(height(), greaterThan(before));
+
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    await tester.pump();
+    await tester.pump();
+    expect(scales.last, 10);
+    expect(height(), before);
+  });
+
   testWidgets('150 % on a 1.5 system scale is capped at 2.0', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
