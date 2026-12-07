@@ -13,9 +13,9 @@ import 'k_seek_style_card_parts.dart';
 const double _wellGap = 6;
 
 /// What a [KSeekStyleCard] shows inside its frame: the preview well, the title
-/// line ([★] title [⚙]: one line, ellipsis, the marks keep their place), the
-/// caption line and, on the chosen card, the tick badge in the top-right
-/// corner. Excludes the text from semantics: the card node carries the label.
+/// and the caption line. Seek style look: the title line is [★] title [⚙], one
+/// line with an ellipsis, and the chosen card has a tick badge in the top-right
+/// corner. Plain look: the name wraps, with the tick at its end. Excludes the text from semantics: the card node carries the label.
 class SeekStyleCardBody extends StatelessWidget {
   const SeekStyleCardBody({
     super.key,

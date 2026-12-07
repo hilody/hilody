@@ -59,9 +59,10 @@ class KPreviewOption<T> {
 /// is a [KSeekStyleCard]: the chosen one has a 2 px `primary` border and a
 /// small tick badge (the seek style look; options with `customisable` false
 /// get the plain look of [KSeekStyleCard] instead). Tapping chooses at once;
-/// the arrow keys move the choice and the focus (only the focus with [chooseOnArrows] false) while a card
-/// itself (not its ★ or action) has focus. [compact] tightens the gap between
-/// cards (a picker panel). Needs at least one option.
+/// the arrow keys move the choice and the focus (only the focus with
+/// [chooseOnArrows] false) while a card itself (not its ★ or action) has focus.
+/// [compact] tightens the gap between cards (a picker panel). Needs at least
+/// one option.
 class KPreviewCardGroup<T> extends StatefulWidget {
   const KPreviewCardGroup({
     super.key,
