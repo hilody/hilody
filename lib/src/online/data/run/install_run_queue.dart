@@ -50,8 +50,9 @@ class InstallRunQueue {
   /// (after the priority waiters, before the others) and runs once more; cut
   /// twice it is [QueuePreempted]. With [yieldsToPriority] any priority
   /// waiter cuts the body, urgent or not (also one already waiting when the
-  /// body starts), and the second wait is limited by [maxWait] again. A run that finished before the cut landed
-  /// is kept, and the caller's own cancel wins: [QueueRan], no re-run.
+  /// body starts), and the second wait is limited by [maxWait] again. A run
+  /// that finished before the cut landed is kept, and the caller's own cancel
+  /// wins: [QueueRan], no re-run.
   Future<QueueResult<T>> run<T>(
     String installId,
     Future<T> Function(RunCancel turn) body, {

@@ -3,13 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../plugins/data/store/plugin_row_types.dart';
 import '../../../database/tables.dart' show PluginRow;
 import '../../../plugins/domain/package/plugin_kind.dart';
-import '../../../plugins/state/plugin_run_provider.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/online/lyrics_source.dart';
+import '../../domain/online/playing_source_row.dart';
 import '../../domain/online/source_prefs.dart';
 import '../lyrics_settings.dart';
+import 'source_problem.dart';
 
-LyricsSourceOrigin? _originOf(String wire) =>
+/// The origin of a plugin row as the lyrics module knows it; null for one
+/// this build does not know.
+LyricsSourceOrigin? lyricsOriginOf(String wire) =>
     switch (PluginOrigin.fromWire(wire)) {
       PluginOrigin.repo => LyricsSourceOrigin.repo,
       PluginOrigin.file => LyricsSourceOrigin.file,
@@ -48,21 +51,9 @@ final lyricsSourcesProvider = Provider<List<LyricsSource>>((ref) {
   final installed = <LyricsSource>[];
   for (final row in rows) {
     if (!_isLyrics(row)) continue;
-    final origin = _originOf(row.origin);
+    final origin = lyricsOriginOf(row.origin);
     if (origin == null) continue;
-    final pausedUntil = ref.watch(pluginPauseProvider(row.installId));
-    final statusValue = ref.watch(pluginConfigStatusProvider(row.installId));
-    final status = statusValue.value;
-    final SourceProblem? problem;
-    if (statusValue.hasError || (status != null && status.manifest == null)) {
-      problem = SourceProblem.broken;
-    } else if (status != null && status.missingRequired.isNotEmpty) {
-      problem = SourceProblem.needsConfig;
-    } else if (pausedUntil != null) {
-      problem = SourceProblem.paused;
-    } else {
-      problem = null;
-    }
+    final (problem, pausedUntil) = sourceProblemOf(ref, row.installId);
     installed.add(
       LyricsSource(
         id: row.installId,
@@ -78,18 +69,35 @@ final lyricsSourcesProvider = Provider<List<LyricsSource>>((ref) {
   return applySourcePrefs(saved, installed);
 });
 
+/// The whole source list the user orders: the row "Nguồn đang phát" and the
+/// lyrics plugins, in the saved order. With no saved entry the row is first
+/// and on. The plugins arrive already ordered, so applying the saved list
+/// again keeps their order and switches.
+final lyricsSourceListProvider = Provider<List<LyricsSource>>((ref) {
+  final saved = ref.watch(lyricsOnlineSourcesProvider);
+  return applySourcePrefs(withPlayingRow(saved), [
+    playingSourceRow,
+    ...ref.watch(lyricsSourcesProvider),
+  ]);
+});
+
 /// What the user can do to the source list: switch one source and move one.
-/// Each writes the whole list as it will be (`[{id, on}]`), so a plugin that
-/// was never saved gets its place and switch fixed from then on.
+/// Each writes the whole list as it will be (`[{id, on}]`, the row included),
+/// so a source that was never saved gets its place and switch fixed from then
+/// on. Nothing is written until the plugin list is known: before that the
+/// list is just the row, and a write would wipe the saved order.
 class LyricsSourceActions {
   LyricsSourceActions(this._ref);
 
   final Ref _ref;
 
-  /// Returns whether the switch changed (false for an unknown id or the same
-  /// value: nothing is written).
+  bool get _loaded => _ref.read(lyricsSourcesLoadedProvider);
+
+  /// Returns whether the switch changed (false for an unknown id, the same
+  /// value or a list not loaded yet: nothing is written).
   Future<bool> setEnabled(String id, bool on) async {
-    final prefs = prefsOf(_ref.read(lyricsSourcesProvider));
+    if (!_loaded) return false;
+    final prefs = prefsOf(_ref.read(lyricsSourceListProvider));
     final at = prefs.indexWhere((p) => p.id == id);
     if (at < 0 || prefs[at].on == on) return false;
     prefs[at] = SourcePref(id, on: on);
@@ -99,17 +107,29 @@ class LyricsSourceActions {
 
   /// Applies the order the user saw ([orderedIds], from the list on screen)
   /// to the list as it is now: ids that are gone drop out, sources that
-  /// appeared since go after the others in their current order. Nothing is
-  /// written when the order does not change.
+  /// appeared since go after the others in their current order. When
+  /// [orderedIds] lacks the row "Nguồn đang phát" (a list of plugins only)
+  /// the row keeps its present index. Nothing is written when the order does
+  /// not change.
   Future<void> reorder(List<String> orderedIds) async {
-    final fresh = prefsOf(_ref.read(lyricsSourcesProvider));
+    if (!_loaded) return;
+    final fresh = prefsOf(_ref.read(lyricsSourceListProvider));
     final byId = {for (final p in fresh) p.id: p};
+    final keepRow = !orderedIds.contains(playingSourceId);
     final next = <SourcePref>[
       for (final id in orderedIds.toSet())
         if (byId.containsKey(id)) byId[id]!,
     ];
     final placed = {for (final p in next) p.id};
     next.addAll(fresh.where((p) => !placed.contains(p.id)));
+    if (keepRow) {
+      final row = next.indexWhere((p) => p.id == playingSourceId);
+      final at = fresh.indexWhere((p) => p.id == playingSourceId);
+      if (row >= 0 && at >= 0) {
+        final pref = next.removeAt(row);
+        next.insert(at.clamp(0, next.length), pref);
+      }
+    }
     if (next.length == fresh.length &&
         [for (final p in next) p.id].join('\u0000') ==
             [for (final p in fresh) p.id].join('\u0000')) {

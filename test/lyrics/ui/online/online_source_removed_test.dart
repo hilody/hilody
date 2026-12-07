@@ -26,6 +26,11 @@ void main() {
     expect(await _removed(c, 'a'), isFalse);
   });
 
+  test('an installed streaming plugin is not removed', () async {
+    final c = _container(Stream.value([liveRow('a', kind: 'streaming')]));
+    expect(await _removed(c, 'a'), isFalse);
+  });
+
   test('a plugin that is not in the list is removed', () async {
     final c = _container(Stream.value([liveRow('a')]));
     expect(await _removed(c, 'gone'), isTrue);
