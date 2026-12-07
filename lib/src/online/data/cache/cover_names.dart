@@ -4,11 +4,17 @@ import 'package:crypto/crypto.dart';
 
 import '../../../media/domain/cover_files.dart';
 
-/// Folder of one install generation: `sha256(installId | installedAt)`. A
-/// plugin removed and installed again gets a new `installedAt`, so it never
-/// meets the covers of its earlier life.
-String coverGroupName(String installId, int installedAt) => sha256
-    .convert(utf8.encode('${installId.length}:$installId|$installedAt'))
+/// Folder of one source: `sha256(installId | account)`, the account of its
+/// `sources` row (`pluginSourceAccount`). A repository plugin has none, so
+/// its folder has the same name after remove + install. A file or link
+/// install has its own account, so another package never meets its covers.
+String coverGroupName(String installId, String? account) => sha256
+    .convert(
+      utf8.encode(
+        '${installId.length}:$installId|'
+        '${account == null ? '-' : '+$account'}',
+      ),
+    )
     .toString();
 
 final RegExp _groupPattern = RegExp(r'^[0-9a-f]{64}$');

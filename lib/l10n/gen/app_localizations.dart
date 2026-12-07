@@ -12189,6 +12189,24 @@ abstract class AppLocalizations {
   /// **'The .lrc files written next to songs'**
   String get pluginsRemoveKeepLrc;
 
+  /// No description provided for @pluginsRemoveKeepSongsAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs of this source in playlists, Favorites and history (they cannot play until it is installed again)'**
+  String get pluginsRemoveKeepSongsAgain;
+
+  /// No description provided for @pluginsRemoveKeepSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs of this source in playlists, Favorites and history'**
+  String get pluginsRemoveKeepSongs;
+
+  /// No description provided for @pluginsRemoveKeepCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers already downloaded for those songs'**
+  String get pluginsRemoveKeepCovers;
+
   /// No description provided for @pluginsRemoveKeep.
   ///
   /// In en, this message translates to:

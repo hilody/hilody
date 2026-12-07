@@ -3,18 +3,21 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
+import 'package:kanaru/src/database/track_gc.dart' show trackOwnedChildTables;
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/library/data/scan/native_cover_import.dart';
 import 'package:kanaru/src/library/domain/covers/cover_choice.dart';
 import 'package:kanaru/src/library/domain/scan/native_failure.dart';
 import 'package:kanaru/src/media/domain/cover_files.dart';
 import 'package:kanaru/src/media/domain/remote_covers.dart';
+import 'package:kanaru/src/online/data/cache/cover_file_ops.dart';
 import 'package:kanaru/src/online/data/cache/cover_names.dart';
 import 'package:kanaru/src/online/data/cache/online_cover_cache.dart';
-import 'package:kanaru/src/plugins/data/store/plugin_rows.dart';
+import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
+import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 
 import '../../database/support/test_db.dart';
 import '../../playback/support/manual_open_clock.dart';
@@ -67,12 +70,36 @@ class ScriptedImporter implements CoverImporter {
   }
 }
 
+/// Plugin rows whose reads a test can make fail.
+class FlakyRows extends WorldRows {
+  FlakyRows(super.db, {super.clock});
+
+  var liveThrows = false;
+  var liveByIdThrows = false;
+
+  /// Awaited before every `liveById` answer: a test holds a live check.
+  Future<void> Function()? beforeLiveById;
+
+  @override
+  Future<List<PluginRow>> live() {
+    if (liveThrows) return Future.error(StateError('rows unreadable'));
+    return super.live();
+  }
+
+  @override
+  Future<PluginRow?> liveById(String installId) async {
+    await beforeLiveById?.call();
+    if (liveByIdThrows) throw StateError('row unreadable');
+    return super.liveById(installId);
+  }
+}
+
 /// Everything an [OnlineCoverCache] test needs: a plugin database with one
 /// streaming install, an https fake origin, a cache folder, a scripted
 /// importer and a lock set. Call [install] once in `main`.
 class CoverCacheRig {
   late AppDatabase db;
-  late PluginRows rows;
+  late FlakyRows rows;
   late HlsUpstream up;
   late Directory tmp;
   late OnlineCoverCache cache;
@@ -89,7 +116,7 @@ class CoverCacheRig {
   void install() {
     setUp(() async {
       db = openTestDb();
-      rows = WorldRows(db, clock: () => ++_tick);
+      rows = FlakyRows(db, clock: () => ++_tick);
       up = await HlsUpstream.start();
       tmp = Directory.systemTemp.createTempSync('cover_cache_test');
       importer = ScriptedImporter();
@@ -97,6 +124,7 @@ class CoverCacheRig {
       locked.clear();
       lockCalls = 0;
       lockThrows = false;
+      _id = null;
       row = await installRow();
     });
     tearDown(() async {
@@ -110,11 +138,14 @@ class CoverCacheRig {
   /// Builds the cache (start it after seeding [root] if a test needs to).
   OnlineCoverCache start({
     int capBytes = 100 * 1024 * 1024,
+    int sealedCapBytes = 100 * 1024 * 1024,
+    CoverFileOps fileOps = const CoverFileOps(),
     int maxRunning = 4,
     Duration importTimeout = const Duration(seconds: 60),
   }) {
     return cache = OnlineCoverCache(
       rows: rows,
+      database: db,
       lockedIds: () async {
         lockCalls++;
         if (lockThrows) throw StateError('lock check down');
@@ -125,6 +156,8 @@ class CoverCacheRig {
       importer: importer,
       clock: clock,
       capBytes: capBytes,
+      sealedCapBytes: sealedCapBytes,
+      fileOps: fileOps,
       maxRunning: maxRunning,
       importTimeout: importTimeout,
     );
@@ -135,10 +168,14 @@ class CoverCacheRig {
   /// Installs the streaming plugin (again, for the same id): manifests may
   /// not declare `.test` hosts, so [WorldRows] reports them as declared and
   /// the consent is written here in the same transaction.
-  Future<PluginRow> installRow() => rows.transaction(() async {
+  Future<PluginRow> installRow({
+    PluginSource source = repoSource,
+    String? id,
+  }) => rows.transaction(() async {
     final installed = await installStreaming(
       rows,
-      installId: _id,
+      installId: id ?? _id,
+      source: source,
       manifest: streamingWith(hosts: ['example.com']),
     );
     _id = installed.installId;
@@ -151,6 +188,55 @@ class CoverCacheRig {
   });
 
   String? _id;
+
+  /// The `sources.account` of the live install.
+  String? get account => pluginSourceAccount(row);
+
+  /// Writes the track row of [itemId] for the live install (a saved song).
+  Future<void> saveSong(String itemId) async {
+    final writer = OnlineTrackWriter(
+      db,
+      rows,
+      configOf(db, rows),
+      storageOf(db),
+    );
+    await writer.upsertCards(installId, [track(itemId)]);
+  }
+
+  /// Deletes the track row of [itemId] of the install (a song the library no
+  /// longer holds).
+  Future<void> dropSong(String itemId) async {
+    final found = await db
+        .customSelect(
+          'SELECT id FROM tracks WHERE locator = ?',
+          variables: [Variable<String>(itemId)],
+        )
+        .get();
+    for (final r in found) {
+      final id = r.read<int>('id');
+      for (final child in trackOwnedChildTables) {
+        await db.customStatement('DELETE FROM $child WHERE track_id = ?', [id]);
+      }
+      await db.customStatement('DELETE FROM tracks WHERE id = ?', [id]);
+    }
+  }
+
+  /// The ref of a saved song: its row's account, [url] when it has a link.
+  RemoteCoverRef songRef(
+    String itemId, {
+    String? account,
+    String? path,
+    String? installId,
+  }) => RemoteCoverRef(
+    installId: installId ?? this.installId,
+    kind: RemoteCoverKind.track,
+    itemId: itemId,
+    url: path == null ? null : 'https://stream.example.test$path',
+    account: account,
+  );
+
+  /// The folder of the live install, as the cache names it.
+  String get liveGroup => coverGroupName(installId, account);
 
   RemoteCoverRef ref(
     String itemId, {

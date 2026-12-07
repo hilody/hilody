@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 
 import '../../../media/domain/cover_files.dart';
+import 'cover_file_ops.dart';
 import 'cover_names.dart';
 
 final _log = Logger('online.cover');
@@ -44,59 +45,81 @@ Future<void> removeCoverEntity(FileSystemEntity entity) async {
   }
 }
 
+/// What one read of the cache folder found.
+class CoverScan {
+  /// The complete pairs found.
+  final entries = <LruEntry>[];
+
+  /// Group folders that could not be read in full (a failed listing, a
+  /// failed size or time of a pair). They are left alone: not trimmed, not
+  /// swept, not purged in this run.
+  final unreadable = <String>{};
+
+  /// The root itself could not be listed: no folder is known to be empty.
+  var rootUnreadable = false;
+}
+
 /// Reads the cache folder [root] once and cleans it: links, unknown names,
 /// temporary and trash folders and half pairs are deleted, never followed.
-/// A missing root is an empty cache. Returns the complete pairs found.
-Future<List<LruEntry>> scanCoverRoot(Directory root) async {
-  final type = await FileSystemEntity.type(root.path, followLinks: false);
-  if (type != FileSystemEntityType.directory) return const [];
-  final found = <LruEntry>[];
+/// A missing root is an empty cache. A listing or a size that fails is never
+/// read as "empty": the folder is reported in [CoverScan.unreadable] and its
+/// files stay.
+Future<CoverScan> scanCoverRoot(Directory root, CoverFileOps files) async {
+  final result = CoverScan();
+  final type = await files.type(root.path);
+  if (type != FileSystemEntityType.directory) return result;
   List<FileSystemEntity> top;
   try {
-    top = await root.list(followLinks: false).toList();
+    top = await files.list(root);
   } on FileSystemException {
-    return const [];
+    result.rootUnreadable = true;
+    return result;
   }
   for (final entity in top) {
     final name = p.basename(entity.path);
     if (entity is Directory && isCoverGroupName(name)) {
-      found.addAll(await _scanGroup(entity, name));
+      await _scanGroup(entity, name, files, result);
     } else {
-      await removeCoverEntity(entity);
+      await files.delete(entity);
     }
   }
-  return found;
+  return result;
 }
 
-Future<List<LruEntry>> _scanGroup(Directory dir, String group) async {
+Future<void> _scanGroup(
+  Directory dir,
+  String group,
+  CoverFileOps files,
+  CoverScan result,
+) async {
   // item -> cover key -> size -> file
   final byItem = <String, Map<String, Map<CoverSize, File>>>{};
   List<FileSystemEntity> children;
   try {
-    children = await dir.list(followLinks: false).toList();
+    children = await files.list(dir);
   } on FileSystemException {
-    return const [];
+    result.unreadable.add(group);
+    return;
   }
   for (final entity in children) {
     final parsed = entity is File
         ? parseCoverFileName(p.basename(entity.path))
         : null;
     if (parsed == null) {
-      await removeCoverEntity(entity);
+      await files.delete(entity);
       continue;
     }
     ((byItem[parsed.itemKey] ??= {})[parsed.coverKey] ??= {})[parsed.size] =
         entity as File;
   }
-  final entries = <LruEntry>[];
   for (final MapEntry(key: item, value: keys) in byItem.entries) {
     LruEntry? best;
-    for (final MapEntry(key: coverKey, value: files) in keys.entries) {
-      final thumb = files[CoverSize.thumb];
-      final full = files[CoverSize.full];
+    for (final MapEntry(key: coverKey, value: pair) in keys.entries) {
+      final thumb = pair[CoverSize.thumb];
+      final full = pair[CoverSize.full];
       if (thumb == null || full == null) {
-        for (final f in files.values) {
-          await removeCoverEntity(f);
+        for (final f in pair.values) {
+          await files.delete(f);
         }
         continue;
       }
@@ -105,44 +128,50 @@ Future<List<LruEntry>> _scanGroup(Directory dir, String group) async {
           group: group,
           item: item,
           coverKey: coverKey,
-          bytes: await thumb.length() + await full.length(),
-          lastAccess: await full.lastModified(),
+          bytes: await files.length(thumb) + await files.length(full),
+          lastAccess: await files.modified(full),
         );
         if (best == null || entry.lastAccess.isAfter(best.lastAccess)) {
           // A newer pair replaces the older one of the same item.
-          if (best != null) await _removePair(dir, best);
+          if (best != null) await _removePair(dir, best, files);
           best = entry;
         } else {
-          await _removePair(dir, entry);
+          await _removePair(dir, entry, files);
         }
       } on FileSystemException {
-        for (final f in files.values) {
-          await removeCoverEntity(f);
-        }
+        // Unknown size: the pair may be a kept cover. Leave it.
+        result.unreadable.add(group);
       }
     }
-    if (best != null) entries.add(best);
+    if (best != null) result.entries.add(best);
   }
-  return entries;
 }
 
-Future<void> _removePair(Directory dir, LruEntry entry) async {
+Future<void> _removePair(
+  Directory dir,
+  LruEntry entry,
+  CoverFileOps files,
+) async {
   for (final size in CoverSize.values) {
-    await removeCoverEntity(
+    await files.delete(
       File(p.join(dir.path, coverFileName(entry.item, entry.coverKey, size))),
     );
   }
 }
 
-/// Names of the group folders directly under [root] (links not followed).
-Future<List<String>> listCoverGroupFolders(Directory root) async {
+/// Names of the group folders directly under [root] (links not followed);
+/// null when the root cannot be listed.
+Future<List<String>?> listCoverGroupFolders(
+  Directory root,
+  CoverFileOps files,
+) async {
   try {
     return [
-      await for (final e in root.list(followLinks: false))
+      for (final e in await files.list(root))
         if (e is Directory && isCoverGroupName(p.basename(e.path)))
           p.basename(e.path),
     ];
   } on FileSystemException {
-    return const [];
+    return null;
   }
 }

@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 
+import '../../../database/app_database.dart';
 import '../../../library/data/scan/native_cover_import.dart';
 import '../../../media/domain/remote_covers.dart';
 import '../../../playback/data/remote_open_coordinator.dart'
@@ -12,9 +14,11 @@ import '../../../plugins/data/store/plugin_rows.dart';
 import '../proxy/lock_gate.dart';
 import '../proxy/proxy_limits.dart';
 import 'cover_failures.dart';
+import 'cover_file_ops.dart';
 import 'cover_job.dart';
 import 'cover_installs.dart';
 import 'cover_job_queue.dart';
+import 'cover_names.dart';
 import 'cover_pipeline.dart';
 import 'disk_lru.dart';
 
@@ -23,10 +27,13 @@ final _log = Logger('online.cover');
 /// Covers of plugin items on disk. A cached cover needs only a live install;
 /// a download also needs the install unlocked, checked when the job starts
 /// and again once it holds a slot. Removing a plugin cancels its jobs and
-/// deletes its folder; a plugin installed again starts with an empty one.
+/// seals its folder: reads go on, nothing new is stored, and the covers no
+/// library row needs are deleted. A ref of a song whose source is not live
+/// (removed, or another account) only reads that source's folder.
 class OnlineCoverCache implements RemoteCovers {
   OnlineCoverCache({
     required PluginRows rows,
+    required AppDatabase database,
     required Future<Set<String>> Function() lockedIds,
     required Directory root,
     required PluginHttpClient client,
@@ -34,11 +41,19 @@ class OnlineCoverCache implements RemoteCovers {
     OpenClock clock = const SystemOpenClock(),
     ProxyLimits limits = const ProxyLimits(),
     int capBytes = 100 * 1024 * 1024,
+    int sealedCapBytes = 100 * 1024 * 1024,
+    CoverFileOps fileOps = const CoverFileOps(),
     int maxRunning = 4,
     Duration importTimeout = const Duration(seconds: 60),
   }) : _clock = clock,
        _gate = LockGate(lockedIds, clock: clock, limits: limits),
-       _lru = DiskLru(root: root, capBytes: capBytes, now: clock.now),
+       _lru = DiskLru(
+         root: root,
+         capBytes: capBytes,
+         sealedCapBytes: sealedCapBytes,
+         files: fileOps,
+         now: clock.now,
+       ),
        _queue = CoverJobQueue(maxRunning: maxRunning),
        _memory = CoverFailureMemory(now: clock.now) {
     _pipeline = CoverPipeline(
@@ -52,6 +67,7 @@ class OnlineCoverCache implements RemoteCovers {
     );
     _installs = CoverInstalls(
       rows: rows,
+      database: database,
       lru: _lru,
       memory: _memory,
       emit: _emit,
@@ -81,6 +97,11 @@ class OnlineCoverCache implements RemoteCovers {
   RemoteCoverNone _later() =>
       RemoteCoverNone(retryAt: _clock.now().add(_memory.pause));
 
+  /// Completes when the start work and every folder step queued so far have
+  /// ended: the sealed folders are trimmed, stale ones swept.
+  @visibleForTesting
+  Future<void> whenIdle() => _installs.whenIdle();
+
   /// A new empty scratch folder in the cache root (see
   /// [DiskLru.newRootTempDir]); the caller deletes it.
   Future<Directory> newScratchDir() => _lru.newRootTempDir();
@@ -93,16 +114,20 @@ class OnlineCoverCache implements RemoteCovers {
   RemoteCoverLoad load(RemoteCoverRef ref, {bool urgent = false}) {
     if (_closed) return DoneRemoteCoverLoad();
     final item = remoteCoverItemKey(ref);
-    var job = _jobs[item];
+    // A card carries no account: once the install is known it is the live
+    // one's, so a card and a saved song of one live file plugin share a job.
+    final account = ref.account ?? _installs.view(ref.installId)?.account;
+    var job = _jobs[coverJobKey(item, account)];
     final isNew = job == null;
     if (job == null) {
       job = CoverJob(
         itemKey: item,
         installId: ref.installId,
+        account: account,
         urgent: urgent,
         url: ref.url,
       );
-      _jobs[item] = job;
+      _jobs[job.key] = job;
     } else {
       job.url ??= ref.url;
       if (urgent && !job.urgent) {
@@ -125,7 +150,7 @@ class OnlineCoverCache implements RemoteCovers {
   }
 
   void _cancelJob(CoverJob job) {
-    if (_jobs[job.itemKey] == job) _jobs.remove(job.itemKey);
+    if (_jobs[job.key] == job) _jobs.remove(job.key);
     job.cancel.cancel();
     job.slot?.release();
     if (!job.done.isCompleted) job.done.complete(const RemoteCoverNone());
@@ -139,7 +164,7 @@ class OnlineCoverCache implements RemoteCovers {
       _log.warning('cover load failed (${e.runtimeType})');
       result = _later();
     } finally {
-      if (_jobs[job.itemKey] == job) _jobs.remove(job.itemKey);
+      if (_jobs[job.key] == job) _jobs.remove(job.key);
       job.slot?.release();
       if (!job.done.isCompleted) {
         job.done.complete(job.cancelled ? const RemoteCoverNone() : result);
@@ -153,18 +178,18 @@ class OnlineCoverCache implements RemoteCovers {
     await _installs.ready;
     if (_stop(job)) return const RemoteCoverNone();
     final first = _installs.view(job.installId);
-    if (first == null) return const RemoteCoverNone();
+    final live =
+        first != null && (job.account == null || job.account == first.account);
+    if (!live) return _readOnly(job);
     final group = CoverInstalls.groupOfView(first);
-    _installs.record(job.installId, group);
+    await _installs.openFolder(first);
+    if (_stop(job)) return const RemoteCoverNone();
     final hit = await _lru.lookup(group, job.itemKey);
     if (_stop(job)) return const RemoteCoverNone();
-    if (hit != null) {
-      return RemoteCoverFiles(
-        thumbPath: hit.thumbPath,
-        fullPath: hit.fullPath,
-        coverKey: hit.coverKey,
-      );
-    }
+    if (hit != null) return _files(hit);
+    // The folder could not be reopened (the plugin row is unreadable): no
+    // download into it, ask again later.
+    if (_lru.needsReopen(group)) return _later();
     final url = job.url;
     if (url == null) return const RemoteCoverNone();
     final blocked = _memory.blocks(job.itemKey, url);
@@ -194,9 +219,27 @@ class OnlineCoverCache implements RemoteCovers {
     );
   }
 
+  RemoteCoverFiles _files(LruHit hit) => RemoteCoverFiles(
+    thumbPath: hit.thumbPath,
+    fullPath: hit.fullPath,
+    coverKey: hit.coverKey,
+  );
+
+  /// A song whose source is not the live install's: its own folder is read,
+  /// never filled. No request, no gate, no queue slot, no failure memory.
+  Future<RemoteCoverResult> _readOnly(CoverJob job) async {
+    job.readOnly = true;
+    final group = coverGroupName(job.installId, job.account);
+    final hit = await _lru.lookup(group, job.itemKey);
+    if (_stop(job) || hit == null) return const RemoteCoverNone();
+    return _files(hit);
+  }
+
   void _cancelJobsOf(String installId) {
     for (final job
-        in _jobs.values.where((j) => j.installId == installId).toList()) {
+        in _jobs.values
+            .where((j) => j.installId == installId && !j.readOnly)
+            .toList()) {
       _cancelJob(job);
     }
   }
