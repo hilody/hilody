@@ -12,6 +12,8 @@ import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:flutter/widgets.dart'
     show Center, Column, MainAxisSize, Scrollable, ScrollableState, SizedBox;
 
+import 'package:kanaru_ui/kanaru_ui.dart' show KMediaCard;
+
 import 'library_rows_rig.dart';
 
 /// Album page: number badges, empty third line, the same at 200 % text, and
@@ -28,69 +30,82 @@ Future<void> albumPageStates(RowsRig r) async {
     () => r.rowText(rowsAlbumTracks.first).evaluate().isNotEmpty,
     what: 'the album page rows',
   );
-  void expectRows() {
+  Future<void> expectRows() async {
     for (final (i, title) in rowsAlbumTracks.indexed) {
-      final card = r.cardWidget(title);
+      final card = await r.read(title);
       expect(card.line2, 'Kanaru Fixture', reason: '$title line 2');
       expect(card.line3, isNull, reason: '$title line 3 is empty');
       expect(card.positionMax, 101, reason: '$title column width');
       // The track without a number counts as numbered (0) and has no badge.
       expect(card.position, const [1, 2, 101, 0][i], reason: '$title number');
-      expect(r.hasBadge(title), i != 3, reason: '$title badge');
+      expect(await r.badge(title), i != 3, reason: '$title badge');
     }
   }
 
-  expectRows();
+  await expectRows();
+  await r.scrollTop();
   await r.shot('album');
   r.textScale(2);
   await r.settle();
-  expectRows();
+  await expectRows();
+  await r.scrollTop();
   await r.shot('album-200');
   r.resetTextScale();
   await r.settle();
 
   r.selection.toggle(r.ids['IT Row Album 2']!);
   await r.settle();
-  expect(r.cardWidget('IT Row Album 2').selected, isTrue);
-  expect(r.hasBadge('IT Row Album 2'), isFalse, reason: 'selected hides it');
-  expect(r.hasBadge('IT Row Album 1'), isTrue, reason: 'others keep theirs');
-  expect(r.hasBadge('IT Row Album 101'), isTrue);
+  expect(await r.badge('IT Row Album 1'), isTrue, reason: 'others keep theirs');
+  expect(await r.badge('IT Row Album 101'), isTrue);
+  expect((await r.read('IT Row Album 2')).selected, isTrue);
+  expect(await r.badge('IT Row Album 2'), isFalse, reason: 'selected hides it');
   await r.shot('album-selecting');
   r.selection.clear();
   await r.settle();
-  expect(r.hasBadge('IT Row Album 2'), isTrue, reason: 'back after clear');
+  expect(await r.badge('IT Row Album 2'), isTrue, reason: 'back after clear');
 }
 
 /// Most played: rank badges, a selected row hides its rank. The plays are
-/// seeded by the test (see `seedPlays`).
+/// seeded by the test.
 Future<void> mostPlayedStates(RowsRig r) async {
   await r.go(HistoryLocations.mostPlayed);
+  // Any ranked row: on a phone with a long history the seeded songs may
+  // rank low and are reached by scrolling below.
   await r.app.pumpUntil(
-    () => r.rowText(rowsAlbumTracks.first).evaluate().isNotEmpty,
-    what: 'the seeded songs in Most played',
+    () => find
+        .byWidgetPredicate((w) => w is KMediaCard && w.ranked)
+        .evaluate()
+        .isNotEmpty,
+    what: 'a ranked row in Most played',
   );
+  await r.scrollTop();
+  final top = r.tester
+      .widgetList<KMediaCard>(find.byType(KMediaCard))
+      .where((c) => c.ranked)
+      .first;
+  expect(top.position, 1, reason: 'the list starts at rank 1');
+  await r.shot('most-played');
   final seeded = [rowsAlbumTracks.first, rowsAlbumTracks[1], rowsNoArtist];
   for (final title in seeded) {
-    await r.reveal(title);
-    final card = r.cardWidget(title);
+    final card = await r.read(title);
     expect(card.ranked, isTrue, reason: '$title is ranked');
     expect(card.position, greaterThanOrEqualTo(1), reason: '$title rank');
-    expect(r.hasBadge(title), isTrue, reason: '$title rank badge');
+    expect(await r.badge(title), isTrue, reason: '$title rank badge');
   }
   expect(
-    r.cardWidget(rowsNoArtist).line2,
+    (await r.read(rowsNoArtist)).line2,
     r.l10n.libraryInfoUnknownArtist,
     reason: 'no artist tag',
   );
-  await r.shot('most-played');
+  await r.reveal(rowsAlbumTracks[1]);
   r.selection.toggle(r.ids[rowsAlbumTracks[1]]!);
   await r.settle();
-  expect(r.cardWidget(rowsAlbumTracks[1]).selected, isTrue);
-  expect(r.hasBadge(rowsAlbumTracks[1]), isFalse, reason: 'selected hides');
-  expect(r.hasBadge(rowsAlbumTracks.first), isTrue);
+  expect((await r.read(rowsAlbumTracks[1])).selected, isTrue);
+  expect(await r.badge(rowsAlbumTracks[1]), isFalse, reason: 'selected hides');
   await r.shot('most-played-selecting');
   r.selection.clear();
   await r.settle();
+  expect(await r.badge(rowsAlbumTracks[1]), isTrue, reason: 'back after clear');
 }
 
 /// A song without artist tag in Songs, History and the selection panel, an
@@ -138,14 +153,14 @@ Future<void> unknownArtistStates(RowsRig r) async {
   r.tester.state<ScrollableState>(list).position.jumpTo(0);
   await r.tester.pump();
   await r.tester.scrollUntilVisible(
-    bare,
+    bare.first,
     300,
     scrollable: list,
     maxScrolls: 400,
   );
   await r.settle();
   expect(
-    find.descendant(of: bare, matching: find.text(unknown)),
+    find.descendant(of: bare.first, matching: find.text(unknown)),
     findsOneWidget,
     reason: 'album without artist and year',
   );

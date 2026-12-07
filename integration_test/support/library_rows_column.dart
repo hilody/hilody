@@ -81,6 +81,18 @@ Future<void> columnStates(RowsRig r) async {
       );
     }
     await r.shot('column-album');
+    // The playing row's number is the bars; paused, the play glyph.
+    final player = r.container.read(playerControllerProvider);
+    KEqualizerIcon mark() =>
+        r.tester.widget<KEqualizerIcon>(r.ov(find.byType(KEqualizerIcon)));
+    expect(mark().playing, isTrue, reason: 'bars in the column while playing');
+    await player.pause();
+    await r.waitForPlaying(false);
+    await r.settle();
+    expect(mark().playing, isFalse, reason: 'play glyph while paused');
+    await r.shot('column-paused');
+    await player.play();
+    await r.waitForPlaying(true);
     r.textScale(2);
     await r.settle();
     expectColumn('album 200 %');

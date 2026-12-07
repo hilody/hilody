@@ -13,7 +13,9 @@ import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
 import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
-import 'package:kanaru/src/playback/state/queue_view_provider.dart';
+import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
+import 'package:kanaru/src/database/tables/library_track_tables.dart'
+    show TrackStatus;
 import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
 
@@ -36,8 +38,11 @@ import 'support/library_rows_rig.dart';
 /// Needs the fixtures `row_*.flac` of `tool/make_fixtures.sh`. Plays for
 /// Most played / History are written through the app's own play log
 /// (device id `rows-selfcheck`) and removed at the end. Repeat is set to
-/// "one" so the 3 s fixtures keep playing, and put back. The queue is
-/// replaced and playback paused: the previous queue is not restored.
+/// "one" so the 3 s fixtures keep playing, and the stored repeat mode is put
+/// back (a counted repeat, which is not stored, is lost). The queue is
+/// replaced and playback paused: the previous queue is not restored, and the
+/// replaced queue goes into the saved queues, which keep the newest 20, so
+/// with 20 already saved the oldest one is dropped.
 ///
 /// Run (build lock for the compile only, device lock for the run):
 /// ```
@@ -70,8 +75,7 @@ void main() {
         .read(libraryListViewsProvider)
         .of(BrowseList.songs)
         .view;
-    final repeat0 =
-        container.read(queueViewProvider).value?.repeat ?? RepeatMode.off;
+    final repeat0 = container.read(repeatSettingProvider);
     var seeded = false;
 
     /// Runs every restore step, even when an earlier one throws, then
@@ -120,16 +124,30 @@ void main() {
     });
 
     try {
-      final byTitle = await app.trackIdsByTitle();
-      for (final t in [...rowsAlbumTracks, rowsNoArtist]) {
-        final id = byTitle[t];
-        if (id == null) {
-          throw TestFailure(
-            'Fixture "$t" is not in the library: run the '
-            'test with the fixtures of tool/make_fixtures.sh',
-          );
-        }
-        r.ids[t] = TrackId(id);
+      // The scan may still be running, or older rows of the same files may be
+      // marked missing: wait for every fixture to be present.
+      final wanted = [...rowsAlbumTracks, rowsNoArtist];
+      Map<String, int> present = {};
+      await app.pumpUntil(
+        () async {
+          final rows = await container
+              .read(appDatabaseProvider)
+              .customSelect(
+                'SELECT id, title FROM tracks WHERE status = ?',
+                variables: [Variable.withString(TrackStatus.present)],
+              )
+              .get();
+          present = {
+            for (final row in rows)
+              row.read<String>('title'): row.read<int>('id'),
+          };
+          return wanted.every(present.containsKey);
+        },
+        what: 'the row_* fixtures of tool/make_fixtures.sh present in the library',
+        timeout: const Duration(seconds: 120),
+      );
+      for (final t in wanted) {
+        r.ids[t] = TrackId(present[t]!);
       }
       await player.setRepeat(RepeatMode.one);
       seeded = true;
@@ -148,9 +166,17 @@ void main() {
         await songsViewStates(r);
         await columnStates(r);
       }
-    } finally {
-      await restore();
+    } on Object catch (e, st) {
+      // The body's error stays the reported one; a cleanup error is only
+      // logged next to it.
+      try {
+        await restore();
+      } on Object catch (cleanup) {
+        r.log('cleanup failed after the test failed: $cleanup');
+      }
+      Error.throwWithStackTrace(e, st);
     }
+    await restore();
   }, timeout: const Timeout(Duration(minutes: 15)));
 }
 

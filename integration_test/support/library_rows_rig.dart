@@ -133,12 +133,39 @@ class RowsRig {
     final list = listScrollable();
     tester.state<ScrollableState>(list).position.jumpTo(0);
     await tester.pump();
+    // `.first`: History lists a song once per play, so the title repeats.
     await tester.scrollUntilVisible(
-      rowText(title),
+      rowText(title).first,
       300,
       scrollable: list,
       maxScrolls: 400,
     );
+    await settle();
+  }
+
+  /// Makes the row of [title] painted: scrolls to it only when it is not
+  /// built now (a lazy list or the phone's long page may have moved on).
+  /// Call it right before every read, photo or selection of that row.
+  Future<void> ensure(String title) async {
+    if (rowText(title).evaluate().isEmpty) await reveal(title);
+  }
+
+  /// The card of [title], on screen.
+  Future<KMediaCard> read(String title) async {
+    await ensure(title);
+    return cardWidget(title);
+  }
+
+  /// Whether the card of [title], on screen, shows a number badge.
+  Future<bool> badge(String title) async {
+    await ensure(title);
+    return hasBadge(title);
+  }
+
+  /// Back to the top of the page's list, for a screenshot of the header.
+  Future<void> scrollTop() async {
+    final list = listScrollable();
+    tester.state<ScrollableState>(list).position.jumpTo(0);
     await settle();
   }
 
