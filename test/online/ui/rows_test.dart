@@ -164,14 +164,15 @@ void main() {
           ),
         );
         expect(find.text('Dawn FM'), findsOneWidget);
-        expect(find.text('The Weeknd'), findsOneWidget);
-        expect(find.text('2022'), findsOneWidget);
+        final card = tester.widget<KMediaCard>(find.byType(KMediaCard));
+        expect(card.line2, 'The Weeknd');
+        expect(card.line3, '2022');
         expect(find.text('After Hours'), findsNothing);
       },
     );
   }
 
-  testWidgets('a non-track row without artist still shows its subtitle', (
+  testWidgets('a non-track row without artist has its subtitle on line 2', (
     tester,
   ) async {
     await _pump(
@@ -187,7 +188,9 @@ void main() {
         onPlay: () {},
       ),
     );
-    expect(find.text('2022'), findsOneWidget);
+    final card = tester.widget<KMediaCard>(find.byType(KMediaCard));
+    expect(card.line2, '2022');
+    expect(card.line3, isNull);
     expect(find.text(_l10n(tester).libraryInfoUnknownArtist), findsNothing);
   });
 
@@ -336,7 +339,7 @@ void main() {
     expect(covers.loads.single.ref.itemId, 'a');
   });
 
-  testWidgets('a numbered row shows a plain badge and no numbered column', (
+  testWidgets('a numbered row shows a plain badge on its cover', (
     tester,
   ) async {
     await _pump(
@@ -352,7 +355,10 @@ void main() {
     );
     expect(badge.number, 3);
     expect(badge.top, isFalse);
-    expect(tester.widget<KMediaCard>(find.byType(KMediaCard)).position, isNull);
+    // The row hands the number to the card, which draws it by the style.
+    final card = tester.widget<KMediaCard>(find.byType(KMediaCard));
+    expect(card.position, 3);
+    expect(card.ranked, isFalse);
     expect(find.byType(KEqualizerIcon), findsNothing);
   });
 
@@ -400,7 +406,7 @@ void main() {
   });
 
   for (final artist in [null, 'The Weeknd']) {
-    testWidgets('a grid card with artist $artist never shows the subtitle', (
+    testWidgets('a grid album card with artist $artist: line 2 only', (
       tester,
     ) async {
       await _pump(
@@ -419,7 +425,8 @@ void main() {
           ),
         ),
       );
-      expect(find.text('2020'), findsNothing);
+      // The artist, else the subtitle goes up; a grid card has no line 3.
+      expect(find.text('2020'), findsNWidgets(artist == null ? 1 : 0));
       expect(find.text('The Weeknd'), findsNWidgets(artist == null ? 0 : 1));
     });
   }

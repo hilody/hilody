@@ -8,6 +8,7 @@ import '../../domain/contract/online_card.dart';
 import '../../state/search/online_list_key.dart' show OnlineListKey;
 import '../../state/search/online_search_state.dart';
 import '../rows/online_card_open.dart' show PlayCard;
+import '../rows/online_card_lines.dart' show onlineCardFooterExtent;
 import '../rows/online_card_tile.dart';
 import '../rows/online_card_row.dart';
 
@@ -24,6 +25,7 @@ List<Widget> oneKindSlivers(
       : results.sections.first.cards;
   final scaler = MediaQuery.textScalerOf(context);
   if (results.grid) {
+    final footer = onlineCardFooterExtent(scaler, cards);
     return [
       SliverPadding(
         padding: const EdgeInsets.only(top: KSpace.x2),
@@ -31,10 +33,14 @@ List<Widget> oneKindSlivers(
           itemCount: cards.length,
           maxTileWidth: albumCardMaxWidth,
           spacing: albumCardSpacing,
-          footerExtent: KGridCard.footerExtent(scaler),
+          footerExtent: footer,
           padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
-          itemBuilder: (_, i) =>
-              OnlineCardTile(card: cards[i], listKey: listKey, onPlay: onPlay),
+          itemBuilder: (_, i) => OnlineCardTile(
+            card: cards[i],
+            listKey: listKey,
+            onPlay: onPlay,
+            cellFooterExtent: footer,
+          ),
         ),
       ),
     ];

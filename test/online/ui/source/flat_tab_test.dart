@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KMediaCard;
 import 'package:material_ui/material_ui.dart'
     show Color, Brightness, CustomScrollView;
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
@@ -20,6 +21,10 @@ void main() {
     for (final n in ['1', '2', '3', '4']) {
       expect(find.text(n), findsOneWidget);
     }
+    final cards = tester.widgetList<KMediaCard>(find.byType(KMediaCard));
+    expect(cards.map((c) => c.position), [1, 2, 3, 4]);
+    expect(cards.map((c) => c.ranked), everyElement(isTrue));
+    expect(cards.map((c) => c.positionMax), everyElement(4));
   });
 
   testWidgets('an unranked flat list has no numbers', (tester) async {

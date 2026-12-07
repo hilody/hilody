@@ -14,6 +14,7 @@ import '../../state/link/link_open_controller.dart';
 import '../../state/link/link_open_state.dart';
 import '../../state/search/online_play.dart'
     show SearchListKey, playedIdsProvider;
+import '../rows/online_card_lines.dart' show onlineCardFooterExtent;
 import '../rows/online_card_tile.dart';
 import '../rows/online_section.dart' show sectionTitleSliver;
 import '../rows/online_card_row.dart';
@@ -171,6 +172,7 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
     final id = widget.linkKey.installId;
     final text = l10n.onlineFromLinkLine(widget.sourceName, line);
     final scaler = MediaQuery.textScalerOf(context);
+    final footer = onlineCardFooterExtent(scaler, [card]);
     return [
       sectionTitleSliver(l10n.onlineFromLinkTitle, gutter),
       SliverPadding(
@@ -223,10 +225,14 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
           itemCount: 1,
           maxTileWidth: albumCardMaxWidth,
           spacing: albumCardSpacing,
-          footerExtent: KGridCard.footerExtent(scaler),
+          footerExtent: footer,
           padding: EdgeInsets.symmetric(horizontal: gutter),
-          itemBuilder: (_, _) =>
-              OnlineCardTile(card: card, listKey: _listKey, onPlay: _play),
+          itemBuilder: (_, _) => OnlineCardTile(
+            card: card,
+            listKey: _listKey,
+            onPlay: _play,
+            cellFooterExtent: footer,
+          ),
         ),
     ];
   }

@@ -87,7 +87,7 @@ void main() {
     expect(find.text(_en.onlineSaveAsPlaylist), findsNothing);
   });
 
-  testWidgets('the header shows no subtitle when the card has no artist', (
+  testWidgets('the menu header shows no subtitle when the card has no artist', (
     tester,
   ) async {
     const card = OnlineCard(
@@ -100,7 +100,8 @@ void main() {
     await rig.pump(tester, _tile(card));
     await _openMenu(tester, card);
     expect(find.text('Audius'), findsOneWidget);
-    expect(find.text('2022 plugin subtitle'), findsNothing);
+    // Only the card behind the menu shows it (line 2); the header does not.
+    expect(find.text('2022 plugin subtitle'), findsOneWidget);
   });
 
   testWidgets('an artist card has no queue footer', (tester) async {

@@ -10,6 +10,7 @@ import '../../state/browse/browse_queue.dart';
 import '../../state/browse/tab_state.dart';
 import '../../state/search/online_search_state.dart' show PagingFailed;
 import '../../state/search/online_play.dart' show OnlineListKey;
+import '../rows/online_card_lines.dart' show onlineCardFooterExtent;
 import '../rows/online_card_tile.dart';
 import '../rows/online_card_row.dart';
 import '../states/failure_style.dart';
@@ -49,6 +50,7 @@ List<Widget> flatTabSlivers(
   // Nothing yet but a next page: only the footer, which pages on.
   if (cards.isEmpty) return [footer];
   if (isCardGrid(cards)) {
+    final cellFooter = onlineCardFooterExtent(scaler, cards);
     return [
       SliverPadding(
         padding: const EdgeInsets.only(top: KSpace.x2),
@@ -56,12 +58,13 @@ List<Widget> flatTabSlivers(
           itemCount: cards.length,
           maxTileWidth: albumCardMaxWidth,
           spacing: albumCardSpacing,
-          footerExtent: KGridCard.footerExtent(scaler),
+          footerExtent: cellFooter,
           padding: EdgeInsets.symmetric(horizontal: gutter),
           itemBuilder: (_, i) => OnlineCardTile(
             card: cards[i],
             listKey: listKey,
             onPlay: onPlay,
+            cellFooterExtent: cellFooter,
           ),
         ),
       ),
@@ -87,6 +90,7 @@ List<Widget> flatTabSlivers(
             card: cards[i],
             listKey: listKey,
             rank: flat.ranked ? i + 1 : null,
+            positionMax: flat.ranked ? cards.length : null,
             // The row decides by kind: only a track plays.
             onPlay: () => onPlay(cards[i]),
           ),
