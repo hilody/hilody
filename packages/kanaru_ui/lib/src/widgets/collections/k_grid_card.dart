@@ -205,12 +205,13 @@ class KGridCard extends StatelessWidget {
   Widget _filledCard(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final brightness = Theme.of(context).brightness;
     const shape = RoundedRectangleBorder(borderRadius: _filledRadius);
     // Same colours as a song row in the same state.
     final ink = current
         ? scheme.onPrimaryContainer
         : selected
-        ? scheme.onSecondaryContainer
+        ? KRowColors.onSelected(scheme, brightness)
         : scheme.onSurface;
     final soft = current || selected
         ? ink.withValues(alpha: KRowColors.containerSoftAlpha)
@@ -221,7 +222,7 @@ class KGridCard extends StatelessWidget {
       color: current
           ? Colors.transparent
           : selected
-          ? scheme.secondaryContainer
+          ? KRowColors.selected(scheme, brightness)
           : scheme.onSurface.withValues(alpha: 0.06),
       shape: shape,
       child: InkWell(

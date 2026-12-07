@@ -18,11 +18,17 @@ class KMediaCardSkeletonList extends StatelessWidget {
     this.roundCover = false,
     this.header,
     this.rowCount,
+    this.numbered = false,
   }) : assert(rowCount == null || rowCount >= 0);
 
   /// A fixed number of rows instead of filling the height: for a skeleton
   /// inside a page that scrolls as a whole (drawn as a plain column).
   final int? rowCount;
+
+  /// The real list is numbered: each skeleton row has no number yet
+  /// (`position: 0`), so in the column style it draws an empty number column
+  /// in place of the cover block, like the loaded rows.
+  final bool numbered;
 
   final double horizontalPadding;
   final bool roundCover;
@@ -55,6 +61,7 @@ class KMediaCardSkeletonList extends StatelessWidget {
                       child: KMediaCard(
                         title: '',
                         loading: true,
+                        position: numbered ? 0 : null,
                         circleLeading: roundCover,
                       ),
                     ),
@@ -75,6 +82,7 @@ class KMediaCardSkeletonList extends StatelessWidget {
               (context, i) => KMediaCard(
                 title: '',
                 loading: true,
+                position: numbered ? 0 : null,
                 circleLeading: roundCover,
               ),
               childCount: count,

@@ -1,11 +1,10 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../media/domain/cover_files.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
-import '../../../playback/state/playback_providers.dart';
+import '../../../playback/ui/song_playing_overlay.dart';
 import '../../../playback/ui/track_cover.dart';
 
 /// The cover of a song row: the picture, the playing mark over it and the
@@ -82,26 +81,6 @@ class SongTileCover extends StatelessWidget {
 
 const double _badgeInset = 4;
 
-/// Over the cover of the playing song (rows and grid cards): a 45 % scrim
-/// with the equalizer bars.
-class SongPlayingOverlay extends StatelessWidget {
-  const SongPlayingOverlay({super.key, required this.radius});
-
-  final BorderRadius radius;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.scrim.withValues(alpha: 0.45),
-        borderRadius: radius,
-      ),
-      child: Center(child: _PlayingMark(color: scheme.onPrimary)),
-    );
-  }
-}
-
 /// Key of the track number badge (tests find it by this).
 const Key songTileBadgeKey = ValueKey('song-tile-number-badge');
 
@@ -152,15 +131,4 @@ class _NumberBadge extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Equalizer bars; the only part of a tile that watches play / pause.
-class _PlayingMark extends ConsumerWidget {
-  const _PlayingMark({this.color});
-
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      KEqualizerIcon(playing: ref.watch(isPlayingProvider), color: color);
 }

@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_color_utilities/material_color_utilities.dart'
+    show Hct;
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,5 +34,40 @@ void main() {
 
   test('secondary text on a playing or selected row is 85 %', () {
     expect(KRowColors.containerSoftAlpha, 0.85);
+  });
+
+  group('selected fill', () {
+    test('light uses the fixed secondary pair', () {
+      final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF3366CC));
+      expect(
+        KRowColors.selected(scheme, Brightness.light),
+        scheme.secondaryFixedDim,
+      );
+      expect(
+        KRowColors.onSelected(scheme, Brightness.light),
+        scheme.onSecondaryFixed,
+      );
+    });
+
+    test('dark is secondary at tone 40 with white text, for any seed', () {
+      for (final seed in const [
+        Color(0xFF3366CC),
+        Color(0xFFCC3355),
+        Color(0xFF88AA22),
+      ]) {
+        final scheme = ColorScheme.fromSeed(
+          seedColor: seed,
+          brightness: Brightness.dark,
+        );
+        final fill = KRowColors.selected(scheme, Brightness.dark);
+        expect(Hct.fromInt(fill.toARGB32()).tone, closeTo(40, 1));
+        expect(KRowColors.onSelected(scheme, Brightness.dark), Colors.white);
+        // White on tone 40 is at least 4.5:1.
+        expect(
+          (1.05) / (fill.computeLuminance() + 0.05),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+    });
   });
 }

@@ -192,12 +192,40 @@ void main() {
       expect(byCheckState(KCheckState.on), findsOneWidget);
     });
 
-    testWidgets('selected: secondaryContainer, no gradient', (tester) async {
+    for (final brightness in Brightness.values) {
+      testWidgets(
+        'selected (${brightness.name}): the multi-select fill, no gradient',
+        (tester) async {
+          useWindow(tester, const Size(400, 800));
+          final scheme = buildKanaruTheme(brightness: brightness).colorScheme;
+          await tester.pumpWidget(
+            host(_card(selected: true), brightness: brightness),
+          );
+          expect(
+            _material(tester).color,
+            KRowColors.selected(scheme, brightness),
+          );
+          expect(_gradient(tester), isNull);
+        },
+      );
+    }
+
+    testWidgets('selected without the cover mark keeps secondaryContainer', (
+      tester,
+    ) async {
       useWindow(tester, const Size(400, 800));
       final scheme = buildKanaruTheme(brightness: Brightness.light).colorScheme;
-      await tester.pumpWidget(host(_card(selected: true)));
+      await tester.pumpWidget(
+        host(
+          KMediaCard(
+            title: 'Title',
+            selected: true,
+            coverMark: false,
+            style: KMediaCardStyle.flat,
+          ),
+        ),
+      );
       expect(_material(tester).color, scheme.secondaryContainer);
-      expect(_gradient(tester), isNull);
     });
   });
 
@@ -481,7 +509,7 @@ void main() {
             check('$k handle', ratio(plain.handle, bg), 3);
             check('$k heart-on', ratio(plain.heart, bg), 3);
           }
-          // Selected: opaque secondaryContainer. Playing: both gradient ends.
+          // Selected: the opaque multi-select fill. Playing: both gradient ends.
           final sel = await paint(selected: true);
           final cur = await paint(current: true);
           final g = cur.gradient! as LinearGradient;

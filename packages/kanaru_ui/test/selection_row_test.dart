@@ -645,6 +645,40 @@ void main() {
     }
     expect(lefts, [24, 24]);
   });
+
+  _pickerTintTest();
+}
+
+void _pickerTintTest() {
+  for (final brightness in Brightness.values) {
+    testWidgets('a selected picker media row is drawn secondaryContainer, not '
+        'the multi-select fill (${brightness.name})', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(
+        host(
+          const SelectionRow.media(
+            mediaTitle: 'A',
+            cover: SizedBox.square(dimension: 56),
+            selected: true,
+            alikeOptions: true,
+          ),
+          brightness: brightness,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final scheme = buildKanaruTheme(brightness: brightness).colorScheme;
+      final material = tester.widget<Material>(
+        find
+            .descendant(
+              of: find.byType(KMediaCard),
+              matching: find.byType(Material),
+            )
+            .first,
+      );
+      expect(material.color, scheme.secondaryContainer);
+      expect(material.color, isNot(KRowColors.selected(scheme, brightness)));
+    });
+  }
 }
 
 /// Tint colour currently painted behind the row (the ShapeDecoration fill).

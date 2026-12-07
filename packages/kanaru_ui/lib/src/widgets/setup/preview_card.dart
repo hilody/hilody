@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../layout/form_factor.dart';
 import '../../tokens/k_space.dart';
 import 'k_seek_style_card.dart';
+import 'k_seek_style_card_body.dart' show plainNameLineCount;
 
 /// One card of a [KPreviewCardGroup]: a [preview] picture of the choice, its
 /// [title] and a one-line [caption].
@@ -17,7 +18,8 @@ class KPreviewOption<T> {
     required this.value,
     required this.preview,
     required this.title,
-    required this.caption,
+    this.caption,
+    this.customisable = true,
     this.fallback = false,
     this.fallbackLabel,
     this.selectedHint,
@@ -26,12 +28,20 @@ class KPreviewOption<T> {
   }) : assert(
          !fallback || fallbackLabel != null,
          'a ★ needs the words a screen reader says for it',
+       ),
+       assert(
+         customisable || !fallback,
+         'the plain look has no ★: it belongs to the seek style look',
        );
 
   final T value;
   final Widget preview;
   final String title;
-  final String caption;
+  final String? caption;
+
+  /// Tapping the chosen card again opens its options (the seek style page).
+  /// False is a plain preview choice: see [KSeekStyleCard.customisable].
+  final bool customisable;
   final bool fallback;
   final String? fallbackLabel;
   final String? selectedHint;
@@ -47,15 +57,20 @@ class KPreviewOption<T> {
 /// in a grid whose column count the group picks itself: 2 on the mobile
 /// shell, 3 on the desktop shell, 1 from 200 % text ([columnsFor]). Every card
 /// is a [KSeekStyleCard]: the chosen one has a 2 px `primary` border and a
-/// small tick badge. Tapping chooses at once; the arrow keys move the choice
-/// and the focus while a card itself (not its ★ or action) has focus. Needs
-/// at least one option.
+/// small tick badge (the seek style look; options with `customisable` false
+/// get the plain look of [KSeekStyleCard] instead). Tapping chooses at once;
+/// the arrow keys move the choice and the focus (only the focus with
+/// [chooseOnArrows] false) while a card itself (not its ★ or action) has focus.
+/// [compact] tightens the gap between cards (a picker panel). Needs at least
+/// one option.
 class KPreviewCardGroup<T> extends StatefulWidget {
   const KPreviewCardGroup({
     super.key,
     required this.options,
     required this.selected,
     required this.onChanged,
+    this.chooseOnArrows = true,
+    this.compact = false,
   }) : assert(options.length >= 1, 'preview cards need at least one option');
 
   /// Text scale from which the cards stack in one column.
@@ -73,6 +88,13 @@ class KPreviewCardGroup<T> extends StatefulWidget {
   final List<KPreviewOption<T>> options;
   final T selected;
   final ValueChanged<T> onChanged;
+
+  /// The arrow keys move the choice with the focus. False: they only move the
+  /// focus, and Enter / Space / a tap choose (a picker that closes on a choice).
+  final bool chooseOnArrows;
+
+  /// The gap between cards is 8 instead of 12 (the picker panel on desktop).
+  final bool compact;
 
   @override
   State<KPreviewCardGroup<T>> createState() => _KPreviewCardGroupState<T>();
@@ -145,19 +167,21 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
     if (next < 0 || next >= _nodes.length) return KeyEventResult.handled;
     _nodes[next].requestFocus();
     // An unreadable card is only focused: choosing it is a tap's job.
-    if (!widget.options[next].unreadable) {
+    if (widget.chooseOnArrows && !widget.options[next].unreadable) {
       widget.onChanged(widget.options[next].value);
     }
     return KeyEventResult.handled;
   }
 
-  Widget _card(int i) {
+  Widget _card(int i, int nameLines) {
     final option = widget.options[i];
     final selected = option.value == widget.selected;
     return KSeekStyleCard(
       preview: option.preview,
       title: option.title,
       caption: option.caption,
+      customisable: option.customisable,
+      nameLines: nameLines,
       focusNode: _nodes[i],
       selected: selected,
       fallback: option.fallback,
@@ -180,7 +204,7 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
       onKeyEvent: _onKey,
       child: LayoutBuilder(
         builder: (context, box) {
-          const gap = KSpace.x3;
+          final gap = widget.compact ? KSpace.x2 : KSpace.x3;
           final columns = KPreviewCardGroup.columnsFor(
             FormFactor.of(context),
             MediaQuery.textScalerOf(context).scale(1),
@@ -188,12 +212,22 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
           // Floored so rounding never pushes the last card of a row to the next.
           final width = ((box.maxWidth - gap * (columns - 1)) / columns)
               .floorToDouble();
+          // Cards of one row are as tall as their longest plain name needs
+          // (measured bold). One column or no plain card: nothing extra.
+          var nameLines = 1;
+          if (columns > 1) {
+            for (final o in widget.options) {
+              if (o.customisable) continue;
+              final lines = plainNameLineCount(context, o.title, width);
+              if (lines > nameLines) nameLines = lines;
+            }
+          }
           return Wrap(
             spacing: gap,
             runSpacing: gap,
             children: [
               for (var i = 0; i < widget.options.length; i++)
-                SizedBox(width: width, child: _card(i)),
+                SizedBox(width: width, child: _card(i, nameLines)),
             ],
           );
         },

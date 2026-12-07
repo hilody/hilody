@@ -13,11 +13,16 @@ const double _ringOffset = 2;
 /// One choice card: a [preview] picture in a lighter well, a [title] and a
 /// one-line [caption].
 ///
-/// The chosen card ([selected]) has a 2 px `primary` border, a tick badge in
-/// its top-right corner and a ⚙ mark at the end of its title line. [fallback]
-/// puts a passive ★ before the title. Both marks are pictures, never buttons:
-/// the whole card is the one button and nothing inside it takes focus. The
-/// title is one line with an ellipsis at every text scale.
+/// Seek style look ([customisable] true): the chosen card ([selected]) has a
+/// 2 px `primary` border, a tick badge in its top-right corner and a ⚙ mark at
+/// the end of its title line. [fallback] puts a passive ★ before the title.
+/// Both marks are pictures, never buttons: the whole card is the one button and
+/// nothing inside it takes focus. The title is one line with an ellipsis at
+/// every text scale.
+///
+/// Plain look ([customisable] false): no ⚙, no ★, no top-right badge; a tick at
+/// the end of the name line, a 1 px `outlineVariant` border while not chosen,
+/// and a name that wraps freely.
 ///
 /// An [unreadable] card keeps its place in the grid and looks like the others
 /// except for the error border, tile and caption.
@@ -30,9 +35,11 @@ class KSeekStyleCard extends StatefulWidget {
     super.key,
     required this.preview,
     required this.title,
-    required this.caption,
     required this.selected,
     required this.onTap,
+    this.caption,
+    this.customisable = true,
+    this.nameLines = 1,
     this.focusNode,
     this.fallback = false,
     this.fallbackLabel,
@@ -41,12 +48,27 @@ class KSeekStyleCard extends StatefulWidget {
   }) : assert(
          !fallback || fallbackLabel != null,
          'a ★ needs the words a screen reader says for it',
+       ),
+       assert(
+         customisable || !fallback,
+         'the plain look has no ★: it belongs to the seek style look',
        );
 
   final Widget preview;
   final String title;
-  final String caption;
+  final String? caption;
   final bool selected;
+
+  /// True (default): the seek style page look, a ⚙ on the chosen card, a tick
+  /// badge top-end and no border while not chosen; tapping the chosen card
+  /// again opens its options. False: a plain preview choice, no ⚙, a
+  /// [KCheckMark] at the end of the name line, a 1 px `outlineVariant` border
+  /// while not chosen (2 px `primary` and a bold name when chosen).
+  final bool customisable;
+
+  /// Plain look only: lines of room kept for the name (a group sets it from
+  /// its longest name when cards share a row, so they are equally tall).
+  final int nameLines;
 
   /// Tap, Enter or Space on the card.
   final VoidCallback onTap;
@@ -123,7 +145,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
       hint: [
         if (selected && widget.selectedHint != null) widget.selectedHint!,
         if (widget.fallback) widget.fallbackLabel!,
-        widget.caption,
+        if (widget.caption != null) widget.caption!,
       ].join('. '),
       onTap: widget.onTap,
       // The ring is a sibling, not a wrapper: it appears and disappears with
@@ -167,8 +189,10 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                                 ? scheme.primary
                                 : widget.unreadable
                                 ? scheme.error.withValues(alpha: 0.55)
-                                : const Color(0x00000000),
-                            width: 2,
+                                : widget.customisable
+                                ? const Color(0x00000000)
+                                : scheme.outlineVariant,
+                            width: selected || widget.customisable ? 2 : 1,
                           ),
                         ),
                       ),
@@ -176,6 +200,8 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                         preview: widget.preview,
                         title: widget.title,
                         caption: widget.caption,
+                        customisable: widget.customisable,
+                        nameLines: widget.nameLines,
                         selected: selected,
                         fallback: widget.fallback,
                         unreadable: widget.unreadable,

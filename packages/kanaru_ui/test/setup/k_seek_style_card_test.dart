@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:kanaru_ui/src/widgets/setup/k_seek_style_card_parts.dart'
+    show SeekStyleOptionsMark;
 import 'package:material_ui/material_ui.dart';
 
 import '../support/finders.dart';
@@ -386,4 +390,277 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('customisable false and no caption', () {
+    Widget card({
+      required bool customisable,
+      required bool selected,
+      String? caption,
+      bool reduceMotion = false,
+    }) => host(
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 200,
+          child: KSeekStyleCard(
+            preview: const SizedBox(height: 40),
+            title: 'Cột',
+            caption: caption,
+            customisable: customisable,
+            selected: selected,
+            onTap: () {},
+          ),
+        ),
+      ),
+      reduceMotion: reduceMotion,
+    );
+
+    Border? border(WidgetTester tester) {
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(KSeekStyleCard),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      final shape = (box.decoration as ShapeDecoration).shape;
+      return Border.fromBorderSide((shape as RoundedRectangleBorder).side);
+    }
+
+    double tickOpacity(WidgetTester tester) => tester
+        .widget<AnimatedOpacity>(
+          find.ancestor(
+            of: find.byType(KCheckMark),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+
+    testWidgets(
+      'chosen: tick on the name line, no options mark, 2 px primary',
+      (tester) async {
+        await tester.pumpWidget(card(customisable: false, selected: true));
+        await tester.pumpAndSettle();
+        expect(find.byType(SeekStyleOptionsMark), findsNothing);
+        expect(byCheckState(KCheckState.on), findsOneWidget);
+        final mark = tester.getRect(find.byType(KCheckMark));
+        final name = tester.getRect(find.text('Cột'));
+        expect(mark.size, const Size(18, 18));
+        expect(mark.left, greaterThanOrEqualTo(name.right));
+        final cardRect = tester.getRect(find.byType(KSeekStyleCard));
+        expect(mark.right, lessThan(cardRect.right));
+        expect(mark.right, greaterThan(cardRect.right - 20));
+        final b = border(tester)!.top;
+        expect(b.width, 2);
+        expect(
+          b.color,
+          Theme.of(tester.element(find.text('Cột'))).colorScheme.primary,
+        );
+      },
+    );
+
+    testWidgets('not chosen: no mark and 1 px outlineVariant border', (
+      tester,
+    ) async {
+      await tester.pumpWidget(card(customisable: false, selected: false));
+      await tester.pumpAndSettle();
+      expect(tickOpacity(tester), 0, reason: 'no ring when not chosen');
+      final b = border(tester)!.top;
+      expect(b.width, 1);
+      expect(
+        b.color,
+        Theme.of(tester.element(find.text('Cột'))).colorScheme.outlineVariant,
+      );
+    });
+
+    testWidgets('the border never moves the card', (tester) async {
+      await tester.pumpWidget(card(customisable: false, selected: false));
+      final off = tester.getSize(find.byType(KSeekStyleCard));
+      final title = tester.getTopLeft(find.text('Cột'));
+      await tester.pumpWidget(card(customisable: false, selected: true));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(KSeekStyleCard)), off);
+      expect(tester.getTopLeft(find.text('Cột')), title);
+    });
+
+    testWidgets('customisable keeps the options mark and no border', (
+      tester,
+    ) async {
+      await tester.pumpWidget(card(customisable: true, selected: true));
+      expect(find.byType(SeekStyleOptionsMark), findsOneWidget);
+      await tester.pumpWidget(card(customisable: true, selected: false));
+      expect(border(tester)!.top.color, const Color(0x00000000));
+    });
+
+    testWidgets('a null caption reserves no lines and adds no hint', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(card(customisable: false, selected: false));
+      final bare = tester.getSize(find.byType(KSeekStyleCard)).height;
+      expect(tester.getSemantics(find.byType(KSeekStyleCard)).hint, isEmpty);
+      await tester.pumpWidget(
+        card(customisable: false, selected: false, caption: 'Mô tả'),
+      );
+      expect(
+        tester.getSize(find.byType(KSeekStyleCard)).height,
+        greaterThan(bare + 20),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('reduced motion: the tick is there at once', (tester) async {
+      await tester.pumpWidget(
+        card(customisable: false, selected: true, reduceMotion: true),
+      );
+      expect(tickOpacity(tester), 1);
+    });
+  });
+
+  group('plain card names in the real picker widths', () {
+    setUpAll(() async {
+      // The test font is far wider than the bundled one: load the real face.
+      final loader = FontLoader('Nunito');
+      for (final f in ['Regular', 'Medium', 'Bold']) {
+        final bytes = File('../../assets/fonts/Nunito-$f.ttf')
+            .readAsBytesSync();
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+      }
+      await loader.load();
+    });
+
+    const names = [
+      ('Trên bìa', 'Cột số, không bìa'),
+      ('On the cover', 'Number column, no cover'),
+    ];
+    // (label, group width, compact): the 344 panel and a 360 phone sheet.
+    const places = [
+      ('desktop panel', 344.0 - 24, true),
+      ('phone sheet', 328.0, false),
+    ];
+
+    Widget group(
+      double width,
+      bool compact,
+      String chosen,
+      List<String> titles, {
+      double textScale = 1,
+    }) => host(
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: width,
+          child: KPreviewCardGroup<String>(
+            compact: compact,
+            selected: chosen,
+            onChanged: (_) {},
+            options: [
+              for (final n in titles)
+                KPreviewOption<String>(
+                  value: n,
+                  preview: const SizedBox(height: 40),
+                  title: n,
+                  customisable: false,
+                ),
+            ],
+          ),
+        ),
+      ),
+      textScale: textScale,
+    );
+
+    double cardHeight(WidgetTester tester) =>
+        tester.getSize(find.byType(KSeekStyleCard).first).height;
+
+    for (final scale in [1.0, 1.5]) {
+      for (final (place, width, compact) in places) {
+        for (final (a, b) in names) {
+          for (final chosen in [a, b]) {
+            testWidgets('$place, "$a" / "$b", "$chosen" chosen, text x$scale', (
+              tester,
+            ) async {
+              await tester.pumpWidget(
+                group(width, compact, chosen, [a, b], textScale: scale),
+              );
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+              for (final element in find.byType(RichText).evaluate()) {
+                final text = (element.widget as RichText).text.toPlainText();
+                if (text != a && text != b) continue;
+                final paragraph = element.renderObject! as RenderParagraph;
+                expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+                // The whole name is painted: every laid-out line box sits
+                // inside the paragraph, and the paragraph inside its card.
+                final boxes = paragraph.getBoxesForSelection(
+                  TextSelection(baseOffset: 0, extentOffset: text.length),
+                );
+                final bottom = boxes
+                    .map((x) => x.bottom)
+                    .reduce((m, v) => v > m ? v : m);
+                expect(bottom, lessThanOrEqualTo(paragraph.size.height + 0.5));
+                final rect =
+                    paragraph.localToGlobal(Offset.zero) & paragraph.size;
+                final card = find
+                    .ancestor(
+                      of: find.byWidget(element.widget),
+                      matching: find.byType(KSeekStyleCard),
+                    )
+                    .first;
+                final cardRect = tester.getRect(card);
+                expect(cardRect.contains(rect.topLeft), isTrue, reason: text);
+                expect(
+                  cardRect.contains(rect.bottomRight - const Offset(.5, .5)),
+                  isTrue,
+                  reason: text,
+                );
+              }
+              final heights = {
+                for (final e in find.byType(KSeekStyleCard).evaluate())
+                  (e.renderObject! as RenderBox).size.height,
+              };
+              expect(heights, hasLength(1), reason: 'equal card heights');
+              final before = cardHeight(tester);
+              await tester.pumpWidget(
+                group(width, compact, chosen == a ? b : a, [
+                  a,
+                  b,
+                ], textScale: scale),
+              );
+              await tester.pumpAndSettle();
+              expect(
+                cardHeight(tester),
+                before,
+                reason: 'choosing: same height',
+              );
+            });
+          }
+        }
+      }
+    }
+
+    testWidgets('two short names in a 393 sheet are one line tall', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        group(393 - 32, false, 'Trên bìa', ['Trên bìa', 'Cột số']),
+      );
+      await tester.pumpAndSettle();
+      final short = cardHeight(tester);
+      await tester.pumpWidget(
+        group(328, false, 'Trên bìa', ['Trên bìa', 'Cột số, không bìa']),
+      );
+      await tester.pumpAndSettle();
+      expect(short, lessThan(cardHeight(tester)));
+    });
+
+    testWidgets('one column reserves nothing extra', (tester) async {
+      await tester.pumpWidget(group(328, false, 'Cột', ['Cột']));
+      await tester.pumpAndSettle();
+      final one = cardHeight(tester);
+      await tester.pumpWidget(group(328, false, 'Cột', ['Cột', 'Số']));
+      await tester.pumpAndSettle();
+      expect(cardHeight(tester), one, reason: 'short names: no empty line');
+    });
+  });
 }

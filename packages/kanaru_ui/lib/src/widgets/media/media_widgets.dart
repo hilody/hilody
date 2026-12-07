@@ -41,3 +41,4 @@ export 'now_playing_scroll_page.dart';
 export 'now_playing_split_geometry.dart';
 export 'now_playing_split_layout.dart';
 export 'k_cover_number_badge.dart';
+export 'k_playing_overlay.dart';

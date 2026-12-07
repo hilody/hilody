@@ -207,6 +207,41 @@ void main() {
     handle.dispose();
   });
 
+  for (final brightness in Brightness.values) {
+    testWidgets(
+      'a selected filled card uses the multi-select fill (${brightness.name})',
+      (tester) async {
+        useWindow(tester, const Size(400, 800));
+        await tester.pumpWidget(
+          host(
+            SizedBox(
+              width: 180,
+              child: KGridCard(
+                filled: true,
+                title: 'T',
+                selected: true,
+                coverBuilder: (context, side) =>
+                    SizedBox.square(dimension: side),
+                onTap: () {},
+              ),
+            ),
+            brightness: brightness,
+          ),
+        );
+        final scheme = buildKanaruTheme(brightness: brightness).colorScheme;
+        final material = tester.widget<Material>(
+          find
+              .descendant(
+                of: find.byType(KGridCard),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(material.color, KRowColors.selected(scheme, brightness));
+      },
+    );
+  }
+
   testWidgets('a semantics note is read by screen readers, never drawn', (
     tester,
   ) async {
