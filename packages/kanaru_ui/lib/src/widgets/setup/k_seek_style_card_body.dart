@@ -24,7 +24,7 @@ class SeekStyleCardBody extends StatelessWidget {
     required this.selected,
     this.caption,
     this.customisable = true,
-    this.reserveNameLines = false,
+    this.nameLines = 1,
     required this.fallback,
     this.unreadable = false,
   });
@@ -37,9 +37,9 @@ class SeekStyleCardBody extends StatelessWidget {
   /// See [KSeekStyleCard.customisable].
   final bool customisable;
 
-  /// Plain choice only: keep room for two name lines, so cards side by side
-  /// stay equally tall.
-  final bool reserveNameLines;
+  /// Plain look only ([customisable] false): lines of room kept for the name,
+  /// so cards side by side stay equally tall. The name itself wraps freely.
+  final int nameLines;
   final bool fallback;
 
   /// An error tile with `error_circle` replaces [preview]; the caption is in
@@ -147,7 +147,7 @@ class SeekStyleCardBody extends StatelessWidget {
             _PlainName(
               title: title,
               selected: selected,
-              reserveTwoLines: reserveNameLines,
+              lines: nameLines,
               animate: animate,
             ),
           if (caption != null)
@@ -203,35 +203,74 @@ class SeekStyleCardBody extends StatelessWidget {
   }
 }
 
+/// Size of the tick at the end of a plain card's name line.
+const double _plainTickSize = 18;
+
+/// Gap between a plain card's name and its tick.
+const double _plainTickGap = KSpace.x2;
+
+/// Vertical room above and below a plain card's name.
+const double _plainNameInset = KSpace.x1;
+
+/// Width a plain card's name is laid out in, for a card [cardWidth] wide: the
+/// card's padding, the gap and the tick come off. The one place the layout and
+/// [plainNameLineCount] both take it from.
+double plainNameWidth(double cardWidth) =>
+    cardWidth - 2 * KSpace.x3 - _plainTickGap - _plainTickSize;
+
+/// The style a plain card's name is drawn in (`bodyMedium`, w400, w700 when
+/// [selected]).
+TextStyle plainNameStyle(BuildContext context, {required bool selected}) =>
+    Theme.of(context).textTheme.bodyMedium!
+        .copyWith(fontWeight: selected ? FontWeight.w700 : FontWeight.w400);
+
+/// Lines [title] takes in a plain card [cardWidth] wide, measured in the bold
+/// style so choosing the card never changes it. Uses the same inherited text
+/// style, strut, text scaler and direction as the drawn name.
+int plainNameLineCount(BuildContext context, String title, double cardWidth) {
+  final style = plainNameStyle(context, selected: true);
+  final painter = TextPainter(
+    text: TextSpan(
+      text: title,
+      style: DefaultTextStyle.of(context).style.merge(style),
+    ),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+    strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+  );
+  try {
+    painter.layout(maxWidth: plainNameWidth(cardWidth));
+    return painter.computeLineMetrics().length.clamp(1, 1000);
+  } finally {
+    painter.dispose();
+  }
+}
+
 /// The name line of a plain choice card ([KSeekStyleCard.customisable] false):
-/// `bodyMedium`, w400 (w700 when chosen), up to two lines, with the 18 dp tick
-/// at the bottom end. With [reserveTwoLines] two lines of room are kept, so
-/// cards side by side are equally tall. A name right at the wrap limit may
-/// take another line when it turns bold; choosing closes the picker, so this
-/// is accepted.
+/// `bodyMedium`, w400 (w700 when chosen), wrapping freely, with the 18 dp tick
+/// centred on its last line. [lines] lines of room are kept (the group sets it
+/// from the longest name of a row); a name right at the wrap limit is measured
+/// bold, so choosing never moves anything.
 class _PlainName extends StatelessWidget {
   const _PlainName({
     required this.title,
     required this.selected,
-    required this.reserveTwoLines,
+    required this.lines,
     required this.animate,
   });
 
   final String title;
   final bool selected;
-  final bool reserveTwoLines;
+  final int lines;
   final bool animate;
 
   @override
   Widget build(BuildContext context) {
-    final base = Theme.of(context).textTheme.bodyMedium!;
-    final style = base.copyWith(
-      fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
-    );
+    final style = plainNameStyle(context, selected: selected);
     // A laid-out line is a whole number of logical pixels tall.
     final line =
-        (MediaQuery.textScalerOf(context).scale(base.fontSize!) *
-                (base.height ?? 1))
+        (MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+                (style.height ?? 1))
             .ceilToDouble();
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -239,15 +278,11 @@ class _PlainName extends StatelessWidget {
         Expanded(
           child: ExcludeSemantics(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: KSpace.x1),
+              padding: const EdgeInsets.symmetric(vertical: _plainNameInset),
               child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: reserveTwoLines ? 2 * line : line,
-                ),
+                constraints: BoxConstraints(minHeight: lines * line),
                 child: Text(
                   title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                   style: style,
                   strutStyle: StrutStyle.fromTextStyle(
                     style,
@@ -259,10 +294,10 @@ class _PlainName extends StatelessWidget {
           ),
         ),
         Padding(
-          // Centred on the last name line (20 dp line, 18 dp mark).
-          padding: const EdgeInsetsDirectional.only(
-            start: KSpace.x2,
-            bottom: KSpace.x1 + 1,
+          // Centred on the last name line at every text scale.
+          padding: EdgeInsetsDirectional.only(
+            start: _plainTickGap,
+            bottom: _plainNameInset + (line - _plainTickSize) / 2,
           ),
           // Only the chosen card shows the tick; its room stays so the name
           // never moves.
@@ -270,7 +305,10 @@ class _PlainName extends StatelessWidget {
             child: AnimatedOpacity(
               opacity: selected ? 1 : 0,
               duration: animate ? KMotion.fast : Duration.zero,
-              child: const KCheckMark(state: KCheckState.on, size: 18),
+              child: const KCheckMark(
+                state: KCheckState.on,
+                size: _plainTickSize,
+              ),
             ),
           ),
         ),

@@ -13,11 +13,16 @@ const double _ringOffset = 2;
 /// One choice card: a [preview] picture in a lighter well, a [title] and a
 /// one-line [caption].
 ///
-/// The chosen card ([selected]) has a 2 px `primary` border, a tick badge in
-/// its top-right corner and a ⚙ mark at the end of its title line. [fallback]
-/// puts a passive ★ before the title. Both marks are pictures, never buttons:
-/// the whole card is the one button and nothing inside it takes focus. The
-/// title is one line with an ellipsis at every text scale.
+/// Seek style look ([customisable] true): the chosen card ([selected]) has a
+/// 2 px `primary` border, a tick badge in its top-right corner and a ⚙ mark at
+/// the end of its title line. [fallback] puts a passive ★ before the title.
+/// Both marks are pictures, never buttons: the whole card is the one button and
+/// nothing inside it takes focus. The title is one line with an ellipsis at
+/// every text scale.
+///
+/// Plain look ([customisable] false): no ⚙, no ★, no top-right badge; a tick at
+/// the end of the name line, a 1 px `outlineVariant` border while not chosen,
+/// and a name that wraps freely.
 ///
 /// An [unreadable] card keeps its place in the grid and looks like the others
 /// except for the error border, tile and caption.
@@ -34,7 +39,7 @@ class KSeekStyleCard extends StatefulWidget {
     required this.onTap,
     this.caption,
     this.customisable = true,
-    this.reserveNameLines = false,
+    this.nameLines = 1,
     this.focusNode,
     this.fallback = false,
     this.fallbackLabel,
@@ -43,6 +48,10 @@ class KSeekStyleCard extends StatefulWidget {
   }) : assert(
          !fallback || fallbackLabel != null,
          'a ★ needs the words a screen reader says for it',
+       ),
+       assert(
+         customisable || !fallback,
+         'the plain look has no ★: it belongs to the seek style look',
        );
 
   final Widget preview;
@@ -57,9 +66,9 @@ class KSeekStyleCard extends StatefulWidget {
   /// while not chosen (2 px `primary` and a bold name when chosen).
   final bool customisable;
 
-  /// Plain choice only: reserve two name lines (a group with several columns
-  /// sets it so cards side by side are equally tall).
-  final bool reserveNameLines;
+  /// Plain look only: lines of room kept for the name (a group sets it from
+  /// its longest name when cards share a row, so they are equally tall).
+  final int nameLines;
 
   /// Tap, Enter or Space on the card.
   final VoidCallback onTap;
@@ -192,7 +201,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                         title: widget.title,
                         caption: widget.caption,
                         customisable: widget.customisable,
-                        reserveNameLines: widget.reserveNameLines,
+                        nameLines: widget.nameLines,
                         selected: selected,
                         fallback: widget.fallback,
                         unreadable: widget.unreadable,

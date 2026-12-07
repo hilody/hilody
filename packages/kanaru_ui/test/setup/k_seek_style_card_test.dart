@@ -540,88 +540,127 @@ void main() {
       ('phone sheet', 328.0, false),
     ];
 
-    for (final (place, width, compact) in places) {
-      for (final (a, b) in names) {
-        for (final chosen in [a, b]) {
-          testWidgets('$place, "$a" / "$b", "$chosen" chosen', (tester) async {
-            await tester.pumpWidget(
-              host(
-                Align(
-                  alignment: Alignment.topLeft,
-                  child: SizedBox(
-                    width: width,
-                    child: KPreviewCardGroup<String>(
-                      compact: compact,
-                      selected: chosen,
-                      onChanged: (_) {},
-                      options: [
-                        for (final n in [a, b])
-                          KPreviewOption<String>(
-                            value: n,
-                            preview: const SizedBox(height: 40),
-                            title: n,
-                            customisable: false,
-                          ),
-                      ],
-                    ),
-                  ),
+    Widget group(
+      double width,
+      bool compact,
+      String chosen,
+      List<String> titles, {
+      double textScale = 1,
+    }) => host(
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: width,
+          child: KPreviewCardGroup<String>(
+            compact: compact,
+            selected: chosen,
+            onChanged: (_) {},
+            options: [
+              for (final n in titles)
+                KPreviewOption<String>(
+                  value: n,
+                  preview: const SizedBox(height: 40),
+                  title: n,
+                  customisable: false,
                 ),
-              ),
-            );
-            await tester.pumpAndSettle();
-            for (final element in find.byType(RichText).evaluate()) {
-              final text = element.widget as RichText;
-              if (text.text.toPlainText() != a &&
-                  text.text.toPlainText() != b) {
-                continue;
-              }
-              expect(
-                (element.renderObject! as RenderParagraph).didExceedMaxLines,
-                isFalse,
-                reason: text.text.toPlainText(),
+            ],
+          ),
+        ),
+      ),
+      textScale: textScale,
+    );
+
+    double cardHeight(WidgetTester tester) =>
+        tester.getSize(find.byType(KSeekStyleCard).first).height;
+
+    for (final scale in [1.0, 1.5]) {
+      for (final (place, width, compact) in places) {
+        for (final (a, b) in names) {
+          for (final chosen in [a, b]) {
+            testWidgets('$place, "$a" / "$b", "$chosen" chosen, text x$scale', (
+              tester,
+            ) async {
+              await tester.pumpWidget(
+                group(width, compact, chosen, [a, b], textScale: scale),
               );
-            }
-            final heights = {
-              for (final e in find.byType(KSeekStyleCard).evaluate())
-                (e.renderObject! as RenderBox).size.height,
-            };
-            expect(heights, hasLength(1), reason: 'equal card heights');
-          });
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+              for (final element in find.byType(RichText).evaluate()) {
+                final text = (element.widget as RichText).text.toPlainText();
+                if (text != a && text != b) continue;
+                final paragraph = element.renderObject! as RenderParagraph;
+                expect(paragraph.didExceedMaxLines, isFalse, reason: text);
+                // The whole name is painted: every laid-out line box sits
+                // inside the paragraph, and the paragraph inside its card.
+                final boxes = paragraph.getBoxesForSelection(
+                  TextSelection(baseOffset: 0, extentOffset: text.length),
+                );
+                final bottom = boxes
+                    .map((x) => x.bottom)
+                    .reduce((m, v) => v > m ? v : m);
+                expect(bottom, lessThanOrEqualTo(paragraph.size.height + 0.5));
+                final rect =
+                    paragraph.localToGlobal(Offset.zero) & paragraph.size;
+                final card = find
+                    .ancestor(
+                      of: find.byWidget(element.widget),
+                      matching: find.byType(KSeekStyleCard),
+                    )
+                    .first;
+                final cardRect = tester.getRect(card);
+                expect(cardRect.contains(rect.topLeft), isTrue, reason: text);
+                expect(
+                  cardRect.contains(rect.bottomRight - const Offset(.5, .5)),
+                  isTrue,
+                  reason: text,
+                );
+              }
+              final heights = {
+                for (final e in find.byType(KSeekStyleCard).evaluate())
+                  (e.renderObject! as RenderBox).size.height,
+              };
+              expect(heights, hasLength(1), reason: 'equal card heights');
+              final before = cardHeight(tester);
+              await tester.pumpWidget(
+                group(width, compact, chosen == a ? b : a, [
+                  a,
+                  b,
+                ], textScale: scale),
+              );
+              await tester.pumpAndSettle();
+              expect(
+                cardHeight(tester),
+                before,
+                reason: 'choosing: same height',
+              );
+            });
+          }
         }
       }
     }
 
-    testWidgets('one column reserves no empty name line', (tester) async {
-      Future<double> height(int count) async {
-        await tester.pumpWidget(
-          host(
-            Align(
-              alignment: Alignment.topLeft,
-              child: SizedBox(
-                width: 328,
-                child: KPreviewCardGroup<int>(
-                  selected: 0,
-                  onChanged: (_) {},
-                  options: [
-                    for (var i = 0; i < count; i++)
-                      KPreviewOption<int>(
-                        value: i,
-                        preview: const SizedBox(height: 40),
-                        title: 'Cột',
-                        customisable: false,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        return tester.getSize(find.byType(KSeekStyleCard).first).height;
-      }
+    testWidgets('two short names in a 393 sheet are one line tall', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        group(393 - 32, false, 'Trên bìa', ['Trên bìa', 'Cột số']),
+      );
+      await tester.pumpAndSettle();
+      final short = cardHeight(tester);
+      await tester.pumpWidget(
+        group(328, false, 'Trên bìa', ['Trên bìa', 'Cột số, không bìa']),
+      );
+      await tester.pumpAndSettle();
+      expect(short, lessThan(cardHeight(tester)));
+    });
 
-      // One option is one column (no second line kept); two share a row.
-      expect(await height(1), lessThan(await height(2)));
+    testWidgets('one column reserves nothing extra', (tester) async {
+      await tester.pumpWidget(group(328, false, 'Cột', ['Cột']));
+      await tester.pumpAndSettle();
+      final one = cardHeight(tester);
+      await tester.pumpWidget(group(328, false, 'Cột', ['Cột', 'Số']));
+      await tester.pumpAndSettle();
+      expect(cardHeight(tester), one, reason: 'short names: no empty line');
     });
   });
 }
