@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show Axis, Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -13,22 +14,107 @@ import 'online_rows_shots.dart';
 String styleTag(RowsRig rig) =>
     rig.style.value == KRowNumberStyle.column ? 'column-' : '';
 
-/// Waits for the shelves of the first tab.
-Future<void> waitForShelves(WidgetTester tester) => waitUntil(
-  tester,
-  () => gridCard('After Hours').evaluate().isNotEmpty,
-  'the shelves of the first tab',
-);
-
-/// Opens the tab titled [title] and waits for [ready] to be built.
-Future<void> openTab(WidgetTester tester, String title, Finder ready) async {
-  await tester.tap(find.text(title));
+/// Waits for the shelves of the first tab, going back to that tab when
+/// another one is open (the pager builds only the tab on screen).
+Future<void> waitForShelves(WidgetTester tester) async {
+  const first = 'Khám phá';
+  final shelves = gridCard('After Hours');
+  if (shelves.evaluate().isEmpty && find.text(first).evaluate().isNotEmpty) {
+    await tester.tap(find.text(first).first);
+    await tester.pump();
+  }
   await waitUntil(
     tester,
-    () => ready.evaluate().isNotEmpty,
-    'the tab "$title" to show $ready',
+    () => shelves.evaluate().isNotEmpty,
+    'the shelves of the first tab',
   );
-  await settleFor(tester, 300);
+}
+
+/// Opens the tab titled [title] and waits for [ready] to be built, once: the
+/// source home keeps a tab it has loaded alive, and while the pager slides
+/// the card of the tab being left is in the window as well.
+Future<void> openTab(WidgetTester tester, String title, Finder ready) async {
+  await tester.tap(find.text(title));
+  // The slide and the scripted answer, then the check.
+  await settleFor(tester, 800);
+  await waitUntil(
+    tester,
+    () => ready.evaluate().length == 1,
+    'the tab "$title" to show $ready alone',
+  );
+}
+
+/// Brings the shelf card titled [title] on screen (a shelf builds only the
+/// cards near its window), then checks it with [expectTile].
+Future<void> shelfTile(
+  WidgetTester tester,
+  OnlineCardKind kind,
+  String title, {
+  required String subtitle,
+  String? detail,
+}) async {
+  await revealItem(tester, gridCard(title));
+  expectTile(tester, kind, title, subtitle: subtitle, detail: detail);
+}
+
+/// The four kinds of the mixed shelf, one card each.
+const mixedShelfCards = [
+  'Save Your Tears',
+  'Midnights',
+  'Pop Rising',
+  'Billie Eilish',
+];
+
+/// Shots of the mixed shelf "Dành cho bạn", title and every card in full
+/// (lines and bottoms). When the shelf is wider than the window (a phone) a
+/// second shot, `<state>-end`, shows the far end; together the shots must
+/// have shown every one of the four kinds whole. [canExceed]: the shelf can
+/// be higher than the page (large text), then its top and what the window
+/// holds are the shot.
+Future<void> mixedShelfShots(
+  WidgetTester tester,
+  RowsShots shot,
+  String state, {
+  bool canExceed = false,
+}) async {
+  final seen = <String>{};
+  void collect() {
+    final width = tester.view.physicalSize.width / tester.view.devicePixelRatio;
+    for (final t in mixedShelfCards) {
+      final card = gridCard(t);
+      if (card.evaluate().isEmpty) continue;
+      final rect = tester.getRect(card);
+      if (rect.left >= -0.5 && rect.right <= width + 0.5) seen.add(t);
+    }
+  }
+
+  final first = gridCard(mixedShelfCards.first);
+  await revealItem(tester, first);
+  await scrollShelvesToStart(tester);
+  List<Finder> subjects() => [
+    sectionTitle('Dành cho bạn'),
+    shelfOf(gridCard(mixedShelfCards.first)),
+  ];
+  await shotOf(tester, shot, state, subjects(), canExceed: canExceed);
+  collect();
+  final position = Scrollable.of(
+    tester.element(first),
+    axis: Axis.horizontal,
+  ).position;
+  if (position.maxScrollExtent > 0) {
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump(const Duration(milliseconds: 200));
+    collect();
+    await shotOf(tester, shot, '$state-end', [
+      sectionTitle('Dành cho bạn'),
+      shelfOf(gridCard(mixedShelfCards.last)),
+    ], canExceed: canExceed);
+  }
+  expect(
+    seen,
+    unorderedEquals(mixedShelfCards),
+    reason: 'the shots of the mixed shelf show all four kinds whole',
+  );
 }
 
 /// Source home, first tab: the shelves of albums, songs, playlists and
@@ -42,34 +128,52 @@ Future<void> shelvesStates(
   await waitForShelves(tester);
   const album = OnlineCardKind.album;
   const track = OnlineCardKind.track;
-  expectTile(tester, album, 'After Hours', subtitle: 'The Weeknd');
-  expectTile(tester, album, 'Dawn FM', subtitle: '2022 · 16 bài');
-  expectTile(tester, album, 'Starboy', subtitle: 'Album · $rowsSource');
+  await shelfTile(tester, album, 'After Hours', subtitle: 'The Weeknd');
+  await shelfTile(tester, album, 'Dawn FM', subtitle: '2022 · 16 bài');
+  await shelfTile(tester, album, 'Starboy', subtitle: 'Album · $rowsSource');
   await revealItem(tester, gridCard('Shape of You'));
-  expectTile(
+  await shelfTile(
     tester,
     track,
     'Blinding Lights',
     subtitle: 'The Weeknd',
     detail: 'After Hours • 3:20',
   );
-  expectTile(
+  await shelfTile(
     tester,
     track,
     'Perfect Duet',
     subtitle: 'Ed Sheeran, Beyoncé',
     detail: 'Divide • 4:19',
   );
-  expectTile(tester, track, 'Levitating', subtitle: unknown, detail: '3:23');
-  expectTile(tester, track, 'Shape of You', subtitle: 'Ed Sheeran', detail: '');
+  await shelfTile(
+    tester,
+    track,
+    'Levitating',
+    subtitle: unknown,
+    detail: '3:23',
+  );
+  await shelfTile(
+    tester,
+    track,
+    'Shape of You',
+    subtitle: 'Ed Sheeran',
+    detail: '',
+  );
   await scrollToTop(tester);
-  await shot('home-shelves-albums-songs');
+  await scrollShelvesToStart(tester);
+  await shotOf(tester, shot, 'home-shelves-albums-songs', [
+    sectionTitle('Album mới'),
+    shelfOf(gridCard('After Hours')),
+    sectionTitle('Bài hát mới'),
+    shelfOf(gridCard('Blinding Lights')),
+  ]);
 
   await revealItem(tester, gridCard('Chill Hits'));
   const playlist = OnlineCardKind.playlist;
-  expectTile(tester, playlist, 'Today’s Top Hits', subtitle: '50 bài');
-  expectTile(tester, playlist, 'RapCaviar', subtitle: 'Spotify');
-  expectTile(
+  await shelfTile(tester, playlist, 'Today’s Top Hits', subtitle: '50 bài');
+  await shelfTile(tester, playlist, 'RapCaviar', subtitle: 'Spotify');
+  await shelfTile(
     tester,
     playlist,
     'Chill Hits',
@@ -77,39 +181,50 @@ Future<void> shelvesStates(
   );
   await revealItem(tester, gridCard('Harry Styles'));
   const artist = OnlineCardKind.artist;
-  expectTile(tester, artist, 'The Weeknd', subtitle: '12,3 Tr nghe');
-  expectTile(tester, artist, 'Dua Lipa', subtitle: 'Nghệ sĩ · $rowsSource');
-  expectTile(tester, artist, 'Harry Styles', subtitle: '9 Tr nghe');
-  await shot('home-shelves-playlists-artists');
+  await shelfTile(tester, artist, 'The Weeknd', subtitle: '12,3 Tr nghe');
+  await shelfTile(
+    tester,
+    artist,
+    'Dua Lipa',
+    subtitle: 'Nghệ sĩ · $rowsSource',
+  );
+  await shelfTile(tester, artist, 'Harry Styles', subtitle: '9 Tr nghe');
+  await scrollShelvesToStart(tester);
+  await shotOf(tester, shot, 'home-shelves-playlists-artists', [
+    sectionTitle('Playlist nổi bật'),
+    shelfOf(gridCard('Today’s Top Hits')),
+    sectionTitle('Nghệ sĩ nổi bật'),
+    shelfOf(gridCard('The Weeknd')),
+  ]);
 
   await revealItem(tester, gridCard('Billie Eilish'));
-  expectTile(
+  await shelfTile(
     tester,
     track,
     'Save Your Tears',
     subtitle: 'The Weeknd',
     detail: 'After Hours • 3:20',
   );
-  expectTile(tester, album, 'Midnights', subtitle: 'Taylor Swift');
-  expectTile(tester, playlist, 'Pop Rising', subtitle: '30 bài');
-  expectTile(
+  await shelfTile(tester, album, 'Midnights', subtitle: 'Taylor Swift');
+  await shelfTile(tester, playlist, 'Pop Rising', subtitle: '30 bài');
+  await shelfTile(
     tester,
     artist,
     'Billie Eilish',
     subtitle: 'Nghệ sĩ · $rowsSource',
   );
   // A shelf of several kinds keeps every card at the top of its cell.
-  final tops = {
-    for (final t in [
-      'Save Your Tears',
-      'Midnights',
-      'Pop Rising',
-      'Billie Eilish',
-    ])
-      tester.getTopLeft(gridCard(t)).dy.roundToDouble(),
-  };
+  final tops = <double>{};
+  for (final t in [
+    'Save Your Tears',
+    'Midnights',
+    'Pop Rising',
+    'Billie Eilish',
+  ]) {
+    tops.add((await shelfCardTop(tester, t)).roundToDouble());
+  }
   expect(tops, hasLength(1), reason: 'cards of the mixed shelf share one top');
-  await shot('home-shelf-mixed');
+  await mixedShelfShots(tester, shot, 'home-shelf-mixed');
   expectNoErrors(tester, 'the shelves');
 }
 
@@ -134,7 +249,14 @@ Future<void> shelfSongStates(
   );
   await expectPlayingLook(rig, card, 'Blinding Lights', playing: true);
   expectNotPlaying(tester, gridCard('Perfect Duet'), 'Perfect Duet');
-  await shot('shelf-song-playing');
+  await scrollShelvesToStart(tester);
+  await shotOf(
+    tester,
+    shot,
+    'shelf-song-playing',
+    [sectionTitle('Bài hát mới'), shelfOf(gridCard('Blinding Lights'))],
+    whole: [card],
+  );
 
   await tapHeart(tester, card);
   await waitUntil(
@@ -142,12 +264,26 @@ Future<void> shelfSongStates(
     () => rig.favourites.has('sh-0') && heartIn(tester, card)!.favorite,
     'the ♥ of "Blinding Lights" to fill',
   );
-  await shot('shelf-song-playing-favourite');
+  await scrollShelvesToStart(tester);
+  await shotOf(
+    tester,
+    shot,
+    'shelf-song-playing-favourite',
+    [sectionTitle('Bài hát mới'), shelfOf(gridCard('Blinding Lights'))],
+    whole: [card],
+  );
 
   rig.play.setPlaying(false);
   await expectPlayingLook(rig, card, 'Blinding Lights', playing: false);
   expect(heartIn(tester, card)!.favorite, isTrue);
-  await shot('shelf-song-paused');
+  await scrollShelvesToStart(tester);
+  await shotOf(
+    tester,
+    shot,
+    'shelf-song-paused',
+    [sectionTitle('Bài hát mới'), shelfOf(gridCard('Blinding Lights'))],
+    whole: [card],
+  );
 
   rig.play.stop();
   await waitUntil(
@@ -170,7 +306,14 @@ Future<void> shelfSongStates(
     'the ♥ of "Perfect Duet" to fill',
   );
   expect(heartIn(tester, card)!.favorite, isFalse);
-  await shot('shelf-song-favourite');
+  await scrollShelvesToStart(tester);
+  await shotOf(
+    tester,
+    shot,
+    'shelf-song-favourite',
+    [sectionTitle('Bài hát mới'), shelfOf(gridCard('Blinding Lights'))],
+    whole: [other, card],
+  );
   await tapHeart(tester, other);
   await waitUntil(
     tester,

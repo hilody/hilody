@@ -47,7 +47,10 @@ Future<void> rankedMixedStates(
     );
   }
   expectNoLyricsLabel(tester);
-  await shot('${tag}home-ranked-mixed');
+  await shotOf(tester, shot, '${tag}home-ranked-mixed', [
+    mediaCard('Blinding Lights'),
+    mediaCard('After Hours'),
+  ]);
 
   final card = mediaCard('Shape of You');
   await playCard(rig, card, 'Shape of You');
@@ -69,11 +72,11 @@ Future<void> rankedMixedStates(
     );
   }
   expectNotPlaying(tester, mediaCard('Levitating'), 'Levitating');
-  await shot('${tag}home-ranked-playing');
+  await shotOf(tester, shot, '${tag}home-ranked-playing', [card]);
 
   rig.play.setPlaying(false);
   await expectPlayingLook(rig, card, 'Shape of You', playing: false);
-  await shot('${tag}home-ranked-paused');
+  await shotOf(tester, shot, '${tag}home-ranked-paused', [card]);
   rig.play.stop();
   await waitUntil(
     tester,
@@ -104,11 +107,13 @@ Future<void> flatRankedStates(
     expectRowNumber(tester, e.key, position: e.value, ranked: true, max: 15);
     expectNumberMark(tester, e.key, numbered: true, style: style);
   }
-  await shot('${tag}flat-ranked');
+  await shotOf(tester, shot, '${tag}flat-ranked', [
+    mediaCard('Blinding Lights'),
+  ]);
   await revealItem(tester, mediaCard('Perfect'));
   expectRowNumber(tester, 'Perfect', position: 10, ranked: true, max: 15);
   expectNumberMark(tester, 'Perfect', numbered: true, style: style);
-  await shot('${tag}flat-ranked-lower');
+  await shotOf(tester, shot, '${tag}flat-ranked-lower', [mediaCard('Perfect')]);
   expectNoLyricsLabel(tester);
   expectNoErrors(tester, 'the flat ranked tab');
 }

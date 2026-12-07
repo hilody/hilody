@@ -78,6 +78,24 @@ class RowsRig {
   }
 }
 
+/// Opens the rig in [view] and runs [body] on it. The semantics tree is on
+/// for the run (the playing state is also asserted through it) and is
+/// released before the test ends: the framework checks for a handle left
+/// open before the tear-downs run, so a tear-down would be too late.
+Future<void> withRowsRig(
+  WidgetTester tester,
+  RowsView view,
+  Brightness brightness,
+  Future<void> Function(RowsRig rig) body,
+) async {
+  final semantics = tester.ensureSemantics();
+  try {
+    await body(await openRowsRig(tester, view, brightness));
+  } finally {
+    semantics.dispose();
+  }
+}
+
 Widget _root(BuildContext _) => const PageHeaderScope(
   trailing: [],
   rootTrailing: [],
@@ -85,7 +103,8 @@ Widget _root(BuildContext _) => const PageHeaderScope(
 );
 
 /// Opens the source root of the scripted source in [view]. A tear-down
-/// closes everything the rig made.
+/// closes everything the rig made. Run it through [withRowsRig]: the
+/// semantics tree must be on.
 Future<RowsRig> openRowsRig(
   WidgetTester tester,
   RowsView view,
@@ -94,9 +113,6 @@ Future<RowsRig> openRowsRig(
   double textScale = 1,
 }) async {
   await tester.pumpWidget(const SizedBox());
-  // The playing state is also asserted through the semantics tree.
-  final semantics = tester.ensureSemantics();
-  addTearDown(semantics.dispose);
   await applyRowsView(tester, view);
   final script = RowsScript();
   final play = RowsPlayer();

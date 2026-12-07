@@ -38,10 +38,10 @@ Future<void> playingStates(
   final card = mediaCard(title);
   await playCard(rig, card, title);
   await expectPlayingLook(rig, card, title, playing: true);
-  await shot('${styleTag(rig)}$name-playing');
+  await shotOf(tester, shot, '${styleTag(rig)}$name-playing', [card]);
   rig.play.setPlaying(false);
   await expectPlayingLook(rig, card, title, playing: false);
-  await shot('${styleTag(rig)}$name-paused');
+  await shotOf(tester, shot, '${styleTag(rig)}$name-paused', [card]);
   rig.play.stop();
   await waitUntil(
     tester,
@@ -97,7 +97,9 @@ Future<void> albumPageStates(
   );
   expect(lyrics.card.hasLyrics, isTrue, reason: 'the row has lyrics');
   expectNoLyricsLabel(tester);
-  await shot('${styleTag(rig)}album-page');
+  await shotOf(tester, shot, '${styleTag(rig)}album-page', [
+    mediaCard('Alone Again'),
+  ]);
   await playingStates(tester, rig, shot, 'Too Late', 'album');
   expectNoErrors(tester, 'the album page');
   await rig.popPage();
@@ -138,7 +140,9 @@ Future<void> playlistPageStates(
   expectRowLines(tester, 'Shape of You', line2: 'Ed Sheeran');
   expectRowLines(tester, 'Levitating', line2: 'Dua Lipa', line3: 'Remix');
   expectNoLyricsLabel(tester);
-  await shot('${styleTag(rig)}playlist-page');
+  await shotOf(tester, shot, '${styleTag(rig)}playlist-page', [
+    mediaCard('Blinding Lights'),
+  ]);
   await playingStates(tester, rig, shot, 'Shape of You', 'playlist');
   expectNoErrors(tester, 'the playlist page');
   await rig.popPage();

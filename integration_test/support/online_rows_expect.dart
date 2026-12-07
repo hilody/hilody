@@ -86,8 +86,7 @@ void expectTile(
 /// Taps the title of [card] (a row or a card).
 Future<void> tapCard(WidgetTester tester, Finder card, String title) async {
   final text = find.descendant(of: card, matching: find.text(title));
-  await tester.ensureVisible(text.first);
-  await tester.pump();
+  await bringOnScreen(tester, text);
   await tester.tap(text.first);
 }
 

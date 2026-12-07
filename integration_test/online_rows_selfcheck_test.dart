@@ -79,10 +79,12 @@ void main() {
         '$name, $tag',
         skip: !_runs(group),
         timeout: const Timeout(Duration(minutes: 10)),
-        (tester) async {
-          final rig = await openRowsRig(tester, view, b);
-          await body(tester, rig, RowsShots(tester, view, b));
-        },
+        (tester) => withRowsRig(
+          tester,
+          view,
+          b,
+          (rig) => body(tester, rig, RowsShots(tester, view, b)),
+        ),
       );
 
       rigTest('home shelves', 'home', shelvesStates);

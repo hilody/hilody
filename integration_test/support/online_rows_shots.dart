@@ -7,14 +7,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider/path_provider.dart'
     show getExternalStorageDirectory;
 
-/// A window the online rows self-check runs in. [size] null is the device's
-/// own window (the phone), which is the mobile shell.
+/// A window the online rows self-check runs in. [size] (logical pixels) null
+/// is the device's own window (the phone), which is the mobile shell.
+/// [pixelRatio] only applies to a given [size]: a widget run that stands in
+/// for the phone sets its density here.
 class RowsView {
-  const RowsView(this.name, this.size);
+  const RowsView(this.name, this.size, {this.pixelRatio = 1});
 
   /// `mobile` or `desktop`: part of every screenshot name.
   final String name;
   final Size? size;
+  final double pixelRatio;
 }
 
 const rowsMobile = RowsView('mobile', Size(412, 915));
@@ -30,7 +33,7 @@ List<RowsView> get rowsViews =>
 
 String rowsThemeName(Brightness b) => b == Brightness.light ? 'light' : 'dark';
 
-/// Puts the test window at [view] (pixel ratio 1) or, for the phone, back to
+/// Puts the test window at [view] or, for the phone, back to
 /// the device's own size (a harness may have set another one). The window is
 /// restored when the test ends.
 Future<void> applyRowsView(WidgetTester tester, RowsView view) async {
@@ -40,8 +43,8 @@ Future<void> applyRowsView(WidgetTester tester, RowsView view) async {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   } else {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = view.pixelRatio;
+    tester.view.physicalSize = size * view.pixelRatio;
   }
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));

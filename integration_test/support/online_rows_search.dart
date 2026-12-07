@@ -3,6 +3,7 @@ import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
+import 'package:kanaru/src/online/ui/rows/online_top_result_card.dart';
 import 'package:kanaru/src/online/ui/rows/online_top_result_text.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -78,7 +79,7 @@ Future<void> searchListStates(
   for (final title in ['Blinding Lights', 'Perfect Duet', 'Levitating']) {
     expectRowNumber(tester, title, position: null);
   }
-  await shot('search-list');
+  await shotOf(tester, shot, 'search-list', [mediaCard('Blinding Lights')]);
   await revealItem(tester, mediaCard('Dua Lipa'));
   expectRowLines(tester, 'RapCaviar', line2: 'Spotify', line3: '50 bài');
   expectRowLines(tester, 'Midnights', line2: 'Taylor Swift');
@@ -87,7 +88,11 @@ Future<void> searchListStates(
     expectRowNumber(tester, title, position: null);
   }
   expect(rowOf(tester, 'Dua Lipa').circleLeading, isTrue);
-  await shot('search-list-end');
+  await shotOf(tester, shot, 'search-list-end', [
+    mediaCard('RapCaviar'),
+    mediaCard('Midnights'),
+    mediaCard('Dua Lipa'),
+  ]);
   expectNoErrors(tester, 'the search list');
 }
 
@@ -123,7 +128,10 @@ Future<void> searchGridStates(
   );
   expectTile(tester, track, 'Levitating', subtitle: unknown, detail: '3:23');
   expectTile(tester, playlist, 'Today’s Top Hits', subtitle: '50 bài');
-  await shot('search-grid');
+  await shotOf(tester, shot, 'search-grid', [
+    gridCard('Blinding Lights'),
+    gridCard('Perfect Duet'),
+  ]);
   await revealItem(tester, gridCard('Dua Lipa'));
   expectTile(
     tester,
@@ -144,7 +152,18 @@ Future<void> searchGridStates(
     'Dua Lipa',
     subtitle: 'Nghệ sĩ · $rowsSource',
   );
-  await shot('search-grid-end');
+  await shotOf(
+    tester,
+    shot,
+    'search-grid-end',
+    [
+      gridCard('Chill Hits'),
+      gridCard('RapCaviar'),
+      gridCard('Midnights'),
+      gridCard('Dua Lipa'),
+    ],
+    whole: [gridCard('Midnights'), gridCard('Dua Lipa')],
+  );
   expectNoErrors(tester, 'the search grid');
 }
 
@@ -199,7 +218,7 @@ Future<void> topResultStates(
       expect(lines['RapCaviar'], ['Spotify', '50 bài']);
       expect(lines['Harry Styles'], ['9 Tr nghe']);
     }
-    await shot(name);
+    await shotOf(tester, shot, name, [find.byType(OnlineTopResultCard)]);
     expectNoErrors(tester, name);
   }
 }
