@@ -44,9 +44,13 @@ class NowPlayingScrollPage extends StatelessWidget {
 
   /// How far outside the viewport the page stays in the semantics tree, so a
   /// screen reader reaches every card. The default (250) loses the last card
-  /// on a small screen with large text and in landscape; the real page ends
-  /// less than 900 below the fold there. It only widens the semantics clip:
-  /// the page is one box, laid out and painted the same whatever this is.
+  /// on a small screen with large text and in landscape. The real page ends
+  /// about 780 below the fold on a screen 320 high, with text at 200 % (the
+  /// app's cap) and synced lyrics in the large size; a translation adds one
+  /// line. A page that grows past this value needs a larger one: a card beyond
+  /// it is lost to screen readers without an error. It only widens the
+  /// semantics clip: the page is one box, laid out and painted the same
+  /// whatever this is.
   static const _semanticsReach = ScrollCacheExtent.pixels(2000);
 
   /// Height left for the cover in a viewport [viewportHeight] high.

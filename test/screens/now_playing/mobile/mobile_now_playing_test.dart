@@ -1114,15 +1114,42 @@ void main() {
     });
   }
 
-  for (final (size, scale) in [
-    (const Size(320, 568), 2.0),
-    (const Size(844, 390), 1.0),
-    (const Size(640, 360), 2.0),
+  // Synced lyrics. The second line starts inside the first second: a tick to
+  // it changes the lyrics card and not the elapsed time.
+  final syncedLyrics = playingLyricsProvider.overrideWith((ref) {
+    final now = ref.watch(nowPlayingProvider).value;
+    return PlayingLyrics(
+      entryId: now?.entryId,
+      trackId: now?.trackId,
+      lyrics: const LyricsShown(
+        Lyrics(
+          lines: [
+            LyricLine(Duration.zero, 'First line'),
+            LyricLine(Duration(milliseconds: 600), 'Second line'),
+            LyricLine(Duration(seconds: 60), 'Third line'),
+          ],
+          synced: true,
+          origin: LyricsOrigin.tag,
+        ),
+      ),
+    );
+  });
+
+  for (final (size, scale, synced) in [
+    (const Size(320, 568), 2.0, false),
+    (const Size(844, 390), 1.0, false),
+    (const Size(640, 360), 2.0, true),
   ]) {
     testWidgets('a screen reader finds the info card below the fold at $size, '
-        'text x$scale', (tester) async {
+        'text x$scale${synced ? ', synced lyrics' : ''}', (tester) async {
       final semantics = tester.ensureSemantics();
-      await _open(tester, size: size, textScale: scale);
+      await _open(
+        tester,
+        size: size,
+        textScale: scale,
+        overrides: [if (synced) syncedLyrics],
+      );
+      expect(find.text('First line'), synced ? findsOne : findsNothing);
       final plays = find.descendant(
         of: find.byType(TrackInfoCard),
         matching: find.byType(Text),
@@ -1135,29 +1162,8 @@ void main() {
   }
 
   group('pulled past an edge on iOS while the song goes on', () {
-    // The second line starts inside the first second: a tick to it changes
-    // the lyrics card and not the elapsed time.
-    final lyrics = playingLyricsProvider.overrideWith((ref) {
-      final now = ref.watch(nowPlayingProvider).value;
-      return PlayingLyrics(
-        entryId: now?.entryId,
-        trackId: now?.trackId,
-        lyrics: const LyricsShown(
-          Lyrics(
-            lines: [
-              LyricLine(Duration.zero, 'First line'),
-              LyricLine(Duration(milliseconds: 600), 'Second line'),
-              LyricLine(Duration(seconds: 60), 'Third line'),
-            ],
-            synced: true,
-            origin: LyricsOrigin.tag,
-          ),
-        ),
-      );
-    });
-
     Future<UiHost> open(WidgetTester tester, int startMs) async {
-      final host = await _open(tester, overrides: [lyrics]);
+      final host = await _open(tester, overrides: [syncedLyrics]);
       await _loadDuration(tester, host);
       await host.run(
         tester,
@@ -1191,7 +1197,14 @@ void main() {
             'the seek bar moves',
             100,
             (host) async => tick(host, 300),
-            () => true,
+            () => find
+                .byWidgetPredicate(
+                  (w) =>
+                      w is KWaveformSeekBar &&
+                      w.position == const Duration(milliseconds: 300),
+                )
+                .evaluate()
+                .isNotEmpty,
           ),
           (
             'the elapsed time goes on',
