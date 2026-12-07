@@ -63,8 +63,10 @@ void main() {
         .colorScheme
         .surface;
     final boxes = tester.widgetList<ColoredBox>(
-      find.ancestor(
-        of: find.text('content'),
+      find.descendant(
+        of: find
+            .ancestor(of: find.text('content'), matching: find.byType(Stack))
+            .first,
         matching: find.byType(ColoredBox),
       ),
     );

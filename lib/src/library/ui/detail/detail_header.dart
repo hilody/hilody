@@ -87,6 +87,7 @@ class DetailFrame extends StatelessWidget {
             loading: t.loading,
             strength: _tintStrength,
             fadeIn: true,
+            bleed: KPageBleed.of(context),
             child: hosted,
           );
   }

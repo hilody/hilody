@@ -275,7 +275,14 @@ class MobileShell extends ConsumerWidget {
               data: _snackBarAboveDock(SnackBarTheme.of(context)),
               child: Scaffold(
                 extendBody: true,
-                body: SafeArea(bottom: false, child: navigationShell),
+                // Pages stay clear of the status bar and the cutout; their
+                // ground may paint behind both.
+                body: ClipRect(
+                  child: KPageBleed(
+                    insets: MediaQuery.paddingOf(context).copyWith(bottom: 0),
+                    child: SafeArea(bottom: false, child: navigationShell),
+                  ),
+                ),
                 // Null in Settings: an empty dock would take the system inset
                 // away from every Settings page.
                 bottomNavigationBar: dockIsEmpty

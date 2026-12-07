@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../support/host.dart';
 
 const _shot = ValueKey('shot');
+const _bleed = EdgeInsets.only(left: 60, top: 200);
 const _barKey = ValueKey('bar');
 const _red = [Color(0xFFFF0000), Color(0xFF0000FF)];
 const _green = [Color(0xFF00FF00), Color(0xFFFFFF00)];
@@ -20,6 +21,7 @@ Widget _page({
   bool fadeIn = false,
   Brightness brightness = Brightness.light,
   double? maxWidth,
+  EdgeInsets bleed = EdgeInsets.zero,
 }) {
   final layout = KDetailLayout(
     header: const SizedBox(height: 200),
@@ -50,6 +52,7 @@ Widget _page({
               palette: palette,
               fadeIn: fadeIn,
               strength: 1,
+              bleed: bleed,
               child: body,
             )
           : body,
@@ -90,6 +93,7 @@ Future<(Color bar, Color ground)> _sample(
   List<Color> palette, {
   Brightness brightness = Brightness.light,
   double? maxWidth,
+  EdgeInsets bleed = EdgeInsets.zero,
 }) async {
   await tester.pumpWidget(
     _page(
@@ -97,6 +101,7 @@ Future<(Color bar, Color ground)> _sample(
       palette: palette,
       brightness: brightness,
       maxWidth: maxWidth,
+      bleed: bleed,
     ),
   );
   final rect = tester.getRect(find.byKey(_barKey));
@@ -108,6 +113,7 @@ Future<(Color bar, Color ground)> _sample(
       palette: palette,
       brightness: brightness,
       maxWidth: maxWidth,
+      bleed: bleed,
     ),
   );
   final ground = await _pixel(tester, p);
@@ -141,6 +147,19 @@ void main() {
     }
     // The bar moved up the page, so the colour under it moved too.
     expect(_near(seen.first, seen.last), isFalse);
+  });
+
+  testWidgets('the bar continues a ground that also paints outside the page', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(_page(bar: true, palette: _red, bleed: _bleed));
+    await tester.pump(coverTintTransition);
+    final (bar, ground) = await _sample(tester, _red, bleed: _bleed);
+    expect(_near(bar, ground), isTrue, reason: '$bar $ground');
+    // The bleed moves the gradient, so ignoring it would show.
+    final (_, without) = await _sample(tester, _red);
+    expect(_near(ground, without), isFalse);
   });
 
   testWidgets('narrow: still the ground while the tint is tweening', (

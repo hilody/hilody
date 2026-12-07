@@ -286,7 +286,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                   // Selection bar floats above the player bar's place.
                   child: Stack(
                     children: [
-                      Positioned.fill(child: shell),
+                      Positioned.fill(child: ClipRect(child: shell)),
                       const Positioned(
                         left: 0,
                         right: 0,

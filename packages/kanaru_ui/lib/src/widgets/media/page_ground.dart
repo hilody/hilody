@@ -87,25 +87,43 @@ class KPageGround extends InheritedWidget {
 /// The box of a page ground: lets a layer deep in the page find where it sits
 /// inside the ground.
 class PageGroundBox extends SingleChildRenderObjectWidget {
-  const PageGroundBox({super.key, required this.paint, super.child});
+  const PageGroundBox({
+    super.key,
+    required this.paint,
+    this.bleed = EdgeInsets.zero,
+    super.child,
+  });
 
   final KPageGroundPaint paint;
 
+  /// How far the ground paints outside this box.
+  final EdgeInsets bleed;
+
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      RenderPageGround(paint);
+      RenderPageGround(paint, bleed);
 
   @override
   void updateRenderObject(BuildContext context, RenderPageGround renderObject) {
-    renderObject.paint_ = paint;
+    renderObject
+      ..paint_ = paint
+      ..bleed = bleed;
   }
 }
 
 class RenderPageGround extends RenderProxyBox {
-  RenderPageGround(this.paint_);
+  RenderPageGround(this.paint_, this._bleed);
 
   /// The paint this box belongs to (named apart from [RenderObject.paint]).
   KPageGroundPaint paint_;
+
+  EdgeInsets _bleed;
+
+  set bleed(EdgeInsets value) {
+    if (value == _bleed) return;
+    _bleed = value;
+    _repaintBars();
+  }
 
   /// Bars that continue this ground and must repaint when it lays out.
   final Set<RenderObject> _bars = {};
@@ -121,6 +139,10 @@ class RenderPageGround extends RenderProxyBox {
     // the viewport out (a page centred at a maximum width): its bar would
     // keep a gradient shifted for the old place. Paint only; the paint
     // notifier is not used because its listeners rebuild widgets.
+    _repaintBars();
+  }
+
+  void _repaintBars() {
     for (final bar in _bars) {
       bar.markNeedsPaint();
     }
@@ -136,8 +158,9 @@ class RenderPageGround extends RenderProxyBox {
   }
 
   /// Where [descendant]'s top left is inside the ground of [expected] above
-  /// it, and the ground's size. Null when the nearest ground above is not that
-  /// one (an overlay entry, a replaced ground) or is not laid out.
+  /// it, and the ground's size, both with the part painted outside the box.
+  /// Null when the nearest ground above is not that one (an overlay entry, a
+  /// replaced ground) or is not laid out.
   ///
   /// Read while painting, when every offset on the way up is final. It is
   /// fresh whenever the descendant repaints, which the caller guarantees on
@@ -154,6 +177,7 @@ class RenderPageGround extends RenderProxyBox {
       descendant.getTransformTo(node),
       Offset.zero,
     );
-    return (origin: origin, size: node.size);
+    final bleed = node._bleed;
+    return (origin: origin + bleed.topLeft, size: bleed.inflateSize(node.size));
   }
 }

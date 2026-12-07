@@ -1,3 +1,5 @@
+import 'dart:ui' show Clip;
+
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 
@@ -74,7 +76,9 @@ GoRouter buildRouter(
           throw StateError('Tab "${item.id}" route must be top-level'),
     );
     claimed.add(route);
-    branches.add(StatefulShellBranch(routes: [route]));
+    // The shells clip their pages themselves: on mobile a page's ground also
+    // paints behind the status bar and the cutout, outside the navigator.
+    branches.add(StatefulShellBranch(routes: [route], clipBehavior: Clip.none));
   }
 
   final hasFirstRunRoute = _findRoute(goRoutes, firstRunPath, '') != null;

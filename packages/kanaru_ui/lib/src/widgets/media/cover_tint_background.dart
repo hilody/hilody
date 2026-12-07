@@ -32,6 +32,8 @@ const coverTintTransition = Duration(milliseconds: 300);
 ///   [base]); the first palette fades in. Later behaviour is as without it.
 /// - [strength] (0-1): multiplies the stops' alpha. Applied on every frame
 ///   without touching the colour tween, so it can be animated by the caller.
+/// - [bleed]: how far the ground also paints outside the child (see
+///   `KPageBleed`); the gradient spans that larger box.
 class CoverTintBackground extends StatefulWidget {
   const CoverTintBackground({
     super.key,
@@ -41,6 +43,7 @@ class CoverTintBackground extends StatefulWidget {
     this.strength = 1,
     this.fadeIn = false,
     this.base,
+    this.bleed = EdgeInsets.zero,
   });
 
   final List<Color>? palette;
@@ -48,6 +51,7 @@ class CoverTintBackground extends StatefulWidget {
   final double strength;
   final bool fadeIn;
   final Color? base;
+  final EdgeInsets bleed;
   final Widget child;
 
   @override
@@ -206,12 +210,20 @@ class _CoverTintBackgroundState extends State<CoverTintBackground>
       paint: paint,
       child: PageGroundBox(
         paint: paint,
+        bleed: widget.bleed,
         // The Stack stays when nothing is drawn yet so the child keeps its
         // state when the layer appears.
         child: Stack(
           fit: StackFit.passthrough,
+          clipBehavior: widget.bleed == EdgeInsets.zero
+              ? Clip.hardEdge
+              : Clip.none,
           children: [
-            Positioned.fill(
+            Positioned(
+              left: -widget.bleed.left,
+              top: -widget.bleed.top,
+              right: -widget.bleed.right,
+              bottom: -widget.bleed.bottom,
               child: !_started
                   ? const SizedBox.shrink()
                   : RepaintBoundary(
