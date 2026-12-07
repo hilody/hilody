@@ -17,6 +17,9 @@ import 'package:material_ui/material_ui.dart' show Material, Theme;
 import 'package:path_provider/path_provider.dart'
     show getExternalStorageDirectory;
 
+import 'package:kanaru/src/library/ui/songs/song_grid_card.dart'
+    show SongGridCardPlaceholder;
+
 import 'harness.dart';
 import 'library_rows_scroll.dart';
 
@@ -85,6 +88,16 @@ class RowsRig {
   Finder ov(Finder what) =>
       find.descendant(of: find.byKey(overlayKey), matching: what);
 
+  /// Rows or cards still waiting for their data: the song rows' placeholder
+  /// (a loading `KMediaCard`, also the skeleton lists of other pages) and the
+  /// song grid's empty cell (no retry button). History, Most played and
+  /// Albums build their rows from data that is already read.
+  Finder get loadingRows => find.byWidgetPredicate(
+    (w) =>
+        (w is KMediaCard && w.loading) ||
+        (w is SongGridCardPlaceholder && w.onRetry == null),
+  );
+
   /// The text [title] inside a row or grid card, never anywhere on screen
   /// (the player bar shows the playing title too).
   Finder rowText(String title) => find.descendant(
@@ -131,7 +144,12 @@ class RowsRig {
           .any((e) => (e.widget as Scrollable).axis == Axis.vertical),
       what: 'a vertical list',
     );
-    await scrollTo(tester, rowText(title), listScrollable());
+    await scrollTo(
+      tester,
+      rowText(title),
+      listScrollable(),
+      loading: loadingRows,
+    );
     await settle();
   }
 

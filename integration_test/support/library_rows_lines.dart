@@ -158,7 +158,7 @@ Future<void> unknownArtistStates(RowsRig r) async {
     () => find.byType(Scrollable).evaluate().isNotEmpty,
     what: 'the albums list',
   );
-  await scrollTo(r.tester, bare, r.listScrollable());
+  await scrollTo(r.tester, bare, r.listScrollable(), loading: r.loadingRows);
   await r.settle();
   expect(
     find.descendant(of: bare.first, matching: find.text(unknown)),
