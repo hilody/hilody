@@ -4836,6 +4836,14 @@
       }
     }
   },
+  "lyricsSettingsPlayingSourceOffToast": "{name}: tắt · chỉ lấy khi bạn bấm",
+  "@lyricsSettingsPlayingSourceOffToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsStoreTitle": "Kho plugin",
   "pluginsFilterTooltip": "Lọc",
   "pluginsFilterDiffersLabel": "đang lọc khác mặc định",

@@ -106,7 +106,10 @@ class LyricsSourcesSection extends ConsumerWidget {
     // Taken before the await: the context may be gone when the write ends.
     final messenger = ScaffoldMessenger.maybeOf(context);
     final on = l10n.lyricsSettingsSourceOnToast(name);
-    final off = l10n.lyricsSettingsSourceOffToast(name);
+    // The playing-source row is only fetched on a tap; plugins are searched.
+    final off = source.id == playingSourceId
+        ? l10n.lyricsSettingsPlayingSourceOffToast(name)
+        : l10n.lyricsSettingsSourceOffToast(name);
     try {
       final changed = await actions.setEnabled(id, enabled);
       if (changed && messenger != null && messenger.mounted) {

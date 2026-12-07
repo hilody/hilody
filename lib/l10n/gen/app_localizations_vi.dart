@@ -6295,6 +6295,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String lyricsSettingsPlayingSourceOffToast(String name) {
+    return '$name: tắt · chỉ lấy khi bạn bấm';
+  }
+
+  @override
   String get pluginsStoreTitle => 'Kho plugin';
 
   @override

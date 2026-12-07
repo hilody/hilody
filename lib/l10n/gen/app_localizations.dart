@@ -10005,6 +10005,12 @@ abstract class AppLocalizations {
   /// **'Lyrics: {plugin}'**
   String lyricsCreditSource(String plugin);
 
+  /// No description provided for @lyricsSettingsPlayingSourceOffToast.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: off · only fetched when you tap'**
+  String lyricsSettingsPlayingSourceOffToast(String name);
+
   /// No description provided for @pluginsStoreTitle.
   ///
   /// In en, this message translates to:

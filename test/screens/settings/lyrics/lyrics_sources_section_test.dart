@@ -447,7 +447,7 @@ void main() {
         {'id': 'id-1', 'on': true},
       ]);
       expect(
-        find.text('Playing source: off · only searched when you tap'),
+        find.text('Playing source: off · only fetched when you tap'),
         findsOneWidget,
       );
       expect(

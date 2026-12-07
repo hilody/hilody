@@ -6761,6 +6761,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lyricsSettingsPlayingSourceOffToast(String name) {
+    return '$name: off · only fetched when you tap';
+  }
+
+  @override
   String get pluginsStoreTitle => 'Plugin store';
 
   @override

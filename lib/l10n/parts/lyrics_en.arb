@@ -1192,5 +1192,13 @@
         "type": "String"
       }
     }
+  },
+  "lyricsSettingsPlayingSourceOffToast": "{name}: off · only fetched when you tap",
+  "@lyricsSettingsPlayingSourceOffToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }

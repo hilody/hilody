@@ -4871,6 +4871,14 @@
       }
     }
   },
+  "lyricsSettingsPlayingSourceOffToast": "{name}: off · only fetched when you tap",
+  "@lyricsSettingsPlayingSourceOffToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsStoreTitle": "Plugin store",
   "pluginsFilterTooltip": "Filter",
   "pluginsFilterDiffersLabel": "differs from default",

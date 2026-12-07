@@ -1192,5 +1192,13 @@
         "type": "String"
       }
     }
+  },
+  "lyricsSettingsPlayingSourceOffToast": "{name}: tắt · chỉ lấy khi bạn bấm",
+  "@lyricsSettingsPlayingSourceOffToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   }
 }
