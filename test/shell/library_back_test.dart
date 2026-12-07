@@ -5,6 +5,7 @@ import 'package:kanaru/src/library/domain/library_tabs.dart';
 import 'package:kanaru/src/library/ui/library_locations.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/app_harness.dart';
 
 /// Android Back through the real Library routes and the real nav items
@@ -58,6 +59,7 @@ void main() {
 
     expect(await _back(tester), isTrue);
     expect(exits, hasLength(1));
+    await unmountApp(tester);
   });
 
   testWidgets('an album pushed from a list, then Home: Back exits', (
@@ -76,6 +78,7 @@ void main() {
     expect(await _back(tester), isTrue);
     expect(_location(tester), '/');
     expect(exits, hasLength(1));
+    await unmountApp(tester);
   });
 
   testWidgets('an album opened with go: Back goes to a list, then Home, then '
@@ -94,5 +97,6 @@ void main() {
 
     expect(await _back(tester), isTrue);
     expect(exits, hasLength(1));
+    await unmountApp(tester);
   });
 }

@@ -7,6 +7,7 @@ import '../../../media/domain/track_id.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_facts.dart';
 import '../../domain/lyrics_status.dart';
+import '../../state/online/playing_source_provider.dart';
 import '../../state/stored_track_lyrics_provider.dart';
 import '../../state/track_lyrics_providers.dart';
 import '../../../library/state/info/song_details_providers.dart'
@@ -39,23 +40,21 @@ class SongInfoLyricsSection extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final facts = ref.watch(lyricsFactsProvider(id)).value;
+    // The track's own source, when its plugin is installed: its lyrics are
+    // named by the plugin alone. A removed plugin is not it any more.
+    final ownId = ref.watch(playingSourceProvider(id))?.id;
     final rows = switch (state) {
       LyricsLoading() => [const LyricsSectionSkeleton()],
       LyricsShown(:final lyrics) => _withPreview(
         context,
         lyrics,
         facts,
-        _source(l10n, ref, lyrics, facts),
+        _source(l10n, ref, lyrics, facts, ownId),
+        ownId,
       ),
       LyricsOff(:final available) => [
         _sourceRow(context, l10n.lyricsLabelOff),
-        if (available != null)
-          _preview(
-            context,
-            available,
-            facts,
-            _source(l10n, ref, available, facts),
-          ),
+        if (available != null) _preview(context, available, facts, ownId),
       ],
       final LyricsInstrumental instrumental => [
         _sourceRow(
@@ -94,20 +93,21 @@ class SongInfoLyricsSection extends ConsumerWidget {
     Lyrics lyrics,
     LyricsFacts? facts,
     String source,
+    String? ownId,
   ) => [
     _sourceRow(
       context,
       source,
       copy: lyrics.origin == LyricsOrigin.lrc ? _lrcName(facts) : null,
     ),
-    _preview(context, lyrics, facts, source),
+    _preview(context, lyrics, facts, ownId),
   ];
 
   Widget _preview(
     BuildContext context,
     Lyrics lyrics,
     LyricsFacts? facts,
-    String source,
+    String? ownId,
   ) => LyricsPreviewBlock(
     lyrics: lyrics,
     onOpen: () => showFullLyrics(
@@ -119,7 +119,11 @@ class SongInfoLyricsSection extends ConsumerWidget {
           facts?.title,
           facts?.artist,
         ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
-        source: lyricsInfoStripSource(AppLocalizations.of(context), lyrics),
+        source: lyricsInfoStripSource(
+          AppLocalizations.of(context),
+          lyrics,
+          fromPlaying: _fromOwn(lyrics, ownId),
+        ),
       ),
     ),
   );
@@ -149,14 +153,20 @@ class SongInfoLyricsSection extends ConsumerWidget {
     );
   }
 
+  /// The online copy is the track's own source's.
+  static bool _fromOwn(Lyrics lyrics, String? ownId) =>
+      ownId != null && lyrics.online?.providerId == ownId;
+
   String _source(
     AppLocalizations l10n,
     WidgetRef ref,
     Lyrics lyrics,
     LyricsFacts? facts,
+    String? ownId,
   ) => lyricsInfoSourceLabel(
     l10n,
     lyrics,
+    fromPlaying: _fromOwn(lyrics, ownId),
     lrcName: _lrcName(facts),
     removed:
         lyrics.online != null &&

@@ -47,7 +47,16 @@ class LyricsSongEntry implements SongLyricsEntry {
           pin,
           container.read(lyricsParseRunnerProvider),
         );
-        if (pick.usable) return _pinLabel(l10n, pick);
+        if (pick.usable) {
+          return _pinLabel(
+            l10n,
+            pick,
+            // A pin is the source's when it came from the track's own one.
+            fromPlaying:
+                facts?.item != null &&
+                facts!.item!.installId == pick.providerId,
+          );
+        }
       }
     }
     // The playing song may show online lyrics found automatically.
@@ -59,6 +68,7 @@ class LyricsSongEntry implements SongLyricsEntry {
         plugin: online.providerName,
         synced: online.synced,
         instrumental: online.instrumental,
+        nameOnly: online.fromPlaying,
       );
     }
     final read = container.read(lyricsLoaderProvider).peek(id);
@@ -76,12 +86,17 @@ class LyricsSongEntry implements SongLyricsEntry {
   }
 
   /// "NetEase · Đồng bộ" for the kept copy of the song, the kind from what
-  /// the parsed copy holds.
-  String _pinLabel(AppLocalizations l10n, OnlinePick pick) => onlineSourceLabel(
+  /// the parsed copy holds; "ZingMP3" alone when it is the playing source's.
+  String _pinLabel(
+    AppLocalizations l10n,
+    OnlinePick pick, {
+    required bool fromPlaying,
+  }) => onlineSourceLabel(
     l10n,
     plugin: pick.providerName,
     synced: pick.text?.synced ?? false,
     instrumental: pick.text == null && pick.instrumental,
+    nameOnly: fromPlaying,
   );
 
   @override

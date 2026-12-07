@@ -12,14 +12,19 @@ String onlineKindLabel(AppLocalizations l10n, {required bool synced}) =>
     synced ? l10n.lyricsKindSynced : l10n.lyricsKindPlain;
 
 /// "NetEase · Đồng bộ": the short name of online lyrics (tooltip, song menu).
-/// An instrumental result has no kind to name.
+/// An instrumental result has no kind to name. [nameOnly] gives the plugin's
+/// name alone ("ZingMP3"): the song menu for the playing source's lyrics,
+/// where the kind is not worth a line.
 String onlineSourceLabel(
   AppLocalizations l10n, {
   required String plugin,
   required bool synced,
   bool instrumental = false,
+  bool nameOnly = false,
 }) => instrumental
     ? l10n.lyricsInstrumentalTitle
+    : nameOnly
+    ? plugin
     : l10n.lyricsOnlineLabel(plugin, onlineKindLabel(l10n, synced: synced));
 
 /// The detail line of the "Bản trực tuyến" row: "NetEase · Đồng bộ · 4:12 ·

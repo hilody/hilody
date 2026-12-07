@@ -15,6 +15,7 @@ class RemovePluginDetails extends StatelessWidget {
     required this.preview,
     this.storageKb = 0,
     this.savedLyrics = 0,
+    this.keepsLyrics = false,
     this.seekNote,
   });
 
@@ -25,6 +26,10 @@ class RemovePluginDetails extends StatelessWidget {
 
   /// Songs with lyrics saved from this plugin (they stay after the remove).
   final int savedLyrics;
+
+  /// A music source with a `lyrics` script: its saved and pinned lyrics stay,
+  /// which the "Vẫn giữ" box says in one more line.
+  final bool keepsLyrics;
 
   /// Seek bar plugin in use: "Thanh tua về Vạch." and / or "★ về Thanh phẳng.".
   final String? seekNote;
@@ -74,6 +79,10 @@ class RemovePluginDetails extends StatelessWidget {
                   ? l10n.pluginsRemoveKeepSongsAgain
                   : l10n.pluginsRemoveKeepSongs,
               l10n.pluginsRemoveKeepCovers,
+              if (keepsLyrics)
+                savedLyrics > 0
+                    ? l10n.pluginsRemoveKeepLyrics(savedLyrics)
+                    : l10n.pluginsRemoveKeepPinned,
             ],
           ),
         if (preview.kind == PluginKind.aiChat)

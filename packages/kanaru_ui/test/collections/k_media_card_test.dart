@@ -31,6 +31,7 @@ Widget _card({
   String? currentLabel,
   bool filled = true,
   bool missing = false,
+  bool broken = false,
   bool editing = false,
   String? semanticsNote,
 }) {
@@ -62,6 +63,7 @@ Widget _card({
       dimmed: dimmed,
       semanticsNote: semanticsNote,
       missing: missing,
+      broken: broken,
       editing: editing,
       onTap: onTap,
       onLongPress: onLongPress,
@@ -1559,6 +1561,63 @@ void main() {
       await tester.pump();
       expect(ring(), isTrue);
       expect(dashed(), findsNothing);
+    });
+  });
+
+  group('broken', () {
+    testWidgets('dims, line 3 in the error colour, no outline', (tester) async {
+      useWindow(tester, const Size(1300, 800));
+      await tester.pumpWidget(host(_card(broken: true)));
+      final opacity = tester.widget<AnimatedOpacity>(
+        find
+            .descendant(
+              of: find.byType(KMediaCard),
+              matching: find.byType(AnimatedOpacity),
+            )
+            .first,
+      );
+      expect(opacity.opacity, 0.5);
+      expect(dashed(), findsNothing);
+      final scheme = Theme.of(tester.element(find.byType(KMediaCard)));
+      expect(
+        tester.widget<Text>(find.text('Album • 2020')).style?.color,
+        scheme.colorScheme.error,
+      );
+      expect(
+        tester.widget<Text>(find.text('Artist')).style?.color,
+        isNot(scheme.colorScheme.error),
+      );
+    });
+
+    testWidgets('a missing card that is also broken keeps its outline', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(1300, 800));
+      await tester.pumpWidget(host(_card(broken: true, missing: true)));
+      expect(dashed(), findsOneWidget);
+    });
+
+    testWidgets('semantics are those of a normal row', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(host(_card(onTap: () {})));
+      final normal = tester.getSemantics(find.byType(KMediaCard));
+      await tester.pumpWidget(host(_card(onTap: () {}, broken: true)));
+      final blocked = tester.getSemantics(find.byType(KMediaCard));
+      expect(blocked.label, normal.label);
+      expect(
+        blocked.getSemanticsData().flagsCollection,
+        normal.getSemanticsData().flagsCollection,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('fits at 200 % text, dark', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(
+        host(_card(broken: true), brightness: Brightness.dark, textScale: 2),
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 

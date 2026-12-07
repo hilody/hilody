@@ -276,8 +276,8 @@ state `library/state/playlists/`. A repository on the existing `playlists` and
 - **`DetailFrame(actions:, showBack:)`** (`detail/detail_header.dart`):
   `actions` go to the page header before the scope's trailing buttons;
   `showBack: false` drops the `[←]`, which makes it a root header, so the scope's
-  `leading` and `rootTrailing` show (nothing on the desktop shell; ☰ and ⚙ on the
-  mobile one), so pass it on desktop only (Favorites is a sidebar item there).
+  `leading` and `rootTrailing` show (nothing on the desktop shell; ☰ and the Search
+  button on the mobile one), so pass it on desktop only (Favorites is a sidebar item there).
   Defaults leave the other callers unchanged.
 - **Menu hooks** (`library/ui/menus/`). `menu_model.dart` (specs, header)
   re-exports `menu_actions.dart` (`MenuAction` and its cases). `MenuAction.run`
@@ -526,9 +526,15 @@ list page, the playlist page and their behaviour:
 `isPlayableTrack` (`media/domain/track_playable.dart`) decides whether a
 library song can go in a play queue, for History, Most played, playlists,
 Favorites and saved queues: not missing and not hidden. An online (`remote`)
-song counts when its source is available; a list cannot see that yet (a song
-carries no install id), so the player checks it when the song comes up and
-skips it with a notice when its plugin was removed or is locked.
+song passes even when its plugin was removed or is locked: such songs stay in
+the queue and the player skips them with one notice. `TrackInfo.remote` carries
+the install id and account, so rows read the state from `RemoteSources`
+(`remoteSourcesProvider`, selected per row) and show it through `trackBlockOf`
+(`playback/ui/track_block.dart`, the only place from state to words): dimmed,
+the state as line 3 (a time or count in front in History and Most played), a
+tap says why instead of playing. A list in which **every** song is blocked is
+refused by the player's start guard (see the playback doc), so no button can
+replace the running queue with it; `playIds` answers `false` then.
 `PlayableQueue` is the ordered, de-duplicated id list of the playable songs of a
 list, with the place of each. The SQL twin is `playableTrackWhere` in
 `database/track_visibility.dart` (playlist to Favorites); a test keeps the two
@@ -924,7 +930,7 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
   `rowAt(i)` is `ids[i]`'s row or null, never another index's row. After
   `setIds`, cached rows of ids still listed stay and are read again when in
   view; rows delivered by a read that began before the last `setIds` are also
-  marked for a re-read. Ids with no row, and rows that are not `present`, are absent. A failed read is exposed
+  marked for a re-read. Ids with no row, and rows that cannot be played (`missing`, `hidden`; online rows count), are absent. A failed read is exposed
   as `error` and `isFailed(i)` (per page); it is read again by `invalidate()`
   (a revision tick or the Retry button) and when the failed page leaves the
   range and comes back, and cleared by `setIds`. `invalidate()` marks

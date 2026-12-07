@@ -8,6 +8,9 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// Mobile bar: Alpha, Beta, Gamma (Gamma's `mobileOrder` puts it before Beta).
 /// Sidebar bands: Alpha (0), Beta (1), Gamma + Soon (2), Gear (footer, pushed).
+/// Search is a branch without a bar button or a sidebar row: the header's
+/// Search button opens it. Its page has a text field and a page to push
+/// (`/search/result`), to check that the branch keeps its state.
 class NavFixture implements KanaruExtension {
   const NavFixture();
 
@@ -24,6 +27,7 @@ class NavFixture implements KanaruExtension {
       bool footer = false,
       bool pushed = false,
       bool comingSoon = false,
+      bool sidebar = true,
       int? mobileOrder,
     }) => NavItem(
       id: id,
@@ -36,6 +40,7 @@ class NavFixture implements KanaruExtension {
       footer: footer,
       pushed: pushed,
       comingSoon: comingSoon,
+      sidebar: sidebar,
       mobileOrder: mobileOrder,
     );
     GoRoute page(String path) => GoRoute(
@@ -58,6 +63,9 @@ class NavFixture implements KanaruExtension {
         item('soon', '/soon', 220, mobileTab: false, comingSoon: true),
       )
       ..addNavItem(
+        item('search', '/search', 900, mobileTab: false, sidebar: false),
+      )
+      ..addNavItem(
         item(
           'gear',
           '/gear',
@@ -71,6 +79,25 @@ class NavFixture implements KanaruExtension {
       ..addRoute(page('/beta'))
       ..addRoute(page('/gamma'))
       ..addRoute(page('/gear'))
-      ..addRoute(page('/search'));
+      ..addRoute(
+        GoRoute(
+          path: '/search',
+          builder: (_, _) => const Scaffold(
+            body: Column(
+              children: [
+                PageHeader(title: 'header /search'),
+                Text('page /search'),
+                TextField(),
+              ],
+            ),
+          ),
+          routes: [
+            GoRoute(
+              path: 'result',
+              builder: (_, _) => const Scaffold(body: Text('search result')),
+            ),
+          ],
+        ),
+      );
   }
 }

@@ -1,9 +1,14 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncLoading;
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:kanaru/src/database/tables.dart' show PluginRow;
+import 'package:kanaru/src/plugins/state/plugin_store_providers.dart'
+    show pluginConfigStatusProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:kanaru/src/lyrics/domain/online/source_prefs.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
 import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:kanaru/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,8 +53,10 @@ Future<SettingsHarness> _open(
   double textScale = 1,
   String location = SettingsPaths.lyrics,
   bool reduceMotion = false,
+  List<Override> extra = const [],
+  List<PluginRow> live = const [],
 }) {
-  final fixture = StoreFixture();
+  final fixture = StoreFixture(live: live);
   return pumpPlugins(
     tester,
     fixture,
@@ -57,7 +64,7 @@ Future<SettingsHarness> _open(
     size: size,
     textScale: textScale,
     reduceMotion: reduceMotion,
-    overrides: _sources(installed),
+    overrides: [..._sources(installed), ...extra],
   );
 }
 
@@ -86,11 +93,15 @@ class _FailingStore extends MemorySettingsStore {
 }
 
 void main() {
-  testWidgets('no lyrics plugin: only the Add row, no count', (tester) async {
+  testWidgets('no lyrics plugin: the playing-source row and the Add row', (
+    tester,
+  ) async {
     final h = await _open(tester, const []);
     expect(find.text('Online sources'), findsOneWidget);
-    expect(find.textContaining(' sources on'), findsNothing);
-    expect(_sourceRows(), findsNothing);
+    expect(find.text('1 / 1 sources on'), findsOneWidget);
+    expect(_sourceRows(), findsOneWidget);
+    expect(find.text('Playing source'), findsOneWidget);
+    expect(find.text('No installed source has lyrics'), findsOneWidget);
     expect(find.text('Add an online lyrics source'), findsOneWidget);
     await tester.tap(find.text('Add an online lyrics source'));
     await tester.pumpAndSettle();
@@ -109,6 +120,7 @@ void main() {
       overrides: _sources([_src(1)], loaded: false),
     );
     expect(_sourceRows(), findsNothing);
+    expect(find.text('Playing source'), findsNothing);
     expect(find.textContaining(' sources on'), findsNothing);
     expect(find.textContaining('turn one on below'), findsNothing);
   });
@@ -119,7 +131,7 @@ void main() {
     await _open(tester, [_src(1, name: 'LRCLIB')]);
     expect(find.text('LRCLIB'), findsOneWidget);
     expect(find.text('Plugin · v3'), findsOneWidget);
-    expect(find.text('1 / 1 sources on'), findsOneWidget);
+    expect(find.text('2 / 2 sources on'), findsOneWidget);
     expect(
       tester.getSemantics(_switchOf('LRCLIB')),
       isSemantics(hasToggledState: true, isToggled: true, hasTapAction: true),
@@ -142,15 +154,15 @@ void main() {
       find.text('Installed from a link · v3 · only searched when you tap'),
       findsOneWidget,
     );
-    expect(find.text('0 / 2 sources on'), findsOneWidget);
+    expect(find.text('1 / 3 sources on'), findsOneWidget);
     expect(
       tester.getSemantics(_switchOf('Filed')),
       isSemantics(hasToggledState: true, isToggled: false, hasTapAction: true),
     );
-    // Nothing is on: the auto search row says so.
+    // The playing-source row is on: the auto search row says nothing.
     expect(
       find.textContaining('No lyrics source is on · turn one on below'),
-      findsOneWidget,
+      findsNothing,
     );
   });
 
@@ -171,7 +183,7 @@ void main() {
       {'id': 'id-2', 'on': true},
     ]);
     expect(find.text('Zing: off · only searched when you tap'), findsOneWidget);
-    expect(find.text('1 / 2 sources on'), findsOneWidget);
+    expect(find.text('2 / 3 sources on'), findsOneWidget);
     await tester.tap(_switchOf('Zing'));
     await tester.pumpAndSettle();
     expect(find.text('Zing: on for automatic search'), findsOneWidget);
@@ -213,7 +225,7 @@ void main() {
       {'id': 'playing-source', 'on': true},
       {'id': 'id-1', 'on': false},
     ]);
-    expect(find.text('0 / 1 sources on'), findsOneWidget);
+    expect(find.text('1 / 2 sources on'), findsOneWidget);
   });
 
   testWidgets('dragging a handle saves the new order', (tester) async {
@@ -222,7 +234,7 @@ void main() {
       _src(2, name: 'Beta'),
       _src(3, name: 'Gamma'),
     ]);
-    final handle = find.byTooltip('Drag to reorder').first;
+    final handle = find.byTooltip('Drag to reorder').at(1);
     final gesture = await tester.startGesture(tester.getCenter(handle));
     await tester.pump(const Duration(milliseconds: 100));
     await gesture.moveBy(const Offset(0, 150));
@@ -298,7 +310,7 @@ void main() {
 
   testWidgets('16 sources render and scroll', (tester) async {
     await _open(tester, [for (var i = 1; i <= 16; i++) _src(i)]);
-    expect(find.text('16 / 16 sources on'), findsOneWidget);
+    expect(find.text('17 / 17 sources on'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -333,8 +345,12 @@ void main() {
       expect(h.store.read('lyrics.auto_search'), false);
     });
 
-    testWidgets('says when no source is on', (tester) async {
+    testWidgets('says when every row, the playing one too, is off', (
+      tester,
+    ) async {
       await _open(tester, const []);
+      await tester.tap(_switchOf('Playing source'));
+      await tester.pumpAndSettle();
       expect(
         find.text(
           'Searches the enabled lyrics sources when a song has no lyrics on '
@@ -342,6 +358,193 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+  });
+
+  group('row Nguồn đang phát', () {
+    List<Override> streaming(List<String> names) => [
+      streamingLyricsSourcesProvider.overrideWithValue({
+        for (final (i, n) in names.indexed) 'st-$i': _src(100 + i, name: n),
+      }),
+    ];
+
+    for (final (label, size) in [
+      ('mobile', _mobile),
+      ('desktop', const Size(1300, 3000)),
+    ]) {
+      testWidgets('$label: first in the list and on by default', (
+        tester,
+      ) async {
+        await _open(tester, [_src(1, name: 'LRCLIB')], size: size);
+        expect(
+          tester.getTopLeft(find.text('Playing source')).dy,
+          lessThan(tester.getTopLeft(find.text('LRCLIB')).dy),
+        );
+        expect(
+          tester.getSemantics(_switchOf('Playing source')),
+          isSemantics(
+            hasToggledState: true,
+            isToggled: true,
+            hasTapAction: true,
+          ),
+        );
+        expect(find.byIcon(KIcons.playCircle), findsOneWidget);
+      });
+    }
+
+    testWidgets('subtitle says some installed source has lyrics, naming none', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        const [],
+        extra: streaming(['NhacCuaTui', 'YouTube']),
+      );
+      expect(find.text('Lyrics from the playing plugin'), findsOneWidget);
+      expect(find.textContaining('NhacCuaTui'), findsNothing);
+      expect(find.textContaining('YouTube'), findsNothing);
+    });
+
+    testWidgets('a music source still being read: no subtitle yet', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        const [],
+        live: [liveRow('st-1', name: 'Tube', kind: 'streaming')],
+        extra: [
+          pluginConfigStatusProvider.overrideWith(
+            (ref, id) => const AsyncLoading(),
+          ),
+        ],
+      );
+      expect(find.text('Playing source'), findsOneWidget);
+      expect(find.text('No installed source has lyrics'), findsNothing);
+      expect(find.textContaining('has lyrics'), findsNothing);
+    });
+
+    testWidgets('subtitle with no source that has lyrics', (tester) async {
+      await _open(tester, const []);
+      expect(find.text('No installed source has lyrics'), findsOneWidget);
+    });
+
+    testWidgets('has no problem line and opens no plugin page', (tester) async {
+      final h = await _open(tester, const []);
+      expect(find.textContaining('open the plugin page'), findsNothing);
+      await tester.tap(find.text('No installed source has lyrics'));
+      await tester.pumpAndSettle();
+      expect(_location(h), isNot(contains('/p/')));
+    });
+
+    testWidgets('switch off: saved, toast, subtitle, count', (tester) async {
+      final h = await _open(tester, [
+        _src(1, name: 'LRCLIB'),
+      ], extra: streaming(['YouTube']));
+      await tester.tap(_switchOf('Playing source'));
+      await tester.pumpAndSettle();
+      expect(_saved(h), [
+        {'id': 'playing-source', 'on': false},
+        {'id': 'id-1', 'on': true},
+      ]);
+      expect(
+        find.text('Playing source: off · only fetched when you tap'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Lyrics from the playing plugin · only fetched when you tap'),
+        findsOneWidget,
+      );
+      expect(find.text('1 / 2 sources on'), findsOneWidget);
+      expect(
+        tester.getSemantics(_switchOf('Playing source')),
+        isSemantics(
+          hasToggledState: true,
+          isToggled: false,
+          hasTapAction: true,
+        ),
+      );
+      await tester.tap(_switchOf('Playing source'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Playing source: on for automatic search'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('dragged below a plugin the order is saved', (tester) async {
+      final h = await _open(tester, [
+        _src(1, name: 'LRCLIB'),
+        _src(2, name: 'Other'),
+      ]);
+      final handle = find.byTooltip('Drag to reorder').first;
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.moveBy(const Offset(0, 60));
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(
+        [for (final p in _saved(h)!) (p! as Map)['id']],
+        ['id-1', 'playing-source', 'id-2'],
+      );
+    });
+
+    testWidgets('a plugin dragged above it is saved the same way', (
+      tester,
+    ) async {
+      final h = await _open(tester, [
+        _src(1, name: 'LRCLIB'),
+        _src(2, name: 'Other'),
+      ]);
+      final handle = find.byTooltip('Drag to reorder').at(1);
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.moveBy(const Offset(0, -60));
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(
+        [for (final p in _saved(h)!) (p! as Map)['id']],
+        ['id-1', 'playing-source', 'id-2'],
+      );
+    });
+
+    testWidgets('a saved place below a plugin is kept on open', (tester) async {
+      final fixture = StoreFixture();
+      final store = MemorySettingsStore();
+      await store.write('lyrics.online_sources', [
+        {'id': 'id-1', 'on': true},
+        {'id': 'playing-source', 'on': true},
+      ]);
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.lyrics,
+        size: _mobile,
+        scaffold: true,
+        quietPlugins: false,
+        store: store,
+        overrides: [
+          ...fixture.overrides,
+          ..._sources([_src(1, name: 'LRCLIB')]),
+        ],
+      );
+      expect(
+        tester.getTopLeft(find.text('LRCLIB')).dy,
+        lessThan(tester.getTopLeft(find.text('Playing source')).dy),
+      );
+    });
+
+    testWidgets('long names at 200 % text do not overflow', (tester) async {
+      await _open(
+        tester,
+        const [],
+        textScale: 2,
+        extra: streaming([
+          'Một nguồn nhạc có cái tên rất dài để thử xuống dòng',
+          'YouTube Music',
+        ]),
+      );
+      expect(tester.takeException(), isNull);
     });
   });
 
@@ -358,6 +561,10 @@ void main() {
     await tester.tap(byIconButton('About Online sources'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Order of the search'), findsOneWidget);
+    expect(
+      find.textContaining('Playing source: the lyrics of the plugin'),
+      findsOneWidget,
+    );
   });
 
   group('deep link', () {

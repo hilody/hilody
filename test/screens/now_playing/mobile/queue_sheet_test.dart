@@ -459,10 +459,14 @@ void main() {
             screen = context;
             return Align(
               alignment: Alignment.bottomCenter,
-              child: MiniPlayer(
-                flight: source,
-                onOpen: () {},
-                onOpenQueue: () => showQueueSheet(context, from: source),
+              // The dock's 8 dp around the card (it has no margin itself).
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: MiniPlayer(
+                  flight: source,
+                  onOpen: () {},
+                  onOpenQueue: () => showQueueSheet(context, from: source),
+                ),
               ),
             );
           },

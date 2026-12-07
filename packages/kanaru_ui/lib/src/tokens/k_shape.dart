@@ -10,6 +10,9 @@ abstract final class KRadius {
   static const BorderRadius lg = BorderRadius.all(Radius.circular(20));
   static const BorderRadius xl = BorderRadius.all(Radius.circular(28));
 
+  /// Blocks that float above a page: the mini player and the bottom bar.
+  static const BorderRadius floating = BorderRadius.all(Radius.circular(14));
+
   /// Large enough to read as a stadium on any control height.
   static const BorderRadius full = BorderRadius.all(Radius.circular(999));
 }

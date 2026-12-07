@@ -243,17 +243,21 @@ nav item has no route at its `path` (child items: nested under the parent's
 route), when a child names an unknown parent, or when there is no tab item.
 `comingSoon` and `onSelect` items are skipped by that check.
 
-Settings is the last shell branch (footer item, not a mobile tab). Desktop
+Settings is the last shell branch (footer item; on mobile the last bar button). Desktop
 shows it inside the shell (top bar, sidebar and player bar stay; the sidebar
 footer item is selected on every `/settings/**` location). Mobile shows the same
-branch full screen: no bottom bar, no dock or mini player, no menu or AI/gear
+branch full screen: no bottom bar, no dock or mini player, no menu, AI or Search
 header actions; the root header has a back arrow to Home and sub-pages push
 inside the branch navigator. Android Back (`MobileShell`): sidebar, popover / filter / pushed page /
 Folders level, tab root (`NavItem.atRoot`) to Home, a page opened with `go` to
 its tab's page, and at Home the shell exits the app.
 
-Mobile bottom bar today: Home (10), Library (20), Playlists (30), Search (40),
-Online (50).
+Mobile bottom bar today (`mobileOrder`): Home (10), Library (20), Playlists (30),
+Online (50), Settings (60). Settings always opens its root (`initialLocation`)
+and is never highlighted. Search (`mobileTab: false`) is a shell branch opened
+from the mobile header's Search button without a reset (shown on root pages that
+have a shell header, not on Search itself, not in Settings); on Search the bar
+stays with no button highlighted.
 
 ### Nav order bands
 
@@ -265,8 +269,8 @@ neighbours, so pick `order` by band:
 | 0 | 10-99 | Home 10, Online 20 |
 | 1 | 100-199 | Library 105 (tab); its six list items (Songs to Folders) take 110-160 as children of `library` (reserved for the library UI lane, not registered yet) |
 | 2 | 200-299 | Playlists 210, Favorites 220, Queue 230, History 240, Most played 250 |
-| 9 | 900-999 | Search 900 (`sidebar: false`) |
-| footer | 1000 | Settings (`footer: true`, `mobileTab: false`; a shell branch) |
+| 9 | 900-999 | Search 900 (`sidebar: false`, `mobileTab: false`) |
+| footer | 1000 | Settings (`footer: true`, `mobileOrder: 60`; a shell branch) |
 
 Extensions, Pro included, pick orders below 900 inside the bands above and
 never 1000 or more, which belongs to the Settings footer.
@@ -295,6 +299,31 @@ never 1000 or more, which belongs to the Settings footer.
   more flush on exit.
 - Modules register hooks from their own registration file. They never add
   their own lifecycle listener.
+
+### Android edge-to-edge
+
+On Android 10 (API 29) and later the app draws under the system navigation
+bar; below that the system bar stays as it is. `resolveEdgeToEdge`
+(`platform/data/edge_to_edge.dart`) reads the SDK level and sets the window
+mode; `edgeToEdgeProvider` holds the answer, and the overlay style (transparent
+bar, icons that contrast the theme) follows it. The mode belongs to the
+Activity's window, not to Dart startup: a new Activity (the app opened again
+while the engine kept running for the audio service) starts without it, and an
+engine started with no Activity cannot answer. So `KanaruApp`'s lifecycle
+listener calls `edgeToEdgeProvider.notifier.reapply()` every time the app is
+`resumed`, which sets the mode again and turns the provider on if the first
+answer failed. The system bar style (colours, icon brightness) is also lost
+with the window, on every Android level and for the status bar too, and
+`SystemChrome` does not resend a style it believes is set (seen when the app is
+opened again while the audio service kept the engine alive).
+So `reapply()` ends with `resendOverlayStyle()` (`edge_to_edge.dart`), which
+drops that record and schedules a frame; the render view then sends the style
+found in the layer tree at the bar positions (a page's own region wins over the
+root one). Android only. Content then reaches the screen bottom, so every surface that
+ends there clears `MediaQuery.paddingOf(context).bottom` itself: full pages
+(Now Playing, chat, song info) pad their last row, bottom sheets
+(`kShowBottomSheet`, `showKModalSheet`) add it under their content, and list
+pages get it from the dock or `KPage`.
 
 ## Riverpod providers
 

@@ -1,7 +1,11 @@
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
+import 'package:kanaru/src/plugins/domain/package/plugin_manifest.dart';
 import 'package:kanaru/src/plugins/state/plugin_run_info_provider.dart';
+import 'package:kanaru/src/plugins/state/plugin_store_providers.dart'
+    show PluginConfigStatus, pluginConfigStatusProvider;
 import 'package:kanaru/src/screens/plugins/page/soon_blocks.dart';
 import 'package:kanaru_ui/kanaru_ui.dart' show SetupRowFrame;
 import 'package:material_ui/material_ui.dart' show TextButton;
@@ -17,6 +21,8 @@ Future<SettingsHarness> _pump(
   required RunState run,
   String kind = 'lyrics',
   Size size = narrowWindow,
+  bool lyricsScript = false,
+  bool statusLoading = false,
 }) async {
   tester.view.devicePixelRatio = 1;
   final fixture = StoreFixture();
@@ -31,6 +37,30 @@ Future<SettingsHarness> _pump(
         ops: FakeInstallOps(),
       ),
       ...run.overrides,
+      // The manifest decides whether a music source has lyrics of its own.
+      pluginConfigStatusProvider.overrideWith((ref, id) {
+        if (statusLoading) return const AsyncLoading();
+        final base = pageManifest();
+        return AsyncData(
+          PluginConfigStatus(
+            row: pageRow(kind: kind),
+            manifest: PluginManifest(
+              apiVersion: base.apiVersion,
+              kind: base.kind,
+              name: base.name,
+              version: base.version,
+              hosts: base.hosts,
+              scripts: {
+                for (final e in base.scripts.entries)
+                  if (e.key != 'lyrics') e.key: e.value,
+                if (lyricsScript) 'lyrics': 'l.js',
+              },
+            ),
+            data: const PluginConfigData(),
+            missingRequired: const [],
+          ),
+        );
+      }),
     ],
   );
 }
@@ -169,6 +199,97 @@ void main() {
         );
         await _pump(tester, run: run, size: size);
         expect(find.text('1 song · 1 KB'), findsOneWidget);
+      });
+
+      testWidgets('only "no lyrics" answers saved: says so, Clear works', (
+        tester,
+      ) async {
+        final run = RunState(
+          savedLyrics: const SavedLyricsStats(count: 0, bytes: 0, misses: 3),
+        );
+        await _pump(tester, run: run, size: size);
+        expect(find.text('None yet · 3 songs without lyrics'), findsOneWidget);
+        expect(_clearEnabled(tester, 'Lyrics saved from this source'), isTrue);
+        await tester.tap(find.widgetWithText(TextButton, 'Clear').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Clear').last);
+        await tester.pumpAndSettle();
+        expect(run.ops.lyricsCleared, ['id-demo']);
+      });
+
+      testWidgets('lyrics found: the value is as before, misses unnamed', (
+        tester,
+      ) async {
+        final run = RunState(
+          savedLyrics: const SavedLyricsStats(count: 2, bytes: 2048, misses: 5),
+        );
+        await _pump(tester, run: run, size: size);
+        expect(find.text('2 songs · 2 KB'), findsOneWidget);
+        expect(find.textContaining('without lyrics'), findsNothing);
+      });
+
+      testWidgets('a music source with a lyrics script has the same row', (
+        tester,
+      ) async {
+        final run = RunState(
+          savedLyrics: const SavedLyricsStats(count: 4, bytes: 4096),
+        );
+        await _pump(
+          tester,
+          run: run,
+          kind: 'streaming',
+          lyricsScript: true,
+          size: size,
+        );
+        expect(find.text('4 songs · 4 KB'), findsOneWidget);
+        expect(_clearEnabled(tester, 'Lyrics saved from this source'), isTrue);
+        // Between its own storage and the cache row, as the mockup draws it.
+        double y(String t) => tester.getTopLeft(find.text(t)).dy;
+        expect(
+          y('Plugin’s own storage'),
+          lessThan(y('Lyrics saved from this source')),
+        );
+        expect(
+          y('Lyrics saved from this source'),
+          lessThan(y('Track and cover cache')),
+        );
+        await tester.tap(find.widgetWithText(TextButton, 'Clear').last);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Clear').last);
+        await tester.pumpAndSettle();
+        expect(run.ops.lyricsCleared, ['id-demo']);
+        expect(find.text('Saved lyrics cleared'), findsOneWidget);
+      });
+
+      testWidgets('a music source whose manifest is not read yet: no row', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          run: RunState(
+            savedLyrics: const SavedLyricsStats(count: 4, bytes: 4096),
+          ),
+          kind: 'streaming',
+          statusLoading: true,
+          size: size,
+        );
+        expect(find.text('Lyrics saved from this source'), findsNothing);
+        expect(find.text('Track and cover cache'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a music source with a lyrics script and nothing saved', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          run: RunState(),
+          kind: 'streaming',
+          lyricsScript: true,
+          size: size,
+        );
+        expect(find.text('None yet'), findsOneWidget);
+        expect(_clearEnabled(tester, 'Lyrics saved from this source'), isFalse);
       });
 
       testWidgets('a music source has the cache row, no saved lyrics', (

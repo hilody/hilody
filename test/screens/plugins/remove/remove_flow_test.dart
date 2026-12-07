@@ -1,13 +1,29 @@
-import 'package:flutter/widgets.dart' show Locale;
+import 'dart:async';
+
+import 'package:flutter/widgets.dart' show BuildContext, Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
+import 'package:kanaru/src/plugins/data/store/plugin_rows.dart' show PluginRows;
 import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
+import 'package:kanaru/src/plugins/domain/package/plugin_manifest.dart';
+import 'package:kanaru/src/database/tables.dart' show PluginRow;
+import 'package:kanaru/src/plugins/state/plugin_store_providers.dart'
+    show
+        PluginConfigStatus,
+        installedPluginsProvider,
+        pluginConfigProvider,
+        pluginConfigStatusProvider,
+        pluginRowsProvider;
 import 'package:kanaru/src/plugins/state/install_ops.dart';
 import 'package:kanaru/src/plugins/state/plugin_run_info_provider.dart';
 import 'package:kanaru/src/screens/plugins/remove/remove_flow.dart';
 import 'package:material_ui/material_ui.dart' show FilledButton;
 
 import '../support/install_fixtures.dart';
+import '../support/page_fixtures.dart' show pageManifest, pageRow;
 import '../support/run_fixtures.dart';
 
 const _lyricsPreview = RemovePreview(
@@ -16,6 +32,86 @@ const _lyricsPreview = RemovePreview(
   author: 'someone',
   version: 3,
   kind: PluginKind.lyrics,
+);
+
+/// The manifest of the plugin as the remove flow reads it: with or without a
+/// `lyrics` script.
+Override _manifest({required bool lyricsScript}) =>
+    pluginConfigStatusProvider.overrideWith((ref, id) {
+      final base = pageManifest();
+      return AsyncData(
+        PluginConfigStatus(
+          row: pageRow(kind: 'streaming'),
+          manifest: PluginManifest(
+            apiVersion: base.apiVersion,
+            kind: base.kind,
+            name: base.name,
+            version: base.version,
+            hosts: base.hosts,
+            scripts: {
+              for (final e in base.scripts.entries)
+                if (e.key != 'lyrics') e.key: e.value,
+              if (lyricsScript) 'lyrics': 'l.js',
+            },
+          ),
+          data: const PluginConfigData(),
+          missingRequired: const [],
+        ),
+      );
+    });
+
+/// The real status provider on a cold start, as when the removal is started
+/// from the store list and nothing watches the plugin: the plugin list and
+/// the stored config arrive a turn later, not at once.
+class _Rows implements PluginRows {
+  _Rows(this.manifest);
+
+  final PluginManifest manifest;
+
+  @override
+  PluginManifest? manifestOf(PluginRow row) => manifest;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+List<Override> _coldStatus({required bool lyricsScript, Future<void>? gate}) {
+  final base = pageManifest();
+  final manifest = PluginManifest(
+    apiVersion: base.apiVersion,
+    kind: base.kind,
+    name: base.name,
+    version: base.version,
+    hosts: base.hosts,
+    scripts: {
+      for (final e in base.scripts.entries)
+        if (e.key != 'lyrics') e.key: e.value,
+      if (lyricsScript) 'lyrics': 'l.js',
+    },
+  );
+  return [
+    installedPluginsProvider.overrideWith(
+      (ref) => Stream.fromFuture(
+        Future.delayed(Duration.zero, () => [pageRow(kind: 'streaming')]),
+      ),
+    ),
+    pluginConfigProvider.overrideWith(
+      (ref, id) => Stream.fromFuture(
+        (gate ?? Future<void>.delayed(Duration.zero)).then(
+          (_) => const PluginConfigData(),
+        ),
+      ),
+    ),
+    pluginRowsProvider.overrideWithValue(_Rows(manifest)),
+  ];
+}
+
+const _sourcePreview = RemovePreview(
+  installId: 'id-demo',
+  name: 'Demo',
+  author: 'someone',
+  version: 3,
+  kind: PluginKind.streaming,
 );
 
 void main() {
@@ -209,6 +305,164 @@ void main() {
           find.text('The .lrc files written next to songs'),
           findsOneWidget,
         );
+      });
+
+      testWidgets(
+        'a music source with a lyrics script adds one line at the end',
+        (tester) async {
+          final ops = FakeInstallOps()..preview = _sourcePreview;
+          await pumpFlowHost(
+            tester,
+            ops: ops,
+            size: size,
+            overrides: [
+              ...RunState(
+                savedLyrics: const SavedLyricsStats(count: 12, bytes: 900),
+              ).overrides,
+              _manifest(lyricsScript: true),
+            ],
+            onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
+          );
+          final lines = [
+            'Songs of this source in playlists, Favorites and history',
+            'Covers already downloaded for those songs',
+            'Saved lyrics of 12 songs and pinned lyrics from this source',
+          ];
+          for (final line in lines) {
+            expect(find.text(line), findsOneWidget, reason: line);
+          }
+          // In this order, the new line last; never the .lrc line.
+          final ys = [
+            for (final l in lines) tester.getTopLeft(find.text(l)).dy,
+          ];
+          expect(ys, [...ys]..sort());
+          expect(find.textContaining('.lrc'), findsNothing);
+        },
+      );
+
+      testWidgets('removed from the store list (status not read yet)', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()..preview = _sourcePreview;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          overrides: [
+            ...RunState(
+              savedLyrics: const SavedLyricsStats(count: 12, bytes: 900),
+            ).overrides,
+            ..._coldStatus(lyricsScript: true),
+          ],
+          onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
+        );
+        expect(
+          find.text(
+            'Saved lyrics of 12 songs and pinned lyrics from this source',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('a second tap while the flow reads opens no second dialog', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()..preview = _sourcePreview;
+        final gate = Completer<void>();
+        late BuildContext ctx;
+        final results = <Future<bool>>[];
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          settle: false,
+          overrides: [
+            ...RunState().overrides,
+            ..._coldStatus(lyricsScript: true, gate: gate.future),
+          ],
+          onTap: (c) {
+            ctx = c;
+            results.add(removePluginFlow(c, ops, 'id-demo'));
+            results.add(removePluginFlow(c, ops, 'id-demo'));
+          },
+        );
+        await tester.pump();
+        expect(
+          find.text('Remove Demo?'),
+          findsNothing,
+          reason: 'still reading',
+        );
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Remove Demo?'), findsOneWidget);
+        expect(
+          await results[1],
+          isFalse,
+          reason: 'the second call did nothing',
+        );
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(await results[0], isFalse);
+        // Released on the way out: it can be opened again.
+        unawaited(removePluginFlow(ctx, ops, 'id-demo'));
+        await tester.pumpAndSettle();
+        expect(find.text('Remove Demo?'), findsOneWidget);
+      });
+
+      testWidgets('cold, a source without the script gets no line', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()..preview = _sourcePreview;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          overrides: [
+            ...RunState().overrides,
+            ..._coldStatus(lyricsScript: false),
+          ],
+          onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
+        );
+        expect(find.textContaining('lyrics'), findsNothing);
+        expect(find.text('Remove Demo?'), findsOneWidget);
+      });
+
+      testWidgets('a music source with a lyrics script and nothing saved', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()..preview = _sourcePreview;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          overrides: [...RunState().overrides, _manifest(lyricsScript: true)],
+
+          onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
+        );
+        expect(
+          find.text('Pinned lyrics from this source (if any)'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Saved lyrics of'), findsNothing);
+      });
+
+      testWidgets('a music source without a lyrics script is unchanged', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()..preview = _sourcePreview;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          overrides: [
+            ...RunState(
+              savedLyrics: const SavedLyricsStats(count: 12, bytes: 900),
+            ).overrides,
+            _manifest(lyricsScript: false),
+          ],
+          onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
+        );
+        expect(find.textContaining('lyrics'), findsNothing);
       });
 
       testWidgets('a lyrics plugin with nothing saved still keeps pins', (

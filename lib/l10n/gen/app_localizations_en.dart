@@ -1949,6 +1949,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryActionFailed => 'Couldn\'t complete the action';
 
   @override
+  String get libraryRowPluginGone => 'Plugin removed';
+
+  @override
+  String libraryRowNeedsPro(String source) {
+    return 'Needs Hilody Pro · $source';
+  }
+
+  @override
+  String get libraryRowNeedsProBare => 'Needs Hilody Pro';
+
+  @override
+  String libraryRowPluginGoneTap(String source) {
+    return 'Plugin $source was removed.';
+  }
+
+  @override
+  String get libraryRowPluginGoneTapBare => 'Plugin was removed.';
+
+  @override
+  String libraryRowSourceNote(String source) {
+    return 'Source: $source';
+  }
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override
@@ -6034,7 +6058,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsSettingsSourcesHint =>
-      'Order of the search when it runs by itself: drag to sort. A source that is off is only searched when you tap “Search online lyrics…”. A plugin installed from a repository starts on and goes to the end of the list. A plugin installed from a file or a link starts off (searched only when you tap) until you turn it on.';
+      'Order of the search when it runs by itself: drag to sort. Lyrics on this device are always used first. Playing source: the lyrics of the plugin that is playing an online song. A source that is off is only used when you tap it in “Lyrics for this song”. A plugin installed from a repository starts on and goes to the end of the list. A plugin installed from a file or a link starts off (searched only when you tap) until you turn it on.';
 
   @override
   String lyricsSettingsSourceRepo(int version) {
@@ -6085,6 +6109,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String lyricsSettingsSourceOffToast(String name) {
     return '$name: off · only searched when you tap';
+  }
+
+  @override
+  String get lyricsSettingsPlayingSource => 'Playing source';
+
+  @override
+  String get lyricsSettingsPlayingSourceSub => 'Lyrics from the playing plugin';
+
+  @override
+  String get lyricsSettingsPlayingSourceNone =>
+      'No installed source has lyrics';
+
+  @override
+  String lyricsSettingsPlayingSourceOff(String line) {
+    return '$line · only fetched when you tap';
   }
 
   @override
@@ -6716,6 +6755,60 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lyricsTranslateEntryHintDesktop =>
       'Right-click or T: turn translation on or off';
+
+  @override
+  String lyricsSourceRowRunning(String plugin) {
+    return 'Getting lyrics from $plugin…';
+  }
+
+  @override
+  String get lyricsSourceRowMissed => 'No lyrics for this song';
+
+  @override
+  String lyricsSourceRowFailed(String reason) {
+    return 'Couldn’t get lyrics · $reason';
+  }
+
+  @override
+  String get lyricsSourceRowRetry => 'Try again';
+
+  @override
+  String get lyricsSourceRowOff => 'Off · only fetched when you tap';
+
+  @override
+  String get lyricsSourceRowNotAsked => 'Not fetched · tap to fetch';
+
+  @override
+  String get lyricsFailShortRateLimited =>
+      'the server reports too many requests';
+
+  @override
+  String lyricsToastFetched(String plugin) {
+    return 'Got lyrics from $plugin';
+  }
+
+  @override
+  String lyricsNoSourceMissedMessage(String plugin) {
+    return '$plugin (the playing source) has no lyrics for this song and no lyrics plugin is installed.';
+  }
+
+  @override
+  String lyricsStatusNoSourceMissed(String plugin) {
+    return '$plugin has no lyrics for this song · no lyrics plugin installed';
+  }
+
+  @override
+  String get lyricsInstallLyricsPlugin => 'Install a lyrics plugin';
+
+  @override
+  String lyricsCreditSource(String plugin) {
+    return 'Lyrics: $plugin';
+  }
+
+  @override
+  String lyricsSettingsPlayingSourceOffToast(String name) {
+    return '$name: off · only fetched when you tap';
+  }
 
   @override
   String get pluginsStoreTitle => 'Plugin store';
@@ -8535,6 +8628,17 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String pluginsSkUseFailed(String name) {
     return 'Couldn’t choose $name';
+  }
+
+  @override
+  String pluginsDataSavedLyricsMisses(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs',
+      one: '1 song',
+    );
+    return 'None yet · $_temp0 without lyrics';
   }
 
   @override

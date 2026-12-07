@@ -9,6 +9,7 @@ import '../../../state/history/history_providers.dart';
 import '../../../state/history/local_day_provider.dart';
 import '../../playlists/page/playlist_page_states.dart'
     show PlaylistStateSliver;
+import '../../selection/selection_inset.dart';
 import '../history_page_frame.dart';
 import 'track_history_hero.dart';
 import 'track_history_rows.dart';
@@ -67,12 +68,15 @@ class TrackHistoryPage extends ConsumerWidget {
         if (history.list.isEmpty)
           PlaylistStateSliver(
             child: KEmpty(
+              aboveDock: true,
               icon: KIcons.history,
               message: l10n.historyTrackEmpty,
             ),
           )
         else
           trackHistoryRows(history.list, today),
+        // The last play scrolls clear of the floating dock.
+        const SelectionInsetSliver(),
       ],
     );
   }
@@ -80,6 +84,10 @@ class TrackHistoryPage extends ConsumerWidget {
   Widget _empty(AppLocalizations l10n) => HistoryPageFrame(
     title: '',
     showBack: true,
-    child: KEmpty(icon: KIcons.history, message: l10n.historyTrackEmpty),
+    child: KEmpty(
+      aboveDock: true,
+      icon: KIcons.history,
+      message: l10n.historyTrackEmpty,
+    ),
   );
 }

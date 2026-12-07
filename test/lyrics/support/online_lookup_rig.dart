@@ -5,6 +5,8 @@ import 'package:kanaru/src/lyrics/data/online/lyrics_run_client.dart';
 import 'package:kanaru/src/lyrics/data/online/online_backoff.dart';
 import 'package:kanaru/src/lyrics/data/online/online_cache_store.dart';
 import 'package:kanaru/src/lyrics/data/online/online_lookups.dart';
+import 'package:kanaru/src/lyrics/data/online/playing_source_runs.dart';
+import 'package:kanaru/src/lyrics/domain/online/playing_run.dart';
 import 'package:kanaru/src/lyrics/data/online/reject_store.dart';
 import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:kanaru/src/lyrics/domain/online/lookup_target.dart';
@@ -110,6 +112,12 @@ class LookupRig {
     cache = OnlineCacheStore(db);
     rejects = RejectStore(db);
     backoff = OnlineBackoff(now: () => clock, random: () => 0);
+    ownRuns = PlayingSourceRuns(
+      onChanged: (m) {
+        runsNow = m;
+        runsHook?.call(m);
+      },
+    );
     lookups = OnlineLookups(
       client: LyricsRunClient(
         runner,
@@ -119,6 +127,7 @@ class LookupRig {
       cache: cache,
       rejects: rejects,
       backoff: backoff,
+      ownRuns: ownRuns,
       now: () => clock,
       debounce: debounce,
       sources: (_) => sources,
@@ -145,6 +154,13 @@ class LookupRig {
   late final OnlineCacheStore cache;
   late final RejectStore rejects;
   late final OnlineBackoff backoff;
+  late final PlayingSourceRuns ownRuns;
+
+  /// The runs of the own source as last published.
+  Map<String, PlayingRun> runsNow = {};
+
+  /// Called at every publish of the runs, before the test looks.
+  void Function(Map<String, PlayingRun>)? runsHook;
   late final OnlineLookups lookups;
   DateTime clock = DateTime.utc(2026, 11, 23, 12);
   List<LyricsSource> sources = [];
@@ -202,6 +218,9 @@ class LookupRig {
       backoff: backoff.snapshot(),
       lookup: outcomes[target.jobKey],
       rejected: RejectedResults(refs: set.refs, hashes: set.hashes),
+      ownAskedBefore:
+          target.item != null &&
+          ownRuns.of(target.item!.cacheKey)?.failure != null,
     );
   }
 

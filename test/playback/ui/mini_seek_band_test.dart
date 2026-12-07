@@ -15,11 +15,16 @@ import '../support/ui_host.dart';
 
 const _total = Duration(seconds: 200);
 
+/// The card as the dock hosts it: with the dock's 8 dp around it (the card
+/// has no margin of its own).
 Widget _player(List<String> events) => Align(
   alignment: Alignment.bottomCenter,
-  child: MiniPlayer(
-    onOpen: () => events.add('open'),
-    onOpenQueue: () => events.add('queue'),
+  child: Padding(
+    padding: const EdgeInsets.all(8),
+    child: MiniPlayer(
+      onOpen: () => events.add('open'),
+      onOpenQueue: () => events.add('queue'),
+    ),
   ),
 );
 
@@ -159,7 +164,7 @@ void main() {
     // 156 / 384 of 3:20 = 1:21.
     final bubble = find.textContaining('1:21 / 3:20');
     expect(bubble, findsOneWidget);
-    final card = tester.getRect(find.byType(MiniPlayer)).deflate(8);
+    final card = tester.getRect(find.byType(MiniPlayer));
     expect(tester.getRect(bubble).bottom, lessThanOrEqualTo(card.top - 8));
     await host.run(tester, g.up);
     await _settleLook(tester);

@@ -142,8 +142,11 @@ class _Loaded extends ConsumerWidget {
           runner.run(MenuAction.favorite([details.id], on: on)),
     );
     final side = page ? KSpace.x4 : KSpace.x6;
+    // A full page runs under the system navigation bar (its frame leaves the
+    // bottom alone), so its last row clears it; other frames already do.
+    final tail = KSpace.x6 + (page ? MediaQuery.paddingOf(context).bottom : 0);
     return ListView(
-      padding: EdgeInsets.fromLTRB(side, KSpace.x2, side, KSpace.x6),
+      padding: EdgeInsets.fromLTRB(side, KSpace.x2, side, tail),
       children: [
         if (page) ...[
           SongInfoHero(info: info, details: details),

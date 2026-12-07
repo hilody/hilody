@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
 import '../support/icon_button_finders.dart';
+import '../support/bottom_bar_finders.dart';
 
 class _Gate extends Notifier<bool> {
   @override
@@ -150,19 +151,18 @@ void main() {
       tester,
     ) async {
       final c = await pumpKanaruApp(tester, width: mobileW, height: mobileH);
-      expect(find.byType(NavigationBar), findsOneWidget);
-      await tester.tap(byIconButton('Settings'));
-      await tester.pumpAndSettle();
+      expect(bottomBar(), findsOneWidget);
+      await openSettings(tester);
       expect(_location(c), '/settings');
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(bottomBar(), findsNothing);
       expect(byIconButton('Menu'), findsNothing);
       expect(byAnyIconButton('AI chat · Coming soon'), findsNothing);
-      expect(byIconButton('Settings'), findsNothing);
+      expect(byIconButton('Search'), findsNothing);
       expect(byIconButton('Back'), findsOneWidget);
 
       // A sub-page pushes inside the branch with its own back.
       await _go(tester, c, '/settings/about');
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(bottomBar(), findsNothing);
       expect(byIconButton('Back'), findsOneWidget);
     });
 
@@ -198,8 +198,7 @@ void main() {
         ),
       );
       final c = await pumpKanaruApp(tester, width: mobileW, height: mobileH);
-      await tester.tap(byIconButton('Settings'));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
       _router(c).push('/settings/about');
       await tester.pumpAndSettle();
       expect(_location(c), '/settings/about');
@@ -208,7 +207,7 @@ void main() {
       expect(_location(c), '/settings');
       expect(await _back(tester), isTrue);
       expect(_location(c), '/');
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(bottomBar(), findsOneWidget);
       // On Home the shell exits the app.
       expect(exits, 0);
       expect(await _back(tester), isTrue);
@@ -223,8 +222,7 @@ void main() {
         // Home: Back is left to the system.
         expect(calls.isEmpty || calls.last == false, isTrue);
 
-        await tester.tap(byIconButton('Settings'));
-        await tester.pumpAndSettle();
+        await openSettings(tester);
         expect(calls.last, isTrue);
 
         await tester.tap(byIconButton('Back'));
@@ -235,8 +233,7 @@ void main() {
 
     testWidgets('the root back arrow goes Home', (tester) async {
       final c = await pumpKanaruApp(tester, width: mobileW, height: mobileH);
-      await tester.tap(byIconButton('Settings'));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
       await tester.tap(byIconButton('Back'));
       await tester.pumpAndSettle();
       expect(_location(c), '/');
@@ -250,7 +247,7 @@ void main() {
     await _go(tester, c, '/settings/about');
     tester.view.physicalSize = const Size(800, 800);
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(bottomBar(), findsNothing);
     expect(_location(c), '/settings/about');
     tester.view.physicalSize = const Size(desktopW, desktopH);
     await tester.pumpAndSettle();
@@ -294,7 +291,7 @@ void main() {
       // playing it leaves again on its own, back to where it came from.
       expect(seen, contains(nowPlayingPath));
       expect(_location(c), '/settings');
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(bottomBar(), findsNothing);
     });
   });
 }

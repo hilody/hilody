@@ -18,6 +18,7 @@ Widget _row({
   bool selected = false,
   bool selecting = false,
   bool missing = false,
+  bool broken = false,
   bool dimmed = false,
   bool loading = false,
   bool coverMark = true,
@@ -37,6 +38,7 @@ Widget _row({
       selected: selected,
       selecting: selecting,
       missing: missing,
+      broken: broken,
       dimmed: dimmed,
       loading: loading,
       coverMark: coverMark,
@@ -105,6 +107,11 @@ void main() {
       await tester.pumpWidget(host(_row(missing: true)));
       expect(_badge, findsNothing);
       await tester.pumpWidget(host(_row(missing: true, ranked: true)));
+      expect(_badge, findsOneWidget);
+    });
+
+    testWidgets('a broken track keeps its number', (tester) async {
+      await tester.pumpWidget(host(_row(broken: true)));
       expect(_badge, findsOneWidget);
     });
 

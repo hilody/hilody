@@ -16,6 +16,8 @@ import '../domain/lyrics_status.dart';
 import '../domain/online/online_cache_pick.dart';
 import '../domain/online/lookup_outcome.dart' show minWake;
 import '../domain/online/online_resolution.dart';
+import '../domain/online/lyrics_source.dart';
+import '../domain/online/playing_source_info.dart' show runFailureOf;
 import '../domain/online/playing_source_row.dart';
 import 'lyrics_facts_provider.dart';
 import 'lyrics_loader_provider.dart';
@@ -148,6 +150,9 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
   final now = DateTime.fromMillisecondsSinceEpoch(
     ref.read(lyricsClockProvider)(),
   );
+  final sourceList = sourcesLoaded
+      ? sourcesForTrack(ref.watch(lyricsSourceListProvider), own)
+      : const <LyricsSource>[];
   final resolution = resolveTrackLyrics(
     choice: f == null
         ? null
@@ -159,9 +164,7 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
     pin: pin.value,
     local: pick.shown,
     cache: [...?cache.value, ...?ownCache?.value],
-    sources: sourcesLoaded
-        ? sourcesForTrack(ref.watch(lyricsSourceListProvider), own)
-        : const [],
+    sources: sourceList,
     autoOn: ref.watch(lyricsAutoSearchProvider),
     autoSearchable: target?.searchable ?? false,
     now: now,
@@ -171,6 +174,8 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
     lookup: outcome,
     rejected: rejects.value ?? const RejectedResults(),
     sourcesLoaded: sourcesLoaded,
+    // A read, like the backoff: the run's failure changes no recompute.
+    ownAskedBefore: _ownAskedBefore(ref, sourceList),
   );
   final state = resolution.state;
   final unavailable = result.unavailable;
@@ -199,6 +204,21 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
     LyricsShown(:final lyrics) => LyricsShown(_withGap(lyrics)),
     _ => state,
   };
+}
+
+/// Whether the track's own source failed its last run on the value it has now
+/// (a read of the plain runs, never a watch).
+bool _ownAskedBefore(Ref ref, List<LyricsSource> sources) {
+  for (final s in sources) {
+    final item = s.item;
+    if (item == null) continue;
+    return runFailureOf(
+          s,
+          ref.read(playingSourceRunsProvider).of(item.cacheKey),
+        ) !=
+        null;
+  }
+  return false;
 }
 
 /// [lyrics] with the intro gap of `withIntroGap`, keeping the online source.

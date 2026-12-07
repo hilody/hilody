@@ -10,13 +10,16 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/plugin_logs_provider.dart';
 import '../../../plugins/state/plugin_run_info_provider.dart';
+import '../../../plugins/state/plugin_store_providers.dart'
+    show pluginConfigStatusProvider;
 import '../../../plugins/state/plugin_run_provider.dart'
     show pluginPauseProvider;
 import '../../settings/ui/soon_row.dart';
 import '../plugin_paths.dart';
 
 /// "Dữ liệu": what the plugin keeps and the way to its log. The own-storage
-/// row is for every plugin, the saved-lyrics row for lyrics plugins; each
+/// row is for every plugin, the saved-lyrics row for lyrics plugins and for
+/// music sources whose manifest has a `lyrics` script; each
 /// [Xoá] asks first and is dimmed (not hidden) when there is nothing. The
 /// track cache of music sources is not built yet and stays dimmed "Sắp có".
 class DataBlock extends ConsumerWidget {
@@ -29,7 +32,14 @@ class DataBlock extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final storage = ref.watch(pluginStorageBytesProvider(installId));
-    final lyrics = kind == PluginKind.lyrics
+    // A lyrics plugin, or a music source whose manifest has a `lyrics` script.
+    final hasLyrics =
+        kind == PluginKind.lyrics ||
+        (kind == PluginKind.streaming &&
+            hasLyricsScript(
+              ref.watch(pluginConfigStatusProvider(installId)).value,
+            ));
+    final lyrics = hasLyrics
         ? ref.watch(savedLyricsStatsProvider(installId))
         : null;
     // A pause starts when a run failed with a 429: that run just logged.
@@ -61,18 +71,20 @@ class DataBlock extends ConsumerWidget {
             run: ref.read(pluginDataOpsProvider).clearStorage,
           ),
         ),
-        if (kind == PluginKind.lyrics)
+        if (hasLyrics)
           _DataRow(
             title: l10n.pluginsPageSavedLyrics,
             value: saved == null
                 ? null
-                : saved.count == 0
-                ? l10n.pluginsDataSavedLyricsNone
-                : l10n.pluginsDataSavedLyricsValue(
+                : saved.count > 0
+                ? l10n.pluginsDataSavedLyricsValue(
                     saved.count,
                     _size(saved.bytes, Localizations.localeOf(context)),
-                  ),
-            canClear: (saved?.count ?? 0) > 0,
+                  )
+                : saved.misses > 0
+                ? l10n.pluginsDataSavedLyricsMisses(saved.misses)
+                : l10n.pluginsDataSavedLyricsNone,
+            canClear: saved?.hasAny ?? false,
             onClear: () => _clear(
               context,
               ref,

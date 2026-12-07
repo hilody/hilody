@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/kanaru.dart';
 import 'package:kanaru/src/shell/state/mobile_sidebar_state.dart';
+import 'package:kanaru/src/shell/ui/mobile_dock.dart';
 import 'package:kanaru/src/shell/ui/mobile_sidebar.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
 import '../support/icon_button_finders.dart';
+import '../support/bottom_bar_finders.dart';
 
 /// A tab with a child item, to check that sub-items navigate by path.
 class _Kid implements KanaruExtension {
@@ -74,8 +76,7 @@ Future<void> _open(WidgetTester tester) async {
 Finder _row(String label) =>
     find.descendant(of: find.byType(MobileSidebar), matching: find.text(label));
 
-Finder _tab(String label) =>
-    find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+Finder _tab(String label) => bottomBarButton(label);
 
 /// A point on the dimmed content (the sidebar is 256 wide, window 400).
 const _scrim = Offset(340, 400);
@@ -96,7 +97,7 @@ void main() {
     expect(find.byType(MobileSidebar, skipOffstage: false), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.byType(MobileSidebar, skipOffstage: false), findsOneWidget);
-    final mid = tester.getTopLeft(find.byType(NavigationBar)).dx;
+    final mid = tester.getTopLeft(find.byType(MobileDock)).dx;
     expect(mid, inExclusiveRange(0, 256));
     await tester.pumpAndSettle();
     expect(find.byType(MobileSidebar), findsOneWidget);
@@ -111,7 +112,7 @@ void main() {
     // Reopens as before.
     await _open(tester);
     expect(find.byType(MobileSidebar), findsOneWidget);
-    expect(tester.getTopLeft(find.byType(NavigationBar)).dx, closeTo(256, 1));
+    expect(tester.getTopLeft(find.byType(MobileDock)).dx, closeTo(256, 1));
   });
 
   testWidgets('the header menu button opens it: head, items, footer', (
@@ -133,7 +134,7 @@ void main() {
       expect(_row(label), findsOneWidget, reason: label);
     }
     // Content slid right by the sidebar width.
-    final page = tester.getTopLeft(find.byType(NavigationBar));
+    final page = tester.getTopLeft(find.byType(MobileDock));
     expect(page.dx, closeTo(256, 1));
   });
 
@@ -143,7 +144,7 @@ void main() {
     await tester.tapAt(_scrim);
     await tester.pumpAndSettle();
     expect(h.open, isFalse);
-    expect(tester.getTopLeft(find.byType(NavigationBar)).dx, closeTo(0, 1));
+    expect(tester.getTopLeft(find.byType(MobileDock)).dx, closeTo(0, 1));
   });
 
   testWidgets('after closing, the page underneath takes taps again', (
@@ -211,7 +212,7 @@ void main() {
     await tester.tap(_row('Gear'));
     await tester.pumpAndSettle();
     expect(find.text('page /gear'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(bottomBar(), findsNothing);
   });
 
   testWidgets('the highlighted item only closes the sidebar', (tester) async {
@@ -269,7 +270,7 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(h.open, isTrue);
-    expect(tester.getTopLeft(find.byType(NavigationBar)).dx, closeTo(256, 1));
+    expect(tester.getTopLeft(find.byType(MobileDock)).dx, closeTo(256, 1));
   });
 
   testWidgets('an open sidebar survives a trip through the desktop shell', (
@@ -288,10 +289,10 @@ void main() {
     // The new mobile shell shows what the state says: open, content pushed,
     // and the dimmed content closes it with one tap (no invisible scrim).
     expect(h.open, isTrue);
-    expect(tester.getTopLeft(find.byType(NavigationBar)).dx, closeTo(256, 1));
+    expect(tester.getTopLeft(find.byType(MobileDock)).dx, closeTo(256, 1));
     await tester.tapAt(_scrim);
     await tester.pumpAndSettle();
     expect(h.open, isFalse);
-    expect(tester.getTopLeft(find.byType(NavigationBar)).dx, closeTo(0, 1));
+    expect(tester.getTopLeft(find.byType(MobileDock)).dx, closeTo(0, 1));
   });
 }

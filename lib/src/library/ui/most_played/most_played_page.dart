@@ -76,6 +76,7 @@ class MostPlayedPage extends ConsumerWidget {
         else if (data.entries.isEmpty)
           PlaylistStateSliver(
             child: KEmpty(
+              aboveDock: true,
               icon: KIcons.mostPlayed,
               message: l10n.historyMostPlayedEmpty,
             ),

@@ -1439,5 +1439,13 @@
   "pluginsSkUseGone": "{name} is no longer installed",
   "@pluginsSkUseGone": {"placeholders": {"name": {"type": "String"}}},
   "pluginsSkUseFailed": "Couldn’t choose {name}",
-  "@pluginsSkUseFailed": {"placeholders": {"name": {"type": "String"}}}
+  "@pluginsSkUseFailed": {"placeholders": {"name": {"type": "String"}}},
+  "pluginsDataSavedLyricsMisses": "None yet · {count, plural, =1{1 song} other{{count} songs}} without lyrics",
+  "@pluginsDataSavedLyricsMisses": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

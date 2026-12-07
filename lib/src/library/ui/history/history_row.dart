@@ -50,6 +50,7 @@ class HistoryRow extends StatelessWidget {
       markCurrent: markCurrent,
       unavailable: missing,
       detailLine: historyRowLine(l10n, play, missing: missing),
+      detailPrefix: historyClock(play.playedAt),
       menuExtras: missing ? const [] : historyRowMenuItems(l10n, play),
       onMenu: missing ? missingPlayMenu(context, play) : null,
       onDelete: () => unawaited(removeHistoryPlay(context, play)),

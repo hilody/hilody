@@ -9,6 +9,7 @@ import '../../media/domain/track_id.dart';
 import '../../platform/domain/setting.dart';
 import '../../platform/domain/settings_store.dart';
 import '../data/queue_repository.dart';
+import '../data/start_guard.dart';
 import '../domain/audio_engine.dart';
 import '../domain/cleanup_kind.dart';
 import '../domain/remote_duration_store.dart';
@@ -71,6 +72,9 @@ class PlayerController implements PlaybackCommands {
     this._remote = const NoRemotePlayback(),
     this._durations = const NoRemoteDurationStore(),
 
+    /// Asked before a play replaces the queue; null = every play goes through.
+    this._startGuard,
+
     /// Makes the one-shot timer that bounds the port's answer after a remote
     /// entry failed; tests fire it by hand.
     Timer Function(Duration, void Function())? oneShot,
@@ -119,6 +123,7 @@ class PlayerController implements PlaybackCommands {
   final Duration _focusTimeout;
   final RemotePlayback _remote;
   final RemoteDurationStore _durations;
+  final StartGuard? _startGuard;
   final Timer Function(Duration, void Function()) _oneShot;
   final Timer Function(Duration, void Function()) _stallTicker;
   final int Function() _mono;
@@ -347,7 +352,16 @@ class PlayerController implements PlaybackCommands {
     Future<T> Function() body, {
     bool reconcile = true,
     bool keepsSleepFade = false,
-  }) => _chain.run(() async {
+  }) => _chain.run(
+    () => _task(body, reconcile: reconcile, keepsSleepFade: keepsSleepFade),
+  );
+
+  /// The body of one chain task: see [_cmd].
+  Future<T> _task<T>(
+    Future<T> Function() body, {
+    bool reconcile = true,
+    bool keepsSleepFade = false,
+  }) async {
     if (!keepsSleepFade) _endFadeDeferred();
     if (reconcile) _dirty = true;
     try {
@@ -357,7 +371,46 @@ class PlayerController implements PlaybackCommands {
     } finally {
       _publish();
     }
+  }
+
+  /// A command that replaces the queue with [tracks]: the start guard looks
+  /// first. A refusal changes nothing (no queue, position, intent, undo,
+  /// sleep fade or publish), says why with one notice and returns
+  /// [onRefused]; the command keeps its place in the chain. An accepted play
+  /// is an ordinary command.
+  Future<T> _startCmd<T>(
+    List<TrackId> tracks,
+    int startIndex,
+    Future<T> Function() body, {
+    required T Function() onRefused,
+  }) => _chain.run(() async {
+    final refusal = await _refusalOf(tracks, startIndex);
+    // Closed while the guard waited: replace nothing, say nothing.
+    if (_disposed) return onRefused();
+    if (refusal == null) return _task(body);
+    String title;
+    try {
+      title = await _titles.titleOf(refusal.first);
+    } on Object catch (e) {
+      _log.warning('title of a refused play failed: ${e.runtimeType}');
+      title = '';
+    }
+    _notice(TrackSkipped(title, refusal.reason, refusal.count));
+    return onRefused();
   });
+
+  /// The guard's answer; a failing guard lets the play through (the player
+  /// still skips what cannot play), logged by type only.
+  Future<StartRefusal?> _refusalOf(List<TrackId> tracks, int startIndex) async {
+    final guard = _startGuard;
+    if (guard == null) return null;
+    try {
+      return await guard(tracks, startIndex);
+    } on Object catch (e) {
+      _log.warning('start guard failed: ${e.runtimeType}');
+      return null;
+    }
+  }
 
   /// Completes when the queued commands and the reconcile after them are done.
   Future<void> settled() => _chain.whenIdle();
@@ -490,7 +543,7 @@ class PlayerController implements PlaybackCommands {
   // ---- PlaybackCommands ----
 
   @override
-  Future<void> playTracks(
+  Future<bool> playTracks(
     List<TrackId> tracks, {
     int startIndex = 0,
     bool shuffle = false,
@@ -502,7 +555,10 @@ class PlayerController implements PlaybackCommands {
     if (startIndex < 0 || startIndex >= tracks.length) {
       return Future.error(RangeError.index(startIndex, tracks, 'startIndex'));
     }
-    return _cmd(() => _replaceQueue(tracks, startIndex, shuffle, context));
+    return _startCmd(tracks, startIndex, () async {
+      await _replaceQueue(tracks, startIndex, shuffle, context);
+      return true;
+    }, onRefused: () => false);
   }
 
   Future<void> _replaceQueue(
@@ -982,7 +1038,9 @@ class PlayerController implements PlaybackCommands {
   ///   that was playing.
   ///
   /// Like every play it drops the user's pending undo token. The caller
-  /// passes ids already checked visible. An empty list throws
+  /// passes ids already checked visible. A list in which every song is an
+  /// online one that cannot play throws [AllTracksUnplayable] and changes
+  /// nothing but the notice. An empty list throws
   /// [ArgumentError]; a [startIndex] out of range throws [RangeError];
   /// nothing changes in either case.
   Future<ToolPlayResult> playTracksForTool(
@@ -996,7 +1054,7 @@ class PlayerController implements PlaybackCommands {
     if (startIndex < 0 || startIndex >= visible.length) {
       return Future.error(RangeError.index(startIndex, visible, 'startIndex'));
     }
-    return _cmd(() async {
+    return _startCmd(visible, startIndex, () async {
       final previous = _queue.items.isEmpty ? null : _replacedNow(visible);
       final previousIndex = _queue.current;
       final shuffled = _queue.shuffled;
@@ -1011,7 +1069,7 @@ class PlayerController implements PlaybackCommands {
         previousIndex: previousIndex,
         shuffled: shuffled,
       );
-    });
+    }, onRefused: () => throw const AllTracksUnplayable());
   }
 
   /// Empties the queue and the saved session: nothing is loaded, playback is

@@ -94,7 +94,8 @@ class PluginHeadCard extends ConsumerWidget {
 }
 
 /// "Tự tìm lời": whether the lyrics module asks this plugin by itself and
-/// where it stands in the user's order. No switch: the order and the
+/// where it stands in the user's order (counted over the whole list, the
+/// row "Nguồn đang phát" included). No switch: the order and the
 /// switches live in Settings › Lời bài, which the row opens.
 class _LyricsUseRow extends ConsumerWidget {
   const _LyricsUseRow({required this.installId});
@@ -105,7 +106,7 @@ class _LyricsUseRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final sources = ref.watch(lyricsSourcesProvider);
+    final sources = ref.watch(lyricsSourceListProvider);
     final at = sources.indexWhere((s) => s.id == installId);
     // Until the sources are read the plugin is not in the list: no state yet.
     final String? state = at < 0

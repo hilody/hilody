@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
 import 'package:kanaru/src/database/app_database.dart';
+import 'package:kanaru/src/database/tables.dart' show SourceKind, TrackStatus;
 import 'package:kanaru/src/lyrics/data/local_lyrics_read.dart';
 import 'package:kanaru/src/lyrics/data/lyrics_choice_store.dart';
 import 'package:kanaru/src/lyrics/data/lyrics_loader.dart';
@@ -53,10 +54,13 @@ void main() {
     String? synced,
     String? plain,
     bool instrumental = false,
+    String providerId = 'netease',
+    String providerName = 'NetEase',
+    TrackId? of,
   }) => PinStore(db).put(
-    track,
-    providerId: 'netease',
-    providerName: 'NetEase',
+    of ?? track,
+    providerId: providerId,
+    providerName: providerName,
     remoteId: 'r1',
     syncedText: synced,
     plainText: plain,
@@ -124,6 +128,71 @@ void main() {
       await entry.label(db, container(playing), track, en),
       'LRCLIB · Synced',
     );
+  });
+
+  group('a track of an online source', () {
+    late TrackId own;
+
+    setUp(() async {
+      final source = await addSource(
+        db,
+        kind: SourceKind.plugin,
+        root: 'zing-install',
+        name: 'zing',
+      );
+      own = TrackId(
+        await addTrack(db, source, locator: 'vid1', status: TrackStatus.remote),
+      );
+    });
+
+    test('a copy kept from the track\'s own source: its name only', () async {
+      await keep(
+        synced: '[00:01.00]hello',
+        providerId: 'zing-install',
+        providerName: 'ZingMP3',
+        of: own,
+      );
+      expect(await entry.label(db, container(), own, en), 'ZingMP3');
+      expect(await entry.label(db, container(), own, vi), 'ZingMP3');
+    });
+
+    test('a copy kept from another plugin keeps kind', () async {
+      await keep(synced: '[00:01.00]hello', of: own);
+      expect(await entry.label(db, container(), own, en), 'NetEase · Synced');
+    });
+
+    test('an instrumental copy of the own source: as today', () async {
+      await keep(
+        instrumental: true,
+        providerId: 'zing-install',
+        providerName: 'ZingMP3',
+        of: own,
+      );
+      expect(await entry.label(db, container(), own, en), 'Instrumental');
+    });
+
+    test('found automatically by the own source: its name only', () async {
+      final playing = PlayingLyrics(
+        entryId: 1,
+        trackId: own,
+        lyrics: LyricsShown(
+          onlineLyrics(id: 'zing-install', name: 'ZingMP3', fromPlaying: true),
+        ),
+      );
+      expect(await entry.label(db, container(playing), own, en), 'ZingMP3');
+    });
+
+    test('found automatically by a lyrics plugin: name and kind', () async {
+      final playing = PlayingLyrics(
+        entryId: 1,
+        trackId: own,
+        lyrics: LyricsShown(onlineLyrics(name: 'LRCLIB')),
+      );
+      expect(
+        await entry.label(db, container(playing), own, en),
+        'LRCLIB · Synced',
+      );
+    });
   });
 
   test('another song playing online does not label this one', () async {
