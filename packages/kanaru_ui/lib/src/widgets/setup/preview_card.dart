@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
-import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
 import 'k_seek_style_card.dart';
 
@@ -173,16 +172,13 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
     if (next < 0 || next >= _nodes.length) return KeyEventResult.handled;
     _nodes[next].requestFocus();
     // Where the arrows only move focus (a picker), the card they reach is
-    // brought into view as Tab does. Where they also choose (the seek style
-    // page) the scroll offset is left alone.
+    // brought into view as Tab does: a jump, so a quick Down then Up cannot
+    // leave an animation running towards the card focus has left. Where they
+    // also choose (the seek style page) the scroll offset is left alone.
     final target = _nodes[next].context;
     if (!widget.chooseOnArrows && target != null) {
       Scrollable.ensureVisible(
         target,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : KMotion.fast,
-        curve: KMotion.emphasized,
         alignmentPolicy: step > 0
             ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
             : ScrollPositionAlignmentPolicy.keepVisibleAtStart,

@@ -189,6 +189,26 @@ void main() {
     },
   );
 
+  testWidgets('Down then Up at once ends on the first card, in view', (
+    tester,
+  ) async {
+    await _open(tester, const Size(400, 190));
+    final cards = find.byType(KSeekStyleCard);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    final focused = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<KSeekStyleCard>();
+    expect(focused?.title, 'Trên ảnh bìa');
+    final first = tester.getRect(cards.first);
+    final view = tester.getRect(find.byType(SingleChildScrollView).first);
+    expect(first.top, greaterThanOrEqualTo(view.top), reason: 'start in view');
+    expect(first.bottom, lessThanOrEqualTo(view.bottom), reason: 'end in view');
+  });
+
   testWidgets('200 % text in a low window scrolls too', (tester) async {
     await _open(tester, const Size(400, 400), textScale: 2);
     expect(tester.takeException(), isNull);
