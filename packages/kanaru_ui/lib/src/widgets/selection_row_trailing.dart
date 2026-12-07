@@ -95,9 +95,12 @@ List<Widget> selectionRowActionButtons(
     for (final a in actions)
       () {
         if (a.label case final label?) {
-          return TextButton(
-            onPressed: rowEnabled ? a.onPressed : null,
-            child: Text(label),
+          // Flexible: under a width cap the label wraps instead of overflowing.
+          return Flexible(
+            child: TextButton(
+              onPressed: rowEnabled ? a.onPressed : null,
+              child: Text(label),
+            ),
           );
         }
         Widget button = KIconButton(

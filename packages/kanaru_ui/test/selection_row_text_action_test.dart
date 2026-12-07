@@ -31,6 +31,35 @@ SelectionRow _row({
 );
 
 void main() {
+  testWidgets('phone width, 200 % text, long reason: button fully visible', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(360, 800));
+    await tester.pumpWidget(
+      host(
+        SelectionRow(
+          title: const Text('Nguồn nhạc trực tuyến tên rất dài'),
+          subtitle: const Text(
+            'Không lấy được lời · máy chủ báo quá nhiều yêu cầu',
+          ),
+          selected: false,
+          onTap: () {},
+          trailingAction: SelectionRowAction.text(
+            label: 'Thử lại',
+            onPressed: () {},
+          ),
+        ),
+        textScale: 2.0,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final button = tester.getRect(find.byType(TextButton));
+    expect(button.left, greaterThanOrEqualTo(0));
+    expect(button.right, lessThanOrEqualTo(360));
+    expect(find.text('Thử lại'), findsOneWidget);
+    expect(tester.getRect(find.text('Thử lại')).width, greaterThan(0));
+  });
+
   testWidgets('a tap on the button fires only its own action', (tester) async {
     useWindow(tester, _mobile);
     var row = 0;
