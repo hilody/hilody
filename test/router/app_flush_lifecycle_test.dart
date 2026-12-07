@@ -7,38 +7,38 @@ import 'package:kanaru/src/router/state/app_flush.dart';
 
 void main() {
   test('hidden and paused flush everything, on both shells', () {
-    for (final android in [true, false]) {
+    for (final phone in [true, false]) {
       expect(
-        lifecycleFlush(AppLifecycleState.hidden, android: android),
+        lifecycleFlush(AppLifecycleState.hidden, phone: phone),
         LifecycleFlush.all,
       );
       expect(
-        lifecycleFlush(AppLifecycleState.paused, android: android),
+        lifecycleFlush(AppLifecycleState.paused, phone: phone),
         LifecycleFlush.all,
       );
     }
   });
 
-  test('inactive flushes only the live text, and only on Android', () {
+  test('inactive flushes only the live text, and only on a phone', () {
     expect(
-      lifecycleFlush(AppLifecycleState.inactive, android: true),
+      lifecycleFlush(AppLifecycleState.inactive, phone: true),
       LifecycleFlush.live,
     );
     // Desktop focus loss writes nothing.
     expect(
-      lifecycleFlush(AppLifecycleState.inactive, android: false),
+      lifecycleFlush(AppLifecycleState.inactive, phone: false),
       LifecycleFlush.none,
     );
   });
 
   test('no flush when the app comes back or is running', () {
-    for (final android in [true, false]) {
+    for (final phone in [true, false]) {
       expect(
-        lifecycleFlush(AppLifecycleState.resumed, android: android),
+        lifecycleFlush(AppLifecycleState.resumed, phone: phone),
         LifecycleFlush.none,
       );
       expect(
-        lifecycleFlush(AppLifecycleState.detached, android: android),
+        lifecycleFlush(AppLifecycleState.detached, phone: phone),
         LifecycleFlush.none,
       );
     }

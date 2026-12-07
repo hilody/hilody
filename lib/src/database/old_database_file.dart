@@ -7,32 +7,68 @@ import 'schema_guard.dart';
 
 final _log = Logger('database.old_file');
 
+const String _prefix = 'old-';
+
 /// Whether opening the database failed because an older build made the file.
 /// Only the text survives the trip from the database isolate.
 bool isOldSchemaError(Object error) => '$error'.contains(oldSchemaMessage);
 
-/// Renames the database [file] and its `-wal` and `-shm` files, so the next
-/// open makes a new one. Nothing is deleted. The database must be closed.
-/// Returns the new file.
-Future<File> setDatabaseAside(File file, {DateTime? now}) async {
-  final stamp = (now ?? DateTime.now())
-      .toIso8601String()
-      .split('.')
-      .first
-      .replaceAll(':', '');
-  final base = p.join(
-    file.parent.path,
-    '${p.basenameWithoutExtension(file.path)}-old-$stamp',
-  );
-  var target = '$base.db';
-  for (var i = 2; File(target).existsSync(); i++) {
-    target = '$base-$i.db';
-  }
-  // The log files first: a new database must never find those of the old one.
-  for (final suffix in const ['-wal', '-shm', '']) {
-    final part = File('${file.path}$suffix');
-    if (part.existsSync()) await part.rename('$target$suffix');
+/// Moves the database [file] with its `-wal` and `-shm` files, and the folders
+/// [companions] next to it, into a new folder `old-<time>`, so the next open
+/// makes a new database. Nothing is deleted. The database must be closed.
+///
+/// [companions] hold files only the database knows about: left in place, the
+/// clean-ups would find no row for them in the new database and delete them.
+///
+/// The database itself moves last, so a folder without it is a move that was
+/// cut off; the next call goes on with that folder. Returns the folder.
+Future<Directory> setDatabaseAside(
+  File file, {
+  List<String> companions = const [],
+  DateTime? now,
+}) async {
+  final data = file.parent;
+  final name = p.basename(file.path);
+  final target = await _targetFolder(data, name, now ?? DateTime.now());
+  for (final part in ['$name-wal', '$name-shm', ...companions, name]) {
+    final source = p.join(data.path, part);
+    final type = FileSystemEntity.typeSync(source, followLinks: false);
+    if (type == FileSystemEntityType.notFound) continue;
+    final entity = type == FileSystemEntityType.directory
+        ? Directory(source)
+        : File(source);
+    await entity.rename(_free(p.join(target.path, part)));
   }
   _log.warning('the database of an older build was set aside');
-  return File(target);
+  return target;
+}
+
+Future<Directory> _targetFolder(
+  Directory data,
+  String name,
+  DateTime now,
+) async {
+  await for (final entry in data.list(followLinks: false)) {
+    if (entry is Directory &&
+        p.basename(entry.path).startsWith(_prefix) &&
+        !File(p.join(entry.path, name)).existsSync()) {
+      return entry;
+    }
+  }
+  final stamp = now.toIso8601String().split('.').first.replaceAll(':', '');
+  return Directory(_free(p.join(data.path, '$_prefix$stamp'))).create();
+}
+
+/// [path], or the first `path-2`, `path-3`… that does not exist.
+String _free(String path) {
+  var free = path;
+  for (
+    var i = 2;
+    FileSystemEntity.typeSync(free, followLinks: false) !=
+        FileSystemEntityType.notFound;
+    i++
+  ) {
+    free = '$path-$i';
+  }
+  return free;
 }

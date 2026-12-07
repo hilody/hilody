@@ -12,22 +12,23 @@ final _log = Logger('library.ios_folder');
 /// A stored music folder and where it belongs now.
 typedef _Mount = ({int sourceId, String root, String target, bool live});
 
-/// Makes the stored music folder match [documents], the app's `Documents`
-/// folder (links resolved), before anything reads it:
+/// Makes the stored music folder match the app's `Documents` folder
+/// ([documentsPath], links resolved) before anything reads it:
 /// - iOS can move the app's files to a new path with an update. Folders stored
-///   under an older path are moved to [documents], so songs, playlists and the
+///   under an older path are moved to the new one, so songs, playlists and the
 ///   queue stay. Track paths are relative and need no change.
 /// - A database without any music folder (new, or the old one was set aside)
-///   gets [documents].
+///   gets `Documents`.
 ///
 /// One transaction. A failure is logged and never stops the app from starting.
 Future<void> prepareIosMusicFolder(
   AppDatabase db,
-  String documents, {
+  Future<String> Function() documentsPath, {
   int Function()? now,
 }) async {
   final at = (now ?? () => DateTime.now().millisecondsSinceEpoch)();
   try {
+    final documents = await documentsPath();
     await db.transaction(() async {
       final mounts = await _mounts(db, documents);
       if (mounts.isEmpty) {
@@ -41,7 +42,14 @@ Future<void> prepareIosMusicFolder(
       }
       if (mounts.every((m) => m.root == m.target)) return;
       // Release logs show warnings only, and this explains a later problem.
-      _log.warning('the app folder moved; updating the music folder');
+      final old = {
+        for (final m in mounts)
+          if (m.root != m.target) iosContainerId(iosDocumentsOf(m.root)!),
+      };
+      _log.warning(
+        'the app folder moved from ${old.join(', ')} to '
+        '${iosContainerId(documents)}; updating the music folder',
+      );
       await _move(db, mounts, at);
       await _moveExclusionLabels(db, documents);
     });

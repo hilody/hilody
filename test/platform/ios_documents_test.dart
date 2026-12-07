@@ -35,26 +35,27 @@ void main() {
   });
 
   test('an empty folder gets a note, once', () async {
-    await ensureDocumentsVisible(tmp);
+    await ensureDocumentsVisible(() async => tmp.path);
     expect(names(), [documentsNoteName]);
-    await ensureDocumentsVisible(tmp);
+    await ensureDocumentsVisible(() async => tmp.path);
     expect(names(), [documentsNoteName]);
   });
 
   test('hidden files do not count as content', () async {
     File('${tmp.path}/.DS_Store').createSync();
-    await ensureDocumentsVisible(tmp);
+    await ensureDocumentsVisible(() async => tmp.path);
     expect(names(), ['.DS_Store', documentsNoteName]);
   });
 
   test('a folder with music gets no note', () async {
     Directory('${tmp.path}/Album').createSync();
-    await ensureDocumentsVisible(tmp);
+    await ensureDocumentsVisible(() async => tmp.path);
     expect(names(), ['Album']);
   });
 
   test('a folder that cannot be read is not an error', () async {
-    await ensureDocumentsVisible(Directory('${tmp.path}/none'));
+    await ensureDocumentsVisible(() async => '${tmp.path}/none');
+    await ensureDocumentsVisible(() async => throw StateError('no path'));
     expect(names(), isEmpty);
   });
 

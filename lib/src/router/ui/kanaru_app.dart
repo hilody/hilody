@@ -79,7 +79,9 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
     final Future<void> work;
     switch (lifecycleFlush(
       state,
-      android: defaultTargetPlatform == TargetPlatform.android,
+      phone:
+          defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS,
     )) {
       case LifecycleFlush.none:
         return;

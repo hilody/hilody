@@ -15,7 +15,7 @@ Future<AppPaths> createAppPaths() async {
     paths = LinuxAppPaths();
   } else if (Platform.isIOS) {
     paths = await IosAppPaths.create();
-    await ensureDocumentsVisible(Directory(await iosDocumentsPath()));
+    await ensureDocumentsVisible(iosDocumentsPath);
   } else {
     throw UnsupportedError('Unsupported platform: ${Platform.operatingSystem}');
   }

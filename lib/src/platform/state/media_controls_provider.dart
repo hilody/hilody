@@ -44,8 +44,8 @@ Future<void> _initAndroid() async {
   _android = AndroidMediaControls(handler, PluginAudioSessionPort(session));
 }
 
-/// The system media controls: MPRIS on Linux, `audio_service` on Android and iOS
-/// (when its startup hook succeeded), nothing elsewhere or under
+/// The system media controls: MPRIS on Linux, `audio_service` on Android and
+/// iOS (when its startup hook succeeded), nothing elsewhere or under
 /// `flutter test`.
 final mediaControlsProvider = Provider<MediaControls>((ref) {
   final MediaControls controls;

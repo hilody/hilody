@@ -212,6 +212,7 @@ Scheduling is the caller's: the library module runs the GC in the background, de
 ### Schema version
 
 - `schemaVersion` stays 1 until the first release. Developer databases from before this schema are deleted. A pre-release guard (`schema_guard.dart`, runs in every build until the first release) compares every table, index and trigger of a fresh in-memory `AppDatabase` with the file, ignoring in-memory databases, FTS5 shadow tables and objects only the file has (extension tables share the file). On a difference it fails with a message to delete `hilody.db`, `hilody.db-wal` and `hilody.db-shm` together that names the differing objects.
+- iOS: the user cannot delete that file without deleting their music, so `recoverOldDatabase` (`lib/kanaru_ios_start.dart`) moves it into `<data>/old-<time>/` and a new database opens. The folders whose files only the database refers to (`databaseCompanions`: custom covers, plugins, plugin logs) move along, because the clean-ups would delete them as unreferenced. A new folder of that kind belongs in the list. Nothing removes the `old-*` folders.
 
 ## Foreign key list
 

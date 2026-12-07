@@ -12,10 +12,10 @@ import 'package:media_kit/media_kit.dart';
 
 import 'kanaru_bootstrap.dart';
 import 'kanaru_error_app.dart';
+import 'kanaru_ios_start.dart';
 import 'src/ai/ai_extension.dart';
 import 'src/ai/ui/chat_host.dart';
 import 'src/database/app_database.dart';
-import 'src/database/old_database_file.dart';
 import 'src/database/state/database_providers.dart';
 import 'src/extension/kanaru_extension.dart';
 import 'src/extension/state/extension_providers.dart';
@@ -44,7 +44,6 @@ import 'src/platform/data/file_device_id.dart';
 import 'src/platform/data/ios_documents.dart';
 import 'src/platform/data/json_settings_store.dart';
 import 'src/platform/data/native_library.dart';
-import 'src/platform/domain/app_paths.dart';
 import 'src/platform/state/device_id_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
@@ -109,15 +108,6 @@ final remoteCoverColorsOverride = remoteCoverColorsSourceProvider.overrideWith(
   (ref) => ref.read(onlineRemoteCoverColorsProvider),
 );
 
-/// iOS: the user cannot reach the database file, and deleting the app to get
-/// rid of it would delete their music too. So a file of an older build is put
-/// aside and the music is scanned again.
-Future<bool> _setOldDatabaseAside(Object error, AppPaths paths) async {
-  if (!isOldSchemaError(error)) return false;
-  await setDatabaseAside(File('${paths.dataDir.path}/$databaseFileName'));
-  return true;
-}
-
 /// Starts the app: native library, paths, settings, device id, database, extensions, then the UI.
 /// [extensions] are registered after the built-in ones. [overrides] are extra
 /// provider overrides, added to the app's own; overriding a provider that is
@@ -145,9 +135,9 @@ Future<void> runKanaru({
           FileDeviceId(File('${paths.dataDir.path}/device_id')).load(),
       openDatabase: (paths) =>
           AppDatabase.file(File('${paths.dataDir.path}/$databaseFileName')),
-      recoverDatabase: Platform.isIOS ? _setOldDatabaseAside : null,
+      recoverDatabase: Platform.isIOS ? recoverOldDatabase : null,
       repairDatabase: Platform.isIOS
-          ? (db) async => prepareIosMusicFolder(db, await iosDocumentsPath())
+          ? (db) => prepareIosMusicFolder(db, iosDocumentsPath)
           : null,
     );
   } on Object catch (e, st) {

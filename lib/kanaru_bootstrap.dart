@@ -42,7 +42,8 @@ Future<BootstrapResult> bootstrap({
   required Future<SettingsStore> Function(AppPaths paths) openSettings,
   required Future<String> Function(AppPaths paths) loadDeviceId,
   required AppDatabase Function(AppPaths paths) openDatabase,
-  Future<bool> Function(Object error, AppPaths paths)? recoverDatabase,
+  Future<bool> Function(Object error, AppPaths paths, SettingsStore settings)?
+  recoverDatabase,
   Future<void> Function(AppDatabase database)? repairDatabase,
 }) async {
   final nativeVersions = await loadNative();
@@ -57,7 +58,7 @@ Future<BootstrapResult> bootstrap({
     } on Object catch (error) {
       if (recoverDatabase == null) rethrow;
       await database.close();
-      if (!await recoverDatabase(error, paths)) rethrow;
+      if (!await recoverDatabase(error, paths, settings)) rethrow;
       database = openDatabase(paths);
       await database.doWhenOpened((_) async {});
     }

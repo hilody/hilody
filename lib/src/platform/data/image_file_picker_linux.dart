@@ -16,13 +16,20 @@ Future<XFile?> _defaultOpenFile({
 
 /// [ImageFilePicker] for Linux and iOS: the system file dialog filtered to
 /// images.
-/// Returns the user's own file (`temporary` false).
+/// Linux returns the user's own file, iOS a copy in the app's temporary folder
+/// ([copies]).
 class LinuxImageFilePicker implements ImageFilePicker {
-  LinuxImageFilePicker({this.label = 'Images', OpenFileFn? openFile})
-    : _open = openFile ?? _defaultOpenFile;
+  LinuxImageFilePicker({
+    this.label = 'Images',
+    this.copies = false,
+    OpenFileFn? openFile,
+  }) : _open = openFile ?? _defaultOpenFile;
 
   /// Name of the filter when [pick] gets no localized one.
   final String label;
+
+  /// The system hands out a copy, which the app must delete after use.
+  final bool copies;
   final OpenFileFn _open;
 
   /// GTK matches extensions case-sensitively, so both cases are listed.
@@ -52,7 +59,7 @@ class LinuxImageFilePicker implements ImageFilePicker {
     return PickedImage(
       file: File(picked.path),
       name: p.basename(picked.path),
-      temporary: false,
+      temporary: copies,
     );
   }
 }

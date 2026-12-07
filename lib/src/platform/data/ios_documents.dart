@@ -19,8 +19,8 @@ Xoá app Hilody sẽ xoá luôn nhạc trong thư mục này.
 
 /// `Documents` of any install of an iOS app. The id in the path can change
 /// when the app is updated, and both `/var` and `/private/var` (its target)
-/// are in use. The innermost match counts: an app that hosts others (LiveContainer)
-/// keeps their folders inside its own `Documents`.
+/// are in use. The innermost match counts: an app that hosts others
+/// (LiveContainer) keeps their folders inside its own `Documents`.
 final RegExp _documents = RegExp(
   '^/.*/Data/Application/[0-9A-Fa-f-]{36}/Documents(?=/|\$)',
 );
@@ -37,17 +37,23 @@ Future<String> iosDocumentsPath() async {
   return dir.resolveSymbolicLinks();
 }
 
-/// Puts a short note into [documents] when it shows nothing: the Files app
+/// The app id in [path], a `Documents` folder found by [iosDocumentsOf].
+String iosContainerId(String path) => p.basename(p.dirname(path));
+
+/// Puts a short note into the `Documents` folder when it shows nothing: the Files app
 /// hides the folder of an app until it holds a file, so without it there is
 /// nowhere to copy the first song to. A failure is logged.
-Future<void> ensureDocumentsVisible(Directory documents) async {
+Future<void> ensureDocumentsVisible(
+  Future<String> Function() documentsPath,
+) async {
   try {
+    final documents = Directory(await documentsPath());
     final visible = await documents
         .list(followLinks: false)
         .any((e) => !p.basename(e.path).startsWith('.'));
     if (visible) return;
     await File(p.join(documents.path, documentsNoteName)).writeAsString(_note);
-  } on FileSystemException catch (e, st) {
+  } on Object catch (e, st) {
     _log.warning('could not write the note into Documents', e, st);
   }
 }
