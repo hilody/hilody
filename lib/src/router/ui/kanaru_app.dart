@@ -175,10 +175,13 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
 ///
 /// Dependents of the text scaler rebuild only when both checks differ:
 /// `MediaQueryData ==` compares [textScaleFactor], and the `textScalerOf`
-/// aspect then compares the scalers with `!=`. So the getter and `==` must
-/// both use a value captured at creation. The system scaler's own
-/// `textScaleFactor` is a stored field; what is live is its `scale()`, which
-/// [scale] keeps calling since Android scales fonts non-linearly above 100 %.
+/// aspect then compares the scalers with `!=`. So [textScaleFactor] and `==`
+/// must both use values captured at creation, and [textScaleFactor] must not
+/// be capped: Android scales fonts non-linearly, so the 14 sp sample can sit
+/// at the cap in two states while larger sizes do not, and a capped getter
+/// would make those states equal and hide the change from every dependent.
+/// The system scaler's own `textScaleFactor` is a stored field; what is live
+/// is its `scale()`, which [scale] keeps calling, and [scale] applies the cap.
 class _CappedTextScaler extends TextScaler {
   _CappedTextScaler(this.system, this.factor)
     : _systemFactor = system.scale(14) / 14;
@@ -197,10 +200,7 @@ class _CappedTextScaler extends TextScaler {
   }
 
   @override
-  double get textScaleFactor {
-    final scaled = _systemFactor * factor;
-    return scaled > maxScale ? maxScale : scaled;
-  }
+  double get textScaleFactor => _systemFactor * factor;
 
   @override
   bool operator ==(Object other) =>
