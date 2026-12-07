@@ -133,12 +133,22 @@ jobs:
       - name: Check that the build left ios/ unchanged
         id: drift
         if: always()
+        env:
+          BUILD: ${{ steps.build.outcome }}
         run: |
+          # The lock names the CocoaPods version of the runner image, which changes on its own.
+          if [ -f ios/Podfile.lock ] && pods=$(git show HEAD:ios/Podfile.lock | grep '^COCOAPODS: '); then
+            sed -i '' "s/^COCOAPODS: .*/$pods/" ios/Podfile.lock
+          fi
           git add --intent-to-add ios
           git diff --binary -- ios > "$RUNNER_TEMP/ios.patch"
           if [ -s "$RUNNER_TEMP/ios.patch" ]; then
             git diff --stat -- ios
-            echo "::error::the build changed ios/: commit the ios-patch artifact (git apply)"
+            if [ "$BUILD" = success ]; then
+              echo "::error::the build changed ios/: commit the ios-patch artifact (git apply)"
+            else
+              echo "::warning::the failed build changed ios/; the ios-patch artifact may be incomplete"
+            fi
             exit 1
           fi
 

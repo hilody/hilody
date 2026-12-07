@@ -66,7 +66,7 @@ libc = "=0.2.191"
 # (flutter_rust_bridge already pulls it in): no new package.
 log = "=0.4.35"
 # QuickJS binding for plugin scripts. `std` only: no `bindgen` here (the
-# runtime crate turns it on for Android, where rquickjs-sys ships no
+# runtime crate turns it on for Android and iOS, where rquickjs-sys ships no
 # bindings), no `loader`/`parallel`/`futures`. Exact pin: its sys crate bundles
 # the engine and the API changes between minors.
 rquickjs = { version = "=0.14.0", default-features = false, features = ["std"] }

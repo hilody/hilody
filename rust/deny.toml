@@ -44,6 +44,7 @@ allow-wildcard-paths = true
 # Today's duplicates (the older version of each). A new one fails the gate.
 skip = [
   { crate = "foldhash@0.1.5", reason = "hashbrown 0.15 (whatlang); the rest use foldhash 0.2" },
+  { crate = "hashbrown@0.14.5", reason = "dashmap (oslog, flutter_rust_bridge on iOS); others use 0.15 and 0.17" },
   { crate = "hashbrown@0.15.5", reason = "whatlang; indexmap and rquickjs-core use 0.17" },
   { crate = "miniz_oxide@0.8.9", reason = "png; flate2, lofty and backtrace use 0.9" },
   { crate = "shlex@1.3.0", reason = "bindgen (rquickjs-sys build script); cc uses 2.0" },
