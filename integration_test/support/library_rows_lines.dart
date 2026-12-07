@@ -17,6 +17,7 @@ import 'package:flutter/widgets.dart'
 
 import 'package:kanaru_ui/kanaru_ui.dart' show KMediaCard;
 
+import '../../test/support/icon_button_finders.dart' show byIconButton;
 import 'library_rows_rig.dart';
 import 'library_rows_scroll.dart';
 
@@ -47,15 +48,23 @@ Future<void> albumPageStates(RowsRig r) async {
   }
 
   await expectRows();
+  final first = rowsAlbumTracks.first;
+  await r.ensure(first);
+  final height100 = r.heightOf(first);
+  expect(r.scaleOf(first), closeTo(1.0, 0.01), reason: 'pinned start');
   await r.scrollTop();
   await r.shot('album');
-  r.textScale(2);
-  await r.settle();
+  await r.textScale200();
   await expectRows();
+  await r.ensure(first);
+  expect(r.scaleOf(first), closeTo(2.0, 0.01), reason: 'the 2.0 cap');
+  expect(r.heightOf(first), greaterThan(height100), reason: 'rows are taller');
   await r.scrollTop();
   await r.shot('album-200');
-  r.resetTextScale();
-  await r.settle();
+  await r.resetTextScale();
+  await r.ensure(first);
+  expect(r.scaleOf(first), closeTo(1.0, 0.01), reason: 'scale is back');
+  expect(r.heightOf(first), height100, reason: 'row height is back');
 
   r.selection.toggle(r.ids['IT Row Album 2']!);
   await r.settle();
@@ -133,7 +142,7 @@ Future<void> unknownArtistStates(RowsRig r) async {
 
   r.selection.toggle(r.ids[rowsNoArtist]!);
   await r.settle();
-  await r.tester.tap(find.byTooltip(r.l10n.libraryPanelExpand).first);
+  await r.tester.tap(byIconButton(r.l10n.libraryPanelExpand).first);
   await r.settle();
   final panelRow = find.byType(SelectedSongRow);
   expect(panelRow, findsWidgets, reason: 'the selection panel lists the row');
@@ -143,7 +152,7 @@ Future<void> unknownArtistStates(RowsRig r) async {
     reason: 'panel row line 2',
   );
   await r.shot('panel-no-artist');
-  await r.tester.tap(find.byTooltip(r.l10n.libraryPanelCollapse).first);
+  await r.tester.tap(byIconButton(r.l10n.libraryPanelCollapse).first);
   await r.settle();
   r.selection.clear();
   await r.settle();

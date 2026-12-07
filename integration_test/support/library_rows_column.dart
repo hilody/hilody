@@ -95,11 +95,17 @@ Future<void> columnStates(RowsRig r) async {
     await r.shot('column-paused');
     await player.play();
     await r.waitForPlaying(true);
-    r.textScale(2);
-    await r.settle();
+    final firstRow = rowsAlbumTracks.first;
+    final height100 = r.heightOf(firstRow);
+    expect(r.scaleOf(firstRow), closeTo(1.0, 0.01), reason: 'pinned start');
+    await r.textScale200();
     expectColumn('album 200 %');
+    expect(r.scaleOf(firstRow), closeTo(2.0, 0.01), reason: 'the 2.0 cap');
+    expect(r.heightOf(firstRow), greaterThan(height100));
     await r.shot('column-album-200');
-    r.resetTextScale();
+    await r.resetTextScale();
+    expect(r.scaleOf(firstRow), closeTo(1.0, 0.01), reason: 'scale is back');
+    expect(r.heightOf(firstRow), height100, reason: 'row height is back');
   } finally {
     remove();
   }

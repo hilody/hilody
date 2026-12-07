@@ -94,7 +94,7 @@ void main() {
       }
 
       r.selection.clear();
-      r.resetTextScale();
+      await step(r.unpinTextScale);
       await step(() async {
         await player.pause();
         await tester.pump(const Duration(milliseconds: 500));
@@ -124,6 +124,7 @@ void main() {
     });
 
     try {
+      await r.pinTextScale();
       // The scan may still be running, or older rows of the same files may be
       // marked missing: wait for every fixture to be present.
       final wanted = [...rowsAlbumTracks, rowsNoArtist];

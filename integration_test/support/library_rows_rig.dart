@@ -12,6 +12,7 @@ import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:kanaru/src/screens/settings/state/display_settings.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' show Material, Theme;
 import 'package:path_provider/path_provider.dart'
@@ -272,9 +273,60 @@ class RowsRig {
     }
   }
 
-  void textScale(double scale) =>
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
+  int? _storedScale;
 
-  void resetTextScale() =>
-      tester.platformDispatcher.clearTextScaleFactorTestValue();
+  /// Starts the run at one known text size: platform 1.0 and the app's text
+  /// size setting 100 (the device may have its own). The old setting is read
+  /// once and put back by [unpinTextScale].
+  ///
+  /// The app builds its text scaler so that it reads the platform value live,
+  /// and Flutter notifies the widgets below only when the old and the new
+  /// scaler differ. So every change here is made in an order that gives a
+  /// different value before and after: the platform first (the old scaler
+  /// follows it), then the setting.
+  Future<void> pinTextScale() async {
+    final notifier = container.read(appTextScaleProvider.notifier);
+    _storedScale ??= container.read(appTextScaleProvider);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.0;
+    // A setting already at 100 would change nothing: go through another value.
+    if (container.read(appTextScaleProvider) == 100) await notifier.set(110);
+    await notifier.set(100);
+    await settle();
+  }
+
+  /// Text size 2.0 (the app's cap) on the open page, from the pinned size:
+  /// the platform goes to 4/3 first (the old scaler reads 1.33), then the
+  /// setting to 150 % (the new one gives min(4/3 x 1.5, 2.0) = 2.0), so the
+  /// two differ and the widgets are notified.
+  Future<void> textScale200() async {
+    tester.platformDispatcher.textScaleFactorTestValue = 4 / 3;
+    await container.read(appTextScaleProvider.notifier).set(150);
+    await settle();
+  }
+
+  /// Back to the pinned size from [textScale200]: the platform first (the old
+  /// scaler reads 1.5), then the setting to 100 (the new one gives 1.0).
+  Future<void> resetTextScale() async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.0;
+    await container.read(appTextScaleProvider.notifier).set(100);
+    await settle();
+  }
+
+  /// Puts the platform value and the stored text size setting back (the end
+  /// of the run, also after a failure).
+  Future<void> unpinTextScale() async {
+    tester.platformDispatcher.clearTextScaleFactorTestValue();
+    final old = _storedScale;
+    _storedScale = null;
+    if (old != null) {
+      await container.read(appTextScaleProvider.notifier).set(old);
+    }
+    await settle();
+  }
+
+  /// The effective text scale the row of [title] sees (1.0 = none).
+  double scaleOf(String title) =>
+      MediaQuery.textScalerOf(tester.element(card(title))).scale(10) / 10;
+
+  double heightOf(String title) => tester.getSize(card(title)).height;
 }
