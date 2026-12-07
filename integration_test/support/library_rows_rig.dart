@@ -1,0 +1,217 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart' show OffsetLayer, RenderBox;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/library/state/browse/selection_providers.dart';
+import 'package:kanaru/src/library/state/browse/song_list_providers.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/media/domain/track_info.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart' show Material, Theme;
+import 'package:path_provider/path_provider.dart'
+    show getExternalStorageDirectory;
+
+import 'harness.dart';
+
+/// Titles of the synthetic fixtures this self-check needs (see
+/// `tool/make_fixtures.sh`).
+const rowsAlbumTitle = 'IT Row Album';
+const rowsBareAlbumTitle = 'IT Row Bare';
+const rowsAlbumTracks = [
+  'IT Row Album 1',
+  'IT Row Album 2',
+  'IT Row Album 101',
+  'IT Row Album Plain',
+];
+const rowsNoArtist = 'IT Row No Artist';
+
+/// What the states of the library rows self-check share: the running app,
+/// the screenshot writer, navigation, finders and overlays.
+class RowsRig {
+  RowsRig(this.tester, this.app, {required this.platform});
+
+  final WidgetTester tester;
+  final RunningApp app;
+  final String platform;
+
+  /// `light` or `dark`, set by the test before each pass.
+  String theme = 'light';
+
+  ProviderContainer get container => app.container;
+  LibrarySelection get selection =>
+      container.read(librarySelectionProvider.notifier);
+
+  /// Library track ids by fixture title (filled by the test).
+  final Map<String, TrackId> ids = {};
+
+  void log(String line) => debugPrint('ROWS-LIB $line');
+
+  /// A few real frames, so lists measure and providers resolve.
+  Future<void> settle() async {
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(tester.takeException(), isNull, reason: 'no exception');
+  }
+
+  AppLocalizations get l10n =>
+      AppLocalizations.of(tester.element(find.byType(Navigator).first));
+
+  Future<void> go(String location) async {
+    container.read(routerProvider).go(location);
+    await settle();
+  }
+
+  /// Loads the rows of [titles] from the real database.
+  Future<List<TrackInfo>> infos(List<String> titles) =>
+      container.read(trackRowLoaderProvider)([for (final t in titles) ids[t]!]);
+
+  Future<void> waitForPlaying(bool playing) => app.pumpUntil(
+    () => container.read(isPlayingProvider) == playing,
+    what: 'playback to be ${playing ? 'playing' : 'paused'}',
+  );
+
+  /// Key of the root of the overlay put by [overlay]; [ov] scopes a finder
+  /// to it, so the page and the player bar below never match.
+  static const overlayKey = ValueKey('rows-selfcheck-overlay');
+
+  Finder ov(Finder what) =>
+      find.descendant(of: find.byKey(overlayKey), matching: what);
+
+  /// The text [title] inside a row or grid card, never anywhere on screen
+  /// (the player bar shows the playing title too).
+  Finder rowText(String title) => find.descendant(
+    of: find.byWidgetPredicate((w) => w is KMediaCard || w is KGridCard),
+    matching: find.text(title),
+  );
+
+  /// The card of the row titled [title] in the current screen.
+  Finder card(String title) => find
+      .ancestor(of: rowText(title), matching: find.byType(KMediaCard))
+      .first;
+
+  /// The vertical scrollable that holds the rows: the largest one on screen
+  /// (not the sidebar, a tab strip or another horizontal scroller).
+  Finder listScrollable() {
+    final candidates = find
+        .byType(Scrollable)
+        .evaluate()
+        .where((e) => (e.widget as Scrollable).axis == Axis.vertical)
+        .toList();
+    if (candidates.isEmpty) throw TestFailure('No vertical list on screen');
+    Element best = candidates.first;
+    var bestArea = -1.0;
+    for (final e in candidates) {
+      final size = (e.renderObject! as RenderBox).size;
+      if (size.width * size.height > bestArea) {
+        bestArea = size.width * size.height;
+        best = e;
+      }
+    }
+    return find.byElementPredicate((e) => e == best);
+  }
+
+  KMediaCard cardWidget(String title) => tester.widget<KMediaCard>(card(title));
+
+  /// Scrolls the list from its top until a row or card titled [title] is
+  /// built (lists build lazily and the phone has songs of its own: never
+  /// assume positions).
+  Future<void> reveal(String title) async {
+    await app.pumpUntil(
+      () => find
+          .byType(Scrollable)
+          .evaluate()
+          .any((e) => (e.widget as Scrollable).axis == Axis.vertical),
+      what: 'a vertical list',
+    );
+    final list = listScrollable();
+    tester.state<ScrollableState>(list).position.jumpTo(0);
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      rowText(title),
+      300,
+      scrollable: list,
+      maxScrolls: 400,
+    );
+    await settle();
+  }
+
+  Finder inCard(String title, Finder what) =>
+      find.descendant(of: card(title), matching: what);
+
+  /// The number badge / column exists in the card of [title].
+  bool hasBadge(String title) => inCard(
+    title,
+    find.byKey(KMediaCard.numberBadgeKey),
+  ).evaluate().isNotEmpty;
+
+  bool hasBars(String title) =>
+      inCard(title, find.byType(KEqualizerIcon)).evaluate().isNotEmpty;
+
+  /// Puts [child] full screen over the app (inside its own navigator, so it
+  /// sees the providers, theme and l10n), returns the remover.
+  VoidCallback overlay(Widget child) {
+    final navigator = Navigator.of(
+      tester.element(find.byType(Navigator).first),
+      rootNavigator: true,
+    );
+    final entry = OverlayEntry(
+      opaque: true,
+      builder: (context) => Positioned.fill(
+        child: Material(
+          key: overlayKey,
+          color: Theme.of(context).colorScheme.surface,
+          child: SafeArea(child: child),
+        ),
+      ),
+    );
+    navigator.overlay!.insert(entry);
+    return () {
+      if (entry.mounted) entry.remove();
+      entry.dispose();
+    };
+  }
+
+  /// Screenshot of the root layer for the eye; a failure only logs.
+  Future<void> shot(String state) async {
+    final name = 'rowslib-$platform-$theme-$state';
+    try {
+      final view = tester.binding.renderViews.first;
+      final layer = view.debugLayer! as OffsetLayer;
+      final data = await tester.runAsync(() async {
+        final image = await layer.toImage(
+          Offset.zero & (view.size * tester.view.devicePixelRatio),
+        );
+        return image.toByteData(format: ui.ImageByteFormat.png);
+      });
+      final Directory dir;
+      if (Platform.isAndroid) {
+        final base = await tester.runAsync(getExternalStorageDirectory);
+        dir = Directory('${base!.path}/rowslib-shots');
+      } else {
+        final root = Platform.environment['SHOT_DIR'];
+        dir = Directory(
+          root == null || root.isEmpty ? '/tmp/kanaru-it-shots' : root,
+        );
+      }
+      dir.createSync(recursive: true);
+      File('${dir.path}/$name.png')
+          .writeAsBytesSync(data!.buffer.asUint8List());
+      log('shot $name');
+    } on Object catch (e) {
+      log('screenshot $name FAILED: $e');
+    }
+  }
+
+  void textScale(double scale) =>
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+
+  void resetTextScale() =>
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+}

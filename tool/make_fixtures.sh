@@ -113,4 +113,23 @@ printf '[00:00.50]Upper first line\n[00:01.50]Upper second line\n' >"$OUT/lrc_up
 mp3 "$OUT/none.mp3"
 id3 "$OUT/none.mp3" "IT No Lyrics"
 
+# Row-line fixtures (library rows self-check): FLAC with Vorbis comments, no
+# lyrics. "IT Row Album" has tracks 1, 2, 101 (three digits) and one without a
+# number; "IT Row No Artist" has no artist and no year, in an album without
+# artist and year.
+row_album() {
+  local file=$1 title=$2
+  shift 2
+  tone "$OUT/$file" -c:a flac -compression_level 8 \
+    -metadata title="$title" -metadata artist="Kanaru Fixture" \
+    -metadata album="IT Row Album" -metadata album_artist="Kanaru Fixture" \
+    -metadata date=2020 "$@"
+}
+row_album row_album_1.flac "IT Row Album 1" -metadata track=1
+row_album row_album_2.flac "IT Row Album 2" -metadata track=2
+row_album row_album_101.flac "IT Row Album 101" -metadata track=101
+row_album row_album_plain.flac "IT Row Album Plain"
+tone "$OUT/row_no_artist.flac" -c:a flac -compression_level 8 \
+  -metadata title="IT Row No Artist" -metadata album="IT Row Bare"
+
 du -sb "$OUT" | cut -f1 | xargs -I{} echo "fixtures: {} bytes in $OUT"
