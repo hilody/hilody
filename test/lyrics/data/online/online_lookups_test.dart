@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/tables.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
@@ -18,6 +19,7 @@ void main() {
   tearDown(() => r.dispose());
 
   final key = songTarget().cacheKey;
+  final jobKey = songTarget().jobKey;
 
   Future<List<OnlineLyricsRow>> rows() => r.cache.readFresh(key, now: r.nowMs);
 
@@ -56,7 +58,7 @@ void main() {
     expect([for (final x in await rows()) x.providerId], ['b']);
     expect(r.backoff.of('a'), isNotNull);
     expect(r.backoff.of('b'), isNull);
-    final outcome = r.outcomes[key] as LookupFailed;
+    final outcome = r.outcomes[jobKey] as LookupFailed;
     expect(outcome.reason, LookupFailReason.network);
     expect(outcome.retryAt, r.clock.add(const Duration(seconds: 60)));
   });
@@ -77,7 +79,7 @@ void main() {
       await r.settle();
       expect(await rows(), isEmpty);
       expect(r.backoff.of('a'), isNotNull);
-      expect(r.outcomes[key], isA<LookupFailed>());
+      expect(r.outcomes[jobKey], isA<LookupFailed>());
     },
   );
 
@@ -101,7 +103,7 @@ void main() {
     }
     expect(await rows(), isEmpty);
     // Nothing failed, but the track must not spin: a later retry is set.
-    final outcome = r.outcomes[key] as LookupFailed;
+    final outcome = r.outcomes[jobKey] as LookupFailed;
     expect(outcome.retryAt, r.clock.add(const Duration(seconds: 30)));
   });
 
@@ -115,7 +117,7 @@ void main() {
       r.lookups.watch(songTarget());
       await r.settle();
       expect(r.runner.calls, isEmpty);
-      final outcome = r.outcomes[key] as LookupFailed;
+      final outcome = r.outcomes[jobKey] as LookupFailed;
       expect(outcome.reason, LookupFailReason.needsConfig);
       expect(outcome.retryAt, isNull);
       expect(r.timers, isEmpty);
@@ -132,8 +134,8 @@ void main() {
       r.lookups.watch(songTarget());
       await r.settle();
       expect(r.runner.calls, isEmpty);
-      expect(r.outcomes[key], isA<LookupPaused>());
-      expect((r.outcomes[key] as LookupPaused).until, until);
+      expect(r.outcomes[jobKey], isA<LookupPaused>());
+      expect((r.outcomes[jobKey] as LookupPaused).until, until);
     },
   );
 
@@ -147,7 +149,7 @@ void main() {
       await r.settle();
       expect(r.runner.calls, hasLength(2));
       expect(
-        (r.outcomes[key] as LookupFailed).retryAt,
+        (r.outcomes[jobKey] as LookupFailed).retryAt,
         r.clock.add(const Duration(seconds: 60)),
       );
       expect(r.timers, isEmpty, reason: 'the service keeps no retry clock');
@@ -209,6 +211,42 @@ void main() {
     second.release();
     await r.settle();
     expect(r.runner.cancelled, hasLength(1));
+  });
+
+  test('two files of one song with lengths in one second do not share a job', () async {
+    final short = songTarget(
+      id: 1,
+      duration: const Duration(milliseconds: 199600),
+    );
+    final long = songTarget(
+      id: 2,
+      duration: const Duration(milliseconds: 200400),
+    );
+    expect(short.cacheKey, long.cacheKey);
+    expect(short.jobKey, isNot(long.jobKey));
+    r.sources = [fakeSource('p0'), fakeSource('p1')];
+    // p0 answers a length that fits only the short file (2.6 s against 3.4 s).
+    r.runner.answer(
+      'p0',
+      'search',
+      searchAnswer([
+        searchItem(id: 'r-p0', durationMs: 197000, lyrics: inlineLyrics),
+      ]),
+    );
+    // p1 has lyrics that fit both files.
+    found('p1');
+    r.lookups.watch(short);
+    r.lookups.watch(long);
+    await r.settle();
+    expect(await r.isStuck(long), isFalse);
+    expect(await r.isStuck(short), isFalse);
+    // The long file ends with a result or a recorded end, never wanted.
+    final resolution = await r.resolve(long);
+    expect(
+      resolution.state is LyricsShown || r.outcomes.containsKey(long.jobKey),
+      isTrue,
+    );
+    expect(r.runner.callsOf('p1'), greaterThan(0));
   });
 
   test('a release and a watch in the same turn keep the run', () async {
@@ -374,7 +412,7 @@ void main() {
     r.lookups.watch(songTarget());
     await r.settle();
     expect(
-      (r.outcomes[key] as LookupFailed).retryAt,
+      (r.outcomes[jobKey] as LookupFailed).retryAt,
       r.clock.add(const Duration(seconds: 30)),
     );
     expect(r.backoff.snapshot(), isEmpty);
@@ -385,7 +423,7 @@ void main() {
     other.runner.answer('a', 'search', RunPaused(until));
     other.lookups.watch(songTarget());
     await other.settle();
-    expect((other.outcomes[key] as LookupFailed).retryAt, until);
+    expect((other.outcomes[jobKey] as LookupFailed).retryAt, until);
   });
 
   test(
@@ -434,7 +472,7 @@ void main() {
     r.clock = r.clock.add(const Duration(minutes: 5));
     r.lookups.watch(songTarget(title: 'Two'));
     await r.settle();
-    expect(r.outcomes.keys, [songTarget(title: 'Two').cacheKey]);
+    expect(r.outcomes.keys, [songTarget(title: 'Two').jobKey]);
   });
 }
 

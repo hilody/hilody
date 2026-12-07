@@ -23,9 +23,20 @@ class LookupTarget {
   /// lyrics to ask; part of the identity, so a changed item is a new target.
   final SourceItem? item;
 
-  /// Names the job of this target: the tag key, plus the item's key when it
-  /// has one (two items with the same tags are two jobs).
-  String get jobKey => item == null ? cacheKey : '$cacheKey|${item!.cacheKey}';
+  /// Names the job of this target: the tag key, the exact length of the track
+  /// in milliseconds, plus the item's key when it has one (two items with the
+  /// same tags are two jobs).
+  ///
+  /// The cache key rounds the length to a second, so two files of one song
+  /// share their cache rows. A job judges every result by the length of the
+  /// track it was made for; if two files whose lengths round to the same
+  /// second shared a job, a result that fits only one of them would leave the
+  /// other wanting a source the job never asks. Hence the exact length.
+  String get jobKey {
+    final ms = query.duration?.inMilliseconds;
+    final base = '$cacheKey@${ms ?? ''}';
+    return item == null ? base : '$base|${item!.cacheKey}';
+  }
 
   /// Whether [jobKey] (see [jobKey]) belongs to a target with an item.
   static bool isItemJobKey(String jobKey) => jobKey.contains('|');

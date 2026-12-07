@@ -47,7 +47,7 @@ void main() {
     final two = _target(_item('2'));
     expect(one.cacheKey, two.cacheKey);
     expect(one.jobKey, isNot(two.jobKey));
-    expect(_target(null).jobKey, _target(null).cacheKey);
+    expect(_target(null).jobKey, startsWith(_target(null).cacheKey));
     expect(one.jobKey, contains(_item('1').cacheKey));
   });
 

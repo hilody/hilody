@@ -89,14 +89,11 @@ LookupTarget songTarget({
   int id = 1,
   String title = 'Song',
   SourceItem? item,
+  Duration duration = const Duration(seconds: 200),
 }) => LookupTarget(
   item: item,
   trackId: TrackId(id),
-  query: LyricsQuery(
-    title: title,
-    artist: 'Artist',
-    duration: const Duration(seconds: 200),
-  ),
+  query: LyricsQuery(title: title, artist: 'Artist', duration: duration),
   artists: const ['Artist'],
 );
 
