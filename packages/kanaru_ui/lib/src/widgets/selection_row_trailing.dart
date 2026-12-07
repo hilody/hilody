@@ -89,13 +89,20 @@ List<Widget> selectionRowActionButtons(
   List<SelectionRowAction> actions, {
   required bool dense,
   required bool revealed,
+  bool rowEnabled = true,
 }) {
   return [
     for (final a in actions)
       () {
+        if (a.label case final label?) {
+          return TextButton(
+            onPressed: rowEnabled ? a.onPressed : null,
+            child: Text(label),
+          );
+        }
         Widget button = KIconButton(
-          icon: a.icon,
-          tooltip: a.tooltip,
+          icon: a.icon!,
+          tooltip: a.tooltip!,
           size: dense ? KIconSize.sm : KIconSize.md,
           selected: a.toggled,
           selectedIcon: a.selectedIcon,

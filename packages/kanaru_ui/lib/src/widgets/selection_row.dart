@@ -24,16 +24,34 @@ import 'selection_row_trailing.dart';
 /// toggle button (a pin): on in `primary`, off dimmed.
 class SelectionRowAction {
   const SelectionRowAction({
-    required this.icon,
-    required this.tooltip,
+    required IconData this.icon,
+    required String this.tooltip,
     required this.onPressed,
     this.quiet = false,
     this.toggled,
     this.selectedIcon,
-  });
+  }) : label = null;
 
-  final IconData icon;
-  final String tooltip;
+  /// A small text button ("Thử lại") at the end of the row. Same look as the
+  /// text actions beside lyrics status lines; always shown, never quiet. It is
+  /// inert while the row is disabled.
+  const SelectionRowAction.text({
+    required String this.label,
+    required this.onPressed,
+  }) : icon = null,
+       tooltip = null,
+       quiet = false,
+       toggled = null,
+       selectedIcon = null;
+
+  /// Glyph of an icon action; null for a [SelectionRowAction.text].
+  final IconData? icon;
+
+  /// Tooltip of an icon action; null for a text action.
+  final String? tooltip;
+
+  /// Text of a text action; null for an icon action.
+  final String? label;
 
   /// Shown only on hover / focus / selection on the desktop shell.
   final bool quiet;
@@ -445,6 +463,7 @@ class SelectionRow extends StatelessWidget {
                               allActions,
                               dense: dense,
                               revealed: revealed || !hasQuiet,
+                              rowEnabled: enabled,
                             ),
                           ),
                         ),
