@@ -59,6 +59,13 @@ void main() {
     });
   }
 
+  testWidgets('Next keeps the quiet colour in the mini player', (tester) async {
+    await pumpWithPlayer(tester, _player([]));
+    final scheme = Theme.of(tester.element(find.byType(MiniPlayer)))
+        .colorScheme;
+    expect(glyphColorOf(tester, byIconButton('Next')), scheme.onSurfaceVariant);
+  });
+
   testWidgets('Play is a large glyph and Next a medium one, no 48 dp boxes', (
     tester,
   ) async {

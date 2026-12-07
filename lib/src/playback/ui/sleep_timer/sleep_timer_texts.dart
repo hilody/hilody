@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../foundation/format/time_of_day_text.dart';
@@ -112,6 +114,24 @@ class SleepTimerTexts {
     SleepTimerMode.endOfQueue => l10n.sleepTimerPillQueue,
     null => '',
   };
+
+  /// The widest text [pillLabel] takes while this timer run lasts, so what
+  /// shows it keeps its width as the value counts down ("0:00:00" for a
+  /// timer of an hour or more).
+  String widestPillLabel(SleepTimerState s) {
+    switch (s.mode) {
+      case SleepTimerMode.minutes:
+        final longest = s.setLength > s.remaining ? s.setLength : s.remaining;
+        if (longest >= const Duration(hours: 10)) return '00:00:00';
+        return longest >= const Duration(hours: 1) ? '0:00:00' : '00:00';
+      case SleepTimerMode.tracks:
+        return l10n.sleepTimerTracksCount(
+          math.max(s.tracksAtStart, s.tracksLeft),
+        );
+      default:
+        return pillLabel(s);
+    }
+  }
 
   /// Status of a running timer: "Ngủ sau 23:41" (seconds), or with
   /// [minutePrecision] "Ngủ sau 24 phút" (the node the screen reader reads).

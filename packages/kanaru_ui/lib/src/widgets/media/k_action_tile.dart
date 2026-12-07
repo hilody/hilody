@@ -1,33 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../layout/large_text.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_shape.dart';
-import '../../tokens/k_space.dart';
 import '../k_press_surface.dart';
+import 'k_action_tile_row.dart';
 
-/// One tile of the button row under the controls of Now Playing: 52 high,
+/// One tile of the button row under the controls of Now Playing: 56 high,
 /// radius 16, `surfaceContainerHigh`, and the whole tile is one button.
 ///
-/// The glyph ([icon], or [glyph] for a drawing of its own such as a progress
-/// ring) is 24 dp and centred. A short [label] sits beside it only when the
-/// tile is at least [minLabelWidth] wide, the text is below 200 %, and the
-/// glyph, the gap and [widestLabel] fit the tile with [labelInset] free on each side, so the label never squeezes
-/// the glyph. The room is kept for [widestLabel] (the widest text the label
-/// will show in this run, [label] when null), so a ticking label neither
-/// flickers in and out nor moves the glyph.
+/// The glyph ([icon], or [glyph] for a drawing of its own such as a
+/// [KDotIcon]) is 24 dp. Under it, [captionGap] below, sits a one-line
+/// [caption] in `labelSmall`, centred. Whether captions show is not the tile's
+/// decision: inside a [KActionTileRow] all tiles show them or none does; a
+/// tile outside a row always shows its caption. With no caption the glyph is
+/// centred in the same 56.
 ///
-/// [active] draws glyph and label in `primary`; [held] in `onSurfaceVariant`
-/// at 70 % (a paused count); a null [onPressed] is disabled and dimmed, and the
-/// [tooltip] still explains why. Semantics: one button named [semanticLabel]
-/// (else [tooltip]).
-class KActionTile extends StatefulWidget {
+/// [active] draws glyph and caption in `primary`; [held] in
+/// `onSurfaceVariant` at 70 % (a paused count); a null [onPressed] is
+/// disabled, glyph and caption dimmed to 38 %, and the [tooltip] still explains
+/// why. The tile's own background never fades. Semantics: one button named
+/// [semanticLabel] (else [tooltip]); the caption adds nothing to it.
+class KActionTile extends StatelessWidget {
   const KActionTile({
     super.key,
     this.icon,
     this.glyph,
-    this.label,
-    this.widestLabel,
+    this.caption,
     this.active = false,
     this.held = false,
     required this.tooltip,
@@ -37,22 +35,28 @@ class KActionTile extends StatefulWidget {
   }) : assert(
          (icon == null) != (glyph == null),
          'give exactly one of icon and glyph',
-       ),
-       assert(label != null || widestLabel == null, 'widestLabel needs label');
+       );
 
   /// Height of every tile.
-  static const double height = 52;
+  static const double height = 56;
 
-  /// Narrowest tile that shows its label.
-  static const double minLabelWidth = 72;
-
-  /// Size of the glyph and its gap to the label.
+  /// Size of the glyph.
   static const double glyphSize = KIconSize.md;
-  static const double labelGap = 6;
 
-  /// Room kept free at each side of the tile around glyph and label, so they
-  /// never touch its edges.
-  static const double labelInset = KSpace.x1 / 2;
+  /// Space between the glyph and the caption.
+  static const double captionGap = 4;
+
+  /// Room a caption keeps free at each side (and above and below it), so it
+  /// never touches the edge of the tile.
+  static const double captionAir = 2;
+
+  /// Style of every caption before its colour: `labelSmall` with tabular
+  /// figures, so a ticking value does not change width. [KActionTileRow]
+  /// measures with the same style.
+  static TextStyle captionStyle(BuildContext context) =>
+      (Theme.of(context).textTheme.labelSmall ?? const TextStyle()).copyWith(
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
 
   /// A plain icon, drawn at 24 dp in the tile's colour.
   final IconData? icon;
@@ -60,11 +64,8 @@ class KActionTile extends StatefulWidget {
   /// A drawing of its own, 24 dp square, that sets its own colours.
   final Widget? glyph;
 
-  /// Short text beside the glyph; null leaves the tile icon-only.
-  final String? label;
-
-  /// The widest text [label] takes while this tile runs.
-  final String? widestLabel;
+  /// Short text under the glyph; null leaves the tile glyph-only.
+  final String? caption;
   final bool active;
   final bool held;
   final String tooltip;
@@ -75,82 +76,47 @@ class KActionTile extends StatefulWidget {
   final FocusNode? focusNode;
 
   @override
-  State<KActionTile> createState() => _KActionTileState();
-}
-
-class _KActionTileState extends State<KActionTile> {
-  // Measuring runs only when one of these changes, not on every tick.
-  String? _keyText;
-  TextStyle? _keyStyle;
-  TextScaler? _keyScaler;
-  TextDirection? _keyDirection;
-  Locale? _keyLocale;
-  double _labelWidth = 0;
-
-  /// Width of [text] drawn in [style] (cached by what it depends on).
-  double _measure(
-    String text,
-    TextStyle style,
-    TextScaler scaler,
-    TextDirection direction,
-    Locale? locale,
-  ) {
-    if (_keyText == text &&
-        _keyStyle == style &&
-        _keyScaler == scaler &&
-        _keyDirection == direction &&
-        _keyLocale == locale) {
-      return _labelWidth;
-    }
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: direction,
-      textScaler: scaler,
-      locale: locale,
-      maxLines: 1,
-    );
-    try {
-      painter.layout();
-      _labelWidth = painter.width;
-    } finally {
-      painter.dispose();
-    }
-    _keyText = text;
-    _keyStyle = style;
-    _keyScaler = scaler;
-    _keyDirection = direction;
-    _keyLocale = locale;
-    return _labelWidth;
-  }
-
-  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final enabled = widget.onPressed != null;
+    final enabled = onPressed != null;
     final Color accent;
     if (!enabled) {
       accent = scheme.onSurface.withValues(alpha: 0.38);
-    } else if (widget.held) {
+    } else if (held) {
       accent = scheme.onSurfaceVariant.withValues(alpha: 0.7);
-    } else if (widget.active) {
+    } else if (active) {
       accent = scheme.primary;
     } else {
       accent = scheme.onSurfaceVariant;
     }
-    final style = (Theme.of(context).textTheme.labelMedium ?? const TextStyle())
-        .copyWith(
-          color: accent,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        );
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-    final locale = Localizations.maybeLocaleOf(context);
-    final large = isLargeText(context);
-    final label = widget.label;
-    final widest = widget.widestLabel ?? label;
+    final text = caption;
+    final showCaption = text != null && KActionTileRow.captionsShown(context);
+    final mark = SizedBox.square(
+      dimension: glyphSize,
+      child: glyph ?? Icon(icon, size: glyphSize, color: accent),
+    );
+    // A disabled tile dims its own glyph too; a custom glyph keeps its colours.
+    final content = ExcludeSemantics(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          mark,
+          if (showCaption) ...[
+            const SizedBox(height: captionGap),
+            Text(
+              text,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.clip,
+              style: captionStyle(context).copyWith(color: accent),
+            ),
+          ],
+        ],
+      ),
+    );
 
     Widget tile(double overlay) => SizedBox(
-      height: KActionTile.height,
+      height: height,
       child: DecoratedBox(
         decoration: ShapeDecoration(
           color: Color.alphaBlend(
@@ -159,59 +125,17 @@ class _KActionTileState extends State<KActionTile> {
           ),
           shape: KShape.of(KRadius.md),
         ),
-        child: LayoutBuilder(
-          builder: (context, box) {
-            var showLabel = false;
-            var labelWidth = 0.0;
-            if (label != null &&
-                !large &&
-                box.maxWidth >= KActionTile.minLabelWidth) {
-              labelWidth = _measure(widest!, style, scaler, direction, locale);
-              showLabel =
-                  KActionTile.glyphSize + KActionTile.labelGap + labelWidth <=
-                  box.maxWidth - 2 * KActionTile.labelInset;
-            }
-            final glyph = SizedBox.square(
-              dimension: KActionTile.glyphSize,
-              child:
-                  widget.glyph ??
-                  Icon(widget.icon, size: KActionTile.glyphSize, color: accent),
-            );
-            return Center(
-              child: ExcludeSemantics(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    glyph,
-                    if (showLabel) ...[
-                      const SizedBox(width: KActionTile.labelGap),
-                      SizedBox(
-                        width: labelWidth,
-                        child: Text(
-                          label!,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: style,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
+        child: Center(child: content),
       ),
     );
 
     return KPressSurface(
-      onPressed: widget.onPressed,
+      onPressed: onPressed,
       radius: KRadius.md,
-      semanticLabel: widget.semanticLabel ?? widget.tooltip,
-      focusNode: widget.focusNode,
+      semanticLabel: semanticLabel ?? tooltip,
+      focusNode: focusNode,
       builder: (context, overlay, _) => Tooltip(
-        message: widget.tooltip,
+        message: tooltip,
         excludeFromSemantics: true,
         child: tile(overlay),
       ),

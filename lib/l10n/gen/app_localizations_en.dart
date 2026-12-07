@@ -550,6 +550,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackSleepTimer => 'Sleep timer';
 
   @override
+  String get playbackSleepCaption => 'Sleep';
+
+  @override
   String get playbackLyrics => 'Lyrics';
 
   @override

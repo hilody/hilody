@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,23 +83,6 @@ class _RunningPill extends ConsumerWidget {
   final KPillPlacement placement;
   final VoidCallback onPressed;
 
-  /// The widest text the label can take in this run, so the pill keeps its
-  /// width while it ticks.
-  static String _widest(SleepTimerTexts texts, SleepTimerState s) {
-    switch (s.mode) {
-      case SleepTimerMode.minutes:
-        final longest = s.setLength > s.remaining ? s.setLength : s.remaining;
-        if (longest >= const Duration(hours: 10)) return '00:00:00';
-        return longest >= const Duration(hours: 1) ? '0:00:00' : '00:00';
-      case SleepTimerMode.tracks:
-        return texts.l10n.sleepTimerTracksCount(
-          math.max(s.tracksAtStart, s.tracksLeft),
-        );
-      default:
-        return texts.pillLabel(s);
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(sleepTimerProvider);
@@ -110,7 +91,7 @@ class _RunningPill extends ConsumerWidget {
     return KPill(
       icon: KIcons.sleepTimerActive,
       label: texts.pillLabel(s),
-      widestLabel: _widest(texts, s),
+      widestLabel: texts.widestPillLabel(s),
       held: s.countingPaused,
       placement: placement,
       focusNode: focusNode,
@@ -122,10 +103,11 @@ class _RunningPill extends ConsumerWidget {
 }
 
 /// The mobile entry: the third tile of the button row on Now Playing. It is
-/// always there: the timer icon while off, a progress ring (minutes) or the
-/// filled timer with a dot (tracks, end of …) plus a short label while a timer
-/// runs. The ring fills with what is left of a minutes timer. Whether the label
-/// fits is the tile's own rule ([KActionTile]).
+/// always there: the timer icon and the caption "Hẹn giờ" while off; while a
+/// timer runs, in every mode, the filled timer with a dot and the short value
+/// as its caption (`23:41`, `3 bài`, `Album`). Whether captions show is the
+/// row's rule ([KActionTileRow]), which measures the idle caption and
+/// [SleepTimerTexts.widestPillLabel].
 ///
 /// The tile never leaves the tree, so focus always returns to it when the modal
 /// closes, also after Tắt. It is disabled while no track is loaded.
@@ -158,22 +140,15 @@ class _SleepTimerTileState extends ConsumerState<SleepTimerTile> {
     if (!s.active) {
       return KActionTile(
         icon: KIcons.sleepTimer,
+        caption: texts.l10n.playbackSleepCaption,
         tooltip: texts.l10n.playbackSleepTimer,
         focusNode: _focus.node,
         onPressed: onPressed,
       );
     }
-    final length = s.setLength.inMilliseconds;
     return KActionTile(
-      glyph: KProgressRingIcon(
-        icon: KIcons.sleepTimerActive,
-        progress: s.mode == SleepTimerMode.minutes && length > 0
-            ? s.remaining.inMilliseconds / length
-            : null,
-        held: s.countingPaused,
-      ),
-      label: texts.pillLabel(s),
-      widestLabel: _RunningPill._widest(texts, s),
+      glyph: KDotIcon(icon: KIcons.sleepTimerActive, held: s.countingPaused),
+      caption: texts.pillLabel(s),
       active: true,
       held: s.countingPaused,
       tooltip: texts.entryLabel(s),

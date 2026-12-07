@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
+import '../../layout/drawn_text_style.dart';
+
 /// The one-line row under the seek band: [start] (elapsed), [details]
 /// (format) centred in what is left, [end] (total).
 ///
@@ -138,7 +140,7 @@ class _KTimeRowState extends State<KTimeRow> {
                       builder: (context, box) {
                         final text = _choose(
                           box.maxWidth,
-                          style,
+                          drawnTextStyle(context, style),
                           scaler,
                           direction,
                           locale,

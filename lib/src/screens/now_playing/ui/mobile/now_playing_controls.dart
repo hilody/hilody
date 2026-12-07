@@ -39,7 +39,7 @@ class NowPlayingControls extends StatelessWidget {
     return KTransportRow(
       start: ShuffleButton(iconSize: side),
       cluster: [
-        PreviousButton(iconSize: outer),
+        PreviousButton(iconSize: outer, prominent: true),
         _fly(
           FlightPiece.play,
           PlayPauseButton(
@@ -49,7 +49,7 @@ class NowPlayingControls extends StatelessWidget {
             size: compact ? lyricsFooterPlaySize : nowPlayingControlsHeight,
           ),
         ),
-        _fly(FlightPiece.next, NextButton(iconSize: outer)),
+        _fly(FlightPiece.next, NextButton(iconSize: outer, prominent: true)),
       ],
       end: RepeatButton(iconSize: side, menuAbove: true),
     );

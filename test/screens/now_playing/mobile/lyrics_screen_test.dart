@@ -25,6 +25,7 @@ import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/playback/ui/play_pause_button.dart';
 import 'package:kanaru/src/playback/ui/playback_time_label.dart';
 import 'package:kanaru/src/playback/ui/transport_buttons.dart';
+import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_controls.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/screens/now_playing/ui/favorite_button.dart';
@@ -644,6 +645,23 @@ void main() {
     final style = tester.widget<Text>(find.text('Plain 0')).style!;
     expect(style.fontSize, closeTo(34 * 0.7, 1e-9));
   });
+
+  testWidgets(
+    'the footer: Previous and Next onSurface, Shuffle onSurfaceVariant',
+    (tester) async {
+      await _openScreen(tester);
+      final footer = find.byType(NowPlayingControls);
+      Finder inFooter(String tooltip) =>
+          find.descendant(of: footer, matching: byIconButton(tooltip));
+      final scheme = Theme.of(tester.element(footer)).colorScheme;
+      expect(glyphColorOf(tester, inFooter('Previous')), scheme.onSurface);
+      expect(glyphColorOf(tester, inFooter('Next')), scheme.onSurface);
+      expect(
+        glyphColorOf(tester, inFooter('Shuffle')),
+        scheme.onSurfaceVariant,
+      );
+    },
+  );
 
   testWidgets('the strip above the play disc plays; the band still seeks', (
     tester,

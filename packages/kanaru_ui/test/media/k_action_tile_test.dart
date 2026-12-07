@@ -4,34 +4,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
 
-/// Width [text] takes in the tile: read from a tile wide enough to draw it,
-/// so the number is the one the tile itself measures.
-Future<double> _textWidth(
-  WidgetTester tester,
-  String text, {
-  double scale = 1,
-}) async {
-  await tester.pumpWidget(_tile(width: 400, label: text, textScale: scale));
-  return tester.getSize(find.text(text)).width;
-}
-
 Widget _tile({
-  required double width,
-  String? label = '23:41',
-  String? widest,
-  double textScale = 1,
+  double width = 100,
+  String? caption = '23:41',
   bool active = true,
   bool held = false,
   VoidCallback? onPressed,
+  bool dot = false,
 }) => host(
   Align(
     alignment: Alignment.topLeft,
     child: SizedBox(
       width: width,
       child: KActionTile(
-        icon: KIcons.sleepTimer,
-        label: label,
-        widestLabel: widest,
+        icon: dot ? null : KIcons.sleepTimer,
+        glyph: dot ? const KDotIcon(icon: KIcons.sleepTimerActive) : null,
+        caption: caption,
         active: active,
         held: held,
         tooltip: 'Sleep timer',
@@ -39,15 +27,15 @@ Widget _tile({
       ),
     ),
   ),
-  textScale: textScale,
 );
 
-final _labelFinder = find.text('23:41');
-
 void main() {
-  testWidgets('is 52 high and one button', (tester) async {
-    await tester.pumpWidget(_tile(width: 100));
-    expect(tester.getSize(find.byType(KActionTile)), const Size(100, 52));
+  testWidgets('is 56 high and one button; the caption adds no semantics', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(_tile());
+    expect(tester.getSize(find.byType(KActionTile)), const Size(100, 56));
     expect(
       tester.getSemantics(find.byType(KActionTile)),
       isSemantics(
@@ -58,67 +46,52 @@ void main() {
         isFocusable: true,
       ),
     );
+    handle.dispose();
   });
 
-  testWidgets('shows the label only from 72 dp wide, when glyph, gap and the '
-      'widest label fit', (tester) async {
-    // Below 72 the label is dropped even when it would fit.
-    await tester.pumpWidget(_tile(width: 71, label: '1'));
-    expect(find.text('1'), findsNothing);
-    // 72 wide and the label fits.
-    await tester.pumpWidget(_tile(width: 72, label: '1'));
-    expect(find.text('1'), findsOneWidget);
-    // 72 wide but 24 + 6 + the label does not fit.
-    final needed =
-        24 + 6 + await _textWidth(tester, '23:41') + 2 * KActionTile.labelInset;
-    expect(needed, greaterThan(72));
-    await tester.pumpWidget(_tile(width: 72));
-    expect(_labelFinder, findsNothing);
-    // Exactly enough (glyph, gap, label and 2 dp free on each side), and one
-    // dp short: icon only.
-    await tester.pumpWidget(_tile(width: needed));
-    expect(_labelFinder, findsOneWidget);
-    await tester.pumpWidget(_tile(width: needed - 1));
-    expect(_labelFinder, findsNothing);
+  testWidgets('icon 24, gap 4, one-line caption of 16 under it, 6 above and '
+      'below', (tester) async {
+    await tester.pumpWidget(_tile());
+    final tile = tester.getRect(find.byType(KActionTile));
+    final icon = tester.getRect(find.byIcon(KIcons.sleepTimer));
+    final caption = tester.getRect(find.text('23:41'));
+    expect(icon.size, const Size(24, 24));
+    expect(icon.top - tile.top, 6);
+    expect(caption.top - icon.bottom, 4);
+    expect(caption.height, 16);
+    expect(tile.bottom - caption.bottom, 6);
+    // Centred on the tile.
+    expect(icon.center.dx, tile.center.dx);
+    expect(caption.center.dx, tile.center.dx);
   });
 
-  testWidgets('a label that is not the widest of its run keeps the same room '
-      'and hides with the widest one', (tester) async {
-    final widest = '0:00:00';
-    final room =
-        24 + 6 + await _textWidth(tester, widest) + 2 * KActionTile.labelInset;
-    // The label "23:41" would fit, the widest "0:00:00" does not: no flicker,
-    // the label stays hidden for the whole run.
-    await tester.pumpWidget(_tile(width: room - 1, widest: widest));
-    expect(_labelFinder, findsNothing);
-    await tester.pumpWidget(_tile(width: room, widest: widest));
-    expect(_labelFinder, findsOneWidget);
-    // Ticking down to a shorter text moves nothing.
-    final before = tester.getTopLeft(find.byIcon(KIcons.sleepTimer));
-    await tester.pumpWidget(_tile(width: room, label: '9:59', widest: widest));
-    expect(tester.getTopLeft(find.byIcon(KIcons.sleepTimer)), before);
+  testWidgets('no caption: the icon is centred in the same 56', (tester) async {
+    await tester.pumpWidget(_tile(caption: null));
+    final tile = tester.getRect(find.byType(KActionTile));
+    expect(tile.height, 56);
+    expect(tester.getCenter(find.byIcon(KIcons.sleepTimer)), tile.center);
   });
 
-  testWidgets('no label from 200 % text, whatever the width', (tester) async {
-    await tester.pumpWidget(_tile(width: 300, textScale: 2));
-    expect(_labelFinder, findsNothing);
-    await tester.pumpWidget(_tile(width: 300, textScale: 1.9));
-    expect(_labelFinder, findsOneWidget);
+  testWidgets('the caption is one line and never ends in an ellipsis', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_tile(width: 20, caption: 'A very long caption'));
+    final text = tester.widget<Text>(find.byType(Text));
+    expect(text.maxLines, 1);
+    expect(text.softWrap, isFalse);
+    expect(text.overflow, isNot(TextOverflow.ellipsis));
   });
 
-  testWidgets('measures with the text scale it is drawn with', (tester) async {
-    final room =
-        24 +
-        6 +
-        await _textWidth(tester, '23:41', scale: 1.5) +
-        2 * KActionTile.labelInset;
-    await tester.pumpWidget(_tile(width: room - 1, textScale: 1.5));
-    expect(_labelFinder, findsNothing);
-    await tester.pumpWidget(_tile(width: room, textScale: 1.5));
-    expect(_labelFinder, findsOneWidget);
+  testWidgets('the caption has tabular figures', (tester) async {
+    await tester.pumpWidget(_tile());
+    final style = tester.widget<Text>(find.text('23:41')).style!;
+    expect(style.fontFeatures, contains(const FontFeature.tabularFigures()));
   });
 
-  testWidgets('disabled: no tap, still named and explained', (tester) async {
+  testWidgets('disabled: no tap, icon and caption at 38 %, still named', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
     await tester.pumpWidget(
       host(
         const Align(
@@ -127,6 +100,7 @@ void main() {
             width: 90,
             child: KActionTile(
               icon: KIcons.sleepTimer,
+              caption: 'Sound',
               tooltip: 'Sound · Coming soon',
               onPressed: null,
             ),
@@ -144,6 +118,11 @@ void main() {
         isEnabled: false,
       ),
     );
+    final scheme = Theme.of(tester.element(find.byType(KActionTile)))
+        .colorScheme;
+    final dimmed = scheme.onSurface.withValues(alpha: 0.38);
+    expect(tester.widget<Icon>(find.byType(Icon)).color, dimmed);
+    expect(tester.widget<Text>(find.text('Sound')).style?.color, dimmed);
     // The tooltip carries the reason on a hold.
     expect(
       find.byWidgetPredicate(
@@ -151,37 +130,61 @@ void main() {
       ),
       findsOneWidget,
     );
+    handle.dispose();
   });
 
   testWidgets('a tap anywhere on the tile presses it', (tester) async {
     var taps = 0;
-    await tester.pumpWidget(_tile(width: 100, onPressed: () => taps++));
+    await tester.pumpWidget(_tile(onPressed: () => taps++));
     final box = tester.getRect(find.byType(KActionTile));
     await tester.tapAt(box.topLeft + const Offset(2, 2));
     await tester.tapAt(box.bottomRight - const Offset(2, 2));
     expect(taps, 2);
   });
 
-  testWidgets('active and held colour the glyph', (tester) async {
-    Color glyph() => tester.widget<Icon>(find.byIcon(KIcons.sleepTimer)).color!;
-    await tester.pumpWidget(_tile(width: 100));
+  testWidgets('active and held colour the icon and the caption', (
+    tester,
+  ) async {
+    Color icon() => tester.widget<Icon>(find.byIcon(KIcons.sleepTimer)).color!;
+    Color? caption() => tester.widget<Text>(find.text('23:41')).style?.color;
+    await tester.pumpWidget(_tile());
     final scheme = Theme.of(tester.element(find.byType(KActionTile)))
         .colorScheme;
-    expect(glyph(), scheme.primary);
-    await tester.pumpWidget(_tile(width: 100, held: true));
-    expect(glyph(), scheme.onSurfaceVariant.withValues(alpha: 0.7));
-    await tester.pumpWidget(_tile(width: 100, active: false));
-    expect(glyph(), scheme.onSurfaceVariant);
+    expect(icon(), scheme.primary);
+    expect(caption(), scheme.primary);
+    await tester.pumpWidget(_tile(held: true));
+    final held = scheme.onSurfaceVariant.withValues(alpha: 0.7);
+    expect(icon(), held);
+    expect(caption(), held);
+    await tester.pumpWidget(_tile(active: false));
+    expect(icon(), scheme.onSurfaceVariant);
+    expect(caption(), scheme.onSurfaceVariant);
   });
 
-  testWidgets('the label is primary when active and onSurfaceVariant at 70 % '
-      'when held', (tester) async {
-    Color? labelColor() => tester.widget<Text>(_labelFinder).style?.color;
-    await tester.pumpWidget(_tile(width: 300));
-    final scheme = Theme.of(tester.element(find.byType(KActionTile)))
-        .colorScheme;
-    expect(labelColor(), scheme.primary);
-    await tester.pumpWidget(_tile(width: 300, held: true));
-    expect(labelColor(), scheme.onSurfaceVariant.withValues(alpha: 0.7));
+  testWidgets('held does not fade the tile background', (tester) async {
+    Color? fill() {
+      final shaped = tester
+          .widgetList<DecoratedBox>(
+            find.descendant(
+              of: find.byType(KActionTile),
+              matching: find.byType(DecoratedBox),
+            ),
+          )
+          .map((b) => b.decoration)
+          .whereType<ShapeDecoration>();
+      return shaped.single.color;
+    }
+
+    await tester.pumpWidget(_tile());
+    final active = fill();
+    await tester.pumpWidget(_tile(held: true));
+    expect(fill(), active);
+    expect(active!.a, 1);
+  });
+
+  testWidgets('a custom glyph keeps its own colours', (tester) async {
+    await tester.pumpWidget(_tile(dot: true, held: true));
+    expect(find.byType(KDotIcon), findsOneWidget);
+    expect(tester.getSize(find.byType(KDotIcon)), const Size(24, 24));
   });
 }

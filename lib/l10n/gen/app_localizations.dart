@@ -920,6 +920,12 @@ abstract class AppLocalizations {
   /// **'Sleep timer'**
   String get playbackSleepTimer;
 
+  /// No description provided for @playbackSleepCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get playbackSleepCaption;
+
   /// No description provided for @playbackLyrics.
   ///
   /// In en, this message translates to:

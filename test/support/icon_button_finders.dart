@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart' show IconButton;
+import 'package:material_ui/material_ui.dart' show Icon, IconButton, IconTheme;
+import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
@@ -59,3 +60,11 @@ Finder byAnyIconButton(String tooltip) => find.byWidgetPredicate(
       (widget is IconButton && widget.tooltip == tooltip),
   description: 'icon button "$tooltip"',
 );
+
+/// The colour the glyph of the [KIconButton] [button] is drawn in: its own
+/// `Icon` colour, else the icon theme the button gives a custom glyph.
+Color glyphColorOf(WidgetTester tester, Finder button) {
+  final icon = find.descendant(of: button, matching: find.byType(Icon)).first;
+  return tester.widget<Icon>(icon).color ??
+      IconTheme.of(tester.element(icon)).color!;
+}

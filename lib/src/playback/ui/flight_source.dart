@@ -8,11 +8,21 @@ enum FlightPiece { cover, text, play, next }
 /// the queue strip starts from exactly that look. Styles are already resolved
 /// from the theme. A null style means "the Now Playing text".
 class FlightLook {
-  const FlightLook({this.title, this.artist, required this.coverRadius});
+  const FlightLook({
+    this.title,
+    this.artist,
+    required this.coverRadius,
+    this.prominentNext = true,
+  });
 
   final TextStyle? title;
   final TextStyle? artist;
   final BorderRadius coverRadius;
+
+  /// Whether the surface draws its Next button in full strength (`onSurface`,
+  /// Now Playing) rather than the quiet colour (the mini player), so the
+  /// flying one starts from the same colour.
+  final bool prominentNext;
 }
 
 /// A surface the queue sheet flies from and back to: it owns a key per piece

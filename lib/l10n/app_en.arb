@@ -285,6 +285,7 @@
   "playbackFavoriteAdd": "Add to favorites",
   "playbackFavoriteRemove": "Remove from favorites",
   "playbackSleepTimer": "Sleep timer",
+  "playbackSleepCaption": "Sleep",
   "playbackLyrics": "Lyrics",
   "playbackVolume": "Volume",
   "playbackMute": "Mute",

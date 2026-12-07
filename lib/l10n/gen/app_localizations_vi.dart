@@ -506,6 +506,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackSleepTimer => 'Hẹn giờ ngủ';
 
   @override
+  String get playbackSleepCaption => 'Hẹn giờ';
+
+  @override
   String get playbackLyrics => 'Lời bài';
 
   @override

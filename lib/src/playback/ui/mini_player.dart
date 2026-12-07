@@ -111,6 +111,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       title: KMediaCardMetrics.titleStyle(text),
       artist: KMediaCardMetrics.lineStyle(text),
       coverRadius: KMediaCard.coverRadius,
+      prominentNext: false,
     );
     final l10n = AppLocalizations.of(context);
     return Padding(

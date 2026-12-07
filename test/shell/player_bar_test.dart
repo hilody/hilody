@@ -45,6 +45,18 @@ void main() {
     expect(find.byTooltip('Open Now Playing'), findsWidgets);
   });
 
+  testWidgets('Previous and Next keep the quiet colour in the player bar', (
+    tester,
+  ) async {
+    await _pump(tester, 1280);
+    final scheme = Theme.of(tester.element(find.byType(PlayerBar))).colorScheme;
+    expect(
+      glyphColorOf(tester, byIconButton('Previous')),
+      scheme.onSurfaceVariant,
+    );
+    expect(glyphColorOf(tester, byIconButton('Next')), scheme.onSurfaceVariant);
+  });
+
   group('sleep timer entry', () {
     Future<FakeSleepTimer> pumpBar(WidgetTester tester, double width) async {
       final host = await pumpWithPlayer(

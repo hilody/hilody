@@ -41,13 +41,13 @@ Future<UiHost> _open(WidgetTester tester, {double textScale = 1}) async {
 FakeSleepTimer _timer(UiHost host) =>
     host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer;
 
-Finder get _headerRing => find.descendant(
+Finder get _headerDot => find.descendant(
   of: find.byType(NowPlayingHeader),
-  matching: find.byType(KProgressRingIcon),
+  matching: find.byType(KDotIcon),
 );
 
 void main() {
-  testWidgets('no ring in the header: a running timer moves nothing', (
+  testWidgets('no timer icon in the header: a running timer moves nothing', (
     tester,
   ) async {
     final host = await _open(tester);
@@ -62,7 +62,7 @@ void main() {
     ]) {
       _timer(host).set(state);
       await tester.pump();
-      expect(_headerRing, findsNothing);
+      expect(_headerDot, findsNothing);
       expect(tester.getRect(title), before);
       expect(tester.getSemantics(title).rect, semanticsBefore);
     }

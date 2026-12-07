@@ -417,6 +417,29 @@ void main() {
     });
   }
 
+  testWidgets('Previous and Next are onSurface at rest, Shuffle and Repeat '
+      'onSurfaceVariant', (tester) async {
+    await _open(tester);
+    final scheme = Theme.of(tester.element(find.byType(MobileNowPlaying)))
+        .colorScheme;
+    expect(glyphColorOf(tester, byIconButton('Previous')), scheme.onSurface);
+    expect(glyphColorOf(tester, byIconButton('Next')), scheme.onSurface);
+    expect(
+      glyphColorOf(tester, byIconButton('Shuffle')),
+      scheme.onSurfaceVariant,
+    );
+    expect(
+      glyphColorOf(
+        tester,
+        find.descendant(
+          of: find.byType(RepeatButton),
+          matching: find.byType(KIconButton),
+        ),
+      ),
+      scheme.onSurfaceVariant,
+    );
+  });
+
   group('nothing moves between songs', () {
     Map<String, Offset> positions(WidgetTester tester) {
       Offset at(Finder f) => tester.getTopLeft(f.first);

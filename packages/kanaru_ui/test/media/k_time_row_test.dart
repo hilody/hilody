@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
+import '../support/nunito.dart';
 
 const _full = 'FLAC · 44.1 kHz · 1114 kbps';
 const _noRate = 'FLAC · 44.1 kHz';
@@ -138,5 +141,47 @@ void main() {
       ),
     );
     expect(reserve, 32);
+  });
+
+  group('system bold text, with the real Nunito Bold', () {
+    setUpAll(loadBundledNunito);
+
+    Widget row({required double width, bool bold = false}) => host(
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: width,
+          child: KTimeRow(
+            start: const Text('0:12', key: Key('start')),
+            end: const Text('3:45', key: Key('end')),
+            details: const [_full, _noRate, _only],
+          ),
+        ),
+      ),
+      boldText: bold,
+    );
+
+    testWidgets('measures bold: the line that fits regular is not chosen '
+        'when it would be cut in bold', (tester) async {
+      // Room: what the full line needs in regular, minus a hair, plus the
+      // gap bold adds is not enough. Found by drawing, not by guessing.
+      await tester.pumpWidget(row(width: 2000));
+      final regular = tester.getSize(find.text(_full)).width;
+      await tester.pumpWidget(row(width: 2000, bold: true));
+      final bold = tester.getSize(find.text(_full)).width;
+      expect(bold, greaterThan(regular + 0.5));
+      // Each time sits in a slot of at least its minimum width.
+      double slot(String key) => math.max(
+        tester.getSize(find.byKey(Key(key))).width,
+        KTimeRow.minTimeWidth,
+      );
+      final times = slot('start') + slot('end');
+      final width = times + 2 * KTimeRow.gap + (regular + bold) / 2;
+      await tester.pumpWidget(row(width: width));
+      expect(find.text(_full), findsOneWidget);
+      await tester.pumpWidget(row(width: width, bold: true));
+      expect(find.text(_full), findsNothing);
+      expect(find.text(_noRate), findsOneWidget);
+    });
   });
 }
