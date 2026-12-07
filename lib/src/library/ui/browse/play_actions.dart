@@ -90,24 +90,6 @@ Future<void> playScope(
   sort: sort,
 );
 
-/// Like [playScope], shuffled.
-Future<void> shuffleScope(
-  WidgetRef ref,
-  BuildContext context,
-  SongScope scope,
-  BrowseList list,
-  PlayContext playContext, {
-  SortOrder? sort,
-}) => _playScoped(
-  ref,
-  context,
-  scope,
-  list,
-  playContext,
-  shuffle: true,
-  sort: sort,
-);
-
 Future<void> _playScoped(
   WidgetRef ref,
   BuildContext context,
