@@ -615,11 +615,6 @@ void main() {
                   reason: text,
                 );
               }
-              final heights = {
-                for (final e in find.byType(KSeekStyleCard).evaluate())
-                  (e.renderObject! as RenderBox).size.height,
-              };
-              expect(heights, hasLength(1), reason: 'equal card heights');
               final before = cardHeight(tester);
               await tester.pumpWidget(
                 group(width, compact, chosen == a ? b : a, [
@@ -639,28 +634,53 @@ void main() {
       }
     }
 
-    testWidgets('two short names in a 393 sheet are one line tall', (
+    testWidgets('plain cards stack one per row, each as wide as the group', (
       tester,
     ) async {
-      await tester.pumpWidget(
-        group(393 - 32, false, 'Trên bìa', ['Trên bìa', 'Cột số']),
-      );
-      await tester.pumpAndSettle();
-      final short = cardHeight(tester);
       await tester.pumpWidget(
         group(328, false, 'Trên bìa', ['Trên bìa', 'Cột số, không bìa']),
       );
       await tester.pumpAndSettle();
-      expect(short, lessThan(cardHeight(tester)));
+      final a = tester.getRect(find.byType(KSeekStyleCard).first);
+      final b = tester.getRect(find.byType(KSeekStyleCard).last);
+      expect(a.width, 328);
+      expect(b.width, 328);
+      expect(b.top, greaterThan(a.bottom), reason: 'one column');
     });
 
-    testWidgets('one column reserves nothing extra', (tester) async {
-      await tester.pumpWidget(group(328, false, 'Cột', ['Cột']));
-      await tester.pumpAndSettle();
-      final one = cardHeight(tester);
-      await tester.pumpWidget(group(328, false, 'Cột', ['Cột', 'Số']));
-      await tester.pumpAndSettle();
-      expect(cardHeight(tester), one, reason: 'short names: no empty line');
+    testWidgets('a name takes one line at the real widths', (tester) async {
+      for (final (_, width, compact) in places) {
+        for (final (a, b) in names) {
+          await tester.pumpWidget(group(width, compact, a, [a, b]));
+          await tester.pumpAndSettle();
+          final line = tester.getSize(find.text(a)).height;
+          expect(tester.getSize(find.text(b)).height, line, reason: b);
+        }
+      }
+    });
+
+    test('the plain look has no unreadable state', () {
+      expect(
+        () => KSeekStyleCard(
+          preview: const SizedBox(),
+          title: 'x',
+          selected: false,
+          customisable: false,
+          unreadable: true,
+          onTap: () {},
+        ),
+        throwsAssertionError,
+      );
+      expect(
+        () => KPreviewOption<int>(
+          value: 1,
+          preview: const SizedBox(),
+          title: 'x',
+          customisable: false,
+          unreadable: true,
+        ),
+        throwsAssertionError,
+      );
     });
   });
 }

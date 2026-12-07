@@ -1839,7 +1839,11 @@ any other value reads as the default). `KanaruApp` wraps the router child in a
 shape. A numbered `KMediaCard` (one with a `position`) reads the scope and
 redraws at once, with the same row height and so the same scroll offset. The row
 "Kiểu số thứ tự" in Cài đặt › Thư viện opens a preview-card picker whose two
-pictures are real `KMediaCard` rows (`NumberStylePreview`).
+cards are stacked, one per row, at every text size and on both shells (plain
+options, `customisable: false`, are always one column: no well behind the
+picture, the card filled with `surface`). The pictures are real `KMediaCard`
+rows (`NumberStylePreview`) scaled to 34 dp high with a 3 dp gap, as wide as the
+inside of the card.
 
 ## kanaru_ui collections: menu, detail, selection
 

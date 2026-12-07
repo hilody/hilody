@@ -1,8 +1,14 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/screens/settings/ui/library/number_style_row.dart';
 import 'package:kanaru/src/screens/settings/state/display_settings.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../support/settings_host.dart';
 import 'library_host.dart';
 
 const _caption = 'Applies to album and playlist pages and charts.';
@@ -137,5 +143,132 @@ void main() {
       expect(y, greaterThan(tester.getCenter(title('Alone Again')).dy));
       expect(y, lessThan(tester.getCenter(title('Hardest to Love')).dy));
     }
+  });
+
+  group('look of the cards (real font)', () {
+    setUpAll(() async {
+      // The test font is far wider than the bundled one: load the real face.
+      final loader = FontLoader('Nunito');
+      for (final f in ['Regular', 'Medium', 'Bold']) {
+        final bytes = File('assets/fonts/Nunito-$f.ttf').readAsBytesSync();
+        loader.addFont(Future.value(ByteData.sublistView(bytes)));
+      }
+      await loader.load();
+    });
+
+    const shells = [
+      ('mobile', Size(412, 915), 412.0 - 32),
+      ('desktop', Size(1400, 900), 344.0 - 24),
+    ];
+    const languages = [
+      ('vi', ['Trên bìa', 'Cột số, không bìa']),
+      ('en', ['On the cover', 'Number column, no cover']),
+    ];
+
+    Future<void> openRow(
+      WidgetTester tester,
+      Size size,
+      String language, {
+      double textScale = 1,
+    }) async {
+      await pumpSettings(
+        tester,
+        size: size,
+        locale: Locale(language),
+        textScale: textScale,
+        scaffold: true,
+        home: const Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(width: 400, child: NumberStyleRow()),
+        ),
+        location: '/',
+      );
+      await tester.tap(find.byType(NumberStyleRow));
+      await tester.pumpAndSettle();
+    }
+
+    for (final (shell, size, cardWidth) in shells) {
+      for (final (language, names) in languages) {
+        testWidgets('$shell, $language: one column, names on one line', (
+          tester,
+        ) async {
+          await openRow(tester, size, language);
+          final cards = find.byType(KSeekStyleCard);
+          expect(cards, findsNWidgets(2));
+          final a = tester.getRect(cards.first);
+          final b = tester.getRect(cards.last);
+          expect(a.width, closeTo(cardWidth, 0.5));
+          expect(b.width, a.width);
+          expect(b.top, greaterThan(a.bottom), reason: 'one per row');
+          for (final name in names) {
+            final paragraph = tester.renderObject<RenderParagraph>(
+              find.descendant(of: cards, matching: find.text(name)),
+            );
+            final lines = paragraph
+                .getBoxesForSelection(
+                  TextSelection(baseOffset: 0, extentOffset: name.length),
+                )
+                .length;
+            expect(lines, 1, reason: '$name on one line');
+          }
+        });
+
+        testWidgets('$shell, $language: preview rows ~34 high, gap 3, '
+            'as wide as the card inside', (tester) async {
+          await openRow(tester, size, language);
+          for (final card in find.byType(KSeekStyleCard).evaluate()) {
+            final cardBox = card.renderObject! as RenderBox;
+            final rows = find.descendant(
+              of: find.byElementPredicate((e) => e == card),
+              matching: find.byType(KMediaCard),
+            );
+            expect(rows, findsNWidgets(3));
+            // The rows are scaled: measure them on screen, not as laid out.
+            // A row's widget ends with its own 4 dp list gap, scaled too.
+            Rect onScreen(Finder f) {
+              final box = tester.renderObject<RenderBox>(f);
+              final shown = MatrixUtils.transformRect(
+                box.getTransformTo(null),
+                Offset.zero & box.size,
+              );
+              final scale = shown.width / box.size.width;
+              return Rect.fromLTWH(
+                shown.left,
+                shown.top,
+                shown.width,
+                shown.height - KMediaCard.gap * scale,
+              );
+            }
+
+            final r = [for (var i = 0; i < 3; i++) onScreen(rows.at(i))];
+            for (final row in r) {
+              expect(row.height, closeTo(34, 0.6));
+            }
+            expect(r[1].top - r[0].bottom, closeTo(3, 0.6));
+            expect(r[2].top - r[1].bottom, closeTo(3, 0.6));
+            // Inside the card: its 2 px border and 8 px padding each side.
+            expect(r[0].width, closeTo(cardBox.size.width - 20, 0.6));
+          }
+        });
+      }
+    }
+
+    testWidgets('200 % text: cards grow, the rows stay 34 high', (
+      tester,
+    ) async {
+      await openRow(tester, const Size(412, 915), 'vi');
+      final h100 = tester.getSize(find.byType(KSeekStyleCard).first).height;
+      await tester.pumpWidget(const SizedBox());
+      await openRow(tester, const Size(412, 915), 'vi', textScale: 2);
+      final h200 = tester.getSize(find.byType(KSeekStyleCard).first).height;
+      expect(h200, greaterThan(h100));
+      final row = tester.renderObject<RenderBox>(find.byType(KMediaCard).first);
+      final shown = MatrixUtils.transformRect(
+        row.getTransformTo(null),
+        Offset.zero & row.size,
+      );
+      final scale = shown.width / row.size.width;
+      expect(shown.height - KMediaCard.gap * scale, closeTo(34, 0.6));
+    });
   });
 }

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../layout/form_factor.dart';
 import '../../tokens/k_space.dart';
 import 'k_seek_style_card.dart';
-import 'k_seek_style_card_body.dart' show plainNameLineCount;
 
 /// One card of a [KPreviewCardGroup]: a [preview] picture of the choice, its
 /// [title] and a one-line [caption].
@@ -32,6 +31,11 @@ class KPreviewOption<T> {
        assert(
          customisable || !fallback,
          'the plain look has no ★: it belongs to the seek style look',
+       ),
+       assert(
+         customisable || !unreadable,
+         'the plain look has no unreadable state: it belongs to the seek '
+         'style look',
        );
 
   final T value;
@@ -55,7 +59,8 @@ class KPreviewOption<T> {
 
 /// A single choice made by how it looks (progress bar style, layout): cards
 /// in a grid whose column count the group picks itself: 2 on the mobile
-/// shell, 3 on the desktop shell, 1 from 200 % text ([columnsFor]). Every card
+/// shell, 3 on the desktop shell, 1 from 200 % text ([columnsFor]); a group of
+/// only plain options (`customisable` false) is always one column. Every card
 /// is a [KSeekStyleCard]: the chosen one has a 2 px `primary` border and a
 /// small tick badge (the seek style look; options with `customisable` false
 /// get the plain look of [KSeekStyleCard] instead). Tapping chooses at once;
@@ -173,7 +178,7 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
     return KeyEventResult.handled;
   }
 
-  Widget _card(int i, int nameLines) {
+  Widget _card(int i) {
     final option = widget.options[i];
     final selected = option.value == widget.selected;
     return KSeekStyleCard(
@@ -181,7 +186,6 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
       title: option.title,
       caption: option.caption,
       customisable: option.customisable,
-      nameLines: nameLines,
       focusNode: _nodes[i],
       selected: selected,
       fallback: option.fallback,
@@ -205,29 +209,23 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
       child: LayoutBuilder(
         builder: (context, box) {
           final gap = widget.compact ? KSpace.x2 : KSpace.x3;
-          final columns = KPreviewCardGroup.columnsFor(
-            FormFactor.of(context),
-            MediaQuery.textScalerOf(context).scale(1),
-          ).clamp(1, widget.options.length);
+          // Plain cards carry a picture as wide as the card and a full name:
+          // they are always one per row.
+          final columns = widget.options.every((o) => !o.customisable)
+              ? 1
+              : KPreviewCardGroup.columnsFor(
+                  FormFactor.of(context),
+                  MediaQuery.textScalerOf(context).scale(1),
+                ).clamp(1, widget.options.length);
           // Floored so rounding never pushes the last card of a row to the next.
           final width = ((box.maxWidth - gap * (columns - 1)) / columns)
               .floorToDouble();
-          // Cards of one row are as tall as their longest plain name needs
-          // (measured bold). One column or no plain card: nothing extra.
-          var nameLines = 1;
-          if (columns > 1) {
-            for (final o in widget.options) {
-              if (o.customisable) continue;
-              final lines = plainNameLineCount(context, o.title, width);
-              if (lines > nameLines) nameLines = lines;
-            }
-          }
           return Wrap(
             spacing: gap,
             runSpacing: gap,
             children: [
               for (var i = 0; i < widget.options.length; i++)
-                SizedBox(width: width, child: _card(i, nameLines)),
+                SizedBox(width: width, child: _card(i)),
             ],
           );
         },

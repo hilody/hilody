@@ -9,7 +9,7 @@ import 'preview_card.dart';
 const double kPreviewCardPickerWidth = 344;
 
 /// Picks one value by how it looks: a titled grid of preview cards
-/// ([KPreviewCardGroup], two columns, one from 200 % text). Mobile: a bottom
+/// ([KPreviewCardGroup], plain cards: one per row). Mobile: a bottom
 /// sheet; desktop: a [kPreviewCardPickerWidth] wide panel under [anchor] (a
 /// centred dialog when the anchor is not laid out).
 ///

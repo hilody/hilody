@@ -24,7 +24,6 @@ class SeekStyleCardBody extends StatelessWidget {
     required this.selected,
     this.caption,
     this.customisable = true,
-    this.nameLines = 1,
     required this.fallback,
     this.unreadable = false,
   });
@@ -37,9 +36,6 @@ class SeekStyleCardBody extends StatelessWidget {
   /// See [KSeekStyleCard.customisable].
   final bool customisable;
 
-  /// Plain look only ([customisable] false): lines of room kept for the name,
-  /// so cards side by side stay equally tall. The name itself wraps freely.
-  final int nameLines;
   final bool fallback;
 
   /// An error tile with `error_circle` replaces [preview]; the caption is in
@@ -67,46 +63,58 @@ class SeekStyleCardBody extends StatelessWidget {
                   .ceilToDouble();
     final column = Padding(
       // The mockup's 10 / 10 / 12 inside its 2 px border: the border here
-      // is paint only, so it is part of the padding.
-      padding: const EdgeInsets.fromLTRB(
-        KSpace.x3,
-        KSpace.x3,
-        KSpace.x3,
-        KSpace.x3 + 2,
-      ),
+      // is paint only, so it is part of the padding. The plain look is 10 / 10
+      // / 12 as well (2 px border + 8 / 8 / 10).
+      padding: customisable
+          ? const EdgeInsets.fromLTRB(
+              KSpace.x3,
+              KSpace.x3,
+              KSpace.x3,
+              KSpace.x3 + 2,
+            )
+          : const EdgeInsets.fromLTRB(
+              _plainSide,
+              _plainSide,
+              _plainSide,
+              _plainSide + 2,
+            ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // The well: a lighter inset box the picture sits in.
-          ExcludeSemantics(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: unreadable ? scheme.errorContainer : scheme.surface,
-                borderRadius: KRadius.md,
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: KSpace.x1),
-                child: Center(
-                  child: unreadable
-                      // Same height as the picture it replaces, so the card
-                      // is as tall as the others.
-                      ? SizedBox(
-                          height: seekStylePreviewSlot,
-                          child: Center(
-                            child: Icon(
-                              KIcons.errorCircle,
-                              size: KIconSize.lg,
-                              color: scheme.onErrorContainer,
+          // The well: a lighter inset box the picture sits in. The plain look
+          // has none: its picture lies directly on the card.
+          if (!customisable)
+            ExcludeSemantics(child: preview)
+          else
+            ExcludeSemantics(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: unreadable ? scheme.errorContainer : scheme.surface,
+                  borderRadius: KRadius.md,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: KSpace.x1),
+                  child: Center(
+                    child: unreadable
+                        // Same height as the picture it replaces, so the card
+                        // is as tall as the others.
+                        ? SizedBox(
+                            height: seekStylePreviewSlot,
+                            child: Center(
+                              child: Icon(
+                                KIcons.errorCircle,
+                                size: KIconSize.lg,
+                                color: scheme.onErrorContainer,
+                              ),
                             ),
-                          ),
-                        )
-                      : preview,
+                          )
+                        : preview,
+                  ),
                 ),
               ),
             ),
-          ),
-          const KGap(_wellGap),
+          KGap(customisable ? _wellGap : _plainGap),
           // Every title line is the same height, so cards with and without
           // marks stay equal.
           if (customisable)
@@ -144,12 +152,7 @@ class SeekStyleCardBody extends StatelessWidget {
               ),
             )
           else
-            _PlainName(
-              title: title,
-              selected: selected,
-              lines: nameLines,
-              animate: animate,
-            ),
+            _PlainName(title: title, selected: selected, animate: animate),
           if (caption != null)
             Row(
               children: [
@@ -209,64 +212,40 @@ const double _plainTickSize = 18;
 /// Gap between a plain card's name and its tick.
 const double _plainTickGap = KSpace.x2;
 
-/// Vertical room above and below a plain card's name.
-const double _plainNameInset = KSpace.x1;
+/// Side (and top) padding of a plain card inside its border: the mockup's 8
+/// plus the 2 px border, which is paint only here.
+const double _plainSide = KSpace.x2 + 2;
 
-/// Width a plain card's name is laid out in, for a card [cardWidth] wide: the
-/// card's padding, the gap and the tick come off. The one place the layout and
-/// [plainNameLineCount] both take it from.
-double plainNameWidth(double cardWidth) =>
-    cardWidth - 2 * KSpace.x3 - _plainTickGap - _plainTickSize;
+/// Gap between a plain card's picture and its name.
+const double _plainGap = KSpace.x2;
+
+/// Side padding of a plain card's name.
+const double _plainNameSide = KSpace.x1;
 
 /// The style a plain card's name is drawn in (`bodyMedium`, w400, w700 when
 /// [selected]).
-TextStyle plainNameStyle(BuildContext context, {required bool selected}) =>
+TextStyle _plainNameStyle(BuildContext context, {required bool selected}) =>
     Theme.of(context).textTheme.bodyMedium!
         .copyWith(fontWeight: selected ? FontWeight.w700 : FontWeight.w400);
 
-/// Lines [title] takes in a plain card [cardWidth] wide, measured in the bold
-/// style so choosing the card never changes it. Uses the same inherited text
-/// style, strut, text scaler and direction as the drawn name.
-int plainNameLineCount(BuildContext context, String title, double cardWidth) {
-  final style = plainNameStyle(context, selected: true);
-  final painter = TextPainter(
-    text: TextSpan(
-      text: title,
-      style: DefaultTextStyle.of(context).style.merge(style),
-    ),
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-    strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
-  );
-  try {
-    painter.layout(maxWidth: plainNameWidth(cardWidth));
-    return painter.computeLineMetrics().length.clamp(1, 1000);
-  } finally {
-    painter.dispose();
-  }
-}
-
 /// The name line of a plain choice card ([KSeekStyleCard.customisable] false):
 /// `bodyMedium`, w400 (w700 when chosen), wrapping freely, with the 18 dp tick
-/// centred on its last line. [lines] lines of room are kept (the group sets it
-/// from the longest name of a row); a name right at the wrap limit is measured
-/// bold, so choosing never moves anything.
+/// centred on its last line. Plain cards are always stacked one per row, so the
+/// name has the whole card width and needs no room kept for more lines.
 class _PlainName extends StatelessWidget {
   const _PlainName({
     required this.title,
     required this.selected,
-    required this.lines,
     required this.animate,
   });
 
   final String title;
   final bool selected;
-  final int lines;
   final bool animate;
 
   @override
   Widget build(BuildContext context) {
-    final style = plainNameStyle(context, selected: selected);
+    final style = _plainNameStyle(context, selected: selected);
     // A laid-out line is a whole number of logical pixels tall.
     final line =
         (MediaQuery.textScalerOf(context).scale(style.fontSize!) *
@@ -278,16 +257,13 @@ class _PlainName extends StatelessWidget {
         Expanded(
           child: ExcludeSemantics(
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: _plainNameInset),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: lines * line),
-                child: Text(
-                  title,
-                  style: style,
-                  strutStyle: StrutStyle.fromTextStyle(
-                    style,
-                    forceStrutHeight: true,
-                  ),
+              padding: const EdgeInsets.symmetric(horizontal: _plainNameSide),
+              child: Text(
+                title,
+                style: style,
+                strutStyle: StrutStyle.fromTextStyle(
+                  style,
+                  forceStrutHeight: true,
                 ),
               ),
             ),
@@ -297,7 +273,7 @@ class _PlainName extends StatelessWidget {
           // Centred on the last name line at every text scale.
           padding: EdgeInsetsDirectional.only(
             start: _plainTickGap,
-            bottom: _plainNameInset + (line - _plainTickSize) / 2,
+            bottom: (line - _plainTickSize) / 2,
           ),
           // Only the chosen card shows the tick; its room stays so the name
           // never moves.
