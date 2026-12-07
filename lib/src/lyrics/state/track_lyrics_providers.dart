@@ -171,6 +171,10 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
     lookup: outcome,
     rejected: rejects.value ?? const RejectedResults(),
     sourcesLoaded: sourcesLoaded,
+    // A read, like the backoff: the run's failure changes no recompute.
+    ownAskedBefore:
+        item != null &&
+        ref.read(playingSourceRunsProvider).of(item.cacheKey)?.failure != null,
   );
   final state = resolution.state;
   final unavailable = result.unavailable;

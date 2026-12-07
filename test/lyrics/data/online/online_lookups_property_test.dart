@@ -90,6 +90,11 @@ class _World {
       _fail('idle watched job but ${res.sourcesToAsk} are left (${res.state})');
     }
     if (pending.isNotEmpty) _fail('answers left pending');
+    // No job asks any more: no run of the own source stays marked running.
+    if (r.lookups.runningJobs == 0 &&
+        r.runsNow.values.any((run) => run.running)) {
+      _fail('a run is marked running while no job asks');
+    }
     await _checkEnds();
     final runs = r.runner.calls.length + r.sourceLyrics.calls.length;
     if (runs > _maxRuns) _fail('$runs runs: the lookup keeps asking');

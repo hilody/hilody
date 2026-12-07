@@ -5,11 +5,13 @@ import '../../../database/tables.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/lyrics_content_hash.dart';
 import '../../domain/online/lyrics_candidate.dart';
+import '../../domain/online/source_item.dart';
 import '../../domain/online/online_lyrics_ref.dart';
 import '../../domain/online/online_text.dart';
 import '../lyrics_choice_store.dart';
 import '../lyrics_parse_jobs.dart';
 import 'online_cache_store.dart';
+import 'own_source_store.dart';
 import 'pin_store.dart';
 import 'reject_store.dart';
 import 'store_result.dart';
@@ -28,6 +30,7 @@ class OnlineLyricsCommands {
     required this.shownOnline,
     required this.cacheKeyOf,
     required this.onRejected,
+    required this.playingOf,
     this.run = runInIsolate,
   });
 
@@ -50,6 +53,11 @@ class OnlineLyricsCommands {
   /// Called with the track once a result was refused: its lookup, if any,
   /// goes on with what is left.
   final void Function(TrackId track) onRejected;
+
+  /// The track's own source (its item and the source's name), or null. Read
+  /// at the start of a call, before any await: the modal that calls closes in
+  /// the same turn.
+  final ({SourceItem item, String name})? Function(TrackId) playingOf;
   final IsolateRunner run;
 
   /// "Dùng bản này": keeps [result] (its lyrics already fetched) for [track]
@@ -103,6 +111,95 @@ class OnlineLyricsCommands {
       return stored;
     });
   }
+
+  /// "Dùng lời của nguồn": keeps the cached lyrics of the track's own source
+  /// (no run) and drops any choice of the track (off or file), so they show.
+  /// When the cache row is gone but the kept copy already is this source's,
+  /// only the choice goes. Works for lyrics the track refused before: the user
+  /// picked them by hand.
+  Future<StoreResult> keepPlaying(TrackId track) async {
+    final own = playingOf(track);
+    if (own == null) return StoreResult.notStored;
+    final (:item, :name) = own;
+    return db.transaction(() async {
+      final row = await _cacheRow(item.cacheKey, item.installId);
+      final found = row != null && row.status == OnlineLyricsStatus.found;
+      if (!found) {
+        final pin = await pins.read(track);
+        if (pin?.providerId == item.installId && pin?.remoteId == item.itemId) {
+          await clearLyricsChoice(db, track);
+          return StoreResult.stored;
+        }
+        return StoreResult.notStored;
+      }
+      final stored = await pins.put(
+        track,
+        providerId: item.installId,
+        providerName: name,
+        remoteId: item.itemId,
+        syncedText: row.syncedText,
+        plainText: row.plainText,
+        instrumental: row.instrumental,
+        remoteDurationMs: row.remoteDurationMs,
+        now: now(),
+      );
+      if (stored == StoreResult.stored) await clearLyricsChoice(db, track);
+      return stored;
+    });
+  }
+
+  /// What the track's pin and choice were: compare with [storePlaying].
+  Future<PlayingChoiceSnapshot> snapshotChoice(TrackId track) async {
+    final pin = await pins.read(track);
+    final choice = await db
+        .customSelect(
+          'SELECT mode, updated_at FROM track_lyrics_choices '
+          'WHERE track_id = ?',
+          variables: [Variable.withInt(track.value)],
+        )
+        .getSingleOrNull();
+    return PlayingChoiceSnapshot(
+      pin,
+      choice == null
+          ? null
+          : (choice.read<String>('mode'), choice.read<int>('updated_at')),
+    );
+  }
+
+  /// Writes the answer of the track's own source in ONE transaction: the
+  /// cache row (found, or a miss when [body] is null, unusable or too large;
+  /// the rule of the automatic job) and, when [use] and the track's pin and
+  /// choice still are [since], the kept copy and the end of any choice.
+  Future<PlayingStore> storePlaying(
+    TrackId track,
+    SourceItem item,
+    String name,
+    LyricsBody? body, {
+    required bool use,
+    required PlayingChoiceSnapshot since,
+  }) => db.transaction(() async {
+    final at = now();
+    if (!await storeOwnFound(cache, item, body, now: at)) {
+      await putOwnMiss(cache, item, now: at);
+      return PlayingStore.missed;
+    }
+    if (!use || await snapshotChoice(track) != since) {
+      return PlayingStore.cached;
+    }
+    final stored = await pins.put(
+      track,
+      providerId: item.installId,
+      providerName: name,
+      remoteId: item.itemId,
+      syncedText: body!.syncedLrc,
+      plainText: body.plain,
+      instrumental: body.instrumental,
+      now: at,
+    );
+    if (stored != StoreResult.stored) return PlayingStore.cached;
+    await clearLyricsChoice(db, track);
+    return PlayingStore.used;
+  });
 
   /// "Không đúng bài": refuses the online copy [track] shows (by id and by
   /// text), drops it (the cache row of a lyrics plugin, and the kept copy when
@@ -180,4 +277,35 @@ class OnlineLyricsCommands {
 
     return size > lyricsIsolateThreshold ? run(compute) : compute();
   }
+}
+
+/// What [OnlineLyricsCommands.storePlaying] did.
+enum PlayingStore {
+  /// Cached, kept for the track and any choice dropped.
+  used,
+
+  /// Cached only: the copy was not to be used, or the user chose meanwhile.
+  cached,
+
+  /// The source has no usable lyrics: a miss was cached.
+  missed,
+}
+
+/// The kept copy and the choice of a track at one moment (value equality).
+class PlayingChoiceSnapshot {
+  const PlayingChoiceSnapshot(this.pin, this.choice);
+
+  final LyricsPinRow? pin;
+
+  /// Mode and update time of the choice row.
+  final (String, int)? choice;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PlayingChoiceSnapshot &&
+      other.pin == pin &&
+      other.choice == choice;
+
+  @override
+  int get hashCode => Object.hash(pin, choice);
 }

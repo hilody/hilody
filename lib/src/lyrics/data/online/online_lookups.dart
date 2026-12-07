@@ -12,7 +12,6 @@ import '../../domain/online/online_cache_pick.dart';
 import '../../domain/online/online_resolution_skips.dart';
 import '../../domain/online/online_rows.dart';
 import '../../domain/online/open_sources.dart';
-import '../../domain/online/source_item.dart';
 import '../lyrics_parse_jobs.dart';
 import 'online_backoff.dart';
 import 'online_cache_store.dart';
@@ -23,6 +22,8 @@ import 'reject_store.dart';
 import 'run_online_lookup.dart';
 import 'lyrics_run_client.dart';
 import 'online_source_step.dart';
+import 'own_source_store.dart';
+import 'playing_source_runs.dart';
 import 'source_run.dart';
 
 final _log = Logger('online_lookups');
@@ -98,6 +99,7 @@ class OnlineLookups {
     required this.cache,
     required this.rejects,
     required this.backoff,
+    required this.ownRuns,
     required this._now,
     required this._sources,
     this._started = _always,
@@ -113,6 +115,9 @@ class OnlineLookups {
   final OnlineCacheStore cache;
   final RejectStore rejects;
   final OnlineBackoff backoff;
+
+  /// Which runs of the track's own source go now, and how the last failed.
+  final PlayingSourceRuns ownRuns;
   final DateTime Function() _now;
   final List<LyricsSource> Function(LookupTarget) _sources;
 
@@ -178,6 +183,7 @@ class OnlineLookups {
     if (_disposed) return;
     final had = _outcomes.isNotEmpty;
     _outcomes.clear();
+    ownRuns.clearFailures();
     for (final entry in _jobs.entries) {
       final job = entry.value;
       if (job.running) {
@@ -381,80 +387,106 @@ class OnlineLookups {
     for (final source in o.open) {
       if (_stale(job, epoch)) return;
       if (!source.askable || backoff.of(source.id) != null) continue;
-      final result = await askSource(
-        client: client,
-        source: source,
-        target: target,
-        rejected: rejected,
-        cancel: cancel,
-        artistRules: _artistRules(),
-      );
-      if (_stale(job, epoch)) return;
-      final item = source.item;
-      switch (result) {
-        case LookupAbandoned():
-          return;
-        case LookupOwnBody(:final body):
-          final stored = body != null && await _storeOwn(item!, body);
-          if (_stale(job, epoch)) return;
-          if (stored) {
-            final shows = await _showsAfterStore(target, sources, rejected);
+      final ticket = source.item == null
+          ? null
+          : ownRuns.begin(source.item!.cacheKey);
+      try {
+        final result = await askSource(
+          client: client,
+          source: source,
+          target: target,
+          rejected: rejected,
+          cancel: cancel,
+          artistRules: _artistRules(),
+        );
+        if (_stale(job, epoch)) return;
+        final item = source.item;
+        switch (result) {
+          case LookupAbandoned():
+            return;
+          case LookupOwnBody(:final body):
+            final stored = await storeOwnFound(
+              cache,
+              item!,
+              body,
+              now: _now().millisecondsSinceEpoch,
+            );
+            if (_stale(job, epoch)) return;
+            if (stored) {
+              final shows = await _showsAfterStore(target, sources, rejected);
+              if (_stale(job, epoch)) return;
+              // The row is written and was read once more: the watchers of
+              // it are served before the spinner goes.
+              ownRuns.answered(ticket!);
+              if (shows) {
+                return _afterFound(key, job, source, o, answered, transient);
+              }
+              // The track refuses this text: the row closes the source, the
+              // walk goes on with the sources below.
+              answered.add(source.id);
+              continue;
+            }
+            // No lyrics (or none storable): a miss that closes the row.
+            await putOwnMiss(cache, item, now: _now().millisecondsSinceEpoch);
+            await cache.readFresh(
+              item.cacheKey,
+              now: _now().millisecondsSinceEpoch,
+            );
+            if (_stale(job, epoch)) return;
+            ownRuns.answered(ticket!);
+            answered.add(source.id);
+          case LookupFound(:final chosen):
+            final stored = await _storeFound(
+              target.cacheKey,
+              source.id,
+              chosen,
+            );
+            if (_stale(job, epoch)) return;
+            final shows =
+                stored && await _showsAfterStore(target, sources, rejected);
             if (_stale(job, epoch)) return;
             if (shows) {
               return _afterFound(key, job, source, o, answered, transient);
             }
-            // The track refuses this text: the row closes the source, the
-            // walk goes on with the sources below.
-            answered.add(source.id);
-            continue;
-          }
-          // No lyrics (or none storable): a miss that closes the row.
-          await cache.putNotFound(
-            item!.cacheKey,
-            item.installId,
-            now: _now().millisecondsSinceEpoch,
-          );
-          answered.add(source.id);
-        case LookupFound(:final chosen):
-          final stored = await _storeFound(target.cacheKey, source.id, chosen);
-          if (_stale(job, epoch)) return;
-          final shows =
-              stored && await _showsAfterStore(target, sources, rejected);
-          if (_stale(job, epoch)) return;
-          if (shows) {
-            return _afterFound(key, job, source, o, answered, transient);
-          }
-          // Not storable, or stored but not shown: a miss that is not cached.
-          transient[source.id] = SourceBackoff(
-            until: _now().add(skipRetry),
-            network: false,
-          );
-        case LookupMiss():
-          // A found row of this source (shared with another track of the key,
-          // which may use it) is never replaced by a miss of this track.
-          if (entries.any((e) => e.providerId == source.id && e.found)) {
-            refusedMiss = true;
-          } else {
-            await cache.putNotFound(
-              target.cacheKey,
-              source.id,
-              now: _now().millisecondsSinceEpoch,
+            // Not storable, or stored but not shown: a miss that is not cached.
+            transient[source.id] = SourceBackoff(
+              until: _now().add(skipRetry),
+              network: false,
             );
-          }
-          answered.add(source.id);
-        case LookupSourceFailed(:final kind, :final retryAfter):
-          backoff.failed(
-            source.id,
-            network: kind != SourceFailKind.invalid,
-            retryAfter: retryAfter,
-          );
-        case LookupSourceSkipped(:final reason, :final until):
-          transient[source.id] = skippedBackoff(
-            reason,
-            until,
-            now: _now(),
-            retry: skipRetry,
-          );
+          case LookupMiss():
+            // A found row of this source (shared with another track of the key,
+            // which may use it) is never replaced by a miss of this track.
+            if (entries.any((e) => e.providerId == source.id && e.found)) {
+              refusedMiss = true;
+            } else {
+              await cache.putNotFound(
+                target.cacheKey,
+                source.id,
+                now: _now().millisecondsSinceEpoch,
+              );
+            }
+            answered.add(source.id);
+          case LookupSourceFailed(:final kind, :final retryAfter):
+            backoff.failed(
+              source.id,
+              network: kind != SourceFailKind.invalid,
+              retryAfter: retryAfter,
+            );
+            if (ticket != null) ownRuns.failed(ticket, failureOfKind(kind));
+          case LookupSourceSkipped(:final reason, :final until):
+            transient[source.id] = skippedBackoff(
+              reason,
+              until,
+              now: _now(),
+              retry: skipRetry,
+            );
+            if (ticket != null) ownRuns.failed(ticket, failureOfSkip(reason));
+        }
+      } finally {
+        // Whatever way the walk leaves (cancelled, released, reset, a
+        // database error) the run is over; a run that gave an answer ended
+        // already.
+        if (ticket != null) ownRuns.abandoned(ticket);
       }
     }
     // A change landed under the walk: the next walk records the end.
@@ -564,20 +596,6 @@ class OnlineLookups {
       hashes.addAll(set.hashes);
     }
     return RejectedResults(refs: refs, hashes: hashes);
-  }
-
-  Future<bool> _storeOwn(SourceItem item, LyricsBody body) async {
-    if (!body.isUsable) return false;
-    final stored = await cache.putFound(
-      item.cacheKey,
-      item.installId,
-      remoteId: item.itemId,
-      syncedText: body.syncedLrc,
-      plainText: body.plain,
-      instrumental: body.instrumental,
-      now: _now().millisecondsSinceEpoch,
-    );
-    return stored == StoreResult.stored;
   }
 
   Future<bool> _storeFound(

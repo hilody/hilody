@@ -7,7 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
+import 'package:kanaru/src/lyrics/domain/online/playing_source_row.dart';
+import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/online_commands_provider.dart';
+import 'package:kanaru/src/lyrics/state/online/playing_source_fetch_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/online_lookup_providers.dart';
 import 'package:kanaru/src/lyrics/state/online/playing_source_provider.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
@@ -48,6 +51,9 @@ class _World {
   late final List<TrackId> tracks;
   final subs = <ProviderSubscription<TrackLyrics>?>[null, null];
   final pending = <(Completer<RunOutcome>, bool)>[];
+
+  /// The taps on the row of the own source; none may stay unfinished.
+  final taps = <Future<Object?>>[];
   var playing = 0;
   var entry = 1;
   var started = true;
@@ -96,7 +102,14 @@ class _World {
     }
     if (covered) _uncover();
     await _drain();
+    await Future.wait(taps);
+    await h.advance(const Duration(seconds: 2));
     _check('at the end');
+    final running = h.container
+        .read(playingRunsProvider)
+        .entries
+        .where((e) => e.value.running);
+    if (running.isNotEmpty) _fail('still marked running: ${running.first.key}');
     final runs = h.runner.calls.length + h.sourceLyrics.calls.length;
     if (runs > _maxRuns) _fail('$runs runs: the lookup keeps asking');
   }
@@ -141,7 +154,7 @@ class _World {
   }
 
   Future<void> _act() async {
-    switch (rnd.nextInt(11)) {
+    switch (rnd.nextInt(16)) {
       case 0:
       case 1:
         if (pending.isNotEmpty) {
@@ -179,8 +192,30 @@ class _World {
         await _rejectShown();
       case 9:
         await _deleteRow();
-      default:
+      case 10:
         await _refuseText(rnd.nextInt(3));
+      case 11:
+      case 12:
+        // The user taps the row of the own source (a retry or a use).
+        if (src != null) {
+          log.add('tap');
+          taps.add(
+            h.container.read(playingSourceFetchProvider).fetch(tracks[playing]),
+          );
+        }
+      case 13:
+        if (src != null) {
+          log.add('keepPlaying');
+          await h.container
+              .read(onlineLyricsCommandsProvider)
+              .keepPlaying(tracks[playing]);
+        }
+      default:
+        final on = rnd.nextBool();
+        log.add('row on=$on');
+        await h.container
+            .read(lyricsSourceActionsProvider)
+            .setEnabled(playingSourceId, on);
     }
   }
 

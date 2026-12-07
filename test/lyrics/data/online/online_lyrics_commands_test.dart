@@ -42,6 +42,7 @@ void main() {
       shownOnline: (_) => shown,
       cacheKeyOf: (_, provider) => provider == 'own' ? 'item-key' : 'key',
       onRejected: rejectedTracks.add,
+      playingOf: (_) => null,
       run: <R>(f) async => await f(),
     );
   });
