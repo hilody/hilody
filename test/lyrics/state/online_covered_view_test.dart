@@ -114,7 +114,7 @@ void main() {
         );
         Future<void> pumps() async {
           for (var i = 0; i < 30; i++) {
-            await Future<void>.delayed(const Duration(milliseconds: 5));
+            await pumpEventQueue();
             await tester.pump();
           }
         }
