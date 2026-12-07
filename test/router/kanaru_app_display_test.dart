@@ -80,7 +80,18 @@ void main() {
       KRowNumberStyleScope.of(_appContext(tester)),
       KRowNumberStyle.onCover,
     );
-    final navigator = tester.state(find.byType(Navigator).first);
+    // The router's element has no global key (the navigator's state moves
+    // with its key), so it is remounted if anything above it is rebuilt as a
+    // different widget.
+    Element router() => tester.element(
+      find
+          .descendant(
+            of: find.byType(KRowNumberStyleScope),
+            matching: find.byWidgetPredicate((w) => w is Router),
+          )
+          .first,
+    );
+    final before = router();
     await c.read(numberStyleProvider.notifier).set(KRowNumberStyle.column);
     await tester.pumpAndSettle();
     expect(
@@ -88,13 +99,14 @@ void main() {
       KRowNumberStyle.column,
     );
     // Nothing above the router was remounted by the change.
-    expect(tester.state(find.byType(Navigator).first), same(navigator));
+    expect(router(), same(before));
     await c.read(numberStyleProvider.notifier).set(KRowNumberStyle.onCover);
     await tester.pumpAndSettle();
     expect(
       KRowNumberStyleScope.of(_appContext(tester)),
       KRowNumberStyle.onCover,
     );
+    expect(router(), same(before));
   });
 
   testWidgets(
@@ -140,28 +152,33 @@ void main() {
       of: tile.first,
       matching: find.byType(Scrollable),
     );
-    final position = tester.state<ScrollableState>(list.first).position;
+    // Read from the tree each time: a replaced list has its own position.
+    ScrollPosition position() =>
+        tester.state<ScrollableState>(list.first).position;
+    final first = position();
     final covers = find.descendant(of: tile, matching: find.byType(KCover));
     expect(covers, findsWidgets);
 
-    position.jumpTo(700);
+    first.jumpTo(700);
     await tester.pump();
     final height = tester.getSize(tile.first).height;
-    expect(position.pixels, 700);
+    expect(position().pixels, 700);
 
     await c.read(numberStyleProvider.notifier).set(KRowNumberStyle.column);
     await tester.pump();
     await tester.pump();
     // Column style draws no cover; the page keeps its place and row height.
     expect(covers, findsNothing);
-    expect(position.pixels, 700);
+    expect(position(), same(first));
+    expect(position().pixels, 700);
     expect(tester.getSize(tile.first).height, height);
 
     await c.read(numberStyleProvider.notifier).set(KRowNumberStyle.onCover);
     await tester.pump();
     await tester.pump();
     expect(covers, findsWidgets);
-    expect(position.pixels, 700);
+    expect(position(), same(first));
+    expect(position().pixels, 700);
     expect(tester.getSize(tile.first).height, height);
   });
 
