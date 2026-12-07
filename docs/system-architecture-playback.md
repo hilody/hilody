@@ -958,7 +958,7 @@ count wins over the base), `all` and `allShuffled` give `playlist`, `off` gives 
 must not turn `allShuffled` into `all`, nor end a count by saying `track`); `playlist` while a count
 runs over a wrapping base only ends the count. Same mapping as the old app.
 
-### Android: `audio_service` and `audio_session`
+### Android and iOS: `audio_service` and `audio_session`
 
 - `initAndroidMediaSession()` (startup hook, once per process) runs `AudioService.init` with the
   `drawable/ic_stat_kanaru` icon, channel `io.github.hilody.hilody.playback`, and
@@ -973,6 +973,8 @@ runs over a wrapping base only ends the count. Same mapping as the old app.
   clears that memory, so the end plays nothing. Ducking is left to the system.
 - Commands that arrive before anyone listens are held (the last, if younger than 10 s) and replayed to
   the first listener (`CommandBuffer`).
+- iOS uses the same classes. libmpv also switches the shared audio session off and on when it
+  closes and opens its output, which the app cannot turn off.
 - Not covered by tests, checked on the phone later: the notification on Android 13, lock screen,
   headset and Bluetooth buttons, focus taken from another app, calls and alarms, cold start from the
   notification.

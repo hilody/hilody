@@ -21,20 +21,22 @@ pub mod config {
     pub const PLUGIN_WORKERS: usize = 4;
     pub const PLUGIN_QUEUE: usize = 16;
     pub const PLUGIN_STREAM_WORKERS: usize = 1;
-    /// Android keeps the background pool between 1 and 4 threads.
-    pub const ANDROID_MAX_BACKGROUND: usize = 4;
+    /// Phones keep the background pool between 1 and 4 threads.
+    pub const PHONE_MAX_BACKGROUND: usize = 4;
 
     /// Background threads for `cores` logical cores: desktop leaves one core
-    /// to the UI; Android uses half the cores, at most 4 (big.LITTLE phones
-    /// throttle when every core is busy).
-    pub fn background_threads(cores: usize, android: bool) -> usize {
-        if android {
-            (cores / 2).clamp(1, ANDROID_MAX_BACKGROUND)
+    /// to the UI; a phone uses half the cores, at most 4 (it throttles when every
+    /// core is busy, and iOS stops apps that use much CPU in the background).
+    pub fn background_threads(cores: usize, phone: bool) -> usize {
+        if phone {
+            (cores / 2).clamp(1, PHONE_MAX_BACKGROUND)
         } else {
             cores.saturating_sub(1).max(1)
         }
     }
 }
+
+const PHONE: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
 fn cores() -> usize {
     std::thread::available_parallelism().map_or(1, usize::from)
@@ -77,7 +79,7 @@ pub fn background() -> &'static ThreadPool {
     POOL.get_or_init(|| {
         build(
             "background",
-            config::background_threads(cores(), cfg!(target_os = "android")),
+            config::background_threads(cores(), PHONE),
             true,
         )
     })
@@ -105,7 +107,7 @@ mod tests {
     }
 
     #[test]
-    fn android_uses_half_up_to_four() {
+    fn a_phone_uses_half_up_to_four() {
         assert_eq!(config::background_threads(8, true), 4);
         assert_eq!(config::background_threads(16, true), 4);
         assert_eq!(config::background_threads(4, true), 2);
@@ -128,7 +130,7 @@ mod tests {
         assert_eq!(waveform().current_num_threads(), config::WAVEFORM_THREADS);
         assert_eq!(
             background().current_num_threads(),
-            config::background_threads(cores(), cfg!(target_os = "android"))
+            config::background_threads(cores(), PHONE)
         );
     }
 

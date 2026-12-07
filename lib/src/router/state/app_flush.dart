@@ -24,7 +24,7 @@ enum LifecycleFlush {
   /// Nothing (running, coming back, detached).
   none,
 
-  /// Only the light hooks (the chat's live text): on Android `inactive` comes
+  /// Only the light hooks (the chat's live text): on a phone `inactive` comes
   /// first when Home or the recents screen is pressed and a swipe-away can
   /// kill the process within a second. On desktop `inactive` is only a focus
   /// loss, which must not write the settings and the listen history.
@@ -34,16 +34,14 @@ enum LifecycleFlush {
   all,
 }
 
-/// The flush a lifecycle [state] asks for; [android] is true on the Android
-/// shell.
-LifecycleFlush lifecycleFlush(
-  AppLifecycleState state, {
-  required bool android,
-}) => switch (state) {
-  AppLifecycleState.hidden || AppLifecycleState.paused => LifecycleFlush.all,
-  AppLifecycleState.inactive when android => LifecycleFlush.live,
-  _ => LifecycleFlush.none,
-};
+/// The flush a lifecycle [state] asks for; [phone] is true on Android and iOS.
+LifecycleFlush lifecycleFlush(AppLifecycleState state, {required bool phone}) =>
+    switch (state) {
+      AppLifecycleState.hidden ||
+      AppLifecycleState.paused => LifecycleFlush.all,
+      AppLifecycleState.inactive when phone => LifecycleFlush.live,
+      _ => LifecycleFlush.none,
+    };
 
 /// Runs only the registry's light flush hooks, in order; a failure is logged
 /// and does not stop the others.

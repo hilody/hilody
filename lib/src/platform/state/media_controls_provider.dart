@@ -18,12 +18,12 @@ final _log = Logger('media_controls');
 AndroidMediaControls? _android;
 Future<void>? _androidInit;
 
-/// Starts the Android media session: the `audio_service` handler (which must
+/// Starts the media session of a phone (Android, iOS): the `audio_service` handler (which must
 /// exist from launch, once per process) and the audio session configured for
-/// music. Android only; elsewhere it returns at once. A second call is a
+/// music. On desktop it returns at once. A second call is a
 /// no-op. Callers bound it with a timeout and catch what it throws.
 Future<void> initAndroidMediaSession() {
-  if (!Platform.isAndroid) return Future.value();
+  if (!Platform.isAndroid && !Platform.isIOS) return Future.value();
   return _androidInit ??= _initAndroid();
 }
 
@@ -44,8 +44,8 @@ Future<void> _initAndroid() async {
   _android = AndroidMediaControls(handler, PluginAudioSessionPort(session));
 }
 
-/// The system media controls: MPRIS on Linux, `audio_service` on Android
-/// (when its startup hook succeeded), nothing elsewhere or under
+/// The system media controls: MPRIS on Linux, `audio_service` on Android and
+/// iOS (when its startup hook succeeded), nothing elsewhere or under
 /// `flutter test`.
 final mediaControlsProvider = Provider<MediaControls>((ref) {
   final MediaControls controls;
@@ -53,12 +53,12 @@ final mediaControlsProvider = Provider<MediaControls>((ref) {
     controls = const NoopMediaControls();
   } else if (Platform.isLinux) {
     controls = MprisMediaControls();
-  } else if (Platform.isAndroid) {
+  } else if (Platform.isAndroid || Platform.isIOS) {
     controls = _android ?? _androidMissing();
   } else {
     controls = const NoopMediaControls();
   }
-  // The platform object outlives a provider rebuild only on Android (the
+  // The platform object outlives a provider rebuild only on a phone (the
   // process-wide session); the others are made again.
   ref.onDispose(() {
     if (controls is! AndroidMediaControls) controls.dispose();
@@ -67,6 +67,6 @@ final mediaControlsProvider = Provider<MediaControls>((ref) {
 });
 
 MediaControls _androidMissing() {
-  _log.warning('the media session did not start; no notification controls');
+  _log.warning('the media session did not start; no system controls');
   return const NoopMediaControls();
 }

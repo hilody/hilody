@@ -2,7 +2,8 @@
 
 A Material 3 music player built with Flutter. Local files come first; remote
 sources and plugins follow. Targets Android (primary) and Linux desktop, each
-with its own shell (bottom bar on mobile, sidebar and top bar on desktop).
+with its own shell (bottom bar on mobile, sidebar and top bar on desktop). A
+minimal iOS version exists for sideloading (see [iOS](#ios)).
 
 This repository is the core app (source available) and the only Flutter runner.
 Additional features can be added through extension packages (see
@@ -89,12 +90,27 @@ XDG_CONFIG_HOME=$R/config XDG_DATA_HOME=$R/data XDG_CACHE_HOME=$R/cache \
   flutter run -d linux
 ```
 
+## iOS
+
+Built on CI only, as an unsigned IPA (docs/code-standards.md, Rust section). It
+uses the mobile shell.
+
+- Music: copy it into the Hilody folder in the Files app (On My iPhone). Only
+  that folder is scanned; sub-folders cannot be excluded.
+- **Deleting the app deletes the music in that folder.**
+- Before the first release a build may not be able to read the database of an
+  older one. It then starts a new one and scans again. Playlists, history,
+  plugins, AI chats and custom covers no longer show; their files are kept in
+  an `old-<time>` folder of the app data.
+- Not there yet: choosing other folders, importing fonts, plugins or playlists
+  from a file.
+
 ## Repository layout
 
 | Path | What |
 |---|---|
 | `lib/src/<module>/` | App modules by domain (see ARCHITECTURE.md) |
-| `lib/kanaru.dart`, `lib/kanaru_bootstrap.dart`, `lib/main.dart` | Public API, startup, entry point |
+| `lib/kanaru.dart`, `lib/kanaru_bootstrap.dart`, `lib/kanaru_ios_start.dart`, `lib/main.dart` | Public API, startup, entry point |
 | `lib/l10n/` | Strings: edit `parts/`, `tool/merge_arb.dart` merges them into `app_*.arb`, generated code in `lib/l10n/gen/` |
 | `packages/kanaru_ui/` | Design system (tokens, theme, widgets), knows nothing about music |
 | `packages/kanaru_extensions/` | Extension list of this build; empty in the public repo |
@@ -103,6 +119,6 @@ XDG_CONFIG_HOME=$R/config XDG_DATA_HOME=$R/data XDG_CACHE_HOME=$R/cache \
 | `integration_test/` | Real-app tests and their generated fixtures (docs/integration-tests.md) |
 | `tool/` | `check` (gate), `integration_test.sh`, `build_apk.sh`, `android_writable_sdk.sh`, `make_fixtures.sh`, `check_architecture.dart`, `merge_arb.dart` (l10n parts), `architecture_lint/` (analyzer plugin and CLI) |
 | `architecture.yaml` | Module DAG used by the gate |
-| `android/`, `linux/` | Platform runners |
+| `android/`, `linux/`, `ios/` | Platform runners |
 
 Contributing: see [CONTRIBUTING.md](CONTRIBUTING.md).

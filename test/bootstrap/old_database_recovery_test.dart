@@ -1,0 +1,173 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/kanaru.dart';
+import 'package:kanaru/kanaru_bootstrap.dart';
+import 'package:kanaru/kanaru_ios_start.dart';
+import 'package:kanaru/src/database/old_database_file.dart';
+import 'package:kanaru/src/platform/data/json_settings_store.dart';
+import 'package:kanaru/src/platform/domain/setting.dart';
+import 'package:kanaru/src/platform/domain/settings_store.dart';
+import 'package:kanaru/src/playback/domain/playback_settings.dart';
+
+import '../support/test_app_paths.dart';
+
+void main() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  late Directory tmp;
+  late TestAppPaths paths;
+  late File file;
+  setUp(() {
+    tmp = Directory.systemTemp.createTempSync('kanaru_old_db');
+    paths = TestAppPaths.under(tmp);
+    file = File('${paths.dataDir.path}/$databaseFileName');
+  });
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  Future<BootstrapResult> start({
+    Future<bool> Function(Object, AppPaths, SettingsStore)? recover,
+    Future<void> Function(AppDatabase db)? repair,
+    List<KanaruExtension> extensions = const [],
+  }) => bootstrap(
+    extensions: extensions,
+    loadNative: () async => 'v',
+    createPaths: () async => paths,
+    openSettings: (p) =>
+        JsonSettingsStore.open(File('${p.configDir.path}/settings.json')),
+    loadDeviceId: (_) async => 'ID',
+    openDatabase: (_) => AppDatabase.file(file),
+    recoverDatabase: recover,
+    repairDatabase: repair,
+  );
+
+  /// A database whose tables differ from this build's.
+  Future<void> writeOldDatabase() async {
+    final db = AppDatabase.file(file);
+    await db.customStatement('ALTER TABLE tracks ADD COLUMN gone TEXT');
+    await db.close();
+  }
+
+  List<String> oldFolders() => [
+    for (final f in paths.dataDir.listSync())
+      if (f.path.split('/').last.startsWith('old-')) f.path,
+  ];
+
+  test('a database of an older build is kept and a new one opens', () async {
+    await writeOldDatabase();
+    final size = file.lengthSync();
+    final result = await start(recover: recoverOldDatabase);
+    addTearDown(result.database.close);
+    expect(await result.database.select(result.database.tracks).get(), isEmpty);
+    expect(File('${oldFolders().single}/hilody.db').lengthSync(), size);
+  });
+
+  test('without recovery the start still fails', () async {
+    await writeOldDatabase();
+    await expectLater(start(), throwsA(predicate(isOldSchemaError)));
+    expect(oldFolders(), isEmpty);
+    expect(file.existsSync(), isTrue);
+  });
+
+  test('another database error is not recovered', () async {
+    file.writeAsStringSync('not a database, long enough to be read as one' * 9);
+    await expectLater(
+      start(recover: recoverOldDatabase),
+      throwsA(predicate((Object e) => !isOldSchemaError(e))),
+    );
+    expect(oldFolders(), isEmpty);
+    expect(file.existsSync(), isTrue);
+  });
+
+  test('files only the old database knows move with it', () async {
+    await writeOldDatabase();
+    final files = [
+      'custom_covers/covers/a.jpg',
+      'plugins/x/plugin.json',
+      'plugin-logs/x.log',
+    ];
+    for (final f in files) {
+      File('${paths.dataDir.path}/$f')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(f);
+    }
+    File('${paths.dataDir.path}/device_id').writeAsStringSync('me');
+    final result = await start(recover: recoverOldDatabase);
+    addTearDown(result.database.close);
+    for (final f in files) {
+      expect(File('${paths.dataDir.path}/$f').existsSync(), isFalse);
+      expect(File('${oldFolders().single}/$f').readAsStringSync(), f);
+    }
+    expect(File('${paths.dataDir.path}/device_id').existsSync(), isTrue);
+  });
+
+  test('settings with ids of the old database are cleared', () async {
+    await writeOldDatabase();
+    final before = await JsonSettingsStore.open(
+      File('${paths.configDir.path}/settings.json'),
+    );
+    await writeSetting(before, currentEntrySetting, 4);
+    await writeSetting(before, playNextRunSetting, [5, 6]);
+    await before.flush();
+    final result = await start(recover: recoverOldDatabase);
+    addTearDown(result.database.close);
+    expect(readSetting(result.settings, currentEntrySetting), isNull);
+    expect(readSetting(result.settings, playNextRunSetting), isEmpty);
+  });
+
+  test('the log files move with the database, never over a copy', () async {
+    final now = DateTime(2026, 12, 7, 15, 4, 5);
+    void write(String text) {
+      for (final suffix in ['', '-wal', '-shm']) {
+        File('${file.path}$suffix').writeAsStringSync('$text$suffix');
+      }
+    }
+
+    write('first');
+    final first = await setDatabaseAside(file, now: now);
+    expect(first.path, endsWith('/old-2026-12-07T150405'));
+    write('second');
+    final second = await setDatabaseAside(file, now: now);
+    expect(second.path, isNot(first.path));
+    for (final (folder, text) in [(first, 'first'), (second, 'second')]) {
+      for (final suffix in ['', '-wal', '-shm']) {
+        expect(
+          File('${folder.path}/hilody.db$suffix').readAsStringSync(),
+          '$text$suffix',
+        );
+      }
+    }
+    expect(file.existsSync(), isFalse);
+  });
+
+  test('a move that was cut off goes on in the same folder', () async {
+    final cut = Directory('${paths.dataDir.path}/old-2026-12-01T000000')
+      ..createSync();
+    File('${cut.path}/hilody.db-wal').writeAsStringSync('log');
+    file.writeAsStringSync('db');
+    final folder = await setDatabaseAside(file);
+    expect(folder.path, cut.path);
+    expect(File('${cut.path}/hilody.db').readAsStringSync(), 'db');
+    expect(File('${cut.path}/hilody.db-wal').readAsStringSync(), 'log');
+  });
+
+  test('the repair runs before the startup hooks', () async {
+    final log = <String>[];
+    final result = await start(
+      repair: (_) async => log.add('repair'),
+      extensions: [_Hook(() => log.add('hook'))],
+    );
+    addTearDown(result.database.close);
+    expect(log, ['repair', 'hook']);
+  });
+}
+
+class _Hook implements KanaruExtension {
+  _Hook(this.onStart);
+  final void Function() onStart;
+  @override
+  String get id => 'probe';
+  @override
+  void register(ExtensionRegistry registry) =>
+      registry.addStartupHook((_) async => onStart());
+}

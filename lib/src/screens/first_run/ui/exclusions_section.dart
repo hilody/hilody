@@ -57,9 +57,9 @@ class _ExclusionsSectionState extends ConsumerState<ExclusionsSection>
     final l10n = AppLocalizations.of(context);
     final permission = ref.watch(mediaPermissionStateProvider).value;
     final blocked = permission != null && permission.audioBlocked;
-    final android =
+    final dialog =
         ref.watch(localAudioCatalogProvider).folderChoice ==
-        FolderChoice.mediaStoreSheet;
+        FolderChoice.systemDialog;
     final folders = ref.watch(musicFoldersProvider).value ?? const [];
     final entries = ref.watch(exclusionEntriesProvider);
     return captionedSection(
@@ -95,9 +95,9 @@ class _ExclusionsSectionState extends ConsumerState<ExclusionsSection>
               SetupAddRow(
                 icon: KIcons.add,
                 label: Text(
-                  android
-                      ? l10n.scanSetupAddExclusion
-                      : l10n.scanSetupAddExclusionDialog,
+                  dialog
+                      ? l10n.scanSetupAddExclusionDialog
+                      : l10n.scanSetupAddExclusion,
                 ),
                 // Only sub-folders of a chosen folder can be excluded.
                 onTap: busy || folders.isEmpty ? null : _add,

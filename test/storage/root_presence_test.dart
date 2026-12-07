@@ -6,9 +6,10 @@ import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
 import 'package:kanaru/src/storage/data/root_presence.dart';
 
 class _Catalog implements LocalAudioCatalog {
-  _Catalog({this.android = false, this.reachable = true});
+  _Catalog({this.android = false, this.fixed = false, this.reachable = true});
 
   final bool android;
+  final bool fixed;
   final bool reachable;
 
   @override
@@ -34,8 +35,11 @@ class _Catalog implements LocalAudioCatalog {
   @override
   Future<String> canonicalize(String path) async => path;
   @override
-  FolderChoice get folderChoice =>
-      android ? FolderChoice.mediaStoreSheet : FolderChoice.systemDialog;
+  FolderChoice get folderChoice => fixed
+      ? FolderChoice.fixedFolder
+      : android
+      ? FolderChoice.mediaStoreSheet
+      : FolderChoice.systemDialog;
   @override
   Future<String?> pickFolder({String? initialDirectory}) async => null;
 }
@@ -51,6 +55,22 @@ void main() {
   tearDown(() => tmp.deleteSync(recursive: true));
 
   void addFile() => File('$root/a.mp3').writeAsStringSync('x');
+
+  test('the fixed folder of iOS needs no mounts and may be empty', () async {
+    final warnings = <String>[];
+    final check = rootPresenceCheck(
+      catalog: _Catalog(fixed: true),
+      root: root,
+      readMounts: () => const {},
+      warn: warnings.add,
+    );
+    final empty = await check();
+    expect(empty.present, isTrue);
+    expect(empty.mountsUnreadable, isFalse);
+    expect(warnings, isEmpty);
+    Directory(root).deleteSync();
+    expect((await check()).present, isFalse);
+  });
 
   test('a folder with content and unchanged mounts is present', () async {
     addFile();

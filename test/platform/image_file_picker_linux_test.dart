@@ -21,6 +21,8 @@ void main() {
       containsAll(['jpg', 'jpeg', 'png', 'webp', 'JPG', 'JPEG', 'PNG', 'WEBP']),
     );
     expect(group.mimeTypes, ['image/jpeg', 'image/png', 'image/webp']);
+    // iOS refuses a group without them.
+    expect(group.uniformTypeIdentifiers, hasLength(3));
   });
 
   test('a label given to pick wins over the default one', () async {
@@ -42,6 +44,14 @@ void main() {
       openFile: ({acceptedTypeGroups = const []}) async => null,
     );
     expect(await picker.pick(), isNull);
+  });
+
+  test('a copy from the system (iOS) is temporary', () async {
+    final picker = LinuxImageFilePicker(
+      copies: true,
+      openFile: ({acceptedTypeGroups = const []}) async => XFile('/tmp/a.png'),
+    );
+    expect((await picker.pick())!.temporary, isTrue);
   });
 
   test('picked file is the user\'s own, not temporary', () async {

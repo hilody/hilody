@@ -20,6 +20,8 @@ final audioEngineFactoryProvider = Provider<AudioEngine Function()>((ref) {
       : MediaKitEngine(
           remote: remote,
           // Remote entries only; local files keep media_kit's cache.
-          remoteCache: Platform.isAndroid ? androidRemoteCache : const {},
+          remoteCache: Platform.isAndroid || Platform.isIOS
+              ? androidRemoteCache
+              : const {},
         );
 });
