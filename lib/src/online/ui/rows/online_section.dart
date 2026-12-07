@@ -80,6 +80,7 @@ List<Widget> onlineSectionSlivers(
                 card: cards[i],
                 listKey: listKey,
                 rank: section.ranked ? i + 1 : null,
+                positionMax: section.ranked ? cards.length : null,
                 showPlays: showPlays,
                 // The row decides by kind: only a track plays.
                 onPlay: () => onPlay(cards[i]),

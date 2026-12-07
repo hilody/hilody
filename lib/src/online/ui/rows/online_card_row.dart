@@ -3,22 +3,28 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/format/duration_clock.dart';
 import '../../../playback/state/playback_providers.dart';
-import '../../../playback/ui/song_playing_overlay.dart';
+import '../../../playback/ui/track_row_cover.dart';
+import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
 import 'online_card_cover.dart';
+import 'online_card_lines.dart';
 import 'online_card_open.dart';
 import 'online_favorite_button.dart';
 import 'online_row_actions.dart';
-import '../../../foundation/format/duration_clock.dart';
 
 /// One row of a `list` section or an album, playlist or artist page. What a
 /// tap and a long press do is [OnlineCardActions]' rule: a track plays through
 /// [onPlay] and has a ♥, a ⋮ and a song menu; an album, playlist or artist
 /// opens its page when the plugin declares it, and its card menu; other kinds
-/// do nothing. The row that was last played
-/// from this page and is the current track shows the playing look.
+/// do nothing. The row that was last played from this page and is the current
+/// track shows the playing look.
+///
+/// Only a track card is numbered ([rank] or [number]); an album, playlist or
+/// artist card in a numbered list keeps its cover and has no number. The two
+/// lines under the title come from [onlineCardLines].
 class OnlineCardRow extends ConsumerWidget {
   const OnlineCardRow({
     super.key,
@@ -26,33 +32,24 @@ class OnlineCardRow extends ConsumerWidget {
     required this.listKey,
     this.rank,
     this.number,
-    this.position,
+    this.positionMax,
     this.showPlays = false,
     this.showAlbum = true,
     this.onPlay,
-  }) : assert(
-         (rank == null ? 0 : 1) +
-                 (number == null ? 0 : 1) +
-                 (position == null ? 0 : 1) <=
-             1,
-         'a row has one number',
-       );
+  }) : assert(rank == null || number == null, 'a row has one number');
 
   final OnlineCard card;
   final OnlineListKey listKey;
 
-  /// Position in a list the plugin ranked (1-based); shown on the cover.
+  /// Place in a list the plugin ranked (1-based, every card of the list
+  /// counted): the first three are emphasised.
   final int? rank;
 
-  /// Track number of an album page (1-based, plugin order): a badge on the
-  /// cover, like the track number on library album pages. Also tags a track
-  /// that has lyrics.
+  /// Track number of an album or playlist page (1-based, plugin order).
   final int? number;
 
-  /// Numbered-column mode (no cover, the number replaces it, the equalizer
-  /// while it plays). Not used by any page now; kept for a later setting that
-  /// chooses numbered rows over covers.
-  final int? position;
+  /// The largest number of the list, so the number column lines up.
+  final int? positionMax;
 
   /// Third line of a track that has no subtitle: the play count when the
   /// plugin gave one.
@@ -80,31 +77,37 @@ class OnlineCardRow extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final id = ref.watch(playedIdsProvider(listKey).select((m) => m[card.id]));
     final playing = id != null && ref.watch(isCurrentTrackProvider(id));
+    // Only the current row listens to play / pause.
+    final paused = playing && !ref.watch(isPlayingProvider);
     final duration = card.duration;
-    final round = card.kind == OnlineCardKind.artist;
     final track = card.kind == OnlineCardKind.track;
-    final plays = card.plays;
-    // One plugin field per line: line 2 is the artist, line 3 the subtitle.
-    final line2 = track
-        ? (card.artist ?? l10n.libraryInfoUnknownArtist)
-        : card.artist;
-    final line3 = !track
-        ? card.subtitle
-        : card.subtitle ??
-              (showPlays && plays != null
-                  ? l10n.onlinePlaysCount(plays)
-                  : null) ??
-              (showAlbum ? card.album?.name : null);
+    final lines = onlineCardLines(
+      l10n,
+      card,
+      sourceName:
+          ref.watch(installedPluginProvider(listKey.installId)).value?.name ??
+          '',
+      showPlays: showPlays,
+      showAlbum: showAlbum,
+    );
     return KMediaCard(
       title: card.title,
-      titleLabel: (number != null || position != null) && card.hasLyrics
-          ? l10n.onlineLyricsBadge
-          : null,
-      line2: line2,
-      line3: line3,
-      leading: position == null ? _cover(playing) : null,
-      position: position,
-      circleLeading: round,
+      line2: lines.line2,
+      line3: lines.line3,
+      leading: TrackRowCover(
+        picture: OnlineCardCover(
+          installId: listKey.installId,
+          card: card,
+          dimension: KMediaCard.coverSize,
+          radius: KMediaCard.coverRadius,
+        ),
+        current: playing,
+      ),
+      position: track ? rank ?? number : null,
+      ranked: track && rank != null,
+      positionMax: positionMax,
+      paused: paused,
+      circleLeading: card.kind == OnlineCardKind.artist,
       top: duration == null ? null : Text(formatClock(duration)),
       bottom: track
           ? OnlineFavoriteButton(installId: listKey.installId, card: card)
@@ -113,37 +116,6 @@ class OnlineCardRow extends ConsumerWidget {
       current: playing,
       currentLabel: l10n.libraryNowPlaying,
       onTap: onTap,
-    );
-  }
-
-  Widget _cover(bool playing) {
-    final cover = OnlineCardCover(
-      installId: listKey.installId,
-      card: card,
-      dimension: KMediaCard.coverSize,
-      radius: KMediaCard.coverRadius,
-    );
-    final rank = this.rank;
-    final badge = rank ?? number;
-    if (badge == null && !playing) return cover;
-    return Stack(
-      children: [
-        cover,
-        // Same mark over the cover as library rows.
-        if (playing)
-          const Positioned.fill(
-            child: SongPlayingOverlay(radius: KMediaCard.coverRadius),
-          ),
-        if (badge != null)
-          PositionedDirectional(
-            bottom: KSpace.x1,
-            end: KSpace.x1,
-            child: KCoverNumberBadge(
-              number: badge,
-              top: rank != null && rank <= 3,
-            ),
-          ),
-      ],
     );
   }
 }

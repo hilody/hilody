@@ -1,0 +1,263 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/online/domain/contract/online_card.dart';
+import 'package:kanaru/src/online/state/search/online_play.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../menus/menu_support.dart';
+import '../online_ui_support.dart' show sourceId;
+
+const _list = SearchListKey((installId: sourceId, query: 'q'));
+
+AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
+
+OnlineCard _song(String id, String title, {bool lyrics = false}) => OnlineCard(
+  kind: OnlineCardKind.track,
+  id: id,
+  title: title,
+  artist: 'Ed Sheeran',
+  hasLyrics: lyrics,
+  duration: const Duration(minutes: 3, seconds: 53),
+);
+
+OnlineCard _other(OnlineCardKind kind, String id, String title) =>
+    OnlineCard(kind: kind, id: id, title: title, artist: 'The Weeknd');
+
+/// A ranked list of mixed cards: songs at places 1, 3 and 5, an album at 2
+/// and a playlist at 4. Every row is told its place in the whole list.
+final _mixed = [
+  _song('s1', 'Shape of You'),
+  _other(OnlineCardKind.album, 'al', 'After Hours'),
+  _song('s3', 'Blinding Lights'),
+  _other(OnlineCardKind.playlist, 'pl', "Today's Top Hits"),
+  _song('s5', 'Perfect'),
+];
+
+Widget _ranked(KRowNumberStyle style) => KRowNumberStyleScope(
+  style: style,
+  child: Column(
+    children: [
+      for (var i = 0; i < _mixed.length; i++)
+        SizedBox(
+          height: 80,
+          child: OnlineCardRow(
+            card: _mixed[i],
+            listKey: _list,
+            rank: i + 1,
+            positionMax: _mixed.length,
+            onPlay: () {},
+          ),
+        ),
+    ],
+  ),
+);
+
+List<KMediaCard> _cards(WidgetTester tester) =>
+    tester.widgetList<KMediaCard>(find.byType(KMediaCard)).toList();
+
+void main() {
+  testWidgets('in a ranked list only songs are numbered, by their place in '
+      'the whole list', (tester) async {
+    await MenuRig().pump(tester, _ranked(KRowNumberStyle.onCover));
+    final cards = _cards(tester);
+    expect(cards.map((c) => c.position), [1, null, 3, null, 5]);
+    expect(cards.map((c) => c.ranked), [true, false, true, false, true]);
+    expect(cards.map((c) => c.positionMax), everyElement(5));
+    // Every row keeps its cover; the badges are on the songs only.
+    expect(find.byType(KCover), findsNWidgets(5));
+    final badges = tester
+        .widgetList<KCoverNumberBadge>(find.byType(KCoverNumberBadge))
+        .toList();
+    expect(badges.map((b) => b.number), [1, 3, 5]);
+    // The top three of the chart are emphasised.
+    expect(badges.map((b) => b.top), [true, true, false]);
+  });
+
+  testWidgets('in the column style the non-song rows keep their cover', (
+    tester,
+  ) async {
+    await MenuRig().pump(tester, _ranked(KRowNumberStyle.column));
+    expect(find.byKey(KMediaCard.numberColumnKey), findsNWidgets(3));
+    expect(find.byKey(KMediaCard.numberBadgeKey), findsNothing);
+    // Covers: the album and the playlist only.
+    expect(find.byType(KCover), findsNWidgets(2));
+  });
+
+  testWidgets('a row has one number: rank and number together are refused', (
+    tester,
+  ) async {
+    expect(
+      () => OnlineCardRow(
+        card: _song('a', 'Perfect'),
+        listKey: _list,
+        rank: 1,
+        number: 1,
+      ),
+      throwsAssertionError,
+    );
+  });
+
+  testWidgets('a plugin that has lyrics adds no label to the title', (
+    tester,
+  ) async {
+    await MenuRig().pump(
+      tester,
+      OnlineCardRow(
+        card: _song('a', 'Perfect', lyrics: true),
+        listKey: _list,
+        number: 2,
+        positionMax: 9,
+      ),
+    );
+    final card = _cards(tester).single;
+    expect(card.titleLabel, isNull);
+    expect(card.position, 2);
+    expect(card.ranked, isFalse);
+    expect(find.text('Lyrics'), findsNothing);
+  });
+
+  group('lines', () {
+    testWidgets('a track without artist shows artists[] joined', (
+      tester,
+    ) async {
+      await MenuRig().pump(
+        tester,
+        const OnlineCardRow(
+          card: OnlineCard(
+            kind: OnlineCardKind.track,
+            id: 'a',
+            title: 'Perfect',
+            artists: [
+              CardRef(name: 'Ed Sheeran'),
+              CardRef(name: 'Beyoncé'),
+            ],
+          ),
+          listKey: _list,
+        ),
+      );
+      expect(_cards(tester).single.line2, 'Ed Sheeran, Beyoncé');
+    });
+
+    testWidgets('a card with neither owner nor subtitle says kind · source', (
+      tester,
+    ) async {
+      await MenuRig().pump(
+        tester,
+        const OnlineCardRow(
+          card: OnlineCard(
+            kind: OnlineCardKind.playlist,
+            id: 'p',
+            title: 'Chill',
+          ),
+          listKey: _list,
+        ),
+      );
+      final card = _cards(tester).single;
+      expect(card.line2, 'Playlist · Audius');
+      expect(card.line3, isNull);
+    });
+
+    testWidgets('while the source name is unknown the kind stands alone', (
+      tester,
+    ) async {
+      await MenuRig().pump(
+        tester,
+        ProviderScope(
+          // The plugin list has not answered yet.
+          overrides: [
+            installedPluginProvider(sourceId)
+                .overrideWithValue(const AsyncLoading()),
+          ],
+          child: const OnlineCardRow(
+            card: OnlineCard(
+              kind: OnlineCardKind.album,
+              id: 'a',
+              title: 'Divide',
+            ),
+            listKey: _list,
+          ),
+        ),
+      );
+      expect(_cards(tester).single.line2, 'Album');
+    });
+
+    testWidgets('empty strings count as missing', (tester) async {
+      await MenuRig().pump(
+        tester,
+        const OnlineCardRow(
+          card: OnlineCard(
+            kind: OnlineCardKind.artist,
+            id: 'ar',
+            title: 'Ed Sheeran',
+            artist: '',
+            subtitle: '  ',
+          ),
+          listKey: _list,
+        ),
+      );
+      expect(_cards(tester).single.line2, 'Artist · Audius');
+    });
+  });
+
+  group('playing and paused', () {
+    Future<void> pump(
+      WidgetTester tester, {
+      required bool playing,
+      bool ranked = false,
+    }) async {
+      await MenuRig().pump(
+        tester,
+        KRowNumberStyleScope(
+          style: KRowNumberStyle.column,
+          child: OnlineCardRow(
+            card: _song('a', 'Perfect'),
+            listKey: _list,
+            rank: ranked ? 1 : null,
+            positionMax: 1,
+          ),
+        ),
+        extra: [
+          isCurrentTrackProvider(const TrackId(7)).overrideWithValue(true),
+          isPlayingProvider.overrideWithValue(playing),
+        ],
+      );
+      ProviderScope.containerOf(tester.element(find.byType(OnlineCardRow)))
+          .read(playedIdsProvider(_list).notifier)
+          .record({'a': const TrackId(7)});
+      await tester.pump();
+    }
+
+    testWidgets('the current row plays', (tester) async {
+      await pump(tester, playing: true, ranked: true);
+      final card = _cards(tester).single;
+      expect(card.current, isTrue);
+      expect(card.paused, isFalse);
+      expect(card.currentLabel, _en.libraryNowPlaying);
+    });
+
+    testWidgets('the current row is paused when playback is', (tester) async {
+      await pump(tester, playing: false, ranked: true);
+      final card = _cards(tester).single;
+      expect(card.current, isTrue);
+      expect(card.paused, isTrue);
+    });
+
+    testWidgets('a row that is not current is never paused', (tester) async {
+      await MenuRig().pump(
+        tester,
+        OnlineCardRow(card: _song('a', 'Perfect'), listKey: _list),
+        extra: [isPlayingProvider.overrideWithValue(false)],
+      );
+      final card = _cards(tester).single;
+      expect(card.current, isFalse);
+      expect(card.paused, isFalse);
+    });
+  });
+}

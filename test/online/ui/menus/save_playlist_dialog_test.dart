@@ -130,6 +130,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_en.onlineSaveAsNewPlaylist), findsNothing);
     expect(r.saver.saved.single.ids, ['t0', 'a', 'b']);
+    // The name a title that cleans to nothing falls back to.
+    expect(r.saver.saved.single.fallback, 'Album · Audius');
     expect(find.text(_en.onlineSaved('After Hours', 3)), findsOneWidget);
   });
 

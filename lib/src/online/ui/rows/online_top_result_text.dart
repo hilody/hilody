@@ -3,29 +3,26 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../domain/contract/online_card.dart';
+import 'online_card_lines.dart';
 
-/// The two lines under the title of the top result card, no kind word:
-/// a track shows its artist (unknown when the plugin gave none) then its
-/// subtitle, else its album, else its length; an album, playlist or artist
-/// shows its `artist` then its `subtitle`. A missing line is dropped.
-List<String> onlineTopResultLines(AppLocalizations l10n, OnlineCard card) {
-  final String? line2;
-  final String? line3;
-  if (card.kind == OnlineCardKind.track) {
+/// The two lines under the title of the top result card, no kind word, from
+/// [onlineCardLines]: a track shows its artist (unknown when the plugin gave
+/// none) then its subtitle, else its album, else its length; an album,
+/// playlist or artist shows its artist, else subtitle, else
+/// "`<kind> · <source>`", then the subtitle when it did not go up. A missing
+/// line is dropped (the card has no reserved room).
+List<String> onlineTopResultLines(
+  AppLocalizations l10n,
+  OnlineCard card, {
+  required String sourceName,
+}) {
+  final lines = onlineCardLines(l10n, card, sourceName: sourceName);
+  var line3 = lines.line3;
+  if (card.kind == OnlineCardKind.track && line3 == null) {
     final duration = card.duration;
-    line2 = card.artist ?? l10n.libraryInfoUnknownArtist;
-    line3 =
-        card.subtitle ??
-        card.album?.name ??
-        (duration == null ? null : formatClock(duration));
-  } else {
-    line2 = card.artist;
-    line3 = card.subtitle;
+    line3 = duration == null ? null : formatClock(duration);
   }
-  return [
-    if (line2 != null && line2.isNotEmpty) line2,
-    if (line3 != null && line3.isNotEmpty) line3,
-  ];
+  return [lines.line2, ?line3];
 }
 
 /// Title and the [lines] (0 to 2) under it, one line each.

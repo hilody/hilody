@@ -40,6 +40,7 @@ Future<DetailHarness> _open(
   double width = 412,
   double textScale = 1,
   List<Override> overrides = const [],
+  KRowNumberStyle numberStyle = KRowNumberStyle.onCover,
 }) async {
   final h = await pumpDetail(
     tester,
@@ -47,6 +48,7 @@ Future<DetailHarness> _open(
     width: width,
     textScale: textScale,
     overrides: overrides,
+    numberStyle: numberStyle,
   );
   await h.answer(
     tester,
@@ -106,7 +108,7 @@ void main() {
     expect(find.text('Album · Audius · 2020 · 4 bài'), findsOneWidget);
   });
 
-  testWidgets('rows have a cover and a number badge, tag lyrics and play', (
+  testWidgets('rows have a cover and a number badge, no lyrics tag, and play', (
     tester,
   ) async {
     final handle = tester.ensureSemantics();
@@ -120,17 +122,18 @@ void main() {
       tester.widgetList<KCoverNumberBadge>(find.byType(KCoverNumberBadge)),
       everyElement(isA<KCoverNumberBadge>().having((b) => b.top, 'top', false)),
     );
-    expect(
-      tester.widget<KMediaCard>(find.byType(KMediaCard).first).position,
-      isNull,
-    );
+    final cards = tester.widgetList<KMediaCard>(find.byType(KMediaCard));
+    expect(cards.map((c) => c.position), [1, 2, 3, 4]);
+    expect(cards.map((c) => c.positionMax), everyElement(4));
+    expect(cards.map((c) => c.ranked), everyElement(isFalse));
     // The number is read as part of the merged row label.
     expect(tester.getSemantics(find.text('Alone Again')).label, contains('1'));
     expect(
       tester.getSemantics(find.text('Scared To Live')).label,
       contains('4'),
     );
-    expect(find.text(_l10n.onlineLyricsBadge), findsOneWidget);
+    // A track whose plugin sent `hasLyrics` has no tag: the label is gone.
+    expect(find.text('Lời'), findsNothing);
     expect(find.byType(KCover), findsWidgets);
     await tester.tap(find.text('Too Late'));
     await tester.pump();
@@ -139,6 +142,17 @@ void main() {
     expect(call.cards.map((c) => c.id), ['t0', 't1', 't2', 't3']);
     expect(call.shuffle, isFalse);
     handle.dispose();
+  });
+
+  testWidgets('in the column style the numbers replace the covers', (
+    tester,
+  ) async {
+    await _open(tester, numberStyle: KRowNumberStyle.column);
+    final cards = tester.widgetList<KMediaCard>(find.byType(KMediaCard));
+    expect(cards.map((c) => c.position), [1, 2, 3, 4]);
+    expect(find.byKey(KMediaCard.numberColumnKey), findsNWidgets(4));
+    expect(find.byKey(KMediaCard.numberBadgeKey), findsNothing);
+    expect(find.text('Lời'), findsNothing);
   });
 
   testWidgets('the playing album row has the overlay and its number badge', (

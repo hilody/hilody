@@ -8,6 +8,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/remote_covers.dart';
 import '../../../media/state/remote_cover_colors_provider.dart';
 import '../../../media/state/remote_covers_provider.dart';
+import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart' show copyableLinkProvider;
 import '../../state/search/online_list_key.dart' show OnlineListKey;
@@ -93,13 +94,20 @@ class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
       onPlay: widget.onPlay,
       // Only a card that is not a track and has no page can still have a link
       // that copies; the answer is watched for that card alone.
-      builder: (context, tap) =>
+      builder: (context, tap) => Consumer(
+        builder: (context, ref, _) => _surface(
+          context,
+          tap,
           tap == null && card.kind != OnlineCardKind.track
-          ? Consumer(
-              builder: (context, ref, _) =>
-                  _surface(context, tap, _linkCopyable(ref)),
-            )
-          : _surface(context, tap, false),
+              ? _linkCopyable(ref)
+              : false,
+          ref
+                  .watch(installedPluginProvider(widget.listKey.installId))
+                  .value
+                  ?.name ??
+              '',
+        ),
+      ),
     );
   }
 
@@ -149,13 +157,18 @@ class _OnlineTopResultCardState extends ConsumerState<OnlineTopResultCard> {
             false);
   }
 
-  Widget _surface(BuildContext context, VoidCallback? tap, bool linkCopyable) {
+  Widget _surface(
+    BuildContext context,
+    VoidCallback? tap,
+    bool linkCopyable,
+    String sourceName,
+  ) {
     final l10n = AppLocalizations.of(context);
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final card = widget.card;
     final isTrack = card.kind == OnlineCardKind.track;
     final play = widget.onPlay;
-    final lines = onlineTopResultLines(l10n, card);
+    final lines = onlineTopResultLines(l10n, card, sourceName: sourceName);
     final buttons = onlineTopResultButtons(
       context,
       card: card,

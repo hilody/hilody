@@ -85,6 +85,23 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('the loading rows are numbered, like the loaded ones', (
+    tester,
+  ) async {
+    await pumpDetail(
+      tester,
+      kind: OnlineCardKind.playlist,
+      nameHint: "Today's Top Hits",
+      capabilities: allPages,
+    );
+    expect(
+      tester
+          .widget<KMediaCardSkeletonList>(find.byType(KMediaCardSkeletonList))
+          .numbered,
+      isTrue,
+    );
+  });
+
   group('hero', () {
     testWidgets('line 2 is the owner only, never the plugin subtitle', (
       tester,
@@ -168,6 +185,16 @@ void main() {
         [1, 2, 3, 4],
       );
       expect(find.textContaining('lượt nghe'), findsNothing);
+    });
+
+    testWidgets('are numbered through the row: position and largest number', (
+      tester,
+    ) async {
+      await _open(tester);
+      final cards = tester.widgetList<KMediaCard>(find.byType(KMediaCard));
+      expect(cards.map((c) => c.position), [1, 2, 3, 4]);
+      expect(cards.map((c) => c.positionMax), everyElement(4));
+      expect(cards.map((c) => c.ranked), everyElement(isFalse));
     });
 
     testWidgets('a tap plays the loaded tracks from that row', (tester) async {

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KMediaCard;
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
@@ -193,6 +194,9 @@ void main() {
     expect(find.text('1'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
+    final cards = tester.widgetList<KMediaCard>(find.byType(KMediaCard));
+    expect(cards.map((c) => c.positionMax), everyElement(3));
+    expect(cards.map((c) => c.ranked), everyElement(isTrue));
   });
 
   testWidgets('an unranked section shows no numbers', (tester) async {
