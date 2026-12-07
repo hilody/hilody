@@ -1,9 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
+import '../../database/state/database_providers.dart';
+import '../../media/domain/remote_sources.dart';
 import '../../media/domain/track_id.dart';
+import '../../plugins/state/plugin_actions_provider.dart';
+import '../../plugins/state/remote_sources_provider.dart';
 import '../../platform/state/settings_providers.dart';
+import '../data/start_guard.dart';
 import '../domain/now_playing.dart';
 import '../domain/playback_commands.dart';
 import '../domain/playback_focus.dart';
@@ -49,7 +55,11 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
     listens: ref.read(listenRecorderProvider),
     remote: ref.read(remotePlaybackProvider),
     durations: ref.read(remoteDurationStoreProvider),
+    startGuard: _startGuardOf(ref),
   );
+  // The guard needs the state of the plugin sources at the first play: start
+  // reading it now, so it is normally loaded by then.
+  _startSourcesIn(ref);
   // Registered before the controller's dispose: the subscription is cancelled
   // first, then the controller closes its streams. The recorder outlives the
   // controller and is stopped by its own provider.
@@ -69,6 +79,69 @@ final playerControllerProvider = Provider<PlayerController>((ref) {
   );
   return controller;
 });
+
+final _log = Logger('start_guard');
+
+/// How long a play waits for the state of the plugin sources when its list
+/// holds online songs only. Tests override it.
+final startGuardWaitProvider = Provider<Duration>(
+  (ref) => const Duration(seconds: 2),
+);
+
+/// The install ids the player's own gate locks now (Pro state, folders on
+/// disk, last-used source): what the start guard asks. A provider so a screen
+/// test can answer it without the plugin services behind it.
+final startLockedIdsProvider = Provider<Future<Set<String>> Function()>(
+  (ref) =>
+      () => ref.read(pluginActionsProvider).gate.lockedIds(),
+);
+
+/// Starts the plugin source state loading. A failing read is the guard's
+/// business at the first play, not the player's at its creation.
+void _startSourcesIn(Ref ref) {
+  try {
+    ref.read(remoteSourcesProvider);
+  } on Object catch (e) {
+    _log.warning('starting the source state failed: ${e.runtimeType}');
+  }
+}
+
+/// The start guard of the player: reads the rows of the list in chunks and
+/// asks for the plugin sources only for a list of online songs. Then it waits,
+/// inside one [startGuardWaitProvider] limit, for the plugin rows (before
+/// them every song reads as playable) and for the install ids the player's
+/// own gate locks: the lock never comes from `RemoteSources`, so the guard
+/// agrees with what the player itself would skip. An error or the limit lets
+/// the play through, and so does a state that is still unknown.
+StartGuard _startGuardOf(Ref ref) {
+  Future<StartSources?> loaded() async {
+    if (!ref.mounted) return null;
+    try {
+      ref.read(remoteSourcesProvider);
+      final locked = await (() async {
+        await ref.read(streamingPluginRowsProvider.future);
+        return ref.read(startLockedIdsProvider)();
+      })().timeout(ref.read(startGuardWaitProvider));
+      if (!ref.mounted) return null;
+      final sources = ref.read(remoteSourcesProvider);
+      if (sources == RemoteSources.unknown) return null;
+      return StartSources(sources: sources, locked: locked);
+    } on Object catch (e) {
+      _log.warning('waiting for the source state failed: ${e.runtimeType}');
+      return null;
+    }
+  }
+
+  return (tracks, startIndex) {
+    if (!ref.mounted) return Future.value();
+    return checkStart(
+      tracks: tracks,
+      startIndex: startIndex,
+      loadRows: (ids) => loadStartRows(ref.read(appDatabaseProvider), ids),
+      sources: loaded,
+    );
+  };
+}
 
 /// Audio focus through whatever [playbackFocusProvider] holds now.
 class _LiveFocus implements PlaybackFocus {

@@ -1300,6 +1300,33 @@
   "libraryPanelReorder": "Kéo để đổi thứ tự phát",
   "libraryMenuCopyFailed": "Không sao chép được",
   "libraryActionFailed": "Không thực hiện được thao tác",
+  "libraryRowPluginGone": "Plugin đã gỡ",
+  "libraryRowNeedsPro": "Cần Hilody Pro · {source}",
+  "@libraryRowNeedsPro": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRowNeedsProBare": "Cần Hilody Pro",
+  "libraryRowPluginGoneTap": "Plugin {source} đã gỡ.",
+  "@libraryRowPluginGoneTap": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRowPluginGoneTapBare": "Plugin đã gỡ.",
+  "libraryRowSourceNote": "Nguồn: {source}",
+  "@libraryRowSourceNote": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "playlistFavoritesName": "Yêu thích",
   "playlistDefaultName": "Playlist mới",
   "playlistCopyName": "{name} (bản sao)",

@@ -1300,6 +1300,33 @@
   "libraryPanelReorder": "Drag to change the play order",
   "libraryMenuCopyFailed": "Could not copy",
   "libraryActionFailed": "Couldn't complete the action",
+  "libraryRowPluginGone": "Plugin removed",
+  "libraryRowNeedsPro": "Needs Hilody Pro · {source}",
+  "@libraryRowNeedsPro": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRowNeedsProBare": "Needs Hilody Pro",
+  "libraryRowPluginGoneTap": "Plugin {source} was removed.",
+  "@libraryRowPluginGoneTap": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRowPluginGoneTapBare": "Plugin was removed.",
+  "libraryRowSourceNote": "Source: {source}",
+  "@libraryRowSourceNote": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "playlistFavoritesName": "Favorites",
   "playlistDefaultName": "New playlist",
   "playlistCopyName": "{name} (copy)",

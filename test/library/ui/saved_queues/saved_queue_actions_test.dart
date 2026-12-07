@@ -91,6 +91,22 @@ void main() {
       expect(find.textContaining('Đang phát hàng đợi'), findsOneWidget);
     });
 
+    testWidgets('a list the player refuses is not announced as playing', (
+      t,
+    ) async {
+      final playback = FakePlaybackCommands()..playAccepted = false;
+      final h = await _openMenu(
+        t,
+        queue: _q(remote: {1, 2, 3, 4}),
+        playback: playback,
+      );
+      await t.tap(find.text(l10nOf(t).savedQueueMenuPlay));
+      await settle(t);
+      expect(playback.calls, hasLength(1));
+      expect(find.textContaining('Đang phát hàng đợi'), findsNothing);
+      expect(h.store.touched, ['a'], reason: 'moved up all the same');
+    });
+
     testWidgets('Play includes the online songs', (t) async {
       final playback = FakePlaybackCommands();
       await _openMenu(

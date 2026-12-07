@@ -6,8 +6,8 @@ import '../../domain/playlists/playlist_ids.dart';
 import '../../state/custom_cover_providers.dart';
 import '../../state/playlists/playlist_page_controller.dart';
 import '../detail/detail_header.dart';
-import '../detail/detail_tint.dart';
 import '../library_locations.dart';
+import '../playlist_common/first_picture_tint.dart';
 import '../playlist_common/playlist_labels.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import 'page/playlist_edit_mode.dart';
@@ -86,14 +86,14 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
           : PlaylistPending(showBack: showBack, failed: async.hasError);
     }
     final summary = detail.summary;
-    // Favorites has no custom cover: its tint comes from the first key of its
-    // automatic cover (the newest favourite).
+    // Favorites has no custom cover: its tint comes from the first picture of
+    // its automatic cover (the newest favourite), a plugin cover included.
     final tint = isFavorites
-        ? watchCoverTint(ref, summary.autoCovers.firstOrNull?.coverKey)
-        : watchDetailTint(ref, (
+        ? watchFirstPictureTint(ref, summary.autoCovers.firstOrNull)
+        : watchPlaylistTint(ref, (
             kind: CustomCoverKind.playlist,
             itemKey: uid,
-          ), summary.autoCovers.firstOrNull?.coverKey);
+          ), summary.autoCovers.firstOrNull);
     return ListenableBuilder(
       listenable: Listenable.merge([_edit, _filter]),
       builder: (context, child) => PageLayerScope(

@@ -88,6 +88,7 @@ class MostPlayedRow extends StatelessWidget {
       detailLine: missing
           ? l10n.historyMostPlayedRowMissing(plays)
           : _detailLine(plays, trackAlbumLine(track)),
+      detailPrefix: plays,
       menuExtras: missing ? const [] : [history],
       onMenu: missing ? _missingMenu(context, history) : null,
       onUnavailableTap: () => showAppSnackBar(context, l10n.historyMissingTap),

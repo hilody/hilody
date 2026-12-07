@@ -1812,6 +1812,30 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryActionFailed => 'Không thực hiện được thao tác';
 
   @override
+  String get libraryRowPluginGone => 'Plugin đã gỡ';
+
+  @override
+  String libraryRowNeedsPro(String source) {
+    return 'Cần Hilody Pro · $source';
+  }
+
+  @override
+  String get libraryRowNeedsProBare => 'Cần Hilody Pro';
+
+  @override
+  String libraryRowPluginGoneTap(String source) {
+    return 'Plugin $source đã gỡ.';
+  }
+
+  @override
+  String get libraryRowPluginGoneTapBare => 'Plugin đã gỡ.';
+
+  @override
+  String libraryRowSourceNote(String source) {
+    return 'Nguồn: $source';
+  }
+
+  @override
   String get playlistFavoritesName => 'Yêu thích';
 
   @override

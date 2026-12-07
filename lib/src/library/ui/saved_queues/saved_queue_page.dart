@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../state/history/local_day_provider.dart';
 import '../../state/saved_queues/saved_queue_providers.dart';
-import '../detail/detail_tint.dart';
+import '../playlist_common/first_picture_tint.dart';
 import '../history/history_page_frame.dart';
 import 'saved_queue_hero.dart';
 import 'saved_queue_labels.dart';
@@ -42,10 +42,7 @@ class SavedQueuePage extends ConsumerWidget {
     return HistoryPageFrame.layout(
       title: name,
       showBack: true,
-      tint: watchCoverTint(
-        ref,
-        detail.summary.autoCovers.firstOrNull?.coverKey,
-      ),
+      tint: watchFirstPictureTint(ref, detail.summary.autoCovers.firstOrNull),
       header: SavedQueueHero(detail: detail, name: name),
       slivers: savedQueueSlivers(context, detail),
     );

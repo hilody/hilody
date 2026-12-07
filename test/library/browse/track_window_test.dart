@@ -24,6 +24,8 @@ class FakeLoader {
   final _pending = <Completer<List<TrackInfo>>>[];
   final Set<int> missing = {};
   final Set<int> hidden = {};
+  final Set<int> online = {};
+  final Set<int> gone = {};
 
   /// Titles served instead of the default.
   final Map<int, String> titles = {};
@@ -45,6 +47,10 @@ class FakeLoader {
           titles[id.value],
           hidden.contains(id.value)
               ? TrackAvailability.hidden
+              : gone.contains(id.value)
+              ? TrackAvailability.missing
+              : online.contains(id.value)
+              ? TrackAvailability.remote
               : TrackAvailability.present,
         ),
   ];
@@ -282,6 +288,52 @@ void main() {
     expect(window.rowAt(1), isNull);
     expect(window.rowAt(0)!.id, const TrackId(1));
     expect(window.cachedRows, 2);
+  });
+
+  test('online rows are served like present ones', () async {
+    make();
+    loader.autoComplete = true;
+    loader.online.add(2);
+    window.setIds(idList([1, 2, 3]));
+    window.viewport(0, 2);
+    await pumpEventQueue();
+    expect(window.rowAt(1)!.status, TrackAvailability.remote);
+    expect(window.rowAt(0)!.id, const TrackId(1));
+    window.viewport(0, 2);
+    await pumpEventQueue();
+    expect(loader.calls, hasLength(1));
+  });
+
+  test('a cached online row that turns hidden or missing is dropped', () async {
+    make();
+    loader.autoComplete = true;
+    loader.online.addAll([1, 2]);
+    window.setIds(idList([1, 2, 3]));
+    window.viewport(0, 2);
+    await pumpEventQueue();
+    expect(window.rowAt(0), isNotNull);
+    expect(window.rowAt(1), isNotNull);
+    loader.hidden.add(1);
+    loader.gone.add(2);
+    window.invalidate();
+    await pumpEventQueue();
+    expect(window.rowAt(0), isNull);
+    expect(window.rowAt(1), isNull);
+    expect(window.rowAt(2)!.id, const TrackId(3));
+    expect(window.cachedRows, 1);
+  });
+
+  test('a cached row that goes missing is dropped on the next read', () async {
+    make();
+    loader.autoComplete = true;
+    window.setIds(idList([1, 2]));
+    window.viewport(0, 1);
+    await pumpEventQueue();
+    loader.gone.add(2);
+    window.invalidate();
+    await pumpEventQueue();
+    expect(window.rowAt(1), isNull);
+    expect(window.cachedRows, 1);
   });
 
   test('out of range indexes and dispose', () async {

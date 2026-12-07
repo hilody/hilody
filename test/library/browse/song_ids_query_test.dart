@@ -286,6 +286,42 @@ void main() {
     expect(await songCount(db, all), 1);
   });
 
+  test('online, missing and hidden tracks are in no scope', () async {
+    Future<int> twin(String name, String status) => add(
+      'dir/$name.flac',
+      title: name,
+      artists: ['Mia'],
+      album: 'Al',
+      albumArtist: 'Mia',
+      genre: 'Pop',
+      composers: ['Bach'],
+      language: 'vi',
+      status: status,
+    );
+    final ok = await twin('present', TrackStatus.present);
+    await twin('online', TrackStatus.remote);
+    await twin('missing', TrackStatus.missing);
+    await twin('hidden', TrackStatus.hidden);
+    final scopes = <SongScope>[
+      all,
+      SongScope.album(AlbumKey('mia', 'al')),
+      SongScope.artist(ArtistKey('mia')),
+      SongScope.albumArtist(ArtistKey('mia')),
+      SongScope.composer(ArtistKey('bach')),
+      const SongScope.genre('pop'),
+      const SongScope.language('vie'),
+      SongScope.folder(src, ''),
+      SongScope.folder(src, 'dir'),
+      SongScope.folder(src, 'dir', direct: true),
+    ];
+    for (final scope in scopes) {
+      expect(await ids(scope, asc(SortCriterion.title)), [
+        ok,
+      ], reason: '$scope');
+      expect(await songCount(db, scope), 1, reason: '$scope');
+    }
+  });
+
   group('scopes', () {
     test('a two-genre track is in both genres; composer scope', () async {
       final both = await add(
