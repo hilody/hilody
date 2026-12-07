@@ -67,6 +67,17 @@ void main() {
     expect(excluded.folderKey, 'Live');
   });
 
+  test('inside a host app the folder follows the host', () async {
+    const inner =
+        'Data/Application/33333333-CCCC-4CCC-8CCC-333333333333/Documents';
+    final id = await folder('${_documents(_oldId)}/$inner', tracks: 1);
+    final now = '$current/$inner';
+    await prepareIosMusicFolder(db, now);
+    expect(await live(), [(id, now)]);
+    await prepareIosMusicFolder(db, now);
+    expect(await live(), [(id, now)]);
+  });
+
   test('a second run changes nothing', () async {
     await folder(_documents(_oldId), tracks: 1);
     await prepareIosMusicFolder(db, current);

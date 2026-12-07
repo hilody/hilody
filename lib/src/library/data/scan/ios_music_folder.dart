@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
+import '../../../foundation/path/posix_path.dart';
 import '../../../platform/data/ios_documents.dart';
 import '../../domain/scan/folder_paths.dart';
 import 'music_folder_writer.dart';
@@ -50,6 +51,7 @@ Future<void> prepareIosMusicFolder(
 }
 
 String _moved(String path, String documents) {
+  if (isPathInside(path, documents)) return path;
   final old = iosDocumentsOf(path);
   return old == null ? path : '$documents${path.substring(old.length)}';
 }

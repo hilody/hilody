@@ -19,9 +19,10 @@ Xoá app Hilody sẽ xoá luôn nhạc trong thư mục này.
 
 /// `Documents` of any install of an iOS app. The id in the path can change
 /// when the app is updated, and both `/var` and `/private/var` (its target)
-/// are in use.
+/// are in use. The innermost match counts: an app that hosts others (LiveContainer)
+/// keeps their folders inside its own `Documents`.
 final RegExp _documents = RegExp(
-  '^(?:/.*)?/Containers/Data/Application/[0-9A-Fa-f-]{36}/Documents(?=/|\$)',
+  '^/.*/Data/Application/[0-9A-Fa-f-]{36}/Documents(?=/|\$)',
 );
 
 /// The `Documents` folder that holds [path] (or is it), of this or an earlier

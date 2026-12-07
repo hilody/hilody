@@ -25,6 +25,10 @@ void main() {
     expect(iosDocumentsOf(documents), documents);
     expect(iosDocumentsOf('$documents/Rock/a.flac'), documents);
     expect(iosDocumentsOf('/private$documents/Rock'), '/private$documents');
+    const hosted =
+        '$documents/Data/Application/'
+        '87654321-DCBA-4CBA-8CBA-BA0987654321/Documents';
+    expect(iosDocumentsOf('$hosted/Rock/a.flac'), hosted);
     expect(iosDocumentsOf('$_container/Documents2/a'), isNull);
     expect(iosDocumentsOf('$_container/Library'), isNull);
     expect(iosDocumentsOf('/home/me/Documents'), isNull);
