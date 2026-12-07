@@ -13,23 +13,30 @@ import '../online/online_row_info.dart';
 /// screens say the same.
 ///
 /// [lrcName] is the file name of the matched `.lrc` (null when unknown);
-/// [removed] marks a plugin that is no longer installed.
+/// [removed] marks a plugin that is no longer installed. [fromPlaying]: the
+/// online copy (found automatically or kept) is the playing source's, which
+/// is named by its plugin alone ("ZingMP3"); a removed plugin keeps the
+/// wording above.
 String lyricsInfoSourceLabel(
   AppLocalizations l10n,
   Lyrics lyrics, {
   String? lrcName,
   bool removed = false,
+  bool fromPlaying = false,
 }) => switch (lyrics.origin) {
   LyricsOrigin.tag => l10n.lyricsInfoSourceTag,
   LyricsOrigin.lrc =>
     lrcName == null
         ? l10n.lyricsInfoSourceLrcBare
         : l10n.lyricsInfoSourceLrc(lrcName),
-  LyricsOrigin.online => _online(
-    l10n,
-    onlineRowInfoOf(LyricsShown(lyrics), null)!,
-    removed: removed,
-  ),
+  LyricsOrigin.online =>
+    fromPlaying && !removed
+        ? lyrics.online!.providerName
+        : _online(
+            l10n,
+            onlineRowInfoOf(LyricsShown(lyrics), null)!,
+            removed: removed,
+          ),
 };
 
 /// The source of an instrumental result: the lyrics area's row line.
@@ -53,16 +60,22 @@ int lyricsTextLineCount(Lyrics lyrics) =>
 
 /// The short source of the full-lyrics strip, after the kind pill: no file
 /// name, and for an online copy the plugin only (the pill already says
-/// synced or plain).
-String lyricsInfoStripSource(AppLocalizations l10n, Lyrics lyrics) =>
-    switch (lyrics.origin) {
-      LyricsOrigin.tag => l10n.lyricsInfoSourceTag,
-      LyricsOrigin.lrc => l10n.lyricsInfoSourceLrcBare,
-      LyricsOrigin.online =>
-        lyrics.online!.how == OnlineHow.kept
-            ? l10n.lyricsInfoSourceKept(lyrics.online!.providerName)
-            : '${lyrics.online!.providerName} · ${l10n.lyricsOnlineAuto}',
-    };
+/// synced or plain). The playing source's copy ([fromPlaying]) is its plugin
+/// name alone, found automatically or kept.
+String lyricsInfoStripSource(
+  AppLocalizations l10n,
+  Lyrics lyrics, {
+  bool fromPlaying = false,
+}) => switch (lyrics.origin) {
+  LyricsOrigin.tag => l10n.lyricsInfoSourceTag,
+  LyricsOrigin.lrc => l10n.lyricsInfoSourceLrcBare,
+  LyricsOrigin.online =>
+    fromPlaying
+        ? lyrics.online!.providerName
+        : lyrics.online!.how == OnlineHow.kept
+        ? l10n.lyricsInfoSourceKept(lyrics.online!.providerName)
+        : '${lyrics.online!.providerName} · ${l10n.lyricsOnlineAuto}',
+};
 
 /// The text "Chép lời" puts on the clipboard: every line, stanza breaks kept,
 /// without the empty lines at the start (the intro gap) and the end.

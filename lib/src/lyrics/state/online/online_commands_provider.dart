@@ -32,6 +32,11 @@ final onlineLyricsCommandsProvider = Provider<OnlineLyricsCommands>(
       if (item != null && item.installId == providerId) return item.cacheKey;
       return LookupTarget(trackId: track, query: f.query).cacheKey;
     },
+    playingOf: (track) {
+      final own = ref.read(playingSourceProvider(track));
+      final item = own?.item;
+      return own == null || item == null ? null : (item: item, name: own.name);
+    },
     onRejected: (track) {
       final f = ref.read(lyricsFactsProvider(track)).value;
       if (f == null) return;

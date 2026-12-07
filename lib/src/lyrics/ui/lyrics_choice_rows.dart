@@ -11,11 +11,13 @@ import '../domain/lyrics_status.dart';
 import '../domain/lyrics_summary.dart';
 import '../domain/online/online_lyrics_ref.dart';
 import '../state/lyrics_choice_commands.dart';
+import '../state/online/playing_source_info_provider.dart';
 import '../state/track_lyrics_providers.dart';
 import 'online/online_labels.dart';
 import 'online/online_row_info.dart';
 import 'online/online_source_providers.dart';
 import 'online/plugin_avatar.dart';
+import 'playing_source_row.dart';
 
 final _log = Logger('lyrics_choice_rows');
 
@@ -32,9 +34,11 @@ LyricsSummary? fileLyricsSummary(TrackLyrics lyrics) => switch (lyrics) {
   _ => null,
 };
 
-/// The single-choice rows of "Lời cho bài này": lyrics from the file, the
+/// The single-choice rows of "Lời cho bài này": the track's own source (only
+/// for a track of an online source with lyrics), lyrics from the file, the
 /// online copy (only when the track has one: shown, kept, or what automatic
-/// selection would show) and no lyrics. The chosen row is shown by its tint
+/// selection would show, and it is not the own source's: that row shows it)
+/// and no lyrics. The chosen row is shown by its tint
 /// and bold title only.
 ///
 /// Choosing reads the commands, closes the modal through [close], then writes
@@ -80,9 +84,17 @@ class LyricsChoiceRows extends ConsumerWidget {
     final fileChosen = lyrics is LyricsShown && lyrics.lyrics.online == null;
     final online = this.online;
     final keptCopy = online != null && online.how == OnlineHow.kept;
+    final playing = ref.watch(playingSourceInfoProvider(trackId));
+    // The own source's row stands for its copy: a second row would be a
+    // second chosen one.
+    final shownOnline = online?.providerId == playing?.providerId
+        ? null
+        : online;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (playing != null)
+          PlayingSourceRow(trackId: trackId, info: playing, close: close),
         SelectionRow(
           leading: const Icon(KIcons.musicFile),
           title: Text(l10n.lyricsChoiceFile),
@@ -99,26 +111,29 @@ class LyricsChoiceRows extends ConsumerWidget {
             chosen: fileChosen,
           ),
         ),
-        if (online != null)
+        if (shownOnline != null)
           SelectionRow(
             leading: PluginAvatar(
-              providerId: online.providerId,
-              name: online.providerName,
+              providerId: shownOnline.providerId,
+              name: shownOnline.providerName,
               size: KIconSize.md,
             ),
             title: Text(l10n.lyricsChoiceOnline),
             subtitle: Text(
               onlineRowSubtitle(
                 l10n,
-                online,
+                shownOnline,
                 removed: ref.watch(
-                  onlineSourceRemovedProvider(online.providerId),
+                  onlineSourceRemovedProvider(shownOnline.providerId),
                 ),
               ),
             ),
-            selected: online.selected,
-            onTap: () =>
-                _choose(ref, (c) => c.clear(trackId), chosen: online.selected),
+            selected: shownOnline.selected,
+            onTap: () => _choose(
+              ref,
+              (c) => c.clear(trackId),
+              chosen: shownOnline.selected,
+            ),
           ),
         SelectionRow(
           leading: const Icon(KIcons.lyricsOff),

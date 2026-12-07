@@ -1439,5 +1439,13 @@
   "pluginsSkUseGone": "{name} không còn được cài",
   "@pluginsSkUseGone": {"placeholders": {"name": {"type": "String"}}},
   "pluginsSkUseFailed": "Không chọn được {name}",
-  "@pluginsSkUseFailed": {"placeholders": {"name": {"type": "String"}}}
+  "@pluginsSkUseFailed": {"placeholders": {"name": {"type": "String"}}},
+  "pluginsDataSavedLyricsMisses": "Chưa có · {count} bài không có lời",
+  "@pluginsDataSavedLyricsMisses": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

@@ -39,6 +39,9 @@ class LyricsNotices {
   /// "Không đúng bài" on the kept copy.
   void refusedKept() => _say(_l10n.lyricsToastRefusedKept);
 
+  /// "Đã lấy lời từ ZingMP3": the playing source's lyrics arrived.
+  void fetched(String plugin) => _say(_l10n.lyricsToastFetched(plugin));
+
   /// "Dùng lời này".
   void chosen(String plugin) => _say(_l10n.lyricsToastChosen(plugin));
 }

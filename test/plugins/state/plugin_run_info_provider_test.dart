@@ -102,6 +102,28 @@ void main() {
         );
         expect(stats.count, 2);
         expect(stats.bytes, 4 + 2 + 2);
+        expect(stats.misses, 1, reason: 'the saved "no lyrics" answer');
+        expect(stats.hasAny, isTrue);
+      },
+    );
+
+    test(
+      'only misses: no songs, no bytes, Clear still has an effect',
+      () async {
+        await addLyrics('a', id, found: false);
+        await addLyrics('b', id, found: false);
+        await addLyrics('c', 'other', found: false);
+        final stats = await h.container.read(
+          savedLyricsStatsProvider(id).future,
+        );
+        expect((stats.count, stats.bytes, stats.misses), (0, 0, 2));
+        expect(stats.hasAny, isTrue);
+        await h.container.read(pluginDataOpsProvider).clearSavedLyrics(id);
+        final after = await h.container.read(
+          savedLyricsStatsProvider(id).future,
+        );
+        expect(after.hasAny, isFalse);
+        expect(await h.db.select(h.db.onlineLyrics).get(), hasLength(1));
       },
     );
 

@@ -7,7 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
+import 'package:kanaru/src/lyrics/domain/online/playing_source_row.dart';
+import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
+import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/online_commands_provider.dart';
+import 'package:kanaru/src/lyrics/state/online/playing_source_fetch_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/online_lookup_providers.dart';
 import 'package:kanaru/src/lyrics/state/online/playing_source_provider.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
@@ -48,6 +52,12 @@ class _World {
   late final List<TrackId> tracks;
   final subs = <ProviderSubscription<TrackLyrics>?>[null, null];
   final pending = <(Completer<RunOutcome>, bool)>[];
+
+  /// The taps on the row of the own source; none may stay unfinished.
+  final taps = <Future<Object?>>[];
+
+  /// Item keys of the taps that have not returned yet.
+  final openTaps = <String>[];
   var playing = 0;
   var entry = 1;
   var started = true;
@@ -88,6 +98,7 @@ class _World {
     subs[0] = _listen(0);
     for (var i = 0; i < _steps; i++) {
       await pumpEventQueue(times: 4);
+      _checkTaps('before step $i');
       await _act();
       if (!covered) {
         await h.advance(const Duration(seconds: 3));
@@ -96,7 +107,17 @@ class _World {
     }
     if (covered) _uncover();
     await _drain();
+    await Future.wait(taps);
+    await h.advance(const Duration(seconds: 2));
     _check('at the end');
+    if (h.sourceLyrics.maxInFlightPerItem > 1) {
+      _fail('two runs of one item at once');
+    }
+    final running = h.container
+        .read(playingRunsProvider)
+        .entries
+        .where((e) => e.value.running);
+    if (running.isNotEmpty) _fail('still marked running: ${running.first.key}');
     final runs = h.runner.calls.length + h.sourceLyrics.calls.length;
     if (runs > _maxRuns) _fail('$runs runs: the lookup keeps asking');
   }
@@ -141,7 +162,7 @@ class _World {
   }
 
   Future<void> _act() async {
-    switch (rnd.nextInt(11)) {
+    switch (rnd.nextInt(16)) {
       case 0:
       case 1:
         if (pending.isNotEmpty) {
@@ -179,8 +200,39 @@ class _World {
         await _rejectShown();
       case 9:
         await _deleteRow();
-      default:
+      case 10:
         await _refuseText(rnd.nextInt(3));
+      case 11:
+      case 12:
+        // The user taps the row of the own source (a retry or a use).
+        if (src != null) {
+          log.add('tap');
+          final itemKey = SourceItem(
+            installId: src!,
+            account: null,
+            itemId: 'v${['a', 'b'][playing]}',
+          ).cacheKey;
+          openTaps.add(itemKey);
+          taps.add(
+            h.container
+                .read(playingSourceFetchProvider)
+                .fetch(tracks[playing])
+                .whenComplete(() => openTaps.remove(itemKey)),
+          );
+        }
+      case 13:
+        if (src != null) {
+          log.add('keepPlaying');
+          await h.container
+              .read(onlineLyricsCommandsProvider)
+              .keepPlaying(tracks[playing]);
+        }
+      default:
+        final on = rnd.nextBool();
+        log.add('row on=$on');
+        await h.container
+            .read(lyricsSourceActionsProvider)
+            .setEnabled(playingSourceId, on);
     }
   }
 
@@ -235,6 +287,16 @@ class _World {
       if (pending.isEmpty && i > 2) break;
     }
     await h.advance(const Duration(seconds: 2));
+  }
+
+  /// A tap that has not returned is running its item (or the job runs it).
+  void _checkTaps(String when) {
+    final runs = h.container.read(playingRunsProvider);
+    for (final key in openTaps) {
+      if (runs[key]?.running != true) {
+        _fail('$when: a tap is unfinished but its item is not running');
+      }
+    }
   }
 
   /// With the view active and a few seconds passed: when the driver of the

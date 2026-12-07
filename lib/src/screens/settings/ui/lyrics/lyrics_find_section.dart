@@ -21,7 +21,7 @@ class LyricsFindSection extends ConsumerWidget {
     // Until the sources are read, "none on" would be a guess.
     final noneOn =
         ref.watch(lyricsSourcesLoadedProvider) &&
-        !ref.watch(lyricsSourcesProvider).any((s) => s.enabled);
+        !ref.watch(lyricsSourceListProvider).any((s) => s.enabled);
     return SetupSection(
       title: Text(l10n.lyricsSettingsFind),
       children: [

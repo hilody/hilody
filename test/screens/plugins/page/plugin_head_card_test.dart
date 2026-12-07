@@ -42,6 +42,32 @@ void main() {
     expect(find.text('Online sources'), findsOneWidget);
   });
 
+  testWidgets('the position counts the whole list, the playing row too', (
+    tester,
+  ) async {
+    await pumpPlugins(
+      tester,
+      StoreFixture(),
+      location: pagePath,
+      size: const Size(400, 2400),
+      overrides: [
+        ...pageOverrides(AsyncData(pageData())),
+        lyricsSourcesLoadedProvider.overrideWithValue(true),
+        lyricsSourcesProvider.overrideWithValue(const [
+          LyricsSource(
+            id: 'id-demo',
+            name: 'Demo',
+            version: 3,
+            origin: LyricsSourceOrigin.repo,
+            enabled: true,
+          ),
+        ]),
+      ],
+    );
+    // The row "Nguồn đang phát" is first, so the plugin is 2nd of 2.
+    expect(find.textContaining('In use · 2 of 2'), findsOneWidget);
+  });
+
   group('translate plugin', () {
     Future<void> open(WidgetTester tester, {String kind = 'translate'}) =>
         pumpPlugins(

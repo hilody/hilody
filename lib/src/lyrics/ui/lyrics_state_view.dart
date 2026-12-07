@@ -77,13 +77,19 @@ class LyricsStateView extends StatelessWidget {
           icon: KIcons.online,
         ),
       ),
-      LyricsNoSource() => KEmpty(
+      // The playing source answered "no lyrics" and there is no lyrics
+      // plugin to ask next: say who missed, and offer to install one.
+      LyricsNoSource(:final missedAt) => KEmpty(
         icon: KIcons.lyrics,
         title: l10n.lyricsNoneTitle,
-        message: l10n.lyricsNoSourceMessage,
+        message: missedAt == null
+            ? l10n.lyricsNoSourceMessage
+            : l10n.lyricsNoSourceMissedMessage(missedAt),
         action: _button(
           onAddSource,
-          l10n.lyricsAddSource,
+          missedAt == null
+              ? l10n.lyricsAddSource
+              : l10n.lyricsInstallLyricsPlugin,
           icon: KIcons.extension,
         ),
       ),

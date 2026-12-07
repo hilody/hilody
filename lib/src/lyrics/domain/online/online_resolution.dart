@@ -96,6 +96,13 @@ TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
 ///    without any run. With a lyrics plugin eligible it shows what the
 ///    plugins give; the own source's trouble shows only in its own row.
 ///
+/// The one exception to "searching" in step 10: a lyrics plugin is eligible,
+/// every eligible plugin is closed (only the track's own source is open) and
+/// the own source was asked before ([ownAskedBefore], it failed): the state is
+/// [LyricsNotFound] with the same sources to ask. A retry of the source alone
+/// does not turn the screen back to a spinner. The first ask still shows
+/// [LyricsSearching]; with no plugin eligible nothing changes.
+///
 /// A cached result that [rejected] refuses is not shown and does not count as
 /// a miss: its source is open again, so a lookup can reach the next candidate
 /// (the gate already skips the refused result).
@@ -121,6 +128,7 @@ LyricsResolution resolveTrackLyrics({
   LookupOutcome? lookup,
   RejectedResults rejected = const RejectedResults(),
   bool sourcesLoaded = true,
+  bool ownAskedBefore = false,
 }) {
   final pinned = _fromPick(pin, sources);
   final cached = sourcesLoaded
@@ -212,6 +220,15 @@ LyricsResolution resolveTrackLyrics({
   }
   final ask = _askable(o.open, backoff, now);
   if (ask.isNotEmpty) {
+    final onlyOwnOpen =
+        o.eligible.any((s) => s.item == null) &&
+        o.open.every((s) => s.item != null);
+    if (ownAskedBefore && onlyOwnOpen) {
+      return LyricsResolution(
+        LyricsNotFound(asked: askedOf, off: off),
+        sourcesToAsk: ask,
+      );
+    }
     return LyricsResolution(
       LyricsSearching(o.eligible.length),
       sourcesToAsk: ask,

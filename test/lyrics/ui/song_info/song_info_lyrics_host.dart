@@ -4,7 +4,9 @@ import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_facts.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_lyrics_ref.dart';
+import 'package:kanaru/src/lyrics/state/online/playing_source_provider.dart';
 import 'package:kanaru/src/lyrics/state/stored_track_lyrics_provider.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/ui/online/online_source_providers.dart';
@@ -61,11 +63,23 @@ LyricsFacts facts({String? lrc}) => LyricsFacts(
 /// fed by the test; any other lyrics provider would hit a missing database
 /// and fail the test.
 class SectionHost {
-  SectionHost(this.state, {this.lrc, this.settings});
+  SectionHost(
+    this.state, {
+    this.lrc,
+    this.settings,
+    this.ownId,
+    this.removed = false,
+  });
 
   TrackLyrics state;
   final String? lrc;
   MemorySettingsStore? settings;
+
+  /// Install id of the track's own source when its plugin is installed.
+  final String? ownId;
+
+  /// The plugin of the shown online copy is no longer installed.
+  final bool removed;
 
   Future<void> pump(
     WidgetTester tester, {
@@ -87,7 +101,18 @@ class SectionHost {
           lyricsFactsProvider.overrideWith(
             (ref, id) => Stream.value(facts(lrc: lrc)),
           ),
-          onlineSourceRemovedProvider.overrideWith((ref, id) => false),
+          onlineSourceRemovedProvider.overrideWith((ref, id) => removed),
+          playingSourceProvider.overrideWith(
+            (ref, id) => ownId == null
+                ? null
+                : LyricsSource(
+                    id: ownId!,
+                    name: 'Own',
+                    version: 1,
+                    origin: LyricsSourceOrigin.repo,
+                    enabled: true,
+                  ),
+          ),
         ],
         child: MaterialApp(
           theme: buildKanaruTheme(brightness: Brightness.light),

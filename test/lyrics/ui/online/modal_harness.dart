@@ -69,6 +69,16 @@ class RecordingOnlineCommands implements OnlineLyricsCommands {
     return keepResult;
   }
 
+  /// What keepPlaying answers.
+  StoreResult keepPlayingResult = StoreResult.stored;
+
+  @override
+  Future<StoreResult> keepPlaying(TrackId track) async {
+    calls.add('keepPlaying:${track.value}');
+    if (error != null) throw error!;
+    return keepPlayingResult;
+  }
+
   @override
   Future<void> reject(TrackId track) async {
     calls.add('reject:${track.value}');

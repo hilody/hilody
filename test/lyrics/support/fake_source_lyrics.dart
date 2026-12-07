@@ -15,6 +15,12 @@ typedef SourceLyricsCall = ({String installId, String itemId, String? account});
 class FakeSourceLyrics implements SourceLyricsPort {
   final calls = <SourceLyricsCall>[];
 
+  final _inFlight = <String, int>{};
+
+  /// The most runs of one item that went at the same time (per install and
+  /// item): one run per item is the rule.
+  int maxInFlightPerItem = 0;
+
   /// Calls whose token fired while they waited.
   int cancelled = 0;
   final _handlers = <String, FutureOr<RunOutcome> Function(String itemId)>{};
@@ -54,6 +60,23 @@ class FakeSourceLyrics implements SourceLyricsPort {
     CancelToken? cancel,
   }) async {
     calls.add((installId: installId, itemId: itemId, account: account));
+    final flightKey = '$installId|$itemId';
+    final inFlight = (_inFlight[flightKey] ?? 0) + 1;
+    _inFlight[flightKey] = inFlight;
+    if (inFlight > maxInFlightPerItem) maxInFlightPerItem = inFlight;
+    try {
+      return await _run(installId, itemId, account, cancel);
+    } finally {
+      _inFlight[flightKey] = _inFlight[flightKey]! - 1;
+    }
+  }
+
+  Future<RunOutcome> _run(
+    String installId,
+    String itemId,
+    String? account,
+    CancelToken? cancel,
+  ) async {
     final handler = _handlers[installId];
     if (handler == null) return lyricsAnswer();
     final done = Completer<RunOutcome>();
