@@ -1,3 +1,4 @@
+import '../../../library/domain/scan/artist_split.dart';
 import 'lyrics_artist_match.dart';
 import 'lyrics_candidate.dart';
 import 'lyrics_match_keys.dart';
@@ -9,7 +10,8 @@ export 'lyrics_match_similarity.dart';
 export 'lyrics_rank.dart';
 
 /// Largest difference between the song's and the result's duration,
-/// inclusive. Also the "khớp" threshold of the picker.
+/// inclusive. Also the picker's threshold between a plain and a warning
+/// difference label.
 const maxDurationDelta = Duration(seconds: 3);
 
 /// A candidate with its verdict for one query.
@@ -74,6 +76,7 @@ LyricsMatch matchCandidate(
   LyricsCandidate candidate, {
   Set<({String providerId, String remoteId})> rejected = const {},
   Set<String> rejectedHashes = const {},
+  ArtistSplitRules? rules,
 }) {
   final wanted = query.duration;
   final has = candidate.duration;
@@ -93,7 +96,12 @@ LyricsMatch matchCandidate(
         (atLeast(score, titleSimilarityMin) ||
             joinedTitle(mine) == joinedTitle(theirs));
   }
-  final artistOk = artistMatches(query.artist, candidate.artist);
+  final artistOk = artistMatches(
+    query.artist,
+    candidate.artist,
+    localArtists: query.artists,
+    rules: rules,
+  );
   final bool durationOk;
   if (wanted == null) {
     durationOk = true;
@@ -104,7 +112,7 @@ LyricsMatch matchCandidate(
     durationOk =
         titleOk &&
         normalizeTitle(title) == normalizeTitle(candidate.title) &&
-        artistMatchesExactly(query.artist, candidate.artist);
+        artistMatchesExactly(query.artist, candidate.artist, rules: rules);
   }
   final isRejected = _isRejected(candidate, rejected, rejectedHashes);
   final bodyOk = candidate.body == null || candidate.hasBody;

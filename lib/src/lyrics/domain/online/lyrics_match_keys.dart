@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 
 import '../../../library/domain/scan/artist_split.dart';
 import '../../../media/domain/library_keys.dart';
+import 'lyrics_artist_names.dart';
 import 'lyrics_candidate.dart';
 
 // Letters, digits and combining marks (Thai or Devanagari vowels are marks)
@@ -180,19 +181,10 @@ String? primaryArtist(String? tag) {
   return names.isEmpty ? null : names.first;
 }
 
-final _remoteSeparators = RegExp(r'\s*,\s*|\s+&\s+');
-final _times = RegExp(r'\s+x\s+', caseSensitive: false);
-
-/// The names inside a remote artist string: split like a library tag, then on
-/// `,` and ` & `, and only then each part on ` x `, so `Lil Nas X & Billy Ray
-/// Cyrus` keeps `Lil Nas X` whole while `Skrillex x Diplo` gives both. A band
-/// like `Earth, Wind & Fire` is also compared as a whole by the caller.
-List<String> remoteArtistNames(String artist) => [
-  for (final part in splitArtists([artist]))
-    for (final piece in part.split(_remoteSeparators))
-      for (final name in piece.split(_times))
-        if (name.trim().isNotEmpty) name.trim(),
-];
+/// The names inside a remote artist string, cut like a library tag with the
+/// default rules plus the matching-only separators ([matchArtistNames]).
+List<String> remoteArtistNames(String artist, {ArtistSplitRules? rules}) =>
+    matchArtistNames(artist, rules: rules);
 
 /// Key of the online lyrics cache: sha256 hex of
 /// `v1|artist|title|album|seconds` over the folded primary artist, the

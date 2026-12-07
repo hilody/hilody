@@ -5,9 +5,9 @@ import '../../domain/online/lyrics_candidate.dart';
 import 'picker_format.dart';
 import '../../../foundation/format/duration_clock.dart';
 
-/// "4:12 khớp · artist · album"; the difference is "khớp" in `primary`, or
-/// "+5 s" / "−5 s" in bold `error` with a tooltip saying it may be another
-/// version. Parts that are unknown are left out. [lead] words ("LRCLIB",
+/// "4:12 −2 s · artist · album"; the difference is always signed: "±0 s",
+/// "−2 s" / "+1 s" in `onSurfaceVariant` within 3 s, "+5 s" / "−5 s" in bold
+/// `error` beyond it, with a tooltip (beyond: it may be another version). Parts that are unknown are left out. [lead] words ("LRCLIB",
 /// "Đồng bộ") come first, and [showAlbum] false drops the album (the preview
 /// page).
 class PickerResultDetail extends StatelessWidget {
@@ -75,31 +75,26 @@ class PickerDeltaLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final (
-      String text,
-      String tip,
-      Color color,
-      FontWeight weight,
-    ) = switch (delta.kind) {
-      ResultDeltaKind.match => (
-        l10n.lyricsPickerDeltaMatch,
-        l10n.lyricsPickerDeltaMatchTip,
-        scheme.primary,
-        FontWeight.w600,
+    final (String text, String tip) = switch (delta.kind) {
+      ResultDeltaKind.equal => (
+        l10n.lyricsPickerDeltaEqual,
+        l10n.lyricsPickerDeltaEqualTip,
       ),
       ResultDeltaKind.longer => (
         l10n.lyricsPickerDeltaLonger(delta.seconds),
-        l10n.lyricsPickerDeltaLongerTip(delta.seconds),
-        scheme.error,
-        FontWeight.w700,
+        delta.beyond
+            ? l10n.lyricsPickerDeltaLongerTip(delta.seconds)
+            : l10n.lyricsPickerDeltaLongerNearTip(delta.seconds),
       ),
       ResultDeltaKind.shorter => (
         l10n.lyricsPickerDeltaShorter(delta.seconds),
-        l10n.lyricsPickerDeltaShorterTip(delta.seconds),
-        scheme.error,
-        FontWeight.w700,
+        delta.beyond
+            ? l10n.lyricsPickerDeltaShorterTip(delta.seconds)
+            : l10n.lyricsPickerDeltaShorterNearTip(delta.seconds),
       ),
     };
+    final color = delta.beyond ? scheme.error : scheme.onSurfaceVariant;
+    final weight = delta.beyond ? FontWeight.w700 : null;
     return Tooltip(
       message: tip,
       child: Text(

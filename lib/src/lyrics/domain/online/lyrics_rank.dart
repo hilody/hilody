@@ -1,3 +1,4 @@
+import '../../../library/domain/scan/artist_split.dart';
 import 'lyrics_candidate.dart';
 import 'lyrics_match.dart';
 
@@ -34,6 +35,7 @@ List<LyricsMatch> rankCandidates(
   Set<({String providerId, String remoteId})> rejected = const {},
   Set<String> rejectedHashes = const {},
   bool keepRejected = false,
+  ArtistSplitRules? rules,
 }) {
   final manual = (query.title?.trim() ?? '').isEmpty;
   final indexed = <(int, LyricsMatch)>[
@@ -45,6 +47,7 @@ List<LyricsMatch> rankCandidates(
           c,
           rejected: rejected,
           rejectedHashes: rejectedHashes,
+          rules: rules,
         ),
       ),
   ];

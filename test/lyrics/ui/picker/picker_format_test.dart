@@ -12,27 +12,48 @@ void main() {
     ResultDelta? delta(int seconds) =>
         resultDelta(Duration(seconds: 252 + seconds), song);
 
-    test('within 3 s either way is a match', () {
-      for (final d in [0, 1, 3, -3]) {
-        expect(
-          delta(d),
-          const ResultDelta(ResultDeltaKind.match, 0),
-          reason: '$d',
-        );
-      }
+    test('equal length is "±0 s"', () {
+      expect(delta(0), const ResultDelta(ResultDeltaKind.equal, 0));
+      expect(
+        resultDelta(const Duration(milliseconds: 252400), song),
+        const ResultDelta(ResultDeltaKind.equal, 0),
+        reason: '0.4 s rounds to nothing',
+      );
     });
 
-    test('beyond 3 s it is signed seconds', () {
-      expect(delta(4), const ResultDelta(ResultDeltaKind.longer, 4));
-      expect(delta(-5), const ResultDelta(ResultDeltaKind.shorter, 5));
-      expect(delta(-4), const ResultDelta(ResultDeltaKind.shorter, 4));
+    test('within 3 s it is the signed seconds, not a warning', () {
+      expect(delta(-2), const ResultDelta(ResultDeltaKind.shorter, 2));
+      expect(delta(1), const ResultDelta(ResultDeltaKind.longer, 1));
+      expect(delta(3)!.beyond, isFalse);
+      expect(delta(-3)!.beyond, isFalse);
+    });
+
+    test('beyond 3 s it is signed seconds and a warning', () {
+      expect(
+        delta(4),
+        const ResultDelta(ResultDeltaKind.longer, 4, beyond: true),
+      );
+      expect(
+        delta(-5),
+        const ResultDelta(ResultDeltaKind.shorter, 5, beyond: true),
+      );
     });
 
     test('a gap just over 3 s rounds up, never to a "+3 s"', () {
       expect(
         resultDelta(const Duration(milliseconds: 255400), song),
-        const ResultDelta(ResultDeltaKind.longer, 4),
+        const ResultDelta(ResultDeltaKind.longer, 4, beyond: true),
       );
+    });
+
+    test('boundaries follow the gate, on microseconds', () {
+      ResultDelta? at(int micros) =>
+          resultDelta(song + Duration(microseconds: micros), song);
+      expect(at(2500000), const ResultDelta(ResultDeltaKind.longer, 3));
+      expect(at(2400000), const ResultDelta(ResultDeltaKind.longer, 2));
+      expect(at(3000000)!.beyond, isFalse);
+      expect(at(3000500)!.beyond, isTrue);
+      expect(at(3000500)!.seconds, 4);
     });
 
     test('unknown on either side: no difference', () {

@@ -38,7 +38,7 @@ Future<PickedLyrics?> showPickerPreviewPage(
 );
 
 /// The preview page: ← "Xem trước" ✕, the result's picture, title and the
-/// line "LRCLIB · Đồng bộ · artist · 4:12 khớp", the whole lyrics, and at the
+/// line "LRCLIB · Đồng bộ · artist · 4:12 −2 s", the whole lyrics, and at the
 /// foot "Chỉ áp dụng cho bài này" over a full-width [Dùng lời này] that is on
 /// once the lyrics are there.
 class PickerPreviewPage extends ConsumerWidget {

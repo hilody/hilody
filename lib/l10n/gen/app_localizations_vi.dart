@@ -5319,10 +5319,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsPickerBadgeOff => 'Nguồn đang tắt';
 
   @override
-  String get lyricsPickerDeltaMatch => 'khớp';
+  String get lyricsPickerDeltaEqual => '±0 s';
 
   @override
-  String get lyricsPickerDeltaMatchTip => 'Thời lượng khớp với bài';
+  String get lyricsPickerDeltaEqualTip => 'Bằng thời lượng bài';
 
   @override
   String lyricsPickerDeltaLonger(int seconds) {
@@ -5342,6 +5342,16 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String lyricsPickerDeltaShorterTip(int seconds) {
     return 'Ngắn hơn bài $seconds giây: có thể là bản khác (live, remix…)';
+  }
+
+  @override
+  String lyricsPickerDeltaLongerNearTip(int seconds) {
+    return 'Dài hơn bài $seconds giây';
+  }
+
+  @override
+  String lyricsPickerDeltaShorterNearTip(int seconds) {
+    return 'Ngắn hơn bài $seconds giây';
   }
 
   @override

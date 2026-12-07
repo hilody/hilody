@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/domain/scan/artist_split.dart';
 import 'package:kanaru/src/lyrics/data/online/lyrics_run_client.dart';
 import 'package:kanaru/src/lyrics/data/online/run_online_lookup.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
@@ -33,6 +34,32 @@ void main() {
     rejected: rejected,
     cancel: cancel,
   );
+
+  test('the user artist rules reach the match gate', () async {
+    final target = LookupTarget(
+      trackId: const TrackId(1),
+      query: const LyricsQuery(
+        title: 'Song',
+        artist: 'A+B',
+        duration: Duration(seconds: 200),
+      ),
+    );
+    runner.answer(
+      _id,
+      'search',
+      searchAnswer([searchItem(artist: 'B', lyrics: inlineLyrics)]),
+    );
+    Future<SourceLookup> run(ArtistSplitRules? rules) => runOnlineLookup(
+      client: client,
+      installId: _id,
+      target: target,
+      rejected: const RejectedResults(),
+      artistRules: rules,
+    );
+    expect(await run(null), isA<LookupMiss>());
+    final plus = ArtistSplitRules(separators: const ['+'], keepWhole: const []);
+    expect(await run(plus), isA<LookupFound>());
+  });
 
   test('a good match with inline lyrics wins with no lyrics call', () async {
     runner.answer(

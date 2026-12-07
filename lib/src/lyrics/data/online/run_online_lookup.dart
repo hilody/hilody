@@ -1,3 +1,4 @@
+import '../../../library/domain/scan/artist_split.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/online/lookup_target.dart';
 import '../../domain/online/candidate_reader.dart' show SearchRead;
@@ -59,6 +60,7 @@ Future<SourceLookup> runOnlineLookup({
   required LookupTarget target,
   required RejectedResults rejected,
   RunCancel? cancel,
+  ArtistSplitRules? artistRules,
 }) async {
   final query = target.searchQuery;
   final searched = await client.searchByTags(
@@ -86,6 +88,7 @@ Future<SourceLookup> runOnlineLookup({
     read.candidates,
     rejected: rejected.refs,
     rejectedHashes: rejected.hashes,
+    rules: artistRules,
   );
   var fetches = 0;
   for (final match in ranked) {
@@ -109,6 +112,7 @@ Future<SourceLookup> runOnlineLookup({
             candidate,
             rejected: rejected.refs,
             rejectedHashes: rejected.hashes,
+            rules: artistRules,
           );
           if (!judged.goodMatch) continue;
         case SourceFailed(:final kind, :final retryAfter):

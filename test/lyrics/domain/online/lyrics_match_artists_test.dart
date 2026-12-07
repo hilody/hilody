@@ -58,9 +58,10 @@ void main() {
       test('rejects: $name', () => expect(_good(c.$1, c.$2), isFalse));
     });
 
-    test('a comma in the tag separates names (old app), & does not', () {
+    test('a comma and an & in the tag separate names', () {
       expect(_good('Tyler, The Creator', 'Tyler'), isTrue);
-      expect(_good('Crosby, Stills & Nash', 'Nash'), isFalse);
+      expect(_good('Crosby, Stills & Nash', 'Nash'), isTrue);
+      expect(_good('Crosby, Stills & Nash', 'Young'), isFalse);
       expect(_good('Ngân Ngân, Châu Khải Phong', 'Chau Khai Phong'), isTrue);
     });
 
