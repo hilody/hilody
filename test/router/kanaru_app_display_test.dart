@@ -1,12 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/library/ui/library_locations.dart';
+import 'package:kanaru/src/library/ui/songs/song_tile.dart';
+import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/router/ui/app_theme_provider.dart';
 import 'package:kanaru/src/screens/settings/state/display_settings.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../database/support/test_db.dart';
+import '../library/browse/support/library_fixture.dart';
+import '../library/ui/support/detail_fixture.dart' show albumId;
 import '../support/app_harness.dart';
+import '../support/async_settle.dart';
 import '../support/memory_settings_store.dart';
 
 /// Context below the app's builder (the navigator).
@@ -61,6 +70,99 @@ void main() {
     await tester.pump();
     expect(scales.last, 10);
     expect(height(), before);
+  });
+
+  testWidgets('the number style scope follows the setting, tree unchanged', (
+    tester,
+  ) async {
+    final c = await pumpKanaruApp(tester);
+    expect(
+      KRowNumberStyleScope.of(_appContext(tester)),
+      KRowNumberStyle.onCover,
+    );
+    final navigator = tester.state(find.byType(Navigator).first);
+    await c.read(numberStyleProvider.notifier).set(KRowNumberStyle.column);
+    await tester.pumpAndSettle();
+    expect(
+      KRowNumberStyleScope.of(_appContext(tester)),
+      KRowNumberStyle.column,
+    );
+    // Nothing above the router was remounted by the change.
+    expect(tester.state(find.byType(Navigator).first), same(navigator));
+    await c.read(numberStyleProvider.notifier).set(KRowNumberStyle.onCover);
+    await tester.pumpAndSettle();
+    expect(
+      KRowNumberStyleScope.of(_appContext(tester)),
+      KRowNumberStyle.onCover,
+    );
+  });
+
+  testWidgets(
+    'started on a store holding column, the scope is column at once',
+    (tester) async {
+      final store = MemorySettingsStore();
+      await store.write('library.number_style', 'column');
+      await pumpKanaruApp(tester, settings: store);
+      expect(
+        KRowNumberStyleScope.of(_appContext(tester)),
+        KRowNumberStyle.column,
+      );
+    },
+  );
+
+  testWidgets('an open album page redraws in the new style, same scroll', (
+    tester,
+  ) async {
+    final c = await pumpKanaruApp(tester);
+    final db = c.read(appDatabaseProvider);
+    final source = await addSource(db, name: 'Music');
+    for (var n = 1; n <= 40; n++) {
+      await addLibraryTrack(
+        db,
+        source: source,
+        locator: 'Blue/$n.flac',
+        title: 'Blue $n',
+        artists: ['Zed'],
+        album: 'Blue',
+        albumArtist: 'Zed',
+        trackNo: n,
+        durationMs: 60000,
+      );
+    }
+    c
+        .read(routerProvider)
+        .go(LibraryLocations.album(AlbumKey.decode(albumId('Blue', 'Zed'))!));
+    await settleIo(tester, rounds: 5, step: const Duration(seconds: 2));
+    expect(find.byType(SongTile), findsWidgets);
+
+    final tile = find.byType(SongTile);
+    final list = find.ancestor(
+      of: tile.first,
+      matching: find.byType(Scrollable),
+    );
+    final position = tester.state<ScrollableState>(list.first).position;
+    final covers = find.descendant(of: tile, matching: find.byType(KCover));
+    expect(covers, findsWidgets);
+
+    position.jumpTo(700);
+    await tester.pump();
+    final height = tester.getSize(tile.first).height;
+    expect(position.pixels, 700);
+
+    await c.read(numberStyleProvider.notifier).set(KRowNumberStyle.column);
+    await tester.pump();
+    await tester.pump();
+    // Column style draws no cover; the page keeps its place and row height.
+    expect(covers, findsNothing);
+    expect(position.pixels, 700);
+    expect(tester.getSize(tile.first).height, height);
+
+    await c.read(numberStyleProvider.notifier).set(KRowNumberStyle.onCover);
+    await tester.pump();
+    await tester.pump();
+    expect(covers, findsWidgets);
+    expect(position.pixels, 700);
+    expect(tester.getSize(tile.first).height, height);
   });
 
   testWidgets('150 % on a 1.5 system scale is capped at 2.0', (tester) async {

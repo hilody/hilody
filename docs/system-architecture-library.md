@@ -1831,6 +1831,16 @@ callbacks come from the caller. Width-based layout lives here.
 Sizes that the mockups give and the tokens lack (card radius 14, panel radius
 22) are constants inside the widget.
 
+Number style: the setting `library.number_style` (`numberStyleSetting`,
+`numberStyleProvider` in `screens/settings/state/display_settings.dart`) holds a
+`KRowNumberStyle`, stored as the member name (`onCover` default, or `column`;
+any other value reads as the default). `KanaruApp` wraps the router child in a
+`KRowNumberStyleScope` that always exists, so a change never alters the tree
+shape. A numbered `KMediaCard` (one with a `position`) reads the scope and
+redraws at once, with the same row height and so the same scroll offset. The row
+"Kiểu số thứ tự" in Cài đặt › Thư viện opens a preview-card picker whose two
+pictures are real `KMediaCard` rows (`NumberStylePreview`).
+
 ## kanaru_ui collections: menu, detail, selection
 
 `KGridCard` and `KColorTile` have no ⋮ button: `onMenu` + `menuLabel` expose the menu to screen readers as a custom semantics action; the caller wraps the card in `KContextRegion` for long press, right click and the Menu key.

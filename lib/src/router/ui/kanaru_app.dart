@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KRowNumberStyleScope;
 import 'package:logging/logging.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
@@ -18,6 +19,19 @@ import 'app_theme_provider.dart';
 import '../state/router_provider.dart';
 
 final _log = Logger('app.flush');
+
+/// Gives every numbered list below it the row number style of the setting.
+/// Always present at the app root, so a style change never alters the tree
+/// shape; only the rows that show a number read it.
+class AppNumberStyleScope extends ConsumerWidget {
+  const AppNumberStyleScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      KRowNumberStyleScope(style: ref.watch(numberStyleProvider), child: child);
+}
 
 /// Root widget: theme, localization and the router. Also flushes pending state
 /// when the app goes to the background and when it is asked to exit.
@@ -148,7 +162,7 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
               textScaler: _CappedTextScaler(media.textScaler, textFactor),
               disableAnimations: media.disableAnimations || !motion,
             ),
-            child: child ?? const SizedBox.shrink(),
+            child: AppNumberStyleScope(child: child ?? const SizedBox.shrink()),
           ),
         );
       },
