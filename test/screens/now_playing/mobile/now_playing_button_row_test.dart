@@ -248,7 +248,7 @@ void main() {
           (runningMinutes(remaining: const Duration(hours: 12)), '12:00:00'),
           (runningTracks(), '3 tracks'),
           (runningEndOf(SleepTimerMode.endOfAlbum), 'Album'),
-          (runningEndOf(SleepTimerMode.endOfQueue), 'Queue'),
+          (runningEndOf(SleepTimerMode.endOfQueue), 'Queue end'),
         ]) {
           _timer(host).set(state);
           await tester.pump();
@@ -266,8 +266,8 @@ void main() {
         }
       });
 
-      testWidgets('at $width dp the Vietnamese captions, "1:29:41" and '
-          '"12:00:00" fit', (tester) async {
+      testWidgets('at $width dp the Vietnamese captions, "1:29:41", '
+          '"12:00:00" and "Cuối hàng" fit', (tester) async {
         final host = await _openVi(tester, width: width);
         expect(captionsShown(tester), [
           'Hàng đợi',
@@ -283,6 +283,7 @@ void main() {
             '1:29:41',
           ),
           (runningMinutes(remaining: const Duration(hours: 12)), '12:00:00'),
+          (runningEndOf(SleepTimerMode.endOfQueue), 'Cuối hàng'),
         ]) {
           _timer(host).set(state);
           await tester.pump();

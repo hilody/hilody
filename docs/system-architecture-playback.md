@@ -700,7 +700,7 @@ while a timer runs. Focus goes back to `returnFocus` when it closes.
   `SleepTimerDesktopEntry` (player bar, desktop Now Playing header: the icon while off, a `KPill` while running, one
   `FocusNode` for both looks), `SleepTimerTile` (mobile: third tile of the Now Playing button row, always in the tree: the timer icon and the caption "Hẹn giờ" while off; while
   running, in every mode, `KDotIcon` (filled timer with a dot, no ring) and the short value as caption (`23:41`, `3 bài`, `Album`), primary, `onSurfaceVariant` at 70 % while counting is held. Whether captions show is
-  `KActionTileRow`'s decision; it measures the idle caption and `SleepTimerTexts.widestPillLabel` (the widest value of the run, two-digit hours included), so a tick never flickers it).
+  `KActionTileRow`'s decision; it measures the idle caption and `SleepTimerTexts.widestTileCaption` (the widest value of the run, two-digit hours included), so a tick never flickers it).
   Focus returns to the tile after the modal, Tắt included, because the tile never leaves. `SleepEntryFocus` and `SleepReturnFocus` (`sleep_timer_return_focus.dart`) pick the
   node to focus at close time, because the entry's own node may be gone.
 - **Announcements (policy)**: the modal says by itself when it closes on a timer that ended. The entries never announce an

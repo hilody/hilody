@@ -6724,6 +6724,12 @@ abstract class AppLocalizations {
   /// **'Queue'**
   String get sleepTimerPillQueue;
 
+  /// No description provided for @sleepTimerTileQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue end'**
+  String get sleepTimerTileQueue;
+
   /// No description provided for @sleepTimerEntryEndTrack.
   ///
   /// In en, this message translates to:

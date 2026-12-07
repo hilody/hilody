@@ -133,6 +133,19 @@ class SleepTimerTexts {
     }
   }
 
+  /// The caption of the Now Playing tile: [pillLabel], except that the end of
+  /// the queue reads "Cuối hàng", because the queue tile beside it is already
+  /// named "Hàng đợi".
+  String tileCaption(SleepTimerState s) => s.mode == SleepTimerMode.endOfQueue
+      ? l10n.sleepTimerTileQueue
+      : pillLabel(s);
+
+  /// The widest text [tileCaption] takes while this timer run lasts.
+  String widestTileCaption(SleepTimerState s) =>
+      s.mode == SleepTimerMode.endOfQueue
+      ? l10n.sleepTimerTileQueue
+      : widestPillLabel(s);
+
   /// Status of a running timer: "Ngủ sau 23:41" (seconds), or with
   /// [minutePrecision] "Ngủ sau 24 phút" (the node the screen reader reads).
   String statusText(SleepTimerState s, {bool minutePrecision = false}) {

@@ -366,7 +366,7 @@ void main() {
       ('tracks', runningTracks(), '3 tracks'),
       ('end of track', runningEndOf(SleepTimerMode.endOfTrack), 'Track'),
       ('end of album', runningEndOf(SleepTimerMode.endOfAlbum), 'Album'),
-      ('end of queue', runningEndOf(SleepTimerMode.endOfQueue), 'Queue'),
+      ('end of queue', runningEndOf(SleepTimerMode.endOfQueue), 'Queue end'),
     ]) {
       testWidgets('$name: the same dot icon, and "$label"', (tester) async {
         final host = await _pump(tester, tile: true);

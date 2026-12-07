@@ -148,7 +148,7 @@ class _SleepTimerTileState extends ConsumerState<SleepTimerTile> {
     }
     return KActionTile(
       glyph: KDotIcon(icon: KIcons.sleepTimerActive, held: s.countingPaused),
-      caption: texts.pillLabel(s),
+      caption: texts.tileCaption(s),
       active: true,
       held: s.countingPaused,
       tooltip: texts.entryLabel(s),

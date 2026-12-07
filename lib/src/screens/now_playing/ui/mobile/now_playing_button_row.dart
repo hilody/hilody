@@ -30,7 +30,7 @@ class NowPlayingButtonRow extends ConsumerWidget {
     // Only a change of the widest value of a run rebuilds the row, not a tick.
     final sleepWidest = ref.watch(
       sleepTimerProvider.select(
-        (s) => s.active ? texts.widestPillLabel(s) : null,
+        (s) => s.active ? texts.widestTileCaption(s) : null,
       ),
     );
     return KActionTileRow(

@@ -4567,6 +4567,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sleepTimerPillQueue => 'Queue';
 
   @override
+  String get sleepTimerTileQueue => 'Queue end';
+
+  @override
   String get sleepTimerEntryEndTrack => 'end of this track';
 
   @override

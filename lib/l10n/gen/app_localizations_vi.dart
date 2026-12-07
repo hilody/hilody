@@ -4158,6 +4158,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get sleepTimerPillQueue => 'Hàng đợi';
 
   @override
+  String get sleepTimerTileQueue => 'Cuối hàng';
+
+  @override
   String get sleepTimerEntryEndTrack => 'hết bài này';
 
   @override
