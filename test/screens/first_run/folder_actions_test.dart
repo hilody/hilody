@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart' show Locale;
 import 'package:kanaru/src/platform/domain/media_permissions.dart';
 import 'package:kanaru/src/platform/domain/local_audio_catalog.dart';
 
+import '../../support/icon_button_finders.dart';
 import 'support/first_run_host.dart';
 
 /// Records which paths the editor had to resolve itself: a path that came
@@ -118,6 +119,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Internal storage › Music › Rock'), findsOneWidget);
       expect(catalog.resolved, isEmpty);
+    });
+  });
+
+  group('with one fixed folder (iOS)', () {
+    const documents = '/home/u/Documents';
+
+    testWidgets('a removed folder comes back with Add folder', (tester) async {
+      final catalog = FakeCatalog(fixed: true)..suggestion = documents;
+      await pumpFirstRun(tester, catalog: catalog, width: 400);
+      expect(find.text('~/Documents'), findsOneWidget);
+      await tester.tap(byIconButton('Remove Documents'));
+      await tester.pumpAndSettle();
+      expect(find.text('~/Documents'), findsNothing);
+      await tester.tap(find.text('Add folder'));
+      await tester.pumpAndSettle();
+      expect(find.text('~/Documents'), findsOneWidget);
+      expect(catalog.pickStarts, isEmpty);
+    });
+
+    testWidgets('Add excluded folder says it cannot', (tester) async {
+      final catalog = FakeCatalog(fixed: true)..suggestion = documents;
+      await pumpFirstRun(tester, catalog: catalog, width: 400);
+      await tester.tap(find.text('Add excluded folder'));
+      await tester.pump();
+      expect(find.text('Could not load this section.'), findsOneWidget);
+      expect(catalog.pickStarts, isEmpty);
+      await tester.pumpAndSettle();
     });
   });
 }

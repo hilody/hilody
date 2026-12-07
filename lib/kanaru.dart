@@ -15,6 +15,7 @@ import 'kanaru_error_app.dart';
 import 'src/ai/ai_extension.dart';
 import 'src/ai/ui/chat_host.dart';
 import 'src/database/app_database.dart';
+import 'src/database/old_database_file.dart';
 import 'src/database/state/database_providers.dart';
 import 'src/extension/kanaru_extension.dart';
 import 'src/extension/state/extension_providers.dart';
@@ -24,6 +25,7 @@ import 'src/fonts/data/font_storage.dart';
 import 'src/fonts/data/startup_font.dart';
 import 'src/fonts/state/font_providers.dart';
 import 'src/foundation/app_logger.dart';
+import 'src/library/data/scan/ios_music_folder.dart';
 import 'src/library/library_extension.dart';
 import 'src/library/ui/menus/ask_ai_entry.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
@@ -39,8 +41,10 @@ import 'src/online/state/online_cover_providers.dart';
 import 'src/online/state/online_playback_providers.dart';
 import 'src/platform/data/app_paths_factory.dart';
 import 'src/platform/data/file_device_id.dart';
+import 'src/platform/data/ios_documents.dart';
 import 'src/platform/data/json_settings_store.dart';
 import 'src/platform/data/native_library.dart';
+import 'src/platform/domain/app_paths.dart';
 import 'src/platform/state/device_id_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
@@ -105,6 +109,15 @@ final remoteCoverColorsOverride = remoteCoverColorsSourceProvider.overrideWith(
   (ref) => ref.read(onlineRemoteCoverColorsProvider),
 );
 
+/// iOS: the user cannot reach the database file, and deleting the app to get
+/// rid of it would delete their music too. So a file of an older build is put
+/// aside and the music is scanned again.
+Future<bool> _setOldDatabaseAside(Object error, AppPaths paths) async {
+  if (!isOldSchemaError(error)) return false;
+  await setDatabaseAside(File('${paths.dataDir.path}/$databaseFileName'));
+  return true;
+}
+
 /// Starts the app: native library, paths, settings, device id, database, extensions, then the UI.
 /// [extensions] are registered after the built-in ones. [overrides] are extra
 /// provider overrides, added to the app's own; overriding a provider that is
@@ -132,6 +145,10 @@ Future<void> runKanaru({
           FileDeviceId(File('${paths.dataDir.path}/device_id')).load(),
       openDatabase: (paths) =>
           AppDatabase.file(File('${paths.dataDir.path}/$databaseFileName')),
+      recoverDatabase: Platform.isIOS ? _setOldDatabaseAside : null,
+      repairDatabase: Platform.isIOS
+          ? (db) async => prepareIosMusicFolder(db, await iosDocumentsPath())
+          : null,
     );
   } on Object catch (e, st) {
     Logger('startup').severe('Startup failed', e, st);

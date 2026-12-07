@@ -31,6 +31,10 @@ class BootstrapResult {
 /// settings, device id, database (opened and migrated), extension registry, startup hooks. Steps
 /// are injected so the order is testable. Any failure closes the database and
 /// rethrows.
+///
+/// [recoverDatabase] may deal with a database that does not open: when it
+/// returns true the database is opened once more. [repairDatabase] runs on the
+/// open database before anything else reads it.
 Future<BootstrapResult> bootstrap({
   required List<KanaruExtension> extensions,
   required Future<String> Function() loadNative,
@@ -38,15 +42,26 @@ Future<BootstrapResult> bootstrap({
   required Future<SettingsStore> Function(AppPaths paths) openSettings,
   required Future<String> Function(AppPaths paths) loadDeviceId,
   required AppDatabase Function(AppPaths paths) openDatabase,
+  Future<bool> Function(Object error, AppPaths paths)? recoverDatabase,
+  Future<void> Function(AppDatabase database)? repairDatabase,
 }) async {
   final nativeVersions = await loadNative();
   final paths = await createPaths();
   final settings = await openSettings(paths);
   final deviceId = await loadDeviceId(paths);
-  final database = openDatabase(paths);
+  var database = openDatabase(paths);
   try {
     // Open now so migrations run before any extension or page touches it.
-    await database.doWhenOpened((_) async {});
+    try {
+      await database.doWhenOpened((_) async {});
+    } on Object catch (error) {
+      if (recoverDatabase == null) rethrow;
+      await database.close();
+      if (!await recoverDatabase(error, paths)) rethrow;
+      database = openDatabase(paths);
+      await database.doWhenOpened((_) async {});
+    }
+    await repairDatabase?.call(database);
     final registry = ExtensionRegistry()..install(extensions);
     // After the public database is open, so extensions can migrate their tables.
     final hooks = registry.startupHooks;

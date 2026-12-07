@@ -1,5 +1,9 @@
 import 'package:drift/drift.dart';
 
+/// Start of the message [verifyDevSchema] throws; callers recognise it by text.
+const String oldSchemaMessage =
+    'hilody.db was created by an older build of schema v1';
+
 /// One schema object: its normalized SQL and the table it belongs to.
 typedef SchemaObject = ({String sql, String table});
 
@@ -73,7 +77,7 @@ Future<void> verifyDevSchema(
   ]..sort();
   if (differing.isEmpty) return;
   throw StateError(
-    'hilody.db was created by an older build of schema v1; delete it '
+    '$oldSchemaMessage; delete it '
     '(hilody.db, hilody.db-wal and hilody.db-shm together): $path. '
     'Differing schema objects: ${differing.join(', ')}',
   );
