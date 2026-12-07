@@ -73,6 +73,11 @@ class PluginActivitySnapshot {
 
 /// The in-memory state of the install services, observable. The services
 /// write it; the derived providers read [watch].
+///
+/// [watch] has no value until the startup scan of the package folders has
+/// landed (see [awaitStartupScan]), so nobody reads "no folder is missing"
+/// before anyone looked. What is set meanwhile (updating, review flags,
+/// update-all progress) is kept and arrives with the first value.
 class PluginActivity {
   PluginActivity();
 
@@ -82,20 +87,64 @@ class PluginActivity {
   );
   final _busy = <String, int>{};
 
+  var _ready = false;
+  var _disposed = false;
+  var _startupDone = false;
+
+  /// A full scan ([setMissing]) ran: the startup list can only be older.
+  var _fullScan = false;
+
+  /// Plugins whose state became known after the startup scan was taken (a
+  /// write, or what the gate saw) until that list is applied: the list must
+  /// not overwrite them.
+  final _newer = <String>{};
+  var _stamp = 0;
+
   PluginActivitySnapshot get snapshot => _snapshot;
 
-  /// The current snapshot, then every change.
+  /// Changes whenever the facts about missing folders may have moved (a
+  /// write that clears a plugin, a scan, an adoption). A reader that looked at
+  /// the disk hands it back to [adoptFolderState]: a look that began before a
+  /// change is dropped.
+  int get stamp => _stamp;
+
+  /// The current snapshot (once the first scan landed), then every change.
   Stream<PluginActivitySnapshot> watch() {
     late StreamController<PluginActivitySnapshot> out;
     StreamSubscription<PluginActivitySnapshot>? sub;
     out = StreamController<PluginActivitySnapshot>(
       onListen: () {
-        out.add(_snapshot);
+        if (_ready) out.add(_snapshot);
         sub = _changes.stream.listen(out.add);
       },
       onCancel: () => sub?.cancel(),
     );
     return out.stream;
+  }
+
+  /// Takes the first queue job's scan as the first value, without any
+  /// reinstall or download. A scan that fails counts as an empty one (the
+  /// activity opens with nothing missing; a later scan or look corrects it).
+  /// Plugins written, removed or found by a newer scan meanwhile keep their
+  /// newer state.
+  void awaitStartupScan(Future<List<RestoreCandidate>> scan) {
+    scan.then(_applyStartup, onError: (Object _) => _applyStartup(const []));
+  }
+
+  void _applyStartup(List<RestoreCandidate> candidates) {
+    if (_disposed || _startupDone) return;
+    _startupDone = true;
+    if (!_fullScan) {
+      final missing = {..._snapshot.missing};
+      for (final c in candidates) {
+        if (!_newer.contains(c.installId)) missing[c.installId] = c.action;
+      }
+      _stamp++;
+      _snapshot = _snapshot.copyWith(missing: missing);
+    }
+    _newer.clear();
+    _ready = true;
+    _set(_snapshot);
   }
 
   /// Runs [body] with [installId] marked as updating (counted, so two runs
@@ -119,6 +168,8 @@ class PluginActivity {
   /// Forgets everything remembered about [installId] (installed, updated or
   /// removed).
   void clearFor(String installId) {
+    _stamp++;
+    if (!_startupDone) _newer.add(installId);
     if (!_snapshot.needsReview.contains(installId) &&
         !_snapshot.missing.containsKey(installId)) {
       return;
@@ -132,19 +183,51 @@ class PluginActivity {
   }
 
   /// Replaces the plugins known to miss their folder (a fresh scan).
-  void setMissing(Iterable<RestoreCandidate> candidates) => _set(
-    _snapshot.copyWith(
-      missing: {for (final c in candidates) c.installId: c.action},
-    ),
-  );
+  void setMissing(Iterable<RestoreCandidate> candidates) {
+    _fullScan = true;
+    _stamp++;
+    _ready = true;
+    _set(
+      _snapshot.copyWith(
+        missing: {for (final c in candidates) c.installId: c.action},
+      ),
+    );
+  }
+
+  /// Takes what a look at the disk found for some plugins ([seen]: the action
+  /// the plugin needs when its folder is missing, null when it is there), for
+  /// those plugins only. Does nothing, and tells nobody, when it agrees with
+  /// what is known, or when [stamp] is no longer current.
+  void adoptFolderState(int stamp, Map<String, RestoreAction?> seen) {
+    if (_disposed || stamp != _stamp) return;
+    final missing = {..._snapshot.missing};
+    var changed = false;
+    for (final MapEntry(key: id, value: action) in seen.entries) {
+      // A plugin being written is not judged: its folder is mid-switch.
+      if (_busy.containsKey(id)) continue;
+      if (!_startupDone) _newer.add(id);
+      if (action == null) {
+        changed |= missing.remove(id) != null;
+      } else if (!missing.containsKey(id)) {
+        missing[id] = action;
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    _stamp++;
+    _set(_snapshot.copyWith(missing: missing));
+  }
 
   void setUpdateAll(UpdateAllState state) =>
       _set(_snapshot.copyWith(updateAll: state));
 
   void _set(PluginActivitySnapshot next) {
     _snapshot = next;
-    if (!_changes.isClosed) _changes.add(next);
+    if (_ready && !_changes.isClosed) _changes.add(next);
   }
 
-  void dispose() => _changes.close();
+  void dispose() {
+    _disposed = true;
+    _changes.close();
+  }
 }

@@ -3,6 +3,8 @@ import '../../domain/package/plugin_kind.dart';
 import '../store/plugin_files.dart';
 import '../store/plugin_row_types.dart';
 import '../store/plugin_rows.dart';
+import 'plugin_activity.dart';
+import 'sweep_and_restore.dart';
 
 /// The Free one-music-source rule applied to the installed plugins.
 /// [unlocked] answers whether the Pro feature `plugins.multi-streaming` is
@@ -13,6 +15,7 @@ class StreamingGate {
     required this._files,
     required this._unlocked,
     this._preferred = _noPreference,
+    this._activity,
   });
 
   static String? _noPreference() => null;
@@ -24,6 +27,12 @@ class StreamingGate {
   /// The streaming plugin used last (see `streamingSlotHolder`); read at every
   /// check.
   final String? Function() _preferred;
+
+  /// Told what each check found on disk, so the screens' missing folders
+  /// follow what the player's gate saw (see
+  /// [PluginActivity.adoptFolderState]). The answer of a check never depends
+  /// on it.
+  final PluginActivity? _activity;
 
   /// The streaming plugins that do not hold the slot (none with Pro).
   Future<Set<String>> lockedIds() async {
@@ -56,13 +65,18 @@ class StreamingGate {
   /// The live streaming plugins, oldest first, and the ones whose package
   /// folder is missing.
   Future<(List<String>, Set<String>)> _streamingState() async {
+    final stamp = _activity?.stamp;
     final live = <String>[];
     final missing = <String>{};
+    final seen = <String, RestoreAction?>{};
     for (final row in await _rows.live()) {
       if (row.pluginKind != PluginKind.streaming) continue;
       live.add(row.installId);
-      if (!await _files.exists(row)) missing.add(row.installId);
+      final there = await _files.exists(row);
+      if (!there) missing.add(row.installId);
+      seen[row.installId] = there ? null : restoreActionOf(row);
     }
+    if (stamp != null) _activity?.adoptFolderState(stamp, seen);
     return (live, missing);
   }
 }

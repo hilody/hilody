@@ -40,6 +40,13 @@ class StateHarness {
     );
   }
 
+  /// Lets the first scan of the package folders end. A test that writes rows
+  /// without folders calls it first: the app has scanned long before such a
+  /// row exists, and a scan that began after it would list it as missing.
+  Future<void> started() async {
+    await container.read(pluginServicesProvider).queue.startup;
+  }
+
   /// The settings the providers read (the streaming slot preference).
   final settings = MemorySettingsStore();
   late final AppDatabase db;

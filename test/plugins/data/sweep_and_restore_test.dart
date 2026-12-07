@@ -186,7 +186,7 @@ void main() {
       await lose(3, file);
       await lose(4, fromRepo);
 
-      final missing = await sweeper.findMissing();
+      final missing = (await sweeper.findMissing())!;
       expect(
         {for (final c in missing) c.installId: c.action},
         {
@@ -204,13 +204,13 @@ void main() {
       expect(await sweeper.findMissing(), isEmpty);
     });
 
-    test('empty when the rows cannot be read', () async {
+    test('null when the rows cannot be read', () async {
       sweeper = PluginSweeper(
         _BrokenRows(db),
         files,
         logs: PluginRunLog(_noLogs(dir)),
       );
-      expect(await sweeper.findMissing(), isEmpty);
+      expect(await sweeper.findMissing(), isNull);
     });
   });
 }
