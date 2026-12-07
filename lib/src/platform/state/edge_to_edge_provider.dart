@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../data/edge_to_edge.dart' show resendOverlayStyle;
+
 /// Asks the platform to draw under the system navigation bar and answers
 /// whether it does (see `resolveEdgeToEdge`). Tests and non-Android builds
 /// keep the default, which never does.
@@ -31,9 +33,11 @@ class EdgeToEdgeNotifier extends Notifier<bool> {
   @override
   bool build() => initial;
 
-  /// Applies the mode again and, when the answer was not available before,
-  /// turns this on. An answer of false never turns it off: the platform level
-  /// does not change while the app runs, so false means the call failed.
+  /// Applies the mode again, then sends the system bar style again (a new
+  /// window has neither; see `resendOverlayStyle`). When the answer was not
+  /// available before, turns this on. An answer of false never turns it off:
+  /// the platform level does not change while the app runs, so false means the
+  /// call failed.
   Future<void> reapply() async {
     try {
       final result = await ref.read(edgeToEdgeResolverProvider)();
@@ -42,5 +46,6 @@ class EdgeToEdgeNotifier extends Notifier<bool> {
     } on Object catch (e, st) {
       _log.warning('edge-to-edge reapply failed', e, st);
     }
+    if (ref.mounted) resendOverlayStyle();
   }
 }

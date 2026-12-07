@@ -312,7 +312,14 @@ while the engine kept running for the audio service) starts without it, and an
 engine started with no Activity cannot answer. So `KanaruApp`'s lifecycle
 listener calls `edgeToEdgeProvider.notifier.reapply()` every time the app is
 `resumed`, which sets the mode again and turns the provider on if the first
-answer failed. Content then reaches the screen bottom, so every surface that
+answer failed. The system bar style (colours, icon brightness) is also lost
+with the window, on every Android level and for the status bar too, and
+`SystemChrome` does not resend a style it believes is set (seen when the app is
+opened again while the audio service kept the engine alive).
+So `reapply()` ends with `resendOverlayStyle()` (`edge_to_edge.dart`), which
+drops that record and schedules a frame; the render view then sends the style
+found in the layer tree at the bar positions (a page's own region wins over the
+root one). Android only. Content then reaches the screen bottom, so every surface that
 ends there clears `MediaQuery.paddingOf(context).bottom` itself: full pages
 (Now Playing, chat, song info) pad their last row, bottom sheets
 (`kShowBottomSheet`, `showKModalSheet`) add it under their content, and list

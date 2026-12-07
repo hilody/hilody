@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:logging/logging.dart';
 
 final _log = Logger('EdgeToEdge');
@@ -31,4 +34,23 @@ Future<bool> resolveEdgeToEdge({
     _log.warning('edge-to-edge unavailable, keeping the system bar', e, st);
     return false;
   }
+}
+
+/// Makes the style that is on screen reach the current Android window again.
+///
+/// The system bar style (colours, icon brightness) lives in the window of the
+/// Activity, and `SystemChrome` sends a style only when it differs from the
+/// one it remembers. When the app is opened again while the audio service
+/// kept the engine alive, that record is still there but the Activity is new:
+/// its window keeps the system default look while Dart believes the style is
+/// in effect.
+///
+/// This drops that record and schedules a frame; the render view then picks
+/// the style from the layer tree (the page's own region wins over the root
+/// one) and sends all of it. The same style on a window that already has it
+/// changes nothing on screen. Any Android level; nothing elsewhere.
+void resendOverlayStyle() {
+  if (defaultTargetPlatform != TargetPlatform.android) return;
+  SystemChrome.handleAppLifecycleStateChanged(AppLifecycleState.detached);
+  WidgetsBinding.instance.scheduleFrame();
 }
