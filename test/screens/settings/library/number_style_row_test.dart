@@ -215,36 +215,19 @@ void main() {
           }
         });
 
-        testWidgets('$shell, $language: preview rows ~34 high, gap 3, '
+        testWidgets('$shell, $language: preview rows 34 high, gap 3, '
             'as wide as the card inside', (tester) async {
           await openRow(tester, size, language);
           for (final card in find.byType(KSeekStyleCard).evaluate()) {
             final cardBox = card.renderObject! as RenderBox;
             final rows = find.descendant(
               of: find.byElementPredicate((e) => e == card),
-              matching: find.byType(KMediaCard),
+              matching: find.byType(KMiniMediaRow),
             );
             expect(rows, findsNWidgets(3));
-            // The rows are scaled: measure them on screen, not as laid out.
-            // A row's widget ends with its own 4 dp list gap, scaled too.
-            Rect onScreen(Finder f) {
-              final box = tester.renderObject<RenderBox>(f);
-              final shown = MatrixUtils.transformRect(
-                box.getTransformTo(null),
-                Offset.zero & box.size,
-              );
-              final scale = shown.width / box.size.width;
-              return Rect.fromLTWH(
-                shown.left,
-                shown.top,
-                shown.width,
-                shown.height - KMediaCard.gap * scale,
-              );
-            }
-
-            final r = [for (var i = 0; i < 3; i++) onScreen(rows.at(i))];
+            final r = [for (var i = 0; i < 3; i++) tester.getRect(rows.at(i))];
             for (final row in r) {
-              expect(row.height, closeTo(34, 0.6));
+              expect(row.height, 34);
             }
             expect(r[1].top - r[0].bottom, closeTo(3, 0.6));
             expect(r[2].top - r[1].bottom, closeTo(3, 0.6));
@@ -286,13 +269,7 @@ void main() {
             ),
           ),
         );
-        final box = tester.renderObject<RenderBox>(
-          find.byType(KMediaCard).first,
-        );
-        final shown = MatrixUtils.transformRect(
-          box.getTransformTo(null),
-          Offset.zero & box.size,
-        );
+        final shown = tester.getRect(find.byType(KMiniMediaRow).first);
         expect(shown.left, closeTo(0, 0.6));
         expect(shown.right, closeTo(300, 0.6));
         expect(shown.top, closeTo(0, 0.6));
@@ -308,13 +285,9 @@ void main() {
       await openRow(tester, const Size(412, 915), 'vi', textScale: 2);
       final h200 = tester.getSize(find.byType(KSeekStyleCard).first).height;
       expect(h200, greaterThan(h100));
-      final row = tester.renderObject<RenderBox>(find.byType(KMediaCard).first);
-      final shown = MatrixUtils.transformRect(
-        row.getTransformTo(null),
-        Offset.zero & row.size,
-      );
-      final scale = shown.width / row.size.width;
-      expect(shown.height - KMediaCard.gap * scale, closeTo(34, 0.6));
+      for (final row in find.byType(KMiniMediaRow).evaluate()) {
+        expect((row.renderObject! as RenderBox).size.height, 34);
+      }
     });
   });
 }

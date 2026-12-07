@@ -1847,9 +1847,10 @@ redraws at once, with the same row height and so the same scroll offset. The row
 "Kiểu số thứ tự" in Cài đặt › Thư viện opens a preview-card picker whose two
 cards are stacked, one per row, at every text size and on both shells (plain
 options, `customisable: false`, are always one column: no well behind the
-picture, the card filled with `surface`). The pictures are real `KMediaCard`
-rows (`NumberStylePreview`) scaled to 34 dp high with a 3 dp gap, as wide as the
-inside of the card.
+picture, the card filled with `surface`). The pictures (`NumberStylePreview`) are three
+`KMiniMediaRow`s, 34 dp high with a 3 dp gap, as wide as the inside of the card:
+a small row drawn like the mockup, with its colours from `KRowColors` and the
+badge and veil alphas of `KCoverNumberBadge` / `KPlayingOverlay`.
 
 ## kanaru_ui collections: menu, detail, selection
 
