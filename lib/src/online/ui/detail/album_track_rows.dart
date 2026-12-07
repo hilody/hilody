@@ -4,16 +4,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart' show OnlineListKey;
-import '../rows/online_song_row.dart';
+import '../rows/online_card_row.dart';
 
 /// The rows of the loaded `tracks` of an album, playlist or artist page.
 ///
-/// An album or playlist ([numbered]) draws rows with the plugin cover and the
-/// position as a badge on it, in the plugin's order, and tags a track with
-/// lyrics. An artist draws rows with covers and shows the play count on the
-/// third line of a row whose plugin gave one. The third line falls back to
-/// the album name unless [showAlbum] is off (an album's own page). Only a track
-/// plays on tap; [onPlay] gets the tapped card.
+/// An album or playlist ([numbered]) draws rows with the track number (the
+/// position in the plugin's order), as a badge on the cover or in a column by
+/// the number style. An artist's top songs have no numbers in either style;
+/// they show the play count on the third line of a row whose plugin gave
+/// one. The third line falls back to the album name unless [showAlbum] is off
+/// (an album's own page). Only a track plays on tap; [onPlay] gets the tapped
+/// card.
 Widget detailTrackRows(
   BuildContext context,
   List<OnlineCard> cards, {
@@ -24,16 +25,14 @@ Widget detailTrackRows(
 }) => SliverPadding(
   padding: EdgeInsets.symmetric(horizontal: libraryRowGutter(context)),
   sliver: SliverFixedExtentList(
-    itemExtent: KMediaCard.extentOf(
-      MediaQuery.textScalerOf(context),
-      hasLeading: true,
-    ),
+    itemExtent: KMediaCard.extentOf(MediaQuery.textScalerOf(context)),
     delegate: SliverChildBuilderDelegate(
-      (_, i) => OnlineSongRow(
+      (_, i) => OnlineCardRow(
         key: ValueKey(cards[i].id),
         card: cards[i],
         listKey: listKey,
         number: numbered ? i + 1 : null,
+        positionMax: numbered ? cards.length : null,
         showPlays: !numbered,
         showAlbum: showAlbum,
         // The row decides by kind: only a track plays.

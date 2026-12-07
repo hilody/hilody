@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/ui/source/refresh_keys.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'source_shell_support.dart';
@@ -54,13 +54,13 @@ void main() {
   ) async {
     final h = await pumpSource(tester, tabsPage(1, rows: 5));
     await tester.fling(
-      find.byType(OnlineSongRow).first,
+      find.byType(OnlineCardRow).first,
       const Offset(0, 400),
       1000,
     );
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
-    expect(find.byType(OnlineSongRow), findsWidgets);
+    expect(find.byType(OnlineCardRow), findsWidgets);
     await tester.pumpAndSettle();
     expect(h.page.refreshes, 1);
     expect(find.byType(RefreshProgressIndicator), findsNothing);

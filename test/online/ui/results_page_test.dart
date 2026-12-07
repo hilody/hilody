@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -46,7 +46,7 @@ void main() {
     await openResults(tester, resultsOf(rows: 19));
     tester.view.physicalSize = const Size(412, 4000);
     await tester.pumpAndSettle();
-    expect(find.byType(OnlineSongRow), findsNWidgets(19));
+    expect(find.byType(OnlineCardRow), findsNWidgets(19));
   });
 
   testWidgets('shelf cards do nothing on tap', (tester) async {
@@ -101,7 +101,7 @@ void main() {
   testWidgets('loading shows the heading and no rows', (tester) async {
     await openResults(tester, const SearchLoading());
     expect(find.text(_title), findsOneWidget);
-    expect(find.byType(OnlineSongRow), findsNothing);
+    expect(find.byType(OnlineCardRow), findsNothing);
   });
 
   testWidgets('heading is headlineSmall w700 (24/32)', (tester) async {

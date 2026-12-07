@@ -122,4 +122,9 @@ void main() {
       'Artist · Audius',
     );
   });
+
+  test('an unknown source name leaves the kind alone', () {
+    expect(detailFallbackName(_en, OnlineCardKind.playlist, ''), 'Playlist');
+    expect(detailFallbackName(_en, OnlineCardKind.playlist, '  '), 'Playlist');
+  });
 }

@@ -7,7 +7,7 @@ import '../../domain/contract/online_page.dart';
 import '../../state/see_all/see_all_section.dart' show sectionHasSeeAll;
 import '../../state/search/online_play.dart' show OnlineListKey;
 import 'online_card_open.dart' show PlayCard;
-import 'online_song_row.dart';
+import 'online_card_row.dart';
 import 'online_top_result_card.dart';
 import 'section_see_all_title.dart';
 import 'shelf_cards.dart';
@@ -75,11 +75,12 @@ List<Widget> onlineSectionSlivers(
           sliver: SliverFixedExtentList(
             itemExtent: KMediaCard.extentOf(MediaQuery.textScalerOf(context)),
             delegate: SliverChildBuilderDelegate(
-              (_, i) => OnlineSongRow(
+              (_, i) => OnlineCardRow(
                 key: ValueKey(cards[i].id),
                 card: cards[i],
                 listKey: listKey,
                 rank: section.ranked ? i + 1 : null,
+                positionMax: section.ranked ? cards.length : null,
                 showPlays: showPlays,
                 // The row decides by kind: only a track plays.
                 onPlay: () => onPlay(cards[i]),

@@ -11,6 +11,7 @@ import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_page.dart';
 import '../../state/search/online_list_key.dart';
 import '../search/play_feedback.dart';
+import 'online_card_lines.dart' show onlineCardFooterExtent;
 import 'online_card_tile.dart';
 
 /// The tracks of a shelf in order, a repeated id counted once: the queue a
@@ -37,6 +38,7 @@ List<Widget> shelfSlivers(
   final width = desktop ? 150.0 : 128.0;
   final scaler = MediaQuery.textScalerOf(context);
   final queue = shelfTracks(section);
+  final footer = onlineCardFooterExtent(scaler, section.cards);
   return [
     SliverPadding(
       padding: const EdgeInsets.only(bottom: KSpace.x3),
@@ -45,7 +47,7 @@ List<Widget> shelfSlivers(
           title: section.title ?? '',
           itemCount: section.cards.length,
           itemWidth: width,
-          height: width + KGridCard.footerExtent(scaler),
+          height: width + footer,
           padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
           onSeeAll: onSeeAll,
           seeAllTooltip: l10n.libraryShelfSeeAll,
@@ -54,6 +56,7 @@ List<Widget> shelfSlivers(
             builder: (context, ref, _) => OnlineCardTile(
               card: section.cards[i],
               listKey: listKey,
+              cellFooterExtent: footer,
               onPlay: (card) => _playShelf(context, ref, listKey, queue, card),
             ),
           ),

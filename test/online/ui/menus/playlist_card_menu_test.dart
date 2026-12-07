@@ -8,7 +8,7 @@ import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/state/actions/online_save_playlist.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 
 import '../../state/browse/browse_test_support.dart' show settle;
 import '../../state/detail/detail_support.dart' show detailOk;
@@ -87,7 +87,7 @@ void main() {
   testWidgets('a playlist row in a list has the same menu', (tester) async {
     final (_, _) = await _pump(
       tester,
-      host: const OnlineSongRow(card: _playlist, listKey: _listKey),
+      host: const OnlineCardRow(card: _playlist, listKey: _listKey),
     );
     await _openMenu(tester);
     expect(find.text(_en.onlineSaveAsPlaylist), findsOneWidget);

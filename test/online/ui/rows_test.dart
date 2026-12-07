@@ -10,7 +10,7 @@ import 'package:kanaru/src/online/state/actions/online_favorite_locators_provide
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/library/ui/menus/more_button.dart';
 import 'package:kanaru/src/online/ui/rows/online_favorite_button.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,7 +66,7 @@ void main() {
     var plays = 0;
     await _pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: song('a', 'Shape of You', artist: 'Ed Sheeran'),
         listKey: const SearchListKey(searchKey),
         onPlay: () => plays++,
@@ -101,7 +101,7 @@ void main() {
     bool showAlbum = true,
   }) => _pump(
     tester,
-    OnlineSongRow(
+    OnlineCardRow(
       card: card,
       listKey: const SearchListKey(searchKey),
       showPlays: showPlays,
@@ -150,7 +150,7 @@ void main() {
       (tester) async {
         await _pump(
           tester,
-          OnlineSongRow(
+          OnlineCardRow(
             card: OnlineCard(
               kind: kind,
               id: 'k',
@@ -164,19 +164,20 @@ void main() {
           ),
         );
         expect(find.text('Dawn FM'), findsOneWidget);
-        expect(find.text('The Weeknd'), findsOneWidget);
-        expect(find.text('2022'), findsOneWidget);
+        final card = tester.widget<KMediaCard>(find.byType(KMediaCard));
+        expect(card.line2, 'The Weeknd');
+        expect(card.line3, '2022');
         expect(find.text('After Hours'), findsNothing);
       },
     );
   }
 
-  testWidgets('a non-track row without artist still shows its subtitle', (
+  testWidgets('a non-track row without artist has its subtitle on line 2', (
     tester,
   ) async {
     await _pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: const OnlineCard(
           kind: OnlineCardKind.album,
           id: 'k',
@@ -187,7 +188,9 @@ void main() {
         onPlay: () {},
       ),
     );
-    expect(find.text('2022'), findsOneWidget);
+    final card = tester.widget<KMediaCard>(find.byType(KMediaCard));
+    expect(card.line2, '2022');
+    expect(card.line3, isNull);
     expect(find.text(_l10n(tester).libraryInfoUnknownArtist), findsNothing);
   });
 
@@ -219,7 +222,7 @@ void main() {
   testWidgets('a ranked row shows its position on the cover', (tester) async {
     await _pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: song('a', 'Blinding Lights'),
         listKey: const SearchListKey(searchKey),
         rank: 2,
@@ -237,7 +240,7 @@ void main() {
   testWidgets('a row without a rank has no badge', (tester) async {
     await _pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: song('a', 'Blinding Lights'),
         listKey: const SearchListKey(searchKey),
         onPlay: () {},
@@ -252,7 +255,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await _pump(
       tester,
-      const OnlineSongRow(card: artistCard, listKey: SearchListKey(searchKey)),
+      const OnlineCardRow(card: artistCard, listKey: SearchListKey(searchKey)),
     );
     expect(
       tester.getSemantics(find.text('Dua Lipa')),
@@ -264,7 +267,7 @@ void main() {
   testWidgets('a track row has a heart and a more button', (tester) async {
     await _pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: song('a', 'Shape of You'),
         listKey: const SearchListKey(searchKey),
         onPlay: () {},
@@ -279,7 +282,7 @@ void main() {
   ) async {
     await _pump(
       tester,
-      const OnlineSongRow(card: artistCard, listKey: SearchListKey(searchKey)),
+      const OnlineCardRow(card: artistCard, listKey: SearchListKey(searchKey)),
     );
     expect(find.byType(OnlineFavoriteButton), findsNothing);
     expect(find.byType(LibraryMoreButton), findsNothing);
@@ -288,7 +291,7 @@ void main() {
   testWidgets('the row played from this page is marked while it plays', (
     tester,
   ) async {
-    final row = OnlineSongRow(
+    final row = OnlineCardRow(
       card: song('a', 'Starboy'),
       listKey: const SearchListKey(searchKey),
       onPlay: () {},
@@ -317,7 +320,7 @@ void main() {
     await _pump(
       tester,
       covers: covers,
-      const OnlineSongRow(
+      const OnlineCardRow(
         card: OnlineCard(
           kind: OnlineCardKind.track,
           id: 'a',
@@ -336,12 +339,12 @@ void main() {
     expect(covers.loads.single.ref.itemId, 'a');
   });
 
-  testWidgets('a numbered row shows a plain badge and no numbered column', (
+  testWidgets('a numbered row shows a plain badge on its cover', (
     tester,
   ) async {
     await _pump(
       tester,
-      OnlineSongRow(
+      OnlineCardRow(
         card: song('a', 'Starboy'),
         listKey: const SearchListKey(searchKey),
         number: 3,
@@ -352,14 +355,17 @@ void main() {
     );
     expect(badge.number, 3);
     expect(badge.top, isFalse);
-    expect(tester.widget<KMediaCard>(find.byType(KMediaCard)).position, isNull);
+    // The row hands the number to the card, which draws it by the style.
+    final card = tester.widget<KMediaCard>(find.byType(KMediaCard));
+    expect(card.position, 3);
+    expect(card.ranked, isFalse);
     expect(find.byType(KEqualizerIcon), findsNothing);
   });
 
   testWidgets('the playing row shows the equalizer over its cover', (
     tester,
   ) async {
-    final row = OnlineSongRow(
+    final row = OnlineCardRow(
       card: song('a', 'Starboy'),
       listKey: const SearchListKey(searchKey),
       rank: 1,
@@ -400,7 +406,7 @@ void main() {
   });
 
   for (final artist in [null, 'The Weeknd']) {
-    testWidgets('a grid card with artist $artist never shows the subtitle', (
+    testWidgets('a grid album card with artist $artist: line 2 only', (
       tester,
     ) async {
       await _pump(
@@ -419,7 +425,8 @@ void main() {
           ),
         ),
       );
-      expect(find.text('2020'), findsNothing);
+      // The artist, else the subtitle goes up; a grid card has no line 3.
+      expect(find.text('2020'), findsNWidgets(artist == null ? 1 : 0));
       expect(find.text('The Weeknd'), findsNWidgets(artist == null ? 0 : 1));
     });
   }
@@ -448,7 +455,7 @@ void main() {
         home: Scaffold(
           body: Material(
             child: show
-                ? OnlineSongRow(
+                ? OnlineCardRow(
                     card: const OnlineCard(
                       kind: OnlineCardKind.track,
                       id: 'a',

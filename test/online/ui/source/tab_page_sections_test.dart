@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KMediaCard;
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:material_ui/material_ui.dart' show Brightness;
 
 import '../../../../packages/kanaru_ui/test/support/finders.dart'
@@ -157,7 +158,7 @@ void main() {
       height: 2000,
     );
     expect(find.text('Hot'), findsOneWidget);
-    expect(find.byType(OnlineSongRow), findsNWidgets(5));
+    expect(find.byType(OnlineCardRow), findsNWidgets(5));
     expect(find.text('Levitating 4'), findsOneWidget);
     expect(find.text('Blinding Lights 5'), findsNothing);
   });
@@ -193,6 +194,9 @@ void main() {
     expect(find.text('1'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
+    final cards = tester.widgetList<KMediaCard>(find.byType(KMediaCard));
+    expect(cards.map((c) => c.positionMax), everyElement(3));
+    expect(cards.map((c) => c.ranked), everyElement(isTrue));
   });
 
   testWidgets('an unranked section shows no numbers', (tester) async {
@@ -232,7 +236,7 @@ void main() {
         brightness: dark ? Brightness.dark : Brightness.light,
       );
       expect(tester.takeException(), isNull);
-      expect(find.byType(OnlineSongRow), findsWidgets);
+      expect(find.byType(OnlineCardRow), findsWidgets);
     });
   }
 }

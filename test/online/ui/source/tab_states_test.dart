@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/browse/tab_state.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/online/ui/states/results_skeleton.dart';
 
 import 'source_page_support.dart';
@@ -72,7 +72,7 @@ void main() {
         ),
       ),
     );
-    expect(find.byType(OnlineSongRow), findsNWidgets(3));
+    expect(find.byType(OnlineCardRow), findsNWidgets(3));
     expect(find.text('Thử lại'), findsOneWidget);
     expect(find.text('Không làm mới được “Trending”.'), findsOneWidget);
   });
@@ -89,7 +89,7 @@ void main() {
       ),
     );
     expect(find.text('Đang hiện nội dung đã tải trước đó.'), findsOneWidget);
-    expect(find.byType(OnlineSongRow), findsNWidgets(3));
+    expect(find.byType(OnlineCardRow), findsNWidgets(3));
   });
 
   testWidgets('animations off still lays out every state', (tester) async {

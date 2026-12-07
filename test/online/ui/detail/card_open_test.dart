@@ -9,7 +9,7 @@ import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/online/ui/detail/detail_hint.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_open.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/online/ui/rows/online_top_result_card.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -202,7 +202,7 @@ void main() {
   ) async {
     await _pump(
       tester,
-      (_) => const OnlineSongRow(
+      (_) => const OnlineCardRow(
         card: artistCard,
         listKey: SearchListKey(searchKey),
       ),
@@ -213,7 +213,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await _pump(
       tester,
-      (_) => const OnlineSongRow(
+      (_) => const OnlineCardRow(
         card: playlistCard,
         listKey: SearchListKey(searchKey),
       ),

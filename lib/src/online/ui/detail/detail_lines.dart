@@ -65,10 +65,16 @@ String albumLine3(
 String artistLine3(AppLocalizations l10n, {required String sourceName}) =>
     '${l10n.onlineKindArtist} · $sourceName';
 
-/// Name for a playlist saved from a page whose own title cleans to nothing:
-/// "Album · Audius".
+/// Name for a playlist saved from a page whose own title cleans to nothing,
+/// and the second line of a card that has neither owner nor subtitle:
+/// "Album · Audius". While the source name is unknown (blank) it is the kind
+/// alone, never "Album · ".
 String detailFallbackName(
   AppLocalizations l10n,
   OnlineCardKind kind,
   String sourceName,
-) => l10n.onlineSaveFallbackName(onlineCardKindLabel(l10n, kind), sourceName);
+) {
+  final label = onlineCardKindLabel(l10n, kind);
+  final source = sourceName.trim();
+  return source.isEmpty ? label : l10n.onlineSaveFallbackName(label, source);
+}

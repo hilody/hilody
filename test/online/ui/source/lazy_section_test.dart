@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/browse/tab_state.dart';
-import 'package:kanaru/src/online/ui/rows/online_song_row.dart';
+import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:material_ui/material_ui.dart' show CustomScrollView;
 
 import '../../../../packages/kanaru_ui/test/support/finders.dart'
@@ -58,7 +58,7 @@ void main() {
       ),
     );
     expect(find.text('Hot'), findsOneWidget);
-    expect(find.byType(OnlineSongRow), findsNothing);
+    expect(find.byType(OnlineCardRow), findsNothing);
     expect(find.bySemanticsLabel('Đang tải'), findsOneWidget);
   });
 
@@ -70,7 +70,7 @@ void main() {
       ),
     );
     expect(find.text('Hot'), findsOneWidget);
-    expect(find.byType(OnlineSongRow), findsNWidgets(3));
+    expect(find.byType(OnlineCardRow), findsNWidgets(3));
   });
 
   testWidgets('a loading lazy shelf has no ›', (tester) async {

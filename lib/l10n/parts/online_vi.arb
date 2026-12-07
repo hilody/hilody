@@ -344,7 +344,6 @@
       }
     }
   },
-  "onlineLyricsBadge": "Lời",
   "onlineGoToArtist": "Đi tới nghệ sĩ: {name}",
   "@onlineGoToArtist": {
     "placeholders": {

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../library/ui/menus/more_button.dart';
 import '../../domain/contract/online_card.dart';
@@ -44,17 +43,4 @@ Widget onlineSongMoreButton(
 ) => LibraryMoreButton(
   onPressed: ({required viaKeyboard}) =>
       openSongMenuOf(context, card, listKey, viaKeyboard: viaKeyboard),
-);
-
-/// Long press, right click and the menu key of an online song row open its
-/// menu.
-Widget onlineSongMenuRegion(
-  BuildContext context,
-  OnlineCard card,
-  OnlineListKey listKey, {
-  required Widget child,
-}) => KContextRegion(
-  onOpen: (at) =>
-      openSongMenuOf(context, card, listKey, viaKeyboard: at == null),
-  child: child,
 );

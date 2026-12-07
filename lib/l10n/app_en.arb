@@ -8629,7 +8629,6 @@
       }
     }
   },
-  "onlineLyricsBadge": "Lyrics",
   "onlineGoToArtist": "Go to artist: {name}",
   "@onlineGoToArtist": {
     "placeholders": {
