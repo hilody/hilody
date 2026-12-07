@@ -39,11 +39,19 @@ const rowsNoArtist = 'IT Row No Artist';
 /// What the states of the library rows self-check share: the running app,
 /// the screenshot writer, navigation, finders and overlays.
 class RowsRig {
-  RowsRig(this.tester, this.app, {required this.platform});
+  RowsRig(
+    this.tester,
+    this.app, {
+    required this.platform,
+    this.shotPrefix = 'rowslib',
+  });
 
   final WidgetTester tester;
   final RunningApp app;
   final String platform;
+
+  /// Start of every screenshot name (`<prefix>-<platform>-<theme>-<state>`).
+  final String shotPrefix;
 
   /// `light` or `dark`, set by the test before each pass.
   String theme = 'light';
@@ -244,7 +252,7 @@ class RowsRig {
 
   /// Screenshot of the root layer for the eye; a failure only logs.
   Future<void> shot(String state) async {
-    final name = 'rowslib-$platform-$theme-$state';
+    final name = '$shotPrefix-$platform-$theme-$state';
     try {
       final view = tester.binding.renderViews.first;
       final layer = view.debugLayer! as OffsetLayer;

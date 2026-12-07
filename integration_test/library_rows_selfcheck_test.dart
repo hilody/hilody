@@ -7,11 +7,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/library/domain/browse/list_sort.dart';
 import 'package:kanaru/src/library/state/browse/list_prefs_providers.dart';
-import 'package:kanaru/src/library/state/history/history_providers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
-import 'package:kanaru/src/playback/state/playback_data_providers.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/database/tables/library_track_tables.dart'
@@ -22,6 +19,7 @@ import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
 import 'support/harness.dart';
 import 'support/library_rows_column.dart';
 import 'support/library_rows_lines.dart';
+import 'support/library_rows_plays.dart';
 import 'support/library_rows_playing.dart';
 import 'support/library_rows_rig.dart';
 
@@ -101,7 +99,7 @@ void main() {
       });
       if (seeded) {
         await step(() async {
-          await _removeSeededPlays(container, r);
+          await removeSeededPlays(container, r);
           seeded = false;
         });
       }
@@ -120,7 +118,7 @@ void main() {
 
     addTearDown(() async {
       // Runs after a failure too; the happy path has restored already.
-      if (seeded) await _removeSeededPlays(container, r);
+      if (seeded) await removeSeededPlays(container, r);
     });
 
     try {
@@ -152,7 +150,7 @@ void main() {
       }
       await player.setRepeat(RepeatMode.one);
       seeded = true;
-      await _seedPlays(container, r);
+      await seedPlays(container, r);
       await startQueue(r);
 
       for (final choice in [ThemeChoice.light, ThemeChoice.dark]) {
@@ -181,51 +179,4 @@ void main() {
     // Long phone libraries make the scrolling slow; it must stay under the
     // 30 minute default of it-run.sh so the cleanup above still runs.
   }, timeout: const Timeout(Duration(minutes: 28)));
-}
-
-/// Plays written by this test (and found again by their device id).
-const _deviceId = 'rows-selfcheck';
-
-/// Enough plays that the three songs are ranked 1-3 on a library with a
-/// short history; on a long history they still appear, lower in the list.
-Future<void> _seedPlays(ProviderContainer container, RowsRig r) async {
-  final writer = container.read(playLogWriterProvider);
-  final now = DateTime.now().millisecondsSinceEpoch;
-  final counts = {
-    rowsAlbumTracks.first: 300,
-    rowsAlbumTracks[1]: 200,
-    rowsNoArtist: 100,
-  };
-  for (final e in counts.entries) {
-    for (var i = 0; i < e.value; i++) {
-      await writer.insertListen(
-        trackId: r.ids[e.key]!,
-        playedAt: now - i * 1000,
-        listenedMs: 60000,
-        deviceId: _deviceId,
-        now: now,
-      );
-    }
-  }
-}
-
-/// Tombstones, then commits, every play this test wrote and every play the
-/// app counted for the synthetic fixtures while they played here (they are
-/// not the user's music).
-Future<void> _removeSeededPlays(ProviderContainer container, RowsRig r) async {
-  final db = container.read(appDatabaseProvider);
-  final fixtureIds = [for (final id in r.ids.values) id.value].join(',');
-  final rows = await db
-      .customSelect(
-        'SELECT uid FROM play_log WHERE deleted_at IS NULL '
-        'AND (device_id = ? OR track_id IN ($fixtureIds))',
-        variables: [Variable.withString(_deviceId)],
-      )
-      .get();
-  if (rows.isEmpty) return;
-  final store = container.read(historyStoreProvider);
-  final batch = await store.removePlays([
-    for (final row in rows) row.read<String>('uid'),
-  ]);
-  if (batch != null) await store.commitBatches([batch]);
 }

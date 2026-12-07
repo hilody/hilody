@@ -30,7 +30,7 @@ Future<void> columnStates(
     await playlistPageStates(tester, rig, shot);
     await artistPageStates(tester, rig, shot);
   } finally {
-    rig.style.value = KRowNumberStyle.onCover;
+    await rig.resetStyle();
   }
 }
 
@@ -146,6 +146,6 @@ Future<void> largeTextStates(
   } finally {
     shot.suffix = '';
     rig.textScale.value = 1;
-    rig.style.value = KRowNumberStyle.onCover;
+    await rig.resetStyle();
   }
 }
