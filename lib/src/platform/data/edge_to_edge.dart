@@ -40,10 +40,10 @@ Future<bool> resolveEdgeToEdge({
 ///
 /// The system bar style (colours, icon brightness) lives in the window of the
 /// Activity, and `SystemChrome` sends a style only when it differs from the
-/// one it remembers. When the app is opened again while the audio service
-/// kept the engine alive, that record is still there but the Activity is new:
-/// its window keeps the system default look while Dart believes the style is
-/// in effect.
+/// one it remembers. Flutter drops that record on `detached`, yet a window
+/// opened again while the audio service kept the engine alive was seen without
+/// the style (Android 17 emulator), so the record is dropped again here, once
+/// the new window is there.
 ///
 /// This drops that record and schedules a frame; the render view then picks
 /// the style from the layer tree (the page's own region wins over the root

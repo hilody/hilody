@@ -85,6 +85,12 @@ void _platformTest(
 });
 
 void main() {
+  // `SystemChrome` remembers the last style across tests: start without one.
+  setUp(() async {
+    SystemChrome.handleAppLifecycleStateChanged(AppLifecycleState.detached);
+    await Future<void>.value();
+  });
+
   _platformTest(
     'a resume after the window was lost sends the full style again '
     'although Dart believes it is set',
