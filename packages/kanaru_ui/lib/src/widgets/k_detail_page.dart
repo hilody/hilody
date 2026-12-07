@@ -18,12 +18,26 @@ import '../tokens/k_motion.dart';
 /// The page paints its own opaque `colorScheme.surface` ground, so a child that
 /// draws nothing (a Settings page) never lets the page below show through.
 ///
+/// With [edgeSwipeBack] the page keeps the platform's own transition on iOS
+/// (the theme's page transition: slide with the left-edge swipe back, the page
+/// below moving along) and still paints the opaque ground. Everywhere else the
+/// flag changes nothing.
+///
 /// Use with go_router: `pageBuilder: (_, s) => KDetailPage(key: s.pageKey,
 /// child: ...)`.
 class KDetailPage extends Page<void> {
-  const KDetailPage({required LocalKey super.key, required this.child});
+  const KDetailPage({
+    required LocalKey super.key,
+    required this.child,
+    this.edgeSwipeBack = false,
+  });
 
   final Widget child;
+
+  /// On iOS, pop with a swipe from the left edge and use the theme's iOS
+  /// transition. Default false: the page slides in without that gesture, as
+  /// every other sub-page does.
+  final bool edgeSwipeBack;
 
   @override
   Route<void> createRoute(BuildContext context) => _KDetailRoute(this);
@@ -45,12 +59,44 @@ class _KDetailRoute extends PageRoute<void> {
         (builder is KPageTransitionsBuilder && builder.instant);
   }
 
-  @override
-  Duration get transitionDuration => _instant ? Duration.zero : KMotion.pageIn;
+  /// The theme's iOS page transition when this page asked for the edge swipe
+  /// and runs on iOS with motion on; null means the page's own transition.
+  PageTransitionsBuilder? get _swipeBuilder {
+    if (!_page.edgeSwipeBack || _instant) return null;
+    final context = navigator?.context;
+    if (context == null) return null;
+    final theme = Theme.of(context);
+    if (theme.platform != TargetPlatform.iOS) return null;
+    return theme.pageTransitionsTheme.builders[TargetPlatform.iOS];
+  }
 
   @override
-  Duration get reverseTransitionDuration =>
-      _instant ? Duration.zero : KMotion.pageOut;
+  Duration get transitionDuration => _instant
+      ? Duration.zero
+      : _swipeBuilder?.transitionDuration ?? KMotion.pageIn;
+
+  @override
+  Duration get reverseTransitionDuration => _instant
+      ? Duration.zero
+      : _swipeBuilder?.reverseTransitionDuration ?? KMotion.pageOut;
+
+  /// The page below moves along with the platform transition, as it does under
+  /// a Material page.
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      _swipeBuilder?.delegatedTransition;
+
+  /// A plain page is moved by any route above it. A swipe page moves like a
+  /// Material page: only for a route that brings a transition to follow, so
+  /// it stays still under a plain [KDetailPage].
+  @override
+  bool canTransitionTo(TransitionRoute<dynamic> nextRoute) {
+    if (_swipeBuilder == null) return super.canTransitionTo(nextRoute);
+    final notDialog = nextRoute is! PageRoute || !nextRoute.fullscreenDialog;
+    return notDialog &&
+        nextRoute is ModalRoute &&
+        nextRoute.delegatedTransition != null;
+  }
 
   /// The controller reads the durations once at install: bring them up to
   /// date before each push and pop.
@@ -111,6 +157,16 @@ class _KDetailRoute extends PageRoute<void> {
     Widget child,
   ) {
     if (_instant) return child;
+    final swipe = _swipeBuilder;
+    if (swipe != null) {
+      return swipe.buildTransitions<void>(
+        this,
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      );
+    }
     if (FormFactor.of(context) == FormFactor.desktop) {
       return FadeTransition(
         opacity: CurvedAnimation(

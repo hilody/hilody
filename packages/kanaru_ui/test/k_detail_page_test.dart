@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +12,7 @@ Widget _app({
   required bool disableAnimations,
   bool instantTheme = false,
   ValueNotifier<bool>? instantNotifier,
+  bool swipe = false,
 }) {
   final base = buildKanaruTheme(brightness: Brightness.light);
   ThemeData themeFor(bool instant) => instant
@@ -28,9 +31,10 @@ Widget _app({
       builder: (context) => Scaffold(
         body: TextButton(
           onPressed: () => Navigator.of(context).push(
-            _route = const KDetailPage(
-              key: ValueKey('p'),
-              child: Text('content'),
+            _route = KDetailPage(
+              key: const ValueKey('p'),
+              edgeSwipeBack: swipe,
+              child: const Text('content'),
             ).createRoute(context) as TransitionRoute<void>,
           ),
           child: const Text('open'),
@@ -225,5 +229,230 @@ void main() {
     );
     expect(node, isSemantics(scopesRoute: true));
     handle.dispose();
+  });
+
+  group('edgeSwipeBack', () {
+    Future<void> openSettled(WidgetTester tester, {required bool swipe}) async {
+      await tester.pumpWidget(_app(disableAnimations: false, swipe: swipe));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.text('content'), findsOneWidget);
+    }
+
+    final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
+
+    testWidgets('iOS: a swipe from the left edge pops the page', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await openSettled(tester, swipe: true);
+      await tester.dragFrom(const Offset(2, 400), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('content'), findsNothing);
+    }, variant: ios);
+
+    testWidgets('iOS: a short swipe cancels and the page stays', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await openSettled(tester, swipe: true);
+      await tester.dragFrom(const Offset(2, 400), const Offset(30, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('content'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('content')).dx, lessThan(100));
+    }, variant: ios);
+
+    testWidgets('iOS: without the flag the same swipe does nothing', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await openSettled(tester, swipe: false);
+      await tester.dragFrom(const Offset(2, 400), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('content'), findsOneWidget);
+    }, variant: ios);
+
+    testWidgets('iOS: the flag uses the theme builder durations', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await openSettled(tester, swipe: true);
+      final builder = Theme.of(tester.element(find.text('content')))
+          .pageTransitionsTheme
+          .builders[TargetPlatform.iOS]!;
+      expect(_route!.transitionDuration, builder.transitionDuration);
+      expect(
+        _route!.reverseTransitionDuration,
+        builder.reverseTransitionDuration,
+      );
+      expect((_route! as ModalRoute<void>).delegatedTransition, isNotNull);
+    }, variant: ios);
+
+    testWidgets('iOS: motion turned off while open: Back is instant', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final instant = ValueNotifier(false);
+      await tester.pumpWidget(
+        _app(disableAnimations: false, swipe: true, instantNotifier: instant),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      instant.value = true;
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.text('content'))).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(find.text('content'), findsNothing);
+    }, variant: ios);
+
+    testWidgets(
+      'iOS: motion turned on while open: Back animates, swipe works',
+      (tester) async {
+        useWindow(tester, const Size(400, 800));
+        final instant = ValueNotifier(true);
+        await tester.pumpWidget(
+          _app(disableAnimations: false, swipe: true, instantNotifier: instant),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        instant.value = false;
+        await tester.pumpAndSettle();
+        Navigator.of(tester.element(find.text('content'))).pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.text('content'), findsOneWidget);
+        await tester.pumpAndSettle();
+        expect(find.text('content'), findsNothing);
+
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.dragFrom(const Offset(2, 400), const Offset(300, 0));
+        await tester.pumpAndSettle();
+        expect(find.text('content'), findsNothing);
+      },
+      variant: ios,
+    );
+
+    testWidgets('iOS: animations off is instant, durations zero', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(_app(disableAnimations: true, swipe: true));
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(find.text('content'), findsOneWidget);
+      expect(_route!.transitionDuration, Duration.zero);
+      expect(_route!.reverseTransitionDuration, Duration.zero);
+      expect(tester.getTopLeft(find.text('content')).dx, lessThan(100));
+    }, variant: ios);
+
+    testWidgets(
+      'Android: the flag changes nothing (slide, own durations, no swipe)',
+      (tester) async {
+        useWindow(tester, const Size(400, 800));
+        await tester.pumpWidget(_app(disableAnimations: false, swipe: true));
+        await _open(tester);
+        final slide = tester.widget<SlideTransition>(
+          find
+              .ancestor(
+                of: find.text('content'),
+                matching: find.byType(SlideTransition),
+              )
+              .first,
+        );
+        expect(slide.position.value.dx, greaterThan(0));
+        expect(_route!.transitionDuration, KMotion.pageIn);
+        expect(_route!.reverseTransitionDuration, KMotion.pageOut);
+        expect((_route! as ModalRoute<void>).delegatedTransition, isNull);
+        await tester.pumpAndSettle();
+        await tester.dragFrom(const Offset(2, 400), const Offset(300, 0));
+        await tester.pumpAndSettle();
+        expect(find.text('content'), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets('Linux desktop width: the flag changes nothing (fade)', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(1400, 900));
+      await tester.pumpWidget(_app(disableAnimations: false, swipe: true));
+      await _open(tester);
+      expect(
+        tester
+            .widgetList<FadeTransition>(
+              find.ancestor(
+                of: find.text('content'),
+                matching: find.byType(FadeTransition),
+              ),
+            )
+            .any((f) => f.opacity.value < 1),
+        isTrue,
+      );
+      expect(
+        find.ancestor(
+          of: find.text('content'),
+          matching: find.byType(SlideTransition),
+        ),
+        findsNothing,
+      );
+      expect(_route!.transitionDuration, KMotion.pageIn);
+      expect(_route!.reverseTransitionDuration, KMotion.pageOut);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+    group('canTransitionTo (iOS)', () {
+      final key = GlobalKey<NavigatorState>();
+      late TransitionRoute<void> below;
+
+      TransitionRoute<void> route(bool swipe) => KDetailPage(
+        key: UniqueKey(),
+        edgeSwipeBack: swipe,
+        child: const Text('content'),
+      ).createRoute(key.currentContext!) as TransitionRoute<void>;
+
+      Future<void> start(WidgetTester tester, {required bool swipe}) async {
+        useWindow(tester, const Size(400, 800));
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorKey: key,
+            theme: buildKanaruTheme(brightness: Brightness.light),
+            home: const Text('home'),
+          ),
+        );
+        below = route(swipe);
+        unawaited(key.currentState!.push(below));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('a swipe page stays still under a plain page', (
+        tester,
+      ) async {
+        await start(tester, swipe: true);
+        final plain = route(false);
+        unawaited(key.currentState!.push(plain));
+        await tester.pumpAndSettle();
+        expect(below.canTransitionTo(plain), isFalse);
+      }, variant: ios);
+
+      testWidgets('a swipe page moves for another swipe page', (tester) async {
+        await start(tester, swipe: true);
+        final next = route(true);
+        unawaited(key.currentState!.push(next));
+        await tester.pumpAndSettle();
+        expect(below.canTransitionTo(next), isTrue);
+      }, variant: ios);
+
+      testWidgets('a plain page keeps the default for any route', (
+        tester,
+      ) async {
+        await start(tester, swipe: false);
+        final plain = route(false);
+        unawaited(key.currentState!.push(plain));
+        await tester.pumpAndSettle();
+        expect(below.canTransitionTo(plain), isTrue);
+      }, variant: ios);
+    });
   });
 }
