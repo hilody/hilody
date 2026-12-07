@@ -382,6 +382,13 @@ git push --force origin <commit>:refs/heads/ci-build/android   # or android-all,
 - The Rust version in `build.yml` is the one of `ci.yml` and the flake: bump them together.
 - After a Flutter bump every `ci-build/*` branch saves its own copy of the SDK cache (about 1.6 GB) until `main` has one. Check `gh cache list` then: past 10 GB GitHub evicts old entries, the PR checks' included.
 
+### Release signing
+
+Release builds use the debug key unless `HILODY_KEY_PROPERTIES` holds the absolute path of a properties file with `storeFile` (absolute), `storePassword`, `keyAlias` and `keyPassword`. A path or file that is wrong stops the build.
+
+- The file and the keystore stay outside the repository, and the variable is set only for the one command that makes a distributed build, never in a shell profile or on CI.
+- An APK signed with the release key does not install over a debug-signed one, and the other way round: the installed app has to be uninstalled first, which deletes its data.
+
 ## Commits
 
 Conventional commits (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `ci:`),
