@@ -3,13 +3,14 @@
 # `cargo deny --manifest-path rust/Cargo.toml check licenses bans sources`.
 
 [graph]
-# The flake's rustTargets: every platform the app builds for.
+# Every platform the app builds for: the flake's rustTargets and iOS (CI only).
 targets = [
   "x86_64-unknown-linux-gnu",
   "aarch64-linux-android",
   "armv7-linux-androideabi",
   "x86_64-linux-android",
   "i686-linux-android",
+  "aarch64-apple-ios",
 ]
 
 [licenses]

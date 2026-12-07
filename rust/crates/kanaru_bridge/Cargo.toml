@@ -9,8 +9,9 @@ publish.workspace = true
 [lib]
 # The library keeps the package name (libkanaru_bridge.so): cargokit looks the
 # artifact up by package name, and the Dart loader uses the same stem.
-# cdylib is loaded by Flutter; rlib lets integration tests link the crate.
-crate-type = ["cdylib", "rlib"]
+# cdylib is loaded by Flutter; staticlib is what cargokit links into the iOS
+# framework; rlib lets integration tests link the crate.
+crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
 flutter_rust_bridge.workspace = true

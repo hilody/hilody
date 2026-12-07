@@ -71,7 +71,8 @@ and the Chọn lời picker (`lyrics/ui/picker/`).
 ## Rust (`rust/`, `rust_builder/`)
 
 Cargo workspace with `kanaru_media`, `kanaru_plugin_runtime` and
-`kanaru_bridge` (the only cdylib).
+`kanaru_bridge` (the only library the app loads: a cdylib, on iOS a staticlib linked into
+`rust_lib_kanaru.framework`).
 
 - `kanaru_media`: `error.rs` (`MediaError`, `is_transient`), `cancel.rs` (`Cancel`),
   `limits.rs` (size, pixel and duration caps), `lib.rs` (`CRATE_VERSION`). `covers/`

@@ -1,0 +1,134 @@
+name: iOS
+
+# Compiles the app for iPhone and packs an unsigned IPA (to be signed by a sideloading
+# tool). The PR checks never compile iOS, so this runs:
+#   - from build.yml, for a commit pushed to ci-build/ios;
+#   - on dev, when a change can break the iOS build.
+
+on:
+  workflow_call:
+  push:
+    branches: [dev]
+    paths:
+      - .github/workflows/ios.yml
+      - .github/actions/flutter-setup/**
+      - ios/**
+      - rust/**
+      - rust_builder/**
+      - pubspec.yaml
+      - pubspec.lock
+      - lib/src/platform/**
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # with pipefail
+
+jobs:
+  ipa:
+    name: IPA
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      APP: build/ios/iphoneos/Runner.app
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Show the Apple tools
+        run: |
+          xcodebuild -version
+          echo "CocoaPods $(pod --version)"
+
+      # No caches: the macOS SDK alone would push the PR checks' caches out of the 10 GB.
+      - uses: ./.github/actions/flutter-setup
+        with:
+          cache: 'false'
+          sqlite3-cache: 'false'
+
+      # Same toolchain as build.yml and ci.yml: bump them together.
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: 1.99.1
+          targets: aarch64-apple-ios
+
+      # Cargokit always runs `rustup run stable`, and the image's stable is another version.
+      - name: Make the stable toolchain the pinned one
+        run: |
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          toolchains=$(rustup show home)/toolchains
+          rustup toolchain uninstall stable
+          ln -s "$toolchains/1.99.1-$host" "$toolchains/stable-$host"
+          version=$(rustup run stable rustc --version)
+          echo "$version"
+          [[ "$version" == 'rustc 1.99.1 '* ]]
+
+      - name: Build the app
+        run: flutter build ios --release --no-codesign
+
+      # Rust, libmpv and sqlite3 are opened at run time: without them the build still passes.
+      - name: Check the app
+        run: |
+          plist() { /usr/libexec/PlistBuddy -c "Print $1" "$APP/Info.plist"; }
+          ls "$APP/Frameworks"
+          id=$(plist :CFBundleIdentifier)
+          echo "$id, $(plist :CFBundleDisplayName) $(plist :CFBundleShortVersionString)"
+          [ "$id" = io.github.hilody.hilody ]
+          [ "$(plist :UIBackgroundModes:0)" = audio ]
+          failed=0
+          for name in rust_lib_kanaru Mpv sqlite3; do
+            if [ ! -f "$APP/Frameworks/$name.framework/$name" ]; then
+              echo "::error::$name.framework is not in the app"
+              failed=1
+            fi
+          done
+          [ $failed = 0 ]
+          symbols=$(nm -gU "$APP/Frameworks/rust_lib_kanaru.framework/rust_lib_kanaru")
+          count=$(grep -c ' _frb' <<< "$symbols" || true)
+          echo "$count bridge symbols in the Rust library"
+          if [ "$count" = 0 ]; then
+            echo "::error::the Rust library exports no bridge functions"
+            exit 1
+          fi
+
+      - name: Pack the IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/artifact" "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$RUNNER_TEMP/artifact/hilody-unsigned.ipa" Payload)
+          printf 'sha=%s\nplatform=ios\n' "$GITHUB_SHA" > "$RUNNER_TEMP/artifact/build-info.txt"
+          ls -l "$RUNNER_TEMP/artifact"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hilody-ios-${{ github.sha }}
+          path: ${{ runner.temp }}/artifact/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+          overwrite: true
+
+      # Flutter and CocoaPods edit the Xcode project on macOS only. Those edits are
+      # committed; when a build makes new ones, apply the patch of this run.
+      - name: Check that the build left ios/ unchanged
+        id: drift
+        if: always()
+        run: |
+          git add --intent-to-add ios
+          git diff --binary -- ios > "$RUNNER_TEMP/ios.patch"
+          if [ -s "$RUNNER_TEMP/ios.patch" ]; then
+            git diff --stat -- ios
+            echo "::error::the build changed ios/: commit the ios-patch artifact (git apply)"
+            exit 1
+          fi
+
+      - if: always() && steps.drift.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-patch
+          path: ${{ runner.temp }}/ios.patch
+          retention-days: 3
+          overwrite: true

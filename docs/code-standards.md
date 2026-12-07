@@ -347,6 +347,11 @@ rebase conflict, take either side and run the two commands again.
   and `// kanaru-local-patch end`; the Rust gate `tool/check_rust` fails when
   `android_environment.dart` lacks the first marker comment, the `'CLANG_PATH'`
   or the `'LIBCLANG_PATH'` entry. A re-vendor of cargokit must re-apply the patch.
+- iOS compiles on CI only (`.github/workflows/ios.yml`): push the commit to `ci-build/ios`.
+  It also runs on `dev` when `ios/`, `rust/`, `lib/src/platform/` or the pubspecs change.
+  Plugins come through Swift Package Manager; only `rust_lib_kanaru` and libmpv are pods.
+  Flutter and CocoaPods edit `ios/` on macOS: a job that fails on "the build changed ios/"
+  uploads the edits as `ios-patch`; `git apply` and commit them.
 - Library code does not `unwrap` (lint); tests may.
 - `cargo clippy --all-targets -- -D warnings` must pass.
 
