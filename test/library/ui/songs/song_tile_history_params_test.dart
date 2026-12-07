@@ -29,6 +29,8 @@ Future<LibraryHarness> _pump(
   bool selected = false,
   bool selectOther = false,
   bool playing = false,
+  bool paused = false,
+  bool column = false,
 }) async {
   final h = await pumpLibrary(
     tester,
@@ -45,8 +47,10 @@ Future<LibraryHarness> _pump(
         .read(librarySelectionProvider.notifier)
         .toggle(const TrackId(999));
   }
-  if (playing) {
-    h.setNowPlaying(NowPlaying(entryId: 1, trackId: track.id, playing: true));
+  if (playing || paused) {
+    h.setNowPlaying(
+      NowPlaying(entryId: 1, trackId: track.id, playing: !paused),
+    );
   }
   await tester.pumpWidget(
     UncontrolledProviderScope(
@@ -59,18 +63,21 @@ Future<LibraryHarness> _pump(
         ],
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: SongTile(
-            info: track,
-            index: 0,
-            ids: [track.id],
-            playContext: const PlayContext(PlayContextKind.songs),
-            showNumber: showNumber,
-            detailLine: detailLine,
-            rank: rank,
-            onDelete: onDelete,
-            unavailable: unavailable,
-            onUnavailableTap: onUnavailableTap,
-            onMenu: onMenu,
+          body: _maybeColumn(
+            column,
+            SongTile(
+              info: track,
+              index: 0,
+              ids: [track.id],
+              playContext: const PlayContext(PlayContextKind.songs),
+              showNumber: showNumber,
+              detailLine: detailLine,
+              rank: rank,
+              onDelete: onDelete,
+              unavailable: unavailable,
+              onUnavailableTap: onUnavailableTap,
+              onMenu: onMenu,
+            ),
           ),
         ),
       ),
@@ -79,6 +86,19 @@ Future<LibraryHarness> _pump(
   await tester.pump();
   return h;
 }
+
+Widget _maybeColumn(bool column, Widget child) => column
+    ? KRowNumberStyleScope(style: KRowNumberStyle.column, child: child)
+    : child;
+
+/// A track that has the number 3.
+TrackInfo _numbered() => TrackInfo(
+  id: trackInfo().id,
+  title: 'So What',
+  status: TrackAvailability.present,
+  relPath: 'a.flac',
+  trackNo: 3,
+);
 
 /// Fill colour of the number / rank badge.
 Color? _badgeFill(WidgetTester tester) {
@@ -107,6 +127,40 @@ void main() {
     testWidgets('replaces "not in library" on a missing row', (tester) async {
       await _pump(tester, unavailable: true, detailLine: '21:42 · gone');
       expect(find.text('21:42 · gone'), findsOneWidget);
+    });
+  });
+
+  group('column style', () {
+    testWidgets('the number column shows bars while playing', (tester) async {
+      await _pump(
+        tester,
+        info: _numbered(),
+        showNumber: true,
+        playing: true,
+        column: true,
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).playing,
+        isTrue,
+      );
+    });
+
+    testWidgets('the number column shows the play glyph while paused', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        info: _numbered(),
+        showNumber: true,
+        paused: true,
+        column: true,
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).playing,
+        isFalse,
+      );
     });
   });
 
