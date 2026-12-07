@@ -168,10 +168,23 @@ Future<PickerLook> expectPicker(
       isTrue,
       reason: '${style.name}: bars although nothing plays',
     );
-    Finder title(String t) => find.descendant(of: card, matching: find.text(t));
-    final y = r.tester.getCenter(bars).dy;
-    expect(y, greaterThan(r.tester.getCenter(title('Alone Again')).dy));
-    expect(y, lessThan(r.tester.getCenter(title('Hardest to Love')).dy));
+    // The card draws its own style, and only the "Too Late" row plays.
+    expect(
+      find.descendant(of: card, matching: find.byType(KCover)),
+      findsNWidgets(style == KRowNumberStyle.onCover ? 3 : 0),
+      reason: '${style.name}: covers',
+    );
+    final playing = r.tester.getRect(
+      find.ancestor(
+        of: find.descendant(of: card, matching: find.text('Too Late')),
+        matching: find.byType(KMiniMediaRow),
+      ),
+    );
+    expect(
+      playing.contains(r.tester.getCenter(bars)),
+      isTrue,
+      reason: '${style.name}: the bars are in the "Too Late" row',
+    );
     // Tick: 18, at the bottom end of the card.
     final tick = find.descendant(of: card, matching: find.byType(KCheckMark));
     expect(tick, findsOneWidget, reason: '${style.name}: one choice mark');

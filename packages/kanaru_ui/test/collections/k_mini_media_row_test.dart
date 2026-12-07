@@ -118,26 +118,6 @@ void main() {
       },
     );
 
-    testWidgets('style comes from the scope when not given', (tester) async {
-      useWindow(tester, const Size(400, 400));
-      await tester.pumpWidget(
-        host(
-          KRowNumberStyleScope(
-            style: KRowNumberStyle.column,
-            child: _wide(
-              const KMiniMediaRow(
-                title: 'Too Late',
-                artist: 'The Weeknd',
-                time: '3:59',
-                number: 2,
-              ),
-            ),
-          ),
-        ),
-      );
-      expect(find.byType(KCover), findsNothing);
-    });
-
     for (final direction in TextDirection.values) {
       testWidgets('${direction.name}: lead at the start, time at the end', (
         tester,
@@ -280,5 +260,137 @@ void main() {
         });
       }
     }
+  });
+
+  group('values of the picture', () {
+    /// Every box the mini row draws, in tree order.
+    List<BoxDecoration> boxes(WidgetTester tester) => [
+      for (final d in tester.widgetList<DecoratedBox>(
+        find.descendant(of: _miniFinder, matching: find.byType(DecoratedBox)),
+      ))
+        if (d.decoration is BoxDecoration) d.decoration as BoxDecoration,
+    ];
+
+    for (final brightness in Brightness.values) {
+      testWidgets('${brightness.name}: badge, veil and bars as the real ones', (
+        tester,
+      ) async {
+        useWindow(tester, const Size(400, 400));
+        await tester.pumpWidget(
+          host(
+            const Column(
+              children: [
+                KCoverNumberBadge(number: 2),
+                SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: KPlayingOverlay(
+                    playing: true,
+                    radius: BorderRadius.all(Radius.circular(6)),
+                  ),
+                ),
+              ],
+            ),
+            brightness: brightness,
+          ),
+        );
+        Color fillOf(Type type) =>
+            (tester
+                        .widget<DecoratedBox>(
+                          find
+                              .descendant(
+                                of: find.byType(type),
+                                matching: find.byType(DecoratedBox),
+                              )
+                              .first,
+                        )
+                        .decoration
+                    as BoxDecoration)
+                .color!;
+        final realBadge = fillOf(KCoverNumberBadge);
+        final realVeil = fillOf(KPlayingOverlay);
+        final realBars = tester
+            .widget<KEqualizerIcon>(
+              find.descendant(
+                of: find.byType(KPlayingOverlay),
+                matching: find.byType(KEqualizerIcon),
+              ),
+            )
+            .color;
+
+        await tester.pumpWidget(
+          host(_wide(_mini(current: true)), brightness: brightness),
+        );
+        final fills = [for (final b in boxes(tester)) b.color];
+        expect(fills, contains(realBadge), reason: 'badge fill');
+        expect(fills, contains(realVeil), reason: 'veil fill');
+        expect(
+          tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).color,
+          realBars,
+          reason: 'bars on the cover',
+        );
+        expect(
+          tester.widget<KCover>(find.byType(KCover)).radius,
+          const BorderRadius.all(Radius.circular(6)),
+        );
+        final radii = [for (final b in boxes(tester)) b.borderRadius];
+        expect(radii, contains(BorderRadius.circular(5)), reason: 'badge');
+        expect(
+          radii,
+          contains(const BorderRadius.all(Radius.circular(6))),
+          reason: 'veil',
+        );
+      });
+    }
+
+    testWidgets('row radius 8 and the time 4 after the text block', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 400));
+      await tester.pumpWidget(host(_wide(_mini())));
+      expect(
+        _miniDecoration(tester).borderRadius,
+        const BorderRadius.all(Radius.circular(8)),
+      );
+      final block = tester.getRect(
+        find.descendant(of: _miniFinder, matching: find.byType(Expanded)),
+      );
+      expect(tester.getRect(find.text('3:59')).left - block.right, 4);
+    });
+
+    testWidgets('column: number 10, medium, soft; bars in the playing ink', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 400));
+      await tester.pumpWidget(
+        host(_wide(_mini(style: KRowNumberStyle.column))),
+      );
+      final scheme = Theme.of(tester.element(_miniFinder)).colorScheme;
+      final number = _style(tester, _miniFinder, '2');
+      expect(number.fontSize, 10);
+      expect(number.fontWeight, FontWeight.w500);
+      expect(number.color, scheme.onSurfaceVariant);
+      expect(number.height! * number.fontSize!, closeTo(14, 0.01));
+
+      await tester.pumpWidget(
+        host(_wide(_mini(style: KRowNumberStyle.column, current: true))),
+      );
+      expect(
+        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).color,
+        KRowColors.playingInk(scheme),
+      );
+    });
+
+    testWidgets('line heights split their leading evenly', (tester) async {
+      useWindow(tester, const Size(400, 400));
+      await tester.pumpWidget(host(_wide(_mini())));
+      for (final t in ['Too Late', 'The Weeknd', '3:59', '2']) {
+        expect(
+          _style(tester, _miniFinder, t).leadingDistribution,
+          TextLeadingDistribution.even,
+          reason: t,
+        );
+      }
+    });
   });
 }

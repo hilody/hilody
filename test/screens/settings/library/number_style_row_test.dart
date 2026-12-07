@@ -124,26 +124,46 @@ void main() {
     expect(style(h), KRowNumberStyle.onCover);
   });
 
-  testWidgets('both previews show playing bars on row 2 while nothing plays', (
+  testWidgets('each card draws its own style, and only "Too Late" plays', (
     tester,
   ) async {
     await openLibrary(tester);
     await tester.tap(find.text('Number style'));
     await tester.pumpAndSettle();
-    for (final name in ['On the cover', 'Number column, no cover']) {
+    const covers = {'On the cover': 3, 'Number column, no cover': 0};
+    for (final MapEntry(key: name, value: coverCount) in covers.entries) {
       final card = _cardFinder(name);
+      final rows = find.descendant(
+        of: card,
+        matching: find.byType(KMiniMediaRow),
+      );
+      expect(rows, findsNWidgets(3), reason: name);
+      expect(
+        [
+          for (var i = 0; i < 3; i++)
+            tester.widget<KMiniMediaRow>(rows.at(i)).current,
+        ],
+        [false, true, false],
+        reason: '$name: which row plays',
+      );
+      expect(
+        find.descendant(of: card, matching: find.byType(KCover)),
+        findsNWidgets(coverCount),
+        reason: '$name: covers',
+      );
       final bars = find.descendant(
         of: card,
         matching: find.byType(KEqualizerIcon),
       );
       expect(bars, findsOneWidget, reason: name);
       expect(tester.widget<KEqualizerIcon>(bars).playing, isTrue);
-      // Row 2: between the first and the third title of that card.
-      Finder title(String t) =>
-          find.descendant(of: card, matching: find.text(t));
-      final y = tester.getCenter(bars).dy;
-      expect(y, greaterThan(tester.getCenter(title('Alone Again')).dy));
-      expect(y, lessThan(tester.getCenter(title('Hardest to Love')).dy));
+      final playing = tester.getRect(
+        find.ancestor(
+          of: find.descendant(of: card, matching: find.text('Too Late')),
+          matching: find.byType(KMiniMediaRow),
+        ),
+      );
+      expect(playing.contains(tester.getCenter(bars)), isTrue, reason: name);
     }
   });
 

@@ -9,13 +9,15 @@ import 'k_row_number_style.dart';
 
 /// A song row drawn small, as a picture inside a preview card (the number
 /// style picker): the look of a [KMediaCard] row at 34 dp, with the same
-/// colours. It is a picture, not a control: no tap, no hover, no semantics of
-/// its own, and its text never follows the text scale.
+/// colours. It is a picture, not a control: no tap, no hover, and its text
+/// never follows the text scale.
 ///
 /// Draws the number as a badge on the cover or as a column in place of the
-/// cover, by [style] (default: the [KRowNumberStyleScope]). A [current] row
-/// shows the playing bars at rest (a veil on the cover, or the column) and the
-/// playing gradient. Animations follow `MediaQuery.disableAnimations`.
+/// cover, by [style]. A [current] row shows the playing bars on a veil on the
+/// cover, or in the column, and the playing gradient. The bars run, and the
+/// texts are read out by screen readers: a caller that shows the row as a
+/// still picture excludes it from semantics and sets
+/// `MediaQuery.disableAnimations`.
 class KMiniMediaRow extends StatelessWidget {
   const KMiniMediaRow({
     super.key,
@@ -24,7 +26,7 @@ class KMiniMediaRow extends StatelessWidget {
     required this.time,
     required this.number,
     this.current = false,
-    this.style,
+    required this.style,
   });
 
   final String title;
@@ -35,8 +37,8 @@ class KMiniMediaRow extends StatelessWidget {
   /// The row of the song that is playing.
   final bool current;
 
-  /// Null reads the [KRowNumberStyleScope].
-  final KRowNumberStyle? style;
+  /// Where the number goes; the row never follows the app-wide setting.
+  final KRowNumberStyle style;
 
   static const double height = 34;
   static const double radius = 8;
@@ -55,8 +57,7 @@ class KMiniMediaRow extends StatelessWidget {
     final soft = current
         ? ink.withValues(alpha: KRowColors.containerSoftAlpha)
         : scheme.onSurfaceVariant;
-    final column =
-        (style ?? KRowNumberStyleScope.of(context)) == KRowNumberStyle.column;
+    final column = style == KRowNumberStyle.column;
 
     // Letter spacing stays the theme's (the list rows add none either); line
     // heights split their leading evenly, as CSS does.

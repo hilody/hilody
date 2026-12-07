@@ -2,20 +2,17 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Picture on a card of the "Number style" picker: three small rows
-/// ([KMiniMediaRow]) in [style], [rowHeight] high with [rowGap] between, as
-/// wide as the space they get. Row 2 is the current one and shows the playing
-/// bars at rest (no playback provider, no animation), whatever plays.
+/// ([KMiniMediaRow]) in [style], [KMiniMediaRow.height] high with [rowGap]
+/// between, as wide as the space they get. Row 2 is the current one and shows
+/// the playing bars at rest (no playback provider, no animation), whatever
+/// plays.
 class NumberStylePreview extends StatelessWidget {
   const NumberStylePreview({super.key, required this.style});
 
   final KRowNumberStyle style;
 
-  /// Height of a row in the picture, and the gap between rows.
-  static const double rowHeight = KMiniMediaRow.height;
+  /// Gap between rows in the picture.
   static const double rowGap = 3;
-
-  /// Height of the whole picture, whatever the card's width.
-  static const double height = 3 * rowHeight + 2 * rowGap;
 
   // Popular English songs (sample data rule); "Too Late" is the current row.
   static const _rows = <({String title, String artist, String time})>[
