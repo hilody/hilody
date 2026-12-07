@@ -8202,6 +8202,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsRemoveKeepLrc => 'The .lrc files written next to songs';
 
   @override
+  String get pluginsRemoveKeepSongsAgain =>
+      'Songs of this source in playlists, Favorites and history (they cannot play until it is installed again)';
+
+  @override
+  String get pluginsRemoveKeepSongs =>
+      'Songs of this source in playlists, Favorites and history';
+
+  @override
+  String get pluginsRemoveKeepCovers =>
+      'Covers already downloaded for those songs';
+
+  @override
   String get pluginsRemoveKeep => 'Kept';
 
   @override

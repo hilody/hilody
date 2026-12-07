@@ -7,8 +7,8 @@ import '../../../plugins/state/install_ops.dart';
 import '../common/reason_box.dart';
 
 /// Body of the "Gỡ {tên}?" confirm: who wrote it and which version, then what
-/// goes and (for a lyrics or translate plugin) what stays. Only what is true
-/// now is listed; nothing else is promised.
+/// goes and (for a lyrics, translate or music source plugin) what stays. Only
+/// what is true now is listed; nothing else is promised.
 class RemovePluginDetails extends StatelessWidget {
   const RemovePluginDetails({
     super.key,
@@ -63,6 +63,17 @@ class RemovePluginDetails extends StatelessWidget {
                   ? l10n.pluginsRemoveKeepLyrics(savedLyrics)
                   : l10n.pluginsRemoveKeepPinned,
               l10n.pluginsRemoveKeepLrc,
+            ],
+          ),
+        if (preview.kind == PluginKind.streaming)
+          ReasonBox(
+            error: false,
+            title: l10n.pluginsRemoveKeep,
+            lines: [
+              preview.fromRepository
+                  ? l10n.pluginsRemoveKeepSongsAgain
+                  : l10n.pluginsRemoveKeepSongs,
+              l10n.pluginsRemoveKeepCovers,
             ],
           ),
         if (preview.kind == PluginKind.aiChat)

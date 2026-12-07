@@ -10,8 +10,8 @@ void main() {
   late Directory root;
   late DiskLru lru;
   var now = DateTime.utc(2026, 12, 5, 12);
-  final group = coverGroupName('install', 1);
-  final other = coverGroupName('install', 2);
+  final group = coverGroupName('install', 'install:1');
+  final other = coverGroupName('install', 'install:2');
   String item(int n) => n.toRadixString(16).padLeft(64, '0');
   String key(int n) => 'ab/${n.toRadixString(16).padLeft(32, '0')}';
 
@@ -215,11 +215,11 @@ void main() {
     expect(filesOf(group).where((n) => !n.startsWith('.')), isEmpty);
   });
 
-  test('sweep keeps only the groups it is given', () async {
+  test('knownGroups lists the folders, and a purge removes one', () async {
     await put(1);
     await put(2, g: other);
-    final gone = await lru.sweep({other});
-    expect(gone, [group]);
+    expect(await lru.knownGroups(), {group, other});
+    await lru.purgeGroup(group);
     expect(Directory('${root.path}/$group').existsSync(), isFalse);
     expect(await lru.lookup(other, item(2)), isNotNull);
     expect(lru.totalBytes, 150);
@@ -334,7 +334,7 @@ void main() {
       final dir = await lru.newRootTempDir();
       expect(dir.parent.path, root.path);
       expect(dir.path.split('/').last.startsWith(coverTempPrefix), isTrue);
-      expect(await lru.sweep({}), isEmpty);
+      expect(await lru.knownGroups(), isEmpty);
       expect(dir.existsSync(), isTrue);
       await make().scan();
       expect(dir.existsSync(), isFalse);

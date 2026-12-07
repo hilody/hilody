@@ -7665,6 +7665,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsRemoveKeepLrc => 'File .lrc đã ghi cạnh bài';
 
   @override
+  String get pluginsRemoveKeepSongsAgain =>
+      'Bài của nguồn này trong playlist, Yêu thích và lịch sử (không phát được tới khi cài lại)';
+
+  @override
+  String get pluginsRemoveKeepSongs =>
+      'Bài của nguồn này trong playlist, Yêu thích và lịch sử';
+
+  @override
+  String get pluginsRemoveKeepCovers => 'Ảnh bìa đã tải của các bài đó';
+
+  @override
   String get pluginsRemoveKeep => 'Vẫn giữ';
 
   @override
