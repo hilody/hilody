@@ -2,6 +2,9 @@ name: Flutter setup
 description: Flutter SDK, workspace pub get and the sqlite3 hook download restore, shared by every Flutter job.
 
 inputs:
+  cache:
+    description: Cache the Flutter SDK and the pub packages ('true' or 'false').
+    default: 'true'
   sqlite3-cache:
     description: Restore the sqlite3 hook download ('true' or 'false').
     default: 'true'
@@ -21,7 +24,7 @@ runs:
       with:
         flutter-version: 3.47.4
         channel: stable
-        cache: true
+        cache: ${{ inputs.cache }}
         pub-cache-key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
 
     - name: Resolve workspace
@@ -37,7 +40,7 @@ runs:
       run: |
         version=$(awk '/^  sqlite3:$/{f=1} f&&/^    version:/{gsub(/"/,"",$2); print $2; exit}' pubspec.lock)
         file="${PUB_CACHE:-$HOME/.pub-cache}/hosted/pub.dev/sqlite3-${version}/lib/src/hook/asset_hashes.dart"
-        tag=$(grep -oP "releaseTag = '\K[^']+" "$file" 2>/dev/null || true)
+        tag=$(sed -n "s/.*releaseTag = '\([^']*\)'.*/\1/p" "$file" 2>/dev/null || true)
         if [ -z "$tag" ]; then
           echo "::warning::sqlite3 release tag not found in $file"
           tag=unknown

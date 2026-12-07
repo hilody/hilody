@@ -29,9 +29,10 @@ The seed is the play triangle colour: as a tonal-spot seed only its hue counts, 
 | `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` | Android adaptive icon: background colour `ic_launcher_background` (`values/ic_launcher_colors.xml`), foreground `drawable/ic_launcher_foreground.xml`, themed icon `drawable/ic_launcher_monochrome.xml` |
 | `android/app/src/main/res/mipmap-*/ic_launcher.png` | Legacy launcher PNGs (API < 26), the master squircle |
 | `android/app/src/main/res/drawable/ic_stat_kanaru.xml` | Status-bar icon of the playback notification: the symbolic glyph |
+| `ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png` | iOS icons, from `svg/hilody-avatar-square.svg` without an alpha channel (iOS rounds the corners itself) |
 | `packages/kanaru_ui/lib/src/widgets/kanaru_logo.dart` | In-app logo `KanaruLogo` |
 
-Paths in the last four rows are from the repository root.
+Paths in the last five rows are from the repository root.
 
 ## Decisions
 

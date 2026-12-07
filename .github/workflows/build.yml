@@ -5,6 +5,7 @@ name: Build
 #   ci-build/android      APK, arm64-v8a only
 #   ci-build/android-all  APK, every release ABI
 #   ci-build/linux        Linux bundle, built on plain Ubuntu (no /nix/store paths)
+#   ci-build/ios          unsigned IPA (ios.yml)
 # The branches are reused by force push, so their caches are found again by the next build.
 # `push` reads this file from the pushed commit, so it does not have to be on the default
 # branch. No concurrency group: builds of different commits must not cancel each other.
@@ -15,6 +16,7 @@ on:
       - ci-build/android
       - ci-build/android-all
       - ci-build/linux
+      - ci-build/ios
 
 permissions:
   contents: read
@@ -24,6 +26,11 @@ defaults:
     shell: bash # with pipefail
 
 jobs:
+  ios:
+    name: iOS
+    if: github.ref_name == 'ci-build/ios'
+    uses: ./.github/workflows/ios.yml
+
   android:
     name: Android
     if: github.ref_name == 'ci-build/android' || github.ref_name == 'ci-build/android-all'

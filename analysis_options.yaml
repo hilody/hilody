@@ -17,6 +17,7 @@ analyzer:
     - lib/l10n/gen/**
     - "**/*.g.dart"
     - "**/*.drift.dart"
+    - ios/**
   errors:
     avoid_dynamic_calls: error
 
