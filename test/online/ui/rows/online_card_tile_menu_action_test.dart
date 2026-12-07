@@ -58,13 +58,19 @@ void main() {
       await MenuRig(capabilities: all).pump(tester, _tile(_card(kind)));
       final perform = _action(tester);
       expect(perform, isNotNull);
+      expect(find.text(_en.libraryShuffle), findsNothing);
+      expect(find.text(_en.libraryFavoriteAdd), findsNothing);
       perform!();
       await settleMenu(tester);
-      // Only the card menu has Shuffle; only the song menu lacks it.
-      expect(
-        find.text(_en.libraryShuffle),
-        kind == OnlineCardKind.track ? findsNothing : findsOneWidget,
-      );
+      // Only the card menu has Shuffle; only the song menu has the favourite
+      // entry. Neither is on screen before the action is performed.
+      if (kind == OnlineCardKind.track) {
+        expect(find.text(_en.libraryFavoriteAdd), findsOneWidget);
+        expect(find.text(_en.libraryShuffle), findsNothing);
+      } else {
+        expect(find.text(_en.libraryShuffle), findsOneWidget);
+        expect(find.text(_en.libraryFavoriteAdd), findsNothing);
+      }
       handle.dispose();
     });
   }
