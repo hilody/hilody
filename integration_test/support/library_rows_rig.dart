@@ -98,6 +98,26 @@ class RowsRig {
         (w is SongGridCardPlaceholder && w.onRetry == null),
   );
 
+  /// A row or card that is loaded (not a placeholder): the first real item of
+  /// the page on screen.
+  Finder get loadedItems => find.byWidgetPredicate(
+    (w) => (w is KMediaCard && !w.loading) || w is KGridCard,
+  );
+
+  /// Waits for the page's first loaded item and its vertical list, so the
+  /// list picked next is the page's own and not a progress state or the page
+  /// before.
+  Future<void> waitForItems() => app.pumpUntil(
+    () =>
+        loadedItems.evaluate().isNotEmpty &&
+        find
+            .byType(Scrollable)
+            .evaluate()
+            .any((e) => (e.widget as Scrollable).axis == Axis.vertical),
+    what: 'the first loaded row or card of the page',
+    timeout: const Duration(seconds: 120),
+  );
+
   /// The text [title] inside a row or grid card, never anywhere on screen
   /// (the player bar shows the playing title too).
   Finder rowText(String title) => find.descendant(
@@ -137,13 +157,7 @@ class RowsRig {
   /// built (lists build lazily and the phone has songs of its own: never
   /// assume positions).
   Future<void> reveal(String title) async {
-    await app.pumpUntil(
-      () => find
-          .byType(Scrollable)
-          .evaluate()
-          .any((e) => (e.widget as Scrollable).axis == Axis.vertical),
-      what: 'a vertical list',
-    );
+    await waitForItems();
     await scrollTo(
       tester,
       rowText(title),

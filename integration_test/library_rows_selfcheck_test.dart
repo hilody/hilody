@@ -177,7 +177,9 @@ void main() {
       Error.throwWithStackTrace(e, st);
     }
     await restore();
-  }, timeout: const Timeout(Duration(minutes: 15)));
+    // Long phone libraries make the scrolling slow; it must stay under the
+    // 30 minute default of it-run.sh so the cleanup above still runs.
+  }, timeout: const Timeout(Duration(minutes: 28)));
 }
 
 /// Plays written by this test (and found again by their device id).

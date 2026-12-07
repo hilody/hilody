@@ -13,7 +13,7 @@ import 'package:kanaru/src/library/ui/selection/selection_row.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:flutter/widgets.dart'
-    show Center, Column, MainAxisSize, Scrollable, SizedBox;
+    show Center, Column, MainAxisSize, SizedBox;
 
 import 'package:kanaru_ui/kanaru_ui.dart' show KMediaCard;
 
@@ -154,10 +154,7 @@ Future<void> unknownArtistStates(RowsRig r) async {
         (w is AlbumCard && w.album.title == rowsBareAlbumTitle) ||
         (w is AlbumTile && w.album.title == rowsBareAlbumTitle),
   );
-  await r.app.pumpUntil(
-    () => find.byType(Scrollable).evaluate().isNotEmpty,
-    what: 'the albums list',
-  );
+  await r.waitForItems();
   await scrollTo(r.tester, bare, r.listScrollable(), loading: r.loadingRows);
   await r.settle();
   expect(
