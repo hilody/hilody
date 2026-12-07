@@ -169,6 +169,26 @@ void main() {
     expect(last.bottom, lessThanOrEqualTo(300));
   });
 
+  testWidgets(
+    'in a low window Down shows the whole second card, Up the first',
+    (tester) async {
+      await _open(tester, const Size(400, 300));
+      final cards = find.byType(KSeekStyleCard);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      final second = tester.getRect(cards.last);
+      expect(second.bottom, lessThanOrEqualTo(300), reason: 'end in view');
+      expect(second.top, greaterThanOrEqualTo(0));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pumpAndSettle();
+      final first = tester.getRect(cards.first);
+      expect(first.top, greaterThanOrEqualTo(0), reason: 'start in view');
+      expect(first.bottom, lessThanOrEqualTo(300));
+    },
+  );
+
   testWidgets('200 % text in a low window scrolls too', (tester) async {
     await _open(tester, const Size(400, 400), textScale: 2);
     expect(tester.takeException(), isNull);
