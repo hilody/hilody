@@ -73,14 +73,10 @@ void main() {
     h.router.push(SettingsPaths.about);
     await tester.pumpAndSettle();
     final scaffold = find.byType(SettingsScaffold);
-    final ground = tester
-        .widgetList<ColoredBox>(
-          find.ancestor(of: scaffold, matching: find.byType(ColoredBox)),
-        )
-        .map((b) => b.color)
-        .toList();
+    final ground = find.byKey(KDetailPage.groundKey);
     final surface = Theme.of(tester.element(scaffold)).colorScheme.surface;
-    expect(ground, contains(surface));
+    expect(tester.widget<ColoredBox>(ground).color, surface);
+    expect(tester.getRect(ground), tester.getRect(scaffold));
     expect(surface.a, 1.0);
   });
 

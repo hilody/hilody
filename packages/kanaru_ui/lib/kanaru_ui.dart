@@ -3,6 +3,7 @@ library;
 
 export 'src/icons/k_icons.dart';
 export 'src/layout/form_factor.dart';
+export 'src/layout/k_page_bleed.dart';
 export 'src/selection/song_click.dart';
 export 'src/theme/k_row_colors.dart';
 export 'src/theme/kanaru_theme.dart';
