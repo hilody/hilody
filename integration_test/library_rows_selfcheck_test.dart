@@ -39,8 +39,8 @@ import 'support/library_rows_rig.dart';
 /// Most played / History are written through the app's own play log
 /// (device id `rows-selfcheck`) and removed at the end. Repeat is set to
 /// "one" so the 3 s fixtures keep playing, and the stored repeat mode is put
-/// back (a counted repeat, which is not stored, is lost). The queue is
-/// replaced and playback paused: the previous queue is not restored, and the
+/// back (a counted repeat is stored too, and `setRepeat` resets it to 0).
+/// The queue is replaced and playback paused: the previous queue is not restored, and the
 /// replaced queue goes into the saved queues, which keep the newest 20, so
 /// with 20 already saved the oldest one is dropped.
 ///

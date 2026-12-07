@@ -65,6 +65,7 @@ Future<void> queueStates(RowsRig r) async {
     );
 
     await r.waitForPlaying(true);
+    await r.waitForMark(r.ov(find.byType(KEqualizerIcon)), playing: true);
     await r.settle();
     expect(mark().playing, isTrue, reason: 'bars while playing');
     expect(mark().color, Colors.white, reason: 'the mark is white');
@@ -81,6 +82,7 @@ Future<void> queueStates(RowsRig r) async {
 
     await player.pause();
     await r.waitForPlaying(false);
+    await r.waitForMark(r.ov(find.byType(KEqualizerIcon)), playing: false);
     await r.settle();
     expect(mark().playing, isFalse, reason: 'play glyph while paused');
     expect(mark().color, Colors.white);
@@ -110,11 +112,7 @@ Future<void> queueStates(RowsRig r) async {
     await r.shot('queue-selecting-current');
     r.selection.clear();
     await r.settle();
-    expect(
-      r.ov(find.byType(KEqualizerIcon)),
-      findsOneWidget,
-      reason: 'bars return',
-    );
+    await r.waitForMark(r.ov(find.byType(KEqualizerIcon)), playing: true);
   } finally {
     remove();
   }
@@ -153,6 +151,7 @@ Future<void> songsViewStates(RowsRig r) async {
               )
               .current;
     await r.waitForPlaying(true);
+    await r.waitForMark(bars(), playing: true);
     expect(bars(), findsOneWidget, reason: '${view.name}: playing bars');
     expect(stillCurrent(), isTrue, reason: '${view.name}: current row');
     await r.shot('songs-${view.name}-playing');
@@ -169,6 +168,8 @@ Future<void> songsViewStates(RowsRig r) async {
     await r.shot('songs-${view.name}-selecting-current');
     r.selection.clear();
     await r.settle();
+    await r.waitForMark(bars(), playing: true);
     expect(bars(), findsOneWidget, reason: '${view.name}: bars return');
   }
+  await views.setView(BrowseList.songs, CollectionView.list);
 }

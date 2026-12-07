@@ -18,6 +18,7 @@ import 'package:path_provider/path_provider.dart'
     show getExternalStorageDirectory;
 
 import 'harness.dart';
+import 'library_rows_scroll.dart';
 
 /// Titles of the synthetic fixtures this self-check needs (see
 /// `tool/make_fixtures.sh`).
@@ -130,18 +131,21 @@ class RowsRig {
           .any((e) => (e.widget as Scrollable).axis == Axis.vertical),
       what: 'a vertical list',
     );
-    final list = listScrollable();
-    tester.state<ScrollableState>(list).position.jumpTo(0);
-    await tester.pump();
-    // `.first`: History lists a song once per play, so the title repeats.
-    await tester.scrollUntilVisible(
-      rowText(title).first,
-      300,
-      scrollable: list,
-      maxScrolls: 400,
-    );
+    await scrollTo(tester, rowText(title), listScrollable());
     await settle();
   }
+
+  /// Waits until [icons] is one playing mark with the state [playing]: the
+  /// 3 s fixtures loop, and playback may read "not playing" for a moment.
+  Future<void> waitForMark(Finder icons, {required bool playing}) =>
+      app.pumpUntil(
+        () {
+          final marks = tester.widgetList<KEqualizerIcon>(icons).toList();
+          return marks.length == 1 && marks.single.playing == playing;
+        },
+        what: 'the playing mark to be ${playing ? 'playing' : 'paused'}',
+        timeout: const Duration(seconds: 20),
+      );
 
   /// Makes the row of [title] painted: scrolls to it only when it is not
   /// built now (a lazy list or the phone's long page may have moved on).

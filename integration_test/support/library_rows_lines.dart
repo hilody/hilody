@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/domain/browse/list_sort.dart';
+import 'package:kanaru/src/library/domain/browse/list_view_prefs.dart';
 import 'package:kanaru/src/library/domain/library_tabs.dart';
+import 'package:kanaru/src/library/state/browse/list_prefs_providers.dart';
 import 'package:kanaru/src/ai/ui/track_row.dart';
 import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
 import 'package:kanaru/src/library/domain/browse/browse_items.dart';
@@ -10,11 +13,12 @@ import 'package:kanaru/src/library/ui/selection/selection_row.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:flutter/widgets.dart'
-    show Center, Column, MainAxisSize, Scrollable, ScrollableState, SizedBox;
+    show Center, Column, MainAxisSize, Scrollable, SizedBox;
 
 import 'package:kanaru_ui/kanaru_ui.dart' show KMediaCard;
 
 import 'library_rows_rig.dart';
+import 'library_rows_scroll.dart';
 
 /// Album page: number badges, empty third line, the same at 200 % text, and
 /// while selecting (the selected row hides its number).
@@ -112,6 +116,11 @@ Future<void> mostPlayedStates(RowsRig r) async {
 /// album without artist and year in Albums, and the AI chat song row.
 Future<void> unknownArtistStates(RowsRig r) async {
   final unknown = r.l10n.libraryInfoUnknownArtist;
+  // The rows are read as list rows: an earlier pass or the user may have
+  // left Songs as a grid.
+  await r.container
+      .read(libraryListViewsProvider.notifier)
+      .setView(BrowseList.songs, CollectionView.list);
   await r.go(LibraryLocations.list(LibraryTab.songs));
   await r.reveal(rowsNoArtist);
   expect(r.cardWidget(rowsNoArtist).line2, unknown, reason: 'Songs row');
@@ -149,15 +158,7 @@ Future<void> unknownArtistStates(RowsRig r) async {
     () => find.byType(Scrollable).evaluate().isNotEmpty,
     what: 'the albums list',
   );
-  final list = r.listScrollable();
-  r.tester.state<ScrollableState>(list).position.jumpTo(0);
-  await r.tester.pump();
-  await r.tester.scrollUntilVisible(
-    bare.first,
-    300,
-    scrollable: list,
-    maxScrolls: 400,
-  );
+  await scrollTo(r.tester, bare, r.listScrollable());
   await r.settle();
   expect(
     find.descendant(of: bare.first, matching: find.text(unknown)),
