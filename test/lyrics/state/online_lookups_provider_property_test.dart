@@ -87,6 +87,8 @@ class _World {
     ];
     for (final p in plugins) {
       h.runner.on(p, 'search', (_, _) => _pend(plugin: true));
+      // A result without inline lyrics is fetched: an instrumental song.
+      h.runner.answer(p, 'lyrics', lyricsAnswer(instrumental: true));
     }
     if (src != null) h.sourceLyrics.on(src!, (_) => _pend(plugin: false));
     started = rnd.nextBool();
@@ -110,6 +112,7 @@ class _World {
     await Future.wait(taps);
     await h.advance(const Duration(seconds: 2));
     _check('at the end');
+    await _checkBestCached();
     if (h.sourceLyrics.maxInFlightPerItem > 1) {
       _fail('two runs of one item at once');
     }
@@ -134,22 +137,27 @@ class _World {
   }
 
   RunOutcome _answer(bool plugin) {
-    final k = rnd.nextInt(6);
+    final k = rnd.nextInt(9);
+    final words = rnd.nextInt(3);
     if (plugin) {
       return switch (k) {
-        0 || 1 => searchAnswer([]),
-        2 || 3 => searchAnswer([
-          searchItem(id: 'r', lyrics: '[00:01.00] words ${rnd.nextInt(3)}'),
+        0 => searchAnswer([]),
+        1 || 2 => searchAnswer([
+          searchItem(id: 'r', lyrics: '[00:01.00] words $words'),
         ]),
-        4 => const RunFailed(RunFailReason.timeout),
+        3 || 4 => searchAnswer([searchItem(id: 'r', lyrics: 'words $words')]),
+        5 => searchAnswer([searchItem(id: 'r')]),
+        6 || 7 => const RunFailed(RunFailReason.timeout),
         _ => const RunBusy(),
       };
     }
     return switch (k) {
       0 => lyricsAnswer(),
-      1 || 2 => lyricsAnswer(synced: '[00:01.00] words ${rnd.nextInt(3)}'),
-      3 => const RunFailed(RunFailReason.timeout),
-      4 => RunPaused(h.clock.add(const Duration(minutes: 2))),
+      1 || 2 => lyricsAnswer(synced: '[00:01.00] words $words'),
+      3 => lyricsAnswer(plain: 'words $words'),
+      4 => lyricsAnswer(instrumental: true),
+      5 || 6 => const RunFailed(RunFailReason.timeout),
+      7 => RunPaused(h.clock.add(const Duration(minutes: 2))),
       _ => const RunBusy(),
     };
   }
@@ -287,6 +295,71 @@ class _World {
       if (pending.isEmpty && i > 2) break;
     }
     await h.advance(const Duration(seconds: 2));
+  }
+
+  /// What shows is the best usable cached result, worked out here from the
+  /// rows: the first synced text in list order, else the first text, else
+  /// the first instrumental; a refused result is not usable.
+  Future<void> _checkBestCached() async {
+    final track = tracks[playing];
+    final facts = h.container.read(lyricsFactsProvider(track)).value;
+    if (facts == null) return;
+    final rejected = h.container.read(lyricsRejectsProvider(track)).value;
+    final target = lookupTargetOf(
+      facts,
+      h.container.read(playingSourceProvider(track)),
+    );
+    final rows = [
+      ...await h.container.read(
+        onlineCacheEntriesProvider(target.cacheKey).future,
+      ),
+      if (facts.item != null)
+        ...await h.container.read(
+          onlineCacheEntriesProvider(facts.item!.cacheKey).future,
+        ),
+    ];
+    final order = [
+      for (final s in sourcesForTrack(
+        h.container.read(lyricsSourceListProvider),
+        h.container.read(playingSourceProvider(track)),
+      ))
+        s.id,
+    ];
+    final usable = [
+      for (final id in order)
+        for (final e in rows)
+          if (e.providerId == id &&
+              e.hasResult &&
+              !(rejected?.refuses(e) ?? false))
+            e,
+    ];
+    String? expected;
+    for (final e in usable) {
+      if (e.text?.synced ?? false) {
+        expected = '${e.providerId}:synced';
+        break;
+      }
+    }
+    for (final e in usable) {
+      if (expected == null && e.text != null) {
+        expected = '${e.providerId}:plain';
+      }
+    }
+    for (final e in usable) {
+      if (expected == null && e.instrumental) {
+        expected = '${e.providerId}:instrumental';
+      }
+    }
+    final state = subs[playing]!.read();
+    final got = switch (state) {
+      LyricsShown(:final lyrics) when lyrics.online != null =>
+        '${lyrics.online!.providerId}:${lyrics.synced ? 'synced' : 'plain'}',
+      LyricsInstrumental(:final ref) => '${ref.providerId}:instrumental',
+      _ => null,
+    };
+    if (expected != null && got != expected) {
+      _fail('shows $got, the best cached is $expected');
+    }
   }
 
   /// A tap that has not returned is running its item (or the job runs it).

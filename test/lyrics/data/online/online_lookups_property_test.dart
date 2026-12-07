@@ -96,23 +96,71 @@ class _World {
       _fail('a run is marked running while no job asks');
     }
     await _checkEnds();
+    await _checkBestCached();
     final runs = r.runner.calls.length + r.sourceLyrics.calls.length;
     if (runs > _maxRuns) _fail('$runs runs: the lookup keeps asking');
+  }
+
+  /// What shows is the best usable cached result by the order of the plan,
+  /// worked out here from the rows: the first synced text in list order, else
+  /// the first text, else the first instrumental. A refused result is not
+  /// usable.
+  Future<void> _checkBestCached() async {
+    final set = RejectedSet.of(await r.rejects.list(track));
+    final rejected = RejectedResults(refs: set.refs, hashes: set.hashes);
+    final usable = [
+      for (final s in r.sources)
+        for (final e in await _entries())
+          if (e.providerId == s.id && e.hasResult && !rejected.refuses(e)) e,
+    ];
+    String? expected;
+    for (final e in usable) {
+      if (e.text?.synced ?? false) {
+        expected = '${e.providerId}:synced';
+        break;
+      }
+    }
+    for (final e in usable) {
+      if (expected == null && e.text != null) {
+        expected = '${e.providerId}:plain';
+      }
+    }
+    for (final e in usable) {
+      if (expected == null && e.instrumental) {
+        expected = '${e.providerId}:instrumental';
+      }
+    }
+    final state = (await _resolve()).state;
+    final got = switch (state) {
+      LyricsShown(:final lyrics) =>
+        '${lyrics.online!.providerId}:${lyrics.synced ? 'synced' : 'plain'}',
+      LyricsInstrumental(:final ref) => '${ref.providerId}:instrumental',
+      _ => null,
+    };
+    if (got != expected) _fail('shows $got, the best cached is $expected');
   }
 
   /// An end that is live while a source that can be asked has no running wait
   /// must have a wake time, or it never expires.
   Future<void> _checkEnds() async {
     final end = r.outcomes[target.jobKey];
-    if (end == null || end.wakeAt != null) return;
+    if (end == null || end.liveUntil != null) return;
     final set = RejectedSet.of(await r.rejects.list(track));
+    final rejected = RejectedResults(refs: set.refs, hashes: set.hashes);
+    final cached = await _entries();
     final o = openSources(
       sources: r.sources,
-      cache: await _entries(),
+      cache: cached,
       now: r.clock,
-      duration: const Duration(seconds: 200),
-      rejected: RejectedResults(refs: set.refs, hashes: set.hashes),
+      rejected: rejected,
       searchable: true,
+      shown: lyricsFromCache(
+        cached,
+        r.sources,
+        const Duration(seconds: 200),
+        rejected,
+      ),
+      resting: r.backoff.restingOf(target.jobKey).keys.toSet(),
       started: r.started,
     );
     final backoff = r.backoff.snapshot();
@@ -161,6 +209,8 @@ class _World {
     );
     for (final p in plugins) {
       r.runner.on(p.id, 'search', (_, _) => _pend(plugin: true));
+      // A result without inline lyrics is fetched: an instrumental song.
+      r.runner.answer(p.id, 'lyrics', lyricsAnswer(instrumental: true));
     }
     r.sourceLyrics.on('own', (_) => _pend(plugin: false));
   }
@@ -172,22 +222,27 @@ class _World {
   }
 
   RunOutcome _answer(bool plugin) {
-    final kind = rnd.nextInt(6);
+    final kind = rnd.nextInt(9);
+    final words = rnd.nextInt(3);
     if (plugin) {
       return switch (kind) {
-        0 || 1 => searchAnswer([]),
-        2 || 3 => searchAnswer([
-          searchItem(id: 'r', lyrics: '[00:01.00] words ${rnd.nextInt(3)}'),
+        0 => searchAnswer([]),
+        1 || 2 => searchAnswer([
+          searchItem(id: 'r', lyrics: '[00:01.00] words $words'),
         ]),
-        4 => const RunFailed(RunFailReason.timeout),
+        3 || 4 => searchAnswer([searchItem(id: 'r', lyrics: 'words $words')]),
+        5 => searchAnswer([searchItem(id: 'r')]),
+        6 || 7 => const RunFailed(RunFailReason.timeout),
         _ => const RunBusy(),
       };
     }
     return switch (kind) {
       0 => lyricsAnswer(),
-      1 || 2 => lyricsAnswer(synced: '[00:01.00] words ${rnd.nextInt(3)}'),
-      3 => const RunFailed(RunFailReason.timeout),
-      4 => RunPaused(r.clock.add(const Duration(minutes: 2))),
+      1 || 2 => lyricsAnswer(synced: '[00:01.00] words $words'),
+      3 => lyricsAnswer(plain: 'words $words'),
+      4 => lyricsAnswer(instrumental: true),
+      5 || 6 => const RunFailed(RunFailReason.timeout),
+      7 => RunPaused(r.clock.add(const Duration(minutes: 2))),
       _ => const RunBusy(),
     };
   }

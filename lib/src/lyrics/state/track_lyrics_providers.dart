@@ -171,6 +171,13 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
     started: started,
     trackDuration: f?.duration,
     backoff: ref.read(onlineBackoffProvider).snapshot(),
+    // Read from the same object (a read, like the snapshot): a rest changes
+    // no recompute, the end that records it does.
+    resting: ref
+        .read(onlineBackoffProvider)
+        .restingOf(target?.jobKey ?? '')
+        .keys
+        .toSet(),
     lookup: outcome,
     rejected: rejects.value ?? const RejectedResults(),
     sourcesLoaded: sourcesLoaded,

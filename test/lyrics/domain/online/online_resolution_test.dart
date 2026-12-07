@@ -18,7 +18,7 @@ const _local = Lyrics(
   origin: LyricsOrigin.tag,
 );
 
-const _text = OnlineText([LyricLine(Duration.zero, 'online')], synced: false);
+const _text = OnlineText([LyricLine(Duration.zero, 'online')], synced: true);
 
 LyricsSource _source(
   String id, {

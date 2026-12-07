@@ -47,7 +47,8 @@ void main() {
         expect((await r.resolve(target)).sourcesToAsk, contains('own'));
       });
 
-      test('the backoff of the source ends while LRCLIB $name', () async {
+      test('the backoff of the source ends while LRCLIB $name: the source is '
+          'asked in that walk', () async {
         r.sources = [ownSource(), fakeSource('a')];
         r.backoff.failed('own', network: true);
         r.clock = r.clock.add(const Duration(seconds: 55));
@@ -55,13 +56,20 @@ void main() {
         r.runner.on('a', 'search', (_, _) => gate.future);
         r.lookups.watch(target);
         await r.settle();
+        expect(r.sourceLyrics.callsOf('own'), 0);
         r.clock = r.clock.add(const Duration(seconds: 10));
         gate.complete(answer);
         await r.settle();
         expect(await r.isStuck(target), isFalse);
-        // The end must expire: ten minutes later the source is asked.
+        // The rule is asked anew after every answer: the source, whose wait
+        // is over by now, is asked by the same walk.
+        expect(r.sourceLyrics.callsOf('own'), 1);
+        // Ten minutes later only a source that failed is still to ask.
         r.clock = r.clock.add(const Duration(minutes: 10));
-        expect((await r.resolve(target)).sourcesToAsk, contains('own'));
+        expect(
+          (await r.resolve(target)).sourcesToAsk,
+          answer is RunFailed ? ['a'] : isEmpty,
+        );
       });
     }
 

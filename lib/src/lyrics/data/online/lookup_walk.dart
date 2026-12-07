@@ -89,42 +89,68 @@ class LookupWalk {
 
   bool _stale(LookupJob job, int epoch) => disposed() || job.outdated(epoch);
 
-  /// Walks the sources of [job] once, from fresh rows, and returns how it
-  /// ended. It records nothing and publishes nothing: the service does, in the
-  /// same synchronous step as its dirty check.
+  /// Walks the sources of [job] once and returns how it ended. It records
+  /// nothing and publishes nothing: the service does, in the same synchronous
+  /// step as its dirty check.
+  ///
+  /// One loop, the rule asked anew before every question: read the rows, pick
+  /// what shows, [openSources]; ask the first open source that can be asked,
+  /// is not in backoff and was not tried in this walk; write its answer; go
+  /// again. None left: the end is built from that same [OpenSources]. So a
+  /// result, a rest, a row a tap wrote and the started gate all count at the
+  /// next step, and nothing is asked twice in a walk.
   Future<WalkResult> walk(LookupJob job, int epoch) async {
     final target = job.target;
     final cancel = job.cancel;
+    final song = target.jobKey;
     job.read
       ..clear()
       ..addAll(job.tracks.keys);
     final rejected = await _rejectedOf(job);
-    final entries = await _entriesOf(target);
-    if (_stale(job, epoch)) return const WalkLeft();
-    final sources = sourcesOf(target);
-    final shown = lyricsFromCache(
-      entries,
-      sources,
-      target.query.duration,
-      rejected,
-    );
-    final o = openSources(
-      sources: sources,
-      cache: entries,
-      now: clock(),
-      duration: target.query.duration,
-      rejected: rejected,
-      searchable: target.searchable,
-      shownAt: shownSourceIndex(shown, sources),
-      started: job.tracks.keys.any(started),
-    );
     // Sources that failed or were skipped in this lookup.
     final transient = <String, SourceBackoff>{};
+    // Sources that gave a result (a row, a miss, a refused text).
     final answered = <String>{};
-    var refusedMiss = false;
-    for (final source in o.open) {
+    // Sources asked or passed over in this walk.
+    final tried = <String>{};
+    late OpenSources o;
+    var rests = const <String, DateTime>{};
+    walkStep:
+    while (true) {
+      final entries = await _entriesOf(target);
       if (_stale(job, epoch)) return const WalkLeft();
-      if (!source.askable || backoff.of(source.id) != null) continue;
+      final sources = sourcesOf(target);
+      final shown = lyricsFromCache(
+        entries,
+        sources,
+        target.query.duration,
+        rejected,
+      );
+      rests = backoff.restingOf(song);
+      o = openSources(
+        sources: sources,
+        cache: entries,
+        now: clock(),
+        rejected: rejected,
+        searchable: target.searchable,
+        shown: shown,
+        resting: rests.keys.toSet(),
+        started: job.tracks.keys.any(started),
+      );
+      final source = o.open
+          .where(
+            (s) =>
+                s.askable && backoff.of(s.id) == null && !tried.contains(s.id),
+          )
+          .firstOrNull;
+      if (source == null) break;
+      tried.add(source.id);
+      // Failures count towards a rest only while lyrics are on screen.
+      final overLyrics = shown != null;
+      void countFailure() {
+        if (overLyrics) backoff.failedOver(song, source.id);
+      }
+
       PlayingTicket? ticket;
       final itemKey = source.item?.cacheKey;
       while (itemKey != null) {
@@ -136,14 +162,13 @@ class LookupWalk {
           case _Gate.stale:
             return const WalkLeft();
           case _Gate.closed:
-            // The rows changed under the walk: it walks again from fresh
-            // rows, where the source no longer counts as open.
-            job.dirty = true;
-            return const WalkLeft();
+            // The rows changed under the walk: the next step reads them.
+            continue walkStep;
           case _Gate.failedMeanwhile:
             // The tapped run's own reason, as far as the lyrics area has
             // one: a network or rate-limit failure is a network wait, the
-            // rest (needs configuration, no answer) is "not answered".
+            // rest (needs configuration, no answer) is "not answered". A
+            // failed tap is not counted towards a rest.
             final why = ownRuns.of(itemKey)?.failure;
             transient[source.id] = SourceBackoff(
               until: clock().add(skipRetry),
@@ -151,17 +176,16 @@ class LookupWalk {
                   why == PlayingRunFailure.network ||
                   why == PlayingRunFailure.rateLimited,
             );
+            continue walkStep;
           case _Gate.ask:
             break;
         }
-        if (verdict == _Gate.failedMeanwhile) break;
         // A tap that began since the check is waited for again; else the run
         // begins here, directly before the `try` that ends it.
         if (ownRuns.isRunning(itemKey)) continue;
         ticket = ownRuns.begin(itemKey);
         break;
       }
-      if (itemKey != null && ticket == null) continue;
       try {
         final result = await askSource(
           client: client,
@@ -183,28 +207,19 @@ class LookupWalk {
               body,
               now: clock().millisecondsSinceEpoch,
             );
-            if (stored) {
-              final shows = await _showsAfterStore(target, sources, rejected);
-              // The row is written and was read once more (its watchers are
-              // served before the spinner goes). The run ends here, before
-              // the stale check: a walk that lost its watcher still answered.
-              ownRuns.answered(ticket!);
+            if (!stored) {
               if (_stale(job, epoch)) return const WalkLeft();
-              if (shows) {
-                return _afterFound(job, source, o, answered, transient);
-              }
-              // The track refuses this text: the row closes the source, the
-              // walk goes on with the sources below.
-              answered.add(source.id);
-              continue;
+              // No lyrics (or none storable): a miss that closes the row.
+              await putOwnMiss(
+                cache,
+                item,
+                now: clock().millisecondsSinceEpoch,
+              );
             }
-            if (_stale(job, epoch)) return const WalkLeft();
-            // No lyrics (or none storable): a miss that closes the row.
-            await putOwnMiss(cache, item, now: clock().millisecondsSinceEpoch);
-            await cache.readFresh(
-              item.cacheKey,
-              now: clock().millisecondsSinceEpoch,
-            );
+            // The row is written and read once more (its watchers are served
+            // before the spinner goes). The run ends here, before the stale
+            // check: a walk that lost its watcher still answered.
+            await _entriesOf(target);
             ownRuns.answered(ticket!);
             if (_stale(job, epoch)) return const WalkLeft();
             answered.add(source.id);
@@ -215,23 +230,21 @@ class LookupWalk {
               chosen,
             );
             if (_stale(job, epoch)) return const WalkLeft();
-            final shows =
-                stored && await _showsAfterStore(target, sources, rejected);
-            if (_stale(job, epoch)) return const WalkLeft();
-            if (shows) {
-              return _afterFound(job, source, o, answered, transient);
-            }
-            // Not storable, or stored but not shown: a miss that is not cached.
-            transient[source.id] = SourceBackoff(
-              until: clock().add(skipRetry),
-              network: false,
-            );
-          case LookupMiss():
-            // A found row of this source (shared with another track of the key,
-            // which may use it) is never replaced by a miss of this track.
-            if (entries.any((e) => e.providerId == source.id && e.found)) {
-              refusedMiss = true;
+            if (stored) {
+              answered.add(source.id);
             } else {
+              // Not storable: a miss that is not cached.
+              transient[source.id] = SourceBackoff(
+                until: clock().add(skipRetry),
+                network: false,
+              );
+              countFailure();
+            }
+          case LookupMiss():
+            // A found row of this source (shared with another track of the
+            // key, which may use it) is never replaced by a miss of this
+            // track.
+            if (!entries.any((e) => e.providerId == source.id && e.found)) {
               await cache.putNotFound(
                 target.cacheKey,
                 source.id,
@@ -245,6 +258,7 @@ class LookupWalk {
               network: kind != SourceFailKind.invalid,
               retryAfter: retryAfter,
             );
+            countFailure();
             if (ticket != null) {
               ownRuns.failed(ticket, failureOfKind(kind), source);
             }
@@ -255,10 +269,16 @@ class LookupWalk {
               now: clock(),
               retry: skipRetry,
             );
+            countFailure();
             if (ticket != null) {
               ownRuns.failed(ticket, failureOfSkip(reason), source);
             }
         }
+      } on Object {
+        // An error while the answer is handled (a database write) is a
+        // failure of this source too.
+        countFailure();
+        rethrow;
       } finally {
         // Whatever way the walk leaves (cancelled, released, reset, a
         // database error) the run is over; a run that gave an answer ended
@@ -268,20 +288,45 @@ class LookupWalk {
     }
     // A change landed under the walk: the next walk records the end.
     if (_stale(job, epoch) || job.dirty) return const WalkLeft();
-    final unanswered = [
+    return WalkEnded(_endOf(o, answered, transient, rests));
+  }
+
+  /// The end of a walk, from the last [OpenSources] it saw. [answered]
+  /// sources are not left; a rest that is still on is the end's [restEnd].
+  LookupOutcome? _endOf(
+    OpenSources o,
+    Set<String> answered,
+    Map<String, SourceBackoff> transient,
+    Map<String, DateTime> rests,
+  ) {
+    DateTime? restEnd;
+    for (final s in o.resting) {
+      final until = rests[s.id];
+      if (until != null && (restEnd == null || until.isBefore(restEnd))) {
+        restEnd = until;
+      }
+    }
+    final left = [
       for (final s in o.open)
         if (!answered.contains(s.id)) s,
     ];
-    return WalkEnded(
-      unanswered.isEmpty
-          ? (refusedMiss ? const LookupNotFound() : null)
-          : endOutcome(
-              eligible: o.eligible,
-              open: unanswered,
-              backoff: {...backoff.snapshot(), ...transient},
-              now: clock(),
-            ),
-    );
+    if (left.isNotEmpty) {
+      final end = endOutcome(
+        eligible: o.eligible,
+        open: left,
+        backoff: {...backoff.snapshot(), ...transient},
+        now: clock(),
+      );
+      return restEnd == null ? end : end.withRestEnd(restEnd);
+    }
+    // A source that answered is still open (the track refuses its text): not
+    // found, until a change. A rest with nothing else left must be recorded
+    // too: a third failure writes no row, so nothing else would recompute.
+    if (o.open.isNotEmpty || restEnd != null) {
+      return LookupNotFound(restEnd: restEnd);
+    }
+    // A row was written, and that recomputes.
+    return null;
   }
 
   /// Before the own source is asked: waits for a run of its item that goes
@@ -338,54 +383,6 @@ class LookupWalk {
       stop();
     });
   }
-
-  /// [found] stored lyrics. The cache stream shows them; the one thing left
-  /// to record is a track's own source that sits above the shown result and
-  /// could not be asked (failed, busy, paused): the resolution still has it
-  /// open, so its end (and retry time) is kept instead of a bare clear.
-  WalkResult _afterFound(
-    LookupJob job,
-    LyricsSource found,
-    OpenSources o,
-    Set<String> answered,
-    Map<String, SourceBackoff> transient,
-  ) {
-    if (job.dirty) return const WalkLeft();
-    final sources = sourcesOf(job.target);
-    final at = sources.indexWhere((s) => s.id == found.id);
-    final above = [
-      for (final s in o.open)
-        if (s.item != null &&
-            !answered.contains(s.id) &&
-            sources.indexWhere((x) => x.id == s.id) < at)
-          s,
-    ];
-    if (above.isEmpty) return const WalkEnded(null);
-    return WalkEnded(
-      endOutcome(
-        eligible: above,
-        open: above,
-        backoff: {...backoff.snapshot(), ...transient},
-        now: clock(),
-      ),
-    );
-  }
-
-  /// Whether the resolution shows lyrics from the rows now: a stored result
-  /// the track refuses (its text, a duration that does not fit) shows
-  /// nothing, and the walk must go on or record an end.
-  Future<bool> _showsAfterStore(
-    LookupTarget target,
-    List<LyricsSource> sources,
-    RejectedResults rejected,
-  ) async =>
-      lyricsFromCache(
-        await _entriesOf(target),
-        sources,
-        target.query.duration,
-        rejected,
-      ) !=
-      null;
 
   Future<List<OnlineCacheEntry>> _entriesOf(LookupTarget target) async {
     final now = clock().millisecondsSinceEpoch;

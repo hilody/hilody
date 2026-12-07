@@ -51,9 +51,11 @@ bool _always(TrackId _) => true;
 ///
 /// One lookup per job key (`LookupTarget.jobKey`: the tag cache key, plus the
 /// item key of a track's own source): watchers of the same key join it.
-/// Sources are asked one at a time in the user's order and the first result
-/// that shows wins. When the sources left could not give one, the end is
-/// recorded in [outcomes] (never cached) with its wake time. The caller that
+/// Sources are asked one at a time in the user's order, the rule asked anew
+/// before every question: a plain result stays while the sources left are
+/// asked for a synced one, a synced one ends the search. When the sources
+/// left could not give one, the end is recorded in [outcomes] (never cached)
+/// with its wake time and the end of any rest. The caller that
 /// shows the end owns the wake-up: it watches again at that time (the lookup
 /// service keeps no clock of its own, so a retry cannot depend on a job that
 /// has already gone). A change under a running walk (a reject, a deleted row,
@@ -252,7 +254,7 @@ class OnlineLookups {
     // them): drop them so the map does not grow over a session.
     final now = _now();
     _outcomes.removeWhere(
-      (_, o) => o.wakeAt != null && !o.wakeAt!.isAfter(now),
+      (_, o) => o.liveUntil != null && !o.liveUntil!.isAfter(now),
     );
     _onOutcomes(Map.unmodifiable(_outcomes));
   }
@@ -354,16 +356,19 @@ class OnlineLookups {
   }
 
   /// Records the end of a walk. An end whose time is already over (the walk
-  /// took longer than the retry it waits for) is kept [minWake] longer:
-  /// stored and pruned in one call it would leave the track searching with
-  /// no job and no timer. The timer of the resolution then starts the walk.
+  /// took longer than the retry or the rest it waits for) is kept [minWake]
+  /// longer: stored and pruned in one call it would leave the track searching
+  /// with no job and no timer. The timer of the resolution then starts the
+  /// walk (only [LookupOutcome.wakeAt] arms a timer).
   void _record(String key, LookupJob job, LookupOutcome? outcome) {
     if (outcome == null) return;
     final soon = _now().add(minWake);
-    final wake = outcome.wakeAt;
-    _outcomes[key] = wake != null && !wake.isAfter(soon)
-        ? outcome.withWakeAt(soon)
-        : outcome;
+    var end = outcome;
+    final wake = end.wakeAt;
+    if (wake != null && !wake.isAfter(soon)) end = end.withWakeAt(soon);
+    final rest = end.restEnd;
+    if (rest != null && !rest.isAfter(soon)) end = end.withRestEnd(soon);
+    _outcomes[key] = end;
     _publish();
   }
 }

@@ -76,10 +76,13 @@ TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
 /// 4. [local] lyrics.
 /// 4b. [sourcesLoaded] false: [LyricsLoading] (the plugin list or a plugin's
 ///    configuration is not known yet; nothing is asked).
-/// 5. a cached result of a known source (lyrics before instrumental, sources
-///    in order, a duration further than [maxDurationDelta] from
-///    [trackDuration] ignored). The track's own source is still asked once
-///    when it is on and above that result's source.
+/// 5. a cached result of a known source (synced text, else any text, else
+///    the instrumental flag; sources in order within each; a duration further
+///    than [maxDurationDelta] from [trackDuration] ignored). It is shown
+///    whatever is still to ask and the state is never [LyricsSearching]:
+///    [openSources] says which sources are still asked, over plain lyrics all
+///    of them (except those that [resting] holds back), over synced or
+///    instrumental ones the track's own source when it is above them.
 /// 6. no source at all: [LyricsNoSource]; [autoOn] false: [LyricsNone] (auto
 ///    off).
 /// 7. nothing eligible ([openSources]): the own source held back until
@@ -111,8 +114,9 @@ TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
 /// the track's own source (with its item) in the place of its row. [backoff]
 /// is the in-memory failure backoff by source id. [started] is whether
 /// playback of the track has started; until then its own source is held back
-/// (not asked, in no end). [cache] rows of sources not in [sources] are
-/// ignored.
+/// (not asked, in no end). [resting] are the sources that failed too often
+/// over shown lyrics for this song: only used while lyrics show. [cache] rows
+/// of sources not in [sources] are ignored.
 LyricsResolution resolveTrackLyrics({
   required LyricsChoice? choice,
   required OnlinePick? pin,
@@ -129,6 +133,7 @@ LyricsResolution resolveTrackLyrics({
   RejectedResults rejected = const RejectedResults(),
   bool sourcesLoaded = true,
   bool ownAskedBefore = false,
+  Set<String> resting = const {},
 }) {
   final pinned = _fromPick(pin, sources);
   final cached = sourcesLoaded
@@ -162,10 +167,10 @@ LyricsResolution resolveTrackLyrics({
       autoSearchable: autoSearchable,
       now: now,
       started: started,
-      trackDuration: trackDuration,
       backoff: backoff,
       lookup: lookup,
       rejected: rejected,
+      resting: resting,
     );
   }
   if (sources.isEmpty) return const LyricsResolution(LyricsNoSource());
@@ -175,7 +180,6 @@ LyricsResolution resolveTrackLyrics({
     sources: sources,
     cache: cache,
     now: now,
-    duration: trackDuration,
     rejected: rejected,
     searchable: autoSearchable,
     started: started,
@@ -246,9 +250,8 @@ LyricsResolution resolveTrackLyrics({
   );
 }
 
-/// A cached result is on screen. The track's own source is still asked once
-/// when its row is on and above the result's source; the result stays until
-/// the source answers with lyrics.
+/// A cached result is on screen and stays until a source gives a better one.
+/// What is still asked is [openSources] with that result as `shown`.
 LyricsResolution _cachedResolution(
   TrackLyrics cached, {
   required bool autoOn,
@@ -257,20 +260,20 @@ LyricsResolution _cachedResolution(
   required bool autoSearchable,
   required DateTime now,
   required bool started,
-  required Duration? trackDuration,
   required Map<String, SourceBackoff> backoff,
   required LookupOutcome? lookup,
   required RejectedResults rejected,
+  required Set<String> resting,
 }) {
   if (!autoOn) return LyricsResolution(cached);
   final o = openSources(
     sources: sources,
     cache: cache,
     now: now,
-    duration: trackDuration,
     rejected: rejected,
     searchable: autoSearchable,
-    shownAt: shownSourceIndex(cached, sources),
+    shown: cached,
+    resting: resting,
     started: started,
   );
   if (o.open.isEmpty) return LyricsResolution(cached);
@@ -310,10 +313,10 @@ TrackLyrics _noSourceOf(
   return const LyricsNoSource();
 }
 
-/// A recorded end is live until its [LookupOutcome.wakeAt].
+/// A recorded end is live until its [LookupOutcome.liveUntil].
 LookupOutcome? _liveOutcome(LookupOutcome? lookup, DateTime now) {
-  final wake = lookup?.wakeAt;
-  return wake != null && !wake.isAfter(now) ? null : lookup;
+  final until = lookup?.liveUntil;
+  return until != null && !until.isAfter(now) ? null : lookup;
 }
 
 bool _inBackoff(SourceBackoff? b, DateTime now) =>

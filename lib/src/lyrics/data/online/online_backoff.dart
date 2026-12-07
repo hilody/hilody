@@ -10,6 +10,13 @@ const maxBackoffJitter = 0.3;
 const minRetryAfter = Duration(seconds: 1);
 const maxRetryAfter = Duration(minutes: 15);
 
+/// Failures of one source over shown lyrics after which it rests for the song.
+const maxTriesOverLyrics = 3;
+
+/// How long a source rests for one song after [maxTriesOverLyrics] failures,
+/// counted from the last one.
+const songRest = Duration(minutes: 15);
+
 /// In-memory pause of automatic lookups per source after a failure. An entry
 /// whose time has passed is as good as none. A failing source pauses only
 /// itself. The clock and the randomness are injected so tests are exact.
@@ -19,6 +26,11 @@ class OnlineBackoff {
   final DateTime Function() _now;
   final double Function() _random;
   final _byId = <String, SourceBackoff>{};
+
+  /// Failures over shown lyrics per song (job key) and source id: how many,
+  /// and when the last one was. A record older than [songRest] counts as
+  /// none and is dropped on the next [failedOver].
+  final _over = <String, Map<String, _OverRecord>>{};
 
   /// Pauses [id] for [minBackoff], or for [retryAfter] (kept within
   /// [minRetryAfter]..[maxRetryAfter]) when that is longer, plus up to
@@ -60,6 +72,45 @@ class OnlineBackoff {
     };
   }
 
-  /// Lifts every pause (a manual retry, a new manual search).
-  void clear() => _byId.clear();
+  /// A failure of [id] for [song] (a job key) that happened while lyrics were
+  /// on screen. After [maxTriesOverLyrics] of them the source rests for that
+  /// song until [songRest] after the last one; failures older than that count
+  /// as none, so two old ones never make the next one a rest. Nothing waits
+  /// for the end of a rest: the next lookup after it may ask again.
+  void failedOver(String song, String id) {
+    final now = _now();
+    _over.removeWhere((_, records) {
+      records.removeWhere((_, r) => !r.last.add(songRest).isAfter(now));
+      return records.isEmpty;
+    });
+    final records = _over.putIfAbsent(song, () => {});
+    final failures = (records[id]?.failures ?? 0) + 1;
+    records[id] = _OverRecord(failures, now);
+  }
+
+  /// The sources resting for [song] and until when.
+  Map<String, DateTime> restingOf(String song) {
+    final records = _over[song];
+    if (records == null) return const {};
+    final now = _now();
+    return {
+      for (final e in records.entries)
+        if (e.value.failures >= maxTriesOverLyrics &&
+            e.value.last.add(songRest).isAfter(now))
+          e.key: e.value.last.add(songRest),
+    };
+  }
+
+  /// Lifts every pause, count and rest (a manual retry, a new manual search).
+  void clear() {
+    _byId.clear();
+    _over.clear();
+  }
+}
+
+class _OverRecord {
+  const _OverRecord(this.failures, this.last);
+
+  final int failures;
+  final DateTime last;
 }
