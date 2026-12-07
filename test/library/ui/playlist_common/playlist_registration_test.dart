@@ -208,6 +208,7 @@ void main() {
         hasSelectedState: true,
         hasEnabledState: true,
         hasTapAction: true,
+        hasFocusAction: true,
         isFocusable: true,
         label: 'Playlists',
       ),

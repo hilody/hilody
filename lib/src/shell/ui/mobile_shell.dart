@@ -24,6 +24,9 @@ import 'mobile_push_layout.dart';
 import 'mobile_sidebar.dart';
 import 'nav_groups.dart';
 
+/// Id of the nav item the mobile header's Search button opens.
+const String searchNavId = 'search';
+
 /// Phone and tablet layout: the page runs to the bottom edge behind a floating
 /// dock (selection panel, mini player, icon-only bar), with a push sidebar
 /// behind the content.
@@ -183,7 +186,15 @@ class MobileShell extends ConsumerWidget {
           final byOrder = items[a].mobileOrder.compareTo(items[b].mobileOrder);
           return byOrder != 0 ? byOrder : a.compareTo(b);
         });
-    final selected = tabs.indexOf(navigationShell.currentIndex);
+    // The footer item (Settings) is a button but is never highlighted: it
+    // opens a full-screen branch that has no bar.
+    final currentItem = navigationShell.currentIndex < items.length
+        ? items[navigationShell.currentIndex]
+        : null;
+    final selected = currentItem != null && currentItem.footer
+        ? -1
+        : tabs.indexOf(navigationShell.currentIndex);
+    final searchBranch = items.indexWhere((i) => i.id == searchNavId);
     final sidebarOpen = ref.watch(mobileSidebarOpenProvider);
     // Dock blocks. A song (one condition for the dock and the card) shows the
     // mini player; Settings has no dock at all.
@@ -240,13 +251,16 @@ class MobileShell extends ConsumerWidget {
             if (!inSettings)
               for (final a in aiActions) a.builder(context),
           ],
+          // The header's Search button: opens the Search branch as it was left
+          // (no reset). Not on that branch itself, not in Settings.
           rootTrailing: [
-            if (settings != null && !inSettings)
+            if (searchBranch >= 0 &&
+                !inSettings &&
+                navigationShell.currentIndex != searchBranch)
               KIconButton(
-                icon: KIcons.settings,
-                tooltip: settings.label(context),
-                onPressed: () =>
-                    _select(context, ref, settings, current, location),
+                icon: items[searchBranch].icon,
+                tooltip: items[searchBranch].label(context),
+                onPressed: () => navigationShell.goBranch(searchBranch),
               ),
           ],
           child: MobilePushLayout(
@@ -287,10 +301,25 @@ class MobileShell extends ConsumerWidget {
                         bottomBar: showBar
                             ? KBottomBar(
                                 selectedIndex: selected < 0 ? null : selected,
-                                onSelected: (tab) => navigationShell.goBranch(
-                                  tabs[tab],
-                                  initialLocation: tab == selected,
-                                ),
+                                onSelected: (tab) {
+                                  final item = items[tabs[tab]];
+                                  // The footer item (Settings) opens its root
+                                  // like it does from the sidebar.
+                                  if (item.footer) {
+                                    _select(
+                                      context,
+                                      ref,
+                                      item,
+                                      current,
+                                      location,
+                                    );
+                                  } else {
+                                    navigationShell.goBranch(
+                                      tabs[tab],
+                                      initialLocation: tab == selected,
+                                    );
+                                  }
+                                },
                                 items: [
                                   for (final branch in tabs)
                                     KBottomBarItem(

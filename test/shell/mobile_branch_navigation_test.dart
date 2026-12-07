@@ -1,47 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kanaru/kanaru.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
 import '../support/bottom_bar_finders.dart';
 import '../support/nav_fixture.dart';
-
-/// A Search-like tab: a text field and a page that can be pushed in its branch.
-class _Find implements KanaruExtension {
-  const _Find();
-  @override
-  String get id => 'find';
-  @override
-  void register(ExtensionRegistry r) => r
-    ..addNavItem(
-      NavItem(
-        id: 'find',
-        path: '/find',
-        icon: KIcons.search,
-        selectedIcon: KIcons.search,
-        label: (_) => 'Search',
-        order: 900,
-        mobileOrder: 40,
-        sidebar: false,
-      ),
-    )
-    ..addRoute(
-      GoRoute(
-        path: '/find',
-        builder: (_, _) => const Scaffold(body: TextField()),
-        routes: [
-          GoRoute(
-            path: 'result',
-            builder: (_, _) => const Scaffold(body: Text('find result')),
-          ),
-        ],
-      ),
-    );
-}
 
 String _location(WidgetTester tester) =>
     GoRouter.of(tester.element(find.byType(Scaffold).first))
@@ -127,19 +92,19 @@ void main() {
     ) async {
       await pumpKanaruApp(
         tester,
-        extensions: [const NavFixture(), const _Find()],
+        extensions: [const NavFixture()],
         width: w,
         height: h,
       );
       await openSearch(tester);
       GoRouter.of(tester.element(find.byType(Scaffold).first))
-          .push('/find/result');
+          .push('/search/result');
       await tester.pumpAndSettle();
-      expect(find.text('find result'), findsOneWidget);
+      expect(find.text('search result'), findsOneWidget);
 
       expect(await _back(tester), isTrue);
-      expect(find.text('find result'), findsNothing);
-      expect(_location(tester), '/find');
+      expect(find.text('search result'), findsNothing);
+      expect(_location(tester), '/search');
 
       expect(await _back(tester), isTrue);
       expect(_location(tester), '/');
@@ -163,7 +128,7 @@ void main() {
   group('a branch keeps its state when left and re-entered', () {
     Future<void> pump(WidgetTester tester) => pumpKanaruApp(
       tester,
-      extensions: [const NavFixture(), const _Find()],
+      extensions: [const NavFixture()],
       width: w,
       height: h,
     );
@@ -186,7 +151,7 @@ void main() {
       await pump(tester);
       await openSearch(tester);
       GoRouter.of(tester.element(find.byType(Scaffold).first))
-          .push('/find/result');
+          .push('/search/result');
       await tester.pumpAndSettle();
 
       await tester.tap(bottomBarButton('Beta'));
@@ -194,7 +159,7 @@ void main() {
       expect(find.text('page /beta'), findsOneWidget);
 
       await openSearch(tester);
-      expect(find.text('find result'), findsOneWidget);
+      expect(find.text('search result'), findsOneWidget);
     });
 
     testWidgets('a page pushed inside another tab', (tester) async {

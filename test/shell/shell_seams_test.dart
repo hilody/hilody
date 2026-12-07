@@ -309,8 +309,14 @@ void main() {
       expect(find.text('page /search'), findsOneWidget);
     });
 
-    testWidgets('mobile has no header search icon', (tester) async {
+    testWidgets('mobile: the header search button opens Search, then goes', (
+      tester,
+    ) async {
       await _pump(tester, 360);
+      expect(_byTooltip('Search'), findsOneWidget);
+      await tester.tap(_byTooltip('Search'));
+      await tester.pumpAndSettle();
+      expect(find.text('page /search'), findsOneWidget);
       expect(_byTooltip('Search'), findsNothing);
     });
   });

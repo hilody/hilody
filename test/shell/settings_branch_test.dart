@@ -152,13 +152,12 @@ void main() {
     ) async {
       final c = await pumpKanaruApp(tester, width: mobileW, height: mobileH);
       expect(bottomBar(), findsOneWidget);
-      await tester.tap(byIconButton('Settings'));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
       expect(_location(c), '/settings');
       expect(bottomBar(), findsNothing);
       expect(byIconButton('Menu'), findsNothing);
       expect(byAnyIconButton('AI chat · Coming soon'), findsNothing);
-      expect(byIconButton('Settings'), findsNothing);
+      expect(byIconButton('Search'), findsNothing);
       expect(byIconButton('Back'), findsOneWidget);
 
       // A sub-page pushes inside the branch with its own back.
@@ -199,8 +198,7 @@ void main() {
         ),
       );
       final c = await pumpKanaruApp(tester, width: mobileW, height: mobileH);
-      await tester.tap(byIconButton('Settings'));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
       _router(c).push('/settings/about');
       await tester.pumpAndSettle();
       expect(_location(c), '/settings/about');
@@ -224,8 +222,7 @@ void main() {
         // Home: Back is left to the system.
         expect(calls.isEmpty || calls.last == false, isTrue);
 
-        await tester.tap(byIconButton('Settings'));
-        await tester.pumpAndSettle();
+        await openSettings(tester);
         expect(calls.last, isTrue);
 
         await tester.tap(byIconButton('Back'));
@@ -236,8 +233,7 @@ void main() {
 
     testWidgets('the root back arrow goes Home', (tester) async {
       final c = await pumpKanaruApp(tester, width: mobileW, height: mobileH);
-      await tester.tap(byIconButton('Settings'));
-      await tester.pumpAndSettle();
+      await openSettings(tester);
       await tester.tap(byIconButton('Back'));
       await tester.pumpAndSettle();
       expect(_location(c), '/');

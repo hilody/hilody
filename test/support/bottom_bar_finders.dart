@@ -17,15 +17,16 @@ Finder bottomBarButton(String label) => find.descendant(
   ),
 );
 
-/// Opens Settings from the mobile shell (today the header button).
+/// Opens Settings from the mobile shell (a bottom bar button).
 Future<void> openSettings(WidgetTester tester) async {
-  await tester.tap(byIconButton('Settings'));
+  await tester.tap(bottomBarButton('Settings'));
   await tester.pumpAndSettle();
 }
 
-/// Opens Search from the mobile shell (today a bottom bar button).
+/// Opens Search from the mobile shell (the header's Search button, on a page
+/// that shows it).
 Future<void> openSearch(WidgetTester tester) async {
-  await tester.tap(bottomBarButton('Search'));
+  await tester.tap(byIconButton('Search'));
   await tester.pumpAndSettle();
 }
 
@@ -37,3 +38,10 @@ Finder bottomBarButtons() =>
 List<String> bottomBarLabels(WidgetTester tester) => [
   for (final t in tester.widgetList<Tooltip>(bottomBarButtons())) t.message!,
 ];
+
+/// The label of the highlighted bottom bar button, null when none is.
+String? bottomBarSelectedLabel(WidgetTester tester) {
+  final bar = tester.widget<KBottomBar>(bottomBar());
+  final index = bar.selectedIndex;
+  return index == null ? null : bar.items[index].label;
+}

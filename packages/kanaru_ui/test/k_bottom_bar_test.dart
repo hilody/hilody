@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -102,6 +104,7 @@ void main() {
           hasSelectedState: true,
           hasTapAction: true,
           isFocusable: true,
+          hasFocusAction: true,
         ),
       );
       expect(
@@ -115,6 +118,7 @@ void main() {
           hasSelectedState: true,
           hasTapAction: true,
           isFocusable: true,
+          hasFocusAction: true,
         ),
       );
       handle.dispose();
@@ -135,9 +139,31 @@ void main() {
             hasSelectedState: true,
             hasTapAction: true,
             isFocusable: true,
+            hasFocusAction: true,
           ),
         );
       }
+      handle.dispose();
+    });
+
+    testWidgets('the focus action moves keyboard focus to the button', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(host(bar()));
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        isNot('KBottomBarButton'),
+      );
+      tester.semantics.performAction(
+        find.semantics.byLabel('Albums'),
+        SemanticsAction.focus,
+      );
+      await tester.pump();
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'KBottomBarButton',
+      );
       handle.dispose();
     });
 
