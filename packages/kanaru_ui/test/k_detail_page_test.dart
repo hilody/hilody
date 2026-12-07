@@ -402,6 +402,126 @@ void main() {
       expect(_route!.reverseTransitionDuration, KMotion.pageOut);
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
+    group('page below follows the finger (iOS)', () {
+      const width = 400.0;
+
+      /// Opens a page over a normal Material page and returns the x of the
+      /// page below ("open" button) and of the top page ("content") per step.
+      Future<List<(double, double)>> trace(
+        WidgetTester tester, {
+        required bool swipeRoute,
+        required double release,
+      }) async {
+        useWindow(tester, const Size(width, 800));
+        final theme = buildKanaruTheme(brightness: Brightness.light);
+        // Drop any navigator left over from a previous trace in this test.
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    swipeRoute
+                        ? KDetailPage(
+                            key: const ValueKey('p'),
+                            edgeSwipeBack: true,
+                            child: const Text('content'),
+                          ).createRoute(context)
+                        : MaterialPageRoute<void>(
+                            builder: (_) =>
+                                const Scaffold(body: Text('content')),
+                          ),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        // The page below is offstage once the top page settles: read its rest
+        // position first.
+        final rest = tester.getTopLeft(find.text('open')).dx;
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        final contentRest = tester.getTopLeft(find.text('content')).dx;
+        double below() => tester.getTopLeft(find.text('open')).dx - rest;
+        double top() =>
+            tester.getTopLeft(find.text('content')).dx - contentRest;
+
+        final out = <(double, double)>[];
+        final g = await tester.startGesture(const Offset(2, 400));
+        for (var i = 1; i <= 6; i++) {
+          await g.moveBy(const Offset(30, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+          out.add((top(), below()));
+        }
+        // Held frame, then release (the first frame after it).
+        await g.moveTo(Offset(release, 400));
+        await tester.pump(const Duration(milliseconds: 16));
+        out.add((top(), below()));
+        await g.up();
+        await tester.pump();
+        out.add((top(), below()));
+        await tester.pumpAndSettle();
+        return out;
+      }
+
+      void expectFollows(List<(double, double)> t) {
+        // Held steps (all but the last, which is the first frame after
+        // release): page below at -(1 - topX / width) * width / 3.
+        for (final (top, below) in t.take(t.length - 1)) {
+          expect(
+            below,
+            closeTo(-(1 - top / width) * width / 3, 1.0),
+            reason: 'top at $top',
+          );
+        }
+        final held = t[t.length - 2];
+        final after = t.last;
+        expect(
+          (after.$2 - held.$2).abs(),
+          lessThan(24),
+          reason: 'page below jumped on release',
+        );
+        expect(
+          (after.$1 - held.$1).abs(),
+          lessThan(24),
+          reason: 'top page jumped on release',
+        );
+      }
+
+      for (final (name, release) in [
+        ('completed', 280.0),
+        ('cancelled', 40.0),
+      ]) {
+        testWidgets('$name swipe: the page below tracks the drag', (
+          tester,
+        ) async {
+          expectFollows(
+            await trace(tester, swipeRoute: true, release: release),
+          );
+        }, variant: ios);
+
+        testWidgets('$name swipe matches a plain Material page', (
+          tester,
+        ) async {
+          final mine = await trace(tester, swipeRoute: true, release: release);
+          final plain = await trace(
+            tester,
+            swipeRoute: false,
+            release: release,
+          );
+          expect(mine.length, plain.length);
+          for (var i = 0; i < mine.length; i++) {
+            expect(mine[i].$1, closeTo(plain[i].$1, 1.0), reason: 'top $i');
+            expect(mine[i].$2, closeTo(plain[i].$2, 1.0), reason: 'below $i');
+          }
+        }, variant: ios);
+      }
+    });
+
     group('canTransitionTo (iOS)', () {
       final key = GlobalKey<NavigatorState>();
       late TransitionRoute<void> below;

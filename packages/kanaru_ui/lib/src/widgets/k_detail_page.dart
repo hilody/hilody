@@ -43,6 +43,11 @@ class KDetailPage extends Page<void> {
   Route<void> createRoute(BuildContext context) => _KDetailRoute(this);
 }
 
+/// The delegate of a Material page, taken from a throwaway route on first use.
+final DelegatedTransitionBuilder? _materialDelegated = MaterialPageRoute<void>(
+  builder: (_) => const SizedBox(),
+).delegatedTransition;
+
 class _KDetailRoute extends PageRoute<void> {
   _KDetailRoute(KDetailPage page) : super(settings: page);
 
@@ -80,15 +85,20 @@ class _KDetailRoute extends PageRoute<void> {
       ? Duration.zero
       : _swipeBuilder?.reverseTransitionDuration ?? KMotion.pageOut;
 
-  /// The page below moves along with the platform transition, as it does under
-  /// a Material page.
+  /// The page below gets the delegate a Material page hands it. Routes that
+  /// share this delegate let the page below run its own transition, which
+  /// follows the finger linearly during the swipe; the Cupertino delegate
+  /// switches curve when the pop starts and makes the page below jump on
+  /// release.
   @override
   DelegatedTransitionBuilder? get delegatedTransition =>
-      _swipeBuilder?.delegatedTransition;
+      _swipeBuilder == null ? null : _materialDelegated;
 
-  /// A plain page is moved by any route above it. A swipe page moves like a
-  /// Material page: only for a route that brings a transition to follow, so
-  /// it stays still under a plain [KDetailPage].
+  /// A plain page takes the default of [PageRoute]: any non-dialog page route
+  /// above it, but it only moves if it brings a delegated transition (its own
+  /// transition ignores the secondary animation). A swipe page moves for a
+  /// non-dialog route that has a delegated transition, so it stays still under
+  /// a plain [KDetailPage] (which has none) and moves under another swipe page.
   @override
   bool canTransitionTo(TransitionRoute<dynamic> nextRoute) {
     if (_swipeBuilder == null) return super.canTransitionTo(nextRoute);

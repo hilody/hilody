@@ -161,6 +161,42 @@ void main() {
       expect(find.text(stubText), findsOneWidget);
       expect(find.byType(OnlineInputPage), findsNothing);
     }, variant: ios);
+    testWidgets('input to root: the root follows the finger mid-drag', (
+      tester,
+    ) async {
+      const rootKey = ValueKey('root');
+      final h = await pumpOnline(
+        tester,
+        location: '/online',
+        plugin: const AsyncLoading(),
+        rootBody: (_) => const SizedBox.expand(
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(key: rootKey, width: 10, height: 10),
+          ),
+        ),
+      );
+      // Read before the root goes offstage under the settled input page.
+      final rest = tester.getTopLeft(find.byKey(rootKey)).dx;
+      unawaited(h.router.push(OnlineLocations.input(sourceId)));
+      await tester.pumpAndSettle();
+      final g = await tester.startGesture(const Offset(2, 400));
+      var last = 0.0;
+      for (var i = 0; i < 6; i++) {
+        await g.moveBy(const Offset(40, 0));
+        await tester.pump(const Duration(milliseconds: 16));
+        final topX = tester.getTopLeft(find.byType(OnlineInputPage)).dx;
+        final rootX = tester.getTopLeft(find.byKey(rootKey)).dx - rest;
+        final width = tester.view.physicalSize.width;
+        expect(rootX, closeTo(-(1 - topX / width) * width / 3, 1.0));
+        last = rootX;
+      }
+      await g.up();
+      await tester.pump();
+      final after = tester.getTopLeft(find.byKey(rootKey)).dx - rest;
+      expect((after - last).abs(), lessThan(24), reason: 'jump on release');
+      await tester.pumpAndSettle();
+    }, variant: ios);
   });
 
   group('other platforms use the sub-page transition', () {
