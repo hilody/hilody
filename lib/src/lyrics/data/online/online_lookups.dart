@@ -153,6 +153,11 @@ class OnlineLookups {
     return job != null && job.watchers > 0 && !job.running && job.start == null;
   }
 
+  int _waiting = 0;
+
+  /// Walks that wait for a tapped run of their own source now.
+  int get waitingForTaps => _waiting;
+
   int get runningJobs => _jobs.values.where((j) => j.running).length;
 
   /// Starts (or joins) the lookup of [target]. The caller [LookupWatch.release]s
@@ -390,12 +395,13 @@ class OnlineLookups {
       if (_stale(job, epoch)) return;
       if (!source.askable || backoff.of(source.id) != null) continue;
       PlayingTicket? ticket;
-      if (source.item != null) {
+      final itemKey = source.item?.cacheKey;
+      while (itemKey != null) {
         // One run per item: a tapped run that goes is waited for, then the
         // row is read again (the tap may have closed the source).
-        final gate = await _gateOwn(job, epoch, source, target, rejected);
+        final verdict = await _gateOwn(job, epoch, source, target, rejected);
         if (_stale(job, epoch)) return;
-        switch (gate.verdict) {
+        switch (verdict) {
           case _Gate.stale:
             return;
           case _Gate.closed:
@@ -404,15 +410,27 @@ class OnlineLookups {
             job.dirty = true;
             return;
           case _Gate.failedMeanwhile:
+            // The tapped run's own reason, as far as the lyrics area has
+            // one: a network or rate-limit failure is a network wait, the
+            // rest (needs configuration, no answer) is "not answered".
+            final why = ownRuns.of(itemKey)?.failure;
             transient[source.id] = SourceBackoff(
               until: _now().add(skipRetry),
-              network: true,
+              network:
+                  why == PlayingRunFailure.network ||
+                  why == PlayingRunFailure.rateLimited,
             );
-            continue;
           case _Gate.ask:
-            ticket = gate.ticket;
+            break;
         }
+        if (verdict == _Gate.failedMeanwhile) break;
+        // A tap that began since the check is waited for again; else the run
+        // begins here, directly before the `try` that ends it.
+        if (ownRuns.isRunning(itemKey)) continue;
+        ticket = ownRuns.begin(itemKey);
+        break;
       }
+      if (itemKey != null && ticket == null) continue;
       try {
         final result = await askSource(
           client: client,
@@ -540,9 +558,9 @@ class OnlineLookups {
   /// Before the own source is asked: waits for a run of its item that goes
   /// (a tap), leaving when the job goes stale or is cancelled, then reads the
   /// item's row again. A source the row closes by now is not asked; one whose
-  /// tapped run failed waits a [skipRetry]; else the run begins here, with no
-  /// await between the last check and `begin`.
-  Future<({_Gate verdict, PlayingTicket? ticket})> _gateOwn(
+  /// tapped run failed waits a [skipRetry]; else the caller may ask, after one
+  /// more look at the running runs directly before `begin`.
+  Future<_Gate> _gateOwn(
     _Job job,
     int epoch,
     LyricsSource source,
@@ -556,21 +574,21 @@ class OnlineLookups {
       if (running != null) {
         last = await _waitFor(running, job.cancel);
         if (_stale(job, epoch) || last == null) {
-          return (verdict: _Gate.stale, ticket: null);
+          return _Gate.stale;
         }
         continue;
       }
       final entries = await _entriesOf(target);
-      if (_stale(job, epoch)) return (verdict: _Gate.stale, ticket: null);
+      if (_stale(job, epoch)) return _Gate.stale;
       // A tap began while the row was read: wait for it too.
       if (ownRuns.isRunning(key)) continue;
       if (isPlayingSourceClosed(entries, source, _now(), rejected)) {
-        return (verdict: _Gate.closed, ticket: null);
+        return _Gate.closed;
       }
       if (last == PlayingRunEnd.failed) {
-        return (verdict: _Gate.failedMeanwhile, ticket: null);
+        return _Gate.failedMeanwhile;
       }
-      return (verdict: _Gate.ask, ticket: ownRuns.begin(key));
+      return _Gate.ask;
     }
   }
 
@@ -585,7 +603,11 @@ class OnlineLookups {
         if (!done.isCompleted) done.complete(how);
       }),
     );
-    return done.future.whenComplete(stop);
+    _waiting++;
+    return done.future.whenComplete(() {
+      _waiting--;
+      stop();
+    });
   }
 
   /// [found] stored lyrics. The cache stream shows them; the one thing left

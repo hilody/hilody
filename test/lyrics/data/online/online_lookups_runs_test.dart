@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/tables.dart';
+import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:kanaru/src/lyrics/domain/online/playing_run.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
@@ -151,5 +152,44 @@ void main() {
     r.lookups.watch(songTarget());
     await r.settle();
     expect(r.ownRuns.all, isEmpty);
+  });
+
+  for (final (name, leave) in <(String, void Function(LookupRig))>[
+    ('disposed', (r) => r.lookups.dispose()),
+    ('reset', (r) => r.lookups.reset()),
+  ]) {
+    test(
+      '$name from the change callback of the run: not running after',
+      () async {
+        r.sourceLyrics.answerLyrics('own', inlineLyrics);
+        var fired = false;
+        r.runsHook = (m) {
+          if (m[key]?.running == true && !fired) {
+            fired = true;
+            leave(r);
+          }
+        };
+        r.lookups.watch(target);
+        await r.settle();
+        expect(fired, isTrue);
+        if (name == 'disposed') expect(r.ownRuns.isRunning(key), isFalse);
+        r.runsHook = null;
+        await r.settle();
+        expect(r.ownRuns.isRunning(key), isFalse);
+      },
+    );
+  }
+
+  test('a tapped run that failed: the wait follows its reason', () async {
+    r.sources = [ownSource()];
+    final tap = r.ownRuns.begin(key);
+    r.lookups.watch(target);
+    await r.settle();
+    r.ownRuns.failed(tap, PlayingRunFailure.noAnswer, ownSource());
+    await r.settle();
+    expect(r.sourceLyrics.calls, isEmpty);
+    final end = r.outcomes[target.jobKey];
+    expect(end, isA<LookupFailed>());
+    expect((end! as LookupFailed).reason, LookupFailReason.noAnswer);
   });
 }

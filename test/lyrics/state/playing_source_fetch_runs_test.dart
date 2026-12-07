@@ -125,18 +125,27 @@ void main() {
       expect(calls, 2);
     });
 
-    test('the lookup disposed while it waits: the wait ends', () async {
+    test('the lookup released while it waits: the wait ends', () async {
       await setUpWith(LyricsHarness());
       h.sourceLyrics.block(src);
       h.play(track, playing: false);
-      await open();
+      final info = await open();
       unawaited(tap());
       await h.until(() => h.sourceLyrics.calls.isNotEmpty);
       h.play(track);
       await h.advance(const Duration(seconds: 3));
-      h.container.dispose();
-      await pumpEventQueue();
-      expect(h.sourceLyrics.maxInFlightPerItem, 1);
+      final lookups = h.container.read(onlineLookupsProvider);
+      expect(lookups.runningJobs, 1);
+      expect(lookups.waitingForTaps, 1);
+      // Nobody watches the track any more; the tap still goes.
+      info.close();
+      await h.advance(const Duration(seconds: 3));
+      expect(lookups.runningJobs, 0);
+      expect(lookups.waitingForTaps, 0);
+      expect(
+        h.container.read(playingRunsProvider)[item.cacheKey]?.running,
+        isTrue,
+      );
     });
   });
 
@@ -214,22 +223,37 @@ void main() {
     test('a refusal from before the tap does not block it', () async {
       await setUpWith(LyricsHarness());
       await open();
-      await h.container.read(onlineLyricsCommandsProvider).reject(track);
+      // Refused before the tap, naming this item and this text.
+      await h.container
+          .read(rejectStoreProvider)
+          .add(track, providerId: src, remoteId: 'vid1', now: 1);
       h.sourceLyrics.answerLyrics(src, _text);
       expect(await tap(), PlayingFetchResult.used);
+      expect((await pins.read(track))!.providerId, src);
     });
   });
 
   test('the container disposed with the answer already there', () async {
-    await setUpWith(LyricsHarness());
+    var fired = false;
+    late void Function() dispose;
+    await setUpWith(
+      LyricsHarness(
+        parseRunner: <R>(f) async {
+          // The answer has arrived and is being read: the app goes away now.
+          if (!fired) {
+            fired = true;
+            dispose();
+          }
+          return await f();
+        },
+      ),
+    );
+    dispose = () => h.container.dispose();
     await h.container.read(lyricsAutoSearchProvider.notifier).set(false);
     await open();
-    final gate = h.sourceLyrics.block(src);
-    final call = tap();
-    await h.until(() => h.sourceLyrics.calls.isNotEmpty);
-    gate.complete(lyricsAnswer(synced: _text));
-    h.container.dispose();
-    expect(await call, PlayingFetchResult.ignored);
+    h.sourceLyrics.answerLyrics(src, _long(3));
+    expect(await tap(), PlayingFetchResult.ignored);
+    expect(fired, isTrue);
     expect(
       await OnlineCacheStore(h.db).readFresh(item.cacheKey, now: 0),
       isEmpty,

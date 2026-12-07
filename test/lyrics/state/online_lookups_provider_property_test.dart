@@ -289,9 +289,6 @@ class _World {
     await h.advance(const Duration(seconds: 2));
   }
 
-  /// With the view active and a few seconds passed: when the driver of the
-  /// playing track is watched (the resolution asks for a source, also with
-  /// lyrics on screen), its job runs or waits.
   /// A tap that has not returned is running its item (or the job runs it).
   void _checkTaps(String when) {
     final runs = h.container.read(playingRunsProvider);
@@ -302,6 +299,9 @@ class _World {
     }
   }
 
+  /// With the view active and a few seconds passed: when the driver of the
+  /// playing track is watched (the resolution asks for a source, also with
+  /// lyrics on screen), its job runs or waits.
   void _check(String when) {
     final facts = h.container.read(lyricsFactsProvider(tracks[playing])).value;
     if (facts == null) return;
