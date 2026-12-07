@@ -484,4 +484,165 @@ void main() {
       },
     );
   });
+  group('a body that yields to priority', () {
+    Future<String> endsOnCut(RunCancel turn) {
+      final done = Completer<String>();
+      turn.listen(() => done.complete('cut'));
+      return done.future;
+    }
+
+    bool wasCut(String r) => r == 'cut';
+
+    Future<QueueResult<String>> yielding(
+      Future<String> Function(RunCancel turn) body, {
+      Duration? maxWait,
+    }) => queue.run<String>(
+      'a',
+      body,
+      preemptedIf: wasCut,
+      yieldsToPriority: true,
+      maxWait: maxWait,
+    );
+
+    test('a waiting stream runs before a waiting yielding body', () async {
+      final order = <String>[];
+      final gate = Completer<void>();
+      final first = queue.run('a', (_) async {
+        await gate.future;
+        return 0;
+      });
+      final lyrics = yielding((_) async {
+        order.add('lyrics');
+        return 'ok';
+      });
+      final stream = queue.run('a', (_) async {
+        order.add('stream');
+        return 0;
+      }, priority: true);
+      gate.complete();
+      await Future.wait([first, lyrics, stream]);
+      expect(order, ['stream', 'lyrics']);
+    });
+
+    test('a non-urgent priority waiter cuts it once; it runs again', () async {
+      var runs = 0;
+      final order = <String>[];
+      final lyrics = yielding((turn) {
+        order.add('lyrics${++runs}');
+        return runs == 1 ? endsOnCut(turn) : Future.value('done');
+      });
+      await pumpEventQueue();
+      final stream = queue.run('a', (_) async {
+        order.add('stream');
+        return 0;
+      }, priority: true);
+      final result = await lyrics;
+      await stream;
+      expect(_ran(result), 'done');
+      expect(order, ['lyrics1', 'stream', 'lyrics2']);
+    });
+
+    test('cut a second time: preempted, not run a third time', () async {
+      var runs = 0;
+      final gate = Completer<void>();
+      final lyrics = yielding((turn) {
+        runs++;
+        return endsOnCut(turn);
+      });
+      await pumpEventQueue();
+      final first = queue.run('a', (_) async {
+        await gate.future;
+        return 0;
+      }, priority: true);
+      await pumpEventQueue();
+      gate.complete();
+      await first;
+      await pumpEventQueue();
+      expect(runs, 2);
+      final second = queue.run('a', (_) async => 0, priority: true);
+      expect(await lyrics, isA<QueuePreempted<String>>());
+      await second;
+      expect(runs, 2);
+      expect(queue.isIdle('a'), isTrue);
+    });
+
+    testWidgets('cut once, streams keep coming: the second wait ends at '
+        'maxWait', (tester) async {
+      var runs = 0;
+      final gate = Completer<void>();
+      Object? error;
+      QueueResult<String>? result;
+      unawaited(
+        yielding(
+          (turn) {
+            runs++;
+            return endsOnCut(turn);
+          },
+          maxWait: const Duration(seconds: 10),
+        ).then<void>((r) => result = r, onError: (Object e) => error = e),
+      );
+      await tester.pump();
+      final streams = [queue.run('a', (_) => gate.future, priority: true)];
+      await tester.pump(const Duration(seconds: 8));
+      streams.add(queue.run('a', (_) async {}, priority: true));
+      expect(error, isNull);
+      await tester.pump(const Duration(seconds: 3));
+      expect(error, isA<QueueWaitExceeded>());
+      expect(result, isNull);
+      expect(runs, 1);
+      gate.complete();
+      await Future.wait(streams);
+      expect(queue.isIdle('a'), isTrue);
+    });
+
+    test(
+      'a priority waiter that joined before the body started cuts it',
+      () async {
+        var runs = 0;
+        final order = <String>[];
+        final gate = Completer<void>();
+        final holder = queue.run('a', (_) => gate.future);
+        final lyrics = yielding((turn) {
+          order.add('lyrics${++runs}');
+          return runs == 1 ? endsOnCut(turn) : Future.value('done');
+        });
+        await pumpEventQueue();
+        late Future<QueueResult<int>> stream;
+        gate.complete();
+        // Runs right after the holder released the slot and before the body
+        // of the next call has started.
+        scheduleMicrotask(() {
+          stream = queue.run('a', (_) async {
+            order.add('stream');
+            return 0;
+          }, priority: true);
+        });
+        expect(_ran(await lyrics), 'done');
+        await Future.wait([holder, stream]);
+        expect(order, ['lyrics1', 'stream', 'lyrics2']);
+      },
+    );
+
+    test(
+      'a non-urgent stream does not cut a body that does not yield',
+      () async {
+        final order = <String>[];
+        final gate = Completer<void>();
+        final search = queue.run<String>('a', (turn) async {
+          await gate.future;
+          order.add(turn.isCancelled ? 'cut' : 'search');
+          return 'search';
+        }, preemptedIf: wasCut);
+        await pumpEventQueue();
+        final stream = queue.run('a', (_) async {
+          order.add('stream');
+          return 0;
+        }, priority: true);
+        await pumpEventQueue();
+        gate.complete();
+        await Future.wait([search, stream]);
+        expect(order, ['search', 'stream']);
+      },
+    );
+  });
 }

@@ -33,6 +33,7 @@ class PluginRunRequest {
     this.stream,
     this.persistStorage = true,
     this.urgent = false,
+    this.pausesOnRateLimit = true,
   }) : logInput = logInput ?? _loggedInputScripts.contains(script);
 
   final String installId;
@@ -75,4 +76,10 @@ class PluginRunRequest {
   /// The current track needs this run now: priority admission, bounded by
   /// `urgentAdmissionWait`, then `RunBusy`.
   final bool urgent;
+
+  /// False: a rate-limited script error of this run leaves the plugin
+  /// unpaused. For a run whose limit must not stop the plugin's other
+  /// scripts (a lyrics lookup must not stop playback); its caller keeps its
+  /// own wait.
+  final bool pausesOnRateLimit;
 }

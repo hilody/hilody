@@ -10,6 +10,7 @@ import '../../../media/domain/track_id.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/player_ready.dart';
 import '../../../plugins/state/plugin_run_provider.dart';
+import '../../../plugins/state/source_lyrics_port_provider.dart';
 import '../../data/lyrics_parse_jobs.dart';
 import '../../data/online/online_backoff.dart';
 import '../../data/online/online_cache_store.dart';
@@ -66,6 +67,7 @@ final lyricsRunClientProvider = Provider<LyricsRunClient>(
   (ref) => LyricsRunClient(
     ref.watch(pluginRunnerProvider),
     run: ref.watch(lyricsParseRunnerProvider),
+    sourceLyrics: ref.watch(sourceLyricsPortProvider),
   ),
 );
 

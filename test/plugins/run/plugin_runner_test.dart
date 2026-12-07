@@ -321,6 +321,63 @@ void main() {
       },
     );
 
+    test(
+      'a rate-limited run that must not pause leaves the plugin free',
+      () async {
+        final results = [
+          const EngineResult(
+            status: EngineStatus.scriptError,
+            errorKind: EngineErrorKind.rateLimited,
+            retryAfterSec: 30,
+          ),
+          const EngineResult(status: EngineStatus.ok, outputJson: 'null'),
+        ];
+        final engine = FakePluginEngine((_, _) async => results.removeAt(0));
+        await start(engine: engine);
+        final first = await r.runner.run(runRequest(pausesOnRateLimit: false));
+        // The script's own wait is still reported to the caller.
+        expect(
+          (first as RunScriptError).retryAfter,
+          const Duration(seconds: 30),
+        );
+        expect(r.pauses.until(demoPluginId), isNull);
+        expect(await r.runner.run(runRequest()), isA<RunOk>());
+        expect(engine.beginCalls, 2);
+      },
+    );
+
+    test(
+      'a run that did not pause on a 429 still lets later runs pause',
+      () async {
+        final engine = FakePluginEngine(
+          (_, _) async => const EngineResult(
+            status: EngineStatus.scriptError,
+            errorKind: EngineErrorKind.rateLimited,
+          ),
+        );
+        await start(engine: engine);
+        await r.runner.run(runRequest(pausesOnRateLimit: false));
+        expect(r.pauses.until(demoPluginId), isNull);
+        await r.runner.run(runRequest());
+        expect(r.pauses.until(demoPluginId), isNotNull);
+      },
+    );
+
+    test('a 429 seen in a run that returned data pauses nothing, whatever '
+        'the request says', () async {
+      final engine = FakePluginEngine(
+        (_, _) async => const EngineResult(
+          status: EngineStatus.ok,
+          outputJson: 'null',
+          fetchFailure: FetchFailureInfo(kind: FetchFailureKind.rateLimited),
+        ),
+      );
+      await start(engine: engine);
+      await r.runner.run(runRequest());
+      await r.runner.run(runRequest(pausesOnRateLimit: false));
+      expect(r.pauses.until(demoPluginId), isNull);
+    });
+
     test('a rate limit without a wait pauses for 60 s', () async {
       final engine = FakePluginEngine(
         (_, _) async => const EngineResult(
