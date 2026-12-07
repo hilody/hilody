@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../layout/drawn_text_style.dart';
@@ -68,7 +69,7 @@ class _KActionTileRowState extends State<KActionTileRow> {
     Locale? locale,
   ) {
     if (_keyCaptions != null &&
-        _sameStrings(_keyCaptions!, captions) &&
+        listEquals(_keyCaptions, captions) &&
         _keyStyle == style &&
         _keyScaler == scaler &&
         _keyDirection == direction &&
@@ -99,14 +100,6 @@ class _KActionTileRowState extends State<KActionTileRow> {
     _keyDirection = direction;
     _keyLocale = locale;
     return _extent = (width: width, height: height);
-  }
-
-  static bool _sameStrings(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
   }
 
   // Floating-point slack of the fit tests (a tile built to the exact size).
