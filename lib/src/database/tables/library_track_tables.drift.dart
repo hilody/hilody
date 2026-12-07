@@ -7036,7 +7036,9 @@ class TrackDetail extends i0.DataClass
   final int trackId;
   final String? comment;
 
-  /// JSON of tags without a column.
+  /// JSON of tags without a column. Local rows: written by the scanner
+  /// (`releaseDate`, `description`). Online rows: only `OnlineTrackWriter`
+  /// writes it (`online` key: artist and album ids).
   final String? extraTags;
 
   /// Sidecar `.lrc` locator (path or file id).

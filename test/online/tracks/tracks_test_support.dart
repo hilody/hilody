@@ -54,6 +54,7 @@ OnlineCard track(
   String id, {
   String title = 'Shape of You',
   String? artist,
+  List<CardRef> artists = const [],
   CardRef? album,
   Duration? duration,
   String? artworkUrl,
@@ -64,6 +65,7 @@ OnlineCard track(
   id: id,
   title: title,
   artist: artist,
+  artists: artists,
   album: album,
   duration: duration,
   artworkUrl: artworkUrl,
