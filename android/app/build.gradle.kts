@@ -1,7 +1,25 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Set only by the script that makes the distributed build: the path of a key.properties file
+// outside the repository. Without it release builds use the debug key, for testing.
+// A set but wrong value stops the build, so it never falls back to the debug key.
+val releaseKey: Properties? = providers.environmentVariable("HILODY_KEY_PROPERTIES").orNull?.let { path ->
+    val source = File(path)
+    require(source.isAbsolute && source.isFile) { "HILODY_KEY_PROPERTIES is not an absolute path of a file: '$path'" }
+    Properties().apply {
+        source.inputStream().use { load(it) }
+        for (name in listOf("storeFile", "storePassword", "keyAlias", "keyPassword")) {
+            require(!getProperty(name).isNullOrBlank()) { "$name is missing in $path" }
+        }
+        val store = File(getProperty("storeFile"))
+        require(store.isAbsolute && store.isFile) { "storeFile in $path is not an absolute path of a file" }
+    }
 }
 
 android {
@@ -29,11 +47,20 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        releaseKey?.let { key ->
+            create("release") {
+                storeFile = File(key.getProperty("storeFile"))
+                storePassword = key.getProperty("storePassword")
+                keyAlias = key.getProperty("keyAlias")
+                keyPassword = key.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (releaseKey != null) "release" else "debug")
         }
     }
 }
