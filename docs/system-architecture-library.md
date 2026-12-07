@@ -930,7 +930,7 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
   `rowAt(i)` is `ids[i]`'s row or null, never another index's row. After
   `setIds`, cached rows of ids still listed stay and are read again when in
   view; rows delivered by a read that began before the last `setIds` are also
-  marked for a re-read. Ids with no row, and rows that are not `present`, are absent. A failed read is exposed
+  marked for a re-read. Ids with no row, and rows that cannot be played (`missing`, `hidden`; online rows count), are absent. A failed read is exposed
   as `error` and `isFailed(i)` (per page); it is read again by `invalidate()`
   (a revision tick or the Retry button) and when the failed page leaves the
   range and comes back, and cleared by `setIds`. `invalidate()` marks
