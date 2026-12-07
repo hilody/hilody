@@ -26,26 +26,31 @@ class NumberStylePreview extends StatelessWidget {
     return ExcludeSemantics(
       child: ExcludeFocus(
         child: IgnorePointer(
-          child: MediaQuery(
-            // A thumbnail keeps its text size; the card's name scales.
-            data: media.copyWith(
-              textScaler: TextScaler.noScaling,
-              disableAnimations: true,
-            ),
-            child: KRowNumberStyleScope(
-              style: style,
-              child: FittedBox(
-                child: SizedBox(
-                  width: _layoutWidth,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < _rows.length; i++) ...[
-                        // Gaps only between rows, so the picture is centred.
-                        if (i > 0) const SizedBox(height: KSpace.x1),
-                        _row(i),
+          // The rows sit inside the card's rounded box, not on its edges, so
+          // the corners of the first and last row stay within its corners.
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x1),
+            child: MediaQuery(
+              // A thumbnail keeps its text size; the card's name scales.
+              data: media.copyWith(
+                textScaler: TextScaler.noScaling,
+                disableAnimations: true,
+              ),
+              child: KRowNumberStyleScope(
+                style: style,
+                child: FittedBox(
+                  child: SizedBox(
+                    width: _layoutWidth,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < _rows.length; i++) ...[
+                          // Gaps only between rows, so the picture is centred.
+                          if (i > 0) const SizedBox(height: KSpace.x1),
+                          _row(i),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
