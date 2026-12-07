@@ -131,6 +131,71 @@ void main() {
     expect(tester.getBottomLeft(find.byKey(const Key('body'))).dy, 500);
   });
 
+  for (final inset in [0.0, 24.0, 48.0]) {
+    testWidgets('bottom sheet clears a $inset dp system bar by the gap', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      tester.view.padding = FakeViewPadding(bottom: inset);
+      tester.view.viewPadding = FakeViewPadding(bottom: inset);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      await tester.pumpWidget(
+        host(
+          _button(
+            (c) => kShowBottomSheet<void>(
+              c,
+              maxHeight: 800,
+              fixedHeight: true,
+              builder: (_) => const SizedBox.expand(key: Key('body')),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      // A full-height sheet neither overflows nor reaches under the bar.
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getBottomLeft(find.byKey(const Key('body'))).dy,
+        800 - inset - KSpace.x2,
+      );
+    });
+  }
+
+  testWidgets('keyboard open: the system bar is not added on top of it', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewPadding);
+    await tester.pumpWidget(
+      host(
+        _button(
+          (c) => kShowBottomSheet<void>(
+            c,
+            maxHeight: 700,
+            fixedHeight: true,
+            builder: (_) => const SizedBox.expand(key: Key('body')),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    // The embedder reports no padding while the keyboard covers the bar.
+    tester.view.padding = FakeViewPadding.zero;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getBottomLeft(find.byKey(const Key('body'))).dy,
+      800 - 300 - KSpace.x2,
+    );
+  });
+
   testWidgets('both default to the root navigator, false stays nested', (
     tester,
   ) async {

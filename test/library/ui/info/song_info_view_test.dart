@@ -86,6 +86,35 @@ void main() {
       expect(find.byIcon(KIcons.edit), findsNothing);
     });
 
+    for (final inset in [0.0, 24.0, 48.0]) {
+      testWidgets('page: the end of the list clears a $inset dp system bar', (
+        tester,
+      ) async {
+        tester.view.padding = FakeViewPadding(bottom: inset);
+        tester.view.viewPadding = FakeViewPadding(bottom: inset);
+        await pumpInfo(
+          tester,
+          initial: fullDetails(id: 7),
+          size: const Size(390, 600),
+        );
+        final list = find.byType(ListView);
+        final position = tester
+            .state<ScrollableState>(
+              find.descendant(of: list, matching: find.byType(Scrollable)),
+            )
+            .position;
+        // The extent is an estimate until the rows near the end are built.
+        for (var i = 0; i < 3; i++) {
+          position.jumpTo(position.maxScrollExtent);
+          await tester.pumpAndSettle();
+        }
+        final listBottom = tester.getRect(list).bottom;
+        final lastRow = tester.getRect(find.byType(KInfoGroup).last).bottom;
+        // 24 dp of its own plus the system bar.
+        expect(lastRow, closeTo(listBottom - 24 - inset, 0.5));
+      });
+    }
+
     testWidgets('a wide window shows a box with the hero in its head', (
       tester,
     ) async {

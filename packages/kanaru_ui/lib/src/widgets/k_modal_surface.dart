@@ -58,7 +58,8 @@ Future<T?> kShowDialogCard<T>(
 /// The content may use at most [maxHeight], less while the keyboard is up
 /// (the box shrinks with the keyboard; with no text field it changes nothing),
 /// and exactly that much when [fixedHeight]. [bottomGap] sits under the
-/// content, above the keyboard. [keyboardAware] false leaves the sheet as it
+/// content, above the keyboard and the system bottom inset (the keyboard
+/// covers that inset, so the two never add up). [keyboardAware] false leaves the sheet as it
 /// is while the keyboard is up (no shrinking); it pads the bottom by the
 /// largest system bottom inset plus [bottomGap]. [scrimAlpha] null keeps the theme scrim.
 /// Internal to kanaru_ui (not exported).
@@ -113,11 +114,14 @@ Future<T?> kShowBottomSheet<T>(
         );
       }
       final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-      final available = math.min(maxHeight, windowHeight - keyboard);
+      // The route's safe area leaves the bottom alone, so the content clears
+      // the system navigation area here. Zero while the keyboard covers it.
+      final system = MediaQuery.paddingOf(context).bottom;
+      final available = math.min(maxHeight, windowHeight - keyboard - system);
       return KRowEdgesScope(
         edges: KRowEdges.fullBleed,
         child: Padding(
-          padding: EdgeInsets.only(bottom: keyboard + bottomGap),
+          padding: EdgeInsets.only(bottom: keyboard + system + bottomGap),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxHeight: available,
