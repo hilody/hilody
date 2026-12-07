@@ -1311,8 +1311,8 @@ also on the detail pages); emptying or closing the field applies at once. On
 the mobile shell Back closes the field first.
 
 `play_actions.dart`: `playFrom`, `playAll`, `shuffleAll` (shuffle with a random
-start) and `playScope` / `shuffleScope` (read the ids of a scope with a direct
-`songIds` call through `scopeIdsReaderProvider`, then play; for a ▶ on a tile
+start) and `playScope` (reads the ids of a scope with a direct
+`songIds` call through `scopeIdsReaderProvider`, then plays; for a ▶ on a tile
 that does not hold its ids). A newer library play request wins: a read that
 finishes after one started later is dropped. The container, commands and root
 context are taken before the read, so the play still happens, or the failure
