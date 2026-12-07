@@ -217,10 +217,19 @@ enum MediaIndexRefresh {
 }
 
 /// How the user picks a music folder on this platform.
-enum FolderChoice { systemDialog, mediaStoreSheet }
+enum FolderChoice {
+  /// Any folder, in the system folder dialog (Linux).
+  systemDialog,
+
+  /// The folders MediaStore found, in a sheet (Android).
+  mediaStoreSheet,
+
+  /// No choice: the suggested folder is the only one (iOS).
+  fixedFolder,
+}
 
 /// Lists the audio of a folder and answers the platform questions around
-/// choosing music folders. Linux walks the file system; Android asks
+/// choosing music folders. Linux and iOS walk the file system; Android asks
 /// MediaStore.
 abstract interface class LocalAudioCatalog {
   /// Lists [root]. [excludedKeys] are folder keys relative to [root] (the
@@ -237,7 +246,7 @@ abstract interface class LocalAudioCatalog {
     bool respectNomedia = false,
   });
 
-  /// Android: MediaStore folders that hold audio. Linux: listed, empty.
+  /// Android: MediaStore folders that hold audio. Elsewhere: listed, empty.
   /// A listed empty result means the index holds no usable audio after the
   /// junk, app-data and short-file filters; files shorter than
   /// [minDurationMs] are not counted (0 = off). Failures come back as
@@ -246,14 +255,15 @@ abstract interface class LocalAudioCatalog {
 
   /// Android: asks the system media index to scan the top-level folders of
   /// [volumeRoots] plus the chosen [folders], and waits for it. Never throws
-  /// for a platform failure. Linux: throws [UnsupportedError].
+  /// for a platform failure. Elsewhere: throws [UnsupportedError].
   Future<MediaIndexRefresh> refreshMediaIndex({
     required List<String> volumeRoots,
     required List<String> folders,
   });
 
   /// Linux: `XDG_MUSIC_DIR`, else `~/Music`. Android: `<internal>/Music` when
-  /// it holds audio. Null when there is no suggestion.
+  /// it holds audio. iOS: the app's `Documents`. Null when there is no
+  /// suggestion.
   Future<String?> suggestedMusicFolder();
 
   /// Resolves links, drops a trailing slash; falls back to the normalised
@@ -262,6 +272,6 @@ abstract interface class LocalAudioCatalog {
 
   FolderChoice get folderChoice;
 
-  /// Linux: the system folder dialog. Android: throws [UnsupportedError].
+  /// Linux: the system folder dialog. Elsewhere: throws [UnsupportedError].
   Future<String?> pickFolder({String? initialDirectory});
 }

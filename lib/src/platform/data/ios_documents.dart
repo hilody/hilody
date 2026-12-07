@@ -1,0 +1,52 @@
+import 'dart:io';
+
+import 'package:logging/logging.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+final _log = Logger('platform.ios_documents');
+
+/// Name of the note written by [ensureDocumentsVisible].
+const String documentsNoteName = 'Copy music here.txt';
+
+const String _note = '''
+Copy your music into this folder (subfolders are fine), then open Hilody.
+Deleting the Hilody app also deletes the music in this folder.
+
+Chép nhạc vào thư mục này (có thể chia thư mục con), rồi mở Hilody.
+Xoá app Hilody sẽ xoá luôn nhạc trong thư mục này.
+''';
+
+/// `Documents` of any install of an iOS app. The id in the path can change
+/// when the app is updated, and both `/var` and `/private/var` (its target)
+/// are in use.
+final RegExp _documents = RegExp(
+  '^(?:/.*)?/Containers/Data/Application/[0-9A-Fa-f-]{36}/Documents(?=/|\$)',
+);
+
+/// The `Documents` folder that holds [path] (or is it), of this or an earlier
+/// install; null for any other path.
+String? iosDocumentsOf(String path) => _documents.firstMatch(path)?.group(0);
+
+/// The app's `Documents` folder with links resolved: the form music folders
+/// are stored in. It is the only folder on iOS the user can copy music into.
+Future<String> iosDocumentsPath() async {
+  final dir = await getApplicationDocumentsDirectory();
+  await dir.create(recursive: true);
+  return dir.resolveSymbolicLinks();
+}
+
+/// Puts a short note into [documents] when it shows nothing: the Files app
+/// hides the folder of an app until it holds a file, so without it there is
+/// nowhere to copy the first song to. A failure is logged.
+Future<void> ensureDocumentsVisible(Directory documents) async {
+  try {
+    final visible = await documents
+        .list(followLinks: false)
+        .any((e) => !p.basename(e.path).startsWith('.'));
+    if (visible) return;
+    await File(p.join(documents.path, documentsNoteName)).writeAsString(_note);
+  } on FileSystemException catch (e, st) {
+    _log.warning('could not write the note into Documents', e, st);
+  }
+}

@@ -14,7 +14,8 @@ Future<XFile?> _defaultOpenFile({
   List<XTypeGroup> acceptedTypeGroups = const [],
 }) => openFile(acceptedTypeGroups: acceptedTypeGroups);
 
-/// [ImageFilePicker] for Linux: the system file dialog filtered to images.
+/// [ImageFilePicker] for Linux and iOS: the system file dialog filtered to
+/// images.
 /// Returns the user's own file (`temporary` false).
 class LinuxImageFilePicker implements ImageFilePicker {
   LinuxImageFilePicker({this.label = 'Images', OpenFileFn? openFile})
@@ -38,6 +39,12 @@ class LinuxImageFilePicker implements ImageFilePicker {
             ..._extensions.map((e) => e.toUpperCase()),
           ],
           mimeTypes: const ['image/jpeg', 'image/png', 'image/webp'],
+          // iOS reads only these and refuses a group without them.
+          uniformTypeIdentifiers: const [
+            'public.jpeg',
+            'public.png',
+            'org.webmproject.webp',
+          ],
         ),
       ],
     );

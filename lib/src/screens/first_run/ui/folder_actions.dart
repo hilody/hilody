@@ -77,8 +77,8 @@ String? excludeRefusal(
 };
 
 /// Adds music folders the way the platform chooses them: the system folder
-/// dialog (Linux) or a multi-select sheet of the folders MediaStore found
-/// (Android). Every refusal is a snackbar naming the folder. In
+/// dialog (Linux), a multi-select sheet of the folders MediaStore found
+/// (Android) or the one possible folder (iOS). Every refusal is a snackbar naming the folder. In
 /// [SetupMode.settings] a folder that was added starts a background rescan
 /// and says so.
 Future<void> addMusicFolders(
@@ -159,11 +159,16 @@ Future<void> _pickAndApply(
   final fromCatalog = catalog.folderChoice == FolderChoice.mediaStoreSheet;
   final List<String> paths;
   try {
-    if (fromCatalog) {
-      paths = await _pickFromSheet(context, kind);
-    } else {
-      final path = await catalog.pickFolder(initialDirectory: initialDirectory);
-      paths = [?path];
+    switch (catalog.folderChoice) {
+      case FolderChoice.mediaStoreSheet:
+        paths = await _pickFromSheet(context, kind);
+      case FolderChoice.systemDialog:
+        paths = [?await catalog.pickFolder(initialDirectory: initialDirectory)];
+      case FolderChoice.fixedFolder when kind == FolderSheetKind.add:
+        // Brings the one music folder back after it was removed.
+        paths = [?await catalog.suggestedMusicFolder()];
+      case FolderChoice.fixedFolder:
+        throw UnsupportedError('no way to pick a sub-folder here');
     }
   } on Object catch (e, st) {
     _log.warning(logLabel, e, st);
