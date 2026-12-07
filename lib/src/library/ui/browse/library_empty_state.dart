@@ -16,14 +16,18 @@ class LibraryEmptyState extends ConsumerWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     // Scrolls when a short window or large text leaves too little room, and
-    // stays centred when there is room.
+    // stays centred when there is room. The page runs behind the mobile dock,
+    // so the bottom media padding (system bar, dock) is kept free: the state
+    // centres above it and the button scrolls clear of it.
+    final inset = MediaQuery.paddingOf(context).bottom;
     return CustomScrollView(
       slivers: [
         SliverFillRemaining(
           hasScrollBody: false,
           child: Center(
             child: Padding(
-              padding: const EdgeInsets.all(KSpace.x6),
+              padding: const EdgeInsets.all(KSpace.x6)
+                  .copyWith(bottom: KSpace.x6 + inset),
               child: _content(context, ref, l10n, scheme, textTheme),
             ),
           ),

@@ -109,7 +109,7 @@ Future<T?> kShowBottomSheet<T>(
           edges: KRowEdges.fullBleed,
           child: Padding(
             padding: EdgeInsets.only(bottom: system + bottomGap),
-            child: builder(context),
+            child: _withoutBottomInset(context, builder),
           ),
         );
       }
@@ -127,13 +127,22 @@ Future<T?> kShowBottomSheet<T>(
               maxHeight: available,
               minHeight: fixedHeight ? available : 0,
             ),
-            child: builder(context),
+            child: _withoutBottomInset(context, builder),
           ),
         ),
       );
     },
   );
 }
+
+/// The sheet has cleared the system bottom inset itself, so its content must
+/// not see it again (a toast host or a list would add it a second time).
+Widget _withoutBottomInset(BuildContext context, WidgetBuilder builder) =>
+    MediaQuery.removePadding(
+      context: context,
+      removeBottom: true,
+      child: Builder(builder: builder),
+    );
 
 /// Gives [node] focus once [result] completes, after the route's own focus
 /// handling has run, and only while [node] is still attached to the tree.

@@ -163,6 +163,112 @@ void main() {
     });
   }
 
+  group('content of a sheet that cleared the system bar', () {
+    void bar(WidgetTester tester, double inset) {
+      useWindow(tester, const Size(400, 800));
+      tester.view.padding = FakeViewPadding(bottom: inset);
+      tester.view.viewPadding = FakeViewPadding(bottom: inset);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+    }
+
+    testWidgets('sees no bottom inset', (tester) async {
+      bar(tester, 48);
+      double? seen;
+      await tester.pumpWidget(
+        host(
+          _button(
+            (c) => kShowBottomSheet<void>(
+              c,
+              maxHeight: 600,
+              builder: (context) {
+                seen = MediaQuery.paddingOf(context).bottom;
+                return const SizedBox(height: 50);
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(seen, 0);
+    });
+
+    testWidgets('a toast sits inside its strip and its action is tappable', (
+      tester,
+    ) async {
+      bar(tester, 48);
+      var undone = 0;
+      await tester.pumpWidget(
+        host(
+          _button(
+            (c) => kShowBottomSheet<void>(
+              c,
+              maxHeight: 600,
+              builder: (_) => KSheetToastHost(
+                child: Builder(
+                  builder: (context) => SizedBox(
+                    width: double.infinity,
+                    height: 200,
+                    child: TextButton(
+                      onPressed: () => KSheetToastHost.show(
+                        context,
+                        'Đã đặt Neon về gốc plugin.',
+                        actionLabel: 'Hoàn tác',
+                        onAction: () => undone++,
+                      ),
+                      child: const Text('reset'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('reset'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Hoàn tác'));
+      expect(undone, 1);
+    });
+
+    testWidgets('a lazy list has no blank tail', (tester) async {
+      bar(tester, 48);
+      await tester.pumpWidget(
+        host(
+          _button(
+            (c) => kShowBottomSheet<void>(
+              c,
+              maxHeight: 700,
+              builder: (_) => KSheetLazyList(
+                heightFactor: 0.5,
+                itemCount: 40,
+                itemBuilder: (_, i) => SizedBox(height: 40, child: Text('r$i')),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final list = find.byType(ListView);
+      final position = tester
+          .state<ScrollableState>(
+            find.descendant(of: list, matching: find.byType(Scrollable)),
+          )
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.text('r39')).bottom,
+        closeTo(tester.getRect(list).bottom, 0.5),
+      );
+    });
+  });
+
   testWidgets('keyboard open: the system bar is not added on top of it', (
     tester,
   ) async {
