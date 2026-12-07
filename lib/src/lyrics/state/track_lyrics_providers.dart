@@ -185,6 +185,7 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
     ownAskedBefore: _ownAskedBefore(ref, sourceList),
   );
   final state = resolution.state;
+  if (playing) _notePassOver(ref, sourceList, resolution);
   final unavailable = result.unavailable;
   if (unavailable != null &&
       state is! LyricsShown &&
@@ -213,19 +214,40 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
   };
 }
 
-/// Whether the track's own source failed its last run on the value it has now
-/// (a read of the plain runs, never a watch).
-bool _ownAskedBefore(Ref ref, List<LyricsSource> sources) {
-  for (final s in sources) {
-    final item = s.item;
-    if (item == null) continue;
-    return runFailureOf(
-          s,
-          ref.read(playingSourceRunsProvider).of(item.cacheKey),
-        ) !=
-        null;
+/// Keeps what the screen showed about the own source: "not found" while it
+/// was open is noted, so asking it later does not turn the screen back to
+/// "searching". It is forgotten when lyrics show: the source's own answer
+/// arrives in the cache after its run ended, so forgetting at the run's end
+/// would let a spinner through in between.
+void _notePassOver(Ref ref, List<LyricsSource> sources, LyricsResolution r) {
+  final own = _ownSource(sources);
+  if (own == null) return;
+  final runs = ref.read(playingSourceRunsProvider);
+  if (r.ownPassedOver) {
+    runs.passOver(own);
+  } else if (r.state is LyricsShown || r.state is LyricsInstrumental) {
+    runs.forgetPassedOver(own);
   }
-  return false;
+}
+
+/// The track's own source in [sources], with its item.
+LyricsSource? _ownSource(List<LyricsSource> sources) {
+  for (final s in sources) {
+    if (s.item != null) return s;
+  }
+  return null;
+}
+
+/// Whether the track's own source was asked before on the value it has now:
+/// its last run failed, or "not found" was shown while it was open (a read of
+/// the plain runs, never a watch).
+bool _ownAskedBefore(Ref ref, List<LyricsSource> sources) {
+  final own = _ownSource(sources);
+  final item = own?.item;
+  if (own == null || item == null) return false;
+  final runs = ref.read(playingSourceRunsProvider);
+  return runFailureOf(own, runs.of(item.cacheKey)) != null ||
+      runs.wasPassedOver(own);
 }
 
 /// [lyrics] with the intro gap of `withIntroGap`, keeping the online source.

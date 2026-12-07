@@ -21,8 +21,8 @@ enum PlayingFetchResult {
   /// Lyrics were found, kept for the track and shown (any choice dropped).
   used,
 
-  /// Lyrics were found and cached only: the tap was a retry, or the user
-  /// chose something else meanwhile.
+  /// Lyrics were found and cached only: the tap was a retry of an automatic
+  /// run, or the user chose something else meanwhile.
   cached,
 
   /// The source has no lyrics for the track (a miss was cached).
@@ -40,12 +40,15 @@ enum PlayingFetchResult {
 /// as long as the app and never throws.
 ///
 /// It ignores the auto-search setting, the row's switch, the started gate and
-/// the backoff, and never feeds the backoff. A tap after a failure (or while
-/// the source has a problem with its row on) is a retry: the result counts as
-/// the automatic result arriving late, so it is only cached. Otherwise it is
-/// kept for the track and any choice dropped, unless the user chose something
-/// else while it ran. Closing the modal does not cancel it; only a change of
-/// the loaded track does (when the track was the loaded one at the start).
+/// the backoff, and never feeds the backoff. A tap that finds the source failed
+/// (or with a problem and its row on) is a retry: the result counts as the
+/// automatic result arriving late, so it is only cached, never replacing a
+/// kept copy. Exception: when an earlier tap meant "use these lyrics" and
+/// failed (`PlayingRun.wanted`), the retry is that tap again and is used. A
+/// tap that is not a retry is kept for the track and any choice dropped,
+/// unless the user chose something else while it ran. Closing the modal does
+/// not cancel it; only a change of the loaded track does (when the track was
+/// the loaded one at the start).
 class PlayingSourceFetch {
   PlayingSourceFetch({
     required this.client,
@@ -84,6 +87,9 @@ class PlayingSourceFetch {
   Future<PlayingFetchResult> fetch(TrackId track) async {
     PlayingTicket? ticket;
     LyricsSource? failedOn;
+    // Whether this tap means "use these lyrics". Known before any run begins,
+    // so an error from there on (the catch) can pass it on.
+    var use = false;
     void Function()? close;
     RunCancel? cancel;
     try {
@@ -95,7 +101,8 @@ class PlayingSourceFetch {
       final key = item.cacheKey;
       if (runs.isRunning(key)) return PlayingFetchResult.ignored;
       // No await from the check to here: a double tap runs once.
-      final use = playingFailure(source, runs.of(key)) == null;
+      final run = runs.of(key);
+      use = playingFailure(source, run) == null || (run?.wanted ?? false);
       ticket = runs.begin(key);
       cancel = RunCancel();
       _cancels.add(cancel);
@@ -109,21 +116,21 @@ class PlayingSourceFetch {
         });
       }
       final since = await commands.snapshotChoice(track);
-      final run = await client.fetchSourceLyrics(
+      final result = await client.fetchSourceLyrics(
         item.installId,
         item.itemId,
         account: item.account,
         cancel: cancel,
       );
       if (_disposed || trackChanged) return PlayingFetchResult.ignored;
-      switch (run) {
+      switch (result) {
         case SourceAbandoned():
           return PlayingFetchResult.ignored;
         case SourceFailed(:final kind):
-          runs.failed(ticket, failureOfKind(kind), source);
+          runs.failed(ticket, failureOfKind(kind), source, wanted: use);
           return PlayingFetchResult.failed;
         case SourceSkipped(:final reason):
-          runs.failed(ticket, failureOfSkip(reason), source);
+          runs.failed(ticket, failureOfSkip(reason), source, wanted: use);
           return PlayingFetchResult.failed;
         case SourceOk(:final value):
           final stored = await commands.storePlaying(
@@ -153,7 +160,9 @@ class PlayingSourceFetch {
     } on Object catch (e) {
       _log.warning('Fetching the source lyrics failed: ${e.runtimeType}');
       final t = ticket;
-      if (t != null) runs.failed(t, PlayingRunFailure.noAnswer, failedOn!);
+      if (t != null) {
+        runs.failed(t, PlayingRunFailure.noAnswer, failedOn!, wanted: use);
+      }
       return _disposed ? PlayingFetchResult.ignored : PlayingFetchResult.failed;
     } finally {
       if (cancel != null) _cancels.remove(cancel);

@@ -27,6 +27,7 @@ class LyricsResolution {
     this.state, {
     this.sourcesToAsk = const [],
     this.wakeAt,
+    this.ownPassedOver = false,
   });
 
   final TrackLyrics state;
@@ -44,7 +45,28 @@ class LyricsResolution {
   final List<String> sourcesToAsk;
 
   bool get needsLookup => sourcesToAsk.isNotEmpty;
+
+  /// [state] is [LyricsNotFound] although the track's own source is still
+  /// open (it is in a wait, or its turn has not come): "not found" was shown
+  /// while the source can still be asked. A caller that remembers it passes
+  /// `ownAskedBefore` the next time, so the screen does not go back to
+  /// "searching" when the source is asked.
+  final bool ownPassedOver;
 }
+
+/// [state] of an end or an ask without a spinner, with [ownPassedOver] set
+/// when it is "not found" while a source with an item is in [open].
+LyricsResolution _notFoundAware(
+  TrackLyrics state,
+  List<LyricsSource> open, {
+  List<String> sourcesToAsk = const [],
+  DateTime? wakeAt,
+}) => LyricsResolution(
+  state,
+  sourcesToAsk: sourcesToAsk,
+  wakeAt: wakeAt,
+  ownPassedOver: state is LyricsNotFound && open.any((s) => s.item != null),
+);
 
 OnlineLyricsRef _pickRef(OnlinePick pick, {bool fromPlaying = false}) =>
     OnlineLyricsRef(
@@ -101,10 +123,12 @@ TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
 ///
 /// The one exception to "searching" in step 10: a lyrics plugin is eligible,
 /// every eligible plugin is closed (only the track's own source is open) and
-/// the own source was asked before ([ownAskedBefore], it failed): the state is
-/// [LyricsNotFound] with the same sources to ask. A retry of the source alone
-/// does not turn the screen back to a spinner. The first ask still shows
-/// [LyricsSearching]; with no plugin eligible nothing changes.
+/// the own source was asked before ([ownAskedBefore]: it failed on this very
+/// value, or "not found" was already shown while it was open, see
+/// [LyricsResolution.ownPassedOver]): the state is [LyricsNotFound] with the
+/// same sources to ask. A retry of the source alone does not turn the screen
+/// back to a spinner. The first ask still shows [LyricsSearching]; with no
+/// plugin eligible nothing changes.
 ///
 /// A cached result that [rejected] refuses is not shown and does not count as
 /// a miss: its source is open again, so a lookup can reach the next candidate
@@ -217,8 +241,9 @@ LyricsResolution resolveTrackLyrics({
   }
   final outcome = _liveOutcome(lookup, now);
   if (outcome != null) {
-    return LyricsResolution(
+    return _notFoundAware(
       stateOfOutcome(outcome, asked: askedOf, off: off),
+      o.open,
       wakeAt: outcome.wakeAt,
     );
   }
@@ -228,8 +253,9 @@ LyricsResolution resolveTrackLyrics({
         o.eligible.any((s) => s.item == null) &&
         o.open.every((s) => s.item != null);
     if (ownAskedBefore && onlyOwnOpen) {
-      return LyricsResolution(
+      return _notFoundAware(
         LyricsNotFound(asked: askedOf, off: off),
+        o.open,
         sourcesToAsk: ask,
       );
     }
@@ -244,8 +270,9 @@ LyricsResolution resolveTrackLyrics({
     backoff: backoff,
     now: now,
   );
-  return LyricsResolution(
+  return _notFoundAware(
     stateOfOutcome(end, asked: askedOf, off: off),
+    o.open,
     wakeAt: end.wakeAt,
   );
 }

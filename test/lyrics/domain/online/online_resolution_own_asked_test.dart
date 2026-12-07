@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_resolution.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_rows.dart';
@@ -31,7 +32,9 @@ OnlineCacheEntry _missed(String id) =>
 LyricsResolution _resolve(
   List<LyricsSource> sources, {
   List<OnlineCacheEntry> cache = const [],
-  required bool askedBefore,
+  bool askedBefore = false,
+  LookupOutcome? lookup,
+  Map<String, SourceBackoff> backoff = const {},
 }) => resolveTrackLyrics(
   choice: null,
   pin: null,
@@ -43,6 +46,8 @@ LyricsResolution _resolve(
   now: _now,
   trackDuration: const Duration(seconds: 200),
   ownAskedBefore: askedBefore,
+  lookup: lookup,
+  backoff: backoff,
 );
 
 void main() {
@@ -92,6 +97,67 @@ void main() {
     test('the own source alone: nothing changes', () {
       final r = _resolve([_own], askedBefore: true);
       expect(r.state, const LyricsSearching(1));
+    });
+  });
+
+  group('own passed over: "not found" shown while the own source is open', () {
+    test('a recorded end', () {
+      final r = _resolve(
+        [_plugin('a'), _own],
+        cache: [_missed('a')],
+        lookup: LookupNotFound(wakeAt: _now.add(const Duration(seconds: 1))),
+      );
+      expect(r.state, isA<LyricsNotFound>());
+      expect(r.ownPassedOver, isTrue);
+    });
+
+    test('a computed end: the own source is in its backoff', () {
+      final r = _resolve(
+        [_plugin('a'), _own],
+        cache: [_missed('a')],
+        backoff: {
+          'own': SourceBackoff(
+            until: _now.add(const Duration(seconds: 30)),
+            network: true,
+          ),
+        },
+      );
+      expect(r.state, isA<LyricsNotFound>());
+      expect(r.sourcesToAsk, isEmpty);
+      expect(r.ownPassedOver, isTrue);
+    });
+
+    test('the ask without a spinner', () {
+      final r = _resolve(
+        [_plugin('a'), _own],
+        cache: [_missed('a')],
+        askedBefore: true,
+      );
+      expect(r.state, isA<LyricsNotFound>());
+      expect(r.ownPassedOver, isTrue);
+    });
+
+    test('searching is not passed over', () {
+      final r = _resolve([_plugin('a'), _own], cache: [_missed('a')]);
+      expect(r.state, isA<LyricsSearching>());
+      expect(r.ownPassedOver, isFalse);
+    });
+
+    test('not found with the own source closed is not passed over', () {
+      final r = _resolve(
+        [_plugin('a'), _own],
+        cache: [_missed('a'), _missed('own')],
+      );
+      expect(r.state, isA<LyricsNotFound>());
+      expect(r.ownPassedOver, isFalse);
+    });
+
+    test('a recorded end of plugins only, no own source: not passed over', () {
+      final r = _resolve([
+        _plugin('a'),
+      ], lookup: LookupNotFound(wakeAt: _now.add(const Duration(seconds: 1))));
+      expect(r.state, isA<LyricsNotFound>());
+      expect(r.ownPassedOver, isFalse);
     });
   });
 }

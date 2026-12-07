@@ -45,6 +45,11 @@ class PlayingSourceRuns {
   final _runs = <String, PlayingRun>{};
   final _latest = <String, int>{};
   final _waiters = <String, Completer<PlayingRunEnd>>{};
+
+  // Item key -> the source value on which "not found" was shown while the
+  // source was still open. A plain map: noting it publishes nothing, so it is
+  // safe inside a provider build.
+  final _passedOver = <String, LyricsSource>{};
   int _serial = 0;
 
   bool isRunning(String key) => _runs[key]?.running ?? false;
@@ -52,6 +57,25 @@ class PlayingSourceRuns {
   PlayingRun? of(String key) => _runs[key];
 
   Map<String, PlayingRun> get all => Map.unmodifiable(_runs);
+
+  /// Notes that "not found" was shown for [source] (a source with an item)
+  /// while it was open. Kept until [forgetPassedOver].
+  void passOver(LyricsSource source) {
+    final key = source.item?.cacheKey;
+    if (key != null) _passedOver[key] = source;
+  }
+
+  /// Drops the note of [source]: lyrics show, so "not found" is over.
+  void forgetPassedOver(LyricsSource source) {
+    final key = source.item?.cacheKey;
+    if (key != null) _passedOver.remove(key);
+  }
+
+  /// Whether [source] was passed over on this very value.
+  bool wasPassedOver(LyricsSource source) {
+    final key = source.item?.cacheKey;
+    return key != null && _passedOver[key] == source;
+  }
 
   /// Completes when the run going for [key] ends, with how; null when none
   /// goes. Every way a run can end completes it.
@@ -73,27 +97,35 @@ class PlayingSourceRuns {
         running: true,
         failure: old?.failure,
         failureOn: old?.failureOn,
+        wanted: old?.wanted ?? false,
       ),
     );
     return ticket;
   }
 
   /// The run was left without an answer (cancelled, released): the old
-  /// failure stays.
+  /// failure and the retry intent stay.
   void abandoned(PlayingTicket t) => _end(t, PlayingRunEnd.abandoned);
 
   /// The source answered (lyrics or none): no failure to show.
   void answered(PlayingTicket t) => _end(t, PlayingRunEnd.answered);
 
-  /// The run failed; [on] is the source value it was seen on.
-  void failed(PlayingTicket t, PlayingRunFailure failure, LyricsSource on) =>
-      _end(t, PlayingRunEnd.failed, failure: failure, on: on);
+  /// The run failed; [on] is the source value it was seen on. [wanted] is
+  /// set by a tap that meant "use these lyrics"; once set it stays until the
+  /// source answers, whoever ran later.
+  void failed(
+    PlayingTicket t,
+    PlayingRunFailure failure,
+    LyricsSource on, {
+    bool wanted = false,
+  }) => _end(t, PlayingRunEnd.failed, failure: failure, on: on, wanted: wanted);
 
   void _end(
     PlayingTicket t,
     PlayingRunEnd how, {
     PlayingRunFailure? failure,
     LyricsSource? on,
+    bool wanted = false,
   }) {
     if (t._ended) return;
     t._ended = true;
@@ -104,9 +136,14 @@ class PlayingSourceRuns {
       PlayingRunEnd.abandoned => PlayingRun(
         failure: old?.failure,
         failureOn: old?.failureOn,
+        wanted: old?.wanted ?? false,
       ),
       PlayingRunEnd.answered => const PlayingRun(),
-      PlayingRunEnd.failed => PlayingRun(failure: failure, failureOn: on),
+      PlayingRunEnd.failed => PlayingRun(
+        failure: failure,
+        failureOn: on,
+        wanted: wanted || (old?.wanted ?? false),
+      ),
     });
     _waiters.remove(t.key)?.complete(how);
   }

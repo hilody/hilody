@@ -35,8 +35,9 @@ PlayingRunFailure? runFailureOf(LyricsSource source, PlayingRun? run) =>
 /// Why the source cannot give lyrics now: the last run's failure, else the
 /// standing problem of the source while its row is on. The one rule of the
 /// row ("failed" + retry), of the tapped fetch (a retry counts as the
-/// automatic result arriving late) and of `ownAskedBefore` (through
-/// [runFailureOf]), so they cannot disagree.
+/// automatic result arriving late, unless an earlier tap that meant "use
+/// these lyrics" failed: `PlayingRun.wanted`) and of `ownAskedBefore`
+/// (through [runFailureOf]), so they cannot disagree.
 PlayingRunFailure? playingFailure(LyricsSource source, PlayingRun? run) {
   final failure = runFailureOf(source, run);
   if (failure != null) return failure;

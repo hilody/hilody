@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/lyrics/data/online/pin_store.dart';
+import 'package:kanaru/src/lyrics/data/online/playing_source_fetch.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
@@ -61,6 +63,10 @@ class _World {
   var playing = 0;
   var entry = 1;
   var started = true;
+
+  /// Counts the steps that may write or drop a kept copy (a keep, a refusal),
+  /// so a check of a pin can tell that the world did something else.
+  var _pinTouches = 0;
 
   /// The first view is covered (its provider paused) until it is uncovered.
   var covered = false;
@@ -221,16 +227,21 @@ class _World {
             itemId: 'v${['a', 'b'][playing]}',
           ).cacheKey;
           openTaps.add(itemKey);
+          final track = tracks[playing];
           taps.add(
-            h.container
-                .read(playingSourceFetchProvider)
-                .fetch(tracks[playing])
-                .whenComplete(() => openTaps.remove(itemKey)),
+            h.container.read(playingSourceFetchProvider).fetch(track).then((
+              result,
+            ) async {
+              openTaps.remove(itemKey);
+              if (result == PlayingFetchResult.used) await _checkPinned(track);
+              return result;
+            }),
           );
         }
       case 13:
         if (src != null) {
           log.add('keepPlaying');
+          _pinTouches++;
           await h.container
               .read(onlineLyricsCommandsProvider)
               .keepPlaying(tracks[playing]);
@@ -254,6 +265,7 @@ class _World {
     final state = subs[playing]!.read();
     if (state is! LyricsShown || state.lyrics.online == null) return;
     log.add('reject');
+    _pinTouches++;
     await h.container
         .read(onlineLyricsCommandsProvider)
         .reject(tracks[playing]);
@@ -274,6 +286,7 @@ class _World {
 
   Future<void> _refuseText(int k) async {
     log.add('refuse words $k');
+    _pinTouches++;
     await h.container
         .read(rejectStoreProvider)
         .add(
@@ -359,6 +372,18 @@ class _World {
     };
     if (expected != null && got != expected) {
       _fail('shows $got, the best cached is $expected');
+    }
+  }
+
+  /// A tap whose result was `used` left the copy of the own source kept for
+  /// its track. Read right after the tap returned; skipped when a step that
+  /// may write or drop a copy ran in between.
+  Future<void> _checkPinned(TrackId track) async {
+    final touched = _pinTouches;
+    final pin = await PinStore(h.db).read(track);
+    if (touched != _pinTouches) return;
+    if (pin?.providerId != src) {
+      _fail('a tap was used but the kept copy is ${pin?.providerId}');
     }
   }
 
