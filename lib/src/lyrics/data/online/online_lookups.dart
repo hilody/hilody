@@ -200,8 +200,9 @@ class OnlineLookups {
 
   /// A row of the lookup cache was deleted or a result was refused: the
   /// recorded end of [jobKey] (every job when null) no longer holds. A
-  /// running job walks again when it ends, one that finished but is still
-  /// watched starts again, one waiting to start reads fresh rows anyway.
+  /// running job walks again when it ends; an idle one is not started here
+  /// (the rows or rejects behind the call make the resolution recompute, and
+  /// [startIfIdle] starts it); one waiting to start reads fresh rows anyway.
   void recheck([String? jobKey]) => _recheck(jobKey, itemsOnly: false);
 
   /// Playback of a track began: only the lookups of a track with its own
@@ -240,9 +241,10 @@ class OnlineLookups {
   /// out, a row went, or the view was covered while it ended) is scheduled
   /// again after [minWake]. The delay lets a recompute that comes before the
   /// cache stream shows the row the walk just wrote let go of the driver
-  /// first (which cancels the timer), and keeps a disagreement between the
-  /// resolution and the job to one walk a second. It only sets a timer, so it
-  /// is safe inside a provider build.
+  /// first (which cancels the timer). A disagreement between the resolution
+  /// and the job costs one walk per recompute, and at most one a second; with
+  /// no recompute there is no second walk. It only sets a timer, so it is
+  /// safe inside a provider build.
   void startIfIdle(String jobKey) {
     final job = _jobs[jobKey];
     if (_disposed || job == null || !isIdle(jobKey)) return;
@@ -325,7 +327,8 @@ class OnlineLookups {
       }
       // Whatever way the walk left (end, early return, failure) the next
       // lines never await: a change lands either in the walk (`dirty`) or on
-      // the idle job (`recheck` starts it), never between.
+      // the idle job (the next recompute starts it, see [startIfIdle]), never
+      // between.
       if (job.epoch != epoch) return; // reset() restarted it
       final stale = _stale(job, epoch);
       if (job.dirty && !stale) continue;

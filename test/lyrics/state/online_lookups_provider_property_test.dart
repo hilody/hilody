@@ -51,6 +51,9 @@ class _World {
   var playing = 0;
   var entry = 1;
   var started = true;
+
+  /// The first view is covered (its provider paused) until it is uncovered.
+  var covered = false;
   late final String? src;
   late final List<String> plugins;
 
@@ -68,7 +71,7 @@ class _World {
     tracks = [
       for (final locator in ['a', 'b'])
         if (src != null)
-          await h.addRemoteSong(src!, 'v1')
+          await h.addRemoteSong(src!, 'v$locator')
         else
           await h.addSongRow('$locator.flac'),
     ];
@@ -86,9 +89,14 @@ class _World {
     for (var i = 0; i < _steps; i++) {
       await pumpEventQueue(times: 4);
       await _act();
+      if (!covered) {
+        await h.advance(const Duration(seconds: 3));
+        _check('after step $i');
+      }
     }
+    if (covered) _uncover();
     await _drain();
-    _check();
+    _check('at the end');
     final runs = h.runner.calls.length + h.sourceLyrics.calls.length;
     if (runs > _maxRuns) _fail('$runs runs: the lookup keeps asking');
   }
@@ -150,12 +158,14 @@ class _World {
         log.add('time+${by.inSeconds}s');
         await h.advance(by);
       case 5:
-        final s = subs[0]!;
-        log.add('cover');
-        s.pause();
-        await h.advance(Duration(seconds: 1 + rnd.nextInt(120)));
-        log.add('uncover');
-        s.resume();
+        // A cover lasts over the next actions (a play, a reject, a swap).
+        if (covered) {
+          _uncover();
+        } else {
+          log.add('cover');
+          subs[0]!.pause();
+          covered = true;
+        }
       case 6:
         playing = 1 - playing;
         log.add('play track $playing');
@@ -172,6 +182,12 @@ class _World {
       default:
         await _refuseText(rnd.nextInt(3));
     }
+  }
+
+  void _uncover() {
+    log.add('uncover');
+    subs[0]!.resume();
+    covered = false;
   }
 
   Future<void> _rejectShown() async {
@@ -221,17 +237,19 @@ class _World {
     await h.advance(const Duration(seconds: 2));
   }
 
-  void _check() {
-    final state = subs[playing]!.read();
-    if (state is! LyricsSearching) return;
+  /// With the view active and a few seconds passed: when the driver of the
+  /// playing track is watched (the resolution asks for a source, also with
+  /// lyrics on screen), its job runs or waits.
+  void _check(String when) {
     final facts = h.container.read(lyricsFactsProvider(tracks[playing])).value;
     if (facts == null) return;
-    final key = lookupTargetOf(
+    final target = lookupTargetOf(
       facts,
       h.container.read(playingSourceProvider(tracks[playing])),
-    ).jobKey;
-    if (h.container.read(onlineLookupsProvider).isIdle(key)) {
-      _fail('searching with an idle job');
+    );
+    if (h.container.read(lookupDriverProvider(target).exists) &&
+        h.container.read(onlineLookupsProvider).isIdle(target.jobKey)) {
+      _fail('$when: a source is wanted and the job is idle');
     }
   }
 }
