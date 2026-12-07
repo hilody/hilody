@@ -14,6 +14,9 @@ import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 
 import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
+import 'package:kanaru/src/lyrics/data/online/online_row_mapper.dart';
+import 'package:kanaru/src/lyrics/domain/online/online_cache_pick.dart';
+import 'package:kanaru/src/lyrics/domain/online/online_resolution.dart';
 
 import '../../database/support/test_db.dart';
 import 'fake_plugin_runner.dart';
@@ -159,4 +162,37 @@ class LookupRig {
   int get nowMs => clock.millisecondsSinceEpoch;
 
   Future<void> settle() => pumpEventQueue(times: 30);
+
+  /// What the resolution says for [target] now, from the rows, rejects, ends
+  /// and sources of the rig (the part of the app that reads the lookup).
+  Future<LyricsResolution> resolve(LookupTarget target) async {
+    final rows = [
+      ...await cache.readFresh(target.cacheKey, now: nowMs),
+      if (target.item != null)
+        ...await cache.readFresh(target.item!.cacheKey, now: nowMs),
+    ];
+    final set = RejectedSet.of(await rejects.list(target.trackId));
+    return resolveTrackLyrics(
+      choice: null,
+      pin: null,
+      local: null,
+      cache: [
+        for (final row in rows) await entryOfRow(row, <R>(f) async => f()),
+      ],
+      sources: sources,
+      autoOn: true,
+      autoSearchable: target.searchable,
+      now: clock,
+      started: started,
+      trackDuration: target.query.duration,
+      backoff: backoff.snapshot(),
+      lookup: outcomes[target.jobKey],
+      rejected: RejectedResults(refs: set.refs, hashes: set.hashes),
+    );
+  }
+
+  /// The endless spinner: the resolution still wants a lookup, a job is
+  /// watched, and it will do nothing until something wakes it.
+  Future<bool> isStuck(LookupTarget target) async =>
+      (await resolve(target)).needsLookup && lookups.isIdle(target.jobKey);
 }

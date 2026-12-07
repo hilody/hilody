@@ -80,7 +80,7 @@ final lookupDebounceProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 1),
 );
 
-/// The recorded ends of automatic lookups by cache key, for the resolution.
+/// The recorded ends of automatic lookups by job key, for the resolution.
 class LookupOutcomes extends Notifier<Map<String, LookupOutcome>> {
   @override
   Map<String, LookupOutcome> build() => const {};
@@ -151,7 +151,7 @@ final onlineLookupsProvider = Provider<OnlineLookups>((ref) {
   ref.listen(lyricsSourcesLoadedProvider, (_, _) => lookups.reset());
   // Playback of a track began: its own source may be asked now.
   ref.listen(playbackStartedProvider, (_, next) {
-    if (next != null) lookups.recheck();
+    if (next != null) lookups.recheckOwnSources();
   });
   // A deleted cache row ("Xoá lời đã lưu", a reject) can make a source
   // open again. The lookup's own writes are inserts and never come here.

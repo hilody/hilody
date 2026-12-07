@@ -55,6 +55,10 @@ class _Job {
   /// Tracks that watch the job; their rejects all apply (two tracks of one
   /// key share the lookup and its cache row).
   final tracks = <TrackId, int>{};
+
+  /// Every track that watched this job, also after it let go: a track that
+  /// comes back (a rebuild) is not a new one.
+  final joined = <TrackId>{};
   int watchers = 0;
   int epoch = 0;
   RunCancel cancel = RunCancel();
@@ -64,6 +68,11 @@ class _Job {
   /// A row or a reject changed under the running walk: it walks again from
   /// fresh rows when it ends, and records no end from the old ones.
   bool dirty = false;
+
+  /// The last walk ended while nobody watched, so it recorded nothing: the
+  /// next watcher starts it again. A plain rebuild (release and watch in one
+  /// turn) never sets it: the walk is still there or ended with the watcher.
+  bool endedUnwatched = false;
 }
 
 ArtistSplitRules _defaultRules() => ArtistSplitRules.defaults;
@@ -126,7 +135,7 @@ class OnlineLookups {
   final _outcomes = <String, LookupOutcome>{};
   bool _disposed = false;
 
-  /// The recorded ends of lookups by cache key.
+  /// The recorded ends of lookups by job key.
   Map<String, LookupOutcome> get outcomes => Map.unmodifiable(_outcomes);
 
   /// Whether the job of [jobKey] exists, is watched and neither walks nor
@@ -145,11 +154,24 @@ class OnlineLookups {
       return LookupWatch._(() {});
     }
     final key = target.jobKey;
-    final isNew = !_jobs.containsKey(key);
-    final job = _jobs.putIfAbsent(key, () => _Job(target));
+    final existing = _jobs[key];
+    final job = existing ?? _Job(target);
+    final newTrack = existing != null && !job.joined.contains(target.trackId);
+    final restart = existing != null && job.endedUnwatched;
+    _jobs[key] = job;
     job.watchers++;
+    job.joined.add(target.trackId);
     job.tracks.update(target.trackId, (n) => n + 1, ifAbsent: () => 1);
-    if (isNew) _schedule(key, job, first: true);
+    if (existing == null) {
+      _schedule(key, job, first: true);
+    } else if (restart || newTrack) {
+      // A restart: the last walk recorded nothing. A new track: its rejects
+      // were not read by a walk that is going or done.
+      job.endedUnwatched = false;
+      final had = _outcomes.containsKey(key);
+      _recheckJob(key, job);
+      if (had) _publishSoon();
+    }
     return LookupWatch._(() => _release(key, job, target.trackId));
   }
 
@@ -183,27 +205,39 @@ class OnlineLookups {
   /// recorded end of [jobKey] (every job when null) no longer holds. A
   /// running job walks again when it ends, one that finished but is still
   /// watched starts again, one waiting to start reads fresh rows anyway.
-  void recheck([String? jobKey]) {
+  void recheck([String? jobKey]) => _recheck(jobKey, itemsOnly: false);
+
+  /// Playback of a track began: only the lookups of a track with its own
+  /// source are looked at again (the started gate changed for them). Other
+  /// tracks keep their recorded end.
+  void recheckOwnSources() => _recheck(null, itemsOnly: true);
+
+  void _recheck(String? jobKey, {required bool itemsOnly}) {
     if (_disposed) return;
+    bool wanted(String key) =>
+        (jobKey == null || key == jobKey) &&
+        (!itemsOnly || LookupTarget.isItemJobKey(key));
     // An end outlives its job (the track may have been left), so the ends go
     // whether or not a job still exists.
-    var dropped = false;
-    if (jobKey == null) {
-      dropped = _outcomes.isNotEmpty;
-      _outcomes.clear();
-    } else {
-      dropped = _outcomes.remove(jobKey) != null;
-    }
+    final before = _outcomes.length;
+    _outcomes.removeWhere((key, _) => wanted(key));
+    final dropped = _outcomes.length != before;
     for (final entry in _jobs.entries.toList()) {
-      if (jobKey != null && entry.key != jobKey) continue;
-      final job = entry.value;
-      if (job.running) {
-        job.dirty = true;
-      } else if (job.start == null && job.watchers > 0) {
-        _schedule(entry.key, job, first: false);
-      }
+      if (wanted(entry.key)) _recheckJob(entry.key, entry.value);
     }
     if (dropped) _publish();
+  }
+
+  /// A running job walks again when it ends; one that finished but is still
+  /// watched starts again; one waiting to start reads fresh rows anyway. The
+  /// recorded end of the job is dropped by the caller.
+  void _recheckJob(String key, _Job job) {
+    _outcomes.remove(key);
+    if (job.running) {
+      job.dirty = true;
+    } else if (job.start == null && job.watchers > 0) {
+      _schedule(key, job, first: false);
+    }
   }
 
   void dispose() {
@@ -215,6 +249,12 @@ class OnlineLookups {
     _jobs.clear();
     _outcomes.clear();
   }
+
+  /// Publishes after the current call: [watch] runs inside the build of a
+  /// provider, which must not write another one.
+  void _publishSoon() => scheduleMicrotask(() {
+    if (!_disposed) _publish();
+  });
 
   void _publish() {
     if (_disposed) return;
@@ -262,7 +302,7 @@ class OnlineLookups {
     if (_stale(job, epoch)) return;
     job.running = true;
     // A recorded end that is over: this lookup replaces it.
-    if (_outcomes.remove(key) != null) _publish();
+    if (_outcomes.remove(key) != null) _publishSoon();
     while (true) {
       job.dirty = false;
       Object? failure;
@@ -280,6 +320,7 @@ class OnlineLookups {
       if (job.epoch != epoch) return; // reset() restarted it
       final stale = _stale(job, epoch);
       if (job.dirty && !stale) continue;
+      if (stale && !_disposed && job.watchers == 0) job.endedUnwatched = true;
       if (failure != null && !stale) {
         _record(
           key,
@@ -343,7 +384,9 @@ class OnlineLookups {
           final stored = body != null && await _storeOwn(item!, body);
           if (_stale(job, epoch)) return;
           if (stored) {
-            if (await _showsAfterStore(target, sources, rejected)) {
+            final shows = await _showsAfterStore(target, sources, rejected);
+            if (_stale(job, epoch)) return;
+            if (shows) {
               return _afterFound(key, job, source, o, answered, transient);
             }
             // The track refuses this text: the row closes the source, the
@@ -361,7 +404,10 @@ class OnlineLookups {
         case LookupFound(:final chosen):
           final stored = await _storeFound(target.cacheKey, source.id, chosen);
           if (_stale(job, epoch)) return;
-          if (stored && await _showsAfterStore(target, sources, rejected)) {
+          final shows =
+              stored && await _showsAfterStore(target, sources, rejected);
+          if (_stale(job, epoch)) return;
+          if (shows) {
             return _afterFound(key, job, source, o, answered, transient);
           }
           // Not storable, or stored but not shown: a miss that is not cached.
@@ -455,9 +501,17 @@ class OnlineLookups {
     );
   }
 
+  /// Records the end of a walk. An end whose time is already over (the walk
+  /// took longer than the retry it waits for) is kept [minWake] longer:
+  /// stored and pruned in one call it would leave the track searching with
+  /// no job and no timer. The timer of the resolution then starts the walk.
   void _record(String key, _Job job, LookupOutcome? outcome) {
     if (outcome == null) return;
-    _outcomes[key] = outcome;
+    final soon = _now().add(minWake);
+    final wake = outcome.wakeAt;
+    _outcomes[key] = wake != null && !wake.isAfter(soon)
+        ? outcome.withWakeAt(soon)
+        : outcome;
     _publish();
   }
 

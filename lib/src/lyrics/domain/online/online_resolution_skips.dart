@@ -68,14 +68,22 @@ DateTime? sourceWakeAt(LyricsSource s, SourceBackoff? backoff) =>
       null => backoff?.until,
     };
 
-/// The earliest retry time over [open] (null: not before a reset).
+/// The earliest retry time over [open] (null: not before a reset). An open
+/// source that can be asked and has no running wait (its backoff ended while
+/// the walk went on) can be asked now: [now]. The resolution never meets that
+/// case (it asks such a source instead of ending), so there it only makes the
+/// two callers agree.
 DateTime? earliestWake(
   Iterable<LyricsSource> open,
   Map<String, SourceBackoff> backoff,
+  DateTime now,
 ) {
   DateTime? best;
   for (final s in open) {
-    final at = sourceWakeAt(s, backoff[s.id]);
+    final wait = backoff[s.id];
+    final at = s.askable && (wait == null || !wait.until.isAfter(now))
+        ? now
+        : sourceWakeAt(s, wait);
     if (at != null && (best == null || at.isBefore(best))) best = at;
   }
   return best;
@@ -95,7 +103,7 @@ LookupOutcome endOutcome({
   required Map<String, SourceBackoff> backoff,
   required DateTime now,
 }) {
-  final wake = earliestWake(open, backoff);
+  final wake = earliestWake(open, backoff, now);
   final plugins = eligible.where((s) => s.item == null).toList();
   if (plugins.isNotEmpty) {
     final pluginsOpen = open.where((s) => s.item == null).toList();

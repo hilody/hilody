@@ -27,6 +27,9 @@ class LookupTarget {
   /// has one (two items with the same tags are two jobs).
   String get jobKey => item == null ? cacheKey : '$cacheKey|${item!.cacheKey}';
 
+  /// Whether [jobKey] (see [jobKey]) belongs to a target with an item.
+  static bool isItemJobKey(String jobKey) => jobKey.contains('|');
+
   /// Tracks of the same song share it, and so one lookup and one cache row.
   final String cacheKey;
 

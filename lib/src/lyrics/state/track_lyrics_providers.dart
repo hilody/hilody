@@ -14,6 +14,7 @@ import '../domain/lyrics.dart';
 import '../domain/lyrics_intro_gap.dart';
 import '../domain/lyrics_status.dart';
 import '../domain/online/online_cache_pick.dart';
+import '../domain/online/lookup_outcome.dart' show minWake;
 import '../domain/online/online_resolution.dart';
 import '../domain/online/playing_source_row.dart';
 import 'lyrics_facts_provider.dart';
@@ -221,7 +222,7 @@ void _armWake(Ref ref, DateTime? at, DateTime now) {
   // at zero: that could spin.
   final wait = at.isAfter(now)
       ? at.difference(now) + const Duration(milliseconds: 1)
-      : const Duration(seconds: 1);
+      : minWake;
   final timer = ref.read(lyricsWakeTimerProvider)(wait, ref.invalidateSelf);
   ref.onDispose(timer.cancel);
 }

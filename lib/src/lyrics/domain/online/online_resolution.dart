@@ -263,7 +263,7 @@ LyricsResolution _cachedResolution(
   }
   final ask = _askable(o.open, backoff, now);
   if (ask.isNotEmpty) return LyricsResolution(cached, sourcesToAsk: ask);
-  return LyricsResolution(cached, wakeAt: earliestWake(o.open, backoff));
+  return LyricsResolution(cached, wakeAt: earliestWake(o.open, backoff, now));
 }
 
 /// Open sources that can be asked now, in order.

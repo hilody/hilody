@@ -11,6 +11,12 @@ enum LookupFailReason {
   noAnswer,
 }
 
+/// The shortest wait before a recorded end is looked at again: an end whose
+/// time is already over is kept this long instead of being dropped as it is
+/// recorded (which would leave the track searching with nothing to wake it),
+/// and a wake timer never waits less.
+const minWake = Duration(seconds: 1);
+
 /// How the lookup of one track ended without a result. Kept in memory only;
 /// the lookup clears it when its retry time comes or the sources, the
 /// settings or a plugin's configuration change.
@@ -21,6 +27,18 @@ sealed class LookupOutcome {
   /// again (null: not before a reset). The end is live until then; the
   /// display times of the subclasses are for the text only.
   final DateTime? wakeAt;
+
+  /// The same end with another [wakeAt].
+  LookupOutcome withWakeAt(DateTime wakeAt) => switch (this) {
+    LookupFailed(:final reason, :final asked, :final retryAt) => LookupFailed(
+      reason: reason,
+      asked: asked,
+      retryAt: retryAt,
+      wakeAt: wakeAt,
+    ),
+    LookupPaused(:final until) => LookupPaused(until, wakeAt: wakeAt),
+    LookupNotFound() => LookupNotFound(wakeAt: wakeAt),
+  };
 }
 
 /// Every source asked failed, or was skipped for needs-config, backoff or a

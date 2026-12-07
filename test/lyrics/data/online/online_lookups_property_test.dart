@@ -10,6 +10,7 @@ import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
 import 'package:kanaru/src/lyrics/domain/online/lookup_target.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_rows.dart';
+import 'package:kanaru/src/lyrics/domain/online/open_sources.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_cache_pick.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_resolution.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
@@ -21,8 +22,11 @@ import '../../support/online_lookup_rig.dart';
 
 /// How many random worlds the property is checked on; each seed is a test of
 /// its own, so a failure names the seed to replay.
-const _seeds = 100;
+const _seeds = 200;
 const _steps = 14;
+
+/// Runs of sources one world may make; more means the lookup loops.
+const _maxRuns = 250;
 
 void main() {
   for (var seed = 0; seed < _seeds; seed++) {
@@ -47,6 +51,9 @@ class _World {
   late final LookupTarget target;
   final pending = <(Completer<RunOutcome>, bool)>[];
   LookupWatch? watching;
+
+  /// A second track of the same song that joins and leaves the job.
+  LookupWatch? joined;
   final track = const TrackId(1);
 
   Never _fail(String why) =>
@@ -55,7 +62,9 @@ class _World {
   Future<void> run() async {
     r = LookupRig();
     addTearDown(r.dispose);
-    await addTrack(r.db, await addSource(r.db), locator: 'a.flac');
+    final source = await addSource(r.db);
+    await addTrack(r.db, source, locator: 'a.flac');
+    await addTrack(r.db, source, locator: 'b.flac');
     target = songTarget(item: ownItem);
     _buildSources();
     // Texts the track refused before the run: they match what sources say.
@@ -81,6 +90,40 @@ class _World {
       _fail('idle watched job but ${res.sourcesToAsk} are left (${res.state})');
     }
     if (pending.isNotEmpty) _fail('answers left pending');
+    await _checkEnds();
+    final runs = r.runner.calls.length + r.sourceLyrics.calls.length;
+    if (runs > _maxRuns) _fail('$runs runs: the lookup keeps asking');
+  }
+
+  /// An end that is live while a source that can be asked has no running wait
+  /// must have a wake time, or it never expires.
+  Future<void> _checkEnds() async {
+    final end = r.outcomes[target.jobKey];
+    if (end == null || end.wakeAt != null) return;
+    final set = RejectedSet.of(await r.rejects.list(track));
+    final o = openSources(
+      sources: r.sources,
+      cache: await _entries(),
+      now: r.clock,
+      duration: const Duration(seconds: 200),
+      rejected: RejectedResults(refs: set.refs, hashes: set.hashes),
+      searchable: true,
+      started: r.started,
+    );
+    final backoff = r.backoff.snapshot();
+    final entries = await _entries();
+    // A source whose found row the track refuses is "not found" until a
+    // change: no write closes it, so that end has no time by design.
+    final askable = [
+      for (final s in o.open)
+        if (s.askable &&
+            backoff[s.id] == null &&
+            !entries.any((e) => e.providerId == s.id && e.found))
+          s.id,
+    ];
+    if (askable.isNotEmpty) {
+      _fail('an end without a wake time while $askable can be asked');
+    }
   }
 
   void _buildSources() {
@@ -184,15 +227,19 @@ class _World {
     final res = await _resolve();
     if (res.needsLookup) {
       watching ??= r.lookups.watch(target);
-    } else if (watching != null) {
-      watching!.release();
+    } else if (watching != null || joined != null) {
+      // Every driver lets go when the resolution wants no lookup.
+      watching?.release();
+      joined?.release();
       watching = null;
+      joined = null;
       await pumpEventQueue(times: 3);
     }
+    await _checkEnds();
   }
 
   Future<void> _act() async {
-    switch (rnd.nextInt(8)) {
+    switch (rnd.nextInt(14)) {
       case 0:
       case 1:
         if (pending.isNotEmpty) {
@@ -215,11 +262,39 @@ class _World {
         r.started = !r.started;
         log.add('started=${r.started}');
         if (r.started) r.lookups.recheck();
+      case 7:
+      case 8:
+        // Time passes, often while an answer is still pending.
+        _tick();
+      case 9:
+        log.add('reset');
+        r.lookups.reset();
+      case 10:
+        if (joined == null) {
+          log.add('second track joins');
+          joined = r.lookups.watch(songTarget(id: 2, item: ownItem));
+        } else {
+          log.add('second track leaves');
+          joined!.release();
+          joined = null;
+        }
+      case 11:
+      case 12:
+        // The walk takes long: time passes, then the answers come.
+        _tick();
+        if (pending.isNotEmpty) {
+          final (c, plugin) = pending.removeAt(rnd.nextInt(pending.length));
+          c.complete(_answer(plugin));
+        }
       default:
-        final by = Duration(seconds: 10 + rnd.nextInt(600));
-        r.clock = r.clock.add(by);
-        log.add('clock+${by.inSeconds}s');
+        _tick();
     }
+  }
+
+  void _tick() {
+    final by = Duration(seconds: 10 + rnd.nextInt(600));
+    r.clock = r.clock.add(by);
+    log.add('clock+${by.inSeconds}s');
   }
 
   /// "Không đúng bài" on what shows: the reject and the delete land in one
