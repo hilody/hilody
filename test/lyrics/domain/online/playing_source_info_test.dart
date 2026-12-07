@@ -74,7 +74,11 @@ LyricsShown _shownFrom(String id, {bool synced = true}) => LyricsShown(
 void main() {
   test('running wins over everything', () {
     final i = _info(
-      run: const PlayingRun(running: true, failure: PlayingRunFailure.network),
+      run: PlayingRun(
+        running: true,
+        failure: PlayingRunFailure.network,
+        failureOn: _source(),
+      ),
       cache: [_row()],
     );
     expect(i.state, PlayingRowState.running);
@@ -86,7 +90,10 @@ void main() {
     expect(
       _info(
         cache: [_row()],
-        run: const PlayingRun(failure: PlayingRunFailure.network),
+        run: PlayingRun(
+          failure: PlayingRunFailure.network,
+          failureOn: _source(),
+        ),
       ).state,
       PlayingRowState.found,
     );
@@ -119,7 +126,10 @@ void main() {
 
   test('failed: the last run failed', () {
     final i = _info(
-      run: const PlayingRun(failure: PlayingRunFailure.rateLimited),
+      run: PlayingRun(
+        failure: PlayingRunFailure.rateLimited,
+        failureOn: _source(),
+      ),
     );
     expect(i.state, PlayingRowState.failed);
     expect(i.failure, PlayingRunFailure.rateLimited);
@@ -148,7 +158,10 @@ void main() {
   test('a failure beats off', () {
     final i = _info(
       source: _source(on: false),
-      run: const PlayingRun(failure: PlayingRunFailure.network),
+      run: PlayingRun(
+        failure: PlayingRunFailure.network,
+        failureOn: _source(on: false),
+      ),
     );
     expect(i.state, PlayingRowState.failed);
   });
@@ -203,13 +216,54 @@ void main() {
     expect(
       playingFailure(
         _source(problem: SourceProblem.paused),
-        const PlayingRun(failure: PlayingRunFailure.network),
+        PlayingRun(
+          failure: PlayingRunFailure.network,
+          failureOn: _source(problem: SourceProblem.paused),
+        ),
       ),
       PlayingRunFailure.network,
     );
     expect(
       playingFailure(_source(on: false, problem: SourceProblem.paused), null),
       isNull,
+    );
+  });
+
+  test('a failure seen on another source value does not count', () {
+    final run = PlayingRun(
+      failure: PlayingRunFailure.network,
+      failureOn: _source(),
+    );
+    expect(runFailureOf(_source(), run), PlayingRunFailure.network);
+    expect(runFailureOf(_source(on: false), run), isNull);
+    expect(
+      _info(source: _source(on: false), run: run).state,
+      PlayingRowState.off,
+    );
+  });
+
+  test('instrumental only when there is no text', () {
+    final withText = OnlineCacheEntry(
+      providerId: 'own',
+      fetchedAt: _now,
+      found: true,
+      remoteId: 'i1',
+      text: _synced,
+      instrumental: true,
+    );
+    expect(_info(cache: [withText]).instrumental, isFalse);
+    expect(_info(cache: [withText]).synced, isTrue);
+    expect(
+      _info(
+        pin: const OnlinePick(
+          providerId: 'own',
+          providerName: 'N',
+          remoteId: 'i1',
+          text: _plain,
+          instrumental: true,
+        ),
+      ).instrumental,
+      isFalse,
     );
   });
 }

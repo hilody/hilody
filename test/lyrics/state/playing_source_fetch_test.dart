@@ -1,4 +1,3 @@
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/data/lyrics_choice_store.dart';
@@ -108,7 +107,7 @@ void main() {
     await open();
     h.sourceLyrics.answer(src, const RunFailed(RunFailReason.timeout));
     expect(await tap(), PlayingFetchResult.failed);
-    expect(run(), const PlayingRun(failure: PlayingRunFailure.network));
+    expect(run()?.failure, PlayingRunFailure.network);
     expect(await rows(), isEmpty);
     await pins.put(
       track,
@@ -135,7 +134,7 @@ void main() {
     final gate = h.sourceLyrics.block(src);
     final first = tap();
     expect(await tap(), PlayingFetchResult.ignored);
-    expect(run(), const PlayingRun(running: true));
+    expect(run()?.running, isTrue);
     await h.until(() => h.sourceLyrics.calls.isNotEmpty);
     gate.complete(_ok());
     expect(await first, PlayingFetchResult.used);
@@ -158,7 +157,7 @@ void main() {
     await open();
     h.sourceLyrics.answer(src, const RunBusy());
     expect(await tap(), PlayingFetchResult.failed);
-    expect(run(), const PlayingRun(failure: PlayingRunFailure.noAnswer));
+    expect(run()?.failure, PlayingRunFailure.noAnswer);
     expect(await rows(), isEmpty);
   });
 
@@ -166,7 +165,7 @@ void main() {
     await open();
     h.sourceLyrics.answer(src, const RunNeedsConfig([]));
     expect(await tap(), PlayingFetchResult.failed);
-    expect(run(), const PlayingRun(failure: PlayingRunFailure.needsConfig));
+    expect(run()?.failure, PlayingRunFailure.needsConfig);
   });
 
   test('no lyrics: a miss row, no pin', () async {

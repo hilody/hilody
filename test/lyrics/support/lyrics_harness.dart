@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/database/tables.dart';
+import 'package:kanaru/src/lyrics/data/lyrics_parse_jobs.dart'
+    show IsolateRunner;
 import 'package:kanaru/src/lyrics/state/lyrics_choice_commands.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_reader_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/online_lookup_providers.dart';
@@ -58,6 +60,7 @@ class LyricsHarness {
     PlayerPhase phase = PlayerPhase.ready,
     int? runnerSlots,
     Stream<NowPlaying>? nowPlayingStream,
+    IsolateRunner? parseRunner,
   }) : runner = FakePluginRunner(slots: runnerSlots) {
     db = openTestDb();
     _overrides = [
@@ -88,7 +91,9 @@ class LyricsHarness {
         wakeTimers.add(timer);
         return timer;
       }),
-      lyricsParseRunnerProvider.overrideWithValue(<R>(f) async => await f()),
+      lyricsParseRunnerProvider.overrideWithValue(
+        parseRunner ?? <R>(f) async => await f(),
+      ),
       lyricsClockProvider.overrideWithValue(() => clock.millisecondsSinceEpoch),
       onlineRandomProvider.overrideWithValue(() => 0),
       ...extra,

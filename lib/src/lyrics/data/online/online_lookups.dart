@@ -12,6 +12,7 @@ import '../../domain/online/online_cache_pick.dart';
 import '../../domain/online/online_resolution_skips.dart';
 import '../../domain/online/online_rows.dart';
 import '../../domain/online/open_sources.dart';
+import '../../domain/online/playing_run.dart';
 import '../lyrics_parse_jobs.dart';
 import 'online_backoff.dart';
 import 'online_cache_store.dart';
@@ -47,6 +48,8 @@ class LookupWatch {
     _release();
   }
 }
+
+enum _Gate { ask, stale, closed, failedMeanwhile }
 
 class _Job {
   _Job(this.target);
@@ -183,7 +186,6 @@ class OnlineLookups {
     if (_disposed) return;
     final had = _outcomes.isNotEmpty;
     _outcomes.clear();
-    ownRuns.clearFailures();
     for (final entry in _jobs.entries) {
       final job = entry.value;
       if (job.running) {
@@ -387,9 +389,30 @@ class OnlineLookups {
     for (final source in o.open) {
       if (_stale(job, epoch)) return;
       if (!source.askable || backoff.of(source.id) != null) continue;
-      final ticket = source.item == null
-          ? null
-          : ownRuns.begin(source.item!.cacheKey);
+      PlayingTicket? ticket;
+      if (source.item != null) {
+        // One run per item: a tapped run that goes is waited for, then the
+        // row is read again (the tap may have closed the source).
+        final gate = await _gateOwn(job, epoch, source, target, rejected);
+        if (_stale(job, epoch)) return;
+        switch (gate.verdict) {
+          case _Gate.stale:
+            return;
+          case _Gate.closed:
+            // The rows changed under the walk: it walks again from fresh
+            // rows, where the source no longer counts as open.
+            job.dirty = true;
+            return;
+          case _Gate.failedMeanwhile:
+            transient[source.id] = SourceBackoff(
+              until: _now().add(skipRetry),
+              network: true,
+            );
+            continue;
+          case _Gate.ask:
+            ticket = gate.ticket;
+        }
+      }
       try {
         final result = await askSource(
           client: client,
@@ -411,13 +434,13 @@ class OnlineLookups {
               body,
               now: _now().millisecondsSinceEpoch,
             );
-            if (_stale(job, epoch)) return;
             if (stored) {
               final shows = await _showsAfterStore(target, sources, rejected);
-              if (_stale(job, epoch)) return;
-              // The row is written and was read once more: the watchers of
-              // it are served before the spinner goes.
+              // The row is written and was read once more (its watchers are
+              // served before the spinner goes). The run ends here, before
+              // the stale check: a walk that lost its watcher still answered.
               ownRuns.answered(ticket!);
+              if (_stale(job, epoch)) return;
               if (shows) {
                 return _afterFound(key, job, source, o, answered, transient);
               }
@@ -426,14 +449,15 @@ class OnlineLookups {
               answered.add(source.id);
               continue;
             }
+            if (_stale(job, epoch)) return;
             // No lyrics (or none storable): a miss that closes the row.
             await putOwnMiss(cache, item, now: _now().millisecondsSinceEpoch);
             await cache.readFresh(
               item.cacheKey,
               now: _now().millisecondsSinceEpoch,
             );
-            if (_stale(job, epoch)) return;
             ownRuns.answered(ticket!);
+            if (_stale(job, epoch)) return;
             answered.add(source.id);
           case LookupFound(:final chosen):
             final stored = await _storeFound(
@@ -472,7 +496,9 @@ class OnlineLookups {
               network: kind != SourceFailKind.invalid,
               retryAfter: retryAfter,
             );
-            if (ticket != null) ownRuns.failed(ticket, failureOfKind(kind));
+            if (ticket != null) {
+              ownRuns.failed(ticket, failureOfKind(kind), source);
+            }
           case LookupSourceSkipped(:final reason, :final until):
             transient[source.id] = skippedBackoff(
               reason,
@@ -480,7 +506,9 @@ class OnlineLookups {
               now: _now(),
               retry: skipRetry,
             );
-            if (ticket != null) ownRuns.failed(ticket, failureOfSkip(reason));
+            if (ticket != null) {
+              ownRuns.failed(ticket, failureOfSkip(reason), source);
+            }
         }
       } finally {
         // Whatever way the walk leaves (cancelled, released, reset, a
@@ -507,6 +535,57 @@ class OnlineLookups {
               now: _now(),
             ),
     );
+  }
+
+  /// Before the own source is asked: waits for a run of its item that goes
+  /// (a tap), leaving when the job goes stale or is cancelled, then reads the
+  /// item's row again. A source the row closes by now is not asked; one whose
+  /// tapped run failed waits a [skipRetry]; else the run begins here, with no
+  /// await between the last check and `begin`.
+  Future<({_Gate verdict, PlayingTicket? ticket})> _gateOwn(
+    _Job job,
+    int epoch,
+    LyricsSource source,
+    LookupTarget target,
+    RejectedResults rejected,
+  ) async {
+    final key = source.item!.cacheKey;
+    PlayingRunEnd? last;
+    while (true) {
+      final running = ownRuns.whenEnded(key);
+      if (running != null) {
+        last = await _waitFor(running, job.cancel);
+        if (_stale(job, epoch) || last == null) {
+          return (verdict: _Gate.stale, ticket: null);
+        }
+        continue;
+      }
+      final entries = await _entriesOf(target);
+      if (_stale(job, epoch)) return (verdict: _Gate.stale, ticket: null);
+      // A tap began while the row was read: wait for it too.
+      if (ownRuns.isRunning(key)) continue;
+      if (isPlayingSourceClosed(entries, source, _now(), rejected)) {
+        return (verdict: _Gate.closed, ticket: null);
+      }
+      if (last == PlayingRunEnd.failed) {
+        return (verdict: _Gate.failedMeanwhile, ticket: null);
+      }
+      return (verdict: _Gate.ask, ticket: ownRuns.begin(key));
+    }
+  }
+
+  /// [end], or null when [cancel] fires first.
+  Future<PlayingRunEnd?> _waitFor(Future<PlayingRunEnd> end, RunCancel cancel) {
+    final done = Completer<PlayingRunEnd?>();
+    final stop = cancel.listen(() {
+      if (!done.isCompleted) done.complete(null);
+    });
+    unawaited(
+      end.then((how) {
+        if (!done.isCompleted) done.complete(how);
+      }),
+    );
+    return done.future.whenComplete(stop);
   }
 
   /// [found] stored lyrics. The cache stream shows them; the one thing left

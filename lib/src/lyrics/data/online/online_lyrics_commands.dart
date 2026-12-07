@@ -148,7 +148,7 @@ class OnlineLyricsCommands {
     });
   }
 
-  /// What the track's pin and choice were: compare with [storePlaying].
+  /// What the track's pin, rejects and choice were: compare with [storePlaying].
   Future<PlayingChoiceSnapshot> snapshotChoice(TrackId track) async {
     final pin = await pins.read(track);
     final choice = await db
@@ -160,6 +160,7 @@ class OnlineLyricsCommands {
         .getSingleOrNull();
     return PlayingChoiceSnapshot(
       pin,
+      await rejects.list(track),
       choice == null
           ? null
           : (choice.read<String>('mode'), choice.read<int>('updated_at')),
@@ -169,7 +170,8 @@ class OnlineLyricsCommands {
   /// Writes the answer of the track's own source in ONE transaction: the
   /// cache row (found, or a miss when [body] is null, unusable or too large;
   /// the rule of the automatic job) and, when [use] and the track's pin and
-  /// choice still are [since], the kept copy and the end of any choice.
+  /// choice still are [since] and no refusal added since refuses this item or
+  /// this text, the kept copy and the end of any choice.
   Future<PlayingStore> storePlaying(
     TrackId track,
     SourceItem item,
@@ -177,29 +179,47 @@ class OnlineLyricsCommands {
     LyricsBody? body, {
     required bool use,
     required PlayingChoiceSnapshot since,
-  }) => db.transaction(() async {
-    final at = now();
-    if (!await storeOwnFound(cache, item, body, now: at)) {
-      await putOwnMiss(cache, item, now: at);
-      return PlayingStore.missed;
-    }
-    if (!use || await snapshotChoice(track) != since) {
-      return PlayingStore.cached;
-    }
-    final stored = await pins.put(
-      track,
-      providerId: item.installId,
-      providerName: name,
-      remoteId: item.itemId,
-      syncedText: body!.syncedLrc,
-      plainText: body.plain,
-      instrumental: body.instrumental,
-      now: at,
-    );
-    if (stored != StoreResult.stored) return PlayingStore.cached;
-    await clearLyricsChoice(db, track);
-    return PlayingStore.used;
-  });
+  }) async {
+    // The text is hashed first, off the transaction (a large one goes to the
+    // parse runner).
+    final hash = use && body != null
+        ? await _hashOf(body.syncedLrc, body.plain)
+        : null;
+    return db.transaction(() async {
+      final at = now();
+      if (!await storeOwnFound(cache, item, body, now: at)) {
+        await putOwnMiss(cache, item, now: at);
+        return PlayingStore.missed;
+      }
+      if (!use) return PlayingStore.cached;
+      final current = await snapshotChoice(track);
+      if (current.pin != since.pin || current.choice != since.choice) {
+        return PlayingStore.cached;
+      }
+      // A refusal made while the run went wins when it names this item or this
+      // text; one of another text, or one from before the tap, does not block.
+      for (final r in current.rejects) {
+        if (since.rejects.contains(r)) continue;
+        final sameItem =
+            r.providerId == item.installId && r.remoteId == item.itemId;
+        final sameText = hash != null && r.contentHash == hash;
+        if (sameItem || sameText) return PlayingStore.cached;
+      }
+      final stored = await pins.put(
+        track,
+        providerId: item.installId,
+        providerName: name,
+        remoteId: item.itemId,
+        syncedText: body!.syncedLrc,
+        plainText: body.plain,
+        instrumental: body.instrumental,
+        now: at,
+      );
+      if (stored != StoreResult.stored) return PlayingStore.cached;
+      await clearLyricsChoice(db, track);
+      return PlayingStore.used;
+    });
+  }
 
   /// "Không đúng bài": refuses the online copy [track] shows (by id and by
   /// text), drops it (the cache row of a lyrics plugin, and the kept copy when
@@ -291,21 +311,13 @@ enum PlayingStore {
   missed,
 }
 
-/// The kept copy and the choice of a track at one moment (value equality).
+/// The kept copy, the refusals and the choice of a track at one moment.
 class PlayingChoiceSnapshot {
-  const PlayingChoiceSnapshot(this.pin, this.choice);
+  const PlayingChoiceSnapshot(this.pin, this.rejects, this.choice);
 
   final LyricsPinRow? pin;
+  final List<LyricsRejectRow> rejects;
 
   /// Mode and update time of the choice row.
   final (String, int)? choice;
-
-  @override
-  bool operator ==(Object other) =>
-      other is PlayingChoiceSnapshot &&
-      other.pin == pin &&
-      other.choice == choice;
-
-  @override
-  int get hashCode => Object.hash(pin, choice);
 }

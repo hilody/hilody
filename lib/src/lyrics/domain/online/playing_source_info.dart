@@ -26,12 +26,19 @@ enum PlayingRowState {
   notAsked,
 }
 
+/// The failure of the last run, when it was seen on this very [source] (the
+/// value with the row's switch). A changed source (switched, configured,
+/// repaired, paused) no longer has it, whatever event did or did not come.
+PlayingRunFailure? runFailureOf(LyricsSource source, PlayingRun? run) =>
+    run?.failure != null && run!.failureOn == source ? run.failure : null;
+
 /// Why the source cannot give lyrics now: the last run's failure, else the
-/// standing problem of the source while its row is on. One rule for the row
-/// ("failed" + retry) and for the tapped fetch (a retry counts as the
-/// automatic result arriving late), so label and behaviour cannot disagree.
+/// standing problem of the source while its row is on. The one rule of the
+/// row ("failed" + retry), of the tapped fetch (a retry counts as the
+/// automatic result arriving late) and of `ownAskedBefore` (through
+/// [runFailureOf]), so they cannot disagree.
 PlayingRunFailure? playingFailure(LyricsSource source, PlayingRun? run) {
-  final failure = run?.failure;
+  final failure = runFailureOf(source, run);
   if (failure != null) return failure;
   if (!source.enabled) return null;
   return switch (source.problem) {
@@ -144,10 +151,10 @@ PlayingSourceInfo playingSourceInfo({
     instrumental = shown is LyricsInstrumental;
   } else if (pinOwn != null) {
     synced = pinOwn.text?.synced ?? false;
-    instrumental = pinOwn.instrumental;
+    instrumental = pinOwn.text == null && pinOwn.instrumental;
   } else {
     synced = hasResult && (row.text?.synced ?? false);
-    instrumental = hasResult && row.instrumental;
+    instrumental = hasResult && row.text == null && row.instrumental;
   }
   return PlayingSourceInfo(
     providerId: id,

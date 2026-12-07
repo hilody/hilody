@@ -76,8 +76,14 @@ void main() {
       r.sourceLyrics.answer('own', outcome);
       r.lookups.watch(target);
       await r.settle();
-      expect(r.ownRuns.of(key), PlayingRun(failure: failure));
-      expect(r.runsNow[key], PlayingRun(failure: failure));
+      expect(
+        r.ownRuns.of(key),
+        PlayingRun(failure: failure, failureOn: ownSource()),
+      );
+      expect(
+        r.runsNow[key],
+        PlayingRun(failure: failure, failureOn: ownSource()),
+      );
     });
   }
 
@@ -90,21 +96,15 @@ void main() {
     await r.restartIfIdle(target);
     expect(
       r.ownRuns.of(key),
-      const PlayingRun(running: true, failure: PlayingRunFailure.network),
+      PlayingRun(
+        running: true,
+        failure: PlayingRunFailure.network,
+        failureOn: ownSource(),
+      ),
     );
     gate.complete(lyricsAnswer(synced: inlineLyrics));
     await r.settle();
     expect(r.ownRuns.of(key), isNull);
-  });
-
-  test('reset forgets the failure', () async {
-    r.sourceLyrics.answer('own', const RunFailed(RunFailReason.timeout));
-    r.lookups.watch(target);
-    await r.settle();
-    r.sourceLyrics.block('own');
-    r.lookups.retryAll();
-    await r.settle();
-    expect(r.ownRuns.of(key), const PlayingRun(running: true));
   });
 
   test('released during the run: not running afterwards', () async {

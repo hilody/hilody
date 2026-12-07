@@ -66,8 +66,8 @@ void main() {
     await h.advance(const Duration(seconds: 10));
     final key = h.container.read(playingRunsProvider).keys.single;
     expect(
-      h.container.read(playingRunsProvider)[key],
-      const PlayingRun(failure: PlayingRunFailure.network),
+      h.container.read(playingRunsProvider)[key]?.failure,
+      PlayingRunFailure.network,
     );
     expect(info.read()!.state, PlayingRowState.failed);
     expect(info.read()!.failure, PlayingRunFailure.network);

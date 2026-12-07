@@ -8,6 +8,7 @@ import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
 import 'package:kanaru/src/lyrics/domain/online/playing_source_row.dart';
+import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
 import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/online_commands_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/playing_source_fetch_provider.dart';
@@ -54,6 +55,9 @@ class _World {
 
   /// The taps on the row of the own source; none may stay unfinished.
   final taps = <Future<Object?>>[];
+
+  /// Item keys of the taps that have not returned yet.
+  final openTaps = <String>[];
   var playing = 0;
   var entry = 1;
   var started = true;
@@ -94,6 +98,7 @@ class _World {
     subs[0] = _listen(0);
     for (var i = 0; i < _steps; i++) {
       await pumpEventQueue(times: 4);
+      _checkTaps('before step $i');
       await _act();
       if (!covered) {
         await h.advance(const Duration(seconds: 3));
@@ -105,6 +110,9 @@ class _World {
     await Future.wait(taps);
     await h.advance(const Duration(seconds: 2));
     _check('at the end');
+    if (h.sourceLyrics.maxInFlightPerItem > 1) {
+      _fail('two runs of one item at once');
+    }
     final running = h.container
         .read(playingRunsProvider)
         .entries
@@ -199,8 +207,17 @@ class _World {
         // The user taps the row of the own source (a retry or a use).
         if (src != null) {
           log.add('tap');
+          final itemKey = SourceItem(
+            installId: src!,
+            account: null,
+            itemId: 'v${['a', 'b'][playing]}',
+          ).cacheKey;
+          openTaps.add(itemKey);
           taps.add(
-            h.container.read(playingSourceFetchProvider).fetch(tracks[playing]),
+            h.container
+                .read(playingSourceFetchProvider)
+                .fetch(tracks[playing])
+                .whenComplete(() => openTaps.remove(itemKey)),
           );
         }
       case 13:
@@ -275,6 +292,16 @@ class _World {
   /// With the view active and a few seconds passed: when the driver of the
   /// playing track is watched (the resolution asks for a source, also with
   /// lyrics on screen), its job runs or waits.
+  /// A tap that has not returned is running its item (or the job runs it).
+  void _checkTaps(String when) {
+    final runs = h.container.read(playingRunsProvider);
+    for (final key in openTaps) {
+      if (runs[key]?.running != true) {
+        _fail('$when: a tap is unfinished but its item is not running');
+      }
+    }
+  }
+
   void _check(String when) {
     final facts = h.container.read(lyricsFactsProvider(tracks[playing])).value;
     if (facts == null) return;

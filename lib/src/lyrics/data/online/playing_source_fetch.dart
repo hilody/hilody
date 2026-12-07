@@ -8,6 +8,7 @@ import '../../domain/online/lyrics_source.dart';
 import '../../domain/online/playing_run.dart';
 import '../../domain/online/playing_source_info.dart';
 import 'lyrics_run_client.dart';
+import 'online_row_mapper.dart';
 import 'online_cache_store.dart';
 import 'online_lyrics_commands.dart';
 import 'playing_source_runs.dart';
@@ -54,7 +55,6 @@ class PlayingSourceFetch {
     required this.sourceOf,
     required this.loaded,
     required this.listenLoaded,
-    required this.onStored,
   });
 
   final LyricsRunClient client;
@@ -71,10 +71,6 @@ class PlayingSourceFetch {
   /// Calls back when the loaded track changes; returns the closer.
   final void Function() Function(void Function(TrackId?)) listenLoaded;
 
-  /// Called after a row was written from outside the walk: the lookup of the
-  /// track drops its recorded end.
-  final void Function(TrackId) onStored;
-
   final _cancels = <RunCancel>{};
   bool _disposed = false;
 
@@ -87,6 +83,7 @@ class PlayingSourceFetch {
 
   Future<PlayingFetchResult> fetch(TrackId track) async {
     PlayingTicket? ticket;
+    LyricsSource? failedOn;
     void Function()? close;
     RunCancel? cancel;
     try {
@@ -94,6 +91,7 @@ class PlayingSourceFetch {
       final source = sourceOf(track);
       final item = source?.item;
       if (source == null || item == null) return PlayingFetchResult.ignored;
+      failedOn = source;
       final key = item.cacheKey;
       if (runs.isRunning(key)) return PlayingFetchResult.ignored;
       // No await from the check to here: a double tap runs once.
@@ -122,10 +120,10 @@ class PlayingSourceFetch {
         case SourceAbandoned():
           return PlayingFetchResult.ignored;
         case SourceFailed(:final kind):
-          runs.failed(ticket, failureOfKind(kind));
+          runs.failed(ticket, failureOfKind(kind), source);
           return PlayingFetchResult.failed;
         case SourceSkipped(:final reason):
-          runs.failed(ticket, failureOfSkip(reason));
+          runs.failed(ticket, failureOfSkip(reason), source);
           return PlayingFetchResult.failed;
         case SourceOk(:final value):
           final stored = await commands.storePlaying(
@@ -136,10 +134,15 @@ class PlayingSourceFetch {
             use: use,
             since: since,
           );
-          // Read once more so the watchers of the row are served before the
-          // spinner goes.
-          await cache.readFresh(key, now: commands.now());
-          onStored(track);
+          // Read the rows the way their watchers do (same parse), so they are
+          // served before the spinner goes.
+          for (final row in await cache.readFresh(key, now: commands.now())) {
+            await entryOfRow(row, commands.run);
+          }
+          if (stored == PlayingStore.used) {
+            final pin = await commands.pins.read(track);
+            if (pin != null) await pickOfRow(pin, commands.run);
+          }
           runs.answered(ticket);
           return switch (stored) {
             PlayingStore.used => PlayingFetchResult.used,
@@ -150,7 +153,7 @@ class PlayingSourceFetch {
     } on Object catch (e) {
       _log.warning('Fetching the source lyrics failed: ${e.runtimeType}');
       final t = ticket;
-      if (t != null) runs.failed(t, PlayingRunFailure.noAnswer);
+      if (t != null) runs.failed(t, PlayingRunFailure.noAnswer, failedOn!);
       return _disposed ? PlayingFetchResult.ignored : PlayingFetchResult.failed;
     } finally {
       if (cancel != null) _cancels.remove(cancel);

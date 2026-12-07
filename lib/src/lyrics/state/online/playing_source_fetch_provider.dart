@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/online/playing_source_fetch.dart';
 import '../../domain/online/playing_source_row.dart';
-import '../track_lyrics_providers.dart';
 import 'lyrics_sources_provider.dart';
 import 'online_commands_provider.dart';
 import 'online_lookup_providers.dart';
@@ -33,12 +32,6 @@ final playingSourceFetchProvider = Provider<PlayingSourceFetch>((ref) {
         (_, next) => onChange(next),
       );
       return sub.close;
-    },
-    onStored: (track) {
-      final f = ref.read(lyricsFactsProvider(track)).value;
-      if (f == null) return;
-      final target = lookupTargetOf(f, ref.read(playingSourceProvider(track)));
-      ref.read(onlineLookupsProvider).recheck(target.jobKey);
     },
   );
   ref.onDispose(fetch.dispose);
