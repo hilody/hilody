@@ -554,7 +554,7 @@ class _TimedCommands implements PlaybackCommands {
   int startIndex = -1;
 
   @override
-  Future<void> playTracks(
+  Future<bool> playTracks(
     List<TrackId> tracks, {
     int startIndex = 0,
     bool shuffle = false,
@@ -563,6 +563,7 @@ class _TimedCommands implements PlaybackCommands {
     reachedMicros = clock.elapsedMicroseconds;
     ids = tracks;
     this.startIndex = startIndex;
+    return true;
   }
 
   @override

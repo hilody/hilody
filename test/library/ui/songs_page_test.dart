@@ -6,7 +6,7 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/database.dart' show TrackStatus;
+import 'package:kanaru/src/database/database.dart' show SourceKind, TrackStatus;
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/library/domain/browse/list_sort.dart';
 import 'package:kanaru/src/library/domain/browse/sort_order.dart';
@@ -28,6 +28,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/async_settle.dart';
 import '../../support/fake_playback_commands.dart';
 import '../browse/support/library_fixture.dart';
+import '../../database/support/test_db.dart' show addSource;
 import 'support/library_harness.dart';
 import 'support/ui_harness.dart';
 import '../../support/icon_button_finders.dart';
@@ -83,6 +84,36 @@ void main() {
       for (final i in [ids[1], ids[2], ids[0]]) TrackId(i),
     ]);
     expect(call.context.kind, PlayContextKind.songs);
+    await unmountApp(tester);
+  });
+
+  testWidgets('online, missing and hidden songs are not in the songs list', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester, initial: '/library/songs');
+    await _addSongs(h, ['Blinding Lights']);
+    final plugin = await addSource(
+      h.db,
+      kind: SourceKind.plugin,
+      name: 'Audius',
+      root: 'inst-1',
+    );
+    for (final (title, status, source) in [
+      ('Shape of You', TrackStatus.remote, plugin),
+      ('Levitating', TrackStatus.missing, h.sourceId),
+      ('Watermelon Sugar', TrackStatus.hidden, h.sourceId),
+    ]) {
+      await addLibraryTrack(
+        h.db,
+        source: source,
+        locator: '$title.flac',
+        title: title,
+        status: status,
+      );
+    }
+    await h.settle(tester);
+    expect(find.text('1 song'), findsOneWidget);
+    expect(h.songTitles(tester), ['Blinding Lights']);
     await unmountApp(tester);
   });
 

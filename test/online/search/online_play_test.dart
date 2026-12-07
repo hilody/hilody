@@ -31,7 +31,7 @@ class _FakeCommands implements PlaybackCommands {
   final clock = Stopwatch()..start();
 
   @override
-  Future<void> playTracks(
+  Future<bool> playTracks(
     List<TrackId> tracks, {
     int startIndex = 0,
     bool shuffle = false,
@@ -40,6 +40,7 @@ class _FakeCommands implements PlaybackCommands {
     times.add(clock.elapsedMicroseconds);
     if (failWith != null) throw failWith!;
     plays.add(_Play(tracks, startIndex, context));
+    return true;
   }
 
   @override

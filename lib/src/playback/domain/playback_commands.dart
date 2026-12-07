@@ -10,7 +10,11 @@ abstract interface class PlaybackCommands {
   /// `tracks[startIndex]`. [shuffle] = queue order shuffled, the started
   /// track first. Throws [ArgumentError] (no state change) when [tracks] is
   /// empty or [startIndex] is out of range.
-  Future<void> playTracks(
+  ///
+  /// Returns false, changing nothing, when every song is an online one whose
+  /// source cannot play it (the player says why with one notice): the running
+  /// queue stays. True when the queue was replaced.
+  Future<bool> playTracks(
     List<TrackId> tracks, {
     int startIndex = 0,
     bool shuffle = false,
@@ -24,4 +28,14 @@ abstract interface class PlaybackCommands {
 
   /// Appends new entries at the end. Same empty-queue rule.
   Future<void> enqueue(List<TrackId> tracks);
+}
+
+/// A play was refused because every song in the list is an online one whose
+/// source is removed or locked. Thrown by the AI tool's play, which has no
+/// boolean to return; carries no text of its own.
+class AllTracksUnplayable implements Exception {
+  const AllTracksUnplayable();
+
+  @override
+  String toString() => 'AllTracksUnplayable';
 }

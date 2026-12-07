@@ -4,19 +4,31 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../fonts/state/font_providers.dart';
+import '../../platform/state/edge_to_edge_provider.dart';
 import '../../playback/state/app_cover_seed.dart';
 import '../../screens/settings/state/display_settings.dart';
 
 /// System bar style for a theme of [brightness]: a transparent status bar with
 /// no contrast scrim (the app background shows under it; content pads for it
-/// through the safe area) and icons that contrast with that theme. The
-/// navigation bar is left to the system.
-SystemUiOverlayStyle kanaruOverlayStyle(Brightness brightness) {
+/// through the safe area) and icons that contrast with that theme.
+///
+/// With [edgeToEdge] (Android 10 and later, see `resolveEdgeToEdge`) the
+/// navigation bar is transparent too, with no contrast scrim, and its icons
+/// follow the theme. Without it the navigation bar is left to the system.
+SystemUiOverlayStyle kanaruOverlayStyle(
+  Brightness brightness, {
+  bool edgeToEdge = false,
+}) {
   final darkIcons = brightness == Brightness.light;
+  final iconBrightness = darkIcons ? Brightness.dark : Brightness.light;
   return SystemUiOverlayStyle(
+    systemNavigationBarColor: edgeToEdge ? Colors.transparent : null,
+    systemNavigationBarDividerColor: edgeToEdge ? Colors.transparent : null,
+    systemNavigationBarContrastEnforced: edgeToEdge ? false : null,
+    systemNavigationBarIconBrightness: edgeToEdge ? iconBrightness : null,
     statusBarColor: Colors.transparent,
     systemStatusBarContrastEnforced: false,
-    statusBarIconBrightness: darkIcons ? Brightness.dark : Brightness.light,
+    statusBarIconBrightness: iconBrightness,
     // iOS naming: the brightness of the bar background, opposite to the icons.
     statusBarBrightness: darkIcons ? Brightness.light : Brightness.dark,
   );
@@ -34,6 +46,7 @@ final appThemeProvider = Provider.family<ThemeData, Brightness>((
   ref,
   brightness,
 ) {
+  final edgeToEdge = ref.watch(edgeToEdgeProvider);
   final stored = ref.watch(appCoverSeedProvider);
   final seed = stored == null ? kanaruSeed : Color(stored);
   var theme = buildKanaruTheme(
@@ -44,7 +57,10 @@ final appThemeProvider = Provider.family<ThemeData, Brightness>((
   // An AppBar sets its own overlay style and would override the root region.
   theme = theme.copyWith(
     appBarTheme: theme.appBarTheme.copyWith(
-      systemOverlayStyle: kanaruOverlayStyle(brightness),
+      systemOverlayStyle: kanaruOverlayStyle(
+        brightness,
+        edgeToEdge: edgeToEdge,
+      ),
     ),
   );
   // Motion off: page routes get zero durations too (they read the theme).

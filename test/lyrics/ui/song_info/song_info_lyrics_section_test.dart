@@ -5,6 +5,7 @@ import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/lyrics/data/online/online_cache_store.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:kanaru/src/lyrics/ui/song_info/song_info_lyrics_labels.dart';
 import 'package:kanaru/src/lyrics/ui/song_info/song_info_lyrics_section.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,9 +39,13 @@ void main() {
     String? lrc,
     double textScale = 1,
     bool still = false,
+    String? ownId,
+    bool removed = false,
   }) => SectionHost(
     state,
     lrc: lrc,
+    ownId: ownId,
+    removed: removed,
   ).pump(tester, textScale: textScale, still: still);
 
   testWidgets('tag lyrics: source row and the first five lines', (
@@ -92,6 +97,54 @@ void main() {
     await show(tester, LyricsShown(online(OnlineHow.auto)));
     // `onlineRowSubtitle`: plugin · kind · found automatically.
     expect(find.text('NetEase · Synced · found automatically'), findsOneWidget);
+  });
+
+  group('the playing source\'s lyrics', () {
+    testWidgets('found automatically: the plugin name only', (tester) async {
+      await show(tester, LyricsShown(online(OnlineHow.auto)), ownId: 'p1');
+      expect(find.text('NetEase'), findsOneWidget);
+      expect(find.textContaining('found automatically'), findsNothing);
+    });
+
+    testWidgets('kept: the plugin name only', (tester) async {
+      await show(tester, LyricsShown(online(OnlineHow.kept)), ownId: 'p1');
+      expect(find.text('NetEase'), findsOneWidget);
+      expect(find.textContaining('Kept online copy'), findsNothing);
+    });
+
+    testWidgets('a copy of another plugin keeps the wording', (tester) async {
+      await show(tester, LyricsShown(online(OnlineHow.kept)), ownId: 'other');
+      expect(find.text('Kept online copy · NetEase'), findsOneWidget);
+    });
+
+    testWidgets('a removed plugin keeps the wording', (tester) async {
+      await show(tester, LyricsShown(online(OnlineHow.auto)), removed: true);
+      expect(
+        find.text('NetEase · plugin removed · Synced · found automatically'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('instrumental of the own source: as today', (tester) async {
+      await show(tester, const LyricsInstrumental(_ref), ownId: 'p1');
+      expect(
+        find.text('LRCLIB · Instrumental · found automatically'),
+        findsOneWidget,
+      );
+    });
+
+    test('the strip names the plugin only, kept or automatic', () async {
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      final auto = online(OnlineHow.auto);
+      final kept = online(OnlineHow.kept);
+      expect(lyricsInfoStripSource(l10n, auto, fromPlaying: true), 'NetEase');
+      expect(lyricsInfoStripSource(l10n, kept, fromPlaying: true), 'NetEase');
+      expect(
+        lyricsInfoStripSource(l10n, auto),
+        'NetEase · found automatically',
+      );
+      expect(lyricsInfoStripSource(l10n, kept), 'Kept online copy · NetEase');
+    });
   });
 
   testWidgets('instrumental: the area wording and no preview', (tester) async {

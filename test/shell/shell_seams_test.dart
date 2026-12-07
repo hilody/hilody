@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import '../support/app_harness.dart';
 import '../support/memory_settings_store.dart';
 import '../support/nav_fixture.dart';
+import '../support/bottom_bar_finders.dart';
 
 class _CountingStore extends MemorySettingsStore {
   int flushes = 0;
@@ -308,20 +309,21 @@ void main() {
       expect(find.text('page /search'), findsOneWidget);
     });
 
-    testWidgets('mobile has no header search icon', (tester) async {
+    testWidgets('mobile: the header search button opens Search, then goes', (
+      tester,
+    ) async {
       await _pump(tester, 360);
+      expect(_byTooltip('Search'), findsOneWidget);
+      await tester.tap(_byTooltip('Search'));
+      await tester.pumpAndSettle();
+      expect(find.text('page /search'), findsOneWidget);
       expect(_byTooltip('Search'), findsNothing);
     });
   });
 
   testWidgets('mobile bar follows mobileOrder, not nav order', (tester) async {
     await _pump(tester, 360);
-    final labels = [
-      for (final d in tester.widgetList<NavigationDestination>(
-        find.byType(NavigationDestination),
-      ))
-        d.label,
-    ];
+    final labels = bottomBarLabels(tester);
     expect(labels, ['Alpha', 'Gamma', 'Beta']);
   });
 

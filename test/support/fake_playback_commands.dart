@@ -34,8 +34,11 @@ final class EnqueueCall extends PlayCall {
 class FakePlaybackCommands implements PlaybackCommands {
   final List<PlayCall> calls = [];
 
+  /// What `playTracks` answers; false = the player refused the list.
+  bool playAccepted = true;
+
   @override
-  Future<void> playTracks(
+  Future<bool> playTracks(
     List<TrackId> tracks, {
     int startIndex = 0,
     bool shuffle = false,
@@ -51,6 +54,7 @@ class FakePlaybackCommands implements PlaybackCommands {
         context: context,
       ),
     );
+    return playAccepted;
   }
 
   @override

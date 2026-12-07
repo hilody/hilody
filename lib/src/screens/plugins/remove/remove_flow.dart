@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -12,6 +14,8 @@ import '../../../playback/state/seek_plugin_use_provider.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/install_ops.dart';
 import '../../../plugins/state/plugin_run_info_provider.dart';
+import '../../../plugins/state/plugin_store_providers.dart'
+    show PluginConfigStatus, pluginConfigStatusProvider;
 import 'remove_plugin_dialog.dart';
 
 final _log = Logger('plugin_remove');
@@ -30,12 +34,35 @@ final _log = Logger('plugin_remove');
 /// navigates: the caller decides where to stand afterwards, and the toast
 /// shows on the messenger of [context]. The seek bar settings sheet calls it
 /// after closing itself, with the context of the settings page.
+///
+/// A second call for the same plugin while one still runs (its reads, its
+/// dialog, the delete) does nothing and answers false: one dialog at a time
+/// per plugin and container, released on every way out.
 Future<bool> removePluginFlow(
   BuildContext context,
   InstallOps ops,
   String installId, {
   VoidCallback? onBeforeRemove,
 }) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final busy = _running[container] ??= {};
+  if (!busy.add(installId)) return false;
+  try {
+    return await _removeFlow(context, ops, installId, onBeforeRemove);
+  } finally {
+    busy.remove(installId);
+  }
+}
+
+/// The plugins whose removal flow runs now, by container.
+final _running = Expando<Set<String>>('removePluginFlow');
+
+Future<bool> _removeFlow(
+  BuildContext context,
+  InstallOps ops,
+  String installId,
+  VoidCallback? onBeforeRemove,
+) async {
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
@@ -45,7 +72,12 @@ Future<bool> removePluginFlow(
     container.read(pluginStorageBytesProvider(installId).future),
     0,
   );
-  final saved = preview.kind == PluginKind.lyrics
+  // A music source with a `lyrics` script keeps saved lyrics too.
+  final savesLyrics =
+      preview.kind == PluginKind.lyrics ||
+      (preview.kind == PluginKind.streaming &&
+          hasLyricsScript(await _readStatus(container, installId)));
+  final saved = savesLyrics
       ? await _readOr(
           container.read(savedLyricsStatsProvider(installId).future),
           SavedLyricsStats.none,
@@ -62,6 +94,7 @@ Future<bool> removePluginFlow(
       preview: preview,
       storageKb: (storageBytes / 1024).ceil(),
       savedLyrics: saved.count,
+      keepsLyrics: savesLyrics,
       seekNote: seekUse == null ? null : _seekNote(l10n, seekUse),
     ),
     confirmLabel: l10n.pluginsRemoveConfirm,
@@ -142,6 +175,30 @@ Future<SeekPluginUse> _resetSeekSettings(
         .update((t) => t.withoutStyle(PluginStyleOrigin.tuningId(installId))),
   );
   return SeekPluginUse(chosen: chosen, fallback: fallback);
+}
+
+/// The plugin's status once it is read. Nothing may watch the plugin when the
+/// removal starts (the store list), so the first value is still loading: the
+/// subscription is held until it is not. A failed or slow read gives null (no
+/// lyrics line), never a stopped removal.
+Future<PluginConfigStatus?> _readStatus(
+  ProviderContainer container,
+  String installId,
+) async {
+  final done = Completer<PluginConfigStatus?>();
+  final sub = container.listen(pluginConfigStatusProvider(installId), (
+    _,
+    next,
+  ) {
+    if (!next.isLoading && !done.isCompleted) done.complete(next.value);
+  }, fireImmediately: true);
+  try {
+    return await done.future.timeout(const Duration(seconds: 3));
+  } on Object {
+    return null;
+  } finally {
+    sub.close();
+  }
 }
 
 /// [read], or [fallback] when it fails: the numbers of the dialog are

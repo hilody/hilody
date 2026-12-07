@@ -17,6 +17,7 @@ import '../../data/online/online_backoff.dart';
 import '../../data/online/online_cache_store.dart';
 import '../../data/online/online_lookups.dart';
 import '../../data/online/online_row_mapper.dart' as rows;
+import '../../data/online/playing_source_runs.dart';
 import '../../data/online/pin_store.dart';
 import '../../data/online/reject_store.dart';
 import '../../data/online/lyrics_run_client.dart';
@@ -24,6 +25,7 @@ import '../../domain/online/lookup_outcome.dart';
 import '../../domain/online/lookup_target.dart';
 import '../../domain/online/online_cache_pick.dart';
 import '../../domain/online/online_rows.dart';
+import '../../domain/online/playing_run.dart';
 import '../../domain/online/playing_source_row.dart';
 import '../lyrics_choice_commands.dart';
 import '../lyrics_settings.dart';
@@ -65,6 +67,30 @@ final onlineBackoffProvider = Provider<OnlineBackoff>(
   (ref) =>
       OnlineBackoff(now: _clockOf(ref), random: ref.read(onlineRandomProvider)),
 );
+
+/// The runs of the track's own source for the UI: by item key, whether one
+/// goes and how the last one failed.
+class PlayingRunsNotifier extends Notifier<Map<String, PlayingRun>> {
+  @override
+  Map<String, PlayingRun> build() => const {};
+
+  void publish(Map<String, PlayingRun> runs) {
+    if (ref.mounted) state = runs;
+  }
+}
+
+final playingRunsProvider =
+    NotifierProvider<PlayingRunsNotifier, Map<String, PlayingRun>>(
+      PlayingRunsNotifier.new,
+    );
+
+/// Which runs of the track's own source go now. Lives as long as the app: it
+/// must outlast a rebuild of [onlineLookupsProvider] (which ends its walks,
+/// and so its runs).
+final playingSourceRunsProvider = Provider<PlayingSourceRuns>((ref) {
+  final sink = ref.read(playingRunsProvider.notifier);
+  return PlayingSourceRuns(onChanged: sink.publish);
+});
 
 /// Runs the lyrics scripts of the plugins.
 final lyricsRunClientProvider = Provider<LyricsRunClient>(
@@ -120,6 +146,7 @@ final onlineLookupsProvider = Provider<OnlineLookups>((ref) {
     cache: ref.watch(onlineCacheStoreProvider),
     rejects: ref.watch(rejectStoreProvider),
     backoff: ref.watch(onlineBackoffProvider),
+    ownRuns: ref.watch(playingSourceRunsProvider),
     now: _clockOf(ref),
     // The list for this track: its own source takes the place of the row.
     sources: (target) {

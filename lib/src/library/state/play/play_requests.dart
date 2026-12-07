@@ -28,8 +28,10 @@ final playRequestsProvider = NotifierProvider<PlayRequests, int>(
 
 /// The one place that turns ids into a `playTracks` call: [shuffle] starts at
 /// a random id (from [random] when given), otherwise at [startIndex]. Empty
-/// [ids] play nothing.
-Future<void> playIds(
+/// [ids] play nothing. True when the queue was replaced; false for empty
+/// [ids] and for a list the player refused (every song online and unable to
+/// play: the running queue stays and the player says why).
+Future<bool> playIds(
   PlaybackCommands commands,
   List<TrackId> ids,
   PlayContext context, {
@@ -37,9 +39,9 @@ Future<void> playIds(
   int startIndex = 0,
   Random? random,
 }) async {
-  if (ids.isEmpty) return;
+  if (ids.isEmpty) return false;
   // reuse-ok: play-start: playIds, the one place that starts playback after begin()
-  await commands.playTracks(
+  return commands.playTracks(
     ids,
     startIndex: shuffle ? (random ?? Random()).nextInt(ids.length) : startIndex,
     shuffle: shuffle,

@@ -46,10 +46,20 @@ class _Row extends Notifier<AsyncValue<PluginRow?>> {
 /// What the row provider answers first; null is the installed Audius row.
 AsyncValue<PluginRow?>? _initialRow;
 
-Widget rootBody(BuildContext _) => const PageHeaderScope(
-  trailing: [],
-  rootTrailing: [],
-  child: OnlineSourceRoot(),
+/// The shell's header Search button is among the scope's root actions, as on
+/// the phone: the root page shows its own header and must not show it.
+Widget rootBody(BuildContext _) => PageHeaderScope(
+  trailing: const [],
+  rootTrailing: [
+    KIconButton(icon: KIcons.search, tooltip: 'Search', onPressed: () {}),
+  ],
+  child: const OnlineSourceRoot(),
+);
+
+/// The shell's stand-in button of [rootBody].
+Finder get shellSearchButton => find.byWidgetPredicate(
+  (w) => w is KIconButton && w.tooltip == 'Search',
+  description: 'the shell Search button',
 );
 
 Finder get searchButton => iconButton(KIcons.search);
@@ -70,6 +80,7 @@ Future<RootEnv> pumpRoot(
   AsyncValue<PluginRow?>? row,
   List<String> configMissing = const [],
   double width = 412,
+  List<Override> extraOverrides = const [],
 }) async {
   final client = FakeBrowse();
   _initialScripts = scripts ?? SourceReady(browseScripts);
@@ -90,6 +101,7 @@ Future<RootEnv> pumpRoot(
           .overrideWith((ref) => ref.watch(rootScriptsProvider)),
       nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
       onlinePlayActionProvider.overrideWithValue(BrowsePlay()),
+      ...extraOverrides,
     ],
   );
   return RootEnv(client, h.container);

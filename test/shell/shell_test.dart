@@ -7,6 +7,7 @@ import 'package:kanaru/src/router/app_router.dart';
 
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
+import '../support/bottom_bar_finders.dart';
 
 class _Fake implements KanaruExtension {
   @override
@@ -100,8 +101,8 @@ void main() {
     tester,
   ) async {
     await _pump(tester, 360);
-    expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.byType(NavigationDestination), findsNWidgets(3));
+    expect(bottomBar(), findsOneWidget);
+    expect(bottomBarButtons(), findsNWidgets(3));
     expect(_byTooltip('Show or hide the sidebar'), findsNothing);
   });
 
@@ -121,14 +122,14 @@ void main() {
     router.push('/gear');
     await tester.pumpAndSettle();
     expect(find.text('page /gear'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(bottomBar(), findsNothing);
 
     final handled = await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(handled, isTrue);
     expect(find.text('page /gear'), findsNothing);
     expect(find.text('page /'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(bottomBar(), findsOneWidget);
   });
 
   testWidgets('desktop pushed item opens from the sidebar and Back returns', (
@@ -152,10 +153,10 @@ void main() {
       await tester.tap(_byTooltip('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Appearance'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(bottomBar(), findsNothing);
       await tester.tap(_byTooltip('Back'));
       await tester.pumpAndSettle();
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(bottomBar(), findsOneWidget);
     });
 
     testWidgets('mobile system back from Settings returns to Home', (
@@ -170,7 +171,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(handled, isTrue);
       expect(find.text('Appearance'), findsNothing);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(bottomBar(), findsOneWidget);
       expect(_byTooltip('Settings'), findsOneWidget);
     });
 
@@ -201,9 +202,9 @@ void main() {
 
   testWidgets('1199 px is mobile, 1200 px is desktop', (tester) async {
     await _pump(tester, 1199);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(bottomBar(), findsOneWidget);
     await _pump(tester, 1200);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(bottomBar(), findsNothing);
     expect(_byTooltip('Show or hide the sidebar'), findsOneWidget);
   });
 
@@ -238,7 +239,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, 360, extra: [_Fake()]);
-    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(bottomBarButtons(), findsNWidgets(4));
     await tester.tap(_byTooltip('FakeNav'));
     await tester.pumpAndSettle();
     expect(find.text('fake page'), findsOneWidget);
@@ -269,7 +270,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('album 42'), findsNothing);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(bottomBar(), findsOneWidget);
   });
 
   testWidgets('a nav item without a route fails router creation', (

@@ -44,7 +44,12 @@ class LyricsStatusLine extends StatelessWidget {
         asked == 0 ? l10n.lyricsStatusAllOff : l10n.lyricsStatusNotFound(asked),
         KIcons.lyrics,
       ),
-      LyricsNoSource() => (l10n.lyricsStatusNoSource, KIcons.lyrics),
+      LyricsNoSource(:final missedAt) => (
+        missedAt == null
+            ? l10n.lyricsStatusNoSource
+            : l10n.lyricsStatusNoSourceMissed(missedAt),
+        KIcons.lyrics,
+      ),
       LyricsNone(reason: LyricsNoneReason.autoOff) => (
         l10n.lyricsStatusAutoOff,
         KIcons.lyrics,

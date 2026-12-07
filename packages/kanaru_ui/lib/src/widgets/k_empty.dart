@@ -15,6 +15,7 @@ class KEmpty extends StatelessWidget {
     this.action,
     this.actions = const [],
     this.announce = false,
+    this.aboveDock = false,
   }) : assert(actions.length <= 2, 'at most two actions');
 
   final IconData icon;
@@ -46,17 +47,28 @@ class KEmpty extends StatelessWidget {
   /// (a state the page reaches by itself, like a failed load).
   final bool announce;
 
+  /// The state fills a page that runs behind the mobile dock: it centres in
+  /// the room above the bottom media padding (system bar, dock) and scrolls
+  /// its last button clear of it. Zero padding (desktop) changes nothing. Not
+  /// for a state in a fixed box, a sheet or a dialog, nor under a parent that
+  /// already pads for the dock.
+  final bool aboveDock;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     // Scrolls when the content outgrows the space (long text at a large text
     // scale on a short phone); centred while it fits.
+    final inset = aboveDock ? MediaQuery.paddingOf(context).bottom : 0.0;
     return LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
         primary: false,
+        padding: EdgeInsets.only(bottom: inset),
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight: box.hasBoundedHeight ? box.maxHeight : 0,
+            minHeight: box.hasBoundedHeight
+                ? (box.maxHeight - inset).clamp(0, double.infinity)
+                : 0,
           ),
           child: Center(child: _content(context, scheme)),
         ),

@@ -13,6 +13,7 @@ import '../../../database/support/test_db.dart';
 import '../../../support/app_harness.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
+import '../../../support/bottom_bar_finders.dart';
 
 /// Two songs in Favorites of the app under test.
 Future<void> _seedFavorites(WidgetTester tester, ProviderContainer c) async {
@@ -54,7 +55,7 @@ void main() {
     expect(byAnyIconButton('Done'), findsOneWidget);
 
     final tab = find.descendant(
-      of: find.byType(NavigationBar),
+      of: bottomBar(),
       matching: find.bySemanticsLabel(RegExp('Playlists')),
     );
     await tester.tap(tab.first);

@@ -50,7 +50,9 @@ void main() {
     });
   }
 
-  testWidgets('mobile: 8 dp side margins like the mini player, radius 20', (tester) async {
+  testWidgets('mobile: as wide as its parent (no margin), radius 20', (
+    tester,
+  ) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(host(_panel()));
     expect(
@@ -64,9 +66,49 @@ void main() {
                 .first,
           )
           .width,
-      384,
+      400,
     );
     expect(_radius(_frame(tester)), 20);
+  });
+
+  testWidgets('under a bounded height the body takes what the header leaves', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 150),
+            child: _panel(expanded: true, bodyHeight: 400),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(KSelectionPanel)).height, 150);
+  });
+
+  testWidgets('under less than the header height nothing throws', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 56),
+            child: _panel(expanded: true, bodyHeight: 400),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSize(find.byType(KSelectionPanel)).height, 56);
   });
 
   testWidgets('desktop: 440 wide, centred, radius 22, shadow', (tester) async {

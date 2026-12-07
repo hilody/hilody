@@ -9,6 +9,7 @@ import '../../ai/state/chat_return.dart';
 import '../../ai/ui/chat_return.dart';
 import '../../extension/state/extension_providers.dart';
 import '../../extension/state/registry_entries.dart';
+import '../../library/state/browse/selection_providers.dart';
 import '../../library/ui/selection/selection_bar.dart';
 import '../../playback/state/mini_player_flight.dart';
 import '../../playback/state/playback_providers.dart';
@@ -17,13 +18,18 @@ import '../../screens/now_playing/now_playing_path.dart';
 import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
 import '../state/mobile_sidebar_state.dart';
 import 'chat_host_shell.dart';
-import 'mobile_floating_dock.dart';
+import 'dock_geometry.dart' show dockGap;
+import 'mobile_dock.dart';
 import 'mobile_push_layout.dart';
 import 'mobile_sidebar.dart';
 import 'nav_groups.dart';
 
-/// Phone and tablet layout: page above the mini player and an icon-only
-/// bottom bar, with a push sidebar behind the content.
+/// Id of the nav item the mobile header's Search button opens.
+const String searchNavId = 'search';
+
+/// Phone and tablet layout: the page runs to the bottom edge behind a floating
+/// dock (selection panel, mini player, icon-only bar), with a push sidebar
+/// behind the content.
 class MobileShell extends ConsumerWidget {
   const MobileShell({
     super.key,
@@ -44,7 +50,7 @@ class MobileShell extends ConsumerWidget {
   /// Every nav item in nav order; the sidebar lists those with `sidebar`.
   final List<NavItem> sidebarItems;
 
-  /// Slot above the bottom bar (above the mini player). The library's
+  /// Slot at the top of the dock (above the mini player). The library's
   /// selection bar; replaceable so the shell can be tested with a stand-in.
   final Widget selectionBar;
 
@@ -143,6 +149,9 @@ class MobileShell extends ConsumerWidget {
     return true;
   }
 
+  SnackBarThemeData _snackBarAboveDock(SnackBarThemeData theme) => theme
+      .copyWith(insetPadding: const EdgeInsets.fromLTRB(15, 5, 15, dockGap));
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -174,8 +183,22 @@ class MobileShell extends ConsumerWidget {
           final byOrder = items[a].mobileOrder.compareTo(items[b].mobileOrder);
           return byOrder != 0 ? byOrder : a.compareTo(b);
         });
-    final selected = tabs.indexOf(navigationShell.currentIndex);
+    // The footer item (Settings) is a button but is never highlighted: it
+    // opens a full-screen branch that has no bar.
+    final currentItem = navigationShell.currentIndex < items.length
+        ? items[navigationShell.currentIndex]
+        : null;
+    final selected = currentItem != null && currentItem.footer
+        ? -1
+        : tabs.indexOf(navigationShell.currentIndex);
+    final searchBranch = items.indexWhere((i) => i.id == searchNavId);
     final sidebarOpen = ref.watch(mobileSidebarOpenProvider);
+    // Dock blocks. A song (one condition for the dock and the card) shows the
+    // mini player; Settings has no dock at all.
+    final showMini = hasTrack && !inSettings;
+    final showSelection = ref.watch(hasSelectionProvider) && !inSettings;
+    final showBar = !inSettings && tabs.isNotEmpty;
+    final dockIsEmpty = !(showSelection || showMini || showBar);
     final shellTakesBack =
         chatReturnAt(ref.watch(chatReturnProvider), location) ||
         _leavesTab(homeBranch, location);
@@ -225,13 +248,16 @@ class MobileShell extends ConsumerWidget {
             if (!inSettings)
               for (final a in aiActions) a.builder(context),
           ],
+          // The header's Search button: opens the Search branch as it was left
+          // (no reset). Not on that branch itself, not in Settings.
           rootTrailing: [
-            if (settings != null && !inSettings)
+            if (searchBranch >= 0 &&
+                !inSettings &&
+                navigationShell.currentIndex != searchBranch)
               KIconButton(
-                icon: KIcons.settings,
-                tooltip: settings.label(context),
-                onPressed: () =>
-                    _select(context, ref, settings, current, location),
+                icon: items[searchBranch].icon,
+                tooltip: items[searchBranch].label(context),
+                onPressed: () => navigationShell.goBranch(searchBranch),
               ),
           ],
           child: MobilePushLayout(
@@ -241,50 +267,71 @@ class MobileShell extends ConsumerWidget {
               onSelect: (item) =>
                   _select(context, ref, item, current, location),
             ),
-            content: Scaffold(
-              // The selection bar slot and the mini player float over the page
-              // (selection bar above the mini player); only the bar below is
-              // the scaffold's. A branch that is not a tab has no bar entry.
-              body: MobileFloatingDock(
-                hidden: MediaQuery.viewInsetsOf(context).bottom > 0,
+            content: SnackBarTheme(
+              // A SnackBar sits exactly one dock gap above the dock; only this
+              // shell's scaffold, so pages above it keep Material's margin.
+              // Only the SnackBar data is captured by the sheets and dialogs
+              // opened from a page, so they keep following the app theme.
+              data: _snackBarAboveDock(SnackBarTheme.of(context)),
+              child: Scaffold(
+                extendBody: true,
                 body: SafeArea(bottom: false, child: navigationShell),
-                dock: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (!inSettings) selectionBar,
-                    if (hasTrack && !inSettings)
-                      MiniPlayer(
-                        flight: flight,
-                        onOpen:
-                            onOpenNowPlaying ??
-                            () => context.push(nowPlayingPath),
-                        onOpenQueue:
-                            onOpenQueue ??
-                            () => showQueueSheet(context, from: flight),
+                // Null in Settings: an empty dock would take the system inset
+                // away from every Settings page.
+                bottomNavigationBar: dockIsEmpty
+                    ? null
+                    : MobileDock(
+                        hidden: MediaQuery.viewInsetsOf(context).bottom > 0,
+                        topInset: MediaQuery.paddingOf(context).top,
+                        miniPlayerHeight: MiniPlayer.height,
+                        miniPlayerChromeWidth: MiniPlayer.chromeWidth,
+                        selection: inSettings ? null : selectionBar,
+                        selectionShown: showSelection,
+                        miniPlayer: showMini
+                            ? MiniPlayer(
+                                flight: flight,
+                                onOpen:
+                                    onOpenNowPlaying ??
+                                    () => context.push(nowPlayingPath),
+                                onOpenQueue:
+                                    onOpenQueue ??
+                                    () => showQueueSheet(context, from: flight),
+                              )
+                            : null,
+                        bottomBar: showBar
+                            ? KBottomBar(
+                                selectedIndex: selected < 0 ? null : selected,
+                                onSelected: (tab) {
+                                  final item = items[tabs[tab]];
+                                  // The footer item (Settings) opens its root
+                                  // like it does from the sidebar.
+                                  if (item.footer) {
+                                    _select(
+                                      context,
+                                      ref,
+                                      item,
+                                      current,
+                                      location,
+                                    );
+                                  } else {
+                                    navigationShell.goBranch(
+                                      tabs[tab],
+                                      initialLocation: tab == selected,
+                                    );
+                                  }
+                                },
+                                items: [
+                                  for (final branch in tabs)
+                                    KBottomBarItem(
+                                      icon: items[branch].icon,
+                                      selectedIcon: items[branch].selectedIcon,
+                                      label: items[branch].label(context),
+                                    ),
+                                ],
+                              )
+                            : null,
                       ),
-                  ],
-                ),
               ),
-              bottomNavigationBar: selected < 0
-                  ? null
-                  : NavigationBar(
-                      selectedIndex: selected,
-                      labelBehavior:
-                          NavigationDestinationLabelBehavior.alwaysHide,
-                      onDestinationSelected: (tab) => navigationShell.goBranch(
-                        tabs[tab],
-                        initialLocation: tab == selected,
-                      ),
-                      destinations: [
-                        for (final branch in tabs)
-                          NavigationDestination(
-                            icon: Icon(items[branch].icon),
-                            selectedIcon: Icon(items[branch].selectedIcon),
-                            label: items[branch].label(context),
-                            tooltip: items[branch].label(context),
-                          ),
-                      ],
-                    ),
             ),
           ),
         ),

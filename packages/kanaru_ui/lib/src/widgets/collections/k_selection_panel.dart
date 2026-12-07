@@ -5,12 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../layout/form_factor.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
-import '../../tokens/k_space.dart';
 
 /// Frame of the floating multi-select panel: [header] (the controls row)
 /// and, when [expanded], a [body] list below it. No state, no music types.
 ///
-/// Mobile: full width minus an 8 dp margin, radius 20. Desktop: 440 wide,
+/// Mobile: as wide as its parent (the dock gives the margins), radius 20. Desktop: 440 wide,
 /// centred, radius 22, with a shadow. The body is a builder-based list from
 /// the caller; the frame gives it [bodyHeight] (clamped to [maxBodyHeight])
 /// so it scrolls inside the frame instead of laying out every row.
@@ -52,9 +51,6 @@ class KSelectionPanel extends StatelessWidget {
     required double bodyHeight,
   }) => headerHeight + (expanded ? bodyHeightFor(context, bodyHeight) : 0);
 
-  /// Side margin on mobile: the same as the mini player's, so the two line up.
-  static const double _margin = KSpace.x2;
-
   @override
   Widget build(BuildContext context) {
     final mobile = FormFactor.of(context) == FormFactor.mobile;
@@ -62,38 +58,43 @@ class KSelectionPanel extends StatelessWidget {
     final radius = mobile
         ? KRadius.lg
         : const BorderRadius.all(Radius.circular(22));
-    final panel = Material(
-      elevation: mobile ? 3 : 8,
-      shadowColor: scheme.shadow,
-      color: scheme.surfaceContainerHigh,
-      shape: RoundedRectangleBorder(borderRadius: radius),
-      clipBehavior: Clip.antiAlias,
-      child: AnimatedSize(
-        duration: KMotion.normal,
-        alignment: Alignment.topCenter,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            header,
-            if (expanded && body != null)
-              SizedBox(height: bodyHeightFor(context, bodyHeight), child: body),
-          ],
-        ),
-      ),
-    );
-    return Semantics(
-      container: true,
-      label: semanticLabel,
-      child: mobile
-          ? Padding(
-              padding: const EdgeInsets.symmetric(horizontal: _margin),
-              child: panel,
-            )
-          : Center(
-              heightFactor: 1,
-              child: SizedBox(width: desktopWidth, child: panel),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final room = constraints.hasBoundedHeight
+            ? math.max(0.0, constraints.maxHeight - headerHeight)
+            : double.infinity;
+        final shownBody = math.min(bodyHeightFor(context, bodyHeight), room);
+        final panel = Material(
+          elevation: mobile ? 3 : 8,
+          shadowColor: scheme.shadow,
+          color: scheme.surfaceContainerHigh,
+          shape: RoundedRectangleBorder(borderRadius: radius),
+          clipBehavior: Clip.antiAlias,
+          child: AnimatedSize(
+            duration: KMotion.normal,
+            alignment: Alignment.topCenter,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                header,
+                if (expanded && body != null)
+                  SizedBox(height: shownBody, child: body),
+              ],
             ),
+          ),
+        );
+        return Semantics(
+          container: true,
+          label: semanticLabel,
+          child: mobile
+              ? panel
+              : Center(
+                  heightFactor: 1,
+                  child: SizedBox(width: desktopWidth, child: panel),
+                ),
+        );
+      },
     );
   }
 }

@@ -494,6 +494,29 @@ void main() {
     );
     expect(find.byType(HistoryPage), findsOneWidget);
   });
+
+  testWidgets('the last play ends above the floating dock', (tester) async {
+    final plays = [
+      for (var i = 0; i < 30; i++)
+        playAt(
+          _id,
+          DateTime(2026, 11, 20).subtract(Duration(days: i)),
+          uid: 'p$i',
+        ),
+    ];
+    await _pump(tester, store: _store(plays: plays));
+    // The bottom padding the mobile shell reports: system inset + dock.
+    tester.view.padding = const FakeViewPadding(bottom: 144);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -9000));
+    await tester.pumpAndSettle();
+    final last = tester.getRect(find.byType(TrackHistoryRow).last);
+    expect(
+      last.bottom,
+      lessThanOrEqualTo(tester.view.physicalSize.height - 144),
+    );
+  });
 }
 
 class _FixedDay extends LocalDayNotifier {

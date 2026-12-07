@@ -152,6 +152,26 @@ void main() {
     expect(pressed, ['add']);
   });
 
+  testWidgets('the playing source missed and no plugin: says who, offers one', (
+    tester,
+  ) async {
+    final pressed = await _pump(
+      tester,
+      const LyricsNoSource(missedAt: 'ZingMP3'),
+    );
+    expect(find.text('No lyrics'), findsOneWidget);
+    expect(
+      find.text(
+        'ZingMP3 (the playing source) has no lyrics for this song and no '
+        'lyrics plugin is installed.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Add an online lyrics source'), findsNothing);
+    await tester.tap(_button('Install a lyrics plugin'));
+    expect(pressed, ['add']);
+  });
+
   testWidgets('instrumental: the button searches again', (tester) async {
     final pressed = await _pump(tester, _instrumental);
     expect(find.text('Instrumental'), findsOneWidget);

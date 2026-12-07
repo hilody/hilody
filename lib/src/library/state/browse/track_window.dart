@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../media/domain/track_playable.dart';
 
 final _log = Logger('library.track_window');
 
@@ -30,7 +31,7 @@ class TrackWindow {
   });
 
   /// Reads the rows of one page of ids (missing and hidden rows may be
-  /// absent from the answer).
+  /// absent from the answer; online rows are rows like any other).
   final Future<List<TrackInfo>> Function(List<TrackId> ids) load;
 
   /// Called after a read changed what [rowAt] returns.
@@ -48,7 +49,8 @@ class TrackWindow {
   /// Cached ids whose row predates the last [setIds].
   final Set<TrackId> _stale = {};
 
-  /// Ids a read found no row for (gone or hidden) since the last [setIds].
+  /// Ids a read found no usable row for (missing, hidden or gone) since the
+  /// last [setIds].
   final Set<TrackId> _absent = {};
   final Set<int> _inFlight = {};
   final Set<int> _failed = {};
@@ -189,8 +191,8 @@ class TrackWindow {
       final got = <TrackId>{};
       for (final info in infos) {
         // A missing or hidden row is treated as absent, also when an earlier
-        // read cached it while it was present.
-        if (info.status != TrackAvailability.present) {
+        // read cached it while it could be played. An online row counts.
+        if (!isPlayableTrack(info)) {
           _rows.remove(info.id);
           _stale.remove(info.id);
           continue;

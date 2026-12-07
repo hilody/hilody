@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/browse/selection_providers.dart';
 import 'selection_panel.dart';
 
 /// Slot for the multi-select panel. Both shells render it above the player
-/// (mobile: above the mini player; desktop: floating above the player bar).
+/// (mobile: in the dock above the mini player, which owns its margins and
+/// gaps; desktop: floating above the player bar).
 /// The mobile queue sheet mounts one more, floating over the end of its list
 /// above the sheet's footer (the shell's is under the sheet there). On the
 /// desktop the shell's one is hidden while Now Playing covers the page.
@@ -21,10 +21,6 @@ class LibrarySelectionBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(hasSelectionProvider)) return const SizedBox.shrink();
-    final mobile = FormFactor.of(context) == FormFactor.mobile;
-    return Padding(
-      padding: EdgeInsets.only(bottom: mobile ? KSpace.x1 : 0),
-      child: const SelectionPanel(),
-    );
+    return const SelectionPanel();
   }
 }

@@ -12,6 +12,7 @@ import '../../../media/domain/track_lines.dart';
 import '../../domain/queue_state.dart';
 import '../../state/playback_providers.dart';
 import '../../state/queue_row_infos.dart';
+import '../track_block.dart';
 import '../track_cover.dart';
 import '../track_row_cover.dart';
 import 'queue_row_hooks.dart';
@@ -70,8 +71,9 @@ class _QueueRowState extends ConsumerState<QueueRow> {
       );
 
   /// A tap or click: Shift selects a range, Ctrl / ⌘ or an existing selection
-  /// toggles the row, else it plays (the current row does nothing).
-  void _tap() {
+  /// toggles the row, else it plays (the current row does nothing). A row
+  /// whose source cannot play it says why instead of playing.
+  void _tap(TrackBlock? block) {
     final sel = widget.selection;
     final item = widget.item;
     final click = sel == null
@@ -84,6 +86,10 @@ class _QueueRowState extends ConsumerState<QueueRow> {
         sel!.onSelect(item);
       case SongClick.play:
         if (widget.role == QueueRowRole.current) return;
+        if (block != null) {
+          showAppSnackBar(context, block.message);
+          return;
+        }
         ref.read(playerControllerProvider).playEntry(item.entryId);
     }
   }
@@ -105,6 +111,8 @@ class _QueueRowState extends ConsumerState<QueueRow> {
     final info = ref.watch(
       queueRowInfosProvider.select((m) => m[item.trackId]),
     );
+    final source = watchTrackSource(ref, info);
+    final block = info == null ? null : trackBlockOf(l10n, info, source);
     final selecting = sel != null && ref.watch(sel.selecting);
     final duration = info?.durationMs;
     final handle = KDragHandle(
@@ -124,7 +132,13 @@ class _QueueRowState extends ConsumerState<QueueRow> {
       line2: info == null
           ? null
           : trackArtistLine(info, unknown: l10n.libraryInfoUnknownArtist),
-      line3: info == null ? null : trackAlbumLine(info),
+      line3: info == null
+          ? null
+          : block == null
+          ? trackAlbumLine(info)
+          : block.line,
+      broken: block?.broken ?? false,
+      semanticsNote: info == null ? null : sourceNoteOf(l10n, info, source),
       leading: TrackRowCover(
         picture: TrackCover(
           art: TrackArt.ofOrNone(info),
@@ -158,10 +172,11 @@ class _QueueRowState extends ConsumerState<QueueRow> {
             ),
       current: role == QueueRowRole.current,
       currentLabel: l10n.playbackNowPlaying,
-      dimmed: role == QueueRowRole.played,
+      // A locked row is simply dimmed, like one already played.
+      dimmed: role == QueueRowRole.played || block != null,
       selected: selected,
       selecting: selecting,
-      onTap: _tap,
+      onTap: () => _tap(block),
     );
     // Mobile always has a long press (select, or the menu without a selection
     // hook); desktop has one only to select.

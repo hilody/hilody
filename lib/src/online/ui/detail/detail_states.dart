@@ -131,6 +131,7 @@ class DetailEmptyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => KEmpty(
+    aboveDock: true,
     icon: KIcons.musicOff,
     message: AppLocalizations.of(context).onlineDetailEmpty,
   );

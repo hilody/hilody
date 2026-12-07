@@ -309,10 +309,11 @@ void main() {
       await tester.pump();
       expect(find.byType(SelectionPanel), findsOneWidget);
       expect(find.byType(QueueActions), findsOneWidget);
-      expect(
-        tester.getRect(find.byType(SelectionPanel)).bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(QueueActions)).top),
-      );
+      // 8 from each side of the sheet, 12 above the footer (8 + 4).
+      final panel = tester.getRect(find.byType(SelectionPanel));
+      expect(panel.left, 8);
+      expect(400 - panel.right, 8);
+      expect(tester.getRect(find.byType(QueueActions)).top - panel.bottom, 12);
       host.container.read(librarySelectionProvider.notifier).clear();
       await tester.pump();
       expect(find.byType(SelectionPanel), findsNothing);

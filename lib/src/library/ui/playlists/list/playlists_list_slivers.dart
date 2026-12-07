@@ -57,6 +57,7 @@ class PlaylistsListSlivers extends StatelessWidget {
     if (items.isEmpty) {
       return _state(
         KEmpty(
+          aboveDock: true,
           icon: KIcons.search,
           message: AppLocalizations.of(context).playlistFilterNoMatch,
         ),
@@ -100,6 +101,7 @@ class PlaylistsListSlivers extends StatelessWidget {
   Widget _empty(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return KEmpty(
+      aboveDock: true,
       icon: KIcons.playlists,
       title: l10n.playlistsEmptyTitle,
       message: l10n.playlistsEmptyMessage,
