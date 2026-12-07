@@ -66,13 +66,9 @@ void main() {
     final surface = Theme.of(tester.element(find.text('content')))
         .colorScheme
         .surface;
-    final boxes = tester.widgetList<ColoredBox>(
-      find.ancestor(
-        of: find.text('content'),
-        matching: find.byType(ColoredBox),
-      ),
-    );
-    expect(boxes.map((b) => b.color), contains(surface));
+    final ground = find.byKey(KDetailPage.groundKey);
+    expect(tester.widget<ColoredBox>(ground).color, surface);
+    expect(tester.getRect(ground), const Rect.fromLTWH(0, 0, 500, 900));
     expect(surface.a, 1.0);
   });
 

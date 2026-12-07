@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
+import '../layout/k_page_bleed.dart';
 import '../theme/k_page_transitions.dart';
 import '../tokens/k_motion.dart';
 
@@ -16,7 +17,8 @@ import '../tokens/k_motion.dart';
 /// takes effect on its Back.
 ///
 /// The page paints its own opaque `colorScheme.surface` ground, so a child that
-/// draws nothing (a Settings page) never lets the page below show through.
+/// draws nothing (a Settings page) never lets the page below show through. The
+/// ground also covers the [KPageBleed] around the page.
 ///
 /// With [edgeSwipeBack] the page keeps the platform's own transition on iOS
 /// (the theme's page transition: slide with the left-edge swipe back, the page
@@ -31,6 +33,9 @@ class KDetailPage extends Page<void> {
     required this.child,
     this.edgeSwipeBack = false,
   });
+
+  /// Key of the surface box the page paints under its child.
+  static const Key groundKey = ValueKey('k-detail-page-ground');
 
   final Widget child;
 
@@ -148,16 +153,32 @@ class _KDetailRoute extends PageRoute<void> {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) => Semantics(
-    scopesRoute: true,
-    explicitChildNodes: true,
-    // Opaque ground that slides with the page: pages paint over translucent
-    // surfaces and the page below would show through while this one moves.
-    child: ColoredBox(
-      color: Theme.of(context).colorScheme.surface,
-      child: _page.child,
-    ),
-  );
+  ) {
+    final bleed = KPageBleed.of(context);
+    return Semantics(
+      scopesRoute: true,
+      explicitChildNodes: true,
+      // Opaque ground that slides with the page: pages paint over translucent
+      // surfaces and the page below would show through while this one moves.
+      child: Stack(
+        fit: StackFit.passthrough,
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: -bleed.left,
+            top: -bleed.top,
+            right: -bleed.right,
+            bottom: -bleed.bottom,
+            child: ColoredBox(
+              key: KDetailPage.groundKey,
+              color: Theme.of(context).colorScheme.surface,
+            ),
+          ),
+          _page.child,
+        ],
+      ),
+    );
+  }
 
   @override
   Widget buildTransitions(
@@ -187,8 +208,13 @@ class _KDetailRoute extends PageRoute<void> {
         child: child,
       );
     }
+    // One whole screen, not one page: the ground also covers the strips beside
+    // the page and would otherwise start (and end) partly in view.
+    final sides = KPageBleed.of(context).horizontal;
+    final screen = MediaQuery.sizeOf(context).width;
+    final from = sides > 0 && screen > sides ? screen / (screen - sides) : 1.0;
     return SlideTransition(
-      position: Tween(begin: const Offset(1, 0), end: Offset.zero).animate(
+      position: Tween(begin: Offset(from, 0), end: Offset.zero).animate(
         CurvedAnimation(
           parent: animation,
           curve: Curves.easeOutCubic,
