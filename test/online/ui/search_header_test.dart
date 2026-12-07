@@ -20,9 +20,9 @@ void main() {
     await tester.pump();
     final left = tester.getTopLeft(find.byType(EditableText)).dx;
     expect(left, closeTo(51, 1));
-    // Back glyph: 20 px, centred in a 40 wide box starting at x 4.
+    // Back glyph: 20 px, 16 from the screen edge.
     final glyph = tester.getRect(find.byIcon(KIcons.back));
-    expect(glyph.left, closeTo(14, 0.5));
+    expect(glyph.left, closeTo(16, 0.5));
     expect(glyph.width, 20);
   });
 

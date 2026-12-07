@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -140,9 +141,17 @@ void main() {
     );
   });
 
-  testWidgets('the header repeat button opens the repeat menu', (tester) async {
+  testWidgets('the header repeat button: a tap steps, a right click opens '
+      'the repeat menu', (tester) async {
     final host = await _open(tester);
     await host.tap(tester, _in(header, find.byType(RepeatButton)));
+    await tester.pumpAndSettle();
+    expect(host.container.read(repeatSettingProvider), RepeatMode.all);
+    expect(find.byType(SelectionRow), findsNothing);
+    await tester.tap(
+      _in(header, find.byType(RepeatButton)),
+      buttons: kSecondaryButton,
+    );
     await tester.pumpAndSettle();
     expect(find.byType(SelectionRow), findsNWidgets(5));
     await host.tap(tester, find.text('Repeat this song'));

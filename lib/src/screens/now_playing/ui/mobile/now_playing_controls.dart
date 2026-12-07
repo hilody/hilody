@@ -1,65 +1,57 @@
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../playback/ui/play_pause_button.dart';
-import '../../../../playback/ui/playback_time_label.dart';
-import '../../../../playback/ui/transport_buttons.dart';
 import '../../../../playback/ui/flight_source.dart';
+import '../../../../playback/ui/play_pause_button.dart';
+import '../../../../playback/ui/transport_buttons.dart';
 
-/// Height of the controls row: the filled play disc.
+/// Height of the controls row on the page: the filled play disc.
 const double nowPlayingControlsHeight = 72;
 
-/// `elapsed · Previous · Play/Pause (72) · Next · total` in one row.
-class NowPlayingControls extends StatelessWidget {
-  const NowPlayingControls({super.key, required this.flight});
+/// Play disc of the lyrics footer.
+const double lyricsFooterPlaySize = 56;
 
-  final FlightSource flight;
+/// `Shuffle · [Previous · Play/Pause · Next] · Repeat` under the time row. The
+/// three buttons are centred in the row; Shuffle and Repeat each sit in the
+/// middle of the space between the row's edge and the outer glyph.
+///
+/// The page has the 72 dp disc and larger glyphs, and its Play and Next carry
+/// the pieces that fly to the queue sheet ([flight]); the [compact] footer of
+/// the lyrics screen has a 56 dp disc, smaller glyphs and no flight. Repeat
+/// opens its menu above the row.
+class NowPlayingControls extends StatelessWidget {
+  const NowPlayingControls({super.key, this.flight, this.compact = false});
+
+  /// The pieces that fly to the queue sheet; null for none.
+  final FlightSource? flight;
+
+  /// The smaller footer layout.
+  final bool compact;
+
+  Widget _fly(FlightPiece piece, Widget child) => flight == null
+      ? child
+      : FlightPieceHost(source: flight!, piece: piece, child: child);
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        const SizedBox(
-          width: KSpace.x9,
-          child: PlaybackTimeLabel(
-            textAlign: TextAlign.start,
-            followScrub: true,
+    final side = compact ? KIconSize.sm : KIconSize.md;
+    final outer = compact ? KIconSize.md : KIconSize.lg;
+    return KTransportRow(
+      start: ShuffleButton(iconSize: side),
+      cluster: [
+        PreviousButton(iconSize: outer, prominent: true),
+        _fly(
+          FlightPiece.play,
+          PlayPauseButton(
+            filled: true,
+            iconSize: compact ? KIconSize.lg : KIconSize.xl,
+            // The filled disc is a size of its own, not an icon size.
+            size: compact ? lyricsFooterPlaySize : nowPlayingControlsHeight,
           ),
         ),
-        Expanded(
-          // Scales down on a narrow screen instead of overflowing.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: KSpace.x3,
-              children: [
-                const PreviousButton(iconSize: KIconSize.lg),
-                FlightPieceHost(
-                  source: flight,
-                  piece: FlightPiece.play,
-                  child: const PlayPauseButton(
-                    filled: true,
-                    iconSize: KIconSize.xl,
-                    // The 72 dp filled disc is a size of its own, not an icon size.
-                    size: nowPlayingControlsHeight,
-                  ),
-                ),
-                FlightPieceHost(
-                  source: flight,
-                  piece: FlightPiece.next,
-                  child: const NextButton(iconSize: KIconSize.lg),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(
-          width: KSpace.x9,
-          child: PlaybackTimeLabel(total: true, textAlign: TextAlign.end),
-        ),
+        _fly(FlightPiece.next, NextButton(iconSize: outer, prominent: true)),
       ],
+      end: RepeatButton(iconSize: side, menuAbove: true),
     );
   }
 }

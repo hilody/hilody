@@ -920,6 +920,12 @@ abstract class AppLocalizations {
   /// **'Sleep timer'**
   String get playbackSleepTimer;
 
+  /// No description provided for @playbackSleepCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get playbackSleepCaption;
+
   /// No description provided for @playbackLyrics.
   ///
   /// In en, this message translates to:
@@ -1033,6 +1039,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not play: another app is using the audio'**
   String get playbackNoticeFocusDenied;
+
+  /// No description provided for @playbackNoticeRepeatOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat: off'**
+  String get playbackNoticeRepeatOff;
+
+  /// No description provided for @playbackNoticeRepeatAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat: whole queue'**
+  String get playbackNoticeRepeatAll;
+
+  /// No description provided for @playbackNoticeRepeatOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat: this song'**
+  String get playbackNoticeRepeatOne;
+
+  /// No description provided for @playbackRepeatAllModes.
+  ///
+  /// In en, this message translates to:
+  /// **'All repeat modes…'**
+  String get playbackRepeatAllModes;
 
   /// No description provided for @playbackSidebarOpen.
   ///
@@ -1201,6 +1231,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ask AI'**
   String get playbackAskAi;
+
+  /// No description provided for @playbackSound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get playbackSound;
 
   /// No description provided for @playbackRemoveFromQueue.
   ///
@@ -6723,6 +6759,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Queue'**
   String get sleepTimerPillQueue;
+
+  /// No description provided for @sleepTimerTileQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue end'**
+  String get sleepTimerTileQueue;
 
   /// No description provided for @sleepTimerEntryEndTrack.
   ///

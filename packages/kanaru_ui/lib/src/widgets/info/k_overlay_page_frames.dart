@@ -78,7 +78,7 @@ class KOverlayPageFrame extends StatelessWidget {
             SizedBox(
               height: 56,
               child: _headerRow(headerNode, [
-                const SizedBox(width: KSpace.x1),
+                const SizedBox(width: KSpace.x2),
                 KIconButton(
                   tooltip: backTooltip,
                   icon: KIcons.back,

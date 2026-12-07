@@ -2,12 +2,17 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/media/domain/cover_colors.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/playing_cover_colors.dart';
+import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
 import 'package:kanaru/src/playback/state/track_info_providers.dart';
 import 'package:kanaru/src/playback/ui/flight_source.dart';
@@ -22,12 +27,14 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_header.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/track_info_card.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_page.dart';
+import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru_ui/src/widgets/k_marquee_text_loop.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../playback/support/ui_host.dart';
+import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/play_strip_checks.dart';
@@ -372,6 +379,7 @@ void main() {
         y(find.byType(CoverSwiper)),
         y(find.text('T0')),
         y(find.byType(NowPlayingSeekSlot)),
+        y(find.byType(KTimeRow)),
         y(find.byType(PlayPauseButton)),
         y(find.byType(NowPlayingButtonRow)),
         y(find.byType(LyricsCard)),
@@ -395,8 +403,42 @@ void main() {
       );
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
       expect(tester.getSize(find.byType(NowPlayingHeader)).height, 56);
+      // Band, time row (16 high), gap 8, controls 72, gap 20, button row.
+      final seek = tester.getRect(find.byType(NowPlayingSeekSlot));
+      final time = tester.getRect(find.byType(KTimeRow));
+      final play = tester.getRect(find.byType(PlayPauseButton));
+      expect(time.top, seek.bottom);
+      expect(time.height, closeTo(16, 0.01));
+      expect(play.top, time.bottom + 8);
+      expect(
+        tester.getRect(find.byType(NowPlayingButtonRow)).top,
+        play.bottom + 20,
+      );
     });
   }
+
+  testWidgets('Previous and Next are onSurface at rest, Shuffle and Repeat '
+      'onSurfaceVariant', (tester) async {
+    await _open(tester);
+    final scheme = Theme.of(tester.element(find.byType(MobileNowPlaying)))
+        .colorScheme;
+    expect(glyphColorOf(tester, byIconButton('Previous')), scheme.onSurface);
+    expect(glyphColorOf(tester, byIconButton('Next')), scheme.onSurface);
+    expect(
+      glyphColorOf(tester, byIconButton('Shuffle')),
+      scheme.onSurfaceVariant,
+    );
+    expect(
+      glyphColorOf(
+        tester,
+        find.descendant(
+          of: find.byType(RepeatButton),
+          matching: find.byType(KIconButton),
+        ),
+      ),
+      scheme.onSurfaceVariant,
+    );
+  });
 
   group('nothing moves between songs', () {
     Map<String, Offset> positions(WidgetTester tester) {
@@ -404,7 +446,12 @@ void main() {
       return {
         'cover': at(find.byType(CoverSwiper)),
         'seek': at(find.byType(NowPlayingSeekSlot)),
+        'time row': at(find.byType(KTimeRow)),
         'controls': at(find.byType(PlayPauseButton)),
+        'previous': at(find.byType(PreviousButton)),
+        'next': at(find.byType(NextButton)),
+        'shuffle': at(find.byType(ShuffleButton)),
+        'repeat': at(find.byType(RepeatButton)),
         'buttons': at(find.byType(NowPlayingButtonRow)),
         'lyrics card': at(find.byType(LyricsCard)),
         'info card': at(find.byType(TrackInfoCard)),
@@ -458,6 +505,50 @@ void main() {
       });
     }
   });
+
+  for (final (width, scale) in [(412.0, 1.0), (360.0, 1.0), (360.0, 2.0)]) {
+    testWidgets('a sleep timer in every mode moves nothing at '
+        '${width.toInt()} dp, text ×$scale', (tester) async {
+      final host = await _open(
+        tester,
+        size: Size(width, 915),
+        textScale: scale,
+        overrides: [
+          sleepTimerProvider.overrideWith(FakeSleepTimer.new),
+          ...sleepEstimates(),
+        ],
+      );
+      final timer =
+          host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer;
+      Map<String, Rect> rects() => {
+        for (final (name, type) in [
+          ('header', NowPlayingHeader),
+          ('cover', CoverSwiper),
+          ('seek', NowPlayingSeekSlot),
+          ('time row', KTimeRow),
+          ('controls', NowPlayingSeekControls),
+          ('buttons', NowPlayingButtonRow),
+          ('lyrics card', LyricsCard),
+          ('info card', TrackInfoCard),
+        ])
+          name: tester.getRect(find.byType(type).first),
+      };
+      final off = rects();
+      for (final state in [
+        runningMinutes(),
+        runningMinutes(held: true),
+        runningMinutes(remaining: const Duration(hours: 12)),
+        runningTracks(),
+        runningEndOf(SleepTimerMode.endOfAlbum),
+        const SleepTimerState.off(),
+      ]) {
+        timer.set(state);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(rects(), off);
+      }
+    });
+  }
 
   group('the title and artist scroll', () {
     testWidgets('long lines are marquee labels that run once settled', (
@@ -655,68 +746,144 @@ void main() {
     expect(right, greaterThan(390 - 32));
   });
 
-  testWidgets('controls: time, previous, play, next, total in one row', (
-    tester,
-  ) async {
+  testWidgets('controls: shuffle, previous, play, next, repeat in one row, '
+      'sized as the page says', (tester) async {
     await _open(tester);
-    final ys = {
-      for (final t in [
-        find.byType(PreviousButton),
-        find.byType(PlayPauseButton),
-        find.byType(NextButton),
-      ])
-        tester.getCenter(t).dy,
+    final parts = [
+      find.byType(ShuffleButton),
+      find.byType(PreviousButton),
+      find.byType(PlayPauseButton),
+      find.byType(NextButton),
+      find.byType(RepeatButton),
+    ];
+    expect({for (final t in parts) tester.getCenter(t).dy}.length, 1);
+    final xs = [for (final t in parts) tester.getCenter(t).dx];
+    expect(xs, [...xs]..sort());
+    final width = tester.getSize(find.byType(NowPlayingSeekControls)).width;
+    final left = tester.getRect(find.byType(NowPlayingSeekControls)).left;
+    // The cluster is centred on the page column.
+    expect(
+      (tester.getRect(parts[1]).left + tester.getRect(parts[3]).right) / 2,
+      closeTo(left + width / 2, 0.01),
+    );
+    // Previous and Next 32 dp glyphs, Play a 72 dp disc, the sides 24 dp.
+    final glyph = {
+      for (final t in [parts[0], parts[1], parts[3], parts[4]])
+        t: tester
+            .getSize(find.descendant(of: t, matching: find.byType(Icon)).first)
+            .width,
     };
-    expect(ys.length, 1);
-    expect(find.text('0:00'), findsWidgets);
+    expect([for (final t in parts.sublist(0, 2)) glyph[t]], [24, 32]);
+    expect([for (final t in parts.sublist(3)) glyph[t]], [32, 24]);
+    expect(tester.getSize(parts[2]).width, 72);
+    // The gap between the three is 12.
+    expect(tester.getRect(parts[2]).left - tester.getRect(parts[1]).right, 12);
+    expect(tester.getRect(parts[3]).left - tester.getRect(parts[2]).right, 12);
+    // Shuffle and Repeat sit between the column edge and the outer glyph.
+    final previous = tester.getCenter(parts[1]).dx;
+    expect(
+      tester.getCenter(parts[0]).dx,
+      closeTo((left + (previous - 16)) / 2, 0.01),
+    );
   });
 
-  testWidgets('the repeat button of the row opens the repeat menu', (
+  for (final width in [360.0, 412.0]) {
+    testWidgets('at ${width.toInt()} dp the side buttons stay clear of the '
+        'cluster', (tester) async {
+      await _open(tester, size: Size(width, 915));
+      final shuffle = tester.getRect(find.byType(ShuffleButton));
+      final repeat = tester.getRect(find.byType(RepeatButton));
+      final previous = tester.getRect(find.byType(PreviousButton));
+      final next = tester.getRect(find.byType(NextButton));
+      expect(shuffle.right, lessThanOrEqualTo(previous.left));
+      expect(repeat.left, greaterThanOrEqualTo(next.right));
+      expect(shuffle.left, greaterThanOrEqualTo(24));
+      expect(repeat.right, lessThanOrEqualTo(width - 24));
+    });
+  }
+
+  testWidgets('the time row names the format of the playing file', (
     tester,
   ) async {
-    final host = await _open(tester);
-    final row = find.byType(NowPlayingButtonRow);
-    await host.tap(
-      tester,
-      find.descendant(of: row, matching: find.byType(RepeatButton)),
+    final handle = tester.ensureSemantics();
+    final host = await _open(tester, size: const Size(390, 1400));
+    await host.run(tester, () async {
+      await host.h.db.customUpdate(
+        "UPDATE tracks SET codec = 'FLAC', sample_rate = 44100, "
+        "bitrate = 900 WHERE title = 'T0'",
+        updates: {host.h.db.tracks},
+      );
+    });
+    await settleIo(tester);
+    // What is drawn depends on the room; the spoken text is always whole.
+    expect(
+      find.descendant(
+        of: find.byType(KTimeRow),
+        matching: find.bySemanticsLabel('FLAC · 44.1 kHz · 900 kbps'),
+      ),
+      findsOneWidget,
     );
+    handle.dispose();
+  });
+
+  testWidgets('a hold on the repeat button opens its menu above the button, '
+      '16 from the screen edge', (tester) async {
+    final host = await _open(tester, size: const Size(412, 915));
+    final button = find.byType(RepeatButton);
+    // A hold opens the menu (a tap steps the mode).
+    final gesture = await tester.startGesture(tester.getCenter(button));
+    await tester.pump(const Duration(milliseconds: 700));
+    await gesture.up();
     await tester.pumpAndSettle();
     expect(find.byType(SelectionRow), findsNWidgets(5));
     expect(find.text('Repeat the whole queue'), findsOneWidget);
+    final menu = tester.getRect(find.byType(SelectionRow).first);
+    expect(
+      tester.getRect(find.byType(SelectionRow).last).bottom,
+      lessThanOrEqualTo(tester.getTopLeft(button).dy),
+      reason: 'the menu ends above the button',
+    );
+    expect(menu.right, lessThanOrEqualTo(412 - 16));
     await host.tap(tester, find.text('Repeat the whole queue'));
     await tester.pumpAndSettle();
     expect(host.container.read(repeatSettingProvider), RepeatMode.all);
     expect(find.byType(SelectionRow), findsNothing);
     expect(
-      find.descendant(of: row, matching: find.byKey(KToggleIconButton.dotKey)),
+      find.descendant(
+        of: button,
+        matching: find.byKey(KToggleIconButton.dotKey),
+      ),
       findsOneWidget,
     );
   });
 
-  testWidgets('button row: shuffle, repeat, Ask AI (soon), queue', (
+  testWidgets('button row: Queue, Ask AI (soon), Sleep timer, Sound (soon)', (
     tester,
   ) async {
     await _open(tester);
     final row = find.byType(NowPlayingButtonRow);
+    final icons = [
+      KIcons.queueMusic,
+      KIcons.ai,
+      KIcons.sleepTimer,
+      KIcons.volume,
+    ];
     final xs = [
-      for (final icon in [
-        KIcons.shuffle,
-        KIcons.repeat,
-        KIcons.ai,
-        KIcons.queueMusic,
-      ])
+      for (final icon in icons)
         tester
             .getCenter(find.descendant(of: row, matching: find.byIcon(icon)))
             .dx,
     ];
     expect(xs, [...xs]..sort());
-    final ai = tester.widget<KIconButton>(
-      find.descendant(
-        of: row,
-        matching: find.widgetWithIcon(KIconButton, KIcons.ai),
-      ),
+    final tiles = find.descendant(of: row, matching: find.byType(KActionTile));
+    expect(tiles, findsNWidgets(4));
+    expect(
+      [
+        for (var i = 0; i < 4; i++)
+          tester.widget<KActionTile>(tiles.at(i)).onPressed == null,
+      ],
+      [false, true, false, true],
     );
-    expect(ai.onPressed, isNull);
   });
 
   testWidgets('the lyrics card is a live button that opens the lyrics screen', (
@@ -737,7 +904,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the info card lists album and artist, then the technical line', (
+  testWidgets('the info card lists album and artist, then the play count', (
     tester,
   ) async {
     final host = await _open(tester, size: const Size(390, 1400));
@@ -749,8 +916,19 @@ void main() {
       );
     });
     await settleIo(tester);
-    expect(find.text('Alb · Art'), findsOneWidget);
-    expect(find.textContaining('FLAC · 44.1 kHz · 900 kbps'), findsOneWidget);
+    final card = find.byType(TrackInfoCard);
+    expect(
+      find.descendant(of: card, matching: find.text('Alb · Art')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.text('0 plays')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: card, matching: find.textContaining('FLAC')),
+      findsNothing,
+    );
   });
 
   testWidgets('without a track the page leaves', (tester) async {
@@ -941,6 +1119,184 @@ void main() {
       await _open(tester, size: const Size(390, 900));
       expect(coverOf(tester).width, NowPlayingCoverBox.sideFor(390));
     });
+  });
+
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('the seek block has a fixed size that its content fills, text '
+        'x$scale', (tester) async {
+      await _open(tester, textScale: scale);
+      final block = find.byType(NowPlayingSeekControls);
+      // Tight constraints keep the layout of a playback tick inside the block.
+      expect(tester.renderObject<RenderBox>(block).constraints.isTight, isTrue);
+      final content = find.descendant(of: block, matching: find.byType(Column));
+      expect(
+        tester.getSize(content.first).height,
+        moreOrLessEquals(tester.getSize(block).height),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // Synced lyrics. The second line starts inside the first second: a tick to
+  // it changes the lyrics card and not the elapsed time.
+  final syncedLyrics = playingLyricsProvider.overrideWith((ref) {
+    final now = ref.watch(nowPlayingProvider).value;
+    return PlayingLyrics(
+      entryId: now?.entryId,
+      trackId: now?.trackId,
+      lyrics: const LyricsShown(
+        Lyrics(
+          lines: [
+            LyricLine(Duration.zero, 'First line'),
+            LyricLine(Duration(milliseconds: 600), 'Second line'),
+            LyricLine(Duration(seconds: 60), 'Third line'),
+          ],
+          synced: true,
+          origin: LyricsOrigin.tag,
+        ),
+      ),
+    );
+  });
+
+  for (final (size, scale, synced) in [
+    (const Size(320, 568), 2.0, false),
+    (const Size(844, 390), 1.0, false),
+    (const Size(640, 360), 2.0, true),
+  ]) {
+    testWidgets('a screen reader finds the info card below the fold at $size, '
+        'text x$scale${synced ? ', synced lyrics' : ''}', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _open(
+        tester,
+        size: size,
+        textScale: scale,
+        overrides: [if (synced) syncedLyrics],
+      );
+      expect(find.text('First line'), synced ? findsOne : findsNothing);
+      final plays = find.descendant(
+        of: find.byType(TrackInfoCard),
+        matching: find.byType(Text),
+      );
+      expect(tester.getTopLeft(plays.last).dy, greaterThan(size.height + 250));
+      final label = tester.widget<Text>(plays.last).data!;
+      expect(find.semantics.byLabel(label), findsOne);
+      semantics.dispose();
+    });
+  }
+
+  group('pulled past an edge on iOS while the song goes on', () {
+    Future<UiHost> open(WidgetTester tester, int startMs) async {
+      final host = await _open(tester, overrides: [syncedLyrics]);
+      await _loadDuration(tester, host);
+      await host.run(
+        tester,
+        () async => host.h.engine.tickPosition(Duration(milliseconds: startMs)),
+      );
+      await tester.pumpAndSettle();
+      return host;
+    }
+
+    ScrollPosition page(WidgetTester tester) =>
+        tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+
+    Future<TestGesture> hold(WidgetTester tester, double dy) async {
+      final g = await tester.startGesture(
+        tester.getCenter(find.byType(NowPlayingScrollPage)) -
+            const Offset(0, 120),
+      );
+      for (var i = 0; i < 6; i++) {
+        await g.moveBy(Offset(0, dy / 6));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      return g;
+    }
+
+    void tick(UiHost host, int ms) =>
+        host.h.engine.tickPosition(Duration(milliseconds: ms));
+
+    final changes =
+        <(String, int, Future<void> Function(UiHost), bool Function())>[
+          (
+            'the seek bar moves',
+            100,
+            (host) async => tick(host, 300),
+            () => find
+                .byWidgetPredicate(
+                  (w) =>
+                      w is KWaveformSeekBar &&
+                      w.position == const Duration(milliseconds: 300),
+                )
+                .evaluate()
+                .isNotEmpty,
+          ),
+          (
+            'the elapsed time goes on',
+            // Already on the second line: only the time changes.
+            700,
+            (host) async => tick(host, 1100),
+            () => find.text('0:01').evaluate().isNotEmpty,
+          ),
+          (
+            'the next lyrics line is sung',
+            100,
+            (host) async => tick(host, 700),
+            () => find.text('Third line').evaluate().isNotEmpty,
+          ),
+          (
+            'a scan reads new tags of the song',
+            100,
+            (host) async => host.h.db.customUpdate(
+              "UPDATE tracks SET album = 'Divide' WHERE title = 'T0'",
+              updates: {host.h.db.tracks},
+            ),
+            () => find.text('Divide').evaluate().isNotEmpty,
+          ),
+        ];
+
+    for (final (what, startMs, change, shown) in changes) {
+      for (final (edge, dy) in [('top', 150.0), ('bottom', -150.0)]) {
+        testWidgets('held past the $edge: $what, the page stays put', (
+          tester,
+        ) async {
+          final host = await open(tester, startMs);
+          if (dy < 0) {
+            page(tester).jumpTo(page(tester).maxScrollExtent);
+            await tester.pump();
+          }
+          final g = await hold(tester, dy);
+          final pixels = page(tester).pixels;
+          final drawn = tester.getRect(find.byType(NowPlayingButtonRow));
+          expect(page(tester).outOfRange, isTrue);
+
+          await host.run(tester, () => change(host));
+          await settleIo(tester);
+          expect(shown(), isTrue);
+          expect(page(tester).pixels, pixels);
+          expect(tester.getRect(find.byType(NowPlayingButtonRow)), drawn);
+          await _release(tester, host, g);
+          expect(page(tester).outOfRange, isFalse);
+        }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+      }
+
+      testWidgets('bouncing back: $what, no jump', (tester) async {
+        final host = await open(tester, startMs);
+        final g = await hold(tester, 200);
+        await tester.pump(const Duration(milliseconds: 200));
+        await g.up();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 48));
+        final pixels = page(tester).pixels;
+        expect(pixels, lessThan(-20));
+
+        // Frames without time: only a layout can move the page.
+        await host.run(tester, () => change(host));
+        await settleIo(tester);
+        expect(shown(), isTrue);
+        expect(page(tester).pixels, pixels);
+        await tester.pumpAndSettle();
+        expect(page(tester).pixels, 0);
+      }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+    }
   });
 
   testWidgets('the strip above the play disc plays; the band still seeks', (

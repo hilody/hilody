@@ -506,6 +506,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackSleepTimer => 'Hẹn giờ ngủ';
 
   @override
+  String get playbackSleepCaption => 'Hẹn giờ';
+
+  @override
   String get playbackLyrics => 'Lời bài';
 
   @override
@@ -570,6 +573,18 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get playbackNoticeFocusDenied =>
       'Không phát được: ứng dụng khác đang dùng âm thanh';
+
+  @override
+  String get playbackNoticeRepeatOff => 'Lặp: tắt';
+
+  @override
+  String get playbackNoticeRepeatAll => 'Lặp: cả hàng đợi';
+
+  @override
+  String get playbackNoticeRepeatOne => 'Lặp: bài này';
+
+  @override
+  String get playbackRepeatAllModes => 'Mọi chế độ lặp…';
 
   @override
   String get playbackSidebarOpen => 'Menu';
@@ -664,6 +679,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playbackAskAi => 'Hỏi AI';
+
+  @override
+  String get playbackSound => 'Âm thanh';
 
   @override
   String get playbackRemoveFromQueue => 'Bỏ khỏi hàng đợi';
@@ -4162,6 +4180,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get sleepTimerPillQueue => 'Hàng đợi';
+
+  @override
+  String get sleepTimerTileQueue => 'Cuối hàng';
 
   @override
   String get sleepTimerEntryEndTrack => 'hết bài này';

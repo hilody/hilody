@@ -5,16 +5,17 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/domain/ask_ai_target.dart';
 import '../../../../library/ui/menus/ask_ai_entry.dart';
-import '../../../../playback/ui/transport_buttons.dart';
-
-/// Even space between a tile's edge and the focus ring of its button.
-const EdgeInsets tilePadding = EdgeInsets.all(KSpace.x1);
+import '../../../../playback/state/sleep_timer_provider.dart';
+import '../../../../playback/ui/sleep_timer/sleep_timer_entries.dart';
+import '../../../../playback/ui/sleep_timer/sleep_timer_texts.dart';
 
 /// Height of the button row.
-const double nowPlayingButtonRowHeight = 52;
+const double nowPlayingButtonRowHeight = KActionTile.height;
 
-/// Shuffle · Repeat · Ask AI (inert until the app has the chat) · Queue, icon only, equal widths, 52 dp
-/// tall, radius 16; each tile is one button from edge to edge.
+/// Queue · Ask AI (inert until the app has the chat) · Sleep timer · Sound
+/// (inert until the audio sheet exists), equal widths, 56 dp tall, radius 16,
+/// 8 apart; each tile is one button from edge to edge, with its caption under
+/// the icon. [KActionTileRow] shows the captions on all four tiles or on none.
 class NowPlayingButtonRow extends ConsumerWidget {
   const NowPlayingButtonRow({super.key, required this.onQueue});
 
@@ -25,45 +26,44 @@ class NowPlayingButtonRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final askAi = ref.watch(askAiEntryProvider);
     final l10n = AppLocalizations.of(context);
-    final scheme = Theme.of(context).colorScheme;
-    Widget cell(Widget child) => Expanded(
-      child: SizedBox(
-        height: nowPlayingButtonRowHeight,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh,
-            borderRadius: KRadius.md,
-          ),
-          // The button fills the tile, so the whole tile is one tap target.
-          child: SizedBox.expand(child: child),
-        ),
+    final texts = SleepTimerTexts.of(context);
+    // Only a change of the widest value of a run rebuilds the row, not a tick.
+    final sleepWidest = ref.watch(
+      sleepTimerProvider.select(
+        (s) => s.active ? texts.widestTileCaption(s) : null,
       ),
     );
-    return Row(
-      spacing: KSpace.x2,
-      children: [
-        cell(const ShuffleButton(padding: tilePadding)),
-        cell(const RepeatButton(padding: tilePadding)),
-        cell(
-          KIconButton(
-            icon: KIcons.ai,
-            padding: tilePadding,
-            color: scheme.primary,
-            tooltip: askAi == null
-                ? '${l10n.playbackAskAi} · ${l10n.appComingSoon}'
-                : l10n.playbackAskAi,
-            onPressed: askAi == null
-                ? null
-                : () => askAi.ask(context, const AskAiTarget.nowPlaying()),
-          ),
+    return KActionTileRow(
+      captions: [
+        l10n.playbackNavQueue,
+        l10n.playbackAskAi,
+        l10n.playbackSleepCaption,
+        ?sleepWidest,
+        l10n.playbackSound,
+      ],
+      tiles: [
+        KActionTile(
+          icon: KIcons.queueMusic,
+          caption: l10n.playbackNavQueue,
+          tooltip: l10n.playbackNavQueue,
+          onPressed: onQueue,
         ),
-        cell(
-          KIconButton(
-            icon: KIcons.queueMusic,
-            padding: tilePadding,
-            tooltip: l10n.playbackNavQueue,
-            onPressed: onQueue,
-          ),
+        KActionTile(
+          icon: KIcons.ai,
+          caption: l10n.playbackAskAi,
+          tooltip: askAi == null
+              ? '${l10n.playbackAskAi} · ${l10n.appComingSoon}'
+              : l10n.playbackAskAi,
+          onPressed: askAi == null
+              ? null
+              : () => askAi.ask(context, const AskAiTarget.nowPlaying()),
+        ),
+        const SleepTimerTile(),
+        KActionTile(
+          icon: KIcons.volume,
+          caption: l10n.playbackSound,
+          tooltip: '${l10n.playbackSound} · ${l10n.appComingSoon}',
+          onPressed: null,
         ),
       ],
     );

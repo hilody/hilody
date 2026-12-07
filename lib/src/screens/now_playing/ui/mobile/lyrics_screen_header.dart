@@ -39,7 +39,7 @@ class LyricsScreenHeader extends ConsumerWidget {
     return SizedBox(
       height: tall ? nowPlayingHeaderTallHeight : nowPlayingHeaderHeight,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: KSpace.x1),
+        padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
         child: Row(
           spacing: KSpace.x3,
           children: [

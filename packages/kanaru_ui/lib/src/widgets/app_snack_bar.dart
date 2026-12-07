@@ -33,6 +33,10 @@ void showAppSnackBar(
 
 /// [showAppSnackBar] on a [ScaffoldMessengerState] captured earlier, for
 /// callers that show it after an await when their context may be gone.
+///
+/// [wrapContent] puts the message text inside another widget (a caller that
+/// needs to know when the toast is built). [hideCurrent] false leaves the toast
+/// on screen alone, for a caller that already removed its own.
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
   ScaffoldMessengerState messenger,
   String message, {
@@ -40,12 +44,15 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
   VoidCallback? onAction,
   Duration duration = const Duration(seconds: 4),
   VoidCallback? onClosedWithoutAction,
+  Widget Function(Widget text)? wrapContent,
+  bool hideCurrent = true,
 }) {
   final hasAction = actionLabel != null && onAction != null;
-  messenger.hideCurrentSnackBar();
+  if (hideCurrent) messenger.hideCurrentSnackBar();
+  final text = Text(message);
   final shown = messenger.showSnackBar(
     SnackBar(
-      content: Text(message),
+      content: wrapContent == null ? text : wrapContent(text),
       duration: duration,
       persist: false,
       behavior: SnackBarBehavior.floating,

@@ -25,6 +25,7 @@ import 'package:kanaru/src/screens/now_playing/ui/mobile/lyrics_screen_header.da
 import 'package:kanaru/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
 import 'package:kanaru/src/screens/now_playing/ui/mobile/now_playing_controls.dart';
+import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:kanaru/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:kanaru/src/screens/settings/state/display_settings.dart';
@@ -281,7 +282,9 @@ void main() {
       drainErrors(label);
     }
 
-    /// Tap ~18 dp above the Play disc must toggle play; ~35 dp must seek.
+    /// A tap in the strip above the Play disc (time row and the gap under it)
+    /// must toggle play; a tap in the band's empty lower margin, just above
+    /// the strip, must seek.
     Future<void> stripCheck(String label, Finder scope) async {
       final disc = find.descendant(
         of: scope,
@@ -292,6 +295,18 @@ void main() {
         debugPrint('$_p strip $label: SKIP (no disc or duration)');
         return;
       }
+      final stripFinder = find.descendant(
+        of: scope,
+        matching: find.byKey(NowPlayingSeekControls.stripKey),
+      );
+      if (stripFinder.evaluate().isEmpty) {
+        // Only the mobile page and lyrics screen call this, and both have a
+        // strip: a missing one is a failure. The desktop panel has none and
+        // never reaches this function.
+        check(false, 'strip $label: the play strip is missing');
+        return;
+      }
+      final strip = tester.getRect(stripFinder.first);
       final top = tester.getRect(disc.first).topCenter;
       final view = tester.view.physicalSize / tester.view.devicePixelRatio;
       if (top.dy < 50 || top.dy + 20 > view.height) {
@@ -306,10 +321,10 @@ void main() {
         await settle();
       }
 
-      // 18 dp above the disc: toggles playback.
+      // On the strip: toggles playback.
       await rewind();
       final before = playing();
-      await tester.tapAt(top - const Offset(0, 18));
+      await tester.tapAt(strip.center);
       var toggled = false;
       try {
         await app.pumpUntil(
@@ -323,22 +338,23 @@ void main() {
       }
       final drift = (position() - dur * 0.25).inMilliseconds.abs();
       debugPrint(
-        '$_p strip $label: tap 18 dp above toggled=$toggled '
+        '$_p strip $label: tap on the strip toggled=$toggled '
         'playing $before->${playing()} moved ${drift}ms of ${dur.inMilliseconds}ms',
       );
-      check(toggled, 'strip $label: a tap 18 dp above the disc did not toggle');
+      check(toggled, 'strip $label: a tap on the strip did not toggle');
       await rewind();
 
-      // 35 dp above the disc: seeks to ~50 %, playback state unchanged.
+      // On the band: seeks, playback state unchanged.
       final before2 = playing();
-      await tester.tapAt(top - const Offset(0, 35));
+      // The band's empty lower margin, just above the strip (at any text size).
+      await tester.tapAt(Offset(strip.center.dx, strip.top - 11));
       var sought = false;
       try {
         await app.pumpUntil(
           () =>
               (position() - dur * 0.25).inMilliseconds.abs() >
               dur.inMilliseconds * 0.1,
-          what: 'seek after a tap in the wave zone',
+          what: 'seek after a tap on the band',
           timeout: const Duration(seconds: 4),
         );
         sought = true;
@@ -347,13 +363,13 @@ void main() {
       }
       final at = position().inMilliseconds / dur.inMilliseconds;
       debugPrint(
-        '$_p strip $label: tap 35 dp above sought=$sought '
+        '$_p strip $label: tap on the band sought=$sought '
         'at ${(at * 100).toStringAsFixed(0)} % playing $before2->${playing()}',
       );
-      check(sought, 'strip $label: a tap 35 dp above the disc did not seek');
+      check(sought, 'strip $label: a tap on the band did not seek');
       check(
         playing() == before2,
-        'strip $label: a tap 35 dp above the disc toggled playback',
+        'strip $label: a tap on the band toggled playback',
       );
       await rewind();
     }

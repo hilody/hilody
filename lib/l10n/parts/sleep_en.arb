@@ -289,6 +289,7 @@
   "sleepTimerPillTrack": "Track",
   "sleepTimerPillAlbum": "Album",
   "sleepTimerPillQueue": "Queue",
+  "sleepTimerTileQueue": "Queue end",
   "sleepTimerEntryEndTrack": "end of this track",
   "sleepTimerEntryEndAlbum": "end of this album",
   "sleepTimerEntryEndQueue": "end of the queue",

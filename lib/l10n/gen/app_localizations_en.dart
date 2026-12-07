@@ -550,6 +550,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackSleepTimer => 'Sleep timer';
 
   @override
+  String get playbackSleepCaption => 'Sleep';
+
+  @override
   String get playbackLyrics => 'Lyrics';
 
   @override
@@ -614,6 +617,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get playbackNoticeFocusDenied =>
       'Could not play: another app is using the audio';
+
+  @override
+  String get playbackNoticeRepeatOff => 'Repeat: off';
+
+  @override
+  String get playbackNoticeRepeatAll => 'Repeat: whole queue';
+
+  @override
+  String get playbackNoticeRepeatOne => 'Repeat: this song';
+
+  @override
+  String get playbackRepeatAllModes => 'All repeat modes…';
 
   @override
   String get playbackSidebarOpen => 'Menu';
@@ -714,6 +729,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playbackAskAi => 'Ask AI';
+
+  @override
+  String get playbackSound => 'Sound';
 
   @override
   String get playbackRemoveFromQueue => 'Remove from queue';
@@ -4571,6 +4589,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sleepTimerPillQueue => 'Queue';
+
+  @override
+  String get sleepTimerTileQueue => 'Queue end';
 
   @override
   String get sleepTimerEntryEndTrack => 'end of this track';

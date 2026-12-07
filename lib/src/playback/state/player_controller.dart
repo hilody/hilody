@@ -178,6 +178,17 @@ class PlayerController implements PlaybackCommands {
   /// count runs out. Any change of the current entry ends the count.
   int _repeatTimes = 0;
 
+  /// Changes whenever the repeat mode or the count changes, to anything,
+  /// including back to an earlier value. An undo is valid only while it has
+  /// not moved since the change the undo belongs to.
+  int _repeatRevision = 0;
+
+  /// The current entry and the stopped state of the last [_publish]: a change
+  /// of either moves [_repeatRevision], so an undo stays dead after the entry
+  /// changed or playback stopped, even when it is back where it was.
+  int? _publishedEntry;
+  bool _publishedStopped = false;
+
   /// A restored session is held: nothing about position, current entry or
   /// context is written, and an unplayable current is not skipped. Lifted
   /// when the restored file loads or the user starts something.
@@ -453,6 +464,12 @@ class PlayerController implements PlaybackCommands {
     // Playback stopped or ran out: a count has nothing left to loop.
     if (_stoppedOrEnded) _dropRepeatTimes();
     final cur = _queue.currentItem;
+    if (cur?.entryId != _publishedEntry ||
+        _stoppedOrEnded != _publishedStopped) {
+      _publishedEntry = cur?.entryId;
+      _publishedStopped = _stoppedOrEnded;
+      _repeatRevision++;
+    }
     _now.add(
       NowPlaying(
         entryId: cur?.entryId,
@@ -573,6 +590,7 @@ class PlayerController implements PlaybackCommands {
     _context = context;
     _intent = PlayIntent.playing;
     _undo = null;
+    _repeatRevision++;
     _resetPlayback();
     _thaw();
     _writeSetting(shuffleSetting, shuffled);
@@ -830,8 +848,61 @@ class PlayerController implements PlaybackCommands {
     if (_queue.repeat == mode && _repeatTimes == 0) return;
     _queue = _queue.copyWith(repeat: mode);
     _writeSetting(repeatSetting, mode);
+    _repeatRevision++;
     _dropRepeatTimes();
   });
+
+  /// One step of the repeat button: off → all → one → off. From a counted
+  /// repeat or "all, reshuffled" it goes to off. The next mode is read inside
+  /// the command, so quick presses make one step each. Raises a
+  /// [RepeatCycled] notice, with an undo when a counted repeat or a reshuffled
+  /// repeat was left. Does nothing on an empty queue.
+  Future<void> cycleRepeat() => _cmd(() async {
+    if (_queue.items.isEmpty) return;
+    final from = _queue.repeat;
+    final times = _repeatTimes;
+    final leaves = times > 0 || from == RepeatMode.allShuffled;
+    final to = leaves
+        ? RepeatMode.off
+        : switch (from) {
+            RepeatMode.off => RepeatMode.all,
+            RepeatMode.all => RepeatMode.one,
+            RepeatMode.one || RepeatMode.allShuffled => RepeatMode.off,
+          };
+    if (_queue.repeat != to) {
+      _queue = _queue.copyWith(repeat: to);
+      _writeSetting(repeatSetting, to);
+    }
+    _repeatRevision++;
+    _dropRepeatTimes();
+    final revision = _repeatRevision;
+    _notice(
+      RepeatCycled(
+        to,
+        undo: leaves ? () => _restoreRepeat(from, times, revision) : null,
+      ),
+    );
+  });
+
+  /// Puts back the mode and the remaining count that [cycleRepeat] left, when
+  /// nothing changed them since: no change of the mode or count, no change of
+  /// the current entry or stop in between, even one that came back. A disposed
+  /// player has nothing to restore.
+  Future<void> _restoreRepeat(RepeatMode mode, int times, int revision) {
+    if (_disposed) return Future.value();
+    return _cmd(() async {
+      if (_repeatRevision != revision) return;
+      if (_queue.repeat != mode) {
+        _queue = _queue.copyWith(repeat: mode);
+        _writeSetting(repeatSetting, mode);
+      }
+      if (times > 0) {
+        _repeatTimes = times;
+        _writeSetting(repeatCountSetting, times);
+      }
+      _repeatRevision++;
+    });
+  }
 
   /// Plays the current entry [times] more times, then goes on in the repeat
   /// mode set now (1 to [maxRepeatTimes]; 0 ends the count). Under repeat one
@@ -850,6 +921,7 @@ class PlayerController implements PlaybackCommands {
       _writeSetting(repeatSetting, RepeatMode.off);
     }
     _repeatTimes = count;
+    _repeatRevision++;
     _writeSetting(repeatCountSetting, count);
   });
 
@@ -861,6 +933,7 @@ class PlayerController implements PlaybackCommands {
   void _dropRepeatTimes() {
     if (_repeatTimes == 0) return;
     _repeatTimes = 0;
+    _repeatRevision++;
     _writeSetting(repeatCountSetting, 0);
   }
 
