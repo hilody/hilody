@@ -40,11 +40,14 @@ import 'src/online/online_extension.dart';
 import 'src/online/state/online_cover_providers.dart';
 import 'src/online/state/online_playback_providers.dart';
 import 'src/platform/data/app_paths_factory.dart';
+import 'src/platform/data/edge_to_edge.dart';
 import 'src/platform/data/file_device_id.dart';
 import 'src/platform/data/ios_documents.dart';
 import 'src/platform/data/json_settings_store.dart';
+import 'src/platform/data/media_store/media_store_channel_client.dart';
 import 'src/platform/data/native_library.dart';
 import 'src/platform/state/device_id_provider.dart';
+import 'src/platform/state/edge_to_edge_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
 import 'src/playback/state/playback_data_providers.dart';
@@ -169,6 +172,13 @@ Future<void> runKanaru({
     Logger('startup').warning('Startup font failed', e, st);
   }
 
+  // Android 10 and later: pages run under the system navigation bar. Never
+  // throws: on a failure the system bar stays as it was.
+  final edgeToEdge = await resolveEdgeToEdge(
+    isAndroid: Platform.isAndroid,
+    sdkInt: MediaStoreChannelClient().sdkInt,
+  );
+
   // Licences of downloaded fonts: not needed for the first frame.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     registerInstalledCatalogLicenses(FontStorage(started.paths), fontRegistrar);
@@ -182,6 +192,7 @@ Future<void> runKanaru({
         settingsStoreProvider.overrideWithValue(started.settings),
         deviceIdProvider.overrideWithValue(started.deviceId),
         fontLoaderProvider.overrideWithValue(fontRegistrar),
+        edgeToEdgeProvider.overrideWithValue(edgeToEdge),
         appDatabaseProvider.overrideWithValue(started.database),
         extensionRegistryProvider.overrideWithValue(started.registry),
         localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
