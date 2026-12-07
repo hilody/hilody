@@ -56,6 +56,7 @@ class _KBottomBarButtonState extends State<KBottomBarButton> {
 
     return Semantics(
       button: true,
+      enabled: true,
       selected: selected,
       focusable: true,
       focused: _focused,

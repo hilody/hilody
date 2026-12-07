@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
 import '../support/icon_button_finders.dart';
+import '../support/bottom_bar_finders.dart';
 
 /// A tab whose child page has a header with a back button, and an `ai`
 /// top-bar action.
@@ -119,7 +120,7 @@ void main() {
     await tester.tap(byIconButton('Gear'));
     await tester.pumpAndSettle();
     expect(find.text('page /gear'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(bottomBar(), findsNothing);
   });
 
   testWidgets('each header action is its icon plus padding', (tester) async {

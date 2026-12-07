@@ -96,6 +96,8 @@ void main() {
         isSemantics(
           label: 'Albums',
           isButton: true,
+          isEnabled: true,
+          hasEnabledState: true,
           isSelected: true,
           hasSelectedState: true,
           hasTapAction: true,
@@ -107,6 +109,8 @@ void main() {
         isSemantics(
           label: 'Home',
           isButton: true,
+          isEnabled: true,
+          hasEnabledState: true,
           isSelected: false,
           hasSelectedState: true,
           hasTapAction: true,
@@ -125,6 +129,8 @@ void main() {
           isSemantics(
             label: item.label,
             isButton: true,
+            isEnabled: true,
+            hasEnabledState: true,
             isSelected: false,
             hasSelectedState: true,
             hasTapAction: true,

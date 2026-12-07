@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_harness.dart';
 import 'support/ui_harness.dart';
+import '../../support/bottom_bar_finders.dart';
 
 /// The navigation the public app ships: sidebar list and order, mobile bar
 /// and the Library page. Shell mechanics are tested with a synthetic
@@ -153,12 +154,7 @@ void main() {
   group('mobile bar', () {
     testWidgets('five destinations in order, Search is a tab', (tester) async {
       await pumpKanaruApp(tester, width: 360);
-      final labels = [
-        for (final d in tester.widgetList<NavigationDestination>(
-          find.byType(NavigationDestination),
-        ))
-          d.label,
-      ];
+      final labels = bottomBarLabels(tester);
       expect(labels, ['Home', 'Library', 'Playlists', 'Search', 'Online']);
     });
 

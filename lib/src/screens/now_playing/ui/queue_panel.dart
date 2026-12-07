@@ -117,8 +117,8 @@ class QueuePanel extends ConsumerWidget {
   }
 }
 
-/// The bar's own padding under the panel (see `LibrarySelectionBar`) and the
-/// gap between it and the footer.
+/// Distance of the panel from the footer (the panel has no margin of its own:
+/// the sheet gives it the sides and this gap).
 const double _barPadding = KSpace.x1;
 const double _barGap = KSpace.x2;
 
@@ -135,12 +135,15 @@ class _FloatingBar extends StatelessWidget {
   const _FloatingBar();
 
   @override
-  Widget build(BuildContext context) => const Positioned(
-    left: 0,
-    right: 0,
-    bottom: _barGap,
-    child: LibrarySelectionBar(),
-  );
+  Widget build(BuildContext context) {
+    final mobile = FormFactor.of(context) == FormFactor.mobile;
+    return Positioned(
+      left: mobile ? KSpace.x2 : 0,
+      right: mobile ? KSpace.x2 : 0,
+      bottom: _barGap + (mobile ? _barPadding : 0),
+      child: const LibrarySelectionBar(),
+    );
+  }
 }
 
 class _SheetHead extends StatelessWidget {

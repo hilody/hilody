@@ -17,6 +17,8 @@ import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/mini_player_body.dart';
 import 'package:kanaru/src/playback/ui/mini_seek_band.dart';
 import 'package:kanaru/src/playback/ui/play_pause_button.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,11 +27,20 @@ import '../../support/fake_remote_covers.dart';
 import '../support/ui_host.dart';
 import '../../support/icon_button_finders.dart';
 
+/// The card as the dock hosts it: shown while a track is current, with the
+/// dock's 8 dp around it (the card has no margin of its own).
 Widget _player(List<String> events) => Align(
   alignment: Alignment.bottomCenter,
-  child: MiniPlayer(
-    onOpen: () => events.add('open'),
-    onOpenQueue: () => events.add('queue'),
+  child: Consumer(
+    builder: (context, ref, _) => ref.watch(hasCurrentTrackProvider)
+        ? Padding(
+            padding: const EdgeInsets.all(8),
+            child: MiniPlayer(
+              onOpen: () => events.add('open'),
+              onOpenQueue: () => events.add('queue'),
+            ),
+          )
+        : const SizedBox.shrink(),
   ),
 );
 

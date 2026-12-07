@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 import '../support/app_harness.dart';
 import '../support/memory_settings_store.dart';
 import '../support/nav_fixture.dart';
+import '../support/bottom_bar_finders.dart';
 
 class _CountingStore extends MemorySettingsStore {
   int flushes = 0;
@@ -316,12 +317,7 @@ void main() {
 
   testWidgets('mobile bar follows mobileOrder, not nav order', (tester) async {
     await _pump(tester, 360);
-    final labels = [
-      for (final d in tester.widgetList<NavigationDestination>(
-        find.byType(NavigationDestination),
-      ))
-        d.label,
-    ];
+    final labels = bottomBarLabels(tester);
     expect(labels, ['Alpha', 'Gamma', 'Beta']);
   });
 

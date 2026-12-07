@@ -3,10 +3,6 @@ abstract final class KLayout {
   static const double gutterMobile = 16;
   static const double gutterDesktop = 24;
 
-  /// Height of the mobile bottom navigation bar (icons only, no labels;
-  /// M3's default 80 leaves too much empty room), without the gesture inset.
-  static const double navigationBar = 64;
-
   /// Floating bottom bar (`KBottomBar`): height of the bar, size of the
   /// selected pill. Buttons share the bar width; a pill never outgrows its
   /// button.
