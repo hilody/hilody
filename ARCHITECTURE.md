@@ -300,6 +300,24 @@ never 1000 or more, which belongs to the Settings footer.
 - Modules register hooks from their own registration file. They never add
   their own lifecycle listener.
 
+### Android edge-to-edge
+
+On Android 10 (API 29) and later the app draws under the system navigation
+bar; below that the system bar stays as it is. `resolveEdgeToEdge`
+(`platform/data/edge_to_edge.dart`) reads the SDK level and sets the window
+mode; `edgeToEdgeProvider` holds the answer, and the overlay style (transparent
+bar, icons that contrast the theme) follows it. The mode belongs to the
+Activity's window, not to Dart startup: a new Activity (the app opened again
+while the engine kept running for the audio service) starts without it, and an
+engine started with no Activity cannot answer. So `KanaruApp`'s lifecycle
+listener calls `edgeToEdgeProvider.notifier.reapply()` every time the app is
+`resumed`, which sets the mode again and turns the provider on if the first
+answer failed. Content then reaches the screen bottom, so every surface that
+ends there clears `MediaQuery.paddingOf(context).bottom` itself: full pages
+(Now Playing, chat, song info) pad their last row, bottom sheets
+(`kShowBottomSheet`, `showKModalSheet`) add it under their content, and list
+pages get it from the dock or `KPage`.
+
 ## Riverpod providers
 
 - Startup results are provider overrides, so tests replace any of them.

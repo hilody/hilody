@@ -76,6 +76,10 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
   }
 
   void _onState(AppLifecycleState state) {
+    // A new Activity window starts without edge-to-edge: set it again.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(edgeToEdgeProvider.notifier).reapply());
+    }
     final container = ProviderScope.containerOf(context, listen: false);
     final Future<void> work;
     switch (lifecycleFlush(

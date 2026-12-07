@@ -174,10 +174,11 @@ Future<void> runKanaru({
 
   // Android 10 and later: pages run under the system navigation bar. Never
   // throws: on a failure the system bar stays as it was.
-  final edgeToEdge = await resolveEdgeToEdge(
+  Future<bool> resolveWindowMode() => resolveEdgeToEdge(
     isAndroid: Platform.isAndroid,
     sdkInt: MediaStoreChannelClient().sdkInt,
   );
+  final edgeToEdge = await resolveWindowMode();
 
   // Licences of downloaded fonts: not needed for the first frame.
   WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -192,7 +193,10 @@ Future<void> runKanaru({
         settingsStoreProvider.overrideWithValue(started.settings),
         deviceIdProvider.overrideWithValue(started.deviceId),
         fontLoaderProvider.overrideWithValue(fontRegistrar),
-        edgeToEdgeProvider.overrideWithValue(edgeToEdge),
+        edgeToEdgeResolverProvider.overrideWithValue(resolveWindowMode),
+        edgeToEdgeProvider.overrideWith(
+          () => EdgeToEdgeNotifier(initial: edgeToEdge),
+        ),
         appDatabaseProvider.overrideWithValue(started.database),
         extensionRegistryProvider.overrideWithValue(started.registry),
         localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),

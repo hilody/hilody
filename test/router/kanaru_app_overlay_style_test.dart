@@ -55,7 +55,11 @@ void main() {
   ) async {
     final c = await pumpKanaruApp(
       tester,
-      overrides: [edgeToEdgeProvider.overrideWithValue(true)],
+      overrides: [
+        edgeToEdgeProvider.overrideWith(
+          () => EdgeToEdgeNotifier(initial: true),
+        ),
+      ],
     );
     await c.read(themeChoiceProvider.notifier).set(ThemeChoice.dark);
     await tester.pumpAndSettle();
