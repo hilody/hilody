@@ -136,16 +136,61 @@ void main() {
     );
   });
 
-  testWidgets('dense desktop row keeps its 40 dp height, button fits', (
+  /// The row's own height: the host's scaffold would stretch a lone child.
+  Future<double> heightOf(
+    WidgetTester tester,
+    Size size, {
+    required bool action,
+    bool dense = false,
+    double textScale = 1,
+  }) async {
+    useWindow(tester, size);
+    await tester.pumpWidget(
+      host(
+        Align(
+          alignment: Alignment.topLeft,
+          child: SelectionRow(
+            title: const Text('ZingMP3'),
+            selected: false,
+            dense: dense,
+            onTap: () {},
+            trailingAction: action
+                ? SelectionRowAction.text(label: 'Thử lại', onPressed: () {})
+                : null,
+          ),
+        ),
+        textScale: textScale,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    return tester.getSize(find.byType(SelectionRow)).height;
+  }
+
+  for (final (name, size, dense) in [
+    ('mobile sheet row', _mobile, false),
+    ('mobile dense row', _mobile, true),
+    ('desktop row', _desktop, false),
+    ('dense desktop row', _desktop, true),
+  ]) {
+    testWidgets('$name: the same height with and without the action', (
+      tester,
+    ) async {
+      final without = await heightOf(tester, size, action: false, dense: dense);
+      final with_ = await heightOf(tester, size, action: true, dense: dense);
+      expect(with_, without);
+      final button = tester.getRect(find.byType(TextButton));
+      final row = tester.getRect(find.byType(SelectionRow));
+      expect(button.top, greaterThanOrEqualTo(row.top));
+      expect(button.bottom, lessThanOrEqualTo(row.bottom));
+    });
+  }
+
+  testWidgets('at 200 % text the row may grow, nothing overflows', (
     tester,
   ) async {
-    useWindow(tester, _desktop);
-    await tester.pumpWidget(host(_row(dense: true, onTap: () {})));
-    expect(tester.takeException(), isNull);
-    final row = tester.getRect(find.byType(SelectionRow));
-    final button = tester.getRect(find.byType(TextButton));
-    expect(button.top, greaterThanOrEqualTo(row.top));
-    expect(button.bottom, lessThanOrEqualTo(row.bottom));
+    final base = await heightOf(tester, _desktop, action: true);
+    final big = await heightOf(tester, _desktop, action: true, textScale: 2);
+    expect(big, greaterThanOrEqualTo(base));
   });
 
   testWidgets('works on a selected multi row too', (tester) async {

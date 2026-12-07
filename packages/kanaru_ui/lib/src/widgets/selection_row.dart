@@ -487,6 +487,9 @@ class SelectionRow extends StatelessWidget {
                                   dense: dense,
                                   revealed: revealed || !hasQuiet,
                                   rowEnabled: enabled,
+                                  // The row's inner height: a text action
+                                  // fills it and adds none.
+                                  fillHeight: minHeight - 2 * KSpace.x2,
                                 ),
                               ),
                             ),

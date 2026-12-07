@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_icon_size.dart';
+import '../tokens/k_space.dart';
 import 'k_icon_button.dart';
 import 'selection_row.dart' show SelectionRowAction;
 
@@ -90,16 +91,29 @@ List<Widget> selectionRowActionButtons(
   required bool dense,
   required bool revealed,
   bool rowEnabled = true,
+  double fillHeight = 0,
 }) {
   return [
     for (final a in actions)
       () {
         if (a.label case final label?) {
           // Flexible: under a width cap the label wraps instead of overflowing.
+          // The button shrinks to its text (no 48 dp tap target of its own)
+          // and then fills the row's inner height, so the row is as tall
+          // with it as without and the whole height still takes the tap.
           return Flexible(
-            child: TextButton(
-              onPressed: rowEnabled ? a.onPressed : null,
-              child: Text(label),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: fillHeight),
+              child: TextButton(
+                onPressed: rowEnabled ? a.onPressed : null,
+                style: TextButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  minimumSize: Size.zero,
+                  // No vertical padding: the row's own supplies the space.
+                  padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
+                ),
+                child: Text(label),
+              ),
             ),
           );
         }
