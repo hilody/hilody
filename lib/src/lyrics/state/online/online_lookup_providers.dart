@@ -80,6 +80,13 @@ final lookupDebounceProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 1),
 );
 
+/// Starts the timers of the lookups (the debounce and the restart of an idle
+/// job); tests replace it to fire them by hand.
+final lookupTimerProvider = Provider<TimerFactory>(
+  (ref) =>
+      (after, run) => Timer(after, run),
+);
+
 /// The recorded ends of automatic lookups by job key, for the resolution.
 class LookupOutcomes extends Notifier<Map<String, LookupOutcome>> {
   @override
@@ -128,6 +135,7 @@ final onlineLookupsProvider = Provider<OnlineLookups>((ref) {
     // Read at each lookup: a change of the separators needs no restart.
     artistRules: () => ref.read(currentReadRulesProvider).artistSplit,
     debounce: ref.watch(lookupDebounceProvider),
+    timer: ref.watch(lookupTimerProvider),
     parse: ref.watch(lyricsParseRunnerProvider),
     onOutcomes: (outcomes) {
       if (ref.mounted) {

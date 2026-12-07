@@ -61,9 +61,16 @@ DateTime? _earliest(List<DateTime> times) {
 
 /// When [s] can be asked again: the end of its pause, or of its backoff; null
 /// when only a change (a configuration, a repair) can bring it back.
-DateTime? sourceWakeAt(LyricsSource s, SourceBackoff? backoff) =>
+DateTime? sourceWakeAt(LyricsSource s, SourceBackoff? backoff, DateTime now) =>
     switch (s.problem) {
-      SourceProblem.paused => s.pausedUntil,
+      // A pause whose time has passed but is still marked: look again later,
+      // not at once (see [stalePauseRetry]).
+      SourceProblem.paused =>
+        s.pausedUntil == null
+            ? null
+            : s.pausedUntil!.isAfter(now)
+            ? s.pausedUntil
+            : now.add(stalePauseRetry),
       SourceProblem.needsConfig || SourceProblem.broken => null,
       null => backoff?.until,
     };
@@ -83,7 +90,7 @@ DateTime? earliestWake(
     final wait = backoff[s.id];
     final at = s.askable && (wait == null || !wait.until.isAfter(now))
         ? now
-        : sourceWakeAt(s, wait);
+        : sourceWakeAt(s, wait, now);
     if (at != null && (best == null || at.isBefore(best))) best = at;
   }
   return best;

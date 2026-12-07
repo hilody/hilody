@@ -75,8 +75,16 @@ class LyricsHarness {
         (ref) => nowPlayingStream ?? _nowPlayingStream(),
       ),
       lookupDebounceProvider.overrideWithValue(Duration.zero),
+      lookupTimerProvider.overrideWithValue((after, run) {
+        if (after == Duration.zero) return Timer(after, run);
+        final timer = ManualTimer(after, run);
+        _born[timer] = clock;
+        lookupTimers.add(timer);
+        return timer;
+      }),
       lyricsWakeTimerProvider.overrideWithValue((after, run) {
         final timer = ManualTimer(after, run);
+        _born[timer] = clock;
         wakeTimers.add(timer);
         return timer;
       }),
@@ -104,6 +112,10 @@ class LyricsHarness {
   /// The `lyrics` scripts of streaming plugins.
   final sourceLyrics = FakeSourceLyrics();
 
+  /// The timers the lookups armed that are not zero (the restart of an idle
+  /// job); fire them by hand.
+  final lookupTimers = <ManualTimer>[];
+
   /// The wake-up timers the resolution armed; fire them by hand.
   final wakeTimers = <ManualTimer>[];
 
@@ -118,6 +130,27 @@ class LyricsHarness {
     final sub = nowPlaying.stream.listen(out.add);
     out.onCancel = sub.cancel;
   });
+
+  final _born = <ManualTimer, DateTime>{};
+
+  /// Lets [span] pass in one-second steps: the clock moves, and every timer
+  /// of the lookups and of the wake-ups whose time has come fires, as in the
+  /// app.
+  Future<void> advance(Duration span) async {
+    final end = clock.add(span);
+    while (clock.isBefore(end)) {
+      clock = clock.add(const Duration(seconds: 1));
+      for (final t in [...wakeTimers, ...lookupTimers]) {
+        final born = _born[t];
+        if (t.isActive && born != null && !born.add(t.after).isAfter(clock)) {
+          t.fire();
+        }
+      }
+      for (var i = 0; i < 4; i++) {
+        await pumpEventQueue();
+      }
+    }
+  }
 
   /// The time of the lyrics code; move it to cross a backoff or a retry.
   DateTime clock = DateTime.utc(2026, 11, 23, 12);

@@ -56,9 +56,9 @@ class _Job {
   /// key share the lookup and its cache row).
   final tracks = <TrackId, int>{};
 
-  /// Every track that watched this job, also after it let go: a track that
-  /// comes back (a rebuild) is not a new one.
-  final joined = <TrackId>{};
+  /// The tracks whose rejects the last walk read. A track outside it that
+  /// starts watching changes what the walk should have known.
+  final read = <TrackId>{};
   int watchers = 0;
   int epoch = 0;
   RunCancel cancel = RunCancel();
@@ -68,11 +68,6 @@ class _Job {
   /// A row or a reject changed under the running walk: it walks again from
   /// fresh rows when it ends, and records no end from the old ones.
   bool dirty = false;
-
-  /// The last walk ended while nobody watched, so it recorded nothing: the
-  /// next watcher starts it again. A plain rebuild (release and watch in one
-  /// turn) never sets it: the walk is still there or ended with the watcher.
-  bool endedUnwatched = false;
 }
 
 ArtistSplitRules _defaultRules() => ArtistSplitRules.defaults;
@@ -92,6 +87,11 @@ bool _always(TrackId _) => true;
 /// service keeps no clock of its own, so a retry cannot depend on a job that
 /// has already gone). A change under a running walk (a reject, a deleted row,
 /// the started gate) goes through [recheck].
+///
+/// The one rule: when the resolution asks for a source, a job for that key is
+/// running or scheduled. [startIfIdle], called after every watch of the
+/// driver, enforces it; nothing else restarts an idle job (a covered view, an
+/// end that ran out and a lost walk all end there).
 class OnlineLookups {
   OnlineLookups({
     required this.client,
@@ -156,18 +156,15 @@ class OnlineLookups {
     final key = target.jobKey;
     final existing = _jobs[key];
     final job = existing ?? _Job(target);
-    final newTrack = existing != null && !job.joined.contains(target.trackId);
-    final restart = existing != null && job.endedUnwatched;
+    final newTrack = existing != null && !job.read.contains(target.trackId);
     _jobs[key] = job;
     job.watchers++;
-    job.joined.add(target.trackId);
     job.tracks.update(target.trackId, (n) => n + 1, ifAbsent: () => 1);
     if (existing == null) {
-      _schedule(key, job, first: true);
-    } else if (restart || newTrack) {
-      // A restart: the last walk recorded nothing. A new track: its rejects
-      // were not read by a walk that is going or done.
-      job.endedUnwatched = false;
+      _schedule(key, job, debounce);
+    } else if (newTrack) {
+      // Its rejects were not read by a walk that is going or done: that walk
+      // goes again, and the end it recorded no longer holds.
       final had = _outcomes.containsKey(key);
       _recheckJob(key, job);
       if (had) _publishSoon();
@@ -187,9 +184,9 @@ class OnlineLookups {
         job.epoch++;
         job.cancel.cancel();
         job.cancel = RunCancel();
-        _schedule(entry.key, job, first: false);
+        _schedule(entry.key, job, Duration.zero);
       } else if (job.start == null) {
-        _schedule(entry.key, job, first: false);
+        _schedule(entry.key, job, Duration.zero);
       }
     }
     if (had) _publish();
@@ -228,16 +225,28 @@ class OnlineLookups {
     if (dropped) _publish();
   }
 
-  /// A running job walks again when it ends; one that finished but is still
-  /// watched starts again; one waiting to start reads fresh rows anyway. The
-  /// recorded end of the job is dropped by the caller.
+  /// A running job walks again when it ends; the recorded end of the job is
+  /// dropped. An idle job is not started here: the rows, rejects or gate that
+  /// changed make the resolution recompute, and it starts the job by the rule
+  /// of [startIfIdle].
   void _recheckJob(String key, _Job job) {
     _outcomes.remove(key);
-    if (job.running) {
-      job.dirty = true;
-    } else if (job.start == null && job.watchers > 0) {
-      _schedule(key, job, first: false);
-    }
+    if (job.running) job.dirty = true;
+  }
+
+  /// The rule the resolution relies on: when it asks for a source, a job for
+  /// that key is running or scheduled. Called after every watch of the driver
+  /// (so after every recompute); an idle job (it ended, and then the end ran
+  /// out, a row went, or the view was covered while it ended) is scheduled
+  /// again after [minWake]. The delay lets a recompute that comes before the
+  /// cache stream shows the row the walk just wrote let go of the driver
+  /// first (which cancels the timer), and keeps a disagreement between the
+  /// resolution and the job to one walk a second. It only sets a timer, so it
+  /// is safe inside a provider build.
+  void startIfIdle(String jobKey) {
+    final job = _jobs[jobKey];
+    if (_disposed || job == null || !isIdle(jobKey)) return;
+    _schedule(jobKey, job, minWake);
   }
 
   void dispose() {
@@ -284,7 +293,7 @@ class OnlineLookups {
     });
   }
 
-  void _schedule(String key, _Job job, {required bool first}) {
+  void _schedule(String key, _Job job, Duration after) {
     job.start?.cancel();
     final epoch = job.epoch;
     void go() {
@@ -292,7 +301,7 @@ class OnlineLookups {
       unawaited(_run(key, job, epoch));
     }
 
-    job.start = _timer(first ? debounce : Duration.zero, go);
+    job.start = _timer(after, go);
   }
 
   bool _stale(_Job job, int epoch) =>
@@ -320,7 +329,6 @@ class OnlineLookups {
       if (job.epoch != epoch) return; // reset() restarted it
       final stale = _stale(job, epoch);
       if (job.dirty && !stale) continue;
-      if (stale && !_disposed && job.watchers == 0) job.endedUnwatched = true;
       if (failure != null && !stale) {
         _record(
           key,
@@ -340,6 +348,9 @@ class OnlineLookups {
   Future<void> _lookup(String key, _Job job, int epoch) async {
     final target = job.target;
     final cancel = job.cancel;
+    job.read
+      ..clear()
+      ..addAll(job.tracks.keys);
     final rejected = await _rejectedOf(job);
     final entries = await _entriesOf(target);
     if (_stale(job, epoch)) return;

@@ -394,7 +394,7 @@ void main() {
         expect(r.lookups.isIdle(songTarget().jobKey), isTrue);
         await r.cache.deleteRow(tagKey, 'a');
         r.lookups.recheck();
-        await r.settle();
+        await r.restartIfIdle(songTarget());
         expect(r.runner.callsOf('a'), 2);
       },
     );
@@ -555,7 +555,7 @@ void main() {
         expect(r.sourceLyrics.calls, isEmpty);
         r.started = true;
         r.lookups.recheck();
-        await r.settle();
+        await r.restartIfIdle(target);
         expect(r.sourceLyrics.callsOf('own'), 1);
         expect((await rows(itemKey)).single.status, OnlineLyricsStatus.found);
       },
@@ -588,7 +588,7 @@ void main() {
       expect(r.outcomes[jobKey], isA<LookupFailed>());
       r.started = true;
       r.lookups.recheck();
-      await r.settle();
+      await r.restartIfIdle(target);
       expect(r.sourceLyrics.callsOf('own'), 1);
       expect(r.outcomes[jobKey], isA<LookupFailed>(), reason: 'a in backoff');
     });

@@ -17,6 +17,12 @@ enum LookupFailReason {
 /// and a wake timer never waits less.
 const minWake = Duration(seconds: 1);
 
+/// How long a source still marked paused waits after its pause time has
+/// passed (the pause notice is late: a clock change). Not [minWake]: asking
+/// every second would repeat the lookup of the other sources for ever; the
+/// notice that ends the pause resets sooner anyway.
+const stalePauseRetry = Duration(seconds: 30);
+
 /// How the lookup of one track ended without a result. Kept in memory only;
 /// the lookup clears it when its retry time comes or the sources, the
 /// settings or a plugin's configuration change.

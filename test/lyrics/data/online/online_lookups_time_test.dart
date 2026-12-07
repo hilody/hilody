@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/domain/online/lookup_outcome.dart';
+import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 
@@ -80,6 +81,22 @@ void main() {
     );
   });
 
+  test(
+    'a source still marked paused after its time waits 30 s, not 1 s',
+    () async {
+      final past = r.clock.subtract(const Duration(minutes: 1));
+      r.sources = [
+        ownSource(problem: SourceProblem.paused, pausedUntil: past),
+        fakeSource('a'),
+      ];
+      r.runner.answer('a', 'search', const RunBusy());
+      r.lookups.watch(target);
+      await r.settle();
+      expect(r.outcomes[jobKey]!.wakeAt, r.clock.add(stalePauseRetry));
+      expect((await r.resolve(target)).wakeAt, r.clock.add(stalePauseRetry));
+    },
+  );
+
   group('who watches', () {
     test('a second track joins a running job with its own reject', () async {
       r.sources = [fakeSource('a')];
@@ -101,40 +118,65 @@ void main() {
       expect(await r.isStuck(second), isFalse);
     });
 
-    test('the walk ends between a release and the next watch', () async {
-      // The last step of the walk may fall between a release and a watch that
-      // come in different microtasks of one turn: whichever it is, the job
-      // is not left idle with nothing recorded.
-      for (var hops = 0; hops < 16; hops++) {
-        final rig = LookupRig();
-        addTearDown(rig.dispose);
-        final source = await addSource(rig.db);
-        await addTrack(rig.db, source, locator: 'a.flac');
-        rig.sources = [fakeSource('a')];
-        final gate = Completer<RunOutcome>();
-        rig.runner.on('a', 'search', (_, _) => gate.future);
-        final watch = rig.lookups.watch(songTarget());
-        await rig.settle();
-        scheduleMicrotask(() {});
-        watch.release();
-        gate.complete(
-          searchAnswer([searchItem(id: 'x', lyrics: inlineLyrics)]),
+    for (var hops = 0; hops < 12; hops++) {
+      for (var gap = 1; gap < 4; gap++) {
+        test(
+          'the walk ends $hops turns in, release, $gap turns, watch',
+          () async {
+            // The watch is queued before the release: the walk's last step may
+            // fall in between. Whatever the order, the resolution (here
+            // `restartIfIdle`) never leaves the job idle with a source to ask.
+            final rig = LookupRig();
+            addTearDown(rig.dispose);
+            await addTrack(rig.db, await addSource(rig.db), locator: 'a.flac');
+            rig.sources = [fakeSource('a')];
+            final gate = Completer<RunOutcome>();
+            rig.runner.on('a', 'search', (_, _) => gate.future);
+            final first = rig.lookups.watch(songTarget());
+            await rig.settle();
+            gate.complete(const RunBusy());
+            for (var i = 0; i < hops; i++) {
+              await Future<void>.value();
+            }
+            var left = gap;
+            void hop() => --left == 0
+                ? rig.lookups.watch(songTarget())
+                : scheduleMicrotask(hop);
+            scheduleMicrotask(hop);
+            first.release();
+            await rig.settle();
+            await rig.restartIfIdle(songTarget());
+            expect(await rig.isStuck(songTarget()), isFalse);
+            expect(rig.runner.callsOf('a'), lessThan(3));
+          },
         );
-        // Rejected after the walk read its rejects: only a new walk sees it.
-        await rig.rejects.add(
-          const TrackId(1),
+      }
+    }
+
+    test(
+      'the second track leaves and comes back: its rejects are read',
+      () async {
+        r.sources = [fakeSource('a')];
+        await r.rejects.add(
+          const TrackId(2),
           providerId: 'a',
           remoteId: 'x',
           now: 1,
         );
-        for (var i = 0; i < hops; i++) {
-          await Future<void>.value();
-        }
-        rig.lookups.watch(songTarget());
-        await rig.settle();
-        expect(await rig.isStuck(songTarget()), isFalse, reason: 'hops=$hops');
-      }
-    });
+        final gate = Completer<RunOutcome>();
+        r.runner.on('a', 'search', (_, _) => gate.future);
+        r.lookups.watch(songTarget());
+        await r.settle();
+        r.lookups.watch(songTarget(id: 2)).release();
+        gate.complete(
+          searchAnswer([searchItem(id: 'x', lyrics: inlineLyrics)]),
+        );
+        await r.settle();
+        r.lookups.watch(songTarget(id: 2));
+        await r.restartIfIdle(songTarget(id: 2));
+        expect(await r.isStuck(songTarget(id: 2)), isFalse);
+      },
+    );
 
     test('a plain rebuild keeps the end and does not walk again', () async {
       r.sources = [ownSource()];

@@ -189,6 +189,9 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
       }
     } else {
       ref.watch(lookupDriverProvider(target));
+      // The one rule: when the resolution asks for a source, its job runs or
+      // is scheduled (a covered view, an end that ran out, a lost walk).
+      ref.read(onlineLookupsProvider).startIfIdle(target.jobKey);
     }
   }
   if (playing) _armWake(ref, resolution.wakeAt, now);

@@ -163,6 +163,20 @@ class LookupRig {
 
   Future<void> settle() => pumpEventQueue(times: 30);
 
+  /// What the resolution does after a recompute that still wants a source: it
+  /// starts an idle job again (`startIfIdle`, after `minWake`); the test fires
+  /// that timer.
+  Future<void> restartIfIdle(LookupTarget target) async {
+    // The rule applies only while the resolution asks for a source.
+    if ((await resolve(target)).needsLookup) {
+      lookups.startIfIdle(target.jobKey);
+    }
+    for (final t in timers.where((t) => t.isActive).toList()) {
+      t.fire();
+    }
+    await settle();
+  }
+
   /// What the resolution says for [target] now, from the rows, rejects, ends
   /// and sources of the rig (the part of the app that reads the lookup).
   Future<LyricsResolution> resolve(LookupTarget target) async {

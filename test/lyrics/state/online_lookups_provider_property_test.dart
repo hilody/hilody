@@ -1,0 +1,237 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:drift/drift.dart' show BooleanExpressionOperators;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
+import 'package:kanaru/src/lyrics/state/online/online_commands_provider.dart';
+import 'package:kanaru/src/lyrics/state/online/online_lookup_providers.dart';
+import 'package:kanaru/src/lyrics/state/online/playing_source_provider.dart';
+import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+
+import '../support/fake_plugin_runner.dart';
+import '../support/lyrics_harness.dart';
+
+/// Each seed is a test of its own, so a failure names the seed to replay.
+const _seeds = 24;
+const _steps = 14;
+
+/// Runs of sources one world may make in its simulated minutes.
+const _maxRuns = 400;
+
+void main() {
+  for (var seed = 0; seed < _seeds; seed++) {
+    test(
+      'seed $seed: when the lyrics ask for a source, a job runs or waits',
+      () => _World(seed).run(),
+    );
+  }
+}
+
+/// One random world over the real providers: the lyrics state of the playing
+/// track, its driver, the source list, the started gate, a view that is
+/// covered and comes back, and the timers of the lookups and of the wake-ups
+/// fired by a simulated clock. At the end, with the view active again, the
+/// rule holds: while the state is "searching", the job is not idle.
+class _World {
+  _World(this.seed) : rnd = Random(seed);
+
+  final int seed;
+  final Random rnd;
+  final log = <String>[];
+  late final LyricsHarness h;
+  late final List<TrackId> tracks;
+  final subs = <ProviderSubscription<TrackLyrics>?>[null, null];
+  final pending = <(Completer<RunOutcome>, bool)>[];
+  var playing = 0;
+  var entry = 1;
+  var started = true;
+  late final String? src;
+  late final List<String> plugins;
+
+  Never _fail(String why) =>
+      fail('seed $seed: $why\n  steps: ${log.join(' | ')}');
+
+  Future<void> run() async {
+    h = LyricsHarness();
+    addTearDown(h.dispose);
+    plugins = [
+      for (var i = 0; i < rnd.nextInt(3); i++) await h.installLyrics('p$i'),
+    ];
+    final hasSource = plugins.isEmpty || rnd.nextBool();
+    src = hasSource ? await h.installStreamingSource('Tube') : null;
+    tracks = [
+      for (final locator in ['a', 'b'])
+        if (src != null)
+          await h.addRemoteSong(src!, 'v1')
+        else
+          await h.addSongRow('$locator.flac'),
+    ];
+    for (final p in plugins) {
+      h.runner.on(p, 'search', (_, _) => _pend(plugin: true));
+    }
+    if (src != null) h.sourceLyrics.on(src!, (_) => _pend(plugin: false));
+    started = rnd.nextBool();
+    log.add('plugins=${plugins.length} source=${src != null} started=$started');
+    for (var k = 0; k < 3; k++) {
+      if (rnd.nextInt(3) == 0) await _refuseText(k);
+    }
+    _play();
+    subs[0] = _listen(0);
+    for (var i = 0; i < _steps; i++) {
+      await pumpEventQueue(times: 4);
+      await _act();
+    }
+    await _drain();
+    _check();
+    final runs = h.runner.calls.length + h.sourceLyrics.calls.length;
+    if (runs > _maxRuns) _fail('$runs runs: the lookup keeps asking');
+  }
+
+  ProviderSubscription<TrackLyrics> _listen(int i) =>
+      h.container.listen(trackLyricsProvider(tracks[i]), (_, _) {});
+
+  void _play() => h.play(tracks[playing], entryId: entry++, playing: started);
+
+  Future<RunOutcome> _pend({required bool plugin}) {
+    final c = Completer<RunOutcome>();
+    pending.add((c, plugin));
+    return c.future;
+  }
+
+  RunOutcome _answer(bool plugin) {
+    final k = rnd.nextInt(6);
+    if (plugin) {
+      return switch (k) {
+        0 || 1 => searchAnswer([]),
+        2 || 3 => searchAnswer([
+          searchItem(id: 'r', lyrics: '[00:01.00] words ${rnd.nextInt(3)}'),
+        ]),
+        4 => const RunFailed(RunFailReason.timeout),
+        _ => const RunBusy(),
+      };
+    }
+    return switch (k) {
+      0 => lyricsAnswer(),
+      1 || 2 => lyricsAnswer(synced: '[00:01.00] words ${rnd.nextInt(3)}'),
+      3 => const RunFailed(RunFailReason.timeout),
+      4 => RunPaused(h.clock.add(const Duration(minutes: 2))),
+      _ => const RunBusy(),
+    };
+  }
+
+  void _answerAll() {
+    for (final (c, plugin) in pending.toList()) {
+      if (!c.isCompleted) c.complete(_answer(plugin));
+    }
+    pending.clear();
+  }
+
+  Future<void> _act() async {
+    switch (rnd.nextInt(11)) {
+      case 0:
+      case 1:
+        if (pending.isNotEmpty) {
+          final (c, plugin) = pending.removeAt(rnd.nextInt(pending.length));
+          log.add('answer');
+          c.complete(_answer(plugin));
+        }
+      case 2:
+        log.add('answerAll');
+        _answerAll();
+      case 3:
+      case 4:
+        final by = Duration(seconds: 1 + rnd.nextInt(90));
+        log.add('time+${by.inSeconds}s');
+        await h.advance(by);
+      case 5:
+        final s = subs[0]!;
+        log.add('cover');
+        s.pause();
+        await h.advance(Duration(seconds: 1 + rnd.nextInt(120)));
+        log.add('uncover');
+        s.resume();
+      case 6:
+        playing = 1 - playing;
+        log.add('play track $playing');
+        subs[playing] ??= _listen(playing);
+        _play();
+      case 7:
+        started = !started;
+        log.add('started=$started');
+        _play();
+      case 8:
+        await _rejectShown();
+      case 9:
+        await _deleteRow();
+      default:
+        await _refuseText(rnd.nextInt(3));
+    }
+  }
+
+  Future<void> _rejectShown() async {
+    final state = subs[playing]!.read();
+    if (state is! LyricsShown || state.lyrics.online == null) return;
+    log.add('reject');
+    await h.container
+        .read(onlineLyricsCommandsProvider)
+        .reject(tracks[playing]);
+  }
+
+  Future<void> _deleteRow() async {
+    final rows = await h.db.select(h.db.onlineLyrics).get();
+    if (rows.isEmpty) return;
+    final row = rows[rnd.nextInt(rows.length)];
+    log.add('delete ${row.providerId}');
+    await (h.db.delete(h.db.onlineLyrics)..where(
+          (t) =>
+              t.cacheKey.equals(row.cacheKey) &
+              t.providerId.equals(row.providerId),
+        ))
+        .go();
+  }
+
+  Future<void> _refuseText(int k) async {
+    log.add('refuse words $k');
+    await h.container
+        .read(rejectStoreProvider)
+        .add(
+          tracks[playing],
+          providerId: 'z$k',
+          remoteId: 'z',
+          contentHash: lyricsContentHash(
+            parseOnlineText(synced: '[00:01.00] words $k')!.lines,
+          ),
+          now: h.clock.millisecondsSinceEpoch,
+        );
+  }
+
+  /// The view is active again, every answer comes, time passes until quiet.
+  Future<void> _drain() async {
+    for (var i = 0; i < 40; i++) {
+      _answerAll();
+      await h.advance(const Duration(seconds: 2));
+      if (pending.isEmpty && i > 2) break;
+    }
+    await h.advance(const Duration(seconds: 2));
+  }
+
+  void _check() {
+    final state = subs[playing]!.read();
+    if (state is! LyricsSearching) return;
+    final facts = h.container.read(lyricsFactsProvider(tracks[playing])).value;
+    if (facts == null) return;
+    final key = lookupTargetOf(
+      facts,
+      h.container.read(playingSourceProvider(tracks[playing])),
+    ).jobKey;
+    if (h.container.read(onlineLookupsProvider).isIdle(key)) {
+      _fail('searching with an idle job');
+    }
+  }
+}

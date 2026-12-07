@@ -227,6 +227,11 @@ class _World {
     final res = await _resolve();
     if (res.needsLookup) {
       watching ??= r.lookups.watch(target);
+      // The rule of the resolution: an idle job is started again.
+      r.lookups.startIfIdle(target.jobKey);
+      for (final t in r.timers.where((t) => t.isActive).toList()) {
+        t.fire();
+      }
     } else if (watching != null || joined != null) {
       // Every driver lets go when the resolution wants no lookup.
       watching?.release();
