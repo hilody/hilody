@@ -46,12 +46,17 @@ class KPageTransitionsBuilder extends PageTransitionsBuilder {
     Widget child,
   ) {
     if (instant || MediaQuery.disableAnimationsOf(context)) return child;
-    return inner.buildTransitions<T>(
-      route,
-      context,
-      animation,
-      secondaryAnimation,
-      child,
+    // Clipped to the page's own box: the mobile shell's navigators do not clip
+    // (see `KPageBleed`), and a page without a bleeding ground would slide, or
+    // draw the Cupertino edge shadow, into the strips beside it.
+    return ClipRect(
+      child: inner.buildTransitions<T>(
+        route,
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      ),
     );
   }
 }

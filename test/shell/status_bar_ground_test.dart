@@ -14,6 +14,8 @@ import '../support/nav_fixture.dart';
 
 const _statusBar = 59.0;
 const _red = Color(0xFFCC2211);
+const _blue = Color(0xFF0000FF);
+const _green = Color(0xFF00FF00);
 
 /// A tinted detail page and an untinted one, both inside the first tab.
 class _DetailRoutes implements KanaruExtension {
@@ -55,6 +57,15 @@ class _DetailRoutes implements KanaruExtension {
               pageBuilder: (_, s) => page(s, const DetailTint(palette: [_red])),
             ),
             GoRoute(path: 'plain', pageBuilder: (_, s) => page(s, null)),
+            for (final (path, color) in [('blue', _blue), ('green', _green)])
+              GoRoute(
+                path: path,
+                builder: (_, _) => ColoredBox(
+                  key: ValueKey(path),
+                  color: color,
+                  child: const SizedBox.expand(),
+                ),
+              ),
           ],
         ),
       );
@@ -217,4 +228,84 @@ void main() {
       EdgeInsets.zero,
     );
   });
+
+  /// Pushes a `builder:` page over another one and checks that [outside], points
+  /// beside the page area, keep their colour the whole time.
+  Future<void> expectStaysInside(
+    WidgetTester tester,
+    ProviderContainer c,
+    List<Offset> Function(Rect page) outside,
+  ) async {
+    final router = c.read(routerProvider)..go('/music/blue');
+    await tester.pumpAndSettle();
+    final points = outside(tester.getRect(find.byKey(const ValueKey('blue'))));
+    final rest = await _pixels(tester, points);
+    for (final color in rest) {
+      expect(_distance(color, _blue), greaterThan(100));
+    }
+    Future<void> watch(String step) async {
+      await tester.pump();
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        final now = await _pixels(tester, points);
+        for (var p = 0; p < points.length; p++) {
+          expect(
+            _distance(now[p], rest[p]),
+            lessThan(2),
+            reason: '$step, frame $i, ${points[p]}',
+          );
+        }
+      }
+      await tester.pumpAndSettle();
+    }
+
+    router.push('/music/green');
+    await watch('push');
+    expect(find.byKey(const ValueKey('green')), findsOneWidget);
+    router.pop();
+    await watch('pop');
+  }
+
+  testWidgets(
+    'landscape: a page without such a ground stays out of the strips',
+    (tester) async {
+      final c = await _open(
+        tester,
+        852,
+        height: 393,
+        pad: const FakeViewPadding(left: _statusBar, right: _statusBar),
+      );
+      final surface = Theme.of(tester.element(find.text('tinted')))
+          .colorScheme
+          .surface;
+      await expectStaysInside(
+        tester,
+        c,
+        (page) => [Offset(page.left - 2, 150), Offset(page.right + 2, 150)],
+      );
+      // At rest too: no edge shadow beside the page.
+      final [left] = await _pixels(tester, const [Offset(_statusBar - 2, 150)]);
+      expect(_distance(left, surface), lessThan(2));
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
+
+  testWidgets(
+    'desktop: a page transition stays out of the sidebar and the top bar',
+    (tester) async {
+      final c = await _open(tester, 1400);
+      await expectStaysInside(
+        tester,
+        c,
+        (page) => [
+          Offset(page.left - 3, page.center.dy),
+          Offset(page.center.dx, page.top - 3),
+        ],
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
 }

@@ -25,6 +25,9 @@ import '../tokens/k_motion.dart';
 class KDetailPage extends Page<void> {
   const KDetailPage({required LocalKey super.key, required this.child});
 
+  /// Key of the surface box the page paints under its child.
+  static const Key groundKey = ValueKey('k-detail-page-ground');
+
   final Widget child;
 
   @override
@@ -110,7 +113,10 @@ class _KDetailRoute extends PageRoute<void> {
             top: -bleed.top,
             right: -bleed.right,
             bottom: -bleed.bottom,
-            child: ColoredBox(color: Theme.of(context).colorScheme.surface),
+            child: ColoredBox(
+              key: KDetailPage.groundKey,
+              color: Theme.of(context).colorScheme.surface,
+            ),
           ),
           _page.child,
         ],

@@ -104,22 +104,12 @@ void main() {
     final (router, _) = await _pump(tester);
     router.push(_detailLocations.first);
     await tester.pumpAndSettle();
-    // The stub adds no ground, so the nearest ColoredBox above it is the one
-    // the detail route paints itself.
-    final ground = tester
-        .widget<ColoredBox>(
-          find
-              .ancestor(
-                of: find.text('stub'),
-                matching: find.byType(ColoredBox),
-              )
-              .first,
-        )
-        .color;
+    final ground = find.byKey(KDetailPage.groundKey);
     final surface = Theme.of(tester.element(find.text('stub')))
         .colorScheme
         .surface;
-    expect(ground, surface);
+    expect(tester.widget<ColoredBox>(ground).color, surface);
+    expect(tester.getRect(ground), tester.getRect(find.byType(Navigator).last));
     expect(surface.a, 1.0);
   });
 
