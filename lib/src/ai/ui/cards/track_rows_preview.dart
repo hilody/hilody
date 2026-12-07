@@ -12,6 +12,7 @@ import '../../../media/domain/cover_files.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../media/domain/track_lines.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../../domain/conversation/track_ref_snapshot.dart';
 import '../chat_row_extent.dart';
@@ -246,10 +247,14 @@ class _TrackListFoldState extends State<TrackListFold> {
   }
 }
 
-/// One song: its cover, title and artist. The text is what the engine
-/// stored (what the call listed or changed); the cover comes from the library
-/// while the song is still there. A song stored by id only (a replaced queue)
-/// takes its text from the library too.
+/// One song: its cover, title and artist. The title is what the engine stored
+/// (what the call listed or changed); the cover and, once the library read
+/// finished and the song is still there, the artist line come from the
+/// library, like every other song row ("Unknown artist" when neither the
+/// library nor the stored text has an artist). Until then, or when the read
+/// failed or the song is gone, the stored artist shows, and no line when
+/// there is none. A song stored by id only (a replaced queue) takes its title
+/// from the library too.
 class _SongLine extends StatelessWidget {
   const _SongLine({
     required this.track,
@@ -274,7 +279,15 @@ class _SongLine extends StatelessWidget {
     final title = stored
         ? track.title
         : (info?.title ?? (loaded ? l10n.aiChatCardTrackGone : ''));
-    final artist = stored ? track.artist : (info?.artist ?? '');
+    final row = info;
+    final artist = row == null
+        ? track.artist
+        : trackArtistLine(
+            row,
+            unknown: track.artist.isNotEmpty
+                ? track.artist
+                : l10n.libraryInfoUnknownArtist,
+          );
     return Padding(
       padding: const EdgeInsets.symmetric(
         horizontal: KSpace.x1 + 2,
