@@ -69,11 +69,13 @@ void main() {
     await tester.pumpWidget(_tile(width: 72, label: '1'));
     expect(find.text('1'), findsOneWidget);
     // 72 wide but 24 + 6 + the label does not fit.
-    final needed = 24 + 6 + await _textWidth(tester, '23:41');
+    final needed =
+        24 + 6 + await _textWidth(tester, '23:41') + 2 * KActionTile.labelInset;
     expect(needed, greaterThan(72));
     await tester.pumpWidget(_tile(width: 72));
     expect(_labelFinder, findsNothing);
-    // Exactly enough, and one dp short.
+    // Exactly enough (glyph, gap, label and 2 dp free on each side), and one
+    // dp short: icon only.
     await tester.pumpWidget(_tile(width: needed));
     expect(_labelFinder, findsOneWidget);
     await tester.pumpWidget(_tile(width: needed - 1));
@@ -83,7 +85,8 @@ void main() {
   testWidgets('a label that is not the widest of its run keeps the same room '
       'and hides with the widest one', (tester) async {
     final widest = '0:00:00';
-    final room = 24 + 6 + await _textWidth(tester, widest);
+    final room =
+        24 + 6 + await _textWidth(tester, widest) + 2 * KActionTile.labelInset;
     // The label "23:41" would fit, the widest "0:00:00" does not: no flicker,
     // the label stays hidden for the whole run.
     await tester.pumpWidget(_tile(width: room - 1, widest: widest));
@@ -104,7 +107,11 @@ void main() {
   });
 
   testWidgets('measures with the text scale it is drawn with', (tester) async {
-    final room = 24 + 6 + await _textWidth(tester, '23:41', scale: 1.5);
+    final room =
+        24 +
+        6 +
+        await _textWidth(tester, '23:41', scale: 1.5) +
+        2 * KActionTile.labelInset;
     await tester.pumpWidget(_tile(width: room - 1, textScale: 1.5));
     expect(_labelFinder, findsNothing);
     await tester.pumpWidget(_tile(width: room, textScale: 1.5));

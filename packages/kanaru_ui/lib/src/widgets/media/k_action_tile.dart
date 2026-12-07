@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../layout/large_text.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_shape.dart';
+import '../../tokens/k_space.dart';
 import '../k_press_surface.dart';
 
 /// One tile of the button row under the controls of Now Playing: 52 high,
@@ -11,7 +12,7 @@ import '../k_press_surface.dart';
 /// The glyph ([icon], or [glyph] for a drawing of its own such as a progress
 /// ring) is 24 dp and centred. A short [label] sits beside it only when the
 /// tile is at least [minLabelWidth] wide, the text is below 200 %, and the
-/// glyph, the gap and [widestLabel] fit the tile, so the label never squeezes
+/// glyph, the gap and [widestLabel] fit the tile with [labelInset] free on each side, so the label never squeezes
 /// the glyph. The room is kept for [widestLabel] (the widest text the label
 /// will show in this run, [label] when null), so a ticking label neither
 /// flickers in and out nor moves the glyph.
@@ -48,6 +49,10 @@ class KActionTile extends StatefulWidget {
   /// Size of the glyph and its gap to the label.
   static const double glyphSize = KIconSize.md;
   static const double labelGap = 6;
+
+  /// Room kept free at each side of the tile around glyph and label, so they
+  /// never touch its edges.
+  static const double labelInset = KSpace.x1 / 2;
 
   /// A plain icon, drawn at 24 dp in the tile's colour.
   final IconData? icon;
@@ -164,7 +169,7 @@ class _KActionTileState extends State<KActionTile> {
               labelWidth = _measure(widest!, style, scaler, direction, locale);
               showLabel =
                   KActionTile.glyphSize + KActionTile.labelGap + labelWidth <=
-                  box.maxWidth;
+                  box.maxWidth - 2 * KActionTile.labelInset;
             }
             final glyph = SizedBox.square(
               dimension: KActionTile.glyphSize,
