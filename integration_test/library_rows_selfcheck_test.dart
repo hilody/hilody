@@ -1,23 +1,22 @@
 import 'dart:io';
 import 'dart:ui' show Size;
 
-import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/library/domain/browse/list_sort.dart';
 import 'package:kanaru/src/library/state/browse/list_prefs_providers.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
-import 'package:kanaru/src/database/tables/library_track_tables.dart'
-    show TrackStatus;
 import 'package:kanaru/src/router/state/router_provider.dart';
+import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/screens/settings/state/appearance_settings.dart';
+import 'package:kanaru/src/screens/settings/state/display_settings.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KRowNumberStyle;
 
 import 'support/harness.dart';
 import 'support/library_rows_column.dart';
+import 'support/library_rows_fixtures.dart';
 import 'support/library_rows_lines.dart';
 import 'support/library_rows_plays.dart';
 import 'support/library_rows_playing.dart';
@@ -74,6 +73,11 @@ void main() {
         .of(BrowseList.songs)
         .view;
     final repeat0 = container.read(repeatSettingProvider);
+    // The album page and Most played draw number badges only in the default
+    // style, and the app root follows the stored one: set it for the run and
+    // put the raw stored value back (null = not stored).
+    final store = container.read(settingsStoreProvider);
+    final style0 = store.read(numberStyleSetting.key);
     var seeded = false;
 
     /// Runs every restore step, even when an earlier one throws, then
@@ -109,6 +113,10 @@ void main() {
       await step(() => views.setView(BrowseList.songs, view0));
       await step(() => player.setRepeat(repeat0));
       await step(() async {
+        await store.write(numberStyleSetting.key, style0);
+        await store.flush();
+      });
+      await step(() async {
         container.read(routerProvider).go('/library/songs');
         await tester.pump(const Duration(milliseconds: 300));
       });
@@ -122,32 +130,11 @@ void main() {
     });
 
     try {
+      await container
+          .read(numberStyleProvider.notifier)
+          .set(KRowNumberStyle.onCover);
       await r.pinTextScale();
-      // The scan may still be running, or older rows of the same files may be
-      // marked missing: wait for every fixture to be present.
-      final wanted = [...rowsAlbumTracks, rowsNoArtist];
-      Map<String, int> present = {};
-      await app.pumpUntil(
-        () async {
-          final rows = await container
-              .read(appDatabaseProvider)
-              .customSelect(
-                'SELECT id, title FROM tracks WHERE status = ?',
-                variables: [Variable.withString(TrackStatus.present)],
-              )
-              .get();
-          present = {
-            for (final row in rows)
-              row.read<String>('title'): row.read<int>('id'),
-          };
-          return wanted.every(present.containsKey);
-        },
-        what: 'the row_* fixtures of tool/make_fixtures.sh present in the library',
-        timeout: const Duration(seconds: 120),
-      );
-      for (final t in wanted) {
-        r.ids[t] = TrackId(present[t]!);
-      }
+      await waitForRowFixtures(r);
       await player.setRepeat(RepeatMode.one);
       seeded = true;
       await seedPlays(container, r);

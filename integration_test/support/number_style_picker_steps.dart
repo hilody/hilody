@@ -35,6 +35,23 @@ Finder styleCard(RowsRig r, KRowNumberStyle style) => find
 Finder _caption(RowsRig r) =>
     find.text(r.l10n.settingsLibraryNumberStyleCaption);
 
+/// The smallest part of the tree that holds the caption and the cards: the
+/// picker itself, so icons elsewhere on the settings page do not count.
+Finder _picker(RowsRig r) {
+  Element? root;
+  _caption(r).evaluate().single.visitAncestorElements((e) {
+    final cards = find.descendant(
+      of: find.byElementPredicate((x) => identical(x, e)),
+      matching: find.byType(KSeekStyleCard),
+    );
+    if (cards.evaluate().isEmpty) return true;
+    root = e;
+    return false;
+  });
+  expect(root, isNotNull, reason: 'the picker holds its caption and cards');
+  return find.byElementPredicate((e) => identical(e, root));
+}
+
 bool _selected(RowsRig r, KRowNumberStyle style) =>
     r.tester.getSemantics(styleCard(r, style)).flagsCollection.isSelected ==
     Tristate.isTrue;
@@ -123,8 +140,17 @@ Future<PickerLook> expectPicker(
   final l10n = r.l10n;
   expect(_caption(r), findsOneWidget, reason: 'the visible caption');
   expect(find.byType(KSeekStyleCard), findsNWidgets(2));
-  expect(find.byIcon(KIcons.customise), findsNothing, reason: 'no gear');
-  expect(find.byIcon(KIcons.help), findsNothing, reason: 'no hint icon');
+  final picker = _picker(r);
+  expect(
+    find.descendant(of: picker, matching: find.byIcon(KIcons.customise)),
+    findsNothing,
+    reason: 'no gear',
+  );
+  expect(
+    find.descendant(of: picker, matching: find.byIcon(KIcons.help)),
+    findsNothing,
+    reason: 'no hint icon',
+  );
   for (final style in KRowNumberStyle.values) {
     expect(
       _selected(r, style),

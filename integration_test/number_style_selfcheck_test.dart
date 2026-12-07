@@ -4,7 +4,6 @@ import 'dart:ui' show Size;
 import 'package:flutter/widgets.dart' show Scrollable, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/platform/state/platform_providers.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
@@ -17,6 +16,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' show Brightness;
 
 import 'support/harness.dart';
+import 'support/library_rows_fixtures.dart';
 import 'support/library_rows_playing.dart' show startQueue;
 import 'support/library_rows_plays.dart';
 import 'support/library_rows_rig.dart' as lib;
@@ -118,13 +118,11 @@ Future<void> _realApp(WidgetTester tester) async {
   final theme0 = container.read(themeChoiceProvider);
   final repeat0 = container.read(repeatSettingProvider);
   var seeded = false;
-  var treeGone = false;
 
   /// Puts back what the run changed, every step even when an earlier one
   /// throws, then rethrows the first error. [keepStyle]: the stored style is
   /// left for the read-back, which puts it back itself.
   Future<void> restore({required bool keepStyle}) async {
-    if (treeGone) return;
     Object? first;
     StackTrace? firstTrace;
     Future<void> step(Future<void> Function() body) async {
@@ -174,12 +172,29 @@ Future<void> _realApp(WidgetTester tester) async {
       }
       Error.throwWithStackTrace(e, st);
     }
-    expect(storedNumberStyle(settingsFile), 'column', reason: 'the file value');
-    final brightness = r.theme == 'dark' ? Brightness.dark : Brightness.light;
-    // The app is gone from here on: the value is read back by a new store.
-    await tester.pumpWidget(const SizedBox());
-    treeGone = true;
-    await _readBack(tester, r, settingsFile, style0, brightness);
+    try {
+      expect(
+        storedNumberStyle(settingsFile),
+        'column',
+        reason: 'the file value',
+      );
+      final brightness = r.theme == 'dark' ? Brightness.dark : Brightness.light;
+      // Let the pages and the player settle before the tree goes: a late
+      // callback must not fail the read-back.
+      await r.settle();
+      // The app is gone from here on: the value is read back by a new store.
+      await tester.pumpWidget(const SizedBox());
+      await _readBack(tester, r, settingsFile, style0, brightness);
+    } on Object catch (e, st) {
+      // The old store still works without the tree: put the style back.
+      try {
+        await store.write(numberStyleSetting.key, style0);
+        await store.flush();
+      } on Object catch (cleanup) {
+        r.log('cleanup failed after the test failed: $cleanup');
+      }
+      Error.throwWithStackTrace(e, st);
+    }
   } finally {
     semantics.dispose();
   }
@@ -196,19 +211,7 @@ Future<void> _body(
     '${r.container.read(appPathsProvider).configDir.path}/settings.json',
   );
   await r.pinTextScale();
-  final wanted = [...lib.rowsAlbumTracks, lib.rowsNoArtist];
-  Map<String, int> present = {};
-  await r.app.pumpUntil(
-    () async {
-      present = await r.app.trackIdsByTitle();
-      return wanted.every(present.containsKey);
-    },
-    what: 'the row_* fixtures of tool/make_fixtures.sh present in the library',
-    timeout: const Duration(seconds: 120),
-  );
-  for (final t in wanted) {
-    r.ids[t] = TrackId(present[t]!);
-  }
+  await waitForRowFixtures(r);
   await player.setRepeat(RepeatMode.one);
   onSeeded();
   await seedPlays(r.container, r);
@@ -275,8 +278,9 @@ Future<void> _pickerStates(lib.RowsRig r, String view, bool desktop) async {
     panelWidth: desktop ? 344 : null,
   );
   expect(look100.oneColumn, isFalse, reason: 'two columns at 100 %');
-  await expectArrowsKeepOpen(r, KRowNumberStyle.onCover);
+  // The resting look first: the arrow keys leave a focus ring on a card.
   await r.shot('$view-picker-on-cover');
+  await expectArrowsKeepOpen(r, KRowNumberStyle.onCover);
   await closePicker(r);
   expect(
     r.container.read(numberStyleProvider),

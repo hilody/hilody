@@ -287,11 +287,10 @@ class RowsRig {
   /// size setting 100 (the device may have its own). The old setting is read
   /// once and put back by [unpinTextScale].
   ///
-  /// The app builds its text scaler so that it reads the platform value live,
-  /// and Flutter notifies the widgets below only when the old and the new
-  /// scaler differ. So every change here is made in an order that gives a
-  /// different value before and after: the platform first (the old scaler
-  /// follows it), then the setting.
+  /// Flutter notifies the widgets below only when the app's scale (platform
+  /// factor times the setting) differs from the one before. A change that
+  /// leaves it equal would redraw nothing, so each step here moves it: the
+  /// platform first, then the setting.
   Future<void> pinTextScale() async {
     final notifier = container.read(appTextScaleProvider.notifier);
     _storedScale ??= container.read(appTextScaleProvider);
@@ -303,17 +302,17 @@ class RowsRig {
   }
 
   /// Text size 2.0 (the app's cap) on the open page, from the pinned size:
-  /// the platform goes to 4/3 first (the old scaler reads 1.33), then the
-  /// setting to 150 % (the new one gives min(4/3 x 1.5, 2.0) = 2.0), so the
-  /// two differ and the widgets are notified.
+  /// the platform goes to 4/3 first, then the setting to 150 % (4/3 x 1.5 =
+  /// 2.0), so the scale differs from the pinned 1.0 and the widgets are
+  /// notified.
   Future<void> textScale200() async {
     tester.platformDispatcher.textScaleFactorTestValue = 4 / 3;
     await container.read(appTextScaleProvider.notifier).set(150);
     await settle();
   }
 
-  /// Back to the pinned size from [textScale200]: the platform first (the old
-  /// scaler reads 1.5), then the setting to 100 (the new one gives 1.0).
+  /// Back to the pinned size from [textScale200]: the platform first, then
+  /// the setting to 100 (the scale is 1.0 again).
   Future<void> resetTextScale() async {
     tester.platformDispatcher.textScaleFactorTestValue = 1.0;
     await container.read(appTextScaleProvider.notifier).set(100);

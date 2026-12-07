@@ -25,8 +25,9 @@ import 'online_rows_shots.dart';
 /// One run of the online rows self-check: the scripted source of
 /// `online_rows_data.dart` on the real source root and detail routes, the
 /// fakes the actions write to, and two knobs that rebuild the tree in
-/// place: the number style (there is no setting yet, a
-/// [KRowNumberStyleScope] above the app sets it) and the text scale.
+/// place: the number style (a [KRowNumberStyleScope] above the app sets it,
+/// or the stored setting when the rig is opened with `styleFromSetting`) and
+/// the text scale.
 class RowsRig {
   RowsRig(
     this.tester,
