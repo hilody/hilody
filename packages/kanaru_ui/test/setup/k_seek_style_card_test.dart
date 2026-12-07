@@ -683,4 +683,64 @@ void main() {
       );
     });
   });
+
+  group('fill and padding of the two looks', () {
+    Widget card({required bool customisable, Brightness? brightness}) => host(
+      Align(
+        alignment: Alignment.topLeft,
+        child: SizedBox(
+          width: 300,
+          child: KSeekStyleCard(
+            preview: const SizedBox(key: Key('pic'), height: 20, width: 1000),
+            title: 'Cột',
+            customisable: customisable,
+            selected: false,
+            onTap: () {},
+          ),
+        ),
+      ),
+      brightness: brightness ?? Brightness.light,
+    );
+
+    Color fill(WidgetTester tester) {
+      final box = tester.widget<DecoratedBox>(
+        find
+            .descendant(
+              of: find.byType(KSeekStyleCard),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      return (box.decoration as ShapeDecoration).color!;
+    }
+
+    ColorScheme scheme(WidgetTester tester) =>
+        Theme.of(tester.element(find.byType(KSeekStyleCard))).colorScheme;
+
+    for (final b in Brightness.values) {
+      testWidgets(
+        'seek look: surfaceContainerLow card, picture 12 in (${b.name})',
+        (tester) async {
+          await tester.pumpWidget(card(customisable: true, brightness: b));
+          expect(fill(tester), scheme(tester).surfaceContainerLow);
+          final dx =
+              tester.getRect(find.byKey(const Key('pic'))).left -
+              tester.getRect(find.byType(KSeekStyleCard)).left;
+          // 12 padding, in the well.
+          expect(dx, closeTo(12, 0.1));
+        },
+      );
+
+      testWidgets('plain look: surface card, picture 10 in (${b.name})', (
+        tester,
+      ) async {
+        await tester.pumpWidget(card(customisable: false, brightness: b));
+        expect(fill(tester), scheme(tester).surface);
+        final dx =
+            tester.getRect(find.byKey(const Key('pic'))).left -
+            tester.getRect(find.byType(KSeekStyleCard)).left;
+        expect(dx, closeTo(10, 0.1));
+      });
+    }
+  });
 }

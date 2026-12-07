@@ -1,12 +1,14 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide MaterialApp;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/screens/settings/ui/library/number_style_preview.dart';
 import 'package:kanaru/src/screens/settings/ui/library/number_style_row.dart';
 import 'package:kanaru/src/screens/settings/state/display_settings.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp;
 
 import '../support/settings_host.dart';
 import 'library_host.dart';
@@ -248,9 +250,53 @@ void main() {
             expect(r[2].top - r[1].bottom, closeTo(3, 0.6));
             // Inside the card: its 2 px border and 8 px padding each side.
             expect(r[0].width, closeTo(cardBox.size.width - 20, 0.6));
+            // ... and they start and end at those inside edges.
+            final cardRect = tester.getRect(
+              find.byElementPredicate((e) => e == card),
+            );
+            expect(r[0].left, closeTo(cardRect.left + 10, 0.6));
+            expect(r[0].right, closeTo(cardRect.right - 10, 0.6));
+            expect(r[0].top, closeTo(cardRect.top + 10, 0.6));
           }
         });
       }
+    }
+
+    for (final direction in TextDirection.values) {
+      testWidgets('the preview rows fill their space edge to edge, '
+          '${direction.name}', (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(600, 400);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: direction,
+            child: MaterialApp(
+              theme: buildKanaruTheme(brightness: Brightness.light),
+              home: Directionality(
+                textDirection: direction,
+                child: const Align(
+                  alignment: Alignment.topLeft,
+                  child: SizedBox(
+                    width: 300,
+                    child: NumberStylePreview(style: KRowNumberStyle.column),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final box = tester.renderObject<RenderBox>(
+          find.byType(KMediaCard).first,
+        );
+        final shown = MatrixUtils.transformRect(
+          box.getTransformTo(null),
+          Offset.zero & box.size,
+        );
+        expect(shown.left, closeTo(0, 0.6));
+        expect(shown.right, closeTo(300, 0.6));
+        expect(shown.top, closeTo(0, 0.6));
+      });
     }
 
     testWidgets('200 % text: cards grow, the rows stay 34 high', (

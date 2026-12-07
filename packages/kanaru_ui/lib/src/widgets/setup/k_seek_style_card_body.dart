@@ -231,7 +231,9 @@ TextStyle _plainNameStyle(BuildContext context, {required bool selected}) =>
 /// The name line of a plain choice card ([KSeekStyleCard.customisable] false):
 /// `bodyMedium`, w400 (w700 when chosen), wrapping freely, with the 18 dp tick
 /// centred on its last line. Plain cards are always stacked one per row, so the
-/// name has the whole card width and needs no room kept for more lines.
+/// name has the whole card width and no room is kept for more lines. At large
+/// text the bold (chosen) name may wrap one line earlier than the regular one;
+/// that is accepted, because choosing closes the picker.
 class _PlainName extends StatelessWidget {
   const _PlainName({
     required this.title,

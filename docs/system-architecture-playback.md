@@ -1035,7 +1035,7 @@ mark wins over the bars or play glyph. It stacks `SongPlayingOverlay`, which wat
 feeds `KPlayingOverlay` in `kanaru_ui`: a 45 % `scrim` with a white equalizer, or the white play glyph while
 paused. The number badge is not part of it: `KMediaCard` draws it. `SongTileCover`, `SongGridCard`, the
 queue row and the online card row and tile (`online_card_row.dart`, `online_card_tile.dart`) use
-`TrackRowCover`, so every playing mark is the same white one. `SongTile` also watches `isPlayingProvider`, for its
+`TrackRowCover`, so every playing mark on a cover is the same white one. `SongTile` also watches `isPlayingProvider`, for its
 current row only, to pass `paused` to the card; the play button and the waveform seek bar watch it too.
 
 ## Queue UI
