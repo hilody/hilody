@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
+import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/shell/ui/playback_notice_listener.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../playback/support/ui_host.dart';
 import '../support/async_settle.dart';
@@ -32,6 +37,19 @@ void main() {
       'Không phát được: ứng dụng khác đang dùng âm thanh',
     );
     expect(noticeText(en, const FocusDenied()), contains('another app'));
+  });
+
+  test('the repeat notices name the mode in both languages', () {
+    final en = AppLocalizationsEn();
+    final vi = AppLocalizationsVi();
+    for (final (mode, textEn, textVi) in [
+      (RepeatMode.off, 'Repeat: off', 'Lặp: tắt'),
+      (RepeatMode.all, 'Repeat: whole queue', 'Lặp: cả hàng đợi'),
+      (RepeatMode.one, 'Repeat: this song', 'Lặp: bài này'),
+    ]) {
+      expect(noticeText(en, RepeatCycled(mode)), textEn);
+      expect(noticeText(vi, RepeatCycled(mode)), textVi);
+    }
   });
 
   test('skips for a removed plugin or a locked source have their words', () {
@@ -146,5 +164,256 @@ void main() {
     await host.run(tester, host.h.c.previous);
     await settleIo(tester);
     expect(find.text('This is the first track'), findsOneWidget);
+  });
+
+  group('repeat toast with two root scaffolds', () {
+    // On the phone Now Playing is a route above the shell and both have a
+    // Scaffold under one messenger, so every toast is built twice.
+    late BuildContext context;
+
+    /// Opens the second route and puts a toast fully on screen. A press then
+    /// hides it with its exit animation, so the next toasts really queue (a
+    /// toast hidden before its first animated frame is gone at once).
+    Future<void> pumpWithToast(WidgetTester tester) async {
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navigator,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(),
+        ),
+      );
+      unawaited(
+        navigator.currentState!.push(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: Builder(
+                builder: (c) {
+                  context = c;
+                  return const SizedBox();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      showAppSnackBar(context, 'Something else');
+      await tester.pumpAndSettle();
+      final built = find.byType(SnackBar, skipOffstage: false);
+      expect(built, findsNWidgets(2), reason: 'one per root Scaffold');
+      expect(
+        tester.widget<SnackBar>(built.first).animation!.isCompleted,
+        isTrue,
+      );
+    }
+
+    void show(RepeatMode mode) =>
+        showPlaybackNotice(context, RepeatCycled(mode));
+
+    /// The toasts that became visible, in order, until none is left. A skipped
+    /// toast is built for one frame at the start of its entrance, where nothing
+    /// of it shows, so only a toast that has moved in counts.
+    Future<List<String>> visibleToasts(WidgetTester tester) async {
+      final seen = <String>[];
+      for (var i = 0; i < 300; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        final bar = find.byType(SnackBar);
+        if (bar.evaluate().isEmpty) break;
+        if (tester.widget<SnackBar>(bar).animation!.value == 0) continue;
+        final text = tester.widget<Text>(
+          find.descendant(of: bar, matching: find.byType(Text)),
+        );
+        if (seen.lastOrNull != text.data) seen.add(text.data!);
+      }
+      expect(find.byType(SnackBar), findsNothing);
+      return seen;
+    }
+
+    testWidgets('two presses behind a toast leave the last mode', (
+      tester,
+    ) async {
+      await pumpWithToast(tester);
+      show(RepeatMode.all);
+      show(RepeatMode.one);
+      expect(await visibleToasts(tester), [
+        'Something else',
+        'Repeat: this song',
+      ]);
+    });
+
+    testWidgets('a toast raised between two presses is shown, not removed', (
+      tester,
+    ) async {
+      await pumpWithToast(tester);
+      var closed = 0;
+      show(RepeatMode.all);
+      showAppSnackBar(
+        context,
+        'Removed',
+        onClosedWithoutAction: () => closed++,
+      );
+      show(RepeatMode.one);
+      expect(await visibleToasts(tester), [
+        'Something else',
+        'Removed',
+        'Repeat: this song',
+      ]);
+      expect(closed, 1);
+    });
+  });
+
+  group('repeat toast', () {
+    late BuildContext context;
+
+    Future<void> pumpHost(WidgetTester tester) async {
+      await pumpWithPlayer(
+        tester,
+        Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+        play: false,
+      );
+    }
+
+    void show(RepeatCycled n) => showPlaybackNotice(context, n);
+
+    Finder text(String t) => find.text(t);
+
+    testWidgets('three quick presses leave the last mode, not a stale one', (
+      tester,
+    ) async {
+      await pumpHost(tester);
+      show(const RepeatCycled(RepeatMode.all));
+      await tester.pump(const Duration(milliseconds: 100));
+      show(const RepeatCycled(RepeatMode.one));
+      await tester.pump(const Duration(milliseconds: 100));
+      show(const RepeatCycled(RepeatMode.off));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(text('Repeat: off'), findsOneWidget);
+      expect(text('Repeat: whole queue'), findsNothing);
+      expect(text('Repeat: this song'), findsNothing);
+      // The time restarted with the last press: still there after 3.5 s.
+      await tester.pump(const Duration(milliseconds: 3500));
+      expect(text('Repeat: off'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing, reason: 'no stale toast');
+    });
+
+    testWidgets('a repeat toast queued behind another is skipped when a '
+        'newer one is queued too', (tester) async {
+      await pumpHost(tester);
+      showAppSnackBar(context, 'Something else');
+      // Fully on screen: hiding it then runs its exit animation, so the
+      // presses really queue behind it.
+      await tester.pumpAndSettle();
+      show(const RepeatCycled(RepeatMode.all));
+      show(const RepeatCycled(RepeatMode.one));
+      final shown = <String>[];
+      for (var i = 0; i < 300; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        final bar = find.byType(SnackBar);
+        if (bar.evaluate().isEmpty) break;
+        // A skipped toast is built for a frame at animation value 0.
+        if (tester.widget<SnackBar>(bar).animation!.value == 0) continue;
+        final t = tester
+            .widget<Text>(find.descendant(of: bar, matching: find.byType(Text)))
+            .data!;
+        if (shown.lastOrNull != t) shown.add(t);
+      }
+      expect(shown, ['Something else', 'Repeat: this song']);
+    });
+
+    testWidgets('a toast queued behind the repeat toast still completes', (
+      tester,
+    ) async {
+      await pumpHost(tester);
+      var closed = 0;
+      show(const RepeatCycled(RepeatMode.all));
+      await tester.pump(const Duration(milliseconds: 400));
+      // A removal toast: commits its work when it closes unanswered.
+      showAppSnackBar(
+        context,
+        'Removed',
+        actionLabel: 'Undo',
+        onAction: () {},
+        onClosedWithoutAction: () => closed++,
+      );
+      show(const RepeatCycled(RepeatMode.one));
+      show(const RepeatCycled(RepeatMode.off));
+      await tester.pump(const Duration(milliseconds: 400));
+      show(const RepeatCycled(RepeatMode.all));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(closed, 1, reason: 'its completion ran, it was not dropped');
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('a toast waiting in the queue is not lost by a repeat notice', (
+      tester,
+    ) async {
+      await pumpHost(tester);
+      var closed = 0;
+      showAppSnackBar(context, 'First');
+      await tester.pump(const Duration(milliseconds: 400));
+      final messenger = ScaffoldMessenger.of(context);
+      // Queued, not on screen: it waits behind "First".
+      unawaited(
+        messenger
+            .showSnackBar(const SnackBar(content: Text('Queued removal')))
+            .closed
+            .then((_) => closed++),
+      );
+      show(const RepeatCycled(RepeatMode.all));
+      show(const RepeatCycled(RepeatMode.one));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(seconds: 5));
+      }
+      await tester.pumpAndSettle();
+      expect(closed, 1);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('Undo shows only when the notice has one, and runs it', (
+      tester,
+    ) async {
+      await pumpHost(tester);
+      show(const RepeatCycled(RepeatMode.all));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Undo'), findsNothing);
+
+      var undone = 0;
+      show(RepeatCycled(RepeatMode.off, undo: () async => undone++));
+      await tester.pumpAndSettle();
+      expect(text('Repeat: off'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await tester.pump();
+      expect(undone, 1);
+    });
+
+    testWidgets('an undo that fails does not throw into the tap', (
+      tester,
+    ) async {
+      await pumpHost(tester);
+      show(
+        RepeatCycled(
+          RepeatMode.off,
+          undo: () async => throw StateError('the player is gone'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Undo'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
   });
 }

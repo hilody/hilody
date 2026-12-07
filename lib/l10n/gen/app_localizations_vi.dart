@@ -572,6 +572,18 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không phát được: ứng dụng khác đang dùng âm thanh';
 
   @override
+  String get playbackNoticeRepeatOff => 'Lặp: tắt';
+
+  @override
+  String get playbackNoticeRepeatAll => 'Lặp: cả hàng đợi';
+
+  @override
+  String get playbackNoticeRepeatOne => 'Lặp: bài này';
+
+  @override
+  String get playbackRepeatAllModes => 'Mọi chế độ lặp…';
+
+  @override
   String get playbackSidebarOpen => 'Menu';
 
   @override

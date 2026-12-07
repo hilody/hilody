@@ -103,4 +103,49 @@ void main() {
       expect(closed, 1);
     });
   }
+
+  testWidgets('wrapContent wraps the text; hideCurrent false keeps the one '
+      'on screen', (tester) async {
+    late ScaffoldMessengerState messenger;
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) {
+            messenger = ScaffoldMessenger.of(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    showAppSnackBarOn(messenger, 'first');
+    await tester.pumpAndSettle();
+    var closed = 0;
+    messenger.showSnackBar(const SnackBar(content: Text('raw'))).closed.then((
+      _,
+    ) {
+      closed++;
+    });
+    showAppSnackBarOn(
+      messenger,
+      'second',
+      hideCurrent: false,
+      wrapContent: (text) =>
+          KeyedSubtree(key: const Key('wrapped'), child: text),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('first'), findsOneWidget, reason: 'not hidden');
+    expect(closed, 0);
+    // Shown later, inside the wrapper.
+    for (var i = 0; i < 120; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('second'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('wrapped')),
+        matching: find.text('second'),
+      ),
+      findsOneWidget,
+    );
+  });
 }

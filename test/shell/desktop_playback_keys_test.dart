@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -438,7 +439,10 @@ void main() {
 
     testWidgets('MenuAnchor menu open', (tester) async {
       final host = await pumpDesktopShell(tester);
-      await tester.tap(byIconButton('Stop at the end'));
+      await tester.tap(
+        byIconButton('Stop at the end'),
+        buttons: kSecondaryButton,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Repeat this song'), findsOneWidget);
       await expectIgnored(tester, host);

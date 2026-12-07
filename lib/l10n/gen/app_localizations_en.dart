@@ -616,6 +616,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not play: another app is using the audio';
 
   @override
+  String get playbackNoticeRepeatOff => 'Repeat: off';
+
+  @override
+  String get playbackNoticeRepeatAll => 'Repeat: whole queue';
+
+  @override
+  String get playbackNoticeRepeatOne => 'Repeat: this song';
+
+  @override
+  String get playbackRepeatAllModes => 'All repeat modes…';
+
+  @override
   String get playbackSidebarOpen => 'Menu';
 
   @override

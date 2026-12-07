@@ -671,15 +671,19 @@ void main() {
     expect(find.text('0:00'), findsWidgets);
   });
 
-  testWidgets('the repeat button of the row opens the repeat menu', (
+  testWidgets('a hold on the repeat button of the row opens the repeat menu', (
     tester,
   ) async {
     final host = await _open(tester);
     final row = find.byType(NowPlayingButtonRow);
-    await host.tap(
-      tester,
-      find.descendant(of: row, matching: find.byType(RepeatButton)),
+    // A hold opens the menu (a tap steps the mode).
+    final gesture = await tester.startGesture(
+      tester.getCenter(
+        find.descendant(of: row, matching: find.byType(RepeatButton)),
+      ),
     );
+    await tester.pump(const Duration(milliseconds: 700));
+    await gesture.up();
     await tester.pumpAndSettle();
     expect(find.byType(SelectionRow), findsNWidgets(5));
     expect(find.text('Repeat the whole queue'), findsOneWidget);

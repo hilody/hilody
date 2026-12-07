@@ -1,3 +1,6 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
@@ -8,6 +11,7 @@ import 'package:kanaru/src/playback/ui/repeat_menu.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
+import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import '../support/ui_host.dart';
 
@@ -27,10 +31,19 @@ Future<UiHost> _pump(
   play: play,
 );
 
+/// Holds the button until the menu opens (the way a phone user opens it).
 Future<void> _open(UiHost host, WidgetTester tester) async {
-  await host.tap(tester, find.byType(RepeatButton));
+  final gesture = await tester.startGesture(
+    tester.getCenter(find.byType(RepeatButton)),
+  );
+  await tester.pump(const Duration(milliseconds: 700));
+  // Released in the real zone, like UiHost.tap: a step started in the fake
+  // zone would leave the host's tearDown waiting for the player for ever.
+  await host.run(tester, gesture.up);
   await tester.pumpAndSettle();
 }
+
+RepeatMode _mode(UiHost host) => host.container.read(repeatSettingProvider);
 
 Finder _row(String title) =>
     find.ancestor(of: find.text(title), matching: find.byType(SelectionRow));
@@ -44,6 +57,212 @@ int _times(UiHost host) =>
 Finder get _counted => find.textContaining('more time');
 
 void main() {
+  group('tap, hold and the other ways to the menu', () {
+    testWidgets('a tap steps off, all, one, off and shows no menu', (
+      tester,
+    ) async {
+      final host = await _pump(tester);
+      for (final next in [RepeatMode.all, RepeatMode.one, RepeatMode.off]) {
+        await host.tap(tester, find.byType(RepeatButton));
+        await tester.pumpAndSettle();
+        expect(_mode(host), next);
+        expect(find.byType(SelectionRow), findsNothing);
+      }
+    });
+
+    for (final from in RepeatMode.values) {
+      testWidgets('a tap from ${from.name} goes to the next mode', (
+        tester,
+      ) async {
+        final host = await _pump(tester);
+        await host.run(tester, () => host.h.c.setRepeat(from));
+        await host.tap(tester, find.byType(RepeatButton));
+        final expected = switch (from) {
+          RepeatMode.off => RepeatMode.all,
+          RepeatMode.all => RepeatMode.one,
+          RepeatMode.one || RepeatMode.allShuffled => RepeatMode.off,
+        };
+        expect(_mode(host), expected);
+      });
+    }
+
+    testWidgets('a tap from a counted repeat goes to off', (tester) async {
+      final host = await _pump(tester);
+      await host.run(tester, () => host.h.c.setRepeat(RepeatMode.all));
+      await host.run(tester, () => host.h.c.setRepeatTimes(3));
+      await host.tap(tester, find.byType(RepeatButton));
+      expect(_mode(host), RepeatMode.off);
+      expect(_times(host), 0);
+    });
+
+    testWidgets('three quick taps make three steps', (tester) async {
+      final host = await _pump(tester);
+      await tester.runAsync(() async {
+        final centre = tester.getCenter(find.byType(RepeatButton));
+        for (var i = 0; i < 3; i++) {
+          await tester.tapAt(centre);
+        }
+        await host.h.settle();
+      });
+      await tester.pump();
+      expect(_mode(host), RepeatMode.off);
+      expect(find.byType(SelectionRow), findsNothing);
+    });
+
+    testWidgets('a hold opens the menu, and its release does not step', (
+      tester,
+    ) async {
+      final host = await _pump(tester);
+      await _open(host, tester);
+      await settleIo(tester);
+      expect(find.byType(SelectionRow), findsNWidgets(5));
+      expect(_mode(host), RepeatMode.off);
+    });
+
+    testWidgets('a right click opens the menu and does not step', (
+      tester,
+    ) async {
+      final host = await _pump(tester);
+      await host.run(
+        tester,
+        () => tester.tap(find.byType(RepeatButton), buttons: kSecondaryButton),
+      );
+      await tester.pumpAndSettle();
+      await settleIo(tester);
+      expect(find.byType(SelectionRow), findsNWidgets(5));
+      expect(_mode(host), RepeatMode.off);
+    });
+
+    testWidgets('a tap while the menu is open closes it and does not step', (
+      tester,
+    ) async {
+      final host = await _pump(tester);
+      await _open(host, tester);
+      await host.tap(tester, find.byType(RepeatButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNothing);
+      expect(_mode(host), RepeatMode.off);
+    });
+
+    testWidgets('Enter while the menu is open closes it and does not step', (
+      tester,
+    ) async {
+      final host = await _pump(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNWidgets(5));
+      // In the real zone, as UiHost.tap: a step started in the fake zone would
+      // leave the host's tearDown waiting for the player for ever.
+      await tester.runAsync(() async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await host.h.settle();
+      });
+      await tester.pumpAndSettle();
+      await settleIo(tester);
+      expect(find.byType(SelectionRow), findsNothing);
+      expect(_mode(host), RepeatMode.off);
+    });
+
+    testWidgets('the Menu key opens the menu on the focused button', (
+      tester,
+    ) async {
+      final host = await _pump(tester);
+      await host.run(tester, () async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNWidgets(5));
+      expect(_mode(host), RepeatMode.off);
+    });
+
+    testWidgets('Shift+F10 opens the menu on the focused button', (
+      tester,
+    ) async {
+      final host = await _pump(tester);
+      await host.run(tester, () async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.f10);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNWidgets(5));
+      expect(_mode(host), RepeatMode.off);
+    });
+
+    testWidgets('a screen reader gets "All repeat modes…" that opens it', (
+      tester,
+    ) async {
+      final host = await _pump(tester);
+      final handle = tester.ensureSemantics();
+      final node = tester.getSemantics(find.byType(KIconButton));
+      final ids = node.getSemanticsData().customSemanticsActionIds!;
+      expect(
+        [for (final id in ids) CustomSemanticsAction.getAction(id)!.label],
+        ['All repeat modes…'],
+      );
+      await host.run(
+        tester,
+        () async => tester.semantics.performAction(
+          find.semantics.byLabel(_off),
+          SemanticsAction.customAction,
+          args: ids.single,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNWidgets(5));
+      expect(_mode(host), RepeatMode.off);
+      handle.dispose();
+    });
+
+    testWidgets('an empty queue: no step, no menu, no semantic action', (
+      tester,
+    ) async {
+      final host = await _pump(tester, play: false);
+      final handle = tester.ensureSemantics();
+      final centre = tester.getCenter(find.byType(RepeatButton));
+      await host.run(tester, () async {
+        await tester.tapAt(centre);
+        await tester.tapAt(centre, buttons: kSecondaryButton);
+      });
+      final hold = await tester.startGesture(centre);
+      await tester.pump(const Duration(milliseconds: 700));
+      await host.run(tester, hold.up);
+      await host.run(tester, () async {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      });
+      await tester.pumpAndSettle();
+      await settleIo(tester);
+      expect(find.byType(SelectionRow), findsNothing);
+      expect(_mode(host), RepeatMode.off);
+      expect(
+        tester
+            .getSemantics(find.byType(KIconButton))
+            .getSemanticsData()
+            .customSemanticsActionIds,
+        anyOf(isNull, isEmpty),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('the button shows no hint text', (tester) async {
+      await _pump(tester);
+      expect(find.byType(Tooltip), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(RepeatButton),
+          matching: find.byType(Text),
+        ),
+        findsNothing,
+      );
+    });
+  });
+
   testWidgets('stopped at the end: plain icon, no dot, tooltip names it', (
     tester,
   ) async {
@@ -384,6 +603,106 @@ void main() {
       });
     }
   }
+
+  group('menu above', () {
+    Future<UiHost> pumpAbove(
+      WidgetTester tester,
+      Size size,
+      Alignment alignment, {
+      bool above = true,
+    }) => pumpWithPlayer(
+      tester,
+      Align(
+        alignment: alignment,
+        child: RepeatButton(menuAbove: above),
+      ),
+      size: size,
+    );
+
+    for (final (name, size, alignment) in [
+      ('412 x 915, bottom', const Size(412, 915), Alignment.bottomCenter),
+      ('412 x 915, middle', const Size(412, 915), Alignment.center),
+      ('very tall window, middle', const Size(412, 4000), Alignment.center),
+      (
+        'very tall window, bottom',
+        const Size(412, 4000),
+        Alignment.bottomRight,
+      ),
+    ]) {
+      testWidgets('$name: the menu ends where the button begins', (
+        tester,
+      ) async {
+        final host = await pumpAbove(tester, size, alignment);
+        await _open(host, tester);
+        final menu = surface(tester);
+        final button = tester.getRect(find.byType(RepeatButton));
+        expect(menu.bottom, button.top);
+        expect(menu.left, greaterThanOrEqualTo(KSpace.x4));
+        expect(size.width - menu.right, greaterThanOrEqualTo(KSpace.x4));
+        expect(find.byType(SelectionRow), findsNWidgets(5));
+      });
+    }
+
+    for (final (side, alignment) in [
+      ('left', Alignment.bottomLeft),
+      ('right', Alignment.bottomRight),
+    ]) {
+      testWidgets('at the $side edge it stays 16 dp from both edges', (
+        tester,
+      ) async {
+        final host = await pumpAbove(tester, const Size(360, 640), alignment);
+        await _open(host, tester);
+        final menu = surface(tester);
+        expect(menu.left, greaterThanOrEqualTo(KSpace.x4));
+        expect(360 - menu.right, greaterThanOrEqualTo(KSpace.x4));
+        expect(menu.bottom, tester.getRect(find.byType(RepeatButton)).top);
+      });
+    }
+
+    testWidgets('no room above: it opens below the button', (tester) async {
+      final host = await pumpAbove(
+        tester,
+        const Size(412, 915),
+        Alignment.topCenter,
+      );
+      await _open(host, tester);
+      final menu = surface(tester);
+      final button = tester.getRect(find.byType(RepeatButton));
+      expect(menu.top, button.bottom);
+      expect(find.byType(SelectionRow), findsNWidgets(5));
+    });
+
+    testWidgets('the menu is measured again on every opening', (tester) async {
+      final host = await pumpAbove(
+        tester,
+        const Size(412, 915),
+        Alignment.bottomCenter,
+      );
+      await _open(host, tester);
+      final first = surface(tester);
+      await host.tap(tester, find.text(_off));
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsNothing);
+      await _open(host, tester);
+      expect(surface(tester), first);
+    });
+
+    testWidgets('without menuAbove the button keeps today\'s placement', (
+      tester,
+    ) async {
+      final host = await pumpAbove(
+        tester,
+        const Size(412, 915),
+        Alignment.topCenter,
+        above: false,
+      );
+      await _open(host, tester);
+      expect(
+        surface(tester).top,
+        tester.getRect(find.byType(RepeatButton)).bottom,
+      );
+    });
+  });
 
   testWidgets('right to left: the menu lines up on the button right edge', (
     tester,

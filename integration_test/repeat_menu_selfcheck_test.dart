@@ -325,15 +325,24 @@ void main() {
       }
     }
 
-    /// Taps [target] at its centre, or fails with the diagnostics when it is
-    /// not there or not hit-testable (never `.first` on an empty finder).
-    Future<void> tapGuarded(Finder target, String what) async {
+    /// Taps (or, with [hold], long-presses) [target] at its centre, or fails
+    /// with the diagnostics when it is not there or not hit-testable (never
+    /// `.first` on an empty finder).
+    Future<void> tapGuarded(
+      Finder target,
+      String what, {
+      bool hold = false,
+    }) async {
       final hittable = target.hitTestable();
       if (hittable.evaluate().isEmpty) {
         diagnose('before tap $what');
         throw TestFailure('$what is not hit-testable; see REPEAT-CHECK diag');
       }
-      await tester.tap(hittable.first);
+      if (hold) {
+        await tester.longPress(hittable.first);
+      } else {
+        await tester.tap(hittable.first);
+      }
     }
 
     Future<void> openRepeat(String state) async {
@@ -342,7 +351,8 @@ void main() {
       if (repeat.hitTestable().evaluate().isNotEmpty) {
         buttonRect = tester.getRect(repeat.hitTestable().first);
       }
-      await tapGuarded(repeat, 'the repeat button ($state)');
+      // A tap steps the mode; a hold opens the menu.
+      await tapGuarded(repeat, 'the repeat button ($state)', hold: true);
       await settle();
       expect(
         find.byType(SelectionRow),

@@ -1034,6 +1034,30 @@ abstract class AppLocalizations {
   /// **'Could not play: another app is using the audio'**
   String get playbackNoticeFocusDenied;
 
+  /// No description provided for @playbackNoticeRepeatOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat: off'**
+  String get playbackNoticeRepeatOff;
+
+  /// No description provided for @playbackNoticeRepeatAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat: whole queue'**
+  String get playbackNoticeRepeatAll;
+
+  /// No description provided for @playbackNoticeRepeatOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat: this song'**
+  String get playbackNoticeRepeatOne;
+
+  /// No description provided for @playbackRepeatAllModes.
+  ///
+  /// In en, this message translates to:
+  /// **'All repeat modes…'**
+  String get playbackRepeatAllModes;
+
   /// No description provided for @playbackSidebarOpen.
   ///
   /// In en, this message translates to:
