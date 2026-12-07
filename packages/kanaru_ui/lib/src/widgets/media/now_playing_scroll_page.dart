@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_space.dart';
@@ -9,6 +10,12 @@ import 'now_playing_cover_box.dart';
 /// [NowPlayingCoverBox.minSide] and its cap; when even the smallest cover does
 /// not fit, the page scrolls. Reading the viewport height to size a layout is
 /// allowed only in this package.
+///
+/// A sliver viewport, not a [SingleChildScrollView]: that one moves an offset
+/// outside the scroll range back to the edge whenever it lays out, so on iOS
+/// every live change on the page (time, lyrics line) would snap the page
+/// while it is pulled past an edge or bouncing back. The page is one box in
+/// one sliver, so it is always built whole and keeps its state.
 class NowPlayingScrollPage extends StatelessWidget {
   const NowPlayingScrollPage({
     super.key,
@@ -35,21 +42,36 @@ class NowPlayingScrollPage extends StatelessWidget {
   /// Everything under the cover.
   final Widget below;
 
+  /// How far outside the viewport the page stays in the semantics tree, so a
+  /// screen reader reaches every card. The default (250) loses the last card
+  /// on a small screen with large text and in landscape; the real page ends
+  /// less than 900 below the fold there. It only widens the semantics clip:
+  /// the page is one box, laid out and painted the same whatever this is.
+  static const _semanticsReach = ScrollCacheExtent.pixels(2000);
+
   /// Height left for the cover in a viewport [viewportHeight] high.
   static double budgetFor(double viewportHeight, double reservedBelow) =>
       viewportHeight - topGap - coverGap - reservedBelow - air;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) => SingleChildScrollView(
-      child: Column(
-        children: [
-          const SizedBox(height: topGap),
-          cover(context, budgetFor(box.maxHeight, reservedBelow)),
-          const SizedBox(height: coverGap),
-          below,
-        ],
-      ),
+    builder: (context, box) => CustomScrollView(
+      // The platform's physics as they are. Left out, a vertical
+      // CustomScrollView would also take drags when the whole page fits.
+      physics: const ScrollPhysics(),
+      scrollCacheExtent: _semanticsReach,
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            children: [
+              const SizedBox(height: topGap),
+              cover(context, budgetFor(box.maxHeight, reservedBelow)),
+              const SizedBox(height: coverGap),
+              below,
+            ],
+          ),
+        ),
+      ],
     ),
   );
 }

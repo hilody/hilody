@@ -2,11 +2,15 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics.dart';
+import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
+import 'package:kanaru/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_card.dart';
 import 'package:kanaru/src/media/domain/cover_colors.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/playing_cover_colors.dart';
 import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/playback/state/playback_settings_providers.dart';
@@ -1092,6 +1096,171 @@ void main() {
       await _open(tester, size: const Size(390, 900));
       expect(coverOf(tester).width, NowPlayingCoverBox.sideFor(390));
     });
+  });
+
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets('the seek block has a fixed size that its content fills, text '
+        'x$scale', (tester) async {
+      await _open(tester, textScale: scale);
+      final block = find.byType(NowPlayingSeekControls);
+      // Tight constraints keep the layout of a playback tick inside the block.
+      expect(tester.renderObject<RenderBox>(block).constraints.isTight, isTrue);
+      final content = find.descendant(of: block, matching: find.byType(Column));
+      expect(
+        tester.getSize(content.first).height,
+        moreOrLessEquals(tester.getSize(block).height),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (size, scale) in [
+    (const Size(320, 568), 2.0),
+    (const Size(844, 390), 1.0),
+    (const Size(640, 360), 2.0),
+  ]) {
+    testWidgets('a screen reader finds the info card below the fold at $size, '
+        'text x$scale', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _open(tester, size: size, textScale: scale);
+      final plays = find.descendant(
+        of: find.byType(TrackInfoCard),
+        matching: find.byType(Text),
+      );
+      expect(tester.getTopLeft(plays.last).dy, greaterThan(size.height + 250));
+      final label = tester.widget<Text>(plays.last).data!;
+      expect(find.semantics.byLabel(label), findsOne);
+      semantics.dispose();
+    });
+  }
+
+  group('pulled past an edge on iOS while the song goes on', () {
+    // The second line starts inside the first second: a tick to it changes
+    // the lyrics card and not the elapsed time.
+    final lyrics = playingLyricsProvider.overrideWith((ref) {
+      final now = ref.watch(nowPlayingProvider).value;
+      return PlayingLyrics(
+        entryId: now?.entryId,
+        trackId: now?.trackId,
+        lyrics: const LyricsShown(
+          Lyrics(
+            lines: [
+              LyricLine(Duration.zero, 'First line'),
+              LyricLine(Duration(milliseconds: 600), 'Second line'),
+              LyricLine(Duration(seconds: 60), 'Third line'),
+            ],
+            synced: true,
+            origin: LyricsOrigin.tag,
+          ),
+        ),
+      );
+    });
+
+    Future<UiHost> open(WidgetTester tester, int startMs) async {
+      final host = await _open(tester, overrides: [lyrics]);
+      await _loadDuration(tester, host);
+      await host.run(
+        tester,
+        () async => host.h.engine.tickPosition(Duration(milliseconds: startMs)),
+      );
+      await tester.pumpAndSettle();
+      return host;
+    }
+
+    ScrollPosition page(WidgetTester tester) =>
+        tester.state<ScrollableState>(find.byType(Scrollable).first).position;
+
+    Future<TestGesture> hold(WidgetTester tester, double dy) async {
+      final g = await tester.startGesture(
+        tester.getCenter(find.byType(NowPlayingScrollPage)) -
+            const Offset(0, 120),
+      );
+      for (var i = 0; i < 6; i++) {
+        await g.moveBy(Offset(0, dy / 6));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      return g;
+    }
+
+    void tick(UiHost host, int ms) =>
+        host.h.engine.tickPosition(Duration(milliseconds: ms));
+
+    final changes =
+        <(String, int, Future<void> Function(UiHost), bool Function())>[
+          (
+            'the seek bar moves',
+            100,
+            (host) async => tick(host, 300),
+            () => true,
+          ),
+          (
+            'the elapsed time goes on',
+            // Already on the second line: only the time changes.
+            700,
+            (host) async => tick(host, 1100),
+            () => find.text('0:01').evaluate().isNotEmpty,
+          ),
+          (
+            'the next lyrics line is sung',
+            100,
+            (host) async => tick(host, 700),
+            () => find.text('Third line').evaluate().isNotEmpty,
+          ),
+          (
+            'a scan reads new tags of the song',
+            100,
+            (host) async => host.h.db.customUpdate(
+              "UPDATE tracks SET album = 'Divide' WHERE title = 'T0'",
+              updates: {host.h.db.tracks},
+            ),
+            () => find.text('Divide').evaluate().isNotEmpty,
+          ),
+        ];
+
+    for (final (what, startMs, change, shown) in changes) {
+      for (final (edge, dy) in [('top', 150.0), ('bottom', -150.0)]) {
+        testWidgets('held past the $edge: $what, the page stays put', (
+          tester,
+        ) async {
+          final host = await open(tester, startMs);
+          if (dy < 0) {
+            page(tester).jumpTo(page(tester).maxScrollExtent);
+            await tester.pump();
+          }
+          final g = await hold(tester, dy);
+          final pixels = page(tester).pixels;
+          final drawn = tester.getRect(find.byType(NowPlayingButtonRow));
+          expect(page(tester).outOfRange, isTrue);
+
+          await host.run(tester, () => change(host));
+          await settleIo(tester);
+          expect(shown(), isTrue);
+          expect(page(tester).pixels, pixels);
+          expect(tester.getRect(find.byType(NowPlayingButtonRow)), drawn);
+          await _release(tester, host, g);
+          expect(page(tester).outOfRange, isFalse);
+        }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+      }
+
+      testWidgets('bouncing back: $what, no jump', (tester) async {
+        final host = await open(tester, startMs);
+        final g = await hold(tester, 200);
+        await tester.pump(const Duration(milliseconds: 200));
+        await g.up();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 48));
+        final pixels = page(tester).pixels;
+        expect(pixels, lessThan(-20));
+
+        // Frames without time: only a layout can move the page.
+        await host.run(tester, () => change(host));
+        await settleIo(tester);
+        expect(shown(), isTrue);
+        expect(page(tester).pixels, pixels);
+        await tester.pumpAndSettle();
+        expect(page(tester).pixels, 0);
+      }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
+    }
   });
 
   testWidgets('the strip above the play disc plays; the band still seeks', (
