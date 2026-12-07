@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
 
 import '../../../database/app_database.dart';
 import '../../../database/track_snapshot_batch.dart';
@@ -13,6 +13,7 @@ import '../../../plugins/domain/logs/log_redaction.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/tracks/cover_rule.dart';
+import 'card_refs.dart';
 import 'card_track_row.dart';
 import 'plugin_source_rows.dart';
 
@@ -128,7 +129,8 @@ class OnlineTrackWriter {
       ..._storageStrings((await _storage.read(installId)).json),
     ];
     final stamp = now ?? _now();
-    return _db.transaction(() async {
+    var wroteRefs = false;
+    final result = await _db.transaction(() async {
       // The plugin may have been removed, reinstalled or updated since the
       // read above: the rows written must belong to the plugin as it is now.
       final live = await _plugins.liveById(installId);
@@ -139,6 +141,12 @@ class OnlineTrackWriter {
         throw const OnlineWriteRefused('plugin changed');
       }
       final source = await ensurePluginSource(_db, live, now: stamp);
+      // The stored text and blobs must be read before the upsert replaces
+      // the text they are compared with.
+      final states = await _readRefStates(source.sourceId, cards);
+      for (final card in cards) {
+        states[card.id]!.apply(card);
+      }
       // One multi-row write for the whole window; a repeated card id is
       // merged by the helper like the old per-card loop did.
       final ids = [
@@ -159,8 +167,94 @@ class OnlineTrackWriter {
         ]))
           TrackId(id),
       ];
+      wroteRefs = await _writeRefs(states, {
+        for (var i = 0; i < cards.length; i++) cards[i].id: ids[i].value,
+      });
       return finish(_db, ids, stamp);
     });
+    // After this writer's own transaction: drift forwards the notifications
+    // of a rolled-back transaction as well, so none is sent from inside it.
+    if (wroteRefs) {
+      _db.notifyUpdates({const TableUpdate('track_details')});
+    }
+    return result;
+  }
+
+  /// The stored artist, album and `extra_tags` of every locator in [cards]
+  /// (an empty state for a locator without a row), in chunks under the
+  /// variable limit.
+  Future<Map<String, SongRefsState>> _readRefStates(
+    int sourceId,
+    List<OnlineCard> cards,
+  ) async {
+    final states = {for (final card in cards) card.id: SongRefsState()};
+    final locators = states.keys.toList();
+    const chunk = snapshotBatchMaxVariables - 1;
+    for (var from = 0; from < locators.length; from += chunk) {
+      final part = locators.sublist(
+        from,
+        from + chunk > locators.length ? locators.length : from + chunk,
+      );
+      final found = await _db
+          .customSelect(
+            'SELECT t.locator AS locator, t.artist AS artist, '
+            't.album AS album, d.extra_tags AS extra_tags '
+            'FROM tracks t LEFT JOIN track_details d ON d.track_id = t.id '
+            'WHERE t.source_id = ? '
+            'AND t.locator IN (${List.filled(part.length, '?').join(', ')})',
+            variables: [
+              Variable<int>(sourceId),
+              for (final l in part) Variable<String>(l),
+            ],
+            readsFrom: {_db.tracks, _db.trackDetails},
+          )
+          .get();
+      for (final r in found) {
+        states[r.read<String>('locator')] = SongRefsState(
+          artist: r.readNullable<String>('artist'),
+          album: r.readNullable<String>('album'),
+          raw: r.readNullable<String>('extra_tags'),
+        );
+      }
+    }
+    return states;
+  }
+
+  /// Writes the blobs that changed (one multi-row upsert per chunk; the
+  /// other `track_details` columns and `updated_at` stay); true when it
+  /// wrote, so [_write] notifies `track_details`. A blob of another version,
+  /// or one that cannot be written back, is left alone.
+  Future<bool> _writeRefs(
+    Map<String, SongRefsState> states,
+    Map<String, int> trackIds,
+  ) async {
+    final changed = <(int, String?)>[];
+    for (final MapEntry(:key, :value) in states.entries) {
+      if (!canWriteCardRefs(value.raw)) continue;
+      if (value.refs == value.stored) continue;
+      final fit = fitCardRefs(value.raw, value.refs);
+      if (fit.refs == value.stored) continue;
+      changed.add((trackIds[key]!, fit.blob));
+    }
+    const chunk = snapshotBatchMaxVariables ~/ 2;
+    for (var from = 0; from < changed.length; from += chunk) {
+      final part = changed.sublist(
+        from,
+        from + chunk > changed.length ? changed.length : from + chunk,
+      );
+      await _db.customInsert(
+        'INSERT INTO track_details (track_id, extra_tags) '
+        'VALUES ${List.filled(part.length, '(?, ?)').join(', ')} '
+        'ON CONFLICT (track_id) DO UPDATE SET extra_tags = excluded.extra_tags',
+        variables: [
+          for (final (id, blob) in part) ...[
+            Variable<int>(id),
+            Variable<String>(blob),
+          ],
+        ],
+      );
+    }
+    return changed.isNotEmpty;
   }
 
   /// A card with a link the rule keeps stores it; a card with a link the rule
