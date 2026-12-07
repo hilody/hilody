@@ -32,6 +32,7 @@ List<String> groundViolations(
   required Set<String> tabs,
   required Page<void>? Function(GoRoute route, String fullPath) pageOf,
   Map<String, String> exceptions = const {},
+  Map<String, String> shellExceptions = const {},
   List<String>? seen,
   String prefix = '',
   bool nested = false,
@@ -39,12 +40,19 @@ List<String> groundViolations(
   final out = <String>[];
   for (final route in routes) {
     if (route is! GoRoute) {
+      // A shell route is pushed as a page of its own (transparent Material
+      // page): report it unless listed with a reason, then walk its children.
+      final name = '$prefix/<${route.runtimeType}>';
+      if (!shellExceptions.containsKey(name)) {
+        out.add('$name: shell route page is not checked');
+      }
       out.addAll(
         groundViolations(
           route.routes,
           tabs: tabs,
           pageOf: pageOf,
           exceptions: exceptions,
+          shellExceptions: shellExceptions,
           seen: seen,
           prefix: prefix,
           nested: nested,
@@ -76,6 +84,7 @@ List<String> groundViolations(
         tabs: tabs,
         pageOf: pageOf,
         exceptions: exceptions,
+        shellExceptions: shellExceptions,
         seen: seen,
         prefix: full,
         nested: true,
@@ -166,6 +175,30 @@ void main() {
   );
 
   group('the rule itself', () {
+    testWidgets('a shell route is reported, unless listed, children walked', (
+      tester,
+    ) async {
+      final tree = [
+        ShellRoute(
+          builder: (_, _, child) => child,
+          routes: [GoRoute(path: '/a', builder: (_, _) => const SizedBox())],
+        ),
+      ];
+      List<String> run(Map<String, String> allowed) => groundViolations(
+        tree,
+        tabs: {},
+        pageOf: (r, full) => null,
+        shellExceptions: allowed,
+      );
+      expect(run({}), [
+        '/<ShellRoute>: shell route page is not checked',
+        '/a: builder (use pageBuilder with KDetailPage)',
+      ]);
+      expect(run({'/<ShellRoute>': 'paints its own ground'}), [
+        '/a: builder (use pageBuilder with KDetailPage)',
+      ]);
+    });
+
     final route = GoRoute(path: '/tab', builder: (_, _) => const SizedBox());
     GoRoute detail(String path) => GoRoute(
       path: path,
