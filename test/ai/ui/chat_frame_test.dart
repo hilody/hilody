@@ -439,6 +439,16 @@ void main() {
         home: const ChatPageMobile(),
       );
       expect(byIconButton('Close chat'), findsOneWidget);
+      // Same edge as the other full-screen headers.
+      final page = tester.getRect(find.byType(ChatPageMobile));
+      expect(
+        tester.getRect(find.byIcon(KIcons.collapse).first).left,
+        page.left + 16,
+      );
+      expect(
+        tester.getRect(find.byIcon(KIcons.moreVert).first).right,
+        page.right - 16,
+      );
       expect(byIconButton('Chat options'), findsOneWidget);
       await tester.tap(byIconButton('Close chat'));
       expect(setup.host.calls, ['close']);

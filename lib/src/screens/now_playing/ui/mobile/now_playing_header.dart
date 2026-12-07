@@ -12,9 +12,13 @@ const double nowPlayingHeaderHeight = 56;
 /// Height from 200 % text on, so the two title lines fit.
 const double nowPlayingHeaderTallHeight = 72;
 
-/// Each side of the title is one header button wide: ⌄ on the left, ⋮ on the
-/// right, so the title is centred on the screen.
-const double _sideWidth = KIconButton.defaultWidth;
+/// Between the screen edge and a header button. With the button's own padding
+/// the icon starts 16 from the edge, as in the other full-screen headers.
+const double _edge = KSpace.x2;
+
+/// Each side of the title holds [_edge] and one header button: ⌄ on the left,
+/// ⋮ on the right, so the title is centred on the screen.
+const double _sideWidth = _edge + KIconButton.defaultWidth;
 
 /// `[⌄] · position over album · [⋮]` (the album line is empty when the track
 /// has none). The whole part between the side slots is the drag handle the
@@ -79,18 +83,24 @@ class NowPlayingHeader extends ConsumerWidget {
           ),
           Align(
             alignment: Alignment.centerLeft,
-            child: KIconButton(
-              icon: KIcons.collapse,
-              tooltip: l10n.playbackMinimize,
-              onPressed: onClose,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _edge),
+              child: KIconButton(
+                icon: KIcons.collapse,
+                tooltip: l10n.playbackMinimize,
+                onPressed: onClose,
+              ),
             ),
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: KIconButton(
-              icon: KIcons.moreVert,
-              tooltip: l10n.playbackMore,
-              onPressed: onMore,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _edge),
+              child: KIconButton(
+                icon: KIcons.moreVert,
+                tooltip: l10n.playbackMore,
+                onPressed: onMore,
+              ),
             ),
           ),
         ],
