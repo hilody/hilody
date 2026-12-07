@@ -34,12 +34,35 @@ final _log = Logger('plugin_remove');
 /// navigates: the caller decides where to stand afterwards, and the toast
 /// shows on the messenger of [context]. The seek bar settings sheet calls it
 /// after closing itself, with the context of the settings page.
+///
+/// A second call for the same plugin while one still runs (its reads, its
+/// dialog, the delete) does nothing and answers false: one dialog at a time
+/// per plugin and container, released on every way out.
 Future<bool> removePluginFlow(
   BuildContext context,
   InstallOps ops,
   String installId, {
   VoidCallback? onBeforeRemove,
 }) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final busy = _running[container] ??= {};
+  if (!busy.add(installId)) return false;
+  try {
+    return await _removeFlow(context, ops, installId, onBeforeRemove);
+  } finally {
+    busy.remove(installId);
+  }
+}
+
+/// The plugins whose removal flow runs now, by container.
+final _running = Expando<Set<String>>('removePluginFlow');
+
+Future<bool> _removeFlow(
+  BuildContext context,
+  InstallOps ops,
+  String installId,
+  VoidCallback? onBeforeRemove,
+) async {
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
@@ -154,8 +177,6 @@ Future<SeekPluginUse> _resetSeekSettings(
   return SeekPluginUse(chosen: chosen, fallback: fallback);
 }
 
-/// [read], or [fallback] when it fails: the numbers of the dialog are
-/// informative and never stop a remove.
 /// The plugin's status once it is read. Nothing may watch the plugin when the
 /// removal starts (the store list), so the first value is still loading: the
 /// subscription is held until it is not. A failed or slow read gives null (no
@@ -180,6 +201,8 @@ Future<PluginConfigStatus?> _readStatus(
   }
 }
 
+/// [read], or [fallback] when it fails: the numbers of the dialog are
+/// informative and never stop a remove.
 Future<T> _readOr<T>(Future<T> read, T fallback) async {
   try {
     return await read;

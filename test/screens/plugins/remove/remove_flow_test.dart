@@ -1,4 +1,6 @@
-import 'package:flutter/widgets.dart' show Locale;
+import 'dart:async';
+
+import 'package:flutter/widgets.dart' show BuildContext, Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
@@ -73,7 +75,7 @@ class _Rows implements PluginRows {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-List<Override> _coldStatus({required bool lyricsScript}) {
+List<Override> _coldStatus({required bool lyricsScript, Future<void>? gate}) {
   final base = pageManifest();
   final manifest = PluginManifest(
     apiVersion: base.apiVersion,
@@ -95,7 +97,9 @@ List<Override> _coldStatus({required bool lyricsScript}) {
     ),
     pluginConfigProvider.overrideWith(
       (ref, id) => Stream.fromFuture(
-        Future.delayed(Duration.zero, () => const PluginConfigData()),
+        (gate ?? Future<void>.delayed(Duration.zero)).then(
+          (_) => const PluginConfigData(),
+        ),
       ),
     ),
     pluginRowsProvider.overrideWithValue(_Rows(manifest)),
@@ -358,6 +362,51 @@ void main() {
           ),
           findsOneWidget,
         );
+      });
+
+      testWidgets('a second tap while the flow reads opens no second dialog', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()..preview = _sourcePreview;
+        final gate = Completer<void>();
+        late BuildContext ctx;
+        final results = <Future<bool>>[];
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          settle: false,
+          overrides: [
+            ...RunState().overrides,
+            ..._coldStatus(lyricsScript: true, gate: gate.future),
+          ],
+          onTap: (c) {
+            ctx = c;
+            results.add(removePluginFlow(c, ops, 'id-demo'));
+            results.add(removePluginFlow(c, ops, 'id-demo'));
+          },
+        );
+        await tester.pump();
+        expect(
+          find.text('Remove Demo?'),
+          findsNothing,
+          reason: 'still reading',
+        );
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(find.text('Remove Demo?'), findsOneWidget);
+        expect(
+          await results[1],
+          isFalse,
+          reason: 'the second call did nothing',
+        );
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(await results[0], isFalse);
+        // Released on the way out: it can be opened again.
+        unawaited(removePluginFlow(ctx, ops, 'id-demo'));
+        await tester.pumpAndSettle();
+        expect(find.text('Remove Demo?'), findsOneWidget);
       });
 
       testWidgets('cold, a source without the script gets no line', (
