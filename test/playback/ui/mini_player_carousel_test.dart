@@ -20,10 +20,14 @@ Widget _player(
 }) {
   final player = Align(
     alignment: Alignment.bottomCenter,
-    child: MiniPlayer(
-      flight: flight,
-      onOpen: () => events.add('open'),
-      onOpenQueue: () => events.add('queue'),
+    // The dock's 8 dp around the card (the card has no margin of its own).
+    child: Padding(
+      padding: const EdgeInsets.all(8),
+      child: MiniPlayer(
+        flight: flight,
+        onOpen: () => events.add('open'),
+        onOpenQueue: () => events.add('queue'),
+      ),
     ),
   );
   if (!reduce) return player;

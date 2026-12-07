@@ -65,6 +65,7 @@ class PlaylistNotFound extends StatelessWidget {
       fallback: LibraryLocations.playlists,
       showBack: showBack,
       child: KEmpty(
+        aboveDock: true,
         icon: KIcons.help,
         title: l10n.playlistNotFoundTitle,
         message: l10n.playlistNotFoundMessage,
@@ -102,6 +103,7 @@ class PlaylistEmptyState extends StatelessWidget {
     final favorites = uid == PlaylistUids.favorites;
     return PlaylistStateSliver(
       child: KEmpty(
+        aboveDock: true,
         icon: favorites ? KIcons.heart : KIcons.playlists,
         title: favorites
             ? l10n.playlistFavoritesEmptyTitle
@@ -126,6 +128,7 @@ class PlaylistNoMatchState extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PlaylistStateSliver(
     child: KEmpty(
+      aboveDock: true,
       icon: KIcons.search,
       message: AppLocalizations.of(context).playlistFilterSongsNoMatch,
     ),

@@ -276,8 +276,8 @@ state `library/state/playlists/`. A repository on the existing `playlists` and
 - **`DetailFrame(actions:, showBack:)`** (`detail/detail_header.dart`):
   `actions` go to the page header before the scope's trailing buttons;
   `showBack: false` drops the `[←]`, which makes it a root header, so the scope's
-  `leading` and `rootTrailing` show (nothing on the desktop shell; ☰ and ⚙ on the
-  mobile one), so pass it on desktop only (Favorites is a sidebar item there).
+  `leading` and `rootTrailing` show (nothing on the desktop shell; ☰ and the Search
+  button on the mobile one), so pass it on desktop only (Favorites is a sidebar item there).
   Defaults leave the other callers unchanged.
 - **Menu hooks** (`library/ui/menus/`). `menu_model.dart` (specs, header)
   re-exports `menu_actions.dart` (`MenuAction` and its cases). `MenuAction.run`

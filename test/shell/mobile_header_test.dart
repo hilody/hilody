@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
 import '../support/icon_button_finders.dart';
+import '../support/bottom_bar_finders.dart';
 
 /// A tab whose child page has a header with a back button, and an `ai`
 /// top-bar action.
@@ -68,20 +69,21 @@ void _go(WidgetTester tester, String path) =>
     GoRouter.of(tester.element(find.byType(Scaffold).first)).go(path);
 
 void main() {
-  testWidgets('a root page shows menu, AI and Settings in the header', (
+  testWidgets('a root page shows menu, AI and Search in the header', (
     tester,
   ) async {
     await _pump(tester);
     expect(byIconButton('Menu'), findsOneWidget);
     expect(find.byIcon(KIcons.ai), findsOneWidget);
-    expect(byIconButton('Gear'), findsOneWidget); // Settings (footer item)
+    expect(byIconButton('Search'), findsOneWidget);
+    expect(byIconButton('Gear'), findsNothing); // Settings is not a header icon
     expect(byIconButton('Back'), findsNothing);
-    // Order: menu, title, AI, Settings.
+    // Order: menu, title, AI, Search.
     final menu = tester.getCenter(byIconButton('Menu')).dx;
     final ai = tester.getCenter(find.byIcon(KIcons.ai)).dx;
-    final gear = tester.getCenter(byIconButton('Gear')).dx;
+    final search = tester.getCenter(byIconButton('Search')).dx;
     expect(menu, lessThan(ai));
-    expect(ai, lessThan(gear));
+    expect(ai, lessThan(search));
   });
 
   testWidgets('a child page shows back and AI only', (tester) async {
@@ -92,7 +94,7 @@ void main() {
     expect(byIconButton('Back'), findsOneWidget);
     expect(find.byIcon(KIcons.ai), findsOneWidget);
     expect(byIconButton('Menu'), findsNothing);
-    expect(byIconButton('Gear'), findsNothing);
+    expect(byIconButton('Search'), findsNothing);
   });
 
   testWidgets('the AI button is enabled and named after the chat', (
@@ -112,19 +114,24 @@ void main() {
     expect(find.byIcon(KIcons.ai), findsOneWidget);
   });
 
-  testWidgets('Settings in the header pushes the Settings page', (
+  testWidgets('Search in the header opens Search and leaves the header', (
     tester,
   ) async {
     await _pump(tester);
-    await tester.tap(byIconButton('Gear'));
+    await tester.tap(byIconButton('Search'));
     await tester.pumpAndSettle();
-    expect(find.text('page /gear'), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('page /search'), findsOneWidget);
+    // On Search: menu and AI stay, no magnifier, the bar stays, none lit.
+    expect(byIconButton('Menu'), findsOneWidget);
+    expect(find.byIcon(KIcons.ai), findsOneWidget);
+    expect(byIconButton('Search'), findsNothing);
+    expect(bottomBar(), findsOneWidget);
+    expect(bottomBarSelectedLabel(tester), isNull);
   });
 
   testWidgets('each header action is its icon plus padding', (tester) async {
     await _pump(tester);
-    for (final tip in ['Menu', 'Gear']) {
+    for (final tip in ['Menu', 'Search']) {
       expect(
         tester.getSize(byIconButton(tip)),
         const Size(KIconSize.md + 16, KIconSize.md),

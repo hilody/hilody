@@ -11,8 +11,10 @@ import 'settings/settings_routes.dart';
 import 'ui/home_page.dart';
 import 'ui/search_page.dart';
 
-/// Home, Search and Settings. Settings is a shell branch that is not a mobile
-/// tab; desktop pins it at the foot of the sidebar.
+/// Home, Search and Settings. Search is a shell branch that is not a bottom
+/// bar button: the mobile header's magnifier opens it. Settings is a shell
+/// branch and the last bottom bar button on mobile; desktop pins it at the foot
+/// of the sidebar.
 class ScreensExtension implements KanaruExtension {
   const ScreensExtension();
 
@@ -40,7 +42,7 @@ class ScreensExtension implements KanaruExtension {
           selectedIcon: KIcons.search,
           label: (c) => AppLocalizations.of(c).navSearch,
           order: 900,
-          mobileOrder: 40,
+          mobileTab: false,
           sidebar: false,
         ),
       )
@@ -52,7 +54,7 @@ class ScreensExtension implements KanaruExtension {
           selectedIcon: KIcons.settingsSelected,
           label: (c) => AppLocalizations.of(c).navSettings,
           order: 1000,
-          mobileTab: false,
+          mobileOrder: 60,
           footer: true,
         ),
       )

@@ -17,10 +17,8 @@ import 'transport_buttons.dart';
 
 final _log = Logger('MiniPlayer');
 
-const miniRadius = BorderRadius.all(Radius.circular(14));
-
-/// Mobile mini player: 72 dp card above the bottom bar, shown only while a
-/// track is current.
+/// Mobile mini player: a 72 dp card with no outer margin; the dock around it
+/// owns every gap and shows it only while a track is current.
 ///
 /// - Tap, Enter or Space: [onOpen]. A swipe up of more than 30 dp: [onOpen].
 /// - Every drag on the card is decided by [MiniCardDragRecognizer]; a drag
@@ -36,8 +34,17 @@ class MiniPlayer extends ConsumerStatefulWidget {
   });
 
   static const double height = 72;
-  static const double margin = 8;
   static const double swipeDistance = 30;
+
+  /// Width of the card without its title and artist area: left padding,
+  /// cover, the gap after it, and the Play and Next buttons. The dock keeps
+  /// the text area at its least width from this.
+  static const double chromeWidth =
+      KSpace.x2 +
+      KMediaCard.coverSize +
+      KSpace.x3 +
+      (KIconSize.lg + 2 * KSpace.x2) +
+      KIconButton.defaultWidth;
 
   final VoidCallback onOpen;
   final VoidCallback onOpenQueue;
@@ -100,10 +107,6 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
 
   @override
   Widget build(BuildContext context) {
-    final trackId = ref.watch(
-      nowPlayingProvider.select((n) => n.value?.trackId),
-    );
-    if (trackId == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     // The queue flight starts from this look (text sizes, cover corners).
@@ -113,75 +116,73 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
       coverRadius: KMediaCard.coverRadius,
     );
     final l10n = AppLocalizations.of(context);
-    return Padding(
-      padding: const EdgeInsets.all(MiniPlayer.margin),
-      child: Semantics(
-        container: true,
-        label: l10n.playbackPlayer,
-        // The long press and the swipes are not reachable by assistive tech:
-        // expose their outcomes as actions.
-        customSemanticsActions: {
-          CustomSemanticsAction(label: l10n.playbackOpenNowPlaying):
-              widget.onOpen,
-          CustomSemanticsAction(label: l10n.playbackNavQueue):
-              widget.onOpenQueue,
-          CustomSemanticsAction(label: l10n.playbackNext): () =>
-              _command((c) => c.next()),
-          CustomSemanticsAction(label: l10n.playbackPrevious): () =>
-              _command((c) => c.previous()),
-          CustomSemanticsAction(label: l10n.playbackStopAndClear): () =>
-              _vertical.currentState?.stopPlayback(animate: false),
-        },
-        child: MiniPlayerVertical(
-          key: _vertical,
-          onOpen: widget.onOpen,
-          travel: MiniPlayer.height + MiniPlayer.margin,
-          child: Material(
-            color: scheme.surfaceContainerHigh,
-            borderRadius: miniRadius,
-            child: SizedBox(
-              height: MiniPlayer.height,
-              child: Stack(
-                children: [
-                  // The whole card takes the tap and the long press. Play and
-                  // Next sit above it and take their own touches first, so
-                  // holding either never reaches this layer.
-                  Positioned.fill(
-                    child: MiniCardLayer(
-                      cardHeight: MiniPlayer.height,
-                      radius: miniRadius,
-                      onTap: widget.onOpen,
-                      onLongPress: widget.onOpenQueue,
-                      onLock: _onLock,
-                      onUpdate: _onDragUpdate,
-                      onEnd: _onDragEnd,
-                      onCancel: _onDragCancel,
-                    ),
+    return Semantics(
+      container: true,
+      label: l10n.playbackPlayer,
+      // The long press and the swipes are not reachable by assistive tech:
+      // expose their outcomes as actions.
+      customSemanticsActions: {
+        CustomSemanticsAction(label: l10n.playbackOpenNowPlaying):
+            widget.onOpen,
+        CustomSemanticsAction(label: l10n.playbackNavQueue): widget.onOpenQueue,
+        CustomSemanticsAction(label: l10n.playbackNext): () =>
+            _command((c) => c.next()),
+        CustomSemanticsAction(label: l10n.playbackPrevious): () =>
+            _command((c) => c.previous()),
+        CustomSemanticsAction(label: l10n.playbackStopAndClear): () =>
+            _vertical.currentState?.stopPlayback(animate: false),
+      },
+      child: MiniPlayerVertical(
+        key: _vertical,
+        onOpen: widget.onOpen,
+        travel: MiniPlayer.height + KSpace.x2,
+        child: Material(
+          color: scheme.surfaceContainerHigh,
+          elevation: 3,
+          shadowColor: scheme.shadow,
+          borderRadius: KRadius.floating,
+          child: SizedBox(
+            height: MiniPlayer.height,
+            child: Stack(
+              children: [
+                // The whole card takes the tap and the long press. Play and
+                // Next sit above it and take their own touches first, so
+                // holding either never reaches this layer.
+                Positioned.fill(
+                  child: MiniCardLayer(
+                    cardHeight: MiniPlayer.height,
+                    radius: KRadius.floating,
+                    onTap: widget.onOpen,
+                    onLongPress: widget.onOpenQueue,
+                    onLock: _onLock,
+                    onUpdate: _onDragUpdate,
+                    onEnd: _onDragEnd,
+                    onCancel: _onDragCancel,
                   ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: IgnorePointer(
-                          child: MiniPlayerCarousel(
-                            key: _carousel,
-                            cardHeight: MiniPlayer.height,
-                            radius: miniRadius,
-                            flight: widget.flight,
-                          ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: IgnorePointer(
+                        child: MiniPlayerCarousel(
+                          key: _carousel,
+                          cardHeight: MiniPlayer.height,
+                          radius: KRadius.floating,
+                          flight: widget.flight,
                         ),
                       ),
-                      _piece(
-                        FlightPiece.play,
-                        const PlayPauseButton(iconSize: KIconSize.lg),
-                      ),
-                      _piece(
-                        FlightPiece.next,
-                        const NextButton(iconSize: KIconSize.md),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                    _piece(
+                      FlightPiece.play,
+                      const PlayPauseButton(iconSize: KIconSize.lg),
+                    ),
+                    _piece(
+                      FlightPiece.next,
+                      const NextButton(iconSize: KIconSize.md),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         ),

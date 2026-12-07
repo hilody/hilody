@@ -905,8 +905,8 @@ mapping from status to card is the pure function `scanCardStateOf`
 (`lib/src/library/state/scan/scan_startup.dart`; see "Scheduling"). That provider reads
 `libraryScanCommandsProvider` and calls `ensureStartupWork()` only on a scanner that
 implements `ScanStartupWork`, so a scripted implementation of the commands starts
-nothing (no timers in widget tests). Home keeps its
-own Settings action in the header on the mobile shell.
+nothing (no timers in widget tests). On the mobile shell Settings is the
+last button of the bottom bar.
 
 ## Settings keys
 

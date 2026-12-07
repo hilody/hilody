@@ -117,7 +117,11 @@ class DetailNotFound extends StatelessWidget {
       title: l10n.libraryNotFoundTitle,
       titleInContent: false,
       fallback: fallback,
-      child: KEmpty(icon: KIcons.help, message: l10n.libraryNotFoundMessage),
+      child: KEmpty(
+        aboveDock: true,
+        icon: KIcons.help,
+        message: l10n.libraryNotFoundMessage,
+      ),
     );
   }
 }

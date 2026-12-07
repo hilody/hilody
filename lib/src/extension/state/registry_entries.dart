@@ -36,10 +36,13 @@ class NavItem {
   /// Ascending; ties keep registration order.
   final int order;
 
-  /// Shown in the mobile bottom bar. Mobile reaches the others by link only.
+  /// Shown as a button of the mobile bottom bar. The others are reached from a
+  /// page (a link, the header's Search button) and are never highlighted there.
   final bool mobileTab;
 
   /// Desktop: pinned at the foot of the sidebar instead of the main list.
+  /// Mobile: with [mobileTab] it is a bottom-bar button that is never
+  /// highlighted and always opens its root page, like Settings.
   final bool footer;
 
   /// Opens above the shell as a full page with its own back (the sidebar still

@@ -16,6 +16,7 @@ class SavedQueueNotFound extends StatelessWidget {
       title: l10n.savedQueueNotFoundTitle,
       showBack: true,
       child: KEmpty(
+        aboveDock: true,
         icon: KIcons.help,
         title: l10n.savedQueueNotFoundTitle,
         message: l10n.savedQueueNotFoundMessage,

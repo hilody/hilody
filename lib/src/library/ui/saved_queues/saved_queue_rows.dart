@@ -25,7 +25,11 @@ List<Widget> savedQueueSlivers(BuildContext context, PlaylistDetail detail) {
   if (detail.entries.isEmpty || info == null) {
     return [
       PlaylistStateSliver(
-        child: KEmpty(icon: KIcons.queue, message: l10n.savedQueueNoSongs),
+        child: KEmpty(
+          aboveDock: true,
+          icon: KIcons.queue,
+          message: l10n.savedQueueNoSongs,
+        ),
       ),
     ];
   }

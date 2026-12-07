@@ -46,6 +46,38 @@ final _surface = find
     .first;
 
 void main() {
+  for (final inset in [0.0, 24.0, 48.0]) {
+    testWidgets('sheet at a $inset dp system bar: footer buttons clear it', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      tester.view.padding = FakeViewPadding(bottom: inset);
+      tester.view.viewPadding = FakeViewPadding(bottom: inset);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      await tester.pumpWidget(host(_opener((_) {})));
+      await _open(tester);
+      final confirm = tester.getRect(find.text('Confirm'));
+      final cancel = tester.getRect(find.text('Cancel'));
+      expect(confirm.bottom, lessThanOrEqualTo(800 - inset));
+      expect(cancel.bottom, lessThanOrEqualTo(800 - inset));
+    });
+
+    testWidgets('sheet at a $inset dp system bar: the last row clears it', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      tester.view.padding = FakeViewPadding(bottom: inset);
+      tester.view.viewPadding = FakeViewPadding(bottom: inset);
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      await tester.pumpWidget(host(_opener((_) {}, footer: false)));
+      await _open(tester);
+      final row = tester.getRect(find.widgetWithText(SelectionRow, 'Three'));
+      expect(row.bottom, lessThanOrEqualTo(800 - inset));
+    });
+  }
+
   group('footer mode', () {
     testWidgets('a tap only selects; confirm resolves the selection', (
       tester,

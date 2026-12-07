@@ -273,7 +273,7 @@ void main() {
     await shot(tester, 'ratelimit-counting-200');
   });
 
-  /// Header page: mobile scope = `[☰] title [✦] [⚙]`, desktop = `🔍` only.
+  /// Header page: mobile scope = `[☰] title [✦] [🔍]`, desktop = `🔍` only.
   Widget headerPage({required bool mobile, required bool shellActions}) {
     Widget btn(IconData icon, String tip) =>
         KIconButton(icon: icon, tooltip: tip, onPressed: () {});
@@ -281,7 +281,7 @@ void main() {
       leading: mobile ? btn(KIcons.settings, 'Menu') : null,
       trailing: mobile ? const [] : [btn(KIcons.search, 'Tìm kiếm')],
       rootTrailing: mobile
-          ? [btn(KIcons.ai, 'Trợ lý AI'), btn(KIcons.settings, 'Cài đặt')]
+          ? [btn(KIcons.ai, 'Trợ lý AI'), btn(KIcons.search, 'Tìm kiếm')]
           : const [],
       child: Scaffold(
         body: Padding(
@@ -332,12 +332,8 @@ void main() {
             findsNWidgets(mobile && shellActions ? 1 : 0),
           );
           expect(
-            find.semantics.byLabel('Cài đặt'),
-            findsNWidgets(mobile && shellActions ? 1 : 0),
-          );
-          expect(
             find.semantics.byLabel('Tìm kiếm'),
-            findsNWidgets(!mobile && shellActions ? 1 : 0),
+            findsNWidgets(shellActions ? 1 : 0),
           );
           // The root page's leading button stays.
           expect(find.semantics.byLabel('Menu'), findsNWidgets(mobile ? 1 : 0));

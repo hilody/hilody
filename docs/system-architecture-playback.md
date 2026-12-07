@@ -1005,10 +1005,27 @@ Rules:
   first frame, and buttons read it on tap.
 - `MiniPlayer` appears when `hasCurrentTrackProvider` is true; with no track there is no mini player and
   no player bar.
-- Mobile dock: the selection bar and the mini player float over the page (`MobileFloatingDock`, mini player at
-  the bottom, selection bar above it), not in the scaffold's bottom bar. Their measured height is added to the
-  page's bottom `MediaQuery` padding, so lists and `KPage` end above them. While the keyboard is open the dock is
-  hidden (kept offstage) and adds no padding.
+- Mobile dock (`MobileDock`, in the shell Scaffold's `bottomNavigationBar` with `extendBody: true`): the selection slot,
+  the `MiniPlayer` and the `KBottomBar`, top to bottom, the bar painted last so a card swiped down slides behind it. The
+  Scaffold pads the page with the dock's height (the page's bottom `MediaQuery` padding, so lists and `KPage` end above
+  it) and places SnackBars above it. The dock owns every distance, the blocks have no margin of their own: 8 between
+  shown blocks, nothing above the top one, left / right system inset + 8 at the sides, and `dockBottomGap` under the last
+  block (system inset, at least 8; iOS capped at 20). A hidden block (no song, no selection, no bar items) leaves no gap.
+  "There is a song" is one condition, `hasCurrentTrackProvider`, read by the shell; the card itself no longer checks it.
+  Below 600 dp (`KBreakpoints.compactSheet`, measured after the left and right system insets) the mini player and the
+  bar are stacked. From 600 they share one row, 72 high, the card on the left and the bar on the right, 8 apart; the bar
+  is `dockBarMinWidth` to `dockBarMaxWidth` (280 to 360), as wide as possible while the card's text area keeps
+  `dockMiniTextMin` (120), from `MiniPlayer.chromeWidth` (padding, cover, gap, Play, Next). With no song the bar is alone,
+  360 x 56, centred; below 600 it never moves when a song starts or stops. The selection panel stays above the row, 8
+  apart. Both layouts are one `Flex` with a constant child structure that only changes direction, so the single
+  `MiniPlayer` (its app-wide `GlobalKey`s) and the bar keep their state across a rotation. In a window too short for
+  every block the dock cuts its top (bottom aligned, clipped) and the bar stays whole; nothing throws.
+  Gaps are not hit targets (a touch there reaches the page). The dock's height is capped so the page header and a
+  two-line SnackBar still fit above it (`dockRoomAbove`); only the selection panel shrinks for that (its body gets what the
+  header leaves, `KSelectionPanel` under a bounded height). While the keyboard is open the dock is `Offstage` (state kept)
+  and adds no padding. Settings passes `null`, not an empty dock, so its pages keep the system inset. A
+  `SnackBarTheme` (`insetPadding`; only the SnackBar data, so sheets opened from a page still follow the app theme) around the shell's Scaffold puts SnackBars 8 above the dock; pages pushed over the
+  shell and Now Playing keep Material's margin.
 - Desktop layout: `DesktopHistoryInput > Column[top bar, Row[Expanded(Stack[Offstage(left region),
   Now Playing overlay]), RightPanelHost]]`. Now Playing covers only the left region; the right panel is a
   sibling of that Stack and stays visible and tappable while the left region is covered. The left part
@@ -1075,7 +1092,7 @@ to the list as hooks (`QueueRowMenu`, `QueueRowFavorite`, `QueueRowSelection`). 
   several" (`QueueMoreMenu.onSelectMany`: selects the current song; dimmed with no current entry).
   On the sheet host `QueuePanel` floats `LibrarySelectionBar` over the end of the list, above the footer (which stays),
   while the selection is not empty; the list takes `bottomInset` so its last row and the locate button clear the
-  collapsed panel (`KSelectionPanel.heightFor` plus the gaps); an open panel may cover the last rows. Known gap: in a
+  collapsed panel (`KSelectionPanel.heightFor` plus the gaps; the sheet gives the panel its 8 dp sides and the 12 dp above the footer, the panel has no margin of its own); an open panel may cover the last rows. Known gap: in a
   very short sheet (landscape) the open panel's header can be clipped (Back still collapses it). The desktop panel host shows no selection panel (the shell hides its own under Now Playing).
 - **Row infos** (`state/queue_row_infos.dart`): `TrackInfo`s are loaded for the viewport ± 50 rows into a 1 000-entry
   LRU; the window is O(1) from the scroll offset. A `tracks` change reloads only the last window, 1 s after the last

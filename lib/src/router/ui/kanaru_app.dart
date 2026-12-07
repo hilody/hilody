@@ -10,6 +10,7 @@ import 'package:logging/logging.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../extension/state/extension_providers.dart';
+import '../../platform/state/edge_to_edge_provider.dart';
 import '../../platform/state/window_close_provider.dart';
 import '../../screens/settings/state/appearance_settings.dart';
 import '../../screens/settings/state/display_settings.dart';
@@ -75,6 +76,10 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
   }
 
   void _onState(AppLifecycleState state) {
+    // A new Activity window starts without edge-to-edge: set it again.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(ref.read(edgeToEdgeProvider.notifier).reapply());
+    }
     final container = ProviderScope.containerOf(context, listen: false);
     final Future<void> work;
     switch (lifecycleFlush(
@@ -118,6 +123,7 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
     final theme = ref.watch(appThemeProvider(brightness));
     final textFactor = ref.watch(appTextScaleProvider) / 100;
     final motion = ref.watch(appMotionProvider);
+    final edgeToEdge = ref.watch(edgeToEdgeProvider);
     return MaterialApp.router(
       title: 'Hilody',
       theme: theme,
@@ -142,7 +148,10 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
         return AnnotatedRegion<SystemUiOverlayStyle>(
           // Follows the resolved theme (cover-driven included), so icons stay
           // readable on every page that sits on the app background.
-          value: kanaruOverlayStyle(Theme.of(context).brightness),
+          value: kanaruOverlayStyle(
+            Theme.of(context).brightness,
+            edgeToEdge: edgeToEdge,
+          ),
           child: MediaQuery(
             data: media.copyWith(
               textScaler: _CappedTextScaler(media.textScaler, textFactor),

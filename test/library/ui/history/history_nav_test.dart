@@ -8,6 +8,7 @@ import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/app_harness.dart';
+import '../support/ui_harness.dart' show unmountApp;
 
 GoRouter _router(ProviderContainer c) => c.read(routerProvider);
 
@@ -73,5 +74,6 @@ void main() {
 
     expect(await _back(tester), isTrue);
     expect(_location(c), '/');
+    await unmountApp(tester);
   });
 }

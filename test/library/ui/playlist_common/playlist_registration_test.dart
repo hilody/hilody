@@ -21,6 +21,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../support/app_harness.dart';
 import '../../../support/icon_button_finders.dart';
+import '../../../support/bottom_bar_finders.dart';
 
 String _location(WidgetTester tester) =>
     GoRouter.of(tester.element(find.byType(Scaffold).first))
@@ -195,7 +196,7 @@ void main() {
     expect(byIconButton('Menu'), findsNothing);
     // The Playlists tab of the bottom bar stays selected.
     final tab = find.descendant(
-      of: find.byType(NavigationBar),
+      of: bottomBar(),
       matching: find.bySemanticsLabel(RegExp('Playlists')),
     );
     expect(
@@ -209,7 +210,7 @@ void main() {
         hasTapAction: true,
         hasFocusAction: true,
         isFocusable: true,
-        label: 'Playlists\nTab 3 of 5',
+        label: 'Playlists',
       ),
     );
     c.read(mobileSidebarOpenProvider.notifier).open();
