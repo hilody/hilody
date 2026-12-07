@@ -9,6 +9,7 @@ import '../../../state/history/history_providers.dart';
 import '../../../state/history/local_day_provider.dart';
 import '../../playlists/page/playlist_page_states.dart'
     show PlaylistStateSliver;
+import '../../selection/selection_inset.dart';
 import '../history_page_frame.dart';
 import 'track_history_hero.dart';
 import 'track_history_rows.dart';
@@ -73,6 +74,8 @@ class TrackHistoryPage extends ConsumerWidget {
           )
         else
           trackHistoryRows(history.list, today),
+        // The last play scrolls clear of the floating dock.
+        const SelectionInsetSliver(),
       ],
     );
   }
