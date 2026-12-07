@@ -16,6 +16,7 @@ import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_settings.dart';
 import 'lyrics_line.dart';
 import 'synced_lyrics_scroll.dart';
+import 'lyrics_credit_line.dart' show hasCreditItem;
 import 'synced_lyrics_translation.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';

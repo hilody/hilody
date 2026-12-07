@@ -4,10 +4,17 @@ import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncData;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:kanaru/src/plugins/data/store/plugin_config_values.dart';
+import 'package:kanaru/src/plugins/data/store/plugin_rows.dart' show PluginRows;
 import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
 import 'package:kanaru/src/plugins/domain/package/plugin_manifest.dart';
+import 'package:kanaru/src/database/tables.dart' show PluginRow;
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart'
-    show PluginConfigStatus, pluginConfigStatusProvider;
+    show
+        PluginConfigStatus,
+        installedPluginsProvider,
+        pluginConfigProvider,
+        pluginConfigStatusProvider,
+        pluginRowsProvider;
 import 'package:kanaru/src/plugins/state/install_ops.dart';
 import 'package:kanaru/src/plugins/state/plugin_run_info_provider.dart';
 import 'package:kanaru/src/screens/plugins/remove/remove_flow.dart';
@@ -50,6 +57,50 @@ Override _manifest({required bool lyricsScript}) =>
         ),
       );
     });
+
+/// The real status provider on a cold start, as when the removal is started
+/// from the store list and nothing watches the plugin: the plugin list and
+/// the stored config arrive a turn later, not at once.
+class _Rows implements PluginRows {
+  _Rows(this.manifest);
+
+  final PluginManifest manifest;
+
+  @override
+  PluginManifest? manifestOf(PluginRow row) => manifest;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+List<Override> _coldStatus({required bool lyricsScript}) {
+  final base = pageManifest();
+  final manifest = PluginManifest(
+    apiVersion: base.apiVersion,
+    kind: base.kind,
+    name: base.name,
+    version: base.version,
+    hosts: base.hosts,
+    scripts: {
+      for (final e in base.scripts.entries)
+        if (e.key != 'lyrics') e.key: e.value,
+      if (lyricsScript) 'lyrics': 'l.js',
+    },
+  );
+  return [
+    installedPluginsProvider.overrideWith(
+      (ref) => Stream.fromFuture(
+        Future.delayed(Duration.zero, () => [pageRow(kind: 'streaming')]),
+      ),
+    ),
+    pluginConfigProvider.overrideWith(
+      (ref, id) => Stream.fromFuture(
+        Future.delayed(Duration.zero, () => const PluginConfigData()),
+      ),
+    ),
+    pluginRowsProvider.overrideWithValue(_Rows(manifest)),
+  ];
+}
 
 const _sourcePreview = RemovePreview(
   installId: 'id-demo',
@@ -284,6 +335,48 @@ void main() {
           expect(find.textContaining('.lrc'), findsNothing);
         },
       );
+
+      testWidgets('removed from the store list (status not read yet)', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()..preview = _sourcePreview;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          overrides: [
+            ...RunState(
+              savedLyrics: const SavedLyricsStats(count: 12, bytes: 900),
+            ).overrides,
+            ..._coldStatus(lyricsScript: true),
+          ],
+          onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
+        );
+        expect(
+          find.text(
+            'Saved lyrics of 12 songs and pinned lyrics from this source',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('cold, a source without the script gets no line', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()..preview = _sourcePreview;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          overrides: [
+            ...RunState().overrides,
+            ..._coldStatus(lyricsScript: false),
+          ],
+          onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
+        );
+        expect(find.textContaining('lyrics'), findsNothing);
+        expect(find.text('Remove Demo?'), findsOneWidget);
+      });
 
       testWidgets('a music source with a lyrics script and nothing saved', (
         tester,

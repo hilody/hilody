@@ -86,6 +86,43 @@ void main() {
         expect(translationAsks, 0, reason: 'nothing translation started');
       });
 
+      testWidgets('the playing source is credited like any online source', (
+        tester,
+      ) async {
+        const own = OnlineLyricsRef(
+          providerId: 'zing',
+          providerName: 'ZingMP3',
+          remoteId: 'v1',
+          how: OnlineHow.auto,
+          fromPlaying: true,
+        );
+        await open(tester, _lyrics(synced: synced, from: own));
+        expect(find.text('Lyrics: ZingMP3'), findsOneWidget);
+        expect(translationAsks, 0);
+      });
+
+      testWidgets('the playing source and a translation share the line', (
+        tester,
+      ) async {
+        const own = OnlineLyricsRef(
+          providerId: 'zing',
+          providerName: 'ZingMP3',
+          remoteId: 'v1',
+          how: OnlineHow.auto,
+          fromPlaying: true,
+        );
+        await open(
+          tester,
+          _lyrics(synced: synced, from: own),
+          translated: true,
+          credit: _credit,
+        );
+        expect(
+          find.text('Lyrics: ZingMP3 · Translated by Gemini · Vietnamese'),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('online and translated: one line, both parts', (
         tester,
       ) async {

@@ -46,11 +46,6 @@ Widget translatedLine({
   );
 }
 
-/// Whether the lyrics list ends with a credit line: online lyrics name their
-/// source, and a shown translation names its maker.
-bool hasCreditItem(Lyrics lyrics, TranslationLayout? layout) =>
-    lyrics.online != null || layout != null;
-
 /// The credit line after the last lyric line. [translatedTrack] is the track
 /// while translation is on, else null.
 Widget lyricsCreditItem(

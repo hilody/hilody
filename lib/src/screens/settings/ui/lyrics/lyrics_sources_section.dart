@@ -12,7 +12,10 @@ import '../../../../lyrics/state/online/lyrics_sources_provider.dart';
 import '../../../../lyrics/state/online/streaming_lyrics_sources_provider.dart';
 import '../../../../lyrics/ui/lyrics_settings_link.dart';
 import '../../../../lyrics/ui/online/plugin_avatar.dart';
+import '../../../../plugins/domain/package/plugin_kind.dart';
 import '../../../../plugins/domain/plugin_page_location.dart';
+import '../../../../plugins/state/plugin_store_providers.dart'
+    show installedPluginsProvider, pluginConfigStatusProvider;
 
 final _log = Logger('settings.lyrics_sources');
 
@@ -36,6 +39,9 @@ class LyricsSourcesSection extends ConsumerWidget {
     final streaming = loaded
         ? ref.watch(streamingLyricsSourcesProvider).values
         : const <LyricsSource>[];
+    // A music source whose manifest is still being read is not "without
+    // lyrics" yet: the row says nothing until every one is known.
+    final streamingKnown = loaded && _streamingKnown(ref);
     final actions = ref.read(lyricsSourceActionsProvider);
     final on = sources.where((s) => s.enabled).length;
     return SetupSection(
@@ -52,7 +58,8 @@ class LyricsSourcesSection extends ConsumerWidget {
             dragLabel: l10n.lyricsSettingsSourceDrag,
             keepOneOn: false,
             items: [
-              for (final s in sources) _item(context, l10n, s, streaming),
+              for (final s in sources)
+                _item(context, l10n, s, streaming, streamingKnown),
             ],
             onReorder: (from, to) => _reorder(actions, sources, from, to),
             onToggle: (id, enabled) =>
@@ -117,9 +124,10 @@ class LyricsSourcesSection extends ConsumerWidget {
     AppLocalizations l10n,
     LyricsSource s,
     Iterable<LyricsSource> streaming,
+    bool streamingKnown,
   ) {
     if (s.id == playingSourceId) {
-      return _playingItem(context, l10n, s, streaming);
+      return _playingItem(context, l10n, s, streaming, streamingKnown);
     }
     final base = switch (s.origin) {
       LyricsSourceOrigin.repo => l10n.lyricsSettingsSourceRepo(s.version),
@@ -155,6 +163,7 @@ class LyricsSourcesSection extends ConsumerWidget {
     AppLocalizations l10n,
     LyricsSource s,
     Iterable<LyricsSource> streaming,
+    bool streamingKnown,
   ) {
     final names = [for (final p in streaming) p.name];
     final base = names.isEmpty
@@ -171,7 +180,24 @@ class LyricsSourcesSection extends ConsumerWidget {
         size: _iconSize,
         color: Theme.of(context).colorScheme.onSurfaceVariant,
       ),
-      subtitle: s.enabled ? base : l10n.lyricsSettingsPlayingSourceOff(base),
+      subtitle: !streamingKnown
+          ? null
+          : s.enabled
+          ? base
+          : l10n.lyricsSettingsPlayingSourceOff(base),
     );
+  }
+
+  /// Every installed music source has its status read (loading or not).
+  static bool _streamingKnown(WidgetRef ref) {
+    final rows = ref.watch(installedPluginsProvider).value;
+    if (rows == null) return false;
+    for (final row in rows) {
+      if (row.kind != PluginKind.streaming.wire) continue;
+      if (ref.watch(pluginConfigStatusProvider(row.installId)).isLoading) {
+        return false;
+      }
+    }
+    return true;
   }
 }

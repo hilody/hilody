@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:logging/logging.dart';
 
 import '../../../library/domain/scan/artist_split.dart';
@@ -156,6 +158,7 @@ class OnlineLookups {
   int _waiting = 0;
 
   /// Walks that wait for a tapped run of their own source now.
+  @visibleForTesting
   int get waitingForTaps => _waiting;
 
   int get runningJobs => _jobs.values.where((j) => j.running).length;

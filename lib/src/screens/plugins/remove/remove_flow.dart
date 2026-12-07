@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -13,7 +15,7 @@ import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/install_ops.dart';
 import '../../../plugins/state/plugin_run_info_provider.dart';
 import '../../../plugins/state/plugin_store_providers.dart'
-    show pluginConfigStatusProvider;
+    show PluginConfigStatus, pluginConfigStatusProvider;
 import 'remove_plugin_dialog.dart';
 
 final _log = Logger('plugin_remove');
@@ -51,9 +53,7 @@ Future<bool> removePluginFlow(
   final savesLyrics =
       preview.kind == PluginKind.lyrics ||
       (preview.kind == PluginKind.streaming &&
-          hasLyricsScript(
-            container.read(pluginConfigStatusProvider(installId)).value,
-          ));
+          hasLyricsScript(await _readStatus(container, installId)));
   final saved = savesLyrics
       ? await _readOr(
           container.read(savedLyricsStatsProvider(installId).future),
@@ -156,6 +156,30 @@ Future<SeekPluginUse> _resetSeekSettings(
 
 /// [read], or [fallback] when it fails: the numbers of the dialog are
 /// informative and never stop a remove.
+/// The plugin's status once it is read. Nothing may watch the plugin when the
+/// removal starts (the store list), so the first value is still loading: the
+/// subscription is held until it is not. A failed or slow read gives null (no
+/// lyrics line), never a stopped removal.
+Future<PluginConfigStatus?> _readStatus(
+  ProviderContainer container,
+  String installId,
+) async {
+  final done = Completer<PluginConfigStatus?>();
+  final sub = container.listen(pluginConfigStatusProvider(installId), (
+    _,
+    next,
+  ) {
+    if (!next.isLoading && !done.isCompleted) done.complete(next.value);
+  }, fireImmediately: true);
+  try {
+    return await done.future.timeout(const Duration(seconds: 3));
+  } on Object {
+    return null;
+  } finally {
+    sub.close();
+  }
+}
+
 Future<T> _readOr<T>(Future<T> read, T fallback) async {
   try {
     return await read;

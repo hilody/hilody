@@ -4,8 +4,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/track_id.dart';
+import '../domain/lyrics.dart';
 import '../state/translation/translation_credit_provider.dart';
+import '../state/translation/translation_layout_provider.dart'
+    show TranslationLayout;
 import 'translation/translation_credit.dart';
+
+/// Whether the lyrics list ends with a credit line: online lyrics name their
+/// source, and a shown translation names its maker.
+bool hasCreditItem(Lyrics lyrics, TranslationLayout? layout) =>
+    lyrics.online != null || layout != null;
 
 /// The line after the last lyric line, on one line of text: where online
 /// lyrics came from ("Lời: LRCLIB") and, when a translation shows, who made

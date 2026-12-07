@@ -22,6 +22,7 @@ Future<SettingsHarness> _pump(
   String kind = 'lyrics',
   Size size = narrowWindow,
   bool lyricsScript = false,
+  bool statusLoading = false,
 }) async {
   tester.view.devicePixelRatio = 1;
   final fixture = StoreFixture();
@@ -38,6 +39,7 @@ Future<SettingsHarness> _pump(
       ...run.overrides,
       // The manifest decides whether a music source has lyrics of its own.
       pluginConfigStatusProvider.overrideWith((ref, id) {
+        if (statusLoading) return const AsyncLoading();
         final base = pageManifest();
         return AsyncData(
           PluginConfigStatus(
@@ -257,6 +259,23 @@ void main() {
         await tester.pumpAndSettle();
         expect(run.ops.lyricsCleared, ['id-demo']);
         expect(find.text('Saved lyrics cleared'), findsOneWidget);
+      });
+
+      testWidgets('a music source whose manifest is not read yet: no row', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          run: RunState(
+            savedLyrics: const SavedLyricsStats(count: 4, bytes: 4096),
+          ),
+          kind: 'streaming',
+          statusLoading: true,
+          size: size,
+        );
+        expect(find.text('Lyrics saved from this source'), findsNothing);
+        expect(find.text('Track and cover cache'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       });
 
       testWidgets('a music source with a lyrics script and nothing saved', (

@@ -10,7 +10,6 @@ import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_settings.dart';
 import 'lyrics_credit_line.dart';
 import 'lyrics_text_styles.dart';
-import 'synced_lyrics_translation.dart' show hasCreditItem;
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
 import 'translation/translated_line_text.dart';

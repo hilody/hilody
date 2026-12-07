@@ -1,4 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart' show AsyncLoading;
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:kanaru/src/database/tables.dart' show PluginRow;
+import 'package:kanaru/src/plugins/state/plugin_store_providers.dart'
+    show pluginConfigStatusProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:kanaru/src/lyrics/domain/online/source_prefs.dart';
@@ -50,8 +54,9 @@ Future<SettingsHarness> _open(
   String location = SettingsPaths.lyrics,
   bool reduceMotion = false,
   List<Override> extra = const [],
+  List<PluginRow> live = const [],
 }) {
-  final fixture = StoreFixture();
+  final fixture = StoreFixture(live: live);
   return pumpPlugins(
     tester,
     fixture,
@@ -401,6 +406,24 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('a music source still being read: no subtitle yet', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        const [],
+        live: [liveRow('st-1', name: 'Tube', kind: 'streaming')],
+        extra: [
+          pluginConfigStatusProvider.overrideWith(
+            (ref, id) => const AsyncLoading(),
+          ),
+        ],
+      );
+      expect(find.text('Playing source'), findsOneWidget);
+      expect(find.text('No installed source has lyrics'), findsNothing);
+      expect(find.textContaining('has lyrics'), findsNothing);
     });
 
     testWidgets('subtitle with no source that has lyrics', (tester) async {
