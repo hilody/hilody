@@ -238,6 +238,7 @@ void main() {
     late int shellBacks;
     late MenuController controller;
     late FocusNode anchorFocus;
+    late ValueNotifier<bool> menuShown;
 
     Future<void> pumpRouted(WidgetTester tester) async {
       useWindow(tester, const Size(360, 800));
@@ -245,26 +246,33 @@ void main() {
       controller = MenuController();
       anchorFocus = FocusNode();
       addTearDown(anchorFocus.dispose);
+      menuShown = ValueNotifier(true);
+      addTearDown(menuShown.dispose);
       await tester.pumpWidget(
         MaterialApp(
           theme: buildKanaruTheme(brightness: Brightness.light),
           home: Router<Object>(
             routerDelegate: _Delegate(
               (context) => Center(
-                child: KEdgeInsetMenu(
-                  controller: controller,
-                  color: const Color(0xFFEEEEEE),
-                  above: true,
-                  menu: const SizedBox(
-                    key: Key('rows'),
-                    width: 160,
-                    height: 80,
-                  ),
-                  builder: (context, controller, _) => Focus(
-                    focusNode: anchorFocus,
-                    child: const SizedBox.square(
-                      key: Key('anchor'),
-                      dimension: 48,
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: menuShown,
+                  builder: (context, shown, menu) =>
+                      shown ? menu! : const SizedBox(),
+                  child: KEdgeInsetMenu(
+                    controller: controller,
+                    color: const Color(0xFFEEEEEE),
+                    above: true,
+                    menu: const SizedBox(
+                      key: Key('rows'),
+                      width: 160,
+                      height: 80,
+                    ),
+                    builder: (context, controller, _) => Focus(
+                      focusNode: anchorFocus,
+                      child: const SizedBox.square(
+                        key: Key('anchor'),
+                        dimension: 48,
+                      ),
                     ),
                   ),
                 ),
@@ -328,9 +336,13 @@ void main() {
       await pumpRouted(tester);
       controller.open();
       await tester.pumpAndSettle();
-      await tester.pumpWidget(const SizedBox());
-      await tester.binding.handlePopRoute();
+      // Only the menu goes; the router and the page stay.
+      menuShown.value = false;
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('rows')), findsNothing);
+      await back(tester);
       expect(tester.takeException(), isNull);
+      expect(shellBacks, 1);
     });
   });
 }
