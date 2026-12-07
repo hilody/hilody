@@ -11,12 +11,17 @@ enum RemoteCoverKind { track, album, playlist, artist }
 /// One remote cover: the plugin install, the item and the link the plugin
 /// gave for it (null when the caller has none: a cached file can still be
 /// found). Printing it shows neither ids nor the link.
+///
+/// [account] is the `sources.account` of the track row the ref comes from;
+/// null for a card (it belongs to the live install). A ref whose account is
+/// not the live install's is only read from the disk, never downloaded.
 class RemoteCoverRef {
   const RemoteCoverRef({
     required this.installId,
     required this.kind,
     required this.itemId,
     this.url,
+    this.account,
   });
 
   final String installId;
@@ -25,6 +30,7 @@ class RemoteCoverRef {
   /// The plugin's own id of the item (a track's locator).
   final String itemId;
   final String? url;
+  final String? account;
 
   @override
   bool operator ==(Object other) =>
@@ -32,10 +38,11 @@ class RemoteCoverRef {
       installId == other.installId &&
       kind == other.kind &&
       itemId == other.itemId &&
-      url == other.url;
+      url == other.url &&
+      account == other.account;
 
   @override
-  int get hashCode => Object.hash(installId, kind, itemId, url);
+  int get hashCode => Object.hash(installId, kind, itemId, url, account);
 
   @override
   String toString() => 'RemoteCoverRef(${kind.name})';
@@ -47,6 +54,7 @@ RemoteCoverRef remoteCoverOfTrack(RemoteTrackInfo remote) => RemoteCoverRef(
   kind: RemoteCoverKind.track,
   itemId: remote.locator,
   url: remote.coverUrl,
+  account: remote.account,
 );
 
 /// Opaque key of an item: sha256 over length-prefixed install id, kind and
@@ -117,7 +125,9 @@ final class CoverStored extends RemoteCoverChange {
   final String itemKey;
 }
 
-/// Every cover of the install generation folder [group] was removed.
+/// The folder [group] was cleaned (its install left, or was left behind):
+/// the covers no library row needs are gone. Also sent when nothing was
+/// deleted, so a load that the removal cancelled asks again.
 final class CoverPurged extends RemoteCoverChange {
   const CoverPurged(this.group);
 

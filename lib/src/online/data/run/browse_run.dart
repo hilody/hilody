@@ -11,7 +11,7 @@ import 'streaming_run_client.dart' show pageRunTimeout;
 
 /// Scripts the contract fixes: they have their own client calls and are
 /// never reached through a plugin-given script name.
-const _ownCalls = {'search', 'stream', 'autocomplete'};
+const _ownCalls = {'search', 'stream', 'autocomplete', 'lyrics'};
 
 /// Runs the browse scripts of an install: non-priority and preemptible (the
 /// current track's `stream` may cut a run once), input never logged. Nothing

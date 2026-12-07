@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
 import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:kanaru/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
 import 'package:kanaru/src/platform/domain/file_manager.dart';
 import 'package:kanaru/src/platform/state/file_manager_provider.dart';
 import 'package:kanaru/src/plugins/domain/logs/run_log_event.dart';
@@ -101,6 +102,7 @@ class RunState {
     else
       pluginPauseProvider.overrideWith((ref, id) => pausedUntil),
     lyricsSourcesProvider.overrideWithValue(sources),
+    streamingLyricsSourcesProvider.overrideWithValue(const {}),
   ];
 }
 

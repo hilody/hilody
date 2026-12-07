@@ -3,38 +3,36 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
-import '../../database/state/database_providers.dart';
 import '../../media/domain/track_id.dart';
 import '../../playback/domain/playable.dart';
 import '../../playback/state/playback_data_providers.dart';
+import '../../plugins/state/plugin_store_providers.dart';
 import '../data/local_lyrics_read.dart';
-import '../data/lyrics_facts_query.dart';
 import '../domain/local_lyrics_pick.dart';
 import '../domain/lyrics_facts.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_intro_gap.dart';
 import '../domain/lyrics_status.dart';
-import '../domain/online/lookup_target.dart';
 import '../domain/online/online_cache_pick.dart';
+import '../domain/online/lookup_outcome.dart' show minWake;
 import '../domain/online/online_resolution.dart';
+import '../domain/online/playing_source_row.dart';
+import 'lyrics_facts_provider.dart';
 import 'lyrics_loader_provider.dart';
 import 'lyrics_choice_commands.dart';
 import 'lyrics_settings.dart';
 import 'online/lyrics_sources_provider.dart';
 import 'online/online_lookup_providers.dart';
+import 'online/playback_started_provider.dart';
+import 'online/playing_source_provider.dart';
+
+export 'lyrics_facts_provider.dart';
 
 final _log = Logger('lyrics_state');
 
 /// Riverpod 3 retries failed providers by default; a lyrics read that failed
 /// is shown as "no lyrics" and tried again the next time it is watched.
 Duration? _noRetry(int count, Object error) => null;
-
-/// The database facts of one track (paths, revisions, the user's choice).
-final lyricsFactsProvider = StreamProvider.family<LyricsFacts?, TrackId>(
-  (ref, id) => watchLyricsFacts(ref.watch(appDatabaseProvider), id),
-  isAutoDispose: true,
-  retry: _noRetry,
-);
 
 /// What the local sources hold for one track. Re-runs only when the file
 /// identity changes (revisions, `.lrc` locator), never on a choice write or a
@@ -119,20 +117,34 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
   }
   final pick = pickLocalLyrics(tag: result.tag, lrc: result.lrc, first: first);
   final f = facts.value;
-  final target = f == null
-      ? null
-      : LookupTarget(trackId: id, query: f.query, artists: f.artists);
+  // The track's own streaming source, when it has one with lyrics.
+  final own = ref.watch(playingSourceProvider(id));
+  final target = f == null ? null : lookupTargetOf(f, own);
   final key = target?.cacheKey ?? '';
+  final item = f?.item;
   final pin = ref.watch(lyricsPinProvider(id));
   final cache = ref.watch(onlineCacheEntriesProvider(key));
+  // Cached lyrics of the own source are read before the first state, or every
+  // replay would show another source for a moment and then swap.
+  final ownCache = item == null
+      ? null
+      : ref.watch(onlineCacheEntriesProvider(item.cacheKey));
   final rejects = ref.watch(lyricsRejectsProvider(id));
-  for (final online in [pin, cache, rejects]) {
+  for (final online in [pin, cache, ?ownCache, rejects]) {
     if (online.isLoading && !online.hasValue) return const LyricsLoading();
   }
-  final sourcesLoaded = ref.watch(lyricsSourcesLoadedProvider);
-  final outcome = ref.watch(lookupOutcomesProvider.select((m) => m[key]));
+  // The track's own source must know its manifest before the list is
+  // known: else a lyrics plugin could be asked first for lyrics the source has.
+  final ownKnown =
+      item == null ||
+      !ref.watch(pluginConfigStatusProvider(item.installId)).isLoading;
+  final sourcesLoaded = ref.watch(lyricsSourcesLoadedProvider) && ownKnown;
+  final outcome = ref.watch(
+    lookupOutcomesProvider.select((m) => m[target?.jobKey ?? '']),
+  );
   final playing =
       lookup && ref.watch(playingTrackIdProvider.select((p) => p == id));
+  final started = ref.watch(playbackStartedProvider.select((p) => p == id));
   final now = DateTime.fromMillisecondsSinceEpoch(
     ref.read(lyricsClockProvider)(),
   );
@@ -146,11 +158,14 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
         : null,
     pin: pin.value,
     local: pick.shown,
-    cache: cache.value ?? const [],
-    sources: sourcesLoaded ? ref.watch(lyricsSourcesProvider) : const [],
+    cache: [...?cache.value, ...?ownCache?.value],
+    sources: sourcesLoaded
+        ? sourcesForTrack(ref.watch(lyricsSourceListProvider), own)
+        : const [],
     autoOn: ref.watch(lyricsAutoSearchProvider),
     autoSearchable: target?.searchable ?? false,
     now: now,
+    started: started,
     trackDuration: f?.duration,
     backoff: ref.read(onlineBackoffProvider).snapshot(),
     lookup: outcome,
@@ -165,15 +180,21 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
       state is! LyricsOff) {
     return LyricsUnavailable(unavailable);
   }
-  if (resolution.needsLookup && target != null) {
+  if (resolution.needsLookup && target != null && unavailable == null) {
     if (!playing) {
       // Only the playing track is looked up (and only by a caller that wants
-      // lookups); the others show what is stored.
-      return const LyricsNone(reason: LyricsNoneReason.notPlaying);
+      // lookups); the others show what is stored. Lyrics on screen stay.
+      if (state is LyricsSearching) {
+        return const LyricsNone(reason: LyricsNoneReason.notPlaying);
+      }
+    } else {
+      ref.watch(lookupDriverProvider(target));
+      // The one rule: when the resolution asks for a source, its job runs or
+      // is scheduled (a covered view, an end that ran out, a lost walk).
+      ref.read(onlineLookupsProvider).startIfIdle(target.jobKey);
     }
-    ref.watch(lookupDriverProvider(target));
   }
-  if (playing) _armWake(ref, state, now);
+  if (playing) _armWake(ref, resolution.wakeAt, now);
   return switch (state) {
     LyricsShown(:final lyrics) => LyricsShown(_withGap(lyrics)),
     _ => state,
@@ -192,22 +213,19 @@ Lyrics _withGap(Lyrics lyrics) {
   );
 }
 
-/// A failed or paused lookup of the playing track is tried again when its
-/// retry time comes, though nothing else changes by then: one timer
+/// A lookup that ended with a retry time (a failed, paused or missed source,
+/// or a source above a cached result that could not be asked) is tried again
+/// when that time comes, though nothing else changes by then: one timer
 /// recomputes the state, which by then no longer holds the old end, so the
-/// lookup starts again. Cancelled when the state is recomputed or disposed.
-void _armWake(Ref ref, TrackLyrics state, DateTime now) {
-  final at = switch (state) {
-    LyricsLookupFailed(:final retryAt) => retryAt,
-    LyricsLookupPaused(:final until) => until,
-    _ => null,
-  };
+/// source is asked again or has a new future time. Cancelled when the state
+/// is recomputed or disposed.
+void _armWake(Ref ref, DateTime? at, DateTime now) {
   if (at == null) return;
   // A time already past (a pause that has not notified yet) is not waited on
   // at zero: that could spin.
   final wait = at.isAfter(now)
       ? at.difference(now) + const Duration(milliseconds: 1)
-      : const Duration(seconds: 1);
+      : minWake;
   final timer = ref.read(lyricsWakeTimerProvider)(wait, ref.invalidateSelf);
   ref.onDispose(timer.cancel);
 }

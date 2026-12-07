@@ -153,49 +153,55 @@ void main() {
       queued.release();
     });
 
-    test('reinstalling gets an empty folder and the old one is gone', () async {
-      rig.start();
-      rig.up.put('/c.jpg', jpegBytes());
-      await rig.fetch(rig.ref('s'));
-      final oldGroup = rig.cache.groupOf(rig.installId);
-
-      await rig.rows.transaction(() async {
-        await rig.rows.remove(rig.installId);
-        rig.row = await rig.installRow();
-      });
-      await until(
-        () => !rig.onDisk().containsKey(oldGroup),
-        what: 'the old folder to go',
-      );
-
-      final newGroup = rig.cache.groupOf(rig.installId);
-      expect(newGroup, isNot(oldGroup));
-      await rig.fetch(rig.ref('s'));
-      expect(rig.up.hits('/c.jpg'), 2);
-      expect(rig.onDisk().keys, [newGroup]);
-    });
-
     test(
-      'a plugin replaced while the app was closed never sees old covers',
+      'reinstalling with no saved song starts with an empty folder',
       () async {
         rig.start();
         rig.up.put('/c.jpg', jpegBytes());
         await rig.fetch(rig.ref('s'));
-        final oldGroup = rig.cache.groupOf(rig.installId);
-        await rig.cache.close();
+        final group = rig.cache.groupOf(rig.installId);
 
+        await rig.rows.transaction(() async {
+          await rig.rows.remove(rig.installId);
+          rig.row = await rig.installRow();
+        });
         await rig.rows.remove(rig.installId);
-        rig.row = await rig.installRow();
-        rig.start();
-        final result = await rig.fetch(rig.ref('s'));
+        await until(
+          () => rig.cache.groupOf(rig.installId).isEmpty,
+          what: 'drop',
+        );
+        await rig.cache.whenIdle();
+        expect(rig.onDisk().containsKey(group), isFalse);
 
-        expect(result, isA<RemoteCoverFiles>());
+        rig.row = await rig.installRow();
+        await until(
+          () => rig.cache.groupOf(rig.installId).isNotEmpty,
+          what: 'the plugin to be live',
+        );
+        await rig.fetch(rig.ref('s'));
         expect(rig.up.hits('/c.jpg'), 2);
-        final newGroup = rig.cache.groupOf(rig.installId);
-        expect(newGroup, isNot(oldGroup));
-        expect(rig.onDisk().keys, [newGroup]);
+        expect(rig.onDisk().keys, [group]);
       },
     );
+
+    test('a repository plugin replaced while the app was closed keeps its '
+        'folder: same source, same covers', () async {
+      rig.start();
+      rig.up.put('/c.jpg', jpegBytes());
+      await rig.fetch(rig.ref('s'));
+      final group = rig.cache.groupOf(rig.installId);
+      await rig.cache.close();
+
+      await rig.rows.remove(rig.installId);
+      rig.row = await rig.installRow();
+      rig.start();
+      final result = await rig.fetch(rig.ref('s'));
+
+      expect(result, isA<RemoteCoverFiles>());
+      expect(rig.up.hits('/c.jpg'), 1);
+      expect(rig.cache.groupOf(rig.installId), group);
+      expect(rig.onDisk().keys, [group]);
+    });
 
     test(
       'a folder of a plugin removed while the app was closed is swept',

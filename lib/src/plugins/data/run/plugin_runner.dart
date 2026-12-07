@@ -382,7 +382,7 @@ class PluginRunner {
           result: result,
         );
       }
-      _pauseFrom(id, outcome);
+      if (request.pausesOnRateLimit) _pauseFrom(id, outcome);
       return outcome;
     } finally {
       timer?.cancel();
@@ -420,7 +420,8 @@ class PluginRunner {
   }
 
   /// Only a rate-limited run pauses its plugin (not a quota, a 429 the script
-  /// handled, or a cancel).
+  /// handled, or a cancel), and only when the request allows it. This is the
+  /// one place that pauses from an outcome.
   void _pauseFrom(String installId, RunOutcome outcome) {
     if (outcome is RunScriptError && outcome.kind == RunErrorKind.rateLimited) {
       _pauses.pause(installId, outcome.retryAfter ?? defaultRatePause);

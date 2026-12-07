@@ -19,7 +19,18 @@ pub fn lower_current_thread_priority() {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_os = "android")))]
+/// Moves the calling thread to the "utility" class: long work the user does not
+/// wait for. Failure is ignored, as above.
+#[cfg(target_os = "ios")]
+pub fn lower_current_thread_priority() {
+    // SAFETY: changes only the scheduling class of the calling thread and
+    // touches no memory; 0 is the highest priority inside the class.
+    unsafe {
+        libc::pthread_set_qos_class_self_np(libc::qos_class_t::QOS_CLASS_UTILITY, 0);
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "android", target_os = "ios")))]
 pub fn lower_current_thread_priority() {}
 
 #[cfg(all(test, any(target_os = "linux", target_os = "android")))]

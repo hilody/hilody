@@ -8,6 +8,7 @@ import 'package:kanaru/src/lyrics/domain/online/online_rows.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics.dart';
 import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
+import 'package:kanaru/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/online_lookup_providers.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 import 'package:kanaru/src/plugins/state/store_ops.dart';
@@ -73,6 +74,7 @@ List<Override> onlineUiOverrides({
   ),
   lyricsSourcesLoadedProvider.overrideWithValue(loaded),
   lyricsSourcesProvider.overrideWithValue(sources),
+  streamingLyricsSourcesProvider.overrideWithValue(const {}),
   lyricsPinProvider.overrideWith((ref, id) => Stream.value(pin)),
   pluginIconProvider.overrideWith((ref, id) async => icons[id]),
 ];

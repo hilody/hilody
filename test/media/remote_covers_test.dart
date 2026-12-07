@@ -9,8 +9,10 @@ void main() {
       installId: 'install-a',
       locator: 'song-9',
       coverUrl: 'https://cdn.example.test/a.jpg',
+      account: 'install:7',
     );
     final ref = remoteCoverOfTrack(info);
+    expect(ref.account, 'install:7');
     expect(ref.installId, 'install-a');
     expect(ref.kind, RemoteCoverKind.track);
     expect(ref.itemId, 'song-9');
@@ -42,6 +44,23 @@ void main() {
     );
     expect(a == b, isFalse);
     expect(remoteCoverItemKey(a), remoteCoverItemKey(b));
+  });
+
+  test('the account is part of the ref but not of the item key', () {
+    const card = RemoteCoverRef(
+      installId: 'i',
+      kind: RemoteCoverKind.track,
+      itemId: 'x',
+    );
+    const song = RemoteCoverRef(
+      installId: 'i',
+      kind: RemoteCoverKind.track,
+      itemId: 'x',
+      account: 'install:1',
+    );
+    expect(card == song, isFalse);
+    expect(card.hashCode == song.hashCode, isFalse);
+    expect(remoteCoverItemKey(card), remoteCoverItemKey(song));
   });
 
   test('the item key tells kinds apart and cannot be forged by joining', () {

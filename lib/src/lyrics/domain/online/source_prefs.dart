@@ -52,7 +52,7 @@ List<LyricsSource> applySourcePrefs(
   for (final pref in saved) {
     final source = byId[pref.id];
     if (source == null || !used.add(pref.id)) continue;
-    ordered.add(_withEnabled(source, pref.on));
+    ordered.add(source.withEnabled(pref.on));
   }
   for (final source in installed) {
     if (used.add(source.id)) ordered.add(source);
@@ -64,13 +64,3 @@ List<LyricsSource> applySourcePrefs(
 List<SourcePref> prefsOf(List<LyricsSource> sources) => [
   for (final s in sources) SourcePref(s.id, on: s.enabled),
 ];
-
-LyricsSource _withEnabled(LyricsSource s, bool enabled) => LyricsSource(
-  id: s.id,
-  name: s.name,
-  version: s.version,
-  origin: s.origin,
-  enabled: enabled,
-  problem: s.problem,
-  pausedUntil: s.pausedUntil,
-);

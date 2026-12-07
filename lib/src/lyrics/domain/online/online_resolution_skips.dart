@@ -58,3 +58,86 @@ DateTime? _earliest(List<DateTime> times) {
   }
   return best;
 }
+
+/// When [s] can be asked again: the end of its pause, or of its backoff; null
+/// when only a change (a configuration, a repair) can bring it back.
+DateTime? sourceWakeAt(LyricsSource s, SourceBackoff? backoff, DateTime now) =>
+    switch (s.problem) {
+      // A pause whose time has passed but is still marked: look again later,
+      // not at once (see [stalePauseRetry]).
+      SourceProblem.paused =>
+        s.pausedUntil == null
+            ? null
+            : s.pausedUntil!.isAfter(now)
+            ? s.pausedUntil
+            : now.add(stalePauseRetry),
+      SourceProblem.needsConfig || SourceProblem.broken => null,
+      null => backoff?.until,
+    };
+
+/// The earliest retry time over [open] (null: not before a reset). An open
+/// source that can be asked and has no running wait (its backoff ended while
+/// the walk went on) can be asked now: [now]. The resolution never meets that
+/// case (it asks such a source instead of ending), so there it only makes the
+/// two callers agree.
+DateTime? earliestWake(
+  Iterable<LyricsSource> open,
+  Map<String, SourceBackoff> backoff,
+  DateTime now,
+) {
+  DateTime? best;
+  for (final s in open) {
+    final wait = backoff[s.id];
+    final at = s.askable && (wait == null || !wait.until.isAfter(now))
+        ? now
+        : sourceWakeAt(s, wait, now);
+    if (at != null && (best == null || at.isBefore(best))) best = at;
+  }
+  return best;
+}
+
+/// How the lookup ends when none of the [open] sources can be asked now. The
+/// one end function of the resolution and of the job.
+///
+/// With a lyrics plugin eligible the end is the plugins' alone: every plugin
+/// closed is "not found", else failed or paused from the open plugins (the
+/// track's own source shows its trouble in its own row). With no plugin
+/// eligible it comes from the own source. Either way the end lives until
+/// [LookupOutcome.wakeAt], the earliest retry over every open source.
+LookupOutcome endOutcome({
+  required List<LyricsSource> eligible,
+  required List<LyricsSource> open,
+  required Map<String, SourceBackoff> backoff,
+  required DateTime now,
+}) {
+  final wake = earliestWake(open, backoff, now);
+  final plugins = eligible.where((s) => s.item == null).toList();
+  if (plugins.isNotEmpty) {
+    final pluginsOpen = open.where((s) => s.item == null).toList();
+    if (pluginsOpen.isEmpty) return LookupNotFound(wakeAt: wake);
+    return _outcomeOf(
+      stateWithoutRun(pluginsOpen, plugins.length, backoff, now),
+      wake,
+    );
+  }
+  return _outcomeOf(stateWithoutRun(open, eligible.length, backoff, now), wake);
+}
+
+LookupOutcome _outcomeOf(TrackLyrics state, DateTime? wake) => switch (state) {
+  LyricsLookupPaused(:final until) => LookupPaused(until, wakeAt: wake),
+  LyricsLookupFailed(:final reason, :final asked, :final retryAt) =>
+    LookupFailed(reason: reason, asked: asked, retryAt: retryAt, wakeAt: wake),
+  _ => LookupNotFound(wakeAt: wake),
+};
+
+/// The state a recorded or computed end shows.
+TrackLyrics stateOfOutcome(
+  LookupOutcome outcome, {
+  required int asked,
+  required int off,
+}) => switch (outcome) {
+  LookupNotFound() => LyricsNotFound(asked: asked, off: off),
+  LookupPaused(:final until) => LyricsLookupPaused(until),
+  LookupFailed(:final reason, :final asked, :final retryAt) =>
+    LyricsLookupFailed(reason: reason, asked: asked, retryAt: retryAt),
+};

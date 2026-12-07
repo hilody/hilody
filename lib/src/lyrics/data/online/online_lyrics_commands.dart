@@ -42,11 +42,14 @@ class OnlineLyricsCommands {
   /// The online source of what [TrackId] shows now, or null.
   final OnlineLyricsRef? Function(TrackId) shownOnline;
 
-  /// The online cache key of the track, or null when it has none.
-  final String? Function(TrackId) cacheKeyOf;
+  /// The online cache key under which [providerId] answered for the track: the
+  /// item key for the track's own source, the tag key for a lyrics plugin;
+  /// null when the track has none.
+  final String? Function(TrackId, String providerId) cacheKeyOf;
 
-  /// Called with the cache key once a result was refused.
-  final void Function(String cacheKey) onRejected;
+  /// Called with the track once a result was refused: its lookup, if any,
+  /// goes on with what is left.
+  final void Function(TrackId track) onRejected;
   final IsolateRunner run;
 
   /// "Dùng bản này": keeps [result] (its lyrics already fetched) for [track]
@@ -78,7 +81,7 @@ class OnlineLyricsCommands {
   /// "Giữ bản này": keeps the automatically found copy that [track] shows.
   Future<StoreResult> keepAuto(TrackId track) async {
     final shown = shownOnline(track);
-    final key = cacheKeyOf(track);
+    final key = shown == null ? null : cacheKeyOf(track, shown.providerId);
     if (shown == null || key == null || shown.how != OnlineHow.auto) {
       return StoreResult.notStored;
     }
@@ -102,11 +105,11 @@ class OnlineLyricsCommands {
   }
 
   /// "Không đúng bài": refuses the online copy [track] shows (by id and by
-  /// text), drops it (the cache row, and the kept copy when that is the one
-  /// shown) and lets the lookup go on with the next candidate.
+  /// text), drops it (the cache row of a lyrics plugin, and the kept copy when
+  /// that is the one shown) and lets the lookup go on with the next candidate.
   Future<void> reject(TrackId track) async {
     final shown = shownOnline(track);
-    final key = cacheKeyOf(track);
+    final key = shown == null ? null : cacheKeyOf(track, shown.providerId);
     if (shown == null || key == null) return;
     // The text is read first so the hash is computed off the transaction.
     final String? syncedText;
@@ -129,13 +132,17 @@ class OnlineLyricsCommands {
         contentHash: hash,
         now: now(),
       );
-      final cached = await _cacheRow(key, shown.providerId);
-      if (cached != null && cached.remoteId == shown.remoteId) {
-        await cache.deleteRow(key, shown.providerId);
+      // The track's own source keeps its row: it closes that source for the
+      // track, and the modal can still offer the lyrics.
+      if (!shown.fromPlaying) {
+        final cached = await _cacheRow(key, shown.providerId);
+        if (cached != null && cached.remoteId == shown.remoteId) {
+          await cache.deleteRow(key, shown.providerId);
+        }
       }
       if (shown.how == OnlineHow.kept) await pins.clear(track);
     });
-    onRejected(key);
+    onRejected(track);
   }
 
   /// "Lời trong file": the file's lyrics win over a kept online copy.

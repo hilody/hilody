@@ -777,7 +777,7 @@ void main() {
         root: Directory('${tmp.path}/online-covers'),
         capBytes: 400,
       );
-      final group = coverGroupName('inst-1', 1);
+      final group = coverGroupName('inst-1', null);
       Future<LruHit?> put(String item, int n) async {
         final temp = (await lru.newTempDir(group))!;
         final k = 'ab/${n.toRadixString(16).padLeft(32, '0')}';

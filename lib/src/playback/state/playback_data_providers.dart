@@ -79,7 +79,7 @@ final mediaSessionBridgeProvider = Provider<MediaSessionBridge>((ref) {
   return bridge;
 });
 
-/// Audio focus: the media-controls bridge asks the system (Android) or
+/// Audio focus: the media-controls bridge asks the system (Android, iOS) or
 /// grants (Linux). A test overrides it.
 final playbackFocusProvider = Provider<PlaybackFocus>(
   (ref) => ref.watch(mediaSessionBridgeProvider),

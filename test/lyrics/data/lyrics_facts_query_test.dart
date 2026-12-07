@@ -5,6 +5,7 @@ import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/lyrics/data/lyrics_choice_store.dart';
 import 'package:kanaru/src/lyrics/data/lyrics_facts_query.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_facts.dart';
+import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
@@ -111,5 +112,70 @@ void main() {
     await stop();
     expect(seen.first!.readKey, seen.last!.readKey);
     expect(seen.first, isNot(seen.last));
+  });
+
+  group('the streaming plugin item', () {
+    Future<TrackId> remote(
+      String locator, {
+      String? account,
+      String root = 'plugin-abc',
+    }) async {
+      final source = await addSource(db, kind: SourceKind.plugin, root: root);
+      if (account != null) {
+        await db.customUpdate(
+          'UPDATE sources SET account = ? WHERE id = ?',
+          variables: [Variable.withString(account), Variable.withInt(source)],
+          updates: {db.sources},
+        );
+      }
+      return TrackId(
+        await addTrack(
+          db,
+          source,
+          locator: locator,
+          status: TrackStatus.remote,
+        ),
+      );
+    }
+
+    Future<LyricsFacts?> first(TrackId id) => watchLyricsFacts(db, id).first;
+
+    test('a local track has none', () async {
+      expect((await first(track))!.item, isNull);
+    });
+
+    test('a remote track has its install, account and id', () async {
+      final id = await remote('abc123', account: 'me');
+      expect(
+        (await first(id))!.item,
+        const SourceItem(
+          installId: 'plugin-abc',
+          account: 'me',
+          itemId: 'abc123',
+        ),
+      );
+    });
+
+    test('a removed source has none, and it is emitted when it goes', () async {
+      final id = await remote('abc123');
+      final seen = <LyricsFacts?>[];
+      final sub = watchLyricsFacts(db, id).listen(seen.add);
+      await pumpEventQueue();
+      expect(seen.last!.item, isNotNull);
+      await db.customUpdate(
+        'UPDATE sources SET deleted_at = 5',
+        updates: {db.sources},
+      );
+      await pumpEventQueue();
+      await sub.cancel();
+      expect(seen.last!.item, isNull);
+    });
+
+    test('the item is not part of the read key', () async {
+      final a = (await first(await remote('a')))!;
+      final b = (await first(await remote('b')))!;
+      expect(a.readKey, b.readKey);
+      expect(a.item, isNot(b.item));
+    });
   });
 }

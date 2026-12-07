@@ -22,14 +22,14 @@ const Map<String, String> mpvOptions = {
   'prefetch-playlist': 'no',
 };
 
-/// Demuxer cache of a remote entry on Android. media_kit 1.2.6 sets
+/// Demuxer cache of a remote entry on a phone (Android, iOS). media_kit 1.2.6 sets
 /// `demuxer-max-bytes` and `demuxer-max-back-bytes` to 32 MiB each, globally.
 /// A typical track still fits in 16 MiB, so pauses and network drops behave
 /// as before; a long mix is bounded instead of growing the process.
 const int androidRemoteCacheForwardBytes = 16 * 1024 * 1024;
 const int androidRemoteCacheBackBytes = 4 * 1024 * 1024;
 
-/// The per-file caps for remote entries on Android (option name to bytes).
+/// The per-file caps for remote entries on a phone (option name to bytes).
 const Map<String, int> androidRemoteCache = {
   'demuxer-max-bytes': androidRemoteCacheForwardBytes,
   'demuxer-max-back-bytes': androidRemoteCacheBackBytes,

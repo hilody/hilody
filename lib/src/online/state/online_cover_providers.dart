@@ -16,8 +16,8 @@ import '../data/cache/online_cover_colors.dart';
 import 'online_playback_providers.dart';
 
 /// Name of the folder that holds only downloaded plugin covers. The cache
-/// deletes whole install folders inside it, so it must never be pointed at a
-/// folder that holds anything else.
+/// deletes source folders and their files inside it, so it must never be
+/// pointed at a folder that holds anything else.
 const onlineCoversFolder = 'online-covers';
 
 /// The cache folder for [cacheDir]; the one place that builds the path.
@@ -55,6 +55,7 @@ final onlineCoverImporterProvider = Provider<CoverImporter>(
 final onlineRemoteCoversProvider = Provider<OnlineCoverCache>((ref) {
   final cache = OnlineCoverCache(
     rows: ref.read(pluginRowsProvider),
+    database: ref.read(appDatabaseProvider),
     lockedIds: ref.read(onlineStreamingLocksProvider),
     root: checkedOnlineCoversRoot(ref.read(onlineCoversRootProvider)),
     client: ref.read(pluginHttpClientProvider),

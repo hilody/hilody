@@ -50,6 +50,7 @@ void main() {
     addTearDown(() => tmp.deleteSync(recursive: true));
     final container = ProviderContainer(
       overrides: [
+        appDatabaseProvider.overrideWithValue(db),
         pluginRowsProvider.overrideWithValue(PluginRows(db)),
         onlineStreamingLocksProvider.overrideWithValue(() async => {}),
         onlineCoversRootProvider.overrideWithValue(

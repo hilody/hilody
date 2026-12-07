@@ -12,6 +12,7 @@ import 'package:media_kit/media_kit.dart';
 
 import 'kanaru_bootstrap.dart';
 import 'kanaru_error_app.dart';
+import 'kanaru_ios_start.dart';
 import 'src/ai/ai_extension.dart';
 import 'src/ai/ui/chat_host.dart';
 import 'src/database/app_database.dart';
@@ -24,6 +25,7 @@ import 'src/fonts/data/font_storage.dart';
 import 'src/fonts/data/startup_font.dart';
 import 'src/fonts/state/font_providers.dart';
 import 'src/foundation/app_logger.dart';
+import 'src/library/data/scan/ios_music_folder.dart';
 import 'src/library/library_extension.dart';
 import 'src/library/ui/menus/ask_ai_entry.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
@@ -39,12 +41,14 @@ import 'src/online/state/online_cover_providers.dart';
 import 'src/online/state/online_playback_providers.dart';
 import 'src/platform/data/app_paths_factory.dart';
 import 'src/platform/data/file_device_id.dart';
+import 'src/platform/data/ios_documents.dart';
 import 'src/platform/data/json_settings_store.dart';
 import 'src/platform/data/native_library.dart';
 import 'src/platform/state/device_id_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
 import 'src/playback/state/playback_data_providers.dart';
+import 'src/plugins/state/source_lyrics_port_provider.dart';
 import 'src/router/state/router_provider.dart';
 import 'src/router/ui/kanaru_app.dart';
 import 'src/screens/screens_extension.dart';
@@ -93,6 +97,12 @@ final remotePlaybackOverride = remotePlaybackProvider.overrideWith(
   (ref) => ref.read(onlineRemotePlaybackProvider),
 );
 
+/// The `lyrics` script of streaming plugins runs in the online module's
+/// per-install queue.
+final sourceLyricsOverride = sourceLyricsPortProvider.overrideWith(
+  (ref) => ref.read(onlineSourceLyricsProvider),
+);
+
 /// Covers of plugin songs come from the online module's cache. The port is
 /// read when a cover is asked for, and the cache is app-lifetime.
 final remoteCoversOverride = remoteCoversProvider.overrideWith(
@@ -132,6 +142,10 @@ Future<void> runKanaru({
           FileDeviceId(File('${paths.dataDir.path}/device_id')).load(),
       openDatabase: (paths) =>
           AppDatabase.file(File('${paths.dataDir.path}/$databaseFileName')),
+      recoverDatabase: Platform.isIOS ? recoverOldDatabase : null,
+      repairDatabase: Platform.isIOS
+          ? (db) => prepareIosMusicFolder(db, iosDocumentsPath)
+          : null,
     );
   } on Object catch (e, st) {
     Logger('startup').severe('Startup failed', e, st);
@@ -176,6 +190,7 @@ Future<void> runKanaru({
         chatHostOverride,
         askAiEntryOverride,
         remotePlaybackOverride,
+        sourceLyricsOverride,
         remoteCoversOverride,
         remoteCoverColorsOverride,
         ...overrides,

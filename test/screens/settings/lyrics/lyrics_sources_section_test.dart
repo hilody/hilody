@@ -166,6 +166,7 @@ void main() {
     await tester.tap(_switchOf('Zing'));
     await tester.pumpAndSettle();
     expect(_saved(h), [
+      {'id': 'playing-source', 'on': true},
       {'id': 'id-1', 'on': false},
       {'id': 'id-2', 'on': true},
     ]);
@@ -174,7 +175,12 @@ void main() {
     await tester.tap(_switchOf('Zing'));
     await tester.pumpAndSettle();
     expect(find.text('Zing: on for automatic search'), findsOneWidget);
-    expect((_saved(h)!.first! as Map)['on'], isTrue);
+    expect(
+      _saved(h)!
+          .cast<Map<Object?, Object?>>()
+          .firstWhere((p) => p['id'] == 'id-1')['on'],
+      isTrue,
+    );
   });
 
   testWidgets('a failed write throws nothing and shows no toast', (
@@ -204,6 +210,7 @@ void main() {
     await tester.tap(find.text('Zing'));
     await tester.pumpAndSettle();
     expect(_saved(h), [
+      {'id': 'playing-source', 'on': true},
       {'id': 'id-1', 'on': false},
     ]);
     expect(find.text('0 / 1 sources on'), findsOneWidget);
@@ -224,7 +231,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       [for (final p in _saved(h)!) (p! as Map)['id']],
-      ['id-2', 'id-1', 'id-3'],
+      ['playing-source', 'id-2', 'id-1', 'id-3'],
     );
     expect(
       tester.getTopLeft(find.text('Beta')).dy,

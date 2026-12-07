@@ -23,7 +23,7 @@ void main() {
   late OnlineCacheStore cache;
   late RejectStore rejects;
   OnlineLyricsRef? shown;
-  final rejectedKeys = <String>[];
+  final rejectedTracks = <TrackId>[];
 
   setUp(() async {
     db = openTestDb();
@@ -32,7 +32,7 @@ void main() {
     cache = OnlineCacheStore(db);
     rejects = RejectStore(db);
     shown = null;
-    rejectedKeys.clear();
+    rejectedTracks.clear();
     commands = OnlineLyricsCommands(
       db: db,
       pins: pins,
@@ -40,8 +40,8 @@ void main() {
       rejects: rejects,
       now: () => 5000,
       shownOnline: (_) => shown,
-      cacheKeyOf: (_) => 'key',
-      onRejected: rejectedKeys.add,
+      cacheKeyOf: (_, provider) => provider == 'own' ? 'item-key' : 'key',
+      onRejected: rejectedTracks.add,
       run: <R>(f) async => await f(),
     );
   });
@@ -137,7 +137,7 @@ void main() {
       );
       expect(await cache.readFresh('key', now: 6000), isEmpty);
       expect(await pins.read(track), isNotNull);
-      expect(rejectedKeys, ['key']);
+      expect(rejectedTracks, [track]);
     },
   );
 
@@ -171,7 +171,50 @@ void main() {
   test('reject with nothing online shown does nothing', () async {
     await commands.reject(track);
     expect(await rejects.list(track), isEmpty);
-    expect(rejectedKeys, isEmpty);
+    expect(rejectedTracks, isEmpty);
+  });
+
+  group('the track own source', () {
+    OnlineLyricsRef ownRef(OnlineHow how) => OnlineLyricsRef(
+      providerId: 'own',
+      providerName: 'Own',
+      remoteId: 'item1',
+      how: how,
+      fromPlaying: true,
+    );
+
+    Future<void> ownCached() => cache.putFound(
+      'item-key',
+      'own',
+      remoteId: 'item1',
+      syncedText: inlineLyrics,
+      now: 1000,
+    );
+
+    test('keep stores the copy found under the item key', () async {
+      await ownCached();
+      shown = ownRef(OnlineHow.auto);
+      expect(await commands.keepAuto(track), StoreResult.stored);
+      final pin = (await pins.read(track))!;
+      expect((pin.providerId, pin.remoteId), ('own', 'item1'));
+    });
+
+    test(
+      'reject refuses the text and keeps the row, and tells the lookup',
+      () async {
+        await ownCached();
+        shown = ownRef(OnlineHow.auto);
+        await commands.reject(track);
+        final row = (await rejects.list(track)).single;
+        expect((row.providerId, row.remoteId), ('own', 'item1'));
+        expect(
+          row.contentHash,
+          lyricsContentHash(parseOnlineText(synced: inlineLyrics)!.lines),
+        );
+        expect(await cache.readFresh('item-key', now: 6000), hasLength(1));
+        expect(rejectedTracks, [track]);
+      },
+    );
   });
 
   test('useFile and useOnline write the choice', () async {

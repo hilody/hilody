@@ -13,7 +13,7 @@ final mediaPermissionsProvider = Provider<MediaPermissions>((ref) {
     final client = ref.watch(mediaStoreChannelClientProvider);
     return AndroidMediaPermissions(sdkInt: client.sdkInt);
   }
-  if (Platform.isLinux) return const NoMediaPermissions();
+  if (Platform.isLinux || Platform.isIOS) return const NoMediaPermissions();
   throw UnsupportedError('Unsupported platform: ${Platform.operatingSystem}');
 });
 

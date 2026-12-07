@@ -6,6 +6,7 @@ import '../data/install/held_packages.dart';
 import '../data/install/plugin_actions.dart';
 import '../data/install/plugin_activity.dart';
 import '../data/install/remover.dart';
+import '../data/store/plugin_row_types.dart' show PluginOrigin;
 import '../domain/install/held_package.dart';
 import '../domain/install/install_result.dart';
 import '../domain/install/prepare_result.dart';
@@ -31,6 +32,7 @@ class RemovePreview {
     required this.author,
     required this.version,
     required this.kind,
+    this.fromRepository = false,
   });
 
   final String installId;
@@ -42,6 +44,10 @@ class RemovePreview {
 
   /// Null for a kind this app does not know.
   final PluginKind? kind;
+
+  /// Installed from a repository: installing it again gives the same id, so
+  /// the songs of a music source play again. False for a file or a link.
+  final bool fromRepository;
 }
 
 /// How an in-place update ended; [version] is the new version after a write.
@@ -177,6 +183,7 @@ class _ServiceInstallOps implements InstallOps {
       author: row.author ?? '',
       version: row.version,
       kind: summary.kind,
+      fromRepository: row.origin == PluginOrigin.repo.wire,
     );
   }
 

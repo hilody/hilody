@@ -7,14 +7,25 @@ void main() {
       'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
   const key = 'ab/0123456789abcdef0123456789abcdef';
 
-  test('the group changes with the install generation, not only the id', () {
-    expect(coverGroupName('i', 1), isNot(coverGroupName('i', 2)));
-    expect(coverGroupName('i', 1), coverGroupName('i', 1));
-    expect(isCoverGroupName(coverGroupName('i', 1)), isTrue);
+  test('the group follows the account, not only the install id', () {
+    expect(
+      coverGroupName('i', 'install:1'),
+      isNot(coverGroupName('i', 'install:2')),
+    );
+    expect(coverGroupName('i', 'install:1'), coverGroupName('i', 'install:1'));
+    expect(isCoverGroupName(coverGroupName('i', 'install:1')), isTrue);
+  });
+
+  test('a source without an account has one stable folder', () {
+    expect(coverGroupName('i', null), coverGroupName('i', null));
+    expect(coverGroupName('i', null), isNot(coverGroupName('j', null)));
+    expect(coverGroupName('i', null), isNot(coverGroupName('i', '')));
+    expect(isCoverGroupName(coverGroupName('i', null)), isTrue);
   });
 
   test('joining ids cannot make two groups collide', () {
-    expect(coverGroupName('a|1', 2), isNot(coverGroupName('a', 12)));
+    expect(coverGroupName('a|+x', null), isNot(coverGroupName('a', 'x')));
+    expect(coverGroupName('a|-', null), isNot(coverGroupName('a', null)));
   });
 
   test('a file name round trips', () {

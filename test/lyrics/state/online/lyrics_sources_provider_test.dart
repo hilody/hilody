@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/app_database.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:kanaru/src/lyrics/domain/online/playing_source_row.dart';
 import 'package:kanaru/src/lyrics/domain/online/source_prefs.dart';
 import 'package:kanaru/src/lyrics/state/lyrics_settings.dart';
 import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
@@ -240,6 +241,7 @@ void main() {
       final actions = container.read(lyricsSourceActionsProvider);
       await actions.setEnabled(testInstallId(2), true);
       expect(settings.read('lyrics.online_sources'), [
+        {'id': playingSourceId, 'on': true},
         {'id': testInstallId(1), 'on': false},
         {'id': testInstallId(2), 'on': true},
       ]);
@@ -276,6 +278,7 @@ void main() {
       ]);
       expect(names(), ['One', 'Two', 'Three']);
       expect(settings.read('lyrics.online_sources'), [
+        {'id': playingSourceId, 'on': true},
         for (final n in [1, 2, 3]) {'id': testInstallId(n), 'on': false},
       ]);
     });
@@ -311,6 +314,136 @@ void main() {
       await actions.reorder([testInstallId(1)]);
       await actions.reorder(['gone']);
       expect(settings.read('lyrics.online_sources'), isNull);
+    });
+  });
+
+  group('the whole list', () {
+    List<String> ids() => [
+      for (final s in container.read(lyricsSourceListProvider)) s.id,
+    ];
+
+    List<Object?> stored() =>
+        settings.read('lyrics.online_sources')! as List<Object?>;
+
+    Future<void> listed() async {
+      container.listen(lyricsSourceListProvider, (_, _) {});
+      await pumpEventQueue();
+    }
+
+    test('nothing saved: the row is first and on', () async {
+      await install(1, _lyricsManifest('One'));
+      await install(2, _lyricsManifest('Two'));
+      await listed();
+      expect(ids(), [playingSourceId, testInstallId(1), testInstallId(2)]);
+      expect(container.read(lyricsSourceListProvider).first.enabled, isTrue);
+      // Reading writes nothing.
+      expect(settings.read('lyrics.online_sources'), isNull);
+    });
+
+    test('lyricsSourcesProvider stays plugins only', () async {
+      await install(1, _lyricsManifest('One'));
+      await settled();
+      expect(
+        [for (final s in container.read(lyricsSourcesProvider)) s.id],
+        [testInstallId(1)],
+      );
+    });
+
+    test('a toggle keeps the row where it is', () async {
+      await install(1, _lyricsManifest('One'));
+      await install(2, _lyricsManifest('Two'));
+      await container.read(lyricsOnlineSourcesProvider.notifier).set([
+        SourcePref(testInstallId(2), on: true),
+        const SourcePref(playingSourceId, on: false),
+        SourcePref(testInstallId(1), on: true),
+      ]);
+      await listed();
+      await container
+          .read(lyricsSourceActionsProvider)
+          .setEnabled(testInstallId(1), false);
+      expect(stored(), [
+        {'id': testInstallId(2), 'on': true},
+        {'id': playingSourceId, 'on': false},
+        {'id': testInstallId(1), 'on': false},
+      ]);
+    });
+
+    test('the row can be switched like a plugin', () async {
+      await install(1, _lyricsManifest('One'));
+      await listed();
+      final actions = container.read(lyricsSourceActionsProvider);
+      expect(await actions.setEnabled(playingSourceId, false), isTrue);
+      expect(container.read(lyricsSourceListProvider).first.enabled, isFalse);
+      expect(await actions.setEnabled(playingSourceId, false), isFalse);
+    });
+
+    test('a drag of plugin ids keeps the row at its index', () async {
+      await install(1, _lyricsManifest('One'));
+      await install(2, _lyricsManifest('Two'));
+      await install(3, _lyricsManifest('Three'));
+      await container.read(lyricsOnlineSourcesProvider.notifier).set([
+        SourcePref(testInstallId(1), on: true),
+        const SourcePref(playingSourceId, on: true),
+        SourcePref(testInstallId(2), on: true),
+        SourcePref(testInstallId(3), on: true),
+      ]);
+      await listed();
+      await container.read(lyricsSourceActionsProvider).reorder([
+        testInstallId(3),
+        testInstallId(2),
+        testInstallId(1),
+      ]);
+      expect(ids(), [
+        testInstallId(3),
+        playingSourceId,
+        testInstallId(2),
+        testInstallId(1),
+      ]);
+    });
+
+    test('a drag that includes the row moves it', () async {
+      await install(1, _lyricsManifest('One'));
+      await listed();
+      await container.read(lyricsSourceActionsProvider).reorder([
+        testInstallId(1),
+        playingSourceId,
+      ]);
+      expect(ids(), [testInstallId(1), playingSourceId]);
+    });
+
+    test(
+      'an install and an uninstall write nothing and keep the row',
+      () async {
+        await install(1, _lyricsManifest('One'));
+        await container.read(lyricsOnlineSourcesProvider.notifier).set([
+          SourcePref(testInstallId(1), on: true),
+          const SourcePref(playingSourceId, on: false),
+        ]);
+        await listed();
+        await install(2, _lyricsManifest('Two'));
+        await pumpEventQueue();
+        await container.read(pluginRowsProvider).remove(testInstallId(1));
+        await pumpEventQueue();
+        expect(ids(), [playingSourceId, testInstallId(2)]);
+        expect(container.read(lyricsSourceListProvider).first.enabled, isFalse);
+        expect(stored(), [
+          {'id': testInstallId(1), 'on': true},
+          {'id': playingSourceId, 'on': false},
+        ]);
+      },
+    );
+
+    test('nothing is written before the plugin list is loaded', () async {
+      await container.read(lyricsOnlineSourcesProvider.notifier).set([
+        SourcePref(testInstallId(1), on: true),
+        const SourcePref(playingSourceId, on: true),
+      ]);
+      final before = stored();
+      expect(container.read(lyricsSourcesLoadedProvider), isFalse);
+      final actions = container.read(lyricsSourceActionsProvider);
+      expect(await actions.setEnabled(playingSourceId, false), isFalse);
+      await actions.reorder([playingSourceId, testInstallId(1)]);
+      expect(stored(), before);
     });
   });
 }

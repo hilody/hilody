@@ -9,5 +9,5 @@ import '../domain/image_file_picker.dart';
 /// Image picker of the running platform. Tests override it.
 final imageFilePickerProvider = Provider<ImageFilePicker>((ref) {
   if (Platform.isAndroid) return AndroidImageFilePicker();
-  return LinuxImageFilePicker();
+  return LinuxImageFilePicker(copies: Platform.isIOS);
 });

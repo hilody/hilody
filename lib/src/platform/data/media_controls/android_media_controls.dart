@@ -10,7 +10,7 @@ import 'android_media_handler.dart';
 
 final _log = Logger('android.media_controls');
 
-/// [MediaControls] on Android: a media notification and lock screen through
+/// [MediaControls] on Android and iOS: a media notification and lock screen through
 /// `audio_service`, and audio focus through `audio_session`.
 ///
 /// The handler exists from launch (the session must be initialised once per

@@ -85,6 +85,80 @@ void main() {
         }
       });
 
+      testWidgets('a music source from a repository says its songs stay and '
+          'play again after a reinstall', (tester) async {
+        final ops = FakeInstallOps()
+          ..preview = const RemovePreview(
+            installId: 'id-demo',
+            name: 'Demo',
+            author: 'someone',
+            version: 3,
+            kind: PluginKind.streaming,
+            fromRepository: true,
+          );
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
+        );
+        expect(find.text('Kept'), findsOneWidget);
+        expect(
+          find.text(
+            'Songs of this source in playlists, Favorites and history '
+            '(they cannot play until it is installed again)',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Covers already downloaded for those songs'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('a music source from a file or a link promises no replay', (
+        tester,
+      ) async {
+        final ops = FakeInstallOps()
+          ..preview = const RemovePreview(
+            installId: 'id-demo',
+            name: 'Demo',
+            author: 'someone',
+            version: 3,
+            kind: PluginKind.streaming,
+          );
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
+        );
+        expect(
+          find.text('Songs of this source in playlists, Favorites and history'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('installed again'), findsNothing);
+        expect(
+          find.text('Covers already downloaded for those songs'),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('the Vietnamese lines are the drawn ones', (tester) async {
+        final l10n = await AppLocalizations.delegate.load(const Locale('vi'));
+        expect(
+          l10n.pluginsRemoveKeepSongsAgain,
+          'Bài của nguồn này trong playlist, Yêu thích và lịch sử '
+          '(không phát được tới khi cài lại)',
+        );
+        expect(
+          l10n.pluginsRemoveKeepSongs,
+          'Bài của nguồn này trong playlist, Yêu thích và lịch sử',
+        );
+        expect(l10n.pluginsRemoveKeepCovers, 'Ảnh bìa đã tải của các bài đó');
+        expect(l10n.pluginsRemoveKeep, 'Vẫn giữ');
+      });
+
       testWidgets('ai-chat removal lists conversations under Kept', (
         tester,
       ) async {

@@ -48,14 +48,18 @@ class InstallRunQueue {
   /// priority waiter cancels its token, and if the result then satisfies
   /// [preemptedIf] (a throwing predicate counts as no) the call waits again
   /// (after the priority waiters, before the others) and runs once more; cut
-  /// twice it is [QueuePreempted]. A run that finished before the cut landed
-  /// is kept, and the caller's own cancel wins: [QueueRan], no re-run.
+  /// twice it is [QueuePreempted]. With [yieldsToPriority] any priority
+  /// waiter cuts the body, urgent or not (also one already waiting when the
+  /// body starts), and the second wait is limited by [maxWait] again. A run
+  /// that finished before the cut landed is kept, and the caller's own cancel
+  /// wins: [QueueRan], no re-run.
   Future<QueueResult<T>> run<T>(
     String installId,
     Future<T> Function(RunCancel turn) body, {
     bool priority = false,
     bool urgent = false,
     bool Function(T result)? preemptedIf,
+    bool yieldsToPriority = false,
     CancelToken? cancel,
     Duration? maxWait,
   }) async {
@@ -72,8 +76,13 @@ class InstallRunQueue {
     var cuts = 0;
     while (true) {
       final lane = _lanes[installId]!;
-      final flight = _Flight(preemptible: preemptedIf != null);
-      lane.flight = flight;
+      final flight = _Flight(
+        preemptible: preemptedIf != null,
+        yieldsToPriority: yieldsToPriority,
+      );
+      // The slot passed to this call before it got here: a waiter that joined
+      // in between saw no flight to cut.
+      lane.begin(flight);
       final unlink = cancel?.listen(flight.turn.cancel);
       final T result;
       try {
@@ -96,7 +105,13 @@ class InstallRunQueue {
       if (++cuts == 1) lane.addResumed(again);
       _release(installId);
       if (cuts > 1) return QueuePreempted<T>();
-      if (await _wait(lane, again, cancel, null) == _Turn.cancelled) {
+      final second = await _wait(
+        lane,
+        again,
+        cancel,
+        yieldsToPriority ? maxWait : null,
+      );
+      if (second == _Turn.cancelled) {
         return QueueCancelled<T>();
       }
     }
@@ -154,10 +169,13 @@ class _Waiter {
 }
 
 class _Flight {
-  _Flight({required this.preemptible});
+  _Flight({required this.preemptible, required this.yieldsToPriority});
 
   final turn = RunCancel();
   final bool preemptible;
+
+  /// Any priority waiter cuts this flight, not only an urgent one.
+  final bool yieldsToPriority;
   bool cut = false;
 }
 
@@ -173,6 +191,7 @@ class _Lane {
       _cutFlight();
     } else if (w.priority) {
       _insertAfterPriority(w);
+      _cutFlight(any: true);
     } else {
       _waiters.add(w);
     }
@@ -186,9 +205,23 @@ class _Lane {
     _waiters.insert(at < 0 ? _waiters.length : at, w);
   }
 
-  void _cutFlight() {
+  /// Starts [f]; one that a waiting call would already cut is cut at once.
+  void begin(_Flight f) {
+    flight = f;
+    if (_waiters.any((w) => w.urgent)) {
+      _cutFlight();
+    } else if (_waiters.any((w) => w.priority)) {
+      _cutFlight(any: true);
+    }
+  }
+
+  /// Cuts the flight in progress when it can be cut by this kind of waiter:
+  /// an urgent one cuts every preemptible flight, any priority one only a
+  /// flight that yields to priority.
+  void _cutFlight({bool any = false}) {
     final f = flight;
     if (f == null || !f.preemptible || f.cut) return;
+    if (any && !f.yieldsToPriority) return;
     f.cut = true;
     f.turn.cancel();
   }

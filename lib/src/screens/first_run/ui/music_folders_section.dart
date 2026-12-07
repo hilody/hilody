@@ -110,6 +110,9 @@ class _MusicFoldersSectionState extends ConsumerState<MusicFoldersSection>
     required bool shown,
   }) {
     final folders = ref.watch(musicFoldersProvider);
+    final dialog =
+        ref.watch(localAudioCatalogProvider).folderChoice ==
+        FolderChoice.systemDialog;
     // Android is indexing: the card and the sheet share one run.
     final scanning =
         android && ref.watch(mediaIndexRefreshProvider) is IndexRefreshRunning;
@@ -133,7 +136,7 @@ class _MusicFoldersSectionState extends ConsumerState<MusicFoldersSection>
       SetupAddRow(
         icon: KIcons.folderAdd,
         label: Text(
-          android ? l10n.scanSetupAddFolder : l10n.scanSetupAddFolderDialog,
+          dialog ? l10n.scanSetupAddFolderDialog : l10n.scanSetupAddFolder,
         ),
         onTap: busy || scanning ? null : _add,
       ),
