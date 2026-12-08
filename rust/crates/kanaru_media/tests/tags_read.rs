@@ -38,6 +38,9 @@ fn an_mp4_file_gives_the_codec_inside_it() {
     for (name, codec, lossless) in [
         ("tone.aac.m4a", "AAC", false),
         ("tone.alac.m4a", "ALAC", true),
+        ("tone.flac.m4a", "FLAC", true),
+        // Not a codec lofty names.
+        ("tone.opus.m4a", "MP4", false),
     ] {
         let tags = read(&dir.join(name)).expect(name);
         assert_eq!(tags.codec.as_deref(), Some(codec), "{name}");

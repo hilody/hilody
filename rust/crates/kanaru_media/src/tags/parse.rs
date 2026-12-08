@@ -3,7 +3,7 @@
 //! parse.
 
 use std::fs::File;
-use std::io::{BufReader, Seek, SeekFrom};
+use std::io::BufReader;
 use std::path::Path;
 
 use lofty::config::{ParseOptions, ParsingMode};
@@ -27,7 +27,7 @@ pub(crate) fn probe(
     let mut reader = BufReader::new(file);
     let (_, parsed) = parse(&mut reader, path, parse_options(with_pictures))?;
     match parsed {
-        Ok(tagged) => Ok(Some(tagged)),
+        Ok(parsed) => Ok(Some(parsed.tagged)),
         Err(e) => {
             let error = from_parse_error(&e);
             if !error.is_transient() && is_tag_failure(&e) {
@@ -45,6 +45,14 @@ pub(super) fn parse_options(with_pictures: bool) -> ParseOptions {
         .parsing_mode(ParsingMode::BestAttempt)
 }
 
+/// A parsed file.
+pub(super) struct Parsed {
+    pub tagged: TaggedFile,
+    /// The codec inside an MP4 file; `None` for another format or a codec
+    /// lofty does not name. [`TaggedFile`] keeps only the container.
+    pub mp4_codec: Option<&'static str>,
+}
+
 /// The file type sniffed from the content of `reader` (the extension of
 /// `path` as a hint) and lofty's parse of it. The reader is borrowed, so it
 /// is still there after a failed parse. `Err`: the sniff itself failed.
@@ -52,7 +60,7 @@ pub(super) fn parse(
     reader: &mut BufReader<File>,
     path: &Path,
     options: ParseOptions,
-) -> Result<(Option<FileType>, Result<TaggedFile, FileParseError>), MediaError> {
+) -> Result<(Option<FileType>, Result<Parsed, FileParseError>), MediaError> {
     let probe = match FileType::from_path(path) {
         Some(file_type) => Probe::with_file_type(reader, file_type),
         None => Probe::new(reader),
@@ -62,31 +70,27 @@ pub(super) fn parse(
         .guess_file_type()
         .map_err(|e| from_sniff_error(&e))?;
     let file_type = probe.file_type();
-    Ok((file_type, probe.read()))
+    let parsed = if file_type == Some(FileType::Mp4) {
+        // What `Probe::read` does for this type, with the codec kept.
+        Mp4File::read_from(probe.into_inner(), options).map(|file| Parsed {
+            mp4_codec: codec_name(file.properties().codec()),
+            tagged: file.into(),
+        })
+    } else {
+        probe.read().map(|tagged| Parsed {
+            tagged,
+            mp4_codec: None,
+        })
+    };
+    Ok((file_type, parsed))
 }
 
-/// The codec inside an MP4 file that already parsed once: lofty's general
-/// parse keeps only the container. `Ok(None)`: not one lofty knows. `Err`: a
-/// transient I/O error, so the scan reads the file again later.
-pub(super) fn mp4_codec(reader: &mut BufReader<File>) -> Result<Option<&'static str>, MediaError> {
-    reader.seek(SeekFrom::Start(0)).map_err(MediaError::from)?;
-    let options = parse_options(false).read_tags(false);
-    let file = match Mp4File::read_from(reader, options) {
-        Ok(file) => file,
-        Err(e) => {
-            let error = from_parse_error(&e);
-            return if error.is_transient() {
-                Err(error)
-            } else {
-                Ok(None)
-            };
-        }
-    };
-    Ok(match file.properties().codec() {
-        Some(Mp4Codec::AAC) => Some("AAC"),
-        Some(Mp4Codec::ALAC) => Some("ALAC"),
-        Some(Mp4Codec::MP3) => Some("MP3"),
-        Some(Mp4Codec::FLAC) => Some("FLAC"),
+fn codec_name(codec: Option<Mp4Codec>) -> Option<&'static str> {
+    match codec? {
+        Mp4Codec::AAC => Some("AAC"),
+        Mp4Codec::ALAC => Some("ALAC"),
+        Mp4Codec::MP3 => Some("MP3"),
+        Mp4Codec::FLAC => Some("FLAC"),
         _ => None,
-    })
+    }
 }

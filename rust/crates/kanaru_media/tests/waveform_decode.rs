@@ -6,6 +6,8 @@
 //! `ffmpeg -f lavfi -i "aevalsrc='if(lt(t,0.5),0,0.5*sin(2*PI*440*t))':s=16000:d=1"
 //! -ac 1 -map_metadata -1 -flags:a +bitexact -fflags +bitexact tone.<ext>` and
 //! the codec flags `-c:a libmp3lame|flac|libvorbis|aac|alac|libopus`.
+//! `tone.flac.m4a` and `tone.opus.m4a` (the first 0.3 s, `-f mp4`) are only for
+//! the codec names in `tags_read.rs`.
 
 mod waveform_support;
 

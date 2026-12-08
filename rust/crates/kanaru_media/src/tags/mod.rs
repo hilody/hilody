@@ -12,7 +12,7 @@ mod parse;
 mod tags_fallback;
 
 pub(crate) use parse::probe;
-use parse::{mp4_codec, parse, parse_options};
+use parse::{parse, parse_options, Parsed};
 
 use std::fs::File;
 use std::io::BufReader;
@@ -103,8 +103,8 @@ pub fn read_tags(
     let mut reader = BufReader::new(file);
     let options = parse_options(false);
     let (file_type, parsed) = parse(&mut reader, path, options)?;
-    let tagged = match parsed {
-        Ok(tagged) => tagged,
+    let Parsed { tagged, mp4_codec } = match parsed {
+        Ok(parsed) => parsed,
         Err(e) => {
             let error = errors::from_parse_error(&e);
             if error.is_transient() {
@@ -123,10 +123,8 @@ pub fn read_tags(
         Some(tagged.properties()),
         tagged.primary_tag().or_else(|| tagged.first_tag()),
     );
-    if tagged.file_type() == FileType::Mp4 {
-        if let Some(codec) = mp4_codec(&mut reader)? {
-            tags.codec = Some(codec.to_owned());
-        }
+    if let Some(codec) = mp4_codec {
+        tags.codec = Some(codec.to_owned());
     }
     Ok(tags)
 }
