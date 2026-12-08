@@ -27,7 +27,8 @@ List<OnlineCard> shelfTracks(PageSection section) {
 
 /// The sliver of a `shelf` section: a sideways row of [OnlineCardTile]s. A
 /// track card plays the shelf's tracks from it on [listKey]. [onSeeAll] adds
-/// the `›` of the title (null: a plain title). [page] is the album, playlist
+/// the `›` of the title (null: a plain title); [onlyLabel] names it when it
+/// selects a chip. [page] is the album, playlist
 /// or artist page the shelf is on (null: none, the queue is the plugin's).
 List<Widget> shelfSlivers(
   BuildContext context,
@@ -35,6 +36,7 @@ List<Widget> shelfSlivers(
   required OnlineListKey listKey,
   required OnlinePlayPage? page,
   VoidCallback? onSeeAll,
+  String? onlyLabel,
 }) {
   final l10n = AppLocalizations.of(context);
   final desktop = FormFactor.of(context) == FormFactor.desktop;
@@ -53,8 +55,8 @@ List<Widget> shelfSlivers(
           height: width + footer,
           padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
           onSeeAll: onSeeAll,
-          seeAllTooltip: l10n.libraryShelfSeeAll,
-          seeAllLabel: l10n.onlineSeeAllOf(section.title ?? ''),
+          seeAllTooltip: onlyLabel ?? l10n.libraryShelfSeeAll,
+          seeAllLabel: onlyLabel ?? l10n.onlineSeeAllOf(section.title ?? ''),
           itemBuilder: (_, i) => Consumer(
             builder: (context, ref, _) => OnlineCardTile(
               card: section.cards[i],

@@ -190,6 +190,9 @@ void main() {
       },
     );
     expect(find.byType(OnlineCardRow), findsNWidgets(5));
+    // The › that picks a chip says so, not "see all".
+    expect(find.bySemanticsLabel('Chỉ bài hát'), findsOneWidget);
+    expect(find.bySemanticsLabel('Xem tất cả: Songs'), findsNothing);
     // The paging section is cut on screen: it does not page.
     expect(
       (page.harness.container.read(
@@ -222,6 +225,8 @@ void main() {
       ),
     );
     await _open(tester, view, chips: {'playlists': _gridView()});
+    expect(find.bySemanticsLabel('Chỉ playlists'), findsOneWidget);
+    expect(find.bySemanticsLabel('Xem tất cả: Playlists'), findsNothing);
     await tester.tap(iconButton(KIcons.chevronRight));
     await tester.pumpAndSettle();
     _expectChip(tester, 'Playlists', on: true);

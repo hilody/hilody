@@ -131,6 +131,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
           .select((v) => v is SearchResults ? v.filters : const <PageFilter>[]),
     );
     final chipInputs = {for (final f in filters) f.input};
+    final chipTitles = {for (final f in filters) f.input: f.title};
     // Keeps the "playing" mark alive for every row-less page too (a top
     // card or a shelf plays without any song row listening).
     ref.watch(playedIdsProvider(SearchListKey(widget.searchKey)));
@@ -175,6 +176,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
                   searchKey: widget.searchKey,
                   sourceName: widget.sourceName,
                   chipInputs: chipInputs,
+                  chipTitles: chipTitles,
                   onChip: widget.onChip,
                   onPlay: _play,
                   onRetry: _retry,

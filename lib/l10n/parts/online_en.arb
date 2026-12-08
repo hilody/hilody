@@ -294,6 +294,15 @@
       }
     }
   },
+  "onlineSeeOnlySongs": "Only songs",
+  "onlineSeeOnlyKind": "Only {title}",
+  "@onlineSeeOnlyKind": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "onlineEndOfList": "End of list",
   "onlineTopSongsTitle": "Top songs",
   "onlineDetailSongCount": "{count, plural, =1{1 song} other{{count} songs}}",
