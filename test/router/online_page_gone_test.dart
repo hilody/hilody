@@ -135,6 +135,38 @@ void main() {
         await unmountApp(tester);
       });
 
+      testWidgets('a page already waiting under a dialog stays while its tab '
+          'is hidden and leaves when the tab is shown', (tester) async {
+        final rig = await pumpOverTabs(tester, wide: wide);
+        await rig.go(_favorites);
+        await rig.pushArtist();
+        showDialog<void>(
+          context: tester.element(rig.artistPage),
+          builder: (_) => const AlertDialog(title: Text('a dialog')),
+        );
+        await tester.pumpAndSettle();
+
+        // The page is built and waiting for the dialog; then its tab goes.
+        await rig.setInstalled(false);
+        expect(rig.artistPage, findsOneWidget);
+        rig.router.go('/');
+        await tester.pumpAndSettle();
+        expect(rig.hiddenArtistPages, findsOneWidget);
+
+        // The dialog closes while the tab is hidden: the page does not leave.
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pumpAndSettle();
+        expect(find.text('a dialog'), findsNothing);
+        expect(rig.hiddenArtistPages, findsOneWidget);
+
+        await rig.returnToPlaylists();
+        expect(rig.hiddenArtistPages, findsNothing);
+        expect(rig.base, _favorites);
+        expect(rig.pushed, isEmpty);
+        expect(rig.favoritesPage, findsOneWidget);
+        await unmountApp(tester);
+      });
+
       testWidgets('a page above the shell stays; the page leaves when it '
           'closes', (tester) async {
         final rig = await pumpOverTabs(tester, wide: wide);
