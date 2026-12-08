@@ -96,6 +96,37 @@ void main() {
     });
   });
 
+  group('title tag', () {
+    testWidgets('is a tertiary pill', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(host(_card()));
+      final scheme = Theme.of(tester.element(find.byType(KMediaCard)))
+          .colorScheme;
+      final pill = tester.widget<DecoratedBox>(
+        find
+            .ancestor(of: find.text('tag'), matching: find.byType(DecoratedBox))
+            .first,
+      );
+      expect(
+        (pill.decoration as BoxDecoration).color,
+        scheme.tertiaryContainer,
+      );
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('keeps the row height and fits at $scale x', (tester) async {
+        useWindow(tester, const Size(400, 800));
+        await tester.pumpWidget(host(_card(), textScale: scale));
+        expect(find.text('tag'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getSize(find.byType(KMediaCard)).height,
+          closeTo(KMediaCard.extentOf(TextScaler.linear(scale)), 0.5),
+        );
+      });
+    }
+  });
+
   group('extentOf', () {
     for (final scale in [1.0, 1.3, 1.5]) {
       testWidgets('matches the laid-out height at $scale x', (tester) async {

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
+import '../pro_badge.dart';
 import '../k_skeleton_line.dart';
 
 /// Text sizes and line heights of a media card, shared by the text column and
@@ -63,7 +64,7 @@ class KMediaCardText extends StatelessWidget {
   /// Colour of the title.
   final Color ink;
 
-  /// Colour of the tag and the lines under the title.
+  /// Colour of the lines under the title.
   final Color soft;
 
   /// Colour of [line3] when it differs from [soft] (the missing-file error).
@@ -144,11 +145,7 @@ class KMediaCardText extends StatelessWidget {
         ),
         if (titleLabel != null) ...[
           const KGap(KSpace.x2),
-          Text(
-            titleLabel!,
-            maxLines: 1,
-            style: textTheme.labelSmall?.copyWith(color: soft),
-          ),
+          ProBadge(label: titleLabel!),
         ],
       ],
     );
