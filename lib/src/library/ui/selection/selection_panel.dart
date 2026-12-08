@@ -29,7 +29,10 @@ import 'selection_row.dart';
 /// all songs of the screen, and open / collapse. Open, it lists the selected
 /// songs in play order, which can be dragged to reorder.
 class SelectionPanel extends ConsumerWidget {
-  const SelectionPanel({super.key});
+  const SelectionPanel({super.key, this.docked = false});
+
+  /// Passed on to [KSelectionPanel.docked].
+  final bool docked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -44,6 +47,7 @@ class SelectionPanel extends ConsumerWidget {
     return SelectionBackScope(
       child: KSelectionPanel(
         semanticLabel: l10n.libraryPanelLabel,
+        docked: docked,
         expanded: expanded,
         bodyHeight: count * extent,
         header: const _PanelHeader(),

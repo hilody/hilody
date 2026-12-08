@@ -16,11 +16,15 @@ import 'selection_panel.dart';
 /// The desktop slot is a centred, 440 wide box: the empty slot and the space
 /// beside the panel pass clicks to the page.
 class LibrarySelectionBar extends ConsumerWidget {
-  const LibrarySelectionBar({super.key});
+  const LibrarySelectionBar({super.key, this.docked = false});
+
+  /// The panel is a block of the mobile shell's dock (its own look); false in
+  /// the queue sheet and on desktop.
+  final bool docked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!ref.watch(hasSelectionProvider)) return const SizedBox.shrink();
-    return const SelectionPanel();
+    return SelectionPanel(docked: docked);
   }
 }

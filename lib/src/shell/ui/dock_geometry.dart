@@ -4,8 +4,12 @@ import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 /// Gap between two blocks of the mobile dock, and the least gap between the
-/// last block and the side or bottom edges.
+/// last block and the bottom edge.
 const double dockGap = KSpace.x2;
+
+/// Distance of every dock block from the left and right edges, on top of the
+/// system insets.
+const double dockSideMargin = KSpace.x4;
 
 /// Room the dock leaves above itself for the page header and a two-line
 /// SnackBar (56 + 83): an expanded selection panel never takes it.
@@ -24,27 +28,9 @@ double dockBottomGap(TargetPlatform platform, double systemInset) {
   return math.max(inset, dockGap);
 }
 
-/// Whether the dock puts the mini player and the bottom bar on one row: the
-/// width left after the left and right system insets is at least
-/// [KBreakpoints.compactSheet].
-bool dockIsWide(double width, double insetLeft, double insetRight) =>
-    width - insetLeft - insetRight >= KBreakpoints.compactSheet;
-
-/// Least and most width of the bottom bar in the one-row layout.
-const double dockBarMinWidth = 280;
-const double dockBarMaxWidth = 360;
-
-/// Room the mini player's title and artist keep before the bar takes more.
-const double dockMiniTextMin = 120;
-
-/// Width of the bottom bar in the one-row layout: as wide as possible
-/// ([dockBarMaxWidth] at most) while the mini player's text area keeps
-/// [dockMiniTextMin], never under [dockBarMinWidth].
-///
-/// [rowWidth] is the width of the row (both blocks and the [dockGap] between
-/// them); [miniChromeWidth] is the mini player's width without its text area.
-double dockBarWidth(double rowWidth, double miniChromeWidth) =>
-    (rowWidth - dockGap - miniChromeWidth - dockMiniTextMin).clamp(
-      dockBarMinWidth,
-      dockBarMaxWidth,
-    );
+/// Whether the dock shows the bottom bar: the width left after the left and
+/// right system insets is under [KBreakpoints.compactSheet]. From there the
+/// bar is gone and the mini player takes the whole row; every destination is
+/// reached from the sidebar.
+bool dockHasBar(double width, double insetLeft, double insetRight) =>
+    width - insetLeft - insetRight < KBreakpoints.compactSheet;

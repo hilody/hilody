@@ -906,7 +906,7 @@ mapping from status to card is the pure function `scanCardStateOf`
 `libraryScanCommandsProvider` and calls `ensureStartupWork()` only on a scanner that
 implements `ScanStartupWork`, so a scripted implementation of the commands starts
 nothing (no timers in widget tests). On the mobile shell Settings is the
-last button of the bottom bar.
+last row of the sidebar and, below 600 dp wide, the last button of the bottom bar.
 
 ## Settings keys
 

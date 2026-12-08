@@ -7,6 +7,7 @@ import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/ui/flight_source.dart';
 import 'package:kanaru/src/playback/ui/mini_carousel_math.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
+import 'package:kanaru/src/playback/ui/mini_player_body.dart';
 import 'package:kanaru/src/playback/ui/mini_player_carousel.dart';
 import 'package:kanaru/src/playback/ui/track_cover.dart';
 
@@ -175,6 +176,17 @@ void main() {
         lessThan(area.right),
         reason: 'T1 is coming in from the right',
       );
+      // Current entry and neighbour share the mini player's cover corners.
+      final covers = tester.widgetList<TrackCover>(
+        find.descendant(
+          of: find.byType(MiniPlayerCarousel),
+          matching: find.byType(TrackCover),
+        ),
+      );
+      expect(covers.length, greaterThanOrEqualTo(2));
+      for (final cover in covers) {
+        expect(cover.radius, MiniPlayerBody.coverRadius);
+      }
       await g.moveBy(Offset(area.width * 1.0, 0));
       await tester.pump();
       expect(
@@ -295,6 +307,18 @@ void main() {
         ),
         findsNWidgets(3),
       );
+      for (final cover in tester.widgetList<TrackCover>(
+        find.descendant(
+          of: find.byType(MiniPlayerCarousel),
+          matching: find.byType(TrackCover),
+        ),
+      )) {
+        expect(
+          cover.radius,
+          MiniPlayerBody.coverRadius,
+          reason: 'empty slot too',
+        );
+      }
       final shown = host.h.order().last;
       for (var i = 0; i < host.h.tracks.length; i++) {
         final title = find.text('T$i');

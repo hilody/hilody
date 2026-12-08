@@ -10,6 +10,7 @@ import '../state/player_controller.dart';
 import 'flight_source.dart';
 import 'mini_card_drag.dart';
 import 'mini_card_layer.dart';
+import 'mini_player_body.dart';
 import 'mini_player_carousel.dart';
 import 'mini_player_vertical.dart';
 import 'play_pause_button.dart';
@@ -17,7 +18,7 @@ import 'transport_buttons.dart';
 
 final _log = Logger('MiniPlayer');
 
-/// Mobile mini player: a 72 dp card with no outer margin; the dock around it
+/// Mobile mini player: a 72 dp card, radius [KRadius.floating], with no outer margin; the dock around it
 /// owns every gap and shows it only while a track is current.
 ///
 /// - Tap, Enter or Space: [onOpen]. A swipe up of more than 30 dp: [onOpen].
@@ -36,15 +37,9 @@ class MiniPlayer extends ConsumerStatefulWidget {
   static const double height = 72;
   static const double swipeDistance = 30;
 
-  /// Width of the card without its title and artist area: left padding,
-  /// cover, the gap after it, and the Play and Next buttons. The dock keeps
-  /// the text area at its least width from this.
-  static const double chromeWidth =
-      KSpace.x2 +
-      KMediaCard.coverSize +
-      KSpace.x3 +
-      (KIconSize.lg + 2 * KSpace.x2) +
-      KIconButton.defaultWidth;
+  /// Empty strip after Next that belongs to the card: a tap there opens Now
+  /// Playing like the other empty areas.
+  static const double endPadding = 6;
 
   final VoidCallback onOpen;
   final VoidCallback onOpenQueue;
@@ -107,13 +102,12 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     // The queue flight starts from this look (text sizes, cover corners).
     widget.flight?.look = FlightLook(
       title: KMediaCardMetrics.titleStyle(text),
       artist: KMediaCardMetrics.lineStyle(text),
-      coverRadius: KMediaCard.coverRadius,
+      coverRadius: MiniPlayerBody.coverRadius,
       prominentNext: false,
     );
     final l10n = AppLocalizations.of(context);
@@ -137,10 +131,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
         key: _vertical,
         onOpen: widget.onOpen,
         travel: MiniPlayer.height + KSpace.x2,
-        child: Material(
-          color: scheme.surfaceContainerHigh,
-          elevation: 3,
-          shadowColor: scheme.shadow,
+        child: KFloatingBlock(
           borderRadius: KRadius.floating,
           child: SizedBox(
             height: MiniPlayer.height,
@@ -181,6 +172,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
                       FlightPiece.next,
                       const NextButton(iconSize: KIconSize.md),
                     ),
+                    const SizedBox(width: MiniPlayer.endPadding),
                   ],
                 ),
               ],

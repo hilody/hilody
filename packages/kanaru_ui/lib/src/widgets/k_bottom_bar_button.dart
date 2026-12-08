@@ -10,7 +10,8 @@ import 'k_bottom_bar.dart';
 import 'k_focus_ring.dart';
 
 /// A button of [KBottomBar]: full bar height, the pill and icon centred. The
-/// pill is [KLayout.bottomBarPillWidth] wide but never wider than the button.
+/// pill is [KLayout.bottomBarPillWidth] wide but never wider than the button
+/// minus [KLayout.bottomBarPillGap].
 class KBottomBarButton extends StatefulWidget {
   const KBottomBarButton({
     super.key,

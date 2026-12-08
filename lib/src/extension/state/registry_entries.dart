@@ -4,7 +4,12 @@ import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderContainer;
 
-/// Entry of the navigation (bottom bar on mobile, sidebar on desktop).
+/// Entry of the navigation (sidebar on desktop and mobile, plus the bottom bar
+/// on mobile below 600 dp wide).
+///
+/// From 600 dp wide the mobile shell has no bar, so an item with
+/// `mobileTab: true` and `sidebar: false` is reachable only through its
+/// listed children, if it has any.
 class NavItem {
   const NavItem({
     required this.id,
@@ -55,7 +60,7 @@ class NavItem {
   /// [path].
   final String? parentId;
 
-  /// Listed in the desktop sidebar. False for Search and, once the six library
+  /// Listed in the sidebar of both shells. False for Search and, once the six library
   /// lists exist, for the Library tab.
   final bool sidebar;
 

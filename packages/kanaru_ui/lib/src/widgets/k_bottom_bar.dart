@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_layout.dart';
 import '../tokens/k_shape.dart';
+import 'k_floating_block.dart';
 import 'k_bottom_bar_button.dart';
 
 /// One button of a [KBottomBar]: an icon pair and the name that is its tooltip
@@ -18,10 +19,10 @@ class KBottomBarItem {
   final String label;
 }
 
-/// Floating icon-only navigation bar: [KLayout.bottomBar] tall, raised, with
-/// equal-width buttons inside a small side padding. A tight height from the parent
-/// (the one-row layout) wins over the default. The chosen button shows a pill and its filled icon;
-/// [selectedIndex] null highlights none.
+/// Floating icon-only navigation bar: [KLayout.bottomBar] tall, a full pill
+/// shape on a [KFloatingBlock], with equal-width buttons inside a small side
+/// padding. The chosen button shows a pill and its filled icon; [selectedIndex]
+/// null highlights none.
 ///
 /// The bar has no outer margin and no system-inset handling: its parent sets
 /// its width and position. No items renders nothing. Each button is a
@@ -42,12 +43,8 @@ class KBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      elevation: 3,
-      shadowColor: scheme.shadow,
-      color: scheme.surfaceContainerHigh,
-      shape: KShape.of(KRadius.floating),
+    return KFloatingBlock(
+      borderRadius: KRadius.full,
       child: SizedBox(
         height: KLayout.bottomBar,
         child: Padding(

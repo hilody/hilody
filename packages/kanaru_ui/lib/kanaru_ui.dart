@@ -47,6 +47,7 @@ export 'src/widgets/k_empty_page.dart';
 export 'src/widgets/k_equalizer_icon.dart';
 export 'src/widgets/k_fab.dart';
 export 'src/widgets/k_fab_menu.dart';
+export 'src/widgets/k_floating_block.dart';
 export 'src/widgets/k_focus_ring.dart';
 export 'src/widgets/k_gap.dart';
 export 'src/widgets/k_help_icon.dart';

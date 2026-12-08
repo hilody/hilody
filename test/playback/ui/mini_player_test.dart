@@ -13,6 +13,7 @@ import 'package:kanaru/src/playback/ui/track_cover.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/play_intent.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/playback/ui/flight_source.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/playback/ui/mini_player_body.dart';
 import 'package:kanaru/src/playback/ui/mini_seek_band.dart';
@@ -177,15 +178,62 @@ void main() {
     (w) => w is SizedBox && w.height == MiniPlayer.height,
   );
 
-  testWidgets('card is 72 dp high with a 56 dp cover of the row radius', (
+  testWidgets('card is 72 dp high, radius 24, a 56 dp cover of radius 16', (
     tester,
   ) async {
-    await pumpWithPlayer(tester, _player([]));
+    final flight = FlightSource();
+    await pumpWithPlayer(
+      tester,
+      Align(
+        alignment: Alignment.bottomCenter,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: MiniPlayer(onOpen: () {}, onOpenQueue: () {}, flight: flight),
+        ),
+      ),
+    );
     expect(MiniPlayer.height, 72);
     expect(tester.getSize(card()).height, 72);
     final cover = tester.widget<TrackCover>(find.byType(TrackCover));
     expect(cover.dimension, KMediaCard.coverSize);
-    expect(cover.radius, KMediaCard.coverRadius);
+    expect(cover.radius, const BorderRadius.all(Radius.circular(16)));
+    expect(cover.radius, MiniPlayerBody.coverRadius);
+    expect(flight.look!.coverRadius, MiniPlayerBody.coverRadius);
+    // Song rows keep their own corner.
+    expect(KMediaCard.coverRadius, isNot(MiniPlayerBody.coverRadius));
+    final material = tester.widget<Material>(
+      find
+          .descendant(
+            of: find.byType(KFloatingBlock),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(material.elevation, 0);
+    expect(
+      material.shape,
+      RoundedRectangleBorder(borderRadius: KRadius.floating),
+    );
+    expect(KRadius.floating.topLeft, const Radius.circular(24));
+  });
+
+  testWidgets('the card ends 6 dp after Next', (tester) async {
+    await pumpWithPlayer(tester, _player([]));
+    final next = tester.getRect(byIconButton('Next'));
+    final card = tester.getRect(find.byType(KFloatingBlock));
+    expect(card.right - next.right, MiniPlayer.endPadding);
+    expect(MiniPlayer.endPadding, 6);
+  });
+
+  testWidgets('a tap in the 6 dp strip after Next opens Now Playing', (
+    tester,
+  ) async {
+    final events = <String>[];
+    await pumpWithPlayer(tester, _player(events));
+    final next = tester.getRect(byIconButton('Next'));
+    await tester.tapAt(Offset(next.right + 3, next.center.dy));
+    await tester.pump();
+    expect(events, ['open']);
   });
 
   for (final scale in [1.5, 2.0, 3.0]) {

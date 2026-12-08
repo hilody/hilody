@@ -113,12 +113,12 @@ void main() {
             reason: '$sel $mini block $i',
           );
         }
-        // 8 from the bottom edge and from the sides; nothing above the top
+        // 8 from the bottom edge, 16 from the sides; nothing above the top
         // block (the dock is exactly as tall as its content).
         final last = _rect(tester, shown.last);
         expect(800 - last.bottom, 8);
-        expect(last.left, 8);
-        expect(400 - last.right, 8);
+        expect(last.left, 16);
+        expect(400 - last.right, 16);
         final dock = tester.getRect(find.byType(MobileDock));
         expect(_rect(tester, shown.first).top, dock.top);
       });
@@ -176,13 +176,13 @@ void main() {
   });
 
   group('system insets', () {
-    testWidgets('left 47 and right 48 plus 8 at the sides', (tester) async {
+    testWidgets('left 47 and right 48 plus 16 at the sides', (tester) async {
       _view(tester, left: 47, right: 48);
       await tester.pumpWidget(_dockHost(mini: true, bar: true));
       for (final key in [_mini, _bar]) {
         final r = _rect(tester, key);
-        expect(r.left, 55, reason: '$key');
-        expect(400 - r.right, 56, reason: '$key');
+        expect(r.left, 63, reason: '$key');
+        expect(400 - r.right, 64, reason: '$key');
       }
     });
 
@@ -300,7 +300,6 @@ void main() {
                 ),
               ),
               miniPlayer: const SizedBox(key: _mini, height: 72),
-              bottomBar: const SizedBox(key: _bar, height: 56),
             ),
           ),
         ),
@@ -316,8 +315,35 @@ void main() {
     expect(snack.top, greaterThanOrEqualTo(24 + 56));
     expect(snack.bottom, lessThanOrEqualTo(dock.top));
     expect(_rect(tester, _sel).height, 56);
-    expect(_rect(tester, _bar).bottom, lessThanOrEqualTo(393 - 8));
+    expect(_rect(tester, _mini).bottom, lessThanOrEqualTo(393 - 8));
     await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  for (final bar in [true, false]) {
+    testWidgets('a window too short for every block cuts the top, not the '
+        'last block (${bar ? 'with' : 'without'} a bar)', (tester) async {
+      _view(tester, size: const Size(400, 160), bottom: 48);
+      await tester.pumpWidget(_dockHost(mini: true, selection: true, bar: bar));
+      expect(tester.takeException(), isNull);
+      final last = _rect(tester, bar ? _bar : _mini);
+      expect(last.bottom, 160 - 48);
+      expect(last.top, greaterThanOrEqualTo(0));
+      final dock = tester.getRect(find.byType(MobileDock));
+      expect(dock.top, greaterThanOrEqualTo(0));
+      expect(dock.bottom, lessThanOrEqualTo(160));
+    });
+  }
+
+  testWidgets('below 600 the bar does not move when a song starts or ends', (
+    tester,
+  ) async {
+    _view(tester, size: const Size(599, 800));
+    await tester.pumpWidget(_dockHost(bar: true));
+    final before = _rect(tester, _bar);
+    await tester.pumpWidget(_dockHost(bar: true, mini: true));
+    expect(_rect(tester, _bar), before);
+    await tester.pumpWidget(_dockHost(bar: true));
+    expect(_rect(tester, _bar), before);
   });
 
   group('inside the shell', () {
@@ -425,8 +451,8 @@ void main() {
       await pumpShell(tester, song: true);
       double pad() =>
           MediaQuery.paddingOf(tester.element(find.text('page /'))).bottom;
-      // 72 + 8 + 56 + 8.
-      expect(pad(), 144);
+      // 72 + 8 + 60 + 8.
+      expect(pad(), 148);
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
       expect(bottomBar(), findsNothing);
@@ -434,7 +460,7 @@ void main() {
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pumpAndSettle();
       expect(bottomBar(), findsOneWidget);
-      expect(pad(), 144);
+      expect(pad(), 148);
     });
   });
 }

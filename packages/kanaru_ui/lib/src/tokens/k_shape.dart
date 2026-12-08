@@ -10,8 +10,9 @@ abstract final class KRadius {
   static const BorderRadius lg = BorderRadius.all(Radius.circular(20));
   static const BorderRadius xl = BorderRadius.all(Radius.circular(28));
 
-  /// Blocks that float above a page: the mini player and the bottom bar.
-  static const BorderRadius floating = BorderRadius.all(Radius.circular(14));
+  /// Cards of the mobile dock: the mini player and the docked selection
+  /// panel. The bottom bar is a stadium ([full]).
+  static const BorderRadius floating = BorderRadius.all(Radius.circular(24));
 
   /// Large enough to read as a stadium on any control height.
   static const BorderRadius full = BorderRadius.all(Radius.circular(999));
@@ -23,6 +24,6 @@ abstract final class KShape {
   /// surfaces such as dialogs.
   static ShapeBorder of(BorderRadius radius, {bool continuous = false}) =>
       continuous
-          ? RoundedSuperellipseBorder(borderRadius: radius)
-          : RoundedRectangleBorder(borderRadius: radius);
+      ? RoundedSuperellipseBorder(borderRadius: radius)
+      : RoundedRectangleBorder(borderRadius: radius);
 }

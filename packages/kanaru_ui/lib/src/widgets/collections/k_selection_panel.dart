@@ -5,11 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../layout/form_factor.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
+import '../k_floating_block.dart';
 
 /// Frame of the floating multi-select panel: [header] (the controls row)
 /// and, when [expanded], a [body] list below it. No state, no music types.
 ///
-/// Mobile: as wide as its parent (the dock gives the margins), radius 20. Desktop: 440 wide,
+/// Mobile: as wide as its parent (the dock or the sheet gives the margins),
+/// radius 20, elevation 3. [docked] (the mobile shell's dock): radius
+/// [KRadius.floating] on the shared [KFloatingBlock] look. Desktop: 440 wide,
 /// centred, radius 22, with a shadow. The body is a builder-based list from
 /// the caller; the frame gives it [bodyHeight] (clamped to [maxBodyHeight])
 /// so it scrolls inside the frame instead of laying out every row.
@@ -21,6 +24,7 @@ class KSelectionPanel extends StatelessWidget {
     this.expanded = false,
     this.bodyHeight = maxBodyHeight,
     this.semanticLabel,
+    this.docked = false,
   });
 
   final Widget header;
@@ -28,6 +32,10 @@ class KSelectionPanel extends StatelessWidget {
   final bool expanded;
   final double bodyHeight;
   final String? semanticLabel;
+
+  /// The panel is a block of the mobile dock, beside the mini player and the
+  /// bottom bar. Full width like any mobile panel.
+  final bool docked;
 
   static const double desktopWidth = 440;
   static const double maxBodyHeight = 460;
@@ -53,7 +61,7 @@ class KSelectionPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mobile = FormFactor.of(context) == FormFactor.mobile;
+    final mobile = docked || FormFactor.of(context) == FormFactor.mobile;
     final scheme = Theme.of(context).colorScheme;
     final radius = mobile
         ? KRadius.lg
@@ -64,26 +72,33 @@ class KSelectionPanel extends StatelessWidget {
             ? math.max(0.0, constraints.maxHeight - headerHeight)
             : double.infinity;
         final shownBody = math.min(bodyHeightFor(context, bodyHeight), room);
-        final panel = Material(
-          elevation: mobile ? 3 : 8,
-          shadowColor: scheme.shadow,
-          color: scheme.surfaceContainerHigh,
-          shape: RoundedRectangleBorder(borderRadius: radius),
-          clipBehavior: Clip.antiAlias,
-          child: AnimatedSize(
-            duration: KMotion.normal,
-            alignment: Alignment.topCenter,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                header,
-                if (expanded && body != null)
-                  SizedBox(height: shownBody, child: body),
-              ],
-            ),
+        final content = AnimatedSize(
+          duration: KMotion.normal,
+          alignment: Alignment.topCenter,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header,
+              if (expanded && body != null)
+                SizedBox(height: shownBody, child: body),
+            ],
           ),
         );
+        final panel = docked
+            ? KFloatingBlock(
+                borderRadius: KRadius.floating,
+                clipBehavior: Clip.antiAlias,
+                child: content,
+              )
+            : Material(
+                elevation: mobile ? 3 : 8,
+                shadowColor: scheme.shadow,
+                color: scheme.surfaceContainerHigh,
+                shape: RoundedRectangleBorder(borderRadius: radius),
+                clipBehavior: Clip.antiAlias,
+                child: content,
+              );
         return Semantics(
           container: true,
           label: semanticLabel,

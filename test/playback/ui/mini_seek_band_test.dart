@@ -50,6 +50,12 @@ Rect _line(WidgetTester tester) => tester.getRect(
   ),
 );
 
+/// The clip of the line: the whole card's shape, not the band's strip.
+Finder _clip() => find.descendant(
+  of: find.byKey(const ValueKey('seek-clip')),
+  matching: find.byType(ClipRRect),
+);
+
 Finder _thumb() => find.descendant(
   of: find.byType(MiniSeekBand),
   matching: find.byType(AnimatedScale),
@@ -131,6 +137,26 @@ void main() {
     expect(_line(tester).bottom, band.bottom);
     expect(_thumbShown(tester), isFalse);
   });
+
+  testWidgets(
+    'the line is clipped to the whole card, radius 24, band stays 16',
+    (tester) async {
+      final host = await pumpWithPlayer(tester, _player([]));
+      await _loaded(tester, host);
+      final card = tester.getRect(find.byType(KFloatingBlock));
+      final clip = tester.getRect(_clip());
+      // The clip is the card's size and bottom aligned; the band keeps its hit
+      // area of 16.
+      expect(clip.height, MiniPlayer.height);
+      expect(clip.bottom, card.bottom);
+      expect(clip.width, card.width);
+      expect(_band(tester).height, MiniSeekBand.height);
+      final radius = tester.widget<ClipRRect>(_clip()).borderRadius;
+      expect(radius, KRadius.floating);
+      expect(KRadius.floating.bottomLeft, const Radius.circular(24));
+      expect(_line(tester).bottom, card.bottom);
+    },
+  );
 
   testWidgets('hovering grows the line to 4 and shows a thumb on its centre', (
     tester,

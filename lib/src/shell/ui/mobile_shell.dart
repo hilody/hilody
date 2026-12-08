@@ -18,7 +18,8 @@ import '../../screens/now_playing/now_playing_path.dart';
 import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
 import '../state/mobile_sidebar_state.dart';
 import 'chat_host_shell.dart';
-import 'dock_geometry.dart' show dockGap;
+import 'stable_back_listener.dart';
+import 'dock_geometry.dart' show dockGap, dockHasBar;
 import 'mobile_dock.dart';
 import 'mobile_push_layout.dart';
 import 'mobile_sidebar.dart';
@@ -36,7 +37,7 @@ class MobileShell extends ConsumerWidget {
     required this.navigationShell,
     required this.items,
     this.sidebarItems = const [],
-    this.selectionBar = const LibrarySelectionBar(),
+    this.selectionBar = const LibrarySelectionBar(docked: true),
     this.onOpenNowPlaying,
     this.onOpenQueue,
   });
@@ -197,7 +198,14 @@ class MobileShell extends ConsumerWidget {
     // mini player; Settings has no dock at all.
     final showMini = hasTrack && !inSettings;
     final showSelection = ref.watch(hasSelectionProvider) && !inSettings;
-    final showBar = !inSettings && tabs.isNotEmpty;
+    // From 600 wide (after the side insets) there is no bar: the mini player
+    // takes the row and every destination is in the sidebar. Read from the
+    // media here, before layout, so an empty dock is no dock.
+    final media = MediaQuery.of(context);
+    final showBar =
+        !inSettings &&
+        tabs.isNotEmpty &&
+        dockHasBar(media.size.width, media.padding.left, media.padding.right);
     final dockIsEmpty = !(showSelection || showMini || showBar);
     final shellTakesBack =
         chatReturnAt(ref.watch(chatReturnProvider), location) ||
@@ -217,8 +225,8 @@ class MobileShell extends ConsumerWidget {
           _onBack(context, ref);
         }
       },
-      child: BackButtonListener(
-        onBackButtonPressed: () => _onBack(context, ref),
+      child: StableBackListener(
+        onBack: () => _onBack(context, ref),
         child: PageHeaderScope(
           // Settings root: a back to Home replaces the menu button, which is
           // also what keeps the sidebar closed there.
@@ -283,15 +291,14 @@ class MobileShell extends ConsumerWidget {
                     child: SafeArea(bottom: false, child: navigationShell),
                   ),
                 ),
-                // Null in Settings: an empty dock would take the system inset
-                // away from every Settings page.
+                // Null in Settings, and wide with no song, selection or bar: an
+                // empty dock would take the system inset away from the page.
                 bottomNavigationBar: dockIsEmpty
                     ? null
                     : MobileDock(
                         hidden: MediaQuery.viewInsetsOf(context).bottom > 0,
                         topInset: MediaQuery.paddingOf(context).top,
                         miniPlayerHeight: MiniPlayer.height,
-                        miniPlayerChromeWidth: MiniPlayer.chromeWidth,
                         selection: inSettings ? null : selectionBar,
                         selectionShown: showSelection,
                         miniPlayer: showMini

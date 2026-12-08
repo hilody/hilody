@@ -72,7 +72,8 @@ Scanner (lane A, on the foundation's columns and helpers):
 UI:
 - Desktop: drawer for narrow windows, custom title bar (`window_manager`), top
   bar Keymap and AI buttons (`lib/src/shell/ui/`).
-- Mobile: Settings is the last bottom bar button; the header carries the
+- Mobile: Settings is the last bottom bar button (the bar exists below 600 dp
+  wide only; from there the sidebar leads to every page); the header carries the
   Search button (`lib/src/shell/ui/mobile_shell.dart`).
 - Icon set undecided; `KIcons` wraps Material Icons so the choice is one file.
 
