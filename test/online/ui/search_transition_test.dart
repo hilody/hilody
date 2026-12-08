@@ -30,8 +30,7 @@ Future<(ByteData, int, int)> _capture(WidgetTester tester) async {
 }
 
 /// Pixels right of [edge] (the entering page's left edge) that are not the
-/// ground colour [expected]. The edge shadow of the Cupertino transition is
-/// drawn to the left of the edge, so it is not counted.
+/// ground colour [expected].
 Future<int> _strayPixels(
   WidgetTester tester, {
   required double edge,
@@ -65,8 +64,27 @@ double _midEdge(WidgetTester tester, Finder page) {
   return edge;
 }
 
+/// Drags right from the left edge zone in equal timed steps and lets go:
+/// quick, so the release decides by direction.
+Future<void> _swipe(WidgetTester tester, {double from = 30}) async {
+  final g = await tester.startGesture(Offset(from, 400));
+  var clock = 0;
+  for (var i = 0; i < 6; i++) {
+    clock += 16;
+    await g.moveBy(
+      const Offset(50, 0),
+      timeStamp: Duration(milliseconds: clock),
+    );
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+  await g.up(timeStamp: Duration(milliseconds: clock));
+}
+
 void main() {
-  final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
+  final mobile = TargetPlatformVariant({
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+  });
 
   testWidgets(
     'root to input: nothing of the root shows right of the entering page',
@@ -98,7 +116,7 @@ void main() {
       );
       await tester.pumpAndSettle();
     },
-    variant: ios,
+    variant: mobile,
   );
 
   testWidgets(
@@ -132,10 +150,10 @@ void main() {
       );
       await tester.pumpAndSettle();
     },
-    variant: ios,
+    variant: mobile,
   );
 
-  group('swipe back (iOS)', () {
+  group('swipe back', () {
     testWidgets('results to input keeps the typed text, input to root', (
       tester,
     ) async {
@@ -146,7 +164,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(OnlineResultsPage), findsOneWidget);
 
-      await tester.dragFrom(const Offset(2, 400), const Offset(300, 0));
+      await _swipe(tester);
       await tester.pumpAndSettle();
       expect(h.location, '/online/search/$sourceId');
       expect(find.byType(OnlineResultsPage), findsNothing);
@@ -155,15 +173,13 @@ void main() {
         'Levitating',
       );
 
-      await tester.dragFrom(const Offset(2, 400), const Offset(300, 0));
+      await _swipe(tester);
       await tester.pumpAndSettle();
       expect(h.location, '/online');
       expect(find.text(stubText), findsOneWidget);
       expect(find.byType(OnlineInputPage), findsNothing);
-    }, variant: ios);
-    testWidgets('input to root: the root follows the finger mid-drag', (
-      tester,
-    ) async {
+    }, variant: mobile);
+    testWidgets('input to root: the root stays still mid-drag', (tester) async {
       const rootKey = ValueKey('root');
       final h = await pumpOnline(
         tester,
@@ -180,23 +196,21 @@ void main() {
       final rest = tester.getTopLeft(find.byKey(rootKey)).dx;
       unawaited(h.router.push(OnlineLocations.input(sourceId)));
       await tester.pumpAndSettle();
-      final g = await tester.startGesture(const Offset(2, 400));
-      var last = 0.0;
-      for (var i = 0; i < 6; i++) {
+      final g = await tester.startGesture(const Offset(30, 400));
+      await g.moveBy(const Offset(40, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+      var edge = tester.getTopLeft(find.byType(OnlineInputPage)).dx;
+      for (var i = 0; i < 5; i++) {
         await g.moveBy(const Offset(40, 0));
         await tester.pump(const Duration(milliseconds: 16));
-        final topX = tester.getTopLeft(find.byType(OnlineInputPage)).dx;
-        final rootX = tester.getTopLeft(find.byKey(rootKey)).dx - rest;
-        final width = tester.view.physicalSize.width;
-        expect(rootX, closeTo(-(1 - topX / width) * width / 3, 1.0));
-        last = rootX;
+        final now = tester.getTopLeft(find.byType(OnlineInputPage)).dx;
+        expect(now - edge, closeTo(40, 1), reason: 'page follows the finger');
+        edge = now;
+        expect(tester.getTopLeft(find.byKey(rootKey)).dx, rest);
       }
-      await g.up();
-      await tester.pump();
-      final after = tester.getTopLeft(find.byKey(rootKey)).dx - rest;
-      expect((after - last).abs(), lessThan(24), reason: 'jump on release');
+      await g.cancel();
       await tester.pumpAndSettle();
-    }, variant: ios);
+    }, variant: mobile);
   });
 
   group('other platforms use the sub-page transition', () {
@@ -208,7 +222,7 @@ void main() {
       return h;
     }
 
-    testWidgets('Android slides in', (tester) async {
+    testWidgets('a phone slides in', (tester) async {
       await openInput(tester, 412);
       final slide = tester.widget<SlideTransition>(
         find
@@ -220,7 +234,7 @@ void main() {
       );
       expect(slide.position.value.dx, greaterThan(0));
       await tester.pumpAndSettle();
-    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+    }, variant: mobile);
 
     testWidgets('Linux desktop width fades in', (tester) async {
       await openInput(tester, 1300);

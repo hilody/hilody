@@ -38,6 +38,7 @@ export 'src/widgets/k_cover.dart'
     show KCover, KCoverOutlineScope, KCoverPlaceholderColors, kCoverOutlineKey;
 export 'src/widgets/k_capped_list.dart';
 export 'src/widgets/k_cover_mosaic.dart';
+export 'src/widgets/back_swipe/k_back_swipe_host.dart';
 export 'src/widgets/k_detail_page.dart';
 export 'src/widgets/k_detail_title.dart' show KDetailCardName, KDetailTitleHost;
 export 'src/widgets/k_destructive_button.dart';
