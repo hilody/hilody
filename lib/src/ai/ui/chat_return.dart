@@ -18,7 +18,9 @@ bool chatReturnAt(ChatReturn? pending, String path) =>
 /// Back from a settings page the phone chat opened: shows the page the chat
 /// covered, then the chat on top of it (its conversation and draft live in
 /// providers, so the chat comes back as it was). The page below changes
-/// without a transition, so only the chat slides in. Returns false when
+/// without a transition, so only the chat slides in; for a library detail the
+/// pages below also move, as the list and then the detail are put back while
+/// the chat comes up. Returns false when
 /// nothing is pending at the router's top page.
 bool returnToChatIfPending(WidgetRef ref, GoRouter router) {
   final pending = ref.read(chatReturnProvider);

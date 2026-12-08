@@ -18,8 +18,8 @@ const _songs = '/library/songs';
 const _album = '/library/albums/x';
 
 /// Every sub-page of the app, as far as the real router can open it with the
-/// test database: library detail, playlist, settings pages, plugin pages and
-/// the online search.
+/// test database: library detail, playlist, settings pages and plugin pages
+/// (the online search pages have their own tests).
 const _subPages = [
   _album,
   '/playlists/favorites',
