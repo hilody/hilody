@@ -18,21 +18,42 @@ import '../tokens/k_motion.dart';
 ///
 /// The page paints its own opaque `colorScheme.surface` ground, so a child that
 /// draws nothing (a Settings page) never lets the page below show through. The
-/// ground also covers the [KPageBleed] around the page.
+/// ground also covers the [KPageBleed] around the page, except for a page that
+/// uses the iOS swipe transition (see [edgeSwipeBack]), which stays inside its
+/// box.
+///
+/// With [edgeSwipeBack] the page keeps the platform's own transition on iOS
+/// (the theme's page transition: slide with the left-edge swipe back, the page
+/// below moving along) and still paints the opaque ground. Everywhere else the
+/// flag changes nothing.
 ///
 /// Use with go_router: `pageBuilder: (_, s) => KDetailPage(key: s.pageKey,
 /// child: ...)`.
 class KDetailPage extends Page<void> {
-  const KDetailPage({required LocalKey super.key, required this.child});
+  const KDetailPage({
+    required LocalKey super.key,
+    required this.child,
+    this.edgeSwipeBack = false,
+  });
 
   /// Key of the surface box the page paints under its child.
   static const Key groundKey = ValueKey('k-detail-page-ground');
 
   final Widget child;
 
+  /// On iOS, pop with a swipe from the left edge and use the theme's iOS
+  /// transition. Default false: the page slides in without that gesture, as
+  /// every other sub-page does.
+  final bool edgeSwipeBack;
+
   @override
   Route<void> createRoute(BuildContext context) => _KDetailRoute(this);
 }
+
+/// The delegate of a Material page, taken from a throwaway route on first use.
+final DelegatedTransitionBuilder? _materialDelegated = MaterialPageRoute<void>(
+  builder: (_) => const SizedBox(),
+).delegatedTransition;
 
 class _KDetailRoute extends PageRoute<void> {
   _KDetailRoute(KDetailPage page) : super(settings: page);
@@ -50,12 +71,54 @@ class _KDetailRoute extends PageRoute<void> {
         (builder is KPageTransitionsBuilder && builder.instant);
   }
 
-  @override
-  Duration get transitionDuration => _instant ? Duration.zero : KMotion.pageIn;
+  /// The theme's iOS page transition when this page asked for the edge swipe
+  /// and runs on iOS with motion on; null means the page's own transition.
+  PageTransitionsBuilder? get _swipeBuilder {
+    if (!_isSwipePage || _instant) return null;
+    final theme = Theme.of(navigator!.context);
+    return theme.pageTransitionsTheme.builders[TargetPlatform.iOS];
+  }
+
+  /// A page that asked for the edge swipe and runs on iOS, whether or not
+  /// motion is on right now.
+  bool get _isSwipePage {
+    if (!_page.edgeSwipeBack) return false;
+    final context = navigator?.context;
+    return context != null && Theme.of(context).platform == TargetPlatform.iOS;
+  }
 
   @override
-  Duration get reverseTransitionDuration =>
-      _instant ? Duration.zero : KMotion.pageOut;
+  Duration get transitionDuration => _instant
+      ? Duration.zero
+      : _swipeBuilder?.transitionDuration ?? KMotion.pageIn;
+
+  @override
+  Duration get reverseTransitionDuration => _instant
+      ? Duration.zero
+      : _swipeBuilder?.reverseTransitionDuration ?? KMotion.pageOut;
+
+  /// The page below gets the delegate a Material page hands it. Routes that
+  /// share this delegate let the page below run its own transition, which
+  /// follows the finger linearly during the swipe; the Cupertino delegate
+  /// switches curve when the pop starts and makes the page below jump on
+  /// release.
+  @override
+  DelegatedTransitionBuilder? get delegatedTransition =>
+      _swipeBuilder == null ? null : _materialDelegated;
+
+  /// A plain page takes the default of [PageRoute]: any non-dialog page route
+  /// above it, but it only moves if it brings a delegated transition (its own
+  /// transition ignores the secondary animation). A swipe page moves for a
+  /// non-dialog route that has a delegated transition, so it stays still under
+  /// a plain [KDetailPage] (which has none) and moves under another swipe page.
+  @override
+  bool canTransitionTo(TransitionRoute<dynamic> nextRoute) {
+    if (_swipeBuilder == null) return super.canTransitionTo(nextRoute);
+    final notDialog = nextRoute is! PageRoute || !nextRoute.fullscreenDialog;
+    return notDialog &&
+        nextRoute is ModalRoute &&
+        nextRoute.delegatedTransition != null;
+  }
 
   /// The controller reads the durations once at install: bring them up to
   /// date before each push and pop.
@@ -98,7 +161,12 @@ class _KDetailRoute extends PageRoute<void> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    final bleed = KPageBleed.of(context);
+    // The iOS swipe transition is clipped to the page box and starts one page
+    // width away, so a ground reaching into the strips would show early and
+    // vanish late: that page keeps the shell's surface in the strips. Decided
+    // by platform, not by motion, so toggling motion while the page is open
+    // cannot leave a stale ground.
+    final bleed = _isSwipePage ? EdgeInsets.zero : KPageBleed.of(context);
     return Semantics(
       scopesRoute: true,
       explicitChildNodes: true,
@@ -132,6 +200,16 @@ class _KDetailRoute extends PageRoute<void> {
     Widget child,
   ) {
     if (_instant) return child;
+    final swipe = _swipeBuilder;
+    if (swipe != null) {
+      return swipe.buildTransitions<void>(
+        this,
+        context,
+        animation,
+        secondaryAnimation,
+        child,
+      );
+    }
     if (FormFactor.of(context) == FormFactor.desktop) {
       return FadeTransition(
         opacity: CurvedAnimation(
