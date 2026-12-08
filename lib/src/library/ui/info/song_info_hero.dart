@@ -35,6 +35,8 @@ class SongInfoHero extends StatelessWidget {
     final side = sideOf(context);
     final artists = d == null
         ? info.artist
+        : d.artists.isEmpty
+        ? d.artistText
         : d.artists.map((a) => a.name).join(', ');
     final line = [
       if (artists != null && artists.isNotEmpty)

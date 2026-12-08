@@ -91,6 +91,9 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
     title: r.read<String>('title'),
     coverKey: r.readNullable<String>('cover_key'),
     artists: artists,
+    // Online rows keep only the artists that have an id as rows; the text
+    // holds every name.
+    artistText: artists.isEmpty ? r.readNullable<String>('artist') : null,
     album: r.readNullable<String>('album'),
     albumKey: artistKey == null || titleKey == null
         ? null

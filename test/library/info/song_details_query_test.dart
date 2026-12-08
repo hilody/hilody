@@ -202,6 +202,36 @@ void main() {
     expect(d.missingSince, isNull);
   });
 
+  test(
+    'an online song without artist rows keeps the stored artist text',
+    () async {
+      final plugin = await addSource(db, kind: SourceKind.plugin, root: 'inst');
+      final id = await addTrack(
+        db,
+        plugin,
+        locator: 'a.b/c.mp3',
+        status: TrackStatus.remote,
+      );
+      await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+        const TracksCompanion(artist: Value('The Weeknd; Daft Punk')),
+      );
+      final d = (await read(id))!;
+      expect(d.artists, isEmpty);
+      expect(d.artistText, 'The Weeknd; Daft Punk');
+    },
+  );
+
+  test('artist rows win, a song without any artist has no text', () async {
+    final tagged = await addTrack(db, source, locator: 'a.mp3');
+    await artists(tagged, ['Amy']);
+    await (db.update(db.tracks)..where((t) => t.id.equals(tagged))).write(
+      const TracksCompanion(artist: Value('Amy')),
+    );
+    expect((await read(tagged))!.artistText, isNull);
+    final bare = await addTrack(db, source, locator: 'b.mp3');
+    expect((await read(bare))!.artistText, isNull);
+  });
+
   test('no play_stats row gives zero counts and null dates', () async {
     final d = (await read(await addTrack(db, source, locator: 'a.mp3')))!;
     expect((d.playCount, d.skipCount), (0, 0));

@@ -40,14 +40,17 @@ List<InfoRowSpec> tagRows(AppLocalizations l10n, SongDetails d, DateTime now) {
   final album = infoText(d.album);
   return [
     textRow(InfoRowId.title, l10n.libraryInfoTitle, d.title),
-    linksRow(InfoRowId.artists, l10n.libraryInfoArtist, [
-      for (final a in d.artists)
-        InfoLink(
-          a.name,
-          LibraryLocations.artist(a.key),
-          l10n.libraryInfoGoArtist(a.name),
-        ),
-    ]),
+    if (d.artists.isEmpty && infoText(d.artistText) != null)
+      textRow(InfoRowId.artists, l10n.libraryInfoArtist, d.artistText)
+    else
+      linksRow(InfoRowId.artists, l10n.libraryInfoArtist, [
+        for (final a in d.artists)
+          InfoLink(
+            a.name,
+            LibraryLocations.artist(a.key),
+            l10n.libraryInfoGoArtist(a.name),
+          ),
+      ]),
     linksRow(InfoRowId.album, l10n.libraryInfoAlbum, [
       if (album != null && d.albumKey != null)
         InfoLink(

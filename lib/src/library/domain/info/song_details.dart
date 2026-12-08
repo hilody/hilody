@@ -21,6 +21,7 @@ class SongDetails {
     required this.folder,
     this.coverKey,
     this.artists = const [],
+    this.artistText,
     this.album,
     this.albumKey,
     this.albumArtist,
@@ -66,6 +67,10 @@ class SongDetails {
   final String? coverKey;
 
   final List<ArtistRef> artists;
+
+  /// `tracks.artist` when the song has no artist rows (an online song keeps
+  /// only the artists that have an id there); null otherwise.
+  final String? artistText;
 
   final String? album;
   final AlbumKey? albumKey;
@@ -131,6 +136,7 @@ class SongDetails {
     title,
     coverKey,
     artists,
+    artistText,
     album,
     albumKey,
     albumArtist,
