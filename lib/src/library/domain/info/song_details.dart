@@ -68,8 +68,9 @@ class SongDetails {
 
   final List<ArtistRef> artists;
 
-  /// `tracks.artist` when the song has no artist rows (an online song keeps
-  /// only the artists that have an id there); null otherwise.
+  /// `tracks.artist` when the song has no `track_artists` rows (an online song
+  /// has none: its artists that have an id are stored in the track's extra
+  /// tags); null otherwise.
   final String? artistText;
 
   final String? album;

@@ -1183,8 +1183,8 @@ what the menu showed.
   from the format's (`codecDiffersFromFormat`, a table in `song_info_formats.dart`).
   The release date is the full date only when its year equals `tracks.year`.
   `SongDetails.artistText` is `tracks.artist`, read only when the song has no
-  `track_artists` rows (an online song keeps rows only for artists with an
-  id); the hero and the Artist row show it as plain text then. It is part of
+  `track_artists` rows (an online song has none: the artists that have an id
+  are in `track_details.extra_tags` under `online`); the hero and the Artist row show it as plain text then. It is part of
   the hand-written equality, or an open page would not follow a change.
 - `song_info_view.dart` draws the states (loading bars, gone message, read
   error, groups) with `KInfoGroup` / `KInfoRow` / `KTextLink`; `song_info_rows.dart`
