@@ -294,7 +294,6 @@
       }
     }
   },
-  "onlineSeeOnlySongs": "Chỉ bài hát",
   "onlineSeeOnlyKind": "Chỉ {title}",
   "@onlineSeeOnlyKind": {
     "placeholders": {

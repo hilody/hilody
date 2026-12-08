@@ -2,7 +2,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../domain/contract/online_card.dart' show OnlineCardKind;
 import '../../domain/contract/online_page.dart';
 import '../../state/search/online_play.dart' show SearchListKey;
 import '../../state/search/online_search_controller.dart' show SearchKey;
@@ -11,6 +10,7 @@ import '../../state/see_all/see_all_ref.dart' show SearchSeeAll;
 import '../../state/see_all/see_all_section.dart' show sectionHasSeeAll;
 import '../rows/online_section.dart';
 import '../states/first_page_states.dart';
+import 'chip_only_label.dart';
 import 'one_kind_slivers.dart';
 import 'online_locations.dart';
 import 'paging_footer.dart';
@@ -23,8 +23,9 @@ int? _cutBy(PageSection s, Set<String> chips) =>
     ? _cutRows
     : null;
 
-/// Name of the `›` that picks a chip: "Chỉ bài hát" for a section of songs,
-/// else "Chỉ `<chip title in lower case>`". Null for a `›` that opens a page.
+/// Name of the `›` that picks a chip: "Chỉ <title>" with the chip's own title
+/// (`chipTitleInSentence`), whatever the section holds. Null for a `›` that
+/// opens a page.
 String? _onlyLabel(
   BuildContext context,
   PageSection section,
@@ -37,13 +38,9 @@ String? _onlyLabel(
     return null;
   }
   final l10n = AppLocalizations.of(context);
-  if (section.cards.isNotEmpty &&
-      section.cards.every((c) => c.kind == OnlineCardKind.track)) {
-    return l10n.onlineSeeOnlySongs;
-  }
   final title = chipTitles[input]?.trim();
   if (title == null || title.isEmpty) return null;
-  return l10n.onlineSeeOnlyKind(title.toLowerCase());
+  return l10n.onlineSeeOnlyKind(chipTitleInSentence(title));
 }
 
 /// The sections as the page shows them: a list cut for its chip keeps only

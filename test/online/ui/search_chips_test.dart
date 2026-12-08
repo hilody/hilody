@@ -191,7 +191,8 @@ void main() {
     );
     expect(find.byType(OnlineCardRow), findsNWidgets(5));
     // The › that picks a chip says so, not "see all".
-    expect(find.bySemanticsLabel('Chỉ bài hát'), findsOneWidget);
+    expect(find.bySemanticsLabel('Chỉ songs & videos'), findsOneWidget);
+    expect(find.bySemanticsLabel('Chỉ bài hát'), findsNothing);
     expect(find.bySemanticsLabel('Xem tất cả: Songs'), findsNothing);
     // The paging section is cut on screen: it does not page.
     expect(

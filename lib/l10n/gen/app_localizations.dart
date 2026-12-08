@@ -16047,12 +16047,6 @@ abstract class AppLocalizations {
   /// **'See all: {title}'**
   String onlineSeeAllOf(String title);
 
-  /// No description provided for @onlineSeeOnlySongs.
-  ///
-  /// In en, this message translates to:
-  /// **'Only songs'**
-  String get onlineSeeOnlySongs;
-
   /// No description provided for @onlineSeeOnlyKind.
   ///
   /// In en, this message translates to:

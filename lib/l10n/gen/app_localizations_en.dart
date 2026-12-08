@@ -11183,9 +11183,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get onlineSeeOnlySongs => 'Only songs';
-
-  @override
   String onlineSeeOnlyKind(String title) {
     return 'Only $title';
   }

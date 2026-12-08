@@ -10432,9 +10432,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get onlineSeeOnlySongs => 'Chỉ bài hát';
-
-  @override
   String onlineSeeOnlyKind(String title) {
     return 'Chỉ $title';
   }
