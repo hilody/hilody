@@ -1,3 +1,5 @@
+import '../layout/form_factor.dart';
+
 /// Page and container sizes.
 abstract final class KLayout {
   static const double gutterMobile = 16;
@@ -52,6 +54,17 @@ abstract final class KLayout {
   /// still takes taps). Rows grow with large text.
   static const double dropdownRowHeight = 40;
   static const double dropdownRowVisible = 36;
+
+  /// Width of one card of a sideways shelf (`KShelf`, `KShelfBlock`, and the
+  /// grey placeholders of a loading shelf): one width for every shelf of a shell.
+  static const double shelfCardMobile = 128;
+  static const double shelfCardDesktop = 150;
+
+  /// [shelfCardMobile] or [shelfCardDesktop] for [shell].
+  static double shelfCard(FormFactor shell) => switch (shell) {
+    FormFactor.mobile => shelfCardMobile,
+    FormFactor.desktop => shelfCardDesktop,
+  };
 
   /// Height of a compact text button placed inside content (e.g. "Xem thêm").
   static const double compactButton = 36;
