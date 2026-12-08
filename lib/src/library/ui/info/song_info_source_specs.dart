@@ -18,6 +18,7 @@ class SongInfoOnline {
     this.state = TrackSourceState.available,
     this.sourceName,
     this.returnsOnReinstall = false,
+    this.known = true,
   });
 
   final OnlineSongLinks links;
@@ -29,6 +30,10 @@ class SongInfoOnline {
 
   /// A reinstall brings a removed plugin's songs back.
   final bool returnsOnReinstall;
+
+  /// The sources have answered. Before that nothing is said about the plugin
+  /// (no row, no name, no state): a guess would show "Unknown" for a moment.
+  final bool known;
 
   bool get removed => state == TrackSourceState.removed;
 }
@@ -100,23 +105,24 @@ List<InfoRowSpec> sourceRows(
   final name = infoText(online.sourceName);
   final web = online.links.webLink;
   return [
-    InfoRowSpec(
-      InfoRowId.plugin,
-      l10n.libraryInfoSourcePlugin,
-      kind: InfoRowKind.source,
-      value: name,
-      installId: remote.installId,
-      gone: online.removed,
-      links: online.removed || name == null
-          ? const []
-          : [
-              InfoLink(
-                name,
-                pluginPageLocation(remote.installId),
-                l10n.libraryInfoGoPlugin(name),
-              ),
-            ],
-    ),
+    if (online.known)
+      InfoRowSpec(
+        InfoRowId.plugin,
+        l10n.libraryInfoSourcePlugin,
+        kind: InfoRowKind.source,
+        value: name,
+        installId: remote.installId,
+        gone: online.removed,
+        links: online.removed || name == null
+            ? const []
+            : [
+                InfoLink(
+                  name,
+                  pluginPageLocation(remote.installId),
+                  l10n.libraryInfoGoPlugin(name),
+                ),
+              ],
+      ),
     if (web != null)
       InfoRowSpec(
         InfoRowId.webLink,

@@ -137,6 +137,50 @@ void main() {
       });
     });
 
+    group('before the sources are known, $shell', () {
+      testWidgets('no Plugin row, no notice, no error, then the row comes', (
+        tester,
+      ) async {
+        final r = await openOnline(
+          tester,
+          size: size,
+          sources: RemoteSources.unknown,
+        );
+        expect(rowLabel('Source', 'Plugin'), findsNothing);
+        expect(find.text('Unknown'), findsNothing);
+        expect(find.textContaining('removed'), findsNothing);
+        expect(find.byType(KInlineNotice), findsNothing);
+        expect(find.byType(KSourceAvatar), findsNothing);
+        // The rest of the group is there.
+        expect(rowLabel('Source', 'Track ID'), findsOneWidget);
+
+        r.sources(availableSources());
+        await tester.pump();
+        expect(rowLabel('Source', 'Plugin'), findsOneWidget);
+        expect(link('Audius'), findsOneWidget);
+        expect(find.byType(KInlineNotice), findsNothing);
+      });
+
+      testWidgets('"Unknown" only once the answer is there without a name', (
+        tester,
+      ) async {
+        final r = await openOnline(
+          tester,
+          size: size,
+          sources: RemoteSources.unknown,
+        );
+        r.sources(RemoteSources({}));
+        await tester.pump();
+        expect(
+          find.descendant(
+            of: infoGroup('Source'),
+            matching: find.text('Unknown'),
+          ),
+          findsOneWidget,
+        );
+      });
+    });
+
     group('audio of an online song, $shell', () {
       testWidgets('stored facts only: no bit depth, no ReplayGain', (
         tester,

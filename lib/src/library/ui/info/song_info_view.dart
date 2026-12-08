@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../extension/state/extension_providers.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../media/domain/remote_sources.dart';
 import '../../../platform/state/file_manager_provider.dart';
 import '../../../platform/state/link_opener_provider.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
@@ -124,6 +125,7 @@ SongInfoOnline _watchOnline(WidgetRef ref, SongDetails details) {
     state: sources.stateOf(remote),
     sourceName: sources.nameOf(remote.installId),
     returnsOnReinstall: sources.returnsOnReinstall(remote),
+    known: sources != RemoteSources.unknown,
   );
 }
 
