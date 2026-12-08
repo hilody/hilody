@@ -683,15 +683,7 @@
   "libraryMenuCopyFailed": "Không sao chép được",
   "libraryActionFailed": "Không thực hiện được thao tác",
   "libraryRowPluginGone": "Plugin đã gỡ",
-  "libraryRowNeedsPro": "Cần Hilody Pro · {source}",
-  "@libraryRowNeedsPro": {
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "libraryRowNeedsProBare": "Cần Hilody Pro",
+  "libraryRowCannotPlay": "Không phát được",
   "libraryRowPluginGoneTap": "Plugin {source} đã gỡ.",
   "@libraryRowPluginGoneTap": {
     "placeholders": {
@@ -701,6 +693,14 @@
     }
   },
   "libraryRowPluginGoneTapBare": "Plugin đã gỡ.",
+  "libraryRowSourceNoteCannotPlay": "Nguồn: {source}, không phát được",
+  "@libraryRowSourceNoteCannotPlay": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "libraryRowSourceNote": "Nguồn: {source}",
   "@libraryRowSourceNote": {
     "placeholders": {

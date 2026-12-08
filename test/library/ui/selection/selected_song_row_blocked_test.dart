@@ -90,7 +90,7 @@ void main() {
     expect(removed.broken, isTrue);
     expect(removed.dimmed, isTrue);
     final locked = _card(tester, other.title);
-    expect(locked.line3, 'Cần Hilody Pro · ZingMP3');
+    expect(locked.line3, 'ZingMP3');
     expect(locked.broken, isFalse);
     expect(locked.dimmed, isTrue);
   });

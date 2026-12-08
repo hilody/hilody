@@ -531,7 +531,8 @@ the queue and the player skips them with one notice. `TrackInfo.remote` carries
 the install id and account, so rows read the state from `RemoteSources`
 (`remoteSourcesProvider`, selected per row) and show it through `trackBlockOf`
 (`playback/ui/track_block.dart`, the only place from state to words): dimmed,
-the state as line 3 (a time or count in front in History and Most played), a
+the state as line 3 (a time or count in front in History and Most played; a
+source past the Free limit shows only its name there, Pro is named on a tap), a
 tap says why instead of playing. A list in which **every** song is blocked is
 refused by the player's start guard (see the playback doc), so no button can
 replace the running queue with it; `playIds` answers `false` then.

@@ -841,12 +841,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String playbackNoticeSkippedLocked(String title) {
-    return 'Bỏ qua “$title”: cần Hilody Pro';
+    return 'Bỏ qua “$title”: không phát được';
   }
 
   @override
   String playbackNoticeSkippedLockedMany(String title, String others) {
-    return 'Bỏ qua “$title” và $others bài nữa: cần Hilody Pro';
+    return 'Bỏ qua “$title” và $others bài nữa: không phát được';
   }
 
   @override
@@ -1833,12 +1833,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryRowPluginGone => 'Plugin đã gỡ';
 
   @override
-  String libraryRowNeedsPro(String source) {
-    return 'Cần Hilody Pro · $source';
-  }
-
-  @override
-  String get libraryRowNeedsProBare => 'Cần Hilody Pro';
+  String get libraryRowCannotPlay => 'Không phát được';
 
   @override
   String libraryRowPluginGoneTap(String source) {
@@ -1847,6 +1842,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get libraryRowPluginGoneTapBare => 'Plugin đã gỡ.';
+
+  @override
+  String libraryRowSourceNoteCannotPlay(String source) {
+    return 'Nguồn: $source, không phát được';
+  }
 
   @override
   String libraryRowSourceNote(String source) {

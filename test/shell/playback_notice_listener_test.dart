@@ -73,13 +73,14 @@ void main() {
     );
     expect(noticeText(vi, removed), 'Bỏ qua “Shape of You”: plugin đã gỡ');
     expect(noticeText(vi, removedMany), contains('và 2 bài nữa: plugin đã gỡ'));
-    expect(noticeText(vi, locked), 'Bỏ qua “Shape of You”: cần Hilody Pro');
+    expect(noticeText(vi, locked), 'Bỏ qua “Shape of You”: không phát được');
     expect(
       noticeText(vi, lockedMany),
-      contains('và 2 bài nữa: cần Hilody Pro'),
+      contains('và 2 bài nữa: không phát được'),
     );
     expect(noticeText(en, removed), contains('plugin was removed'));
     expect(noticeText(en, lockedMany), contains('2 more'));
+    expect(noticeText(en, locked), "Skipped “Shape of You”: can't play");
   });
 
   testWidgets('a notice becomes a snack bar while a track is current', (

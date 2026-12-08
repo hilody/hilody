@@ -35,12 +35,12 @@ void main() {
     expect(h.playback.calls, isEmpty);
   });
 
-  testWidgets('a locked plugin: the count, then Pro', (tester) async {
+  testWidgets('a locked plugin: the count, then the source', (tester) async {
     await pump(
       tester,
       RemoteSources({'inst-1': sourceEntry('ZingMP3', locked: true)}),
     );
-    expect(find.text('$plays · Cần Hilody Pro · ZingMP3'), findsOneWidget);
+    expect(find.text('$plays · ZingMP3'), findsOneWidget);
   });
 
   testWidgets('a plugin that plays keeps the album', (tester) async {

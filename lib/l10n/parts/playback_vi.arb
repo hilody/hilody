@@ -342,7 +342,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLocked": "Bỏ qua “{title}”: cần Hilody Pro",
+  "playbackNoticeSkippedLocked": "Bỏ qua “{title}”: không phát được",
   "@playbackNoticeSkippedLocked": {
     "placeholders": {
       "title": {
@@ -350,7 +350,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLockedMany": "Bỏ qua “{title}” và {others} bài nữa: cần Hilody Pro",
+  "playbackNoticeSkippedLockedMany": "Bỏ qua “{title}” và {others} bài nữa: không phát được",
   "@playbackNoticeSkippedLockedMany": {
     "placeholders": {
       "title": {

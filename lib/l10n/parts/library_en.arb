@@ -683,15 +683,7 @@
   "libraryMenuCopyFailed": "Could not copy",
   "libraryActionFailed": "Couldn't complete the action",
   "libraryRowPluginGone": "Plugin removed",
-  "libraryRowNeedsPro": "Needs Hilody Pro · {source}",
-  "@libraryRowNeedsPro": {
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "libraryRowNeedsProBare": "Needs Hilody Pro",
+  "libraryRowCannotPlay": "Can't play",
   "libraryRowPluginGoneTap": "Plugin {source} was removed.",
   "@libraryRowPluginGoneTap": {
     "placeholders": {
@@ -701,6 +693,14 @@
     }
   },
   "libraryRowPluginGoneTapBare": "Plugin was removed.",
+  "libraryRowSourceNoteCannotPlay": "Source: {source}, can't play",
+  "@libraryRowSourceNoteCannotPlay": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "libraryRowSourceNote": "Source: {source}",
   "@libraryRowSourceNote": {
     "placeholders": {

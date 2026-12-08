@@ -1455,13 +1455,13 @@ abstract class AppLocalizations {
   /// No description provided for @playbackNoticeSkippedLocked.
   ///
   /// In en, this message translates to:
-  /// **'Skipped “{title}”: needs Hilody Pro'**
+  /// **'Skipped “{title}”: can\'t play'**
   String playbackNoticeSkippedLocked(String title);
 
   /// No description provided for @playbackNoticeSkippedLockedMany.
   ///
   /// In en, this message translates to:
-  /// **'Skipped “{title}” and {others} more: need Hilody Pro'**
+  /// **'Skipped “{title}” and {others} more: can\'t play'**
   String playbackNoticeSkippedLockedMany(String title, String others);
 
   /// No description provided for @libraryTabSongs.
@@ -3060,17 +3060,11 @@ abstract class AppLocalizations {
   /// **'Plugin removed'**
   String get libraryRowPluginGone;
 
-  /// No description provided for @libraryRowNeedsPro.
+  /// No description provided for @libraryRowCannotPlay.
   ///
   /// In en, this message translates to:
-  /// **'Needs Hilody Pro · {source}'**
-  String libraryRowNeedsPro(String source);
-
-  /// No description provided for @libraryRowNeedsProBare.
-  ///
-  /// In en, this message translates to:
-  /// **'Needs Hilody Pro'**
-  String get libraryRowNeedsProBare;
+  /// **'Can\'t play'**
+  String get libraryRowCannotPlay;
 
   /// No description provided for @libraryRowPluginGoneTap.
   ///
@@ -3083,6 +3077,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Plugin was removed.'**
   String get libraryRowPluginGoneTapBare;
+
+  /// No description provided for @libraryRowSourceNoteCannotPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Source: {source}, can\'t play'**
+  String libraryRowSourceNoteCannotPlay(String source);
 
   /// No description provided for @libraryRowSourceNote.
   ///

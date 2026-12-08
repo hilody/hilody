@@ -911,12 +911,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String playbackNoticeSkippedLocked(String title) {
-    return 'Skipped “$title”: needs Hilody Pro';
+    return 'Skipped “$title”: can\'t play';
   }
 
   @override
   String playbackNoticeSkippedLockedMany(String title, String others) {
-    return 'Skipped “$title” and $others more: need Hilody Pro';
+    return 'Skipped “$title” and $others more: can\'t play';
   }
 
   @override
@@ -1952,12 +1952,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryRowPluginGone => 'Plugin removed';
 
   @override
-  String libraryRowNeedsPro(String source) {
-    return 'Needs Hilody Pro · $source';
-  }
-
-  @override
-  String get libraryRowNeedsProBare => 'Needs Hilody Pro';
+  String get libraryRowCannotPlay => 'Can\'t play';
 
   @override
   String libraryRowPluginGoneTap(String source) {
@@ -1966,6 +1961,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryRowPluginGoneTapBare => 'Plugin was removed.';
+
+  @override
+  String libraryRowSourceNoteCannotPlay(String source) {
+    return 'Source: $source, can\'t play';
+  }
 
   @override
   String libraryRowSourceNote(String source) {

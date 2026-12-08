@@ -604,7 +604,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLocked": "Bỏ qua “{title}”: cần Hilody Pro",
+  "playbackNoticeSkippedLocked": "Bỏ qua “{title}”: không phát được",
   "@playbackNoticeSkippedLocked": {
     "placeholders": {
       "title": {
@@ -612,7 +612,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLockedMany": "Bỏ qua “{title}” và {others} bài nữa: cần Hilody Pro",
+  "playbackNoticeSkippedLockedMany": "Bỏ qua “{title}” và {others} bài nữa: không phát được",
   "@playbackNoticeSkippedLockedMany": {
     "placeholders": {
       "title": {
@@ -1307,15 +1307,7 @@
   "libraryMenuCopyFailed": "Không sao chép được",
   "libraryActionFailed": "Không thực hiện được thao tác",
   "libraryRowPluginGone": "Plugin đã gỡ",
-  "libraryRowNeedsPro": "Cần Hilody Pro · {source}",
-  "@libraryRowNeedsPro": {
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "libraryRowNeedsProBare": "Cần Hilody Pro",
+  "libraryRowCannotPlay": "Không phát được",
   "libraryRowPluginGoneTap": "Plugin {source} đã gỡ.",
   "@libraryRowPluginGoneTap": {
     "placeholders": {
@@ -1325,6 +1317,14 @@
     }
   },
   "libraryRowPluginGoneTapBare": "Plugin đã gỡ.",
+  "libraryRowSourceNoteCannotPlay": "Nguồn: {source}, không phát được",
+  "@libraryRowSourceNoteCannotPlay": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "libraryRowSourceNote": "Nguồn: {source}",
   "@libraryRowSourceNote": {
     "placeholders": {

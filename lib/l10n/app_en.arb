@@ -604,7 +604,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLocked": "Skipped “{title}”: needs Hilody Pro",
+  "playbackNoticeSkippedLocked": "Skipped “{title}”: can't play",
   "@playbackNoticeSkippedLocked": {
     "placeholders": {
       "title": {
@@ -612,7 +612,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLockedMany": "Skipped “{title}” and {others} more: need Hilody Pro",
+  "playbackNoticeSkippedLockedMany": "Skipped “{title}” and {others} more: can't play",
   "@playbackNoticeSkippedLockedMany": {
     "placeholders": {
       "title": {
@@ -1307,15 +1307,7 @@
   "libraryMenuCopyFailed": "Could not copy",
   "libraryActionFailed": "Couldn't complete the action",
   "libraryRowPluginGone": "Plugin removed",
-  "libraryRowNeedsPro": "Needs Hilody Pro · {source}",
-  "@libraryRowNeedsPro": {
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "libraryRowNeedsProBare": "Needs Hilody Pro",
+  "libraryRowCannotPlay": "Can't play",
   "libraryRowPluginGoneTap": "Plugin {source} was removed.",
   "@libraryRowPluginGoneTap": {
     "placeholders": {
@@ -1325,6 +1317,14 @@
     }
   },
   "libraryRowPluginGoneTapBare": "Plugin was removed.",
+  "libraryRowSourceNoteCannotPlay": "Source: {source}, can't play",
+  "@libraryRowSourceNoteCannotPlay": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "libraryRowSourceNote": "Source: {source}",
   "@libraryRowSourceNote": {
     "placeholders": {

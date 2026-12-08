@@ -342,7 +342,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLocked": "Skipped “{title}”: needs Hilody Pro",
+  "playbackNoticeSkippedLocked": "Skipped “{title}”: can't play",
   "@playbackNoticeSkippedLocked": {
     "placeholders": {
       "title": {
@@ -350,7 +350,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLockedMany": "Skipped “{title}” and {others} more: need Hilody Pro",
+  "playbackNoticeSkippedLockedMany": "Skipped “{title}” and {others} more: can't play",
   "@playbackNoticeSkippedLockedMany": {
     "placeholders": {
       "title": {
