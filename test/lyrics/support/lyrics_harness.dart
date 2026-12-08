@@ -157,6 +157,43 @@ class LyricsHarness {
     }
   }
 
+  /// Like [advance], for long spans: when no timer is due within the next
+  /// second the clock jumps to the next due timer (or to the end), then the
+  /// timers fire and the queue is pumped as in [advance].
+  Future<void> advanceFar(Duration span) async {
+    final end = clock.add(span);
+    // Work that is still on its way (a read, a record) may register a timer a
+    // few turns later: leap to the end only after quiet seconds.
+    var quiet = 0;
+    while (clock.isBefore(end)) {
+      DateTime? due;
+      for (final t in [...wakeTimers, ...lookupTimers]) {
+        final born = _born[t];
+        if (!t.isActive || born == null) continue;
+        final at = born.add(t.after);
+        if (due == null || at.isBefore(due)) due = at;
+      }
+      var next = clock.add(const Duration(seconds: 1));
+      if (due != null && due.isAfter(next)) next = due;
+      if (due == null) {
+        if (++quiet > 5) next = end;
+      } else {
+        quiet = 0;
+      }
+      if (next.isAfter(end)) next = end;
+      clock = next;
+      for (final t in [...wakeTimers, ...lookupTimers]) {
+        final born = _born[t];
+        if (t.isActive && born != null && !born.add(t.after).isAfter(clock)) {
+          t.fire();
+        }
+      }
+      for (var i = 0; i < 4; i++) {
+        await pumpEventQueue();
+      }
+    }
+  }
+
   /// The time of the lyrics code; move it to cross a backoff or a retry.
   DateTime clock = DateTime.utc(2026, 11, 23, 12);
   int _plugins = 0;

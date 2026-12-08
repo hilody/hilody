@@ -85,9 +85,11 @@ void main() {
     expectSearchingThenShown(seen);
   });
 
-  // Guard only: with the harness database this case shows no flash even
-  // without the end rule (the own source's wait is not recorded as an end over
-  // plain lyrics), so it cannot be red; it pins the full sequence.
+  // Guard only. The source really is in its backoff and the walk records
+  // `LookupNotFound(overLyrics)` for it, but in this setup the row reaches the
+  // view before that end does (checked: states are searching, shown, even with
+  // the end rule switched off), so the case cannot be red here. It pins the
+  // full sequence.
   test('the own source is in its backoff', () async {
     final lrclib = await h.installLyrics('lrclib');
     final src = await h.installStreamingSource('Tube');

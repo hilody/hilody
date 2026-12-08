@@ -95,7 +95,7 @@ class _World {
     final sub = h.container.listen(trackLyricsProvider(track), (_, _) {});
     h.play(track);
     // Long enough for waits of 20 minutes to come round more than 3 times.
-    await h.advance(const Duration(minutes: 100));
+    await h.advanceFar(const Duration(minutes: 100));
     final shown = _isShown(sub.read());
     _checkCounts();
     if (shown) await _checkQuiet();

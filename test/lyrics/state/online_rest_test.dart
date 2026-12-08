@@ -114,7 +114,7 @@ void main() {
     );
     h.container.listen(trackLyricsProvider(t), (_, _) {});
     h.play(t);
-    await h.advance(const Duration(minutes: 100));
+    await h.advanceFar(const Duration(minutes: 100));
     expect(h.runner.callsOf(b, 'search'), 3);
   });
 
