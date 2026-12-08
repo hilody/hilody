@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/info/song_details.dart';
 import 'song_info_other_rows.dart';
+import 'song_info_source_specs.dart';
 import 'song_info_tag_rows.dart';
 import 'song_info_spec.dart';
 
@@ -12,7 +13,8 @@ import 'song_info_spec.dart';
 /// (Description when empty, Codec when it says what the format already
 /// says) never appear as empty fields; "soon" rows always show. [now] gives
 /// "N years ago"; [canReveal] adds "open in file manager" to the path;
-/// [desktop] picks the longer music-folder text.
+/// [desktop] picks the longer music-folder text. [online] is what is known
+/// of an online song's source, used only when [d] is one.
 List<InfoGroupSpec> buildSongInfoGroups(
   AppLocalizations l10n,
   SongDetails d,
@@ -20,13 +22,14 @@ List<InfoGroupSpec> buildSongInfoGroups(
   required bool showEmpty,
   required bool canReveal,
   required bool desktop,
+  SongInfoOnline online = const SongInfoOnline(),
 }) {
   final groups = [
     InfoGroupSpec(
       'tags',
       l10n.libraryInfoGroupTags,
       KIcons.tag,
-      tagRows(l10n, d, now),
+      tagRows(l10n, d, now, online),
     ),
     InfoGroupSpec(
       'audio',
@@ -34,12 +37,21 @@ List<InfoGroupSpec> buildSongInfoGroups(
       KIcons.volume,
       audioRows(l10n, d),
     ),
-    InfoGroupSpec(
-      'file',
-      l10n.libraryInfoGroupFile,
-      KIcons.musicFile,
-      fileRows(l10n, d, canReveal, desktop),
-    ),
+    // An online song has no file: where it comes from takes the place.
+    if (d.remote != null)
+      InfoGroupSpec(
+        'source',
+        l10n.libraryInfoGroupSource,
+        KIcons.online,
+        sourceRows(l10n, d, online),
+      )
+    else
+      InfoGroupSpec(
+        'file',
+        l10n.libraryInfoGroupFile,
+        KIcons.musicFile,
+        fileRows(l10n, d, canReveal, desktop),
+      ),
     InfoGroupSpec(
       'you',
       l10n.libraryInfoGroupYou,

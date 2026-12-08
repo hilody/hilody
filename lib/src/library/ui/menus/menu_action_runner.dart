@@ -53,7 +53,7 @@ class MenuActionRunner {
 
   Future<void> run(MenuAction action) async {
     switch (action) {
-      case GoAction(:final location):
+      case GoAction(:final location, :final extra):
         beforeNavigate?.call();
         // The page is already open (an artist's own page lists that artist
         // in "Go to artist"): the menu has closed, nothing more to do.
@@ -61,7 +61,7 @@ class MenuActionRunner {
         // A push: Back returns to the page the menu was opened from. Not
         // awaited, the future completes when that page is popped.
         try {
-          unawaited(openLibraryPage<void>(_context, location));
+          unawaited(openLibraryPage<void>(_context, location, extra: extra));
         } on Object catch (e, s) {
           _fail('opening $location', _l10n.libraryMenuLoadFailed, e, s);
         }

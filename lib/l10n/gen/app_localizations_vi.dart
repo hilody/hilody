@@ -1935,6 +1935,49 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryInfoLoadFailed => 'Không đọc được thông tin bài';
 
   @override
+  String get libraryInfoGroupSource => 'Nguồn';
+
+  @override
+  String get libraryInfoSourcePlugin => 'Plugin';
+
+  @override
+  String get libraryInfoSourceLink => 'Liên kết';
+
+  @override
+  String get libraryInfoSourceCode => 'Mã bài';
+
+  @override
+  String libraryInfoGoPlugin(String name) {
+    return 'Mở trang plugin $name';
+  }
+
+  @override
+  String libraryInfoOpenOn(String source) {
+    return 'Mở trên $source';
+  }
+
+  @override
+  String get libraryInfoOpenLinkFailed => 'Không mở được link';
+
+  @override
+  String libraryInfoSourceGoneTitle(String source) {
+    return 'Plugin $source đã gỡ';
+  }
+
+  @override
+  String get libraryInfoSourceGoneBody =>
+      'Bài vẫn trong playlist, Yêu thích và Lịch sử với thông tin đã lưu.';
+
+  @override
+  String libraryInfoSourceGoneReinstall(String source) {
+    return 'Cài lại $source để phát bài này.';
+  }
+
+  @override
+  String get libraryInfoSourceGoneReinstallBare =>
+      'Cài lại plugin để phát bài này.';
+
+  @override
   String get libraryPanelLabel => 'Các bài đã chọn';
 
   @override

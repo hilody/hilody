@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:go_router/go_router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/extension/state/extension_providers.dart';
@@ -10,6 +12,7 @@ import 'package:kanaru/src/library/state/favorites_providers.dart';
 import 'package:kanaru/src/library/state/info/song_details_providers.dart';
 import 'package:kanaru/src/library/ui/info/open_song_info.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru/src/platform/state/file_manager_provider.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -32,6 +35,11 @@ class InfoHarness {
   final fileManager = FakeFileManager();
   final registry = ExtensionRegistry();
   Future<void>? opened;
+
+  /// Set when the app runs on a router: the pages pushed from the info, as
+  /// `location` and the `extra` they were given.
+  GoRouter? router;
+  final pushed = <(String, Object?)>[];
 }
 
 /// Pumps an app with an "open" button and opens the info of
@@ -46,6 +54,10 @@ Future<InfoHarness> pumpInfo(
   bool still = false,
   bool canReveal = true,
   bool openIt = true,
+  List<Override> overrides = const [],
+  bool routed = false,
+  bool viaKeyboard = false,
+  TrackInfo? info,
 }) async {
   final h = InfoHarness._();
   tester.view.physicalSize = size;
@@ -61,6 +73,48 @@ Future<InfoHarness> pumpInfo(
     unawaited(h.details.close());
     unawaited(h.favoriteIds.close());
   });
+  final home = Scaffold(
+    body: Builder(
+      builder: (context) => Center(
+        child: TextButton(
+          onPressed: () => h.opened = openSongInfo(
+            context,
+            info ?? trackInfo(id: 7),
+            viaKeyboard: viaKeyboard,
+          ),
+          child: const Text('open'),
+        ),
+      ),
+    ),
+  );
+  final theme = buildKanaruTheme(brightness: Brightness.light);
+  if (routed) {
+    // Every page but the home is the probe: it records where it was pushed
+    // and what it was given.
+    h.router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => home),
+        for (final path in const [
+          '/online/source/:i/artist/:id',
+          '/online/source/:i/album/:id',
+          '/settings/plugins/p/:i',
+          '/library/genres/:g',
+        ])
+          GoRoute(
+            path: path,
+            builder: (_, state) {
+              h.pushed.add((state.uri.toString(), state.extra));
+              return const Scaffold(body: Text('probe'));
+            },
+          ),
+      ],
+      errorBuilder: (_, state) {
+        h.pushed.add((state.uri.toString(), state.extra));
+        return const Scaffold(body: Text('probe'));
+      },
+    );
+    addTearDown(h.router!.dispose);
+  }
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -72,23 +126,21 @@ Future<InfoHarness> pumpInfo(
         fileManagerProvider.overrideWithValue(
           FakeFileManager(canReveal: canReveal),
         ),
+        ...overrides,
       ],
-      child: MaterialApp(
-        theme: buildKanaruTheme(brightness: Brightness.light),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: Builder(
-            builder: (context) => Center(
-              child: TextButton(
-                onPressed: () =>
-                    h.opened = openSongInfo(context, trackInfo(id: 7)),
-                child: const Text('open'),
-              ),
+      child: routed
+          ? MaterialApp.router(
+              theme: theme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              routerConfig: h.router,
+            )
+          : MaterialApp(
+              theme: theme,
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: home,
             ),
-          ),
-        ),
-      ),
     ),
   );
   if (openIt) {

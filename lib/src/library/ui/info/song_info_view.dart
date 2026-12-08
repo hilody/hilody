@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,17 +8,22 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../extension/state/extension_providers.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../platform/state/file_manager_provider.dart';
+import '../../../platform/state/link_opener_provider.dart';
+import '../../../plugins/state/remote_sources_provider.dart';
 import '../../domain/info/song_details.dart';
 import '../../state/info/song_details_providers.dart';
 import '../menus/link_rows.dart' show folderLocation;
 import '../menus/menu_action_runner.dart';
 import '../menus/menu_actions.dart';
+import '../menus/online_song_entry.dart';
 import 'song_info_groups.dart';
 import 'song_info_hero.dart';
 import 'song_info_notice.dart';
 import 'song_info_row_actions.dart';
 import 'song_info_rows.dart';
 import 'song_info_skeleton.dart';
+import 'song_info_source_specs.dart';
+import 'song_info_web_actions.dart';
 
 /// Body of the song info route: loading bars, "gone", a read error or the
 /// groups. The head of a box (cover, name) is [SongInfoHero] drawn by the
@@ -27,8 +34,8 @@ class SongInfoView extends ConsumerWidget {
   final TrackInfo info;
 
   /// A link or "go to folder" was chosen: the opener closes the route and
-  /// opens the library page at this location.
-  final ValueChanged<String> onOpen;
+  /// opens the page at this location.
+  final SongInfoOpenCallback onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -95,6 +102,31 @@ class _Message extends StatelessWidget {
   }
 }
 
+/// What an online song's source says right now. Watched, never read once:
+/// the plugin can be removed, locked, updated or reinstalled and the stored
+/// ids can change while the page is open. A local song knows nothing.
+SongInfoOnline _watchOnline(WidgetRef ref, SongDetails details) {
+  final remote = details.remote;
+  if (remote == null) return const SongInfoOnline();
+  final sources = ref.watch(remoteSourcesProvider);
+  final links = ref.watch(
+    onlineSongLinksProvider(
+      OnlineSongKey(
+        id: details.id,
+        remote: remote,
+        artistText: details.artistText,
+        albumName: details.album,
+      ),
+    ),
+  );
+  return SongInfoOnline(
+    links: links,
+    state: sources.stateOf(remote),
+    sourceName: sources.nameOf(remote.installId),
+    returnsOnReinstall: sources.returnsOnReinstall(remote),
+  );
+}
+
 class _Loaded extends ConsumerWidget {
   const _Loaded({
     required this.info,
@@ -106,7 +138,7 @@ class _Loaded extends ConsumerWidget {
   final TrackInfo info;
   final SongDetails details;
   final bool page;
-  final ValueChanged<String> onOpen;
+  final SongInfoOpenCallback onOpen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -115,6 +147,7 @@ class _Loaded extends ConsumerWidget {
     final showEmpty = ref.watch(songInfoShowEmptyProvider);
     final canReveal = ref.watch(fileManagerProvider).canReveal;
     final sections = ref.watch(extensionRegistryProvider).songDetailSections;
+    final online = _watchOnline(ref, details);
     final groups = buildSongInfoGroups(
       l10n,
       details,
@@ -122,6 +155,7 @@ class _Loaded extends ConsumerWidget {
       showEmpty: showEmpty,
       canReveal: canReveal,
       desktop: desktop,
+      online: online,
     );
     final runner = MenuActionRunner(
       ProviderScope.containerOf(context, listen: false),
@@ -129,7 +163,11 @@ class _Loaded extends ConsumerWidget {
     );
     final path = details.path;
     final actions = SongInfoRowActions(
-      openLink: (link) => onOpen(link.location),
+      openLink: (link) => onOpen(link.location, extra: link.extra),
+      copyLink: (url) => unawaited(copySongInfoLink(context, url)),
+      openWeb: (url) => unawaited(
+        openSongInfoLink(context, ref.read(linkOpenerProvider), url),
+      ),
       copied: (text) => showAppSnackBar(context, l10n.libraryInfoCopied(text)),
       copyPath: () {
         if (path != null) runner.run(MenuAction.copy(path));
@@ -152,7 +190,7 @@ class _Loaded extends ConsumerWidget {
           SongInfoHero(info: info, details: details),
           const KGap(KSpace.x2),
         ],
-        SongInfoNotice(details: details),
+        SongInfoNotice(details: details, online: online),
         for (final g in groups) ...[
           KInfoGroup(
             title: g.title,
