@@ -6,14 +6,11 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 /// The grey row a loading shelf draws: five cards of the width of a loaded
 /// shelf card ([KLayout.shelfCard]), the same gap and side inset, the height of
 /// a loaded shelf of plain cards (cover plus two text lines at the current
-/// text scale) and the bottom gap a loaded shelf keeps. The loading state does
-/// not know the card kinds, so a loaded shelf of tracks or albums (a third
-/// line, a filled card) is taller than this row.
+/// text scale, drawn as two grey bars) and the bottom gap a loaded shelf keeps.
+/// The loading state does not know the card kinds, so a loaded shelf of tracks
+/// or albums (a third line, a filled card) is taller than this row.
 class ShelfSkeletonRow extends StatelessWidget {
-  const ShelfSkeletonRow({super.key, this.withText = false});
-
-  /// Draw the two text bars under each cover (else the cover only).
-  final bool withText;
+  const ShelfSkeletonRow({super.key});
 
   static const int count = 5;
 
@@ -54,19 +51,17 @@ class ShelfSkeletonRow extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (withText) ...[
-                  const KGap(KSpace.x2),
-                  KSkeletonLine(
-                    fontSize: 14,
-                    widthFactor: 0.8,
-                    color: scheme.surfaceContainerHighest,
-                  ),
-                  KSkeletonLine(
-                    fontSize: 12,
-                    widthFactor: 0.5,
-                    color: scheme.surfaceContainerHighest,
-                  ),
-                ],
+                const KGap(KSpace.x2),
+                KSkeletonLine(
+                  fontSize: 14,
+                  widthFactor: 0.8,
+                  color: scheme.surfaceContainerHighest,
+                ),
+                KSkeletonLine(
+                  fontSize: 12,
+                  widthFactor: 0.5,
+                  color: scheme.surfaceContainerHighest,
+                ),
               ],
             ),
           ),

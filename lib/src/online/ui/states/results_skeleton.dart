@@ -41,7 +41,7 @@ class ResultsSkeleton extends StatelessWidget {
             ),
             const KGap(KSpace.x3),
             _SectionTitle(gutter: gutter, shareOfWidth: narrowColumn),
-            const ShelfSkeletonRow(withText: true),
+            const ShelfSkeletonRow(),
           ],
         ),
       ),

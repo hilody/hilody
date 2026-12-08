@@ -7,6 +7,7 @@ import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/state/link/link_open_state.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
 import 'package:kanaru/src/online/ui/states/shelf_skeleton_row.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KSkeletonLine;
 
 import 'failure_test_support.dart';
 import 'genre/genre_support.dart';
@@ -98,6 +99,13 @@ void main() {
           textScale: scale,
         );
         expect(_grey, findsAtLeastNWidgets(2));
+        expect(
+          find.descendant(
+            of: _grey.first,
+            matching: find.byType(KSkeletonLine),
+          ),
+          findsNWidgets(2),
+        );
         final grey = _measure(tester, _grey, below: 'Below');
         await _clear(tester);
         await pumpTab(
