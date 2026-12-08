@@ -24,7 +24,6 @@ import 'k_text_field_footer.dart';
 ///   its text up to three times as many.
 /// - [number]: number / integer field with in-field − / + buttons, see
 ///   [KNumberSpec].
-/// - [keyboard]: e.g. [TextInputType.url].
 /// - [latin]: Latin-only text (url, code): matching keyboard and no
 ///   autocorrect, suggestions or personalised learning.
 /// - [isRequired]: a `*` after the label.
@@ -44,7 +43,6 @@ class KTextFieldRow extends StatelessWidget {
     this.helper,
     this.error,
     this.enabled = true,
-    this.keyboard,
     this.latin,
     this.onSubmitted,
     this.onChanged,
@@ -70,9 +68,8 @@ class KTextFieldRow extends StatelessWidget {
   /// Replaces [helper] while set, in the error colour.
   final String? error;
   final bool enabled;
-  final TextInputType? keyboard;
 
-  /// Latin-only text; its keyboard is used unless [keyboard] is set.
+  /// Latin-only text; its keyboard comes with it.
   /// Ignored by a multi-line ([rows]) field.
   final KLatinInput? latin;
   final ValueChanged<String>? onSubmitted;
@@ -172,7 +169,7 @@ class KTextFieldRow extends StatelessWidget {
       enabled: enabled,
       keyboardType: lines != null
           ? TextInputType.multiline
-          : spec?.keyboard ?? keyboard ?? plain?.keyboard,
+          : spec?.keyboard ?? plain?.keyboard,
       autocorrect: plain == null,
       enableSuggestions: plain == null,
       enableIMEPersonalizedLearning: plain == null,
