@@ -8,9 +8,9 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../../plugins/state/store_ops.dart' show pluginIconProvider;
 import '../search/online_locations.dart';
 
-/// The frame of the Trực tuyến root: the readable width on desktop only, the
-/// gutter around the header only (the body pads itself), and a header that
-/// holds its own buttons instead of the shell's.
+/// The frame of the Trực tuyến root: the full content width on both shells,
+/// the gutter around the header only (the body pads itself), and a header
+/// that holds its own buttons instead of the shell's.
 class OnlineRootFrame extends StatelessWidget {
   const OnlineRootFrame({
     super.key,
@@ -24,28 +24,14 @@ class OnlineRootFrame extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: Alignment.topCenter,
-    child: ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: FormFactor.of(context) == FormFactor.desktop
-            ? KLayout.readable
-            : double.infinity,
+  Widget build(BuildContext context) => Column(
+    children: [
+      Padding(
+        padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
+        child: PageHeader(title: title, actions: actions, shellActions: false),
       ),
-      child: Column(
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
-            child: PageHeader(
-              title: title,
-              actions: actions,
-              shellActions: false,
-            ),
-          ),
-          Expanded(child: child),
-        ],
-      ),
-    ),
+      Expanded(child: child),
+    ],
   );
 }
 

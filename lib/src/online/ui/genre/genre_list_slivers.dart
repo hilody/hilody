@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/contract/genre_list.dart';
+import '../states/skeleton_title_bar.dart';
 import '../search/online_locations.dart';
 
 /// The grid of a group: a title (a titled group) over its tiles, in the
@@ -76,7 +77,7 @@ List<Widget> genreListSkeletonSlivers(BuildContext context, String label) {
         child: ExcludeSemantics(
           child: Padding(
             padding: EdgeInsets.fromLTRB(gutter, KSpace.x2, gutter, KSpace.x2),
-            child: const KSkeletonLine(fontSize: 14, widthFactor: 0.3),
+            child: const SkeletonTitleBar(fontSize: 14),
           ),
         ),
       ),

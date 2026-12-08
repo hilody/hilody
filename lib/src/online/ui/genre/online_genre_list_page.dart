@@ -13,7 +13,6 @@ import '../../state/genre/genre_list_state.dart';
 import '../detail/detail_failure_views.dart';
 import '../search/online_locations.dart';
 import '../search/online_source_gate.dart';
-import '../states/readable_width.dart';
 import 'genre_list_slivers.dart';
 
 /// The Thể loại page of one install: the genres of its `genre.js`, grouped
@@ -57,34 +56,32 @@ class _Loaded extends ConsumerWidget {
       title: failed ? '' : title,
       titleInContent: false,
       fallback: OnlineLocations.root,
-      child: ReadableWidth(
-        child: switch (state) {
-          GenreListLoading() => CustomScrollView(
-            slivers: genreListSkeletonSlivers(context, l10n.onlineLoading),
-          ),
-          GenreListNeedsConfig(:final fieldTitles) => DetailNeedsConfigView(
+      child: switch (state) {
+        GenreListLoading() => CustomScrollView(
+          slivers: genreListSkeletonSlivers(context, l10n.onlineLoading),
+        ),
+        GenreListNeedsConfig(:final fieldTitles) => DetailNeedsConfigView(
+          installId: installId,
+          sourceName: sourceName,
+          fieldTitles: fieldTitles,
+        ),
+        GenreListFailed(:final failure, :final retryAt, :final span) =>
+          DetailFailedView(
+            failure: failure,
+            name: title,
             installId: installId,
             sourceName: sourceName,
-            fieldTitles: fieldTitles,
+            retryAt: retryAt,
+            span: span,
+            onRetry: () => unawaited(controller.retry()),
           ),
-          GenreListFailed(:final failure, :final retryAt, :final span) =>
-            DetailFailedView(
-              failure: failure,
-              name: title,
-              installId: installId,
-              sourceName: sourceName,
-              retryAt: retryAt,
-              span: span,
-              onRetry: () => unawaited(controller.retry()),
-            ),
-          GenreListLoaded(:final list) => CustomScrollView(
-            slivers: [
-              ...genreGroupSlivers(context, installId, list),
-              const SelectionInsetSliver(),
-            ],
-          ),
-        },
-      ),
+        GenreListLoaded(:final list) => CustomScrollView(
+          slivers: [
+            ...genreGroupSlivers(context, installId, list),
+            const SelectionInsetSliver(),
+          ],
+        ),
+      },
     );
   }
 }

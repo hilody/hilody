@@ -3,12 +3,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
+import 'skeleton_title_bar.dart';
 
 /// What the results page draws while the first page loads, below the real
 /// heading: a section title, five rows and a shelf, all grey bars. No
 /// spinner. A screen reader hears one "Đang tải".
 class ResultsSkeleton extends StatelessWidget {
-  const ResultsSkeleton({super.key});
+  const ResultsSkeleton({super.key, this.narrowColumn = false});
+
+  /// The page sits in a narrow centred column on desktop: its title bars
+  /// stay a share of the width, as they are on mobile.
+  final bool narrowColumn;
 
   static const int rows = 5;
 
@@ -31,7 +36,7 @@ class ResultsSkeleton extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _SectionTitle(gutter: gutter),
+            _SectionTitle(gutter: gutter, shareOfWidth: narrowColumn),
             // The library's loading rows, same inset and size as its lists.
             KMediaCardSkeletonList(
               key: rowKey,
@@ -39,7 +44,7 @@ class ResultsSkeleton extends StatelessWidget {
               horizontalPadding: libraryRowGutter(context),
             ),
             const KGap(KSpace.x3),
-            _SectionTitle(gutter: gutter),
+            _SectionTitle(gutter: gutter, shareOfWidth: narrowColumn),
             SizedBox(
               height: tile + KGridCard.footerExtent(scaler),
               child: ListView.separated(
@@ -59,16 +64,17 @@ class ResultsSkeleton extends StatelessWidget {
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.gutter});
+  const _SectionTitle({required this.gutter, required this.shareOfWidth});
 
   final double gutter;
+  final bool shareOfWidth;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.symmetric(horizontal: gutter),
     child: ConstrainedBox(
       constraints: const BoxConstraints(minHeight: KLayout.minTarget),
-      child: const KSkeletonLine(fontSize: 16, widthFactor: 0.3),
+      child: SkeletonTitleBar(fontSize: 16, alwaysShareOfWidth: shareOfWidth),
     ),
   );
 }

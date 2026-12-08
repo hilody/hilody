@@ -141,7 +141,7 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
       slivers: [
         ...switch (state) {
           LinkChecking() => const [
-            SliverToBoxAdapter(child: ResultsSkeleton()),
+            SliverToBoxAdapter(child: ResultsSkeleton(narrowColumn: true)),
           ],
           LinkNoMatch() => [fillSliver(context, const LinkNoMatchView())],
           LinkFailed(:final failure, :final retryAt, :final span) =>

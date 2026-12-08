@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show FormFactor;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../library/ui/browse/library_list_scaffold.dart'
+    show libraryGutter;
 import '../../state/browse/browse_key.dart';
 import '../../state/browse/source_page_controller.dart';
 import '../../state/browse/source_page_state.dart';
@@ -73,7 +76,16 @@ class _TabsState extends ConsumerState<_Tabs> {
     );
     return Column(
       children: [
-        if (count >= 2) SourceTabBar(pageKey: pageKey, position: _position),
+        if (count >= 2)
+          // Desktop: the line and the edge fades stop at the gutters.
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: FormFactor.of(context) == FormFactor.desktop
+                  ? libraryGutter(context)
+                  : 0,
+            ),
+            child: SourceTabBar(pageKey: pageKey, position: _position),
+          ),
         Expanded(
           child: SourceTabPager(
             pageKey: pageKey,

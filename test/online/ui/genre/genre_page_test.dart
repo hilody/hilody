@@ -353,12 +353,14 @@ void main() {
       });
     }
 
-    testWidgets('desktop body keeps the readable width', (tester) async {
-      final env = await _open(tester, width: 1280);
+    testWidgets('desktop rows span the window between the gutters', (
+      tester,
+    ) async {
+      final env = await _open(tester, width: 1920);
       await _answer(tester, env, flatPage(['a', 'b']));
       expect(
         tester.getSize(find.byType(OnlineCardRow).first).width,
-        lessThanOrEqualTo(KLayout.readable),
+        greaterThan(KLayout.readable),
       );
     });
   });

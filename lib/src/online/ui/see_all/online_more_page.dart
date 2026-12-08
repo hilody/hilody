@@ -23,7 +23,6 @@ import '../source/refresh_keys.dart';
 import '../states/paged_list_skeleton.dart';
 import '../states/paged_page_body.dart';
 import '../states/paged_play.dart';
-import '../states/readable_width.dart';
 
 /// The "Trang có more" page: the whole section behind a plugin's `more`
 /// script, paged like the genre page (rows with a play bar, or a card grid),
@@ -115,35 +114,33 @@ class _LoadedState extends ConsumerState<_Loaded> {
       title: failed ? '' : route.title,
       titleInContent: false,
       fallback: OnlineLocations.root,
-      child: ReadableWidth(
-        child: RefreshKeys(
-          onRefresh: () => unawaited(controller.refresh()),
-          child: RefreshIndicator(
-            onRefresh: controller.refresh,
-            child: PagedPageBody(
-              state: state,
-              controller: controller,
-              title: route.title,
+      child: RefreshKeys(
+        onRefresh: () => unawaited(controller.refresh()),
+        child: RefreshIndicator(
+          onRefresh: controller.refresh,
+          child: PagedPageBody(
+            state: state,
+            controller: controller,
+            title: route.title,
+            installId: widget.installId,
+            sourceName: widget.sourceName,
+            listKey: listKey,
+            page: _page,
+            skeleton: PagedListSkeleton(grid: route.grid),
+            emptyMessage: AppLocalizations.of(context).onlineDetailEmpty,
+            onPlay: (card) => _playAt(indexOfCard(_queue, card)),
+            onPlayAll: () => _playAt(0),
+            onShuffle: () => playPagedShuffle(
+              context,
+              ref,
               installId: widget.installId,
-              sourceName: widget.sourceName,
               listKey: listKey,
               page: _page,
-              skeleton: PagedListSkeleton(grid: route.grid),
-              emptyMessage: AppLocalizations.of(context).onlineDetailEmpty,
-              onPlay: (card) => _playAt(indexOfCard(_queue, card)),
-              onPlayAll: () => _playAt(0),
-              onShuffle: () => playPagedShuffle(
-                context,
-                ref,
-                installId: widget.installId,
-                listKey: listKey,
-                page: _page,
-                sourceName: widget.sourceName,
-                queue: _queue,
-                mounted: () => mounted,
-              ),
-              // A sections answer has no ref to open: no `›` (not paged).
+              sourceName: widget.sourceName,
+              queue: _queue,
+              mounted: () => mounted,
             ),
+            // A sections answer has no ref to open: no `›` (not paged).
           ),
         ),
       ),

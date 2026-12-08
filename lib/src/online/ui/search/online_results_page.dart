@@ -57,53 +57,39 @@ class _OnlineResultsPageState extends State<OnlineResultsPage> {
         .onlineResultsTitle(widget.query.trim());
     return OnlineSourceGate(
       installId: widget.installId,
-      builder: (context, source) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            // Same readable width as the input page and KPage.
-            maxWidth: FormFactor.of(context) == FormFactor.desktop
-                ? KLayout.readable
-                : double.infinity,
-          ),
-          child: KDetailTitleHost(
-            child: Column(
-              children: [
-                Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: libraryGutter(context),
-                  ),
-                  // Watched here, below the gate, so no search starts while
-                  // the gate shows nothing. No heading in the content (no
-                  // results, offline): the header keeps the title instead
-                  // of showing it only after a scroll.
-                  child: Consumer(
-                    builder: (context, ref, _) => PageHeader(
-                      title: title,
-                      titleInContent: ref.watch(
-                        searchProviderFor(searchKey, _chip).select(
-                          (v) =>
-                              showsResultsHeading(v, chipChosen: _chip != null),
-                        ),
-                      ),
-                      shellActions: false,
-                      onBack: () => leaveOnlinePage(context),
+      builder: (context, source) => KDetailTitleHost(
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
+              // Watched here, below the gate, so no search starts while
+              // the gate shows nothing. No heading in the content (no
+              // results, offline): the header keeps the title instead
+              // of showing it only after a scroll.
+              child: Consumer(
+                builder: (context, ref, _) => PageHeader(
+                  title: title,
+                  titleInContent: ref.watch(
+                    searchProviderFor(searchKey, _chip).select(
+                      (v) => showsResultsHeading(v, chipChosen: _chip != null),
                     ),
                   ),
+                  shellActions: false,
+                  onBack: () => leaveOnlinePage(context),
                 ),
-                Expanded(
-                  child: KScrollInkSurface(
-                    child: ResultsBody(
-                      searchKey: searchKey,
-                      sourceName: source,
-                      chip: _chip,
-                      onChip: (c) => setState(() => _chip = c),
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+            Expanded(
+              child: KScrollInkSurface(
+                child: ResultsBody(
+                  searchKey: searchKey,
+                  sourceName: source,
+                  chip: _chip,
+                  onChip: (c) => setState(() => _chip = c),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

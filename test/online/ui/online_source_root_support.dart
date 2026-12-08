@@ -80,6 +80,11 @@ Future<RootEnv> pumpRoot(
   AsyncValue<PluginRow?>? row,
   List<String> configMissing = const [],
   double width = 412,
+  double textScale = 1,
+
+  /// Width of a side panel (the AI chat) beside the page; the window keeps its
+  /// width, so the page is laid out narrower on the desktop shell.
+  double panel = 0,
   List<Override> extraOverrides = const [],
 }) async {
   final client = FakeBrowse();
@@ -89,7 +94,15 @@ Future<RootEnv> pumpRoot(
     tester,
     location: '/online',
     width: width,
-    rootBody: rootBody,
+    textScale: textScale,
+    rootBody: panel == 0
+        ? rootBody
+        : (c) => Row(
+            children: [
+              Expanded(child: rootBody(c)),
+              SizedBox(width: panel),
+            ],
+          ),
     configMissing: configMissing,
     pluginOverride: installedPluginProvider(sourceId)
         .overrideWith((ref) => ref.watch(rootRowProvider)),

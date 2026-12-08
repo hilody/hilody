@@ -18,14 +18,9 @@ import 'results_test_support.dart';
 import 'results_page_support.dart';
 
 void main() {
-  testWidgets('desktop content stays within the readable width', (
-    tester,
-  ) async {
+  testWidgets('desktop content spans the whole window width', (tester) async {
     await openResults(tester, resultsOf(), width: 1920);
-    expect(
-      tester.getSize(find.byType(KDetailTitleHost)).width,
-      lessThanOrEqualTo(KLayout.readable),
-    );
+    expect(tester.getSize(find.byType(KDetailTitleHost)).width, 1920);
   });
 
   testWidgets('a desktop search shelf has no arrows, only ›', (tester) async {
