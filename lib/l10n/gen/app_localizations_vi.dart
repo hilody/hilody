@@ -3757,6 +3757,19 @@ class AppLocalizationsVi extends AppLocalizations {
       'Cách Hilody biết bài hát thuộc ngôn ngữ nào (tab Ngôn ngữ).';
 
   @override
+  String get settingsLibraryNumberStyle => 'Kiểu số thứ tự';
+
+  @override
+  String get settingsLibraryNumberStyleCaption =>
+      'Áp dụng cho trang album, playlist và bảng xếp hạng.';
+
+  @override
+  String get settingsLibraryNumberStyleOnCover => 'Trên bìa';
+
+  @override
+  String get settingsLibraryNumberStyleColumn => 'Cột số, không bìa';
+
+  @override
   String get settingsLibraryLanguageBoth => 'Tag, rồi tự nhận diện';
 
   @override

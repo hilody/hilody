@@ -11,6 +11,9 @@ class KCoverNumberBadge extends StatelessWidget {
   final int number;
   final bool top;
 
+  /// Alpha of the `scrim` fill of a plain (not top-rank) badge.
+  static const double scrimAlpha = 0.55;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -24,7 +27,7 @@ class KCoverNumberBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: top
             ? theme.colorScheme.primary
-            : theme.colorScheme.scrim.withValues(alpha: 0.55),
+            : theme.colorScheme.scrim.withValues(alpha: scrimAlpha),
         borderRadius: BorderRadius.circular(height),
       ),
       child: ConstrainedBox(

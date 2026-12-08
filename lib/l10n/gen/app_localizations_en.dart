@@ -4116,6 +4116,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'How Hilody decides which language a song is in (Language tab).';
 
   @override
+  String get settingsLibraryNumberStyle => 'Number style';
+
+  @override
+  String get settingsLibraryNumberStyleCaption =>
+      'Applies to album and playlist pages and charts.';
+
+  @override
+  String get settingsLibraryNumberStyleOnCover => 'On the cover';
+
+  @override
+  String get settingsLibraryNumberStyleColumn => 'Number column, no cover';
+
+  @override
   String get settingsLibraryLanguageBoth => 'Tag, then detection';
 
   @override

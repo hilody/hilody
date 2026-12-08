@@ -12,7 +12,8 @@ import 'online_rows_shots.dart';
 import 'online_rows_data.dart';
 
 /// Every numbered list of the source in the "Cột số" style, set by a
-/// `KRowNumberStyleScope` (the setting does not exist yet): the ranked list
+/// `KRowNumberStyleScope` (the rig's style knob; the number style self-check
+/// drives the same lists through the setting): the ranked list
 /// with its album, the flat ranked tab, the album and playlist pages (the
 /// playing row shows its bars in the number column, the paused one the play
 /// glyph) and the artist page, whose covers stay. The default style is put
@@ -30,7 +31,7 @@ Future<void> columnStates(
     await playlistPageStates(tester, rig, shot);
     await artistPageStates(tester, rig, shot);
   } finally {
-    rig.style.value = KRowNumberStyle.onCover;
+    await rig.resetStyle();
   }
 }
 
@@ -146,6 +147,6 @@ Future<void> largeTextStates(
   } finally {
     shot.suffix = '';
     rig.textScale.value = 1;
-    rig.style.value = KRowNumberStyle.onCover;
+    await rig.resetStyle();
   }
 }

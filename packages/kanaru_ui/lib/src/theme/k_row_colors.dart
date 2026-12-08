@@ -26,6 +26,9 @@ abstract final class KRowColors {
     stops: const [0, 0.25, 1],
   );
 
+  /// Text and icon colour on the playing row ([playingGradient]).
+  static Color playingInk(ColorScheme scheme) => scheme.onPrimaryContainer;
+
   /// Tone of the dark-theme selected fill: with white text the tone distance
   /// (60) keeps the contrast at 4.5:1 or more by construction.
   static const double _darkSelectedTone = 40;

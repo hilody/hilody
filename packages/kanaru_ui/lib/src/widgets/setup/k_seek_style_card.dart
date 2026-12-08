@@ -10,8 +10,8 @@ export 'k_seek_style_card_parts.dart'
 /// Distance of the keyboard ring from the card edge, on top of its 2 px.
 const double _ringOffset = 2;
 
-/// One choice card: a [preview] picture in a lighter well, a [title] and a
-/// one-line [caption].
+/// One choice card: a [preview] picture (in a lighter well in the seek style
+/// look), a [title] and a one-line [caption].
 ///
 /// Seek style look ([customisable] true): the chosen card ([selected]) has a
 /// 2 px `primary` border, a tick badge in its top-right corner and a ⚙ mark at
@@ -20,9 +20,10 @@ const double _ringOffset = 2;
 /// nothing inside it takes focus. The title is one line with an ellipsis at
 /// every text scale.
 ///
-/// Plain look ([customisable] false): no ⚙, no ★, no top-right badge; a tick at
-/// the end of the name line, a 1 px `outlineVariant` border while not chosen,
-/// and a name that wraps freely.
+/// Plain look ([customisable] false): no ⚙, no ★, no top-right badge, no well
+/// (the picture lies directly on a `surface` card); a tick at the end of the
+/// name line, a 1 px `outlineVariant` border while not chosen, and a name that
+/// wraps freely.
 ///
 /// An [unreadable] card keeps its place in the grid and looks like the others
 /// except for the error border, tile and caption.
@@ -39,7 +40,6 @@ class KSeekStyleCard extends StatefulWidget {
     required this.onTap,
     this.caption,
     this.customisable = true,
-    this.nameLines = 1,
     this.focusNode,
     this.fallback = false,
     this.fallbackLabel,
@@ -52,6 +52,11 @@ class KSeekStyleCard extends StatefulWidget {
        assert(
          customisable || !fallback,
          'the plain look has no ★: it belongs to the seek style look',
+       ),
+       assert(
+         customisable || !unreadable,
+         'the plain look has no unreadable state: it belongs to the seek '
+         'style look',
        );
 
   final Widget preview;
@@ -65,10 +70,6 @@ class KSeekStyleCard extends StatefulWidget {
   /// [KCheckMark] at the end of the name line, a 1 px `outlineVariant` border
   /// while not chosen (2 px `primary` and a bold name when chosen).
   final bool customisable;
-
-  /// Plain look only: lines of room kept for the name (a group sets it from
-  /// its longest name when cards share a row, so they are equally tall).
-  final int nameLines;
 
   /// Tap, Enter or Space on the card.
   final VoidCallback onTap;
@@ -180,7 +181,9 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                       decoration: ShapeDecoration(
                         color: Color.alphaBlend(
                           scheme.onSurface.withValues(alpha: overlay),
-                          scheme.surfaceContainerLow,
+                          widget.customisable
+                              ? scheme.surfaceContainerLow
+                              : scheme.surface,
                         ),
                         shape: RoundedRectangleBorder(
                           borderRadius: KRadius.lg,
@@ -201,7 +204,6 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                         title: widget.title,
                         caption: widget.caption,
                         customisable: widget.customisable,
-                        nameLines: widget.nameLines,
                         selected: selected,
                         fallback: widget.fallback,
                         unreadable: widget.unreadable,

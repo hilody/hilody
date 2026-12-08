@@ -1113,9 +1113,9 @@ Rules:
 (the row keeps its playing background either way). In the number column of a numbered row the selection
 mark wins over the bars or play glyph. It stacks `SongPlayingOverlay`, which watches `isPlayingProvider` and
 feeds `KPlayingOverlay` in `kanaru_ui`: a 45 % `scrim` with a white equalizer, or the white play glyph while
-paused. The number badge is not part of it: `KMediaCard` draws it. `SongTileCover`, `SongGridCard` and the
-queue row use `TrackRowCover`, so the queue mark is the same white one; only the online row still stacks
-`SongPlayingOverlay` itself (`online_song_row.dart`). `SongTile` also watches `isPlayingProvider`, for its
+paused. The number badge is not part of it: `KMediaCard` draws it. `SongTileCover`, `SongGridCard`, the
+queue row and the online card row and tile (`online_card_row.dart`, `online_card_tile.dart`) use
+`TrackRowCover`, so every playing mark on a cover is the same white one. `SongTile` also watches `isPlayingProvider`, for its
 current row only, to pass `paused` to the card; the play button and the waveform seek bar watch it too.
 
 ## Queue UI

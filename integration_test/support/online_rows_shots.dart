@@ -84,11 +84,19 @@ void expectNoErrors(WidgetTester tester, String where) =>
 /// in `$SHOT_DIR` on Linux, in `rowsonline-shots/` of the app's external
 /// files dir on Android. A capture or write that fails fails the test.
 class RowsShots {
-  RowsShots(this.tester, this.view, this.brightness);
+  RowsShots(
+    this.tester,
+    this.view,
+    this.brightness, {
+    this.prefix = 'rowsonline',
+  });
 
   final WidgetTester tester;
   final RowsView view;
   final Brightness brightness;
+
+  /// Start of every file name.
+  final String prefix;
 
   /// Added to every state name (`-200` for the large-text pass).
   String suffix = '';
@@ -97,7 +105,7 @@ class RowsShots {
 
   Future<void> call(String state) async {
     final name =
-        'rowsonline-$rowsPlatform-${rowsThemeName(brightness)}-'
+        '$prefix-$rowsPlatform-${rowsThemeName(brightness)}-'
         '${view.name}-$state$suffix';
     // Past the page transition and the number / mark switches.
     await settleFor(tester, 600);
