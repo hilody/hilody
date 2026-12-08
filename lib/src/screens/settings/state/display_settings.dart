@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KRowNumberStyle;
 
 import '../../../platform/domain/setting.dart';
 import '../../../platform/state/settings_providers.dart';
@@ -62,6 +63,18 @@ final Setting<int> textScaleSetting = Setting(
   encode: (v) => v,
 );
 
+/// Settings key `library.number_style`, default [KRowNumberStyle.onCover]:
+/// where the number of a numbered media row is drawn. The stored value is the
+/// enum member's name (`onCover`, `column`): renaming a member would silently
+/// reset every user's choice, so keep the names (the setting test pins them).
+/// Anything but a known name throws (default used).
+final Setting<KRowNumberStyle> numberStyleSetting = Setting(
+  'library.number_style',
+  KRowNumberStyle.onCover,
+  decode: (json) => enumByName(KRowNumberStyle.values, json),
+  encode: (v) => v.name,
+);
+
 final pureBlackProvider = NotifierProvider<SettingNotifier<bool>, bool>(
   () => SettingNotifier(pureBlackSetting),
 );
@@ -73,3 +86,8 @@ final appMotionProvider = NotifierProvider<SettingNotifier<bool>, bool>(
 final appTextScaleProvider = NotifierProvider<SettingNotifier<int>, int>(
   () => SettingNotifier(textScaleSetting),
 );
+
+final numberStyleProvider =
+    NotifierProvider<SettingNotifier<KRowNumberStyle>, KRowNumberStyle>(
+      () => SettingNotifier(numberStyleSetting),
+    );

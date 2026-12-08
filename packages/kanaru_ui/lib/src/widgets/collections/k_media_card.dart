@@ -298,7 +298,7 @@ class _KMediaCardState extends State<KMediaCard> {
         ? selectedFill().withValues(alpha: 0)
         : scheme.surfaceContainerLow;
     final ink = widget.current
-        ? scheme.onPrimaryContainer
+        ? KRowColors.playingInk(scheme)
         : widget.selected
         ? selectedInk()
         : scheme.onSurface;

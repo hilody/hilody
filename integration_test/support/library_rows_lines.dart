@@ -21,9 +21,8 @@ import '../../test/support/icon_button_finders.dart' show byIconButton;
 import 'library_rows_rig.dart';
 import 'library_rows_scroll.dart';
 
-/// Album page: number badges, empty third line, the same at 200 % text, and
-/// while selecting (the selected row hides its number).
-Future<void> albumPageStates(RowsRig r) async {
+/// Opens the page of the fixture album [rowsAlbumTitle] and waits for its rows.
+Future<void> openRowsAlbum(RowsRig r) async {
   final db = r.container.read(appDatabaseProvider);
   final albums = await albumSummaries(db);
   final AlbumSummary album = albums.firstWhere(
@@ -35,6 +34,12 @@ Future<void> albumPageStates(RowsRig r) async {
     () => r.rowText(rowsAlbumTracks.first).evaluate().isNotEmpty,
     what: 'the album page rows',
   );
+}
+
+/// Album page: number badges, empty third line, the same at 200 % text, and
+/// while selecting (the selected row hides its number).
+Future<void> albumPageStates(RowsRig r) async {
+  await openRowsAlbum(r);
   Future<void> expectRows() async {
     for (final (i, title) in rowsAlbumTracks.indexed) {
       final card = await r.read(title);

@@ -293,6 +293,52 @@ void main() {
     expect(visibleRings(), 0);
   });
 
+  testWidgets('arrows on a choosing group leave the scroll offset alone', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(500, 220));
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      host(
+        SingleChildScrollView(
+          controller: controller,
+          child: Column(
+            children: [
+              const SizedBox(height: 600),
+              KPreviewCardGroup<int>(
+                options: [
+                  for (var i = 0; i < 4; i++)
+                    KPreviewOption<int>(
+                      value: i,
+                      preview: const SizedBox(height: 60),
+                      title: 'Kiểu $i',
+                      caption: 'Chú thích $i',
+                    ),
+                ],
+                selected: 0,
+                onChanged: (_) {},
+              ),
+              const SizedBox(height: 600),
+            ],
+          ),
+        ),
+      ),
+    );
+    // Focus the first card, then scroll to somewhere else.
+    final first = Focus.of(tester.element(find.text('Kiểu 0')), scopeOk: true);
+    first.requestFocus();
+    await tester.pumpAndSettle();
+    controller.jumpTo(250);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(controller.offset, 250);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(controller.offset, 250);
+  });
+
   testWidgets('with chooseOnArrows off the arrow keys only move focus', (
     tester,
   ) async {

@@ -9,6 +9,7 @@ import '../../../../library/state/scan/read_rules_settings.dart';
 import '../../settings_routes.dart';
 import '../soon_row.dart';
 import 'language_source_row.dart';
+import 'number_style_row.dart';
 
 /// Block "Organise": how the library is arranged.
 class OrganiseBlock extends ConsumerWidget {
@@ -29,6 +30,7 @@ class OrganiseBlock extends ConsumerWidget {
           onTap: () => context.push(SettingsPaths.artistSplit),
         ),
         const LanguageSourceRow(),
+        const NumberStyleRow(),
         KSwitchRow(
           leading: const Icon(KIcons.folders),
           title: Text(l10n.settingsLibraryMergeFolders),

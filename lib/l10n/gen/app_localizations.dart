@@ -6082,6 +6082,30 @@ abstract class AppLocalizations {
   /// **'How Hilody decides which language a song is in (Language tab).'**
   String get settingsLibraryLanguageSourceCaption;
 
+  /// No description provided for @settingsLibraryNumberStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Number style'**
+  String get settingsLibraryNumberStyle;
+
+  /// No description provided for @settingsLibraryNumberStyleCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to album and playlist pages and charts.'**
+  String get settingsLibraryNumberStyleCaption;
+
+  /// No description provided for @settingsLibraryNumberStyleOnCover.
+  ///
+  /// In en, this message translates to:
+  /// **'On the cover'**
+  String get settingsLibraryNumberStyleOnCover;
+
+  /// No description provided for @settingsLibraryNumberStyleColumn.
+  ///
+  /// In en, this message translates to:
+  /// **'Number column, no cover'**
+  String get settingsLibraryNumberStyleColumn;
+
   /// No description provided for @settingsLibraryLanguageBoth.
   ///
   /// In en, this message translates to:

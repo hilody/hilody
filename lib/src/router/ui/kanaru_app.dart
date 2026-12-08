@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KRowNumberStyleScope;
 import 'package:logging/logging.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
@@ -19,6 +20,19 @@ import 'app_theme_provider.dart';
 import '../state/router_provider.dart';
 
 final _log = Logger('app.flush');
+
+/// Gives every numbered list below it the row number style of the setting.
+/// Always present at the app root, so a style change never alters the tree
+/// shape; only the rows that show a number read it.
+class AppNumberStyleScope extends ConsumerWidget {
+  const AppNumberStyleScope({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) =>
+      KRowNumberStyleScope(style: ref.watch(numberStyleProvider), child: child);
+}
 
 /// Root widget: theme, localization and the router. Also flushes pending state
 /// when the app goes to the background and when it is asked to exit.
@@ -157,7 +171,7 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
               textScaler: _CappedTextScaler(media.textScaler, textFactor),
               disableAnimations: media.disableAnimations || !motion,
             ),
-            child: child ?? const SizedBox.shrink(),
+            child: AppNumberStyleScope(child: child ?? const SizedBox.shrink()),
           ),
         );
       },
@@ -167,13 +181,25 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
 }
 
 /// The system text scaler times [factor], never above [maxScale] overall.
+///
+/// Dependents of the text scaler rebuild only when both checks differ:
+/// `MediaQueryData ==` compares [textScaleFactor], and the `textScalerOf`
+/// aspect then compares the scalers with `!=`. So [textScaleFactor] and `==`
+/// must both use values captured at creation, and [textScaleFactor] must not
+/// be capped: Android scales fonts non-linearly, so the 14 sp sample can sit
+/// at the cap in two states while larger sizes do not, and a capped getter
+/// would make those states equal and hide the change from every dependent.
+/// The system scaler's own `textScaleFactor` is a stored field; what is live
+/// is its `scale()`, which [scale] keeps calling, and [scale] applies the cap.
 class _CappedTextScaler extends TextScaler {
-  const _CappedTextScaler(this.system, this.factor);
+  _CappedTextScaler(this.system, this.factor)
+    : _systemFactor = system.scale(14) / 14;
 
   static const double maxScale = 2.0;
 
   final TextScaler system;
   final double factor;
+  final double _systemFactor;
 
   @override
   double scale(double fontSize) {
@@ -183,14 +209,14 @@ class _CappedTextScaler extends TextScaler {
   }
 
   @override
-  double get textScaleFactor => scale(14) / 14;
+  double get textScaleFactor => _systemFactor * factor;
 
   @override
   bool operator ==(Object other) =>
       other is _CappedTextScaler &&
       other.factor == factor &&
-      other.system == system;
+      other._systemFactor == _systemFactor;
 
   @override
-  int get hashCode => Object.hash(system, factor);
+  int get hashCode => Object.hash(_systemFactor, factor);
 }

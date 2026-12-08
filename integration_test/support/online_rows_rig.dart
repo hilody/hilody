@@ -10,6 +10,8 @@ import 'package:kanaru/src/online/ui/detail/online_detail_routes.dart';
 import 'package:kanaru/src/online/ui/online_root/online_source_root.dart';
 import 'package:kanaru/src/online/ui/search/online_locations.dart';
 import 'package:kanaru/src/online/ui/search/online_search_routes.dart';
+import 'package:kanaru/src/router/ui/kanaru_app.dart' show AppNumberStyleScope;
+import 'package:kanaru/src/screens/settings/state/display_settings.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,8 +25,9 @@ import 'online_rows_shots.dart';
 /// One run of the online rows self-check: the scripted source of
 /// `online_rows_data.dart` on the real source root and detail routes, the
 /// fakes the actions write to, and two knobs that rebuild the tree in
-/// place: the number style (there is no setting yet, a
-/// [KRowNumberStyleScope] above the app sets it) and the text scale.
+/// place: the number style (a [KRowNumberStyleScope] above the app sets it,
+/// or the stored setting when the rig is opened with `styleFromSetting`) and
+/// the text scale.
 class RowsRig {
   RowsRig(
     this.tester,
@@ -34,8 +37,9 @@ class RowsRig {
     this.play,
     this.favourites,
     this.style,
-    this.textScale,
-  );
+    this.textScale, {
+    this.container,
+  });
 
   final WidgetTester tester;
   final RowsView view;
@@ -46,12 +50,27 @@ class RowsRig {
   final ValueNotifier<KRowNumberStyle> style;
   final ValueNotifier<double> textScale;
 
+  /// Set when the style comes from the app's setting (the scope is then the
+  /// app root's own widget): the style is changed through the setting and
+  /// [style] only records what was chosen. Null: [style] is the scope's
+  /// source.
+  final ProviderContainer? container;
+
   AppLocalizations get l10n => viL10n;
 
   /// Switches the number style and lets the rows rebuild.
   Future<void> setStyle(KRowNumberStyle value) async {
-    style.value = value;
+    await _write(value);
     await settleFor(tester, 400);
+  }
+
+  /// Puts the default style back without waiting (end of a step, also after
+  /// a failure).
+  Future<void> resetStyle() => _write(KRowNumberStyle.onCover);
+
+  Future<void> _write(KRowNumberStyle value) async {
+    style.value = value;
+    await container?.read(numberStyleProvider.notifier).set(value);
   }
 
   Future<void> setTextScale(double value) async {
@@ -86,11 +105,19 @@ Future<void> withRowsRig(
   WidgetTester tester,
   RowsView view,
   Brightness brightness,
-  Future<void> Function(RowsRig rig) body,
-) async {
+  Future<void> Function(RowsRig rig) body, {
+  bool styleFromSetting = false,
+}) async {
   final semantics = tester.ensureSemantics();
   try {
-    await body(await openRowsRig(tester, view, brightness));
+    await body(
+      await openRowsRig(
+        tester,
+        view,
+        brightness,
+        styleFromSetting: styleFromSetting,
+      ),
+    );
   } finally {
     semantics.dispose();
   }
@@ -111,6 +138,7 @@ Future<RowsRig> openRowsRig(
   Brightness brightness, {
   KRowNumberStyle style = KRowNumberStyle.onCover,
   double textScale = 1,
+  bool styleFromSetting = false,
 }) async {
   await tester.pumpWidget(const SizedBox());
   await applyRowsView(tester, view);
@@ -164,17 +192,23 @@ Future<RowsRig> openRowsRig(
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => ValueListenableBuilder<double>(
           valueListenable: scaleKnob,
-          builder: (_, scale, _) => ValueListenableBuilder<KRowNumberStyle>(
-            valueListenable: styleKnob,
-            builder: (_, current, _) => KRowNumberStyleScope(
-              style: current,
-              child: MediaQuery(
-                data: MediaQuery.of(context)
-                    .copyWith(textScaler: TextScaler.linear(scale)),
-                child: Scaffold(body: child),
-              ),
-            ),
-          ),
+          builder: (_, scale, _) {
+            final page = MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(scale)),
+              child: Scaffold(body: child),
+            );
+            // The setting's path mounts the app root's own widget, so the
+            // lists are tested against the real scope and the real setting.
+            // This rig builds the app itself: a KanaruApp root that forgot
+            // the scope is caught by the real-app steps and the widget test.
+            if (styleFromSetting) return AppNumberStyleScope(child: page);
+            return ValueListenableBuilder<KRowNumberStyle>(
+              valueListenable: styleKnob,
+              builder: (_, current, _) =>
+                  KRowNumberStyleScope(style: current, child: page),
+            );
+          },
         ),
         routerConfig: router,
       ),
@@ -191,5 +225,6 @@ Future<RowsRig> openRowsRig(
     favourites,
     styleKnob,
     scaleKnob,
+    container: styleFromSetting ? container : null,
   );
 }

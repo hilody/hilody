@@ -34,7 +34,7 @@ import 'support/online_rows_shots.dart';
 ///   loaded, in both number styles; the first row's text must start in the
 ///   same place.
 /// - `column`: the number column style (a `KRowNumberStyleScope` set by the
-///   test, there is no setting yet) on the ranked list, the flat tab, the
+///   rig, whatever the stored setting) on the ranked list, the flat tab, the
 ///   album, playlist and artist pages, with bars and the paused glyph.
 /// - `text`: album page and mixed shelf at 200 % text, no overflow.
 ///

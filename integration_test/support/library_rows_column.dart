@@ -13,8 +13,9 @@ import 'library_rows_rig.dart';
 import 'library_rows_playing.dart' show rowsPlaying;
 
 /// Rows in column style: the real row widgets (album rows, Most played rows)
-/// under a [KRowNumberStyleScope] set by the test, because the app has no
-/// setting for it yet.
+/// under a [KRowNumberStyleScope] set by the test, so the rows are checked on
+/// their own. The setting and the app root's scope are checked by the number
+/// style self-check.
 Future<void> columnStates(RowsRig r) async {
   final infos = await r.infos([...rowsAlbumTracks, rowsNoArtist]);
   final album = infos.take(4).toList();
