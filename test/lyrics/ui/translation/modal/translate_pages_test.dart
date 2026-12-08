@@ -100,6 +100,16 @@ void main() {
       },
     );
 
+    testWidgets('"Get more translation plugins" has no fill of its own', (
+      tester,
+    ) async {
+      await _openService(tester);
+      final fill = Theme.of(
+        tester.element(find.text('Get more translation plugins')),
+      ).colorScheme.surfaceContainerLow;
+      expect(fill, Colors.transparent);
+    });
+
     testWidgets('"This song" and "Queue" are disabled, "Every song" is not', (
       tester,
     ) async {
