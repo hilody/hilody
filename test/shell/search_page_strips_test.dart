@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -148,7 +149,15 @@ enum _Pair {
 }
 
 class _Rig {
-  _Rig(this.tester, this.router, this.pair, this.geo, this.box, this.surface);
+  _Rig(
+    this.tester,
+    this.router,
+    this.pair,
+    this.geo,
+    this.box,
+    this.surface, [
+    this.band,
+  ]);
 
   final WidgetTester tester;
   final GoRouter router;
@@ -156,6 +165,10 @@ class _Rig {
   final _Geometry geo;
   final Rect box;
   final Color surface;
+
+  /// Whole rows of the page below that hold text (y range), or null. Its
+  /// pixels are not surface at rest, so a see-through ground shows them.
+  final ({int top, int bottom})? band;
   final failures = <String>[];
 
   /// Checks the window now and returns the entering page's left edge.
@@ -182,7 +195,14 @@ class _Rig {
       if (!sameColor(c, surface)) fail('a: strip at $p shows $c');
     }
     // b: right of the edge, inside the box: only the page itself.
-    final rows = [box.top + 140, box.center.dy, box.bottom - 150];
+    final b = band;
+    final rows = [
+      box.top + 140,
+      box.center.dy,
+      box.bottom - 150,
+      if (b != null)
+        for (var y = b.top; y <= b.bottom; y += 2) y.toDouble(),
+    ];
     for (final y in rows) {
       final from = edge.ceil() + 1;
       var bad = 0;
@@ -327,7 +347,27 @@ Future<_Rig> _open(WidgetTester tester, _Pair pair, _Geometry geo) async {
   }
   expect(box.left, geo == _Geometry.landscape ? _pad : 0);
   expect(geo == _Geometry.portrait ? box.top : box.left, _pad);
-  return _Rig(tester, router, pair, geo, box, surface);
+  ({int top, int bottom})? band;
+  if (pair == _Pair.inputToResults) {
+    // Rows of the recent searches on the input page, read at rest.
+    final texts = [
+      for (final t in ['Shape of You', 'Blinding Lights'])
+        tester.getRect(find.text(t).first),
+    ];
+    final top = texts.map((r) => r.top).reduce(math.min).floor();
+    final bottom = texts.map((r) => r.bottom).reduce(math.max).ceil();
+    expect(bottom, lessThan(geo.height), reason: 'recent rows are visible');
+    final shot = await captureWindow(tester);
+    var ink = 0;
+    for (var y = top; y <= bottom; y++) {
+      for (var x = box.left.floor(); x < box.right.floor(); x++) {
+        if (!sameColor(shot.at(x, y), surface)) ink++;
+      }
+    }
+    expect(ink, greaterThan(0), reason: 'the band holds the input page text');
+    band = (top: top, bottom: bottom);
+  }
+  return _Rig(tester, router, pair, geo, box, surface, band);
 }
 
 void main() {
