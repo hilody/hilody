@@ -4,7 +4,8 @@
     "description": "Toast suffix: old copies of songs removed when they were moved to the end of a playlist.",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -13,7 +14,8 @@
     "description": "Toast suffix for one target: songs skipped because the playlist already had them.",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -22,7 +24,8 @@
     "description": "Question body: songs the one ticked playlist already holds.",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "name": {
         "type": "String"
@@ -52,7 +55,8 @@
     "description": "Toast: songs added to one playlist.",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "name": {
         "type": "String"
@@ -86,7 +90,8 @@
     "description": "Toast suffix: songs left out because they were removed from the library.",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },

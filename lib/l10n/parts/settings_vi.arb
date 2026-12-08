@@ -400,7 +400,8 @@
         "type": "String"
       },
       "added": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },

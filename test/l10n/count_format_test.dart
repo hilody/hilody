@@ -15,6 +15,15 @@ void main() {
     expect(vi.savedQueueBar(1500), '1.500 bài, theo thứ tự đã phát');
   });
 
+  test('playlist, queue, scan and settings counts group too', () {
+    expect(vi.plAddAddedToOne(2400, 'Mix'), contains('2.400 bài'));
+    expect(vi.plScreensEditBarLead(2400), '2.400 bài · Thứ tự playlist');
+    expect(vi.playbackQueueRemovedMany(1200), 'Đã bỏ 1.200 bài');
+    expect(vi.playbackQueuePanelShort(2400), '2.400 bài');
+    expect(vi.scanSetupFolderSongs(1500), '1.500 bài');
+    expect(en.playbackInfoPlays(1500), '1,500 plays');
+  });
+
   test('counts below 1000 stay plain', () {
     expect(vi.librarySongCount(999), '999 bài');
     expect(en.librarySongCount(1), '1 song');

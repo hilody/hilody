@@ -66,7 +66,8 @@
   "@scanSetupFoldersHintCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -88,7 +89,8 @@
   "@scanSetupFolderSongs": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -349,10 +351,12 @@
   "@playbackQueueMobileCounts": {
     "placeholders": {
       "position": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "remaining": {
         "type": "String"
@@ -405,7 +409,8 @@
   "@playbackQueueRemovedMany": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -429,7 +434,8 @@
   "@playbackInfoPlays": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -457,7 +463,8 @@
   "@playbackQueuePanelCounts": {
     "placeholders": {
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "remaining": {
         "type": "String"
@@ -468,7 +475,8 @@
   "@playbackQueuePanelShort": {
     "placeholders": {
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -1872,7 +1880,8 @@
   "@plScreensEditBarLead": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -1882,7 +1891,8 @@
     "description": "Toast suffix: old copies of songs removed when they were moved to the end of a playlist.",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -1891,7 +1901,8 @@
     "description": "Toast suffix for one target: songs skipped because the playlist already had them.",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -1900,7 +1911,8 @@
     "description": "Question body: songs the one ticked playlist already holds.",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "name": {
         "type": "String"
@@ -1930,7 +1942,8 @@
     "description": "Toast: songs added to one playlist.",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "name": {
         "type": "String"
@@ -1964,7 +1977,8 @@
     "description": "Toast suffix: songs left out because they were removed from the library.",
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -2643,7 +2657,8 @@
         "type": "String"
       },
       "added": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },

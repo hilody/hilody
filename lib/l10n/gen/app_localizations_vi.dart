@@ -185,7 +185,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String scanSetupFoldersHintCount(int count) {
-    return 'Hilody quét các thư mục này · khoảng $count bài';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Hilody quét các thư mục này · khoảng $countString bài';
   }
 
   @override
@@ -215,7 +219,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String scanSetupFolderSongs(int count) {
-    return '$count bài';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString bài';
   }
 
   @override
@@ -594,7 +602,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String playbackQueueMobileCounts(int position, int total, String remaining) {
-    return '$position/$total · còn $remaining';
+    final intl.NumberFormat positionNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String positionString = positionNumberFormat.format(position);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$positionString/$totalString · còn $remaining';
   }
 
   @override
@@ -659,7 +674,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String playbackQueueRemovedMany(int count) {
-    return 'Đã bỏ $count bài';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Đã bỏ $countString bài';
   }
 
   @override
@@ -712,7 +731,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String playbackInfoPlays(int count) {
-    return '$count lượt nghe';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString lượt nghe';
   }
 
   @override
@@ -739,12 +762,20 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String playbackQueuePanelCounts(int total, String remaining) {
-    return '$total bài · còn $remaining';
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$totalString bài · còn $remaining';
   }
 
   @override
   String playbackQueuePanelShort(int total) {
-    return '$total bài';
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$totalString bài';
   }
 
   @override
@@ -2629,7 +2660,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String plScreensEditBarLead(int count) {
-    return '$count bài · Thứ tự playlist';
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString bài · Thứ tự playlist';
   }
 
   @override
@@ -2637,30 +2672,42 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String plAddMovedSuffix(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: ', bỏ $count bản cũ',
+      other: ', bỏ $countString bản cũ',
     );
     return '$_temp0';
   }
 
   @override
   String plAddSkippedSuffix(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: ', bỏ qua $count',
+      other: ', bỏ qua $countString',
     );
     return '$_temp0';
   }
 
   @override
   String plAddAlreadyInOne(int count, String name) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count bài đã có trong “$name”.',
+      other: '$countString bài đã có trong “$name”.',
     );
     return '$_temp0';
   }
@@ -2682,10 +2729,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String plAddAddedToOne(int count, String name) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count bài',
+      other: '$countString bài',
     );
     return 'Đã thêm $_temp0 vào “$name”';
   }
@@ -2705,10 +2756,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String plAddDroppedSuffix(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: ', $count bài không còn trong thư viện',
+      other: ', $countString bài không còn trong thư viện',
     );
     return '$_temp0';
   }
@@ -3677,7 +3732,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String settingsLibraryLastScan(String time, int added) {
-    return 'Quét lần cuối $time · thêm $added bài';
+    final intl.NumberFormat addedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String addedString = addedNumberFormat.format(added);
+
+    return 'Quét lần cuối $time · thêm $addedString bài';
   }
 
   @override
