@@ -83,10 +83,16 @@ void main() {
     },
   );
 
-  test('a codec beats the extension; .m4a (reported as MP4) is lossy', () async {
-    // The tag reader reports `MP4` for every .m4a, AAC and ALAC alike, so an
-    // .m4a never counts as lossless: the higher bitrate wins against FLAC-less
-    // lossy copies and a FLAC beats it.
+  test('the codec of an .m4a decides: ALAC is lossless, AAC is not', () async {
+    final alac = await add(a, 'One.m4a', codec: 'ALAC', bitrate: 100000);
+    await add(b, 'One.mp3', codec: 'MP3', bitrate: 320000);
+    await add(a, 'Two.m4a', codec: 'AAC', bitrate: 900000);
+    final flac = await add(b, 'Two.flac', codec: 'FLAC', bitrate: 100000);
+    await apply();
+    expect(await shown(), {alac, flac});
+  });
+
+  test('an .m4a whose codec is not known (MP4) counts as lossy', () async {
     final flac = await add(a, 'One.flac', codec: 'FLAC', bitrate: 100000);
     await add(b, 'One.m4a', codec: 'MP4', bitrate: 900000);
     final m4a = await add(a, 'Two.m4a', codec: 'MP4', bitrate: 256000);

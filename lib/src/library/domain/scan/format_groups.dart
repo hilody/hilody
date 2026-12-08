@@ -48,9 +48,8 @@ const Set<String> losslessExtensions = {
 };
 
 /// Lower-case `tracks.codec` values (the names the tag reader reports) that
-/// are lossless. `MP4` is absent on purpose: the reader reports it for AAC
-/// and ALAC alike, so an `.m4a` file counts as lossy unless a codec says
-/// otherwise.
+/// are lossless. An `.m4a` file has the codec inside it (`AAC`, `ALAC`);
+/// `MP4` is absent on purpose: it means that codec is not known.
 const Set<String> losslessCodecs = {
   'flac', 'alac', 'wav', 'aiff', 'ape', 'wavpack', //
 };
