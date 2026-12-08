@@ -7107,16 +7107,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgSendTo => 'Gửi dữ liệu tới';
 
   @override
-  String pluginsPkgWildcard(String labels) {
-    return '$labels: chỉ plugin nguồn nhạc được khai kiểu này (tối đa 10).';
-  }
-
-  @override
-  String pluginsPkgWildcardHost(String domain) {
-    return 'Mọi tên miền con của $domain';
-  }
-
-  @override
   String pluginsPkgUserEndpoint(String field) {
     return 'Địa chỉ bạn nhập ở ô $field';
   }
@@ -7655,11 +7645,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get pluginsPageNoUpdatesLink =>
       'Plugin này cài từ đường dẫn nên không có cập nhật. Hãy gỡ rồi cài bản mới.';
-
-  @override
-  String pluginsPageWildcardLine(String label, String host) {
-    return '$label ($host)';
-  }
 
   @override
   String get pluginsPageNotEntered => '(chưa nhập)';

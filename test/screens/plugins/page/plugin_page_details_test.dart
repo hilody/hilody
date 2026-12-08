@@ -58,10 +58,8 @@ void main() {
       expect(find.text(repoAddress), findsOneWidget);
       expect(find.text('Sends data to'), findsOneWidget);
       expect(find.text('music.example.com'), findsOneWidget);
-      expect(
-        find.text('Every subdomain of googlevideo.com (*.googlevideo.com)'),
-        findsOneWidget,
-      );
+      expect(find.text('*.googlevideo.com'), findsOneWidget);
+      expect(find.textContaining('subdomain'), findsNothing);
       expect(find.text('02/11/2026 · updated 10/11/2026'), findsOneWidget);
       expect(find.text('Demo plugin'), findsOneWidget);
       expect(find.text('Lyrics plugin · plugin API 2'), findsOneWidget);

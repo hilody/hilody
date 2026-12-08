@@ -6,7 +6,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 /// Which sentence of consent closes the block.
 enum HostsConsent { none, install, update }
 
-/// "Gửi dữ liệu tới": the fixed hosts (mono), a sentence for every wildcard,
+/// "Gửi dữ liệu tới": the hosts (mono, a wildcard as `*.example.com`),
 /// one line per field the user types an address into, and the consent line.
 /// [newHosts] (an update) sit on `errorContainer` with a NEW badge. Always
 /// visible text: installing or updating is the consent.
@@ -37,11 +37,6 @@ class HostsBlock extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final all = [...hosts, ...newHosts];
-    final wildcards = [
-      for (final host in all)
-        if (host.startsWith('*.'))
-          l10n.pluginsPkgWildcardHost(host.substring(2)),
-    ];
     final empty = all.isEmpty && endpointFields.isEmpty;
     final soft = text.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     return Column(
@@ -61,8 +56,6 @@ class HostsBlock extends StatelessWidget {
               for (final host in newHosts) _HostChip(host: host, isNew: true),
             ],
           ),
-        if (wildcards.isNotEmpty)
-          Text(l10n.pluginsPkgWildcard(wildcards.join(' · ')), style: soft),
         for (final field in endpointFields)
           Row(
             spacing: KSpace.x2,
@@ -100,11 +93,8 @@ class _HostChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme.bodySmall;
     final color = isNew ? scheme.onErrorContainer : scheme.onSurface;
-    final label = host.startsWith('*.')
-        ? AppLocalizations.of(context).pluginsPkgWildcardHost(host.substring(2))
-        : host;
     return Tooltip(
-      message: label,
+      message: host,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: isNew ? scheme.errorContainer : scheme.surfaceContainerHigh,

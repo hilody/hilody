@@ -7580,16 +7580,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsPkgSendTo => 'Sends data to';
 
   @override
-  String pluginsPkgWildcard(String labels) {
-    return '$labels: only music source plugins may declare this (up to 10).';
-  }
-
-  @override
-  String pluginsPkgWildcardHost(String domain) {
-    return 'Every subdomain of $domain';
-  }
-
-  @override
   String pluginsPkgUserEndpoint(String field) {
     return 'Address you enter in $field';
   }
@@ -8157,11 +8147,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pluginsPageNoUpdatesLink =>
       'This plugin was installed from a link, so it gets no updates. Remove it and install the new version.';
-
-  @override
-  String pluginsPageWildcardLine(String label, String host) {
-    return '$label ($host)';
-  }
 
   @override
   String get pluginsPageNotEntered => '(not entered)';

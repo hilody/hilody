@@ -10845,18 +10845,6 @@ abstract class AppLocalizations {
   /// **'Sends data to'**
   String get pluginsPkgSendTo;
 
-  /// No description provided for @pluginsPkgWildcard.
-  ///
-  /// In en, this message translates to:
-  /// **'{labels}: only music source plugins may declare this (up to 10).'**
-  String pluginsPkgWildcard(String labels);
-
-  /// No description provided for @pluginsPkgWildcardHost.
-  ///
-  /// In en, this message translates to:
-  /// **'Every subdomain of {domain}'**
-  String pluginsPkgWildcardHost(String domain);
-
   /// No description provided for @pluginsPkgUserEndpoint.
   ///
   /// In en, this message translates to:
@@ -11702,12 +11690,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This plugin was installed from a link, so it gets no updates. Remove it and install the new version.'**
   String get pluginsPageNoUpdatesLink;
-
-  /// No description provided for @pluginsPageWildcardLine.
-  ///
-  /// In en, this message translates to:
-  /// **'{label} ({host})'**
-  String pluginsPageWildcardLine(String label, String host);
 
   /// No description provided for @pluginsPageNotEntered.
   ///

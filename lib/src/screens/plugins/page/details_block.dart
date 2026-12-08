@@ -145,21 +145,13 @@ class DetailsBlock extends ConsumerWidget {
     }
   }
 
-  /// The consented hosts, one per line; a wildcard says what it covers. Then
+  /// The consented hosts, one per line (a wildcard as `*.example.com`). Then
   /// a line per address field the user fills in. The consent sentence of the
   /// install screen is not repeated here.
   List<DetailLine> _sendTo(AppLocalizations l10n) {
     final hosts = data.consentedHosts;
     final lines = [
-      for (final host in hosts)
-        host.startsWith('*.')
-            ? DetailLine(
-                l10n.pluginsPageWildcardLine(
-                  l10n.pluginsPkgWildcardHost(host.substring(2)),
-                  host,
-                ),
-              )
-            : DetailLine(host, mono: true),
+      for (final host in hosts) DetailLine(host, mono: true),
       for (final endpoint in data.endpoints)
         DetailLine(
           l10n.pluginsPageEndpointLine(
