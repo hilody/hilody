@@ -2,10 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/kanaru.dart';
+import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../database/support/test_db.dart';
+import '../../library/browse/support/library_fixture.dart';
 import '../../support/app_harness.dart';
 
 /// Sets the window size and the system insets (the view's padding).
@@ -148,6 +152,24 @@ Future<ProviderContainer> pumpStatefulShell(
   return c;
 }
 
-/// The state of the page named [name] ('A' or 'B').
+/// The state of the one [StatefulPage] on screen (page 'A' or 'B').
 StatefulPageState pageState(WidgetTester tester) =>
     tester.state<StatefulPageState>(find.byType(StatefulPage));
+
+/// Writes three songs and returns their ids.
+Future<List<TrackId>> addThreeSongs(ProviderContainer c) async {
+  final db = c.read(appDatabaseProvider);
+  final source = await addSource(db);
+  return [
+    for (var i = 1; i <= 3; i++)
+      TrackId(
+        await addLibraryTrack(
+          db,
+          source: source,
+          locator: 'a/$i.flac',
+          title: 'Song $i',
+          artists: ['Artist'],
+        ),
+      ),
+  ];
+}

@@ -86,7 +86,7 @@ class MobileDock extends StatelessWidget {
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: cap),
             // Laid out at least [fixed] tall and bottom aligned, so a window
-            // shorter than that cuts the top, not the bottom bar.
+            // shorter than that cuts the top, not the bottom block.
             child: UnconstrainedBox(
               constrainedAxis: Axis.horizontal,
               alignment: Alignment.bottomCenter,

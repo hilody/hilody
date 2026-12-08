@@ -300,7 +300,6 @@ void main() {
                 ),
               ),
               miniPlayer: const SizedBox(key: _mini, height: 72),
-              bottomBar: const SizedBox(key: _bar, height: 56),
             ),
           ),
         ),
@@ -316,8 +315,35 @@ void main() {
     expect(snack.top, greaterThanOrEqualTo(24 + 56));
     expect(snack.bottom, lessThanOrEqualTo(dock.top));
     expect(_rect(tester, _sel).height, 56);
-    expect(_rect(tester, _bar).bottom, lessThanOrEqualTo(393 - 8));
+    expect(_rect(tester, _mini).bottom, lessThanOrEqualTo(393 - 8));
     await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  for (final bar in [true, false]) {
+    testWidgets('a window too short for every block cuts the top, not the '
+        'last block (${bar ? 'with' : 'without'} a bar)', (tester) async {
+      _view(tester, size: const Size(400, 200), bottom: 48);
+      await tester.pumpWidget(_dockHost(mini: true, selection: true, bar: bar));
+      expect(tester.takeException(), isNull);
+      final last = _rect(tester, bar ? _bar : _mini);
+      expect(last.bottom, 200 - 48);
+      expect(last.top, greaterThanOrEqualTo(0));
+      final dock = tester.getRect(find.byType(MobileDock));
+      expect(dock.top, greaterThanOrEqualTo(0));
+      expect(dock.bottom, lessThanOrEqualTo(200));
+    });
+  }
+
+  testWidgets('below 600 the bar does not move when a song starts or ends', (
+    tester,
+  ) async {
+    _view(tester, size: const Size(599, 800));
+    await tester.pumpWidget(_dockHost(bar: true));
+    final before = _rect(tester, _bar);
+    await tester.pumpWidget(_dockHost(bar: true, mini: true));
+    expect(_rect(tester, _bar), before);
+    await tester.pumpWidget(_dockHost(bar: true));
+    expect(_rect(tester, _bar), before);
   });
 
   group('inside the shell', () {

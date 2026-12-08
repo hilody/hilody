@@ -1,37 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/library/state/browse/selection_providers.dart';
 import 'package:kanaru/src/library/ui/selection/selection_bar.dart';
-import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/shell/ui/mobile_dock.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../database/support/test_db.dart';
-import '../library/browse/support/library_fixture.dart';
 import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/bottom_bar_finders.dart';
 import 'support/wide_dock_support.dart';
-
-/// Writes three songs and returns their ids.
-Future<List<TrackId>> _songs(ProviderContainer c) async {
-  final db = c.read(appDatabaseProvider);
-  final source = await addSource(db);
-  return [
-    for (var i = 1; i <= 3; i++)
-      TrackId(
-        await addLibraryTrack(
-          db,
-          source: source,
-          locator: 'a/$i.flac',
-          title: 'Song $i',
-          artists: ['Artist'],
-        ),
-      ),
-  ];
-}
 
 String _location(ProviderContainer c) =>
     c.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
@@ -61,7 +39,7 @@ void main() {
     final page = tester.element(find.byType(StatefulPage));
 
     final selection = c.read(librarySelectionProvider.notifier);
-    selection.addRange(await _songs(c));
+    selection.addRange(await addThreeSongs(c));
     await tester.pumpAndSettle();
     expect(find.byType(MobileDock), findsOneWidget);
     expect(find.byType(KSelectionPanel), findsOneWidget);
@@ -98,7 +76,7 @@ void main() {
     c.read(routerProvider).go('/beta');
     await tester.pumpAndSettle();
     final selection = c.read(librarySelectionProvider.notifier);
-    selection.addRange(await _songs(c));
+    selection.addRange(await addThreeSongs(c));
     selection.setExpanded(true);
     await tester.pumpAndSettle();
     expect(bottomBar(), findsNothing);

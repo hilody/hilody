@@ -1,11 +1,14 @@
 import 'package:flutter/foundation.dart'
     show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/state/browse/selection_providers.dart';
 import 'package:kanaru/src/playback/ui/mini_player.dart';
 import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/shell/ui/mobile_dock.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/bottom_bar_finders.dart';
 import 'support/wide_dock_support.dart';
 
@@ -94,7 +97,7 @@ void main() {
       });
     }
 
-    testWidgets('a song or a selection coming and going keeps the page '
+    testWidgets('a song coming and going keeps the page '
         'state and scroll offset', (tester) async {
       setView(tester, const Size(800, 600), bottom: 24);
       final c = await pumpStatefulShell(
@@ -129,6 +132,25 @@ void main() {
       expectKept();
     });
   });
+
+  for (final width in [393.0, 800.0]) {
+    testWidgets('a selection starting and ending keeps the mini player\'s '
+        'state, $width wide', (tester) async {
+      setView(tester, Size(width, 852), bottom: 24);
+      final c = await pumpStatefulShell(tester, width: width, height: 852);
+      final mini = tester.element(find.byType(MiniPlayer));
+      final selection = c.read(librarySelectionProvider.notifier);
+      selection.addRange(await addThreeSongs(c));
+      await tester.pumpAndSettle();
+      expect(find.byType(KSelectionPanel), findsOneWidget);
+      expect(tester.element(find.byType(MiniPlayer)), same(mini));
+      selection.clear();
+      await tester.pumpAndSettle();
+      expect(find.byType(KSelectionPanel), findsNothing);
+      expect(tester.element(find.byType(MiniPlayer)), same(mini));
+      await unmountApp(tester);
+    });
+  }
 
   group('SnackBar and keyboard, wide', () {
     Rect snackSurface(WidgetTester tester) => tester.getRect(

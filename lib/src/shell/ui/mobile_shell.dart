@@ -291,8 +291,8 @@ class MobileShell extends ConsumerWidget {
                     child: SafeArea(bottom: false, child: navigationShell),
                   ),
                 ),
-                // Null in Settings: an empty dock would take the system inset
-                // away from every Settings page.
+                // Null in Settings, and wide with no song, selection or bar: an
+                // empty dock would take the system inset away from the page.
                 bottomNavigationBar: dockIsEmpty
                     ? null
                     : MobileDock(

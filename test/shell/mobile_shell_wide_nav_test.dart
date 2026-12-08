@@ -20,7 +20,8 @@ import '../support/icon_button_finders.dart';
 /// Starting pages, one per tab of the real navigation.
 const _roots = ['/', '/library/songs', '/playlists', '/online', '/search'];
 
-/// What the sidebar offers, by label, and where each row leads.
+/// The destinations the bar used to give, by sidebar label, and the exact
+/// location each row leads to (Library as its six lists).
 const _destinations = [
   ('Home', '/'),
   ('Songs', '/library/songs'),
@@ -61,7 +62,7 @@ Future<void> _reachesEverything(
     expect(_row(label), findsOneWidget, reason: '$label from $root');
     await tester.tap(_row(label));
     await tester.pumpAndSettle();
-    expect(_where(tester), startsWith(path), reason: '$label from $root');
+    expect(_where(tester), path, reason: '$label from $root');
   }
 }
 
