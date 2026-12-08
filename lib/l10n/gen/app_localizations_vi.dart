@@ -6580,6 +6580,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslateToastOff => 'Đã tắt bản dịch';
 
   @override
+  String get lyricsToastLyricsOff => 'Đã tắt lời bài này';
+
+  @override
+  String get lyricsToastLyricsOn => 'Đã bật lại lời bài này';
+
+  @override
   String get lyricsTranslateEntryHintDesktop =>
       'Chuột phải hoặc T: bật hoặc tắt bản dịch';
 

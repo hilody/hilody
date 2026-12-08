@@ -1138,6 +1138,8 @@
     }
   },
   "lyricsTranslateToastOff": "Translation off",
+  "lyricsToastLyricsOff": "Lyrics off for this song",
+  "lyricsToastLyricsOn": "Lyrics back on for this song",
   "lyricsTranslateEntryHintDesktop": "Right-click or T: turn translation on or off",
   "lyricsSourceRowRunning": "Getting lyrics from {plugin}…",
   "@lyricsSourceRowRunning": {

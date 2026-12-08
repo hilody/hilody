@@ -10029,6 +10029,18 @@ abstract class AppLocalizations {
   /// **'Translation off'**
   String get lyricsTranslateToastOff;
 
+  /// No description provided for @lyricsToastLyricsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics off for this song'**
+  String get lyricsToastLyricsOff;
+
+  /// No description provided for @lyricsToastLyricsOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics back on for this song'**
+  String get lyricsToastLyricsOn;
+
   /// No description provided for @lyricsTranslateEntryHintDesktop.
   ///
   /// In en, this message translates to:

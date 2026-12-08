@@ -7045,6 +7045,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslateToastOff => 'Translation off';
 
   @override
+  String get lyricsToastLyricsOff => 'Lyrics off for this song';
+
+  @override
+  String get lyricsToastLyricsOn => 'Lyrics back on for this song';
+
+  @override
   String get lyricsTranslateEntryHintDesktop =>
       'Right-click or T: turn translation on or off';
 

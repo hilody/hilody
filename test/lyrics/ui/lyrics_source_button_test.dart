@@ -17,9 +17,14 @@ import 'lyrics_ui_host.dart' show plainLyrics, syncedLyrics;
 class _Commands implements LyricsChoiceCommands {
   final toggles = <(int, bool)>[];
 
+  /// Makes the next writes fail, like a refused database write.
+  bool failing = false;
+
   @override
-  Future<void> toggle(TrackId id, {required bool currentlyOff}) async =>
-      toggles.add((id.value, currentlyOff));
+  Future<void> toggle(TrackId id, {required bool currentlyOff}) async {
+    if (failing) throw StateError('refused');
+    toggles.add((id.value, currentlyOff));
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -62,7 +67,9 @@ Future<_Harness> _pump(
             child: Consumer(
               builder: (context, ref, _) => LyricsSourceButton(
                 onOpen: () => opened.add(1),
-                onToggle: withToggle ? toggleLyricsOfPlaying(ref) : null,
+                onToggle: withToggle
+                    ? toggleLyricsOfPlaying(context, ref)
+                    : null,
               ),
             ),
           ),
@@ -139,6 +146,7 @@ void main() {
     await tester.pump();
     expect(h.commands.toggles, [(1, false)]);
     expect(h.opened, isEmpty);
+    expect(find.text('Lyrics off for this song'), findsOneWidget);
   });
 
   testWidgets('desktop right-click turns lyrics back on when off', (
@@ -152,6 +160,20 @@ void main() {
     await tester.tap(find.byType(KIconButton), buttons: kSecondaryButton);
     await tester.pump();
     expect(h.commands.toggles, [(1, true)]);
+    expect(find.text('Lyrics back on for this song'), findsOneWidget);
+  });
+
+  testWidgets('a refused write says nothing', (tester) async {
+    final h = await _pump(
+      tester,
+      _playing(LyricsShown(syncedLyrics(2))),
+      desktop: true,
+    );
+    h.commands.failing = true;
+    await tester.tap(find.byType(KIconButton), buttons: kSecondaryButton);
+    await tester.pump();
+    expect(h.commands.toggles, isEmpty);
+    expect(find.byType(SnackBar), findsNothing);
   });
 
   testWidgets('mobile has no right-click toggle', (tester) async {
