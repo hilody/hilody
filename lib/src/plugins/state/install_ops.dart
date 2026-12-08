@@ -76,7 +76,7 @@ abstract interface class InstallOps {
   /// Drops the held package under [token] (every exit of the screen).
   void discard(String token);
 
-  /// Whether the Free one-music-source rule stops [held] from being written.
+  /// Whether the Free music-source limit stops [held] from being written.
   Future<bool> streamingBlocked(HeldPackage held);
 
   /// Writes the package held under [token].

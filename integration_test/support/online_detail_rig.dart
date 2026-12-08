@@ -166,7 +166,7 @@ Future<DetailRig> openDetailRig(
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final settings = MemorySettingsStore();
-  await settings.write('plugins.streamingSlot', sourceId);
+  await settings.write('plugins.streamingSlot', [sourceId]);
   final container = ProviderContainer(
     // No automatic retry of a failed read: its timer outlives the test.
     retry: (_, _) => null,

@@ -148,13 +148,25 @@ void main() {
     expect(v.rows.single.locked, isFalse);
   });
 
+  test('Free with two sources: both work, current is the oldest', () async {
+    s = _Setup();
+    listen();
+    await s.install('a');
+    await s.install('b');
+    s.activity.add(const PluginActivitySnapshot());
+    final v = await s.view();
+    expect(v.lockedIds, isEmpty);
+    expect(v.currentId, s.id('a'));
+  });
+
   test(
-    'Free with two sources: the second is locked like the store says',
+    'Free with three sources: the third is locked like the store says',
     () async {
       s = _Setup();
       listen();
       await s.install('a');
       await s.install('b');
+      await s.install('c');
       s.activity.add(const PluginActivitySnapshot());
       final v = await s.view();
       // The store's rule over the store's inputs: live streaming rows oldest
@@ -172,8 +184,8 @@ void main() {
       }
 
       expect(v.lockedIds, storeLocked({}));
-      expect(v.lockedIds, isNotEmpty);
-      for (final id in [s.id('a'), s.id('b')]) {
+      expect(v.lockedIds, {s.id('c')});
+      for (final id in [s.id('a'), s.id('b'), s.id('c')]) {
         expect(
           s.container.read(onlineSourceLockedProvider(id)),
           storeLocked({}).contains(id),
@@ -183,6 +195,7 @@ void main() {
         PluginActivitySnapshot(missing: {s.id('a'): RestoreAction.download}),
       );
       expect((await s.view()).lockedIds, storeLocked({s.id('a')}));
+      expect(storeLocked({s.id('a')}), {s.id('a')});
     },
   );
 
@@ -191,11 +204,12 @@ void main() {
     listen();
     await s.install('a');
     await s.install('b');
+    await s.install('c');
     await s.view();
     s.license.set(LicenseStatus.granted);
     expect((await s.view()).lockedIds, isEmpty);
     s.license.set(LicenseStatus.locked);
-    expect((await s.view()).lockedIds, {s.id('b')});
+    expect((await s.view()).lockedIds, {s.id('c')});
   });
 
   test('a pick of a locked source under Free is refused', () async {
@@ -204,16 +218,18 @@ void main() {
     listen(onlineSourcePrefsProvider);
     await s.install('a');
     await s.install('b');
-    await s.store.write('plugins.streamingSlot', s.id('b'));
+    await s.install('c');
+    await s.store.write('plugins.streamingSlot', [s.id('b'), s.id('a')]);
     final v = await s.view();
     expect(v.currentId, s.id('b'));
+    expect(v.lockedIds, {s.id('c')});
     final picked = s.container
         .read(onlineSourcePrefsProvider.notifier)
-        .pick(from: v.currentId, to: s.id('a'), now: DateTime(2026, 11, 29, 9));
+        .pick(from: v.currentId, to: s.id('c'), now: DateTime(2026, 11, 29, 9));
     await pumpEventQueue();
     expect(picked, isFalse);
     expect(s.container.read(onlineSourcePrefsProvider).usedAtMs, isEmpty);
-    expect(s.store.read('plugins.streamingSlot'), s.id('b'));
+    expect(s.store.read('plugins.streamingSlot'), [s.id('b'), s.id('a')]);
     expect((await s.view()).currentId, s.id('b'));
   });
 
@@ -225,6 +241,7 @@ void main() {
       listen(onlineSourcePrefsProvider);
       await s.install('a');
       await s.install('b');
+      await s.install('c');
       await s.view();
       final notifier = s.container.read(onlineSourcePrefsProvider.notifier);
       final now = DateTime(2026, 11, 29, 9);
@@ -232,7 +249,7 @@ void main() {
       expect(s.store.read('plugins.streamingSlot'), isNull);
       expect(notifier.pick(to: s.id('a'), now: now), isTrue);
       await pumpEventQueue();
-      expect(s.store.read('plugins.streamingSlot'), s.id('a'));
+      expect(s.store.read('plugins.streamingSlot'), [s.id('a')]);
       expect(s.container.read(onlineSourcePrefsProvider).usedAtMs.keys, {
         s.id('a'),
       });
@@ -268,8 +285,84 @@ void main() {
       s.id('b'),
       ?shown,
     });
-    expect(s.store.read('plugins.streamingSlot'), s.id('b'));
+    expect(s.store.read('plugins.streamingSlot'), [s.id('b'), ?shown]);
     expect((await s.view()).currentId, s.id('b'));
+  });
+
+  test('a pick notifies the recent list once', () async {
+    s = _Setup();
+    listen();
+    listen(onlineSourcePrefsProvider);
+    await s.install('a');
+    await s.install('b');
+    s.activity.add(const PluginActivitySnapshot());
+    await s.view();
+    final seen = <List<String>>[];
+    s.container.listen(streamingSlotPreferenceProvider, (_, next) {
+      seen.add(next);
+    });
+    final picked = s.container
+        .read(onlineSourcePrefsProvider.notifier)
+        .pick(from: s.id('a'), to: s.id('b'), now: DateTime(2026, 11, 29));
+    await pumpEventQueue();
+    expect(picked, isTrue);
+    expect(seen, [
+      [s.id('b'), s.id('a')],
+    ]);
+  });
+
+  test('switching between two sources never blocks either', () async {
+    s = _Setup();
+    listen();
+    listen(onlineSourcePrefsProvider);
+    await s.install('a');
+    await s.install('b');
+    await s.install('c');
+    s.activity.add(const PluginActivitySnapshot());
+    final notifier = s.container.read(onlineSourcePrefsProvider.notifier);
+    var shown = (await s.view()).currentId;
+    expect(shown, s.id('a'));
+    for (var i = 0; i < 12; i++) {
+      final to = shown == s.id('a') ? s.id('b') : s.id('a');
+      expect(
+        notifier.pick(from: shown, to: to, now: DateTime(2026, 11, 29, 9, i)),
+        isTrue,
+        reason: 'switch $i',
+      );
+      await pumpEventQueue();
+      final v = await s.view();
+      expect(v.currentId, to, reason: 'switch $i');
+      expect(v.lockedIds, {s.id('c')}, reason: 'switch $i');
+      shown = v.currentId;
+    }
+    expect(s.container.read(streamingSlotPreferenceProvider).length, 2);
+    // The third never gets in by picking, and never takes a place in the list.
+    final before = s.container.read(streamingSlotPreferenceProvider);
+    expect(
+      notifier.pick(from: shown, to: s.id('c'), now: DateTime(2026, 11, 29)),
+      isFalse,
+    );
+    expect(s.container.read(streamingSlotPreferenceProvider), before);
+  });
+
+  test('a locked source being left is not recorded as recent', () async {
+    s = _Setup();
+    listen();
+    listen(onlineSourcePrefsProvider);
+    await s.install('a');
+    await s.install('b');
+    await s.install('c');
+    s.activity.add(const PluginActivitySnapshot());
+    await s.view();
+    final picked = s.container
+        .read(onlineSourcePrefsProvider.notifier)
+        .pick(from: s.id('c'), to: s.id('b'), now: DateTime(2026, 11, 29));
+    await pumpEventQueue();
+    expect(picked, isTrue);
+    expect(s.container.read(streamingSlotPreferenceProvider), [s.id('b')]);
+    final v = await s.view();
+    expect(v.lockedIds, {s.id('c')});
+    expect(v.currentId, s.id('b'));
   });
 
   test('working out the current source never writes', () async {
@@ -277,12 +370,13 @@ void main() {
     listen();
     await s.install('a');
     await s.install('b');
+    await s.install('c');
     await s.store.write('plugins.streamingSlot', s.id('b'));
     s.activity.add(
       PluginActivitySnapshot(missing: {s.id('b'): RestoreAction.download}),
     );
     var v = await s.view();
-    expect(v.currentId, s.id('a'), reason: 'b has no folder, a holds');
+    expect(v.currentId, s.id('a'), reason: 'b has no folder, a and c hold');
     var writes = 0;
     final sub = s.store.changes.listen((_) => writes++);
     s.license.set(LicenseStatus.granted);
@@ -292,15 +386,36 @@ void main() {
     expect(writes, 0);
   });
 
-  test('a bad stored slot value reads as none: the oldest holds', () async {
+  test('a bad stored slot value reads as none: the oldest hold', () async {
+    for (final bad in <Object>[
+      1,
+      [1],
+      ['x', 2],
+    ]) {
+      s = _Setup();
+      listen();
+      await s.install('a');
+      await s.install('b');
+      await s.install('c');
+      await s.store.write('plugins.streamingSlot', bad);
+      final v = await s.view();
+      expect(v.currentId, s.id('a'), reason: '$bad');
+      expect(v.lockedIds, {s.id('c')}, reason: '$bad');
+      await s.dispose();
+    }
+    s = _Setup();
+  });
+
+  test('the older single-id slot value is the current source', () async {
     s = _Setup();
     listen();
     await s.install('a');
     await s.install('b');
-    await s.store.write('plugins.streamingSlot', 1);
+    await s.install('c');
+    await s.store.write('plugins.streamingSlot', s.id('b'));
     final v = await s.view();
-    expect(v.currentId, s.id('a'));
-    expect(v.lockedIds, {s.id('b')});
+    expect(v.currentId, s.id('b'));
+    expect(v.lockedIds, {s.id('c')});
   });
 
   test('the locked set follows the preference like the store rule', () async {
@@ -308,7 +423,8 @@ void main() {
     listen();
     await s.install('a');
     await s.install('b');
-    await s.store.write('plugins.streamingSlot', s.id('b'));
+    await s.install('c');
+    await s.store.write('plugins.streamingSlot', [s.id('c'), s.id('b')]);
     s.activity.add(const PluginActivitySnapshot());
     final v = await s.view();
     final rows = s.container.read(installedPluginsProvider).requireValue;
@@ -320,7 +436,7 @@ void main() {
           for (final r in rows)
             if (r.pluginKind == PluginKind.streaming) r.installId,
         ],
-        preferred: s.id('b'),
+        recent: [s.id('c'), s.id('b')],
       ),
     );
     expect(v.lockedIds, {s.id('a')});
@@ -331,6 +447,7 @@ void main() {
     listen();
     await s.install('a');
     await s.install('b');
+    await s.install('c');
     await s.view();
     s.activity.add(const PluginActivitySnapshot());
     expect((await s.view()).currentId, s.id('a'));
@@ -363,13 +480,15 @@ void main() {
     listen();
     await s.install('a');
     await s.install('b');
+    await s.install('c');
     final v = await s.view();
-    // No activity event yet: the store would already read b as locked.
-    expect(v.lockedIds, {s.id('b')});
-    expect(s.container.read(onlineSourceLockedProvider(s.id('b'))), isFalse);
+    // No activity event yet: the store would already read c as locked.
+    expect(v.lockedIds, {s.id('c')});
+    expect(s.container.read(onlineSourceLockedProvider(s.id('c'))), isFalse);
     s.activity.add(const PluginActivitySnapshot());
     await pumpEventQueue();
-    expect(s.container.read(onlineSourceLockedProvider(s.id('b'))), isTrue);
+    expect(s.container.read(onlineSourceLockedProvider(s.id('c'))), isTrue);
+    expect(s.container.read(onlineSourceLockedProvider(s.id('b'))), isFalse);
   });
 
   test('loading passes through and is not locked', () async {
@@ -436,12 +555,13 @@ void main() {
     await s.view();
     // A raw update may not make drift's stream emit; installing c does.
     await s.install('c');
+    await s.install('d');
     final v = await s.view();
     final broken = v.rows.firstWhere((r) => r.installId == s.id('b'));
     expect(broken.broken, isTrue);
     expect(broken.capabilities, isNull);
-    expect(v.rows, hasLength(3));
-    expect(v.lockedIds, {s.id('b'), s.id('c')});
+    expect(v.rows, hasLength(4));
+    expect(v.lockedIds, {s.id('c'), s.id('d')});
   });
 
   test('a settings store that throws is logged, not uncaught', () async {
@@ -460,26 +580,31 @@ void main() {
           .pick(to: s.id('a'), now: DateTime(2026, 11, 29));
       await pumpEventQueue();
     }, (e, _) => fail('uncaught: $e'));
-    expect(s.container.read(streamingSlotPreferenceProvider), s.id('a'));
+    expect(s.container.read(streamingSlotPreferenceProvider), [s.id('a')]);
     // One warning per failed write: the prefs and the slot.
     expect(records.where((r) => r.level == Level.WARNING), hasLength(2));
   });
 
-  test('lapse keeps the last picked source and locks the oldest', () async {
+  test('lapse keeps the two last used sources and locks the rest', () async {
     s = _Setup();
     listen();
     listen(onlineSourcePrefsProvider);
     await s.install('a');
     await s.install('b');
+    await s.install('c');
     s.license.set(LicenseStatus.granted);
     await s.view();
-    s.container
-        .read(onlineSourcePrefsProvider.notifier)
-        .pick(from: s.id('a'), to: s.id('b'), now: DateTime(2026, 11, 29));
-    expect(s.store.read('plugins.streamingSlot'), s.id('b'));
+    final prefs = s.container.read(onlineSourcePrefsProvider.notifier);
+    prefs.pick(from: s.id('a'), to: s.id('b'), now: DateTime(2026, 11, 29));
+    prefs.pick(from: s.id('b'), to: s.id('c'), now: DateTime(2026, 11, 29, 1));
+    expect(s.store.read('plugins.streamingSlot'), [
+      s.id('c'),
+      s.id('b'),
+      s.id('a'),
+    ]);
     s.license.set(LicenseStatus.locked);
     final v = await s.view();
-    expect(v.currentId, s.id('b'));
+    expect(v.currentId, s.id('c'));
     expect(v.lockedIds, {s.id('a')});
   });
 
@@ -488,6 +613,7 @@ void main() {
     listen();
     await s.install('a');
     await s.install('b');
+    await s.install('c');
     await s.store.write('plugins.streamingSlot', s.id('b'));
     expect((await s.view()).currentId, s.id('b'));
     await s.container.read(pluginRowsProvider).remove(s.id('b'));

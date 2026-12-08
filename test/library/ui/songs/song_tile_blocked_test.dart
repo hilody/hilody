@@ -235,7 +235,7 @@ void main() {
       await tester.tap(find.text(online.title));
       await tester.pump();
       expect(
-        find.text(AppLocalizationsVi().onlineSourcesFreeLine),
+        find.text('Bản Free dùng 2 nguồn nhạc. Pro không giới hạn.'),
         findsOneWidget,
       );
       expect(h.playback.calls, isEmpty);

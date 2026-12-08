@@ -102,8 +102,12 @@ class SheetEnv {
         .toString();
   }
 
-  /// The current source as the plugins setting holds it.
-  String? get current => container.read(streamingSlotPreferenceProvider);
+  /// The current source as the plugins setting holds it: the newest id.
+  String? get current =>
+      container.read(streamingSlotPreferenceProvider).firstOrNull;
+
+  /// The recent sources, newest first.
+  List<String> get recent => container.read(streamingSlotPreferenceProvider);
 
   /// Emits a new installed list (an install, a removal).
   Future<void> setSources(WidgetTester tester, List<TestSource> sources) async {
@@ -166,7 +170,7 @@ Future<SheetEnv> pumpSheet(
     await settings.write(e.key, e.value);
   }
   if (preferred != null) {
-    await settings.write('plugins.streamingSlot', preferred);
+    await settings.write('plugins.streamingSlot', [preferred]);
   }
   final installed = StreamController<List<PluginRow>>()..add(_rowsOf(sources));
   // Not awaited: a controller nobody listened to never finishes closing.

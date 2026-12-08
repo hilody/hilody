@@ -88,7 +88,14 @@
     }
   },
   "pluginsAlertLabel": "Has a problem",
-  "pluginsFreeStreamingLimit": "The Free edition installs only one music source plugin. Remove the current one to install this.",
+  "pluginsFreeStreamingLimit": "The Free edition installs {limit} music source plugins. Remove one to install this.",
+  "@pluginsFreeStreamingLimit": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsKindLyrics": "Lyrics",
   "pluginsKindTranslate": "Translation",
   "pluginsKindStreaming": "Music source",

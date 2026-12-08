@@ -24,7 +24,8 @@ enum PluginAlert {
   /// The package folder is gone and only the user can pick the file again.
   reinstallFromFile,
 
-  /// A second streaming plugin without Pro (it is not restored or run).
+  /// A streaming plugin past the Free limit without Pro (it is not restored
+  /// or run).
   proRequired,
 }
 
@@ -57,10 +58,11 @@ final pluginAlertsProvider = Provider<AsyncValue<PluginAlerts>>((ref) {
     for (final row in live.requireValue)
       if (row.pluginKind == PluginKind.streaming) row.installId,
   ];
-  final holder = streamingSlotHolder(
-    streamingIds,
-    missing.keys.toSet(),
-    preferred: ref.watch(streamingSlotPreferenceProvider),
+  final locked = lockedStreamingIds(
+    unlocked: unlocked,
+    liveStreamingIds: streamingIds,
+    missingIds: missing.keys.toSet(),
+    recent: ref.watch(streamingSlotPreferenceProvider),
   );
   for (final row in live.requireValue) {
     final alerts = <PluginAlert>{};
@@ -89,8 +91,7 @@ final pluginAlertsProvider = Provider<AsyncValue<PluginAlerts>>((ref) {
     }
     // The slot rule is the install gate's: the others need Pro.
     if (row.pluginKind == PluginKind.streaming &&
-        !unlocked &&
-        row.installId != holder) {
+        locked.contains(row.installId)) {
       alerts.add(PluginAlert.proRequired);
     }
     if (alerts.isNotEmpty) byId[row.installId] = alerts;

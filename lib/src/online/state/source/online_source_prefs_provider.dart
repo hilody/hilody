@@ -5,9 +5,11 @@ import 'package:logging/logging.dart';
 
 import '../../../platform/domain/setting.dart';
 import '../../../platform/state/settings_providers.dart';
+import '../../../plugins/domain/install/recent_sources.dart';
 import '../../../plugins/state/plugin_actions_provider.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../../plugins/state/streaming_slot_preference.dart';
+import '../../domain/source/source_list.dart';
 import '../../domain/source/source_prefs.dart';
 import 'online_sources_view.dart';
 
@@ -27,26 +29,38 @@ class OnlineSourcePrefsNotifier extends SettingNotifier<OnlineSourcePrefs> {
 
   /// [from] is the source shown as current; [now] comes from the UI's clock.
   ///
-  /// Under Free only a listed, unlocked source may be picked: the pick moves
-  /// the slot holder, so a locked one (or an unknown list) is refused with no
-  /// write at all. Returns whether the pick was applied.
+  /// The recent-sources list becomes [to], [from], the rest: the two most
+  /// recently used sources are the ones Free keeps working. Under Free only a
+  /// listed, unlocked source may be picked (a locked one, or an unknown list,
+  /// is refused with no write at all), and [from] is recorded only when it is
+  /// listed and unlocked too, so a pick never moves a source past the limit
+  /// into the set. Returns whether the pick was applied.
   bool pick({String? from, required String to, required DateTime now}) {
+    var recordedFrom = from;
     if (!ref.read(pluginStreamingUnlockedProvider)) {
       final view = buildSourcesView(ref.read, state).value;
-      final allowed =
-          view != null &&
-          view.rows.any((r) => r.installId == to) &&
-          !view.lockedIds.contains(to);
-      if (!allowed) {
+      final locked = view?.lockedIds ?? const <String>{};
+      final listed = {
+        for (final r in view?.rows ?? const <SourceRowData>[]) r.installId,
+      };
+      if (view == null || !listed.contains(to) || locked.contains(to)) {
         _log.info('Pick of a locked or unknown source refused');
         return false;
       }
+      if (from != null && (!listed.contains(from) || locked.contains(from))) {
+        recordedFrom = null;
+      }
     }
     _write(state.pick(from: from, to: to, now: now));
+    final recent = recentAfterPick(
+      ref.read(streamingSlotPreferenceProvider),
+      from: recordedFrom,
+      to: to,
+    );
     unawaited(
       ref
           .read(streamingSlotPreferenceNotifierProvider.notifier)
-          .set(to)
+          .set(recent)
           .catchError((Object e) {
             _log.warning('Saving the current source failed: ${e.runtimeType}');
           }),

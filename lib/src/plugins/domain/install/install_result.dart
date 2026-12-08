@@ -40,7 +40,7 @@ enum InstallFailure {
   /// The package is another kind of plugin than the installed one.
   kindChange,
 
-  /// The Free one-music-source rule: a second streaming plugin needs Pro.
+  /// The Free music-source rule: a streaming plugin past the limit needs Pro.
   proRequired,
 
   /// The package has script or catalog problems and cannot be installed.
