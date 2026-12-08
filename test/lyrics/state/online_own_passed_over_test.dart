@@ -118,6 +118,26 @@ void main() {
     expect((last as LyricsShown).lyrics.online?.providerId, src);
   });
 
+  test('after its lyrics showed and the row is gone, the source is asked '
+      'again under "searching", not "not found"', () async {
+    final seen = await playBAfterFailureOnA();
+    h.play(b, entryId: 2);
+    await h.advance(const Duration(minutes: 3));
+    expect(seen.whereType<LyricsNotFound>(), isNotEmpty);
+    expect(seen.last, isA<LyricsShown>());
+    // The source will not answer at once the second time.
+    final gate = Completer<RunOutcome>();
+    h.sourceLyrics.on(src, (_) => gate.future);
+    final before = seen.length;
+    await (h.db.delete(
+      h.db.onlineLyrics,
+    )..where((t) => t.providerId.equals(src))).go();
+    await h.advance(const Duration(seconds: 5));
+    final after = seen.skip(before).toList();
+    expect(after.whereType<LyricsSearching>(), isNotEmpty, reason: '$after');
+    expect(after.whereType<LyricsNotFound>(), isEmpty, reason: '$after');
+  });
+
   test('a song whose source was never passed over searches at its first '
       'ask', () async {
     await OnlineCacheStore(h.db).putNotFound(

@@ -19,7 +19,11 @@ const _seeds = 48;
 
 /// How long a world that has nothing to show may keep retrying its failing
 /// sources before the run stops looking at it.
-const _horizon = Duration(hours: 3);
+const _horizon = Duration(minutes: 30);
+
+/// The horizon while lyrics are on screen: long waits (a 20-minute pause) must
+/// come round more than three times for a missing rest to show.
+const _horizonOverLyrics = Duration(hours: 3);
 
 /// What a source answers to every question it is asked.
 enum _Answer {
@@ -159,12 +163,10 @@ class _World {
       _Answer.paused => RunPaused(r.clock.add(const Duration(minutes: 2))),
       // Waits of 15 minutes or more: a count must outlive the wait.
       _Answer.pausedLong => RunPaused(r.clock.add(const Duration(minutes: 20))),
-      _Answer.retryAfterLong => const RunFailed(
-        RunFailReason.timeout,
-        fetchFailure: FetchFailureInfo(
-          kind: FetchFailureKind.rateLimited,
-          retryAfter: Duration(minutes: 15),
-        ),
+      _Answer.retryAfterLong => const RunScriptError(
+        RunErrorKind.rateLimited,
+        'rate limited',
+        retryAfter: Duration(minutes: 15),
       ),
       _Answer.needsConfig => const RunNeedsConfig(['key']),
       _Answer.unavailable => const RunUnavailable(
@@ -241,7 +243,8 @@ class _World {
         log.add('$name: quiet after ${r.clock.difference(start).inSeconds} s');
         return;
       }
-      if (r.clock.difference(start) > _horizon) {
+      final limit = await _shown() != null ? _horizonOverLyrics : _horizon;
+      if (r.clock.difference(start) > limit) {
         log.add('$name: still retrying after the horizon');
         return;
       }

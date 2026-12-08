@@ -145,12 +145,10 @@ class _World {
       _Answer.paused => RunPaused(h.clock.add(const Duration(minutes: 2))),
       // Waits of 15 minutes or more: a count must outlive the wait.
       _Answer.pausedLong => RunPaused(h.clock.add(const Duration(minutes: 20))),
-      _Answer.retryAfterLong => const RunFailed(
-        RunFailReason.timeout,
-        fetchFailure: FetchFailureInfo(
-          kind: FetchFailureKind.rateLimited,
-          retryAfter: Duration(minutes: 15),
-        ),
+      _Answer.retryAfterLong => const RunScriptError(
+        RunErrorKind.rateLimited,
+        'rate limited',
+        retryAfter: Duration(minutes: 15),
       ),
       _Answer.needsConfig => const RunNeedsConfig(['key']),
       _Answer.unavailable => const RunUnavailable(

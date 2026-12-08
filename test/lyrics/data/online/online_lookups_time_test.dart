@@ -186,6 +186,48 @@ void main() {
       },
     );
 
+    for (final (name, answer) in <(String, RunOutcome Function(DateTime))>[
+      (
+        'a 20-minute pause',
+        (now) => RunPaused(now.add(const Duration(minutes: 20))),
+      ),
+      (
+        'a 15-minute Retry-After',
+        (_) => const RunScriptError(
+          RunErrorKind.rateLimited,
+          'rate limited',
+          retryAfter: Duration(minutes: 15),
+        ),
+      ),
+    ]) {
+      test('over plain lyrics a source with $name is asked 3 times, then '
+          'quiet', () async {
+        final song = songTarget();
+        r.sources = [fakeSource('a'), fakeSource('b')];
+        await r.cache.putFound(
+          song.cacheKey,
+          'a',
+          remoteId: 'x',
+          plainText: 'words',
+          now: r.nowMs,
+        );
+        r.runner.on('b', 'search', (_, _) async => answer(r.clock));
+        r.lookups.watch(song);
+        await r.settle();
+        // The song stays loaded: a recompute every 21 minutes, inside the rest.
+        for (var i = 0; i < 3; i++) {
+          r.clock = r.clock.add(const Duration(minutes: 21));
+          await r.restartIfIdle(song);
+        }
+        expect(r.runner.callsOf('b', 'search'), 3);
+        r.clock = r.clock.add(const Duration(hours: 3));
+        await r.settle();
+        expect(r.runner.callsOf('b', 'search'), 3);
+        expect(r.lookups.runningJobs, 0);
+        expect(r.timers.any((t) => t.isActive), isFalse);
+      });
+    }
+
     test('a rest that ends within a second of the record is kept one second '
         'longer', () async {
       final song = songTarget();

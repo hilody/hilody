@@ -70,7 +70,8 @@ void main() {
     final a = await h.installLyrics('a');
     final b = await h.installLyrics('b');
     plain(a, 'words');
-    // Over the 1 MiB the store keeps.
+    // Over 1 MiB: the plugin output reader refuses it, which counts as an
+    // invalid answer (the store never sees it).
     plain(b, 'some words here\n' * 90000);
     h.container.listen(trackLyricsProvider(t), (_, _) {});
     h.play(t);
@@ -117,6 +118,28 @@ void main() {
     await h.advanceFar(const Duration(minutes: 100));
     expect(h.runner.callsOf(b, 'search'), 3);
   });
+
+  test(
+    'a source with a 15-minute Retry-After rests after three asks',
+    () async {
+      final a = await h.installLyrics('a');
+      final b = await h.installLyrics('b');
+      plain(a, 'words');
+      h.runner.answer(
+        b,
+        'search',
+        const RunScriptError(
+          RunErrorKind.rateLimited,
+          'rate limited',
+          retryAfter: Duration(minutes: 15),
+        ),
+      );
+      h.container.listen(trackLyricsProvider(t), (_, _) {});
+      h.play(t);
+      await h.advanceFar(const Duration(minutes: 100));
+      expect(h.runner.callsOf(b, 'search'), 3);
+    },
+  );
 
   test('a source that needs configuration next to a rested one: the rested '
       'one is asked at a replay 20 minutes later', () async {

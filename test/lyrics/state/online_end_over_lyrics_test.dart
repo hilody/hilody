@@ -13,15 +13,9 @@ import '../support/lyrics_harness.dart';
 void main() {
   late LyricsHarness h;
 
-  // The cache rows reach the view late, as they do over a database isolate.
-  setUp(() {
-    h = LyricsHarness(
-      parseRunner: <R>(f) async {
-        await pumpEventQueue(times: 6);
-        return await f();
-      },
-    );
-  });
+  // The end is recorded in the turn the walk ends, a few turns before the
+  // cache stream shows the row it wrote.
+  setUp(() => h = LyricsHarness());
   tearDown(() => h.dispose());
 
   /// Every state from the start: searching (or loading) first, then shown.
