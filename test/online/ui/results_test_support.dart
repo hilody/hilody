@@ -22,7 +22,13 @@ class FakePlay implements OnlinePlayAction {
 
   final calls =
       <
-        ({String installId, String source, List<OnlineCard> cards, int tapped})
+        ({
+          String installId,
+          String source,
+          List<OnlineCard> cards,
+          int tapped,
+          OnlinePlayPage? page,
+        })
       >[];
   OnlinePlayResult result = OnlinePlayResult.played;
   Map<String, TrackId> upserted = const {};
@@ -34,6 +40,7 @@ class FakePlay implements OnlinePlayAction {
     List<OnlineCard> cards,
     int tapped, {
     bool shuffle = false,
+    OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
   }) async {
     calls.add((
@@ -41,6 +48,7 @@ class FakePlay implements OnlinePlayAction {
       source: sourceName,
       cards: cards,
       tapped: tapped,
+      page: page,
     ));
     onUpserted?.call(upserted);
     return result;

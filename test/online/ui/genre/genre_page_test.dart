@@ -186,6 +186,38 @@ void main() {
       expect(env.play.shuffles, [false]);
     });
 
+    testWidgets('a song in a shelf of a genre page plays under the plugin', (
+      tester,
+    ) async {
+      final env = await _open(tester);
+      await _answer(
+        tester,
+        env,
+        OnlinePage(
+          sections: [
+            PageSection(
+              title: 'Videos',
+              layout: SectionLayout.shelf,
+              cards: songs(3, prefix: 'v'),
+            ),
+          ],
+        ),
+      );
+      await tester.tap(find.text('Save Your Tears 1'));
+      await tester.pump();
+      expect(env.play.calls.single.page, isNull);
+    });
+
+    testWidgets('shuffle on a genre page plays under the plugin', (
+      tester,
+    ) async {
+      final env = await _open(tester);
+      await _answer(tester, env, OnlinePage(sections: [_list('Hot', 7)]));
+      await tester.tap(byIconButton('Phát ngẫu nhiên'));
+      await tester.pump();
+      expect(env.play.calls.single.page, isNull);
+    });
+
     testWidgets('play-all and shuffle use the same queue', (tester) async {
       final env = await _open(tester);
       await _answer(tester, env, OnlinePage(sections: [_list('Hot', 7)]));

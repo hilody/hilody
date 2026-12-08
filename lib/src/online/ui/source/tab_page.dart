@@ -150,6 +150,7 @@ class _TabPageState extends ConsumerState<TabPage> {
           context,
           loaded,
           listKey: _listKey,
+          page: null,
           installId: installId,
           sourceName: widget.sourceName,
           title: tabTitle,

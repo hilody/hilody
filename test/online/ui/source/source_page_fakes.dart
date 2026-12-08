@@ -58,6 +58,7 @@ class BrowsePlay extends FakePlay {
     List<OnlineCard> cards,
     int tapped, {
     bool shuffle = false,
+    OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
   }) {
     shuffles.add(shuffle);
@@ -67,6 +68,7 @@ class BrowsePlay extends FakePlay {
       cards,
       tapped,
       shuffle: shuffle,
+      page: page,
       onUpserted: onUpserted,
     );
   }

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter/widgets.dart' show BuildContext, Widget;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
+import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/state/paged/more_route.dart';
 import 'package:kanaru/src/online/state/paged/paged_key.dart';
@@ -17,6 +18,7 @@ String morePageLocation({
   String script = 'more',
   bool grid = false,
   String? ownArtist,
+  ({OnlineCardKind kind, String name})? owner,
 }) => moreLocation(
   sourceId,
   MoreRoute(
@@ -25,6 +27,7 @@ String morePageLocation({
     title: 'Top Songs',
     grid: grid,
     ownArtist: ownArtist,
+    owner: owner,
   ),
 );
 

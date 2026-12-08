@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
+import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_detail.dart'
     show DetailRead;
@@ -120,6 +121,8 @@ void main() {
       final play = rig.commands.calls.whereType<PlayTracksCall>().single;
       expect(play.shuffle, isFalse);
       expect(play.startIndex, 0);
+      expect(play.context.kind, PlayContextKind.album);
+      expect(play.context.label, 'After Hours · Audius');
       expect(rig.writer.written.single, ['a', 'b']);
       // Free again after the run ended.
       await _press(tester, find.text(_en.onlinePlay));

@@ -57,6 +57,7 @@ Future<List<int>> _pump(
                 context,
                 section,
                 listKey: BrowseListKey(pageKey, 0),
+                page: null,
                 onPlay: (_) {},
                 maxListRows: maxListRows,
                 onSeeAll: wire ? () => asked.add(asked.length) : null,

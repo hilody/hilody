@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/media/domain/play_context.dart';
+import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
+import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
+import 'package:kanaru/src/library/ui/saved_queues/saved_queue_labels.dart';
 import 'package:kanaru/src/playback/domain/removed_queue_entry.dart';
 
 import 'support/controller_harness.dart';
@@ -93,10 +95,15 @@ void main() {
       contextLabel: 'Trợ lý AI',
     );
     await h.settle();
-    expect(
-      h.c.context,
-      const PlayContext(PlayContextKind.selection, label: 'Trợ lý AI'),
+    final context = h.c.context!;
+    final info = SavedQueueInfo(
+      savedAt: 0,
+      contextKind: context.kind.name,
+      contextRef: context.ref,
+      contextLabel: context.label,
     );
+    expect(savedQueueSourceLine(AppLocalizationsVi(), info), 'Từ Trợ lý AI');
+    expect(context.ref, isNull);
   });
 
   test("playTracksForTool drops the user's pending undo", () async {

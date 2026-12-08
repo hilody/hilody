@@ -137,6 +137,7 @@ class _DetailBodyState extends ConsumerState<DetailBody>
             context,
             loaded.sections[i],
             listKey: listKey,
+            page: playPage,
             onPlay: (card) => playInSection(loaded.sections[i], card),
             maxListRows: isArtistPage ? browseListRows : null,
             // Only an artist page cuts its lists; every page's shelves (and

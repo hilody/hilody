@@ -80,7 +80,8 @@ final Setting<int> repeatCountSetting = Setting<int>(
 );
 
 /// Where the queue was started: `{kind, ref, label}`. An unknown kind (a
-/// newer version wrote it) reads as [PlayContextKind.queue].
+/// newer version wrote it) reads as a plain [PlayContextKind.queue], without
+/// its label and ref.
 final Setting<PlayContext?> contextSetting = Setting<PlayContext?>(
   'playback.context',
   null,
@@ -94,14 +95,11 @@ final Setting<PlayContext?> contextSetting = Setting<PlayContext?>(
         (label != null && label is! String)) {
       throw FormatException('Bad context: $json');
     }
-    return PlayContext(
-      PlayContextKind.values.firstWhere(
-        (k) => k.name == kind,
-        orElse: () => PlayContextKind.queue,
-      ),
-      ref: ref as String?,
-      label: label as String?,
-    );
+    final known = PlayContextKind.values.asNameMap()[kind];
+    // A kind this build does not know keeps neither its label nor its ref:
+    // saving them as a named queue would lose the real kind for good.
+    if (known == null) return const PlayContext(PlayContextKind.queue);
+    return PlayContext(known, ref: ref as String?, label: label as String?);
   },
   encode: (v) =>
       v == null ? null : {'kind': v.kind.name, 'ref': v.ref, 'label': v.label},

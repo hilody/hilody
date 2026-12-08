@@ -7,9 +7,11 @@ import 'package:kanaru/src/online/domain/contract/online_page.dart';
 import 'package:kanaru/src/online/state/search/online_play.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/online/ui/source/tab_page.dart';
+import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 
 import '../../../../packages/kanaru_ui/test/support/finders.dart'
     show byIconButton;
+import '../online_ui_support.dart' show audius;
 import 'source_page_support.dart';
 
 void main() {
@@ -57,6 +59,33 @@ void main() {
     expect(call.cards.length, 6);
     expect(call.cards.first.id, 'top');
     expect(call.tapped, 3);
+  });
+
+  testWidgets('a song in a shelf of a source tab plays under the plugin', (
+    tester,
+  ) async {
+    final play = BrowsePlay();
+    await pumpTab(
+      tester,
+      readyPage(
+        loadedSections([
+          PageSection(
+            title: 'Videos',
+            layout: SectionLayout.shelf,
+            cards: songs(3),
+          ),
+        ]),
+      ),
+      height: 2000,
+      play: play,
+      overrides: [
+        installedPluginProvider('audius')
+            .overrideWithValue(AsyncData(audius())),
+      ],
+    );
+    await tester.tap(find.text('Blinding Lights 0'));
+    await tester.pump();
+    expect(play.calls.single.page, isNull);
   });
 
   testWidgets('play starts at the first row, not shuffled', (tester) async {

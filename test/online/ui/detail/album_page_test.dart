@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:go_router/go_router.dart' show ImperativeRouteMatch;
+import 'package:kanaru/src/online/domain/contract/script_call.dart';
+import 'package:kanaru/src/online/state/paged/more_route.dart';
 import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_detail.dart';
@@ -141,6 +144,7 @@ void main() {
     expect(call.tapped, 1);
     expect(call.cards.map((c) => c.id), ['t0', 't1', 't2', 't3']);
     expect(call.shuffle, isFalse);
+    expect(call.page, (kind: OnlineCardKind.album, title: 'After Hours'));
     handle.dispose();
   });
 
@@ -198,6 +202,9 @@ void main() {
     expect(h.play.calls.first.shuffle, isFalse);
     expect(h.play.calls.last.shuffle, isTrue);
     expect(h.play.calls.last.cards, hasLength(4));
+    for (final call in h.play.calls) {
+      expect(call.page, (kind: OnlineCardKind.album, title: 'After Hours'));
+    }
   });
 
   testWidgets('play and shuffle are off while no track is loaded', (
@@ -298,6 +305,62 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.location, '/online/source/$sourceId/more');
     expect(find.text('Hết danh sách'), findsOneWidget);
+  });
+
+  testWidgets('a song in Xem tất cả of this page is named after it', (
+    tester,
+  ) async {
+    final h = await _open(
+      tester,
+      rows: 2,
+      sections: [
+        PageSection(
+          title: 'Gợi ý',
+          layout: SectionLayout.shelf,
+          cards: [albumSong(9)],
+        ),
+      ],
+    );
+    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.pumpAndSettle();
+    expect(h.location, '/online/source/$sourceId/more');
+    await tester.tap(find.text('Too Late 9'));
+    await tester.pump();
+    expect(h.play.calls.single.page, (
+      kind: OnlineCardKind.album,
+      title: 'After Hours',
+    ));
+  });
+
+  testWidgets('a › page of this page carries its kind and name', (
+    tester,
+  ) async {
+    final h = await _open(
+      tester,
+      rows: 2,
+      sections: [
+        PageSection(
+          title: 'Gợi ý',
+          layout: SectionLayout.shelf,
+          cards: [albumSong(9)],
+          moreCall: const ScriptCall(
+            installId: sourceId,
+            script: 'more',
+            input: 'tok',
+          ),
+        ),
+      ],
+    );
+    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final top =
+        h.router.routerDelegate.currentConfiguration.last
+            as ImperativeRouteMatch;
+    expect(moreRouteOf(top.matches.uri.queryParameters)?.owner, (
+      kind: OnlineCardKind.album,
+      name: 'After Hours',
+    ));
   });
 
   testWidgets('the next page loads near the end; no end-of-list line', (

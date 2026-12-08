@@ -1023,7 +1023,7 @@ class PlayerController implements PlaybackCommands {
       });
 
   /// Replaces the queue with [visible] for an AI tool and starts playing at
-  /// [startIndex], with the context `PlayContextKind.selection` labelled
+  /// [startIndex], with the queue context labelled
   /// [contextLabel] (the caller passes its localized text). Shuffle is turned
   /// off, as for any new queue.
   ///
@@ -1062,7 +1062,7 @@ class PlayerController implements PlaybackCommands {
         visible,
         startIndex,
         false,
-        PlayContext(PlayContextKind.selection, label: contextLabel),
+        PlayContext(PlayContextKind.queue, label: contextLabel),
       );
       return (
         previous: previous,

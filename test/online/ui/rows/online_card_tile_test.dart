@@ -363,6 +363,7 @@ void main() {
                     cards: cards,
                   ),
                   listKey: _list,
+                  page: null,
                 ),
               ),
             ),

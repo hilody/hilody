@@ -40,6 +40,7 @@ Future<void> _pump(WidgetTester tester, List<PageSection> sections) async {
                 context,
                 TabLoaded(content: TabSections(sections), rowsLoaded: 0),
                 listKey: BrowseListKey(browseKey, 0),
+                page: null,
                 installId: sourceId,
                 sourceName: 'Audius',
                 title: 'Khám phá',

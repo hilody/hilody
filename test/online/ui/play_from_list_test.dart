@@ -41,6 +41,8 @@ void main() {
     ]);
     // The top card is the first of the queue, so row 3 is at 4.
     expect(call.tapped, 4);
+    // A search list is the plugin's, not an album's.
+    expect(call.page, isNull);
   });
 
   testWidgets('the top card Phát plays from the top', (tester) async {

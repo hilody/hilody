@@ -6,7 +6,8 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
 
-/// Plays the card at [index] of [queue] and tells the user when it did not
+/// Plays the card at [index] of [queue] ([page]: the album, playlist or
+/// artist page it is on, if any) and tells the user when it did not
 /// work. The messenger and texts are taken before the first await; [mounted]
 /// says whether the page is still there when the rows are written.
 Future<void> playOnlineCard(
@@ -19,6 +20,7 @@ Future<void> playOnlineCard(
   required int index,
   required bool Function() mounted,
   bool shuffle = false,
+  OnlinePlayPage? page,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final failedText = AppLocalizations.of(context).libraryPlayFailed;
@@ -30,6 +32,7 @@ Future<void> playOnlineCard(
     queue,
     index,
     shuffle: shuffle,
+    page: page,
     onUpserted: (ids) {
       if (mounted()) played.record(ids);
     },

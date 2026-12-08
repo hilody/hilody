@@ -96,6 +96,7 @@ class RowsPlayer implements OnlinePlayAction {
     List<OnlineCard> cards,
     int tapped, {
     bool shuffle = false,
+    OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
   }) async {
     calls.add((cards: cards, tapped: tapped));

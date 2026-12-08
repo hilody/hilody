@@ -33,6 +33,7 @@ Future<void> playDetailCard(
         sourceName,
         card.kind,
         card.id,
+        title: card.title,
         cancel: cancel,
         shuffle: shuffle,
       );

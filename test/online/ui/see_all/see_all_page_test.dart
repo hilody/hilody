@@ -166,6 +166,8 @@ void main() {
     await tester.tap(find.text('Save Your Tears 6'));
     await tester.pump();
     final call = o.play.calls.single;
+    // A Xem tất cả of a source page plays under the plugin only.
+    expect(call.page, isNull);
     expect(call.tapped, 6);
     expect(call.cards.map((c) => c.id), [for (var i = 0; i < 7; i++) 'Hot$i']);
     expect(o.play.shuffles, [false]);

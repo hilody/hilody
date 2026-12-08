@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/library/state/play/play_requests.dart';
 import 'package:kanaru/src/online/domain/contract/online_capabilities.dart';
+import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/library/ui/menus/more_button.dart';
@@ -182,6 +183,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(rig.writer.written.single, ['a', 'b']);
       expect(rig.commands.calls.whereType<PlayTracksCall>(), hasLength(1));
+      // The queue is named after the album.
+      final context = rig.commands.calls
+          .whereType<PlayTracksCall>()
+          .single
+          .context;
+      expect(context.kind, PlayContextKind.album);
+      expect(context.label, 'After Hours · Audius');
     });
 
     testWidgets('a play started meanwhile wins: nothing is played or '

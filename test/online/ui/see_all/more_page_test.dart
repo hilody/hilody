@@ -23,6 +23,16 @@ import 'more_page_support.dart';
 
 const _empty = 'Trang này chưa có nội dung.';
 
+OnlinePage _shelfPage() => OnlinePage(
+  sections: [
+    PageSection(
+      title: 'Videos',
+      layout: SectionLayout.shelf,
+      cards: songs(3, prefix: 'v'),
+    ),
+  ],
+);
+
 void main() {
   group('first load', () {
     testWidgets(
@@ -121,6 +131,81 @@ void main() {
       final call = env.play.calls.single;
       expect(call.tapped, 1);
       expect(call.cards, hasLength(5));
+    });
+
+    testWidgets('a page opened from an artist names its queue after the '
+        'artist; one with no owner keeps the plugin name', (tester) async {
+      final env = await openMore(
+        tester,
+        location: morePageLocation(
+          ownArtist: 'ar1',
+          owner: (kind: OnlineCardKind.artist, name: 'The Weeknd'),
+        ),
+      );
+      await answerMore(tester, env, songsPage(5));
+      await tester.tap(find.text('Save Your Tears 1'));
+      await tester.pump();
+      expect(env.play.calls.single.page, (
+        kind: OnlineCardKind.artist,
+        title: 'The Weeknd',
+      ));
+    });
+
+    for (final width in [412.0, 1400.0]) {
+      testWidgets('a song in a shelf of a page opened from an artist is the '
+          'artist\'s at $width', (tester) async {
+        final env = await openMore(
+          tester,
+          width: width,
+          location: morePageLocation(
+            ownArtist: 'ar1',
+            owner: (kind: OnlineCardKind.artist, name: 'The Weeknd'),
+          ),
+        );
+        await answerMore(tester, env, _shelfPage());
+        await tester.tap(find.text('Save Your Tears 1'));
+        await tester.pump();
+        expect(env.play.calls.single.page, (
+          kind: OnlineCardKind.artist,
+          title: 'The Weeknd',
+        ));
+      });
+    }
+
+    testWidgets('a song in a shelf of a page with no owner plays under the '
+        'plugin', (tester) async {
+      final env = await openMore(tester);
+      await answerMore(tester, env, _shelfPage());
+      await tester.tap(find.text('Save Your Tears 1'));
+      await tester.pump();
+      expect(env.play.calls.single.page, isNull);
+    });
+
+    testWidgets('shuffle on a page opened from an artist is the artist\'s', (
+      tester,
+    ) async {
+      final env = await openMore(
+        tester,
+        location: morePageLocation(
+          owner: (kind: OnlineCardKind.artist, name: 'The Weeknd'),
+        ),
+      );
+      await answerMore(tester, env, songsPage(5));
+      await tester.tap(byIconButton('Phát ngẫu nhiên'));
+      await tester.pump();
+      expect(env.play.shuffles, [true]);
+      expect(env.play.calls.single.page, (
+        kind: OnlineCardKind.artist,
+        title: 'The Weeknd',
+      ));
+    });
+
+    testWidgets('a page with no owner plays under the plugin', (tester) async {
+      final env = await openMore(tester);
+      await answerMore(tester, env, songsPage(5));
+      await tester.tap(find.text('Save Your Tears 1'));
+      await tester.pump();
+      expect(env.play.calls.single.page, isNull);
     });
 
     testWidgets('the play queue holds the rows of every loaded page', (
