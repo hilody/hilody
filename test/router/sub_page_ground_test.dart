@@ -8,7 +8,19 @@ import 'package:material_ui/material_ui.dart' show MaterialPage;
 
 /// A page pushed over another one must paint its own opaque ground, or the
 /// page below shows through while it moves. Sub-pages get it from
-/// `KDetailPage`; a list tab swapped in place uses `NoTransitionPage`.
+/// `KDetailPage`; only the library list pages, swapped in place by the tab
+/// header and swipe, use `NoTransitionPage` (a page that slides in is the one
+/// the edge swipe leaves).
+
+/// The library list pages, the only routes allowed a `NoTransitionPage`.
+const _libraryLists = {
+  '/library/songs',
+  '/library/albums',
+  '/library/artists',
+  '/library/genres',
+  '/library/languages',
+  '/library/folders',
+};
 
 /// A top-level route pushed above the shell that does not produce a
 /// `KDetailPage`: path -> why it is safe. The stale check below fails when a
@@ -33,6 +45,7 @@ List<String> groundViolations(
   required Page<void>? Function(GoRoute route, String fullPath) pageOf,
   Map<String, String> exceptions = const {},
   Map<String, String> shellExceptions = const {},
+  Set<String> noTransition = const {},
   List<String>? seen,
   String prefix = '',
   bool nested = false,
@@ -53,6 +66,7 @@ List<String> groundViolations(
           pageOf: pageOf,
           exceptions: exceptions,
           shellExceptions: shellExceptions,
+          noTransition: noTransition,
           seen: seen,
           prefix: prefix,
           nested: nested,
@@ -71,7 +85,11 @@ List<String> groundViolations(
         out.add('$full: builder (use pageBuilder with KDetailPage)');
       } else if (route.pageBuilder != null) {
         final page = pageOf(route, full);
-        if (page is! KDetailPage && page is! NoTransitionPage) {
+        if (page is NoTransitionPage) {
+          if (!noTransition.contains(full)) {
+            out.add('$full: NoTransitionPage outside the library lists');
+          }
+        } else if (page is! KDetailPage) {
           out.add('$full: page is ${page.runtimeType}');
         }
       } else if (route.redirect == null) {
@@ -85,6 +103,7 @@ List<String> groundViolations(
         pageOf: pageOf,
         exceptions: exceptions,
         shellExceptions: shellExceptions,
+        noTransition: noTransition,
         seen: seen,
         prefix: full,
         nested: true,
@@ -143,9 +162,12 @@ void main() {
       tabs: tabs,
       pageOf: pageOf,
       exceptions: _topLevelExceptions,
+      noTransition: _libraryLists,
       seen: seen,
     );
     expect(violations, isEmpty);
+    // The allowance is not stale: every named list is a route.
+    expect(seen, containsAll(_libraryLists));
     // The walk saw the tree, both search routes included.
     expect(seen.length, greaterThan(40));
     expect(seen, contains('/online/search/:installId'));
@@ -242,6 +264,40 @@ void main() {
         ),
       ];
       expect(check(tree), ['/tab/sub: page is MaterialPage<void>']);
+    });
+
+    testWidgets('NoTransitionPage passes only for the named routes', (
+      tester,
+    ) async {
+      final tree = [
+        GoRoute(path: '/list', builder: (_, _) => const SizedBox()),
+        GoRoute(
+          path: '/tab',
+          builder: (_, _) => const SizedBox(),
+          routes: [
+            GoRoute(
+              path: 'a',
+              pageBuilder: (_, s) =>
+                  const NoTransitionPage<void>(child: SizedBox()),
+            ),
+            GoRoute(
+              path: 'b',
+              pageBuilder: (_, s) =>
+                  const NoTransitionPage<void>(child: SizedBox()),
+            ),
+          ],
+        ),
+      ];
+      List<String> run(Set<String> allowed) => groundViolations(
+        tree,
+        tabs: {'/tab', '/list'},
+        pageOf: (r, full) => const NoTransitionPage<void>(child: SizedBox()),
+        noTransition: allowed,
+      );
+      expect(run({'/tab/a'}), [
+        '/tab/b: NoTransitionPage outside the library lists',
+      ]);
+      expect(run({'/tab/a', '/tab/b'}), isEmpty);
     });
 
     testWidgets('a top-level route outside the tabs is held to the rule', (

@@ -15,6 +15,7 @@ import '../state/nav_history.dart';
 import '../../ai/state/chat_view/chat_view_state.dart';
 import '../state/right_panel.dart';
 import '../../playback/state/now_playing_panel.dart';
+import 'back_swipe_gate.dart';
 import 'desktop_history_input.dart';
 import 'desktop_playback_keys.dart';
 import 'desktop_now_playing_overlay.dart';
@@ -286,7 +287,14 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                   // Selection bar floats above the player bar's place.
                   child: Stack(
                     children: [
-                      Positioned.fill(child: ClipRect(child: shell)),
+                      Positioned.fill(
+                        child: ClipRect(
+                          child: KBackSwipeHost(
+                            canSwipe: () => selectionAllowsSwipeBack(ref),
+                            child: shell,
+                          ),
+                        ),
+                      ),
                       const Positioned(
                         left: 0,
                         right: 0,
