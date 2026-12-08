@@ -18,6 +18,7 @@ Widget _dockSlot({required bool docked}) => Padding(
 const _tooltips = [
   'Clear selection',
   'Play all selected',
+  'Edit info · Coming soon',
   'Add to playlist…',
   'Options for the selection',
   'Select all songs on this screen',
@@ -47,9 +48,9 @@ void main() {
         final button = tester.getRect(byIconButton(tooltip));
         expect(button.left, greaterThanOrEqualTo(panel.left), reason: tooltip);
         expect(button.right, lessThanOrEqualTo(panel.right), reason: tooltip);
+        expect(button.width, greaterThan(0), reason: tooltip);
       }
-      // The edit button is dimmed but still drawn.
-      expect(find.byIcon(KIcons.edit), findsOneWidget);
+      expect(_tooltips, hasLength(7));
       expect(find.text('2 songs'), findsOneWidget);
       await unmountApp(tester);
     });

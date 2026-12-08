@@ -218,7 +218,7 @@ file per concern (`*_registration.dart`), so lanes never share a file.
 | `icon`, `selectedIcon`, `label` | `IconData`; `label` is `(BuildContext) => String`. |
 | `order` | Desktop sidebar order (ascending, ties keep registration order). |
 | `mobileOrder` | Position in the mobile bottom bar; defaults to `order`. |
-| `mobileTab` | Shown in the mobile bottom bar (default true). |
+| `mobileTab` | Shown in the mobile bottom bar (default true). The bar exists only below 600 dp wide (after the system side insets); from 600 it is gone and the item is reached from the sidebar (menu button). |
 | `footer` | Desktop: pinned at the foot of the sidebar (Settings). |
 | `pushed` | Opens above the shell as a full page with its own back. Settings is not pushed: it is a footer branch (see below). |
 | `parentId` | A child item: its route nests under the parent's tab route. Not a branch, not in the mobile bar. |
@@ -252,7 +252,8 @@ inside the branch navigator. Android Back (`MobileShell`): sidebar, popover / fi
 Folders level, tab root (`NavItem.atRoot`) to Home, a page opened with `go` to
 its tab's page, and at Home the shell exits the app.
 
-Mobile bottom bar today (`mobileOrder`): Home (10), Library (20), Playlists (30),
+Mobile bottom bar today (`mobileOrder`; only below 600 dp wide after the side insets, from 600 the
+mini player takes the row and the sidebar is the way to every item): Home (10), Library (20), Playlists (30),
 Online (50), Settings (60). Settings always opens its root (`initialLocation`)
 and is never highlighted. Search (`mobileTab: false`) is a shell branch opened
 from the mobile header's Search button without a reset (shown on root pages that

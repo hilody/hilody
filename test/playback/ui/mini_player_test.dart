@@ -217,7 +217,7 @@ void main() {
     expect(KRadius.floating.topLeft, const Radius.circular(24));
   });
 
-  testWidgets('chromeWidth counts the 6 dp strip after Next', (tester) async {
+  testWidgets('the card ends 6 dp after Next', (tester) async {
     await pumpWithPlayer(tester, _player([]));
     final next = tester.getRect(byIconButton('Next'));
     final card = tester.getRect(find.byType(KFloatingBlock));

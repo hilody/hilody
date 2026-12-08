@@ -24,6 +24,6 @@ abstract final class KShape {
   /// surfaces such as dialogs.
   static ShapeBorder of(BorderRadius radius, {bool continuous = false}) =>
       continuous
-          ? RoundedSuperellipseBorder(borderRadius: radius)
-          : RoundedRectangleBorder(borderRadius: radius);
+      ? RoundedSuperellipseBorder(borderRadius: radius)
+      : RoundedRectangleBorder(borderRadius: radius);
 }

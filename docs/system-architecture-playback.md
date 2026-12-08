@@ -1075,14 +1075,17 @@ Rules:
   shown blocks, nothing above the top one, left / right system inset + 16 at the sides (`dockSideMargin`), and `dockBottomGap` under the last
   block (system inset, at least 8; iOS capped at 20). A hidden block (no song, no selection, no bar items) leaves no gap.
   "There is a song" is one condition, `hasCurrentTrackProvider`, read by the shell; the card itself no longer checks it.
-  Below 600 dp (`KBreakpoints.compactSheet`, measured after the left and right system insets) the mini player and the
-  bar are stacked. From 600 they share one row, 72 high, the card on the left and the bar on the right, 8 apart; the bar
-  is `dockBarMinWidth` to `dockBarMaxWidth` (270 to 360), as wide as possible while the card's text area keeps
-  `dockMiniTextMin` (120), from `MiniPlayer.chromeWidth` (padding, cover, gap, Play, Next, the 6 dp end strip). With no song the bar is alone,
-  360 x 60, centred; below 600 it never moves when a song starts or stops. The selection panel stays above the row, 8
-  apart. Both layouts are one `Flex` with a constant child structure that only changes direction, so the single
-  `MiniPlayer` (its app-wide `GlobalKey`s) and the bar keep their state across a rotation. In a window too short for
-  every block the dock cuts its top (bottom aligned, clipped) and the bar stays whole; nothing throws.
+  The bar exists only below 600 dp (`dockHasBar`: `KBreakpoints.compactSheet`, measured after the left and right system
+  insets, from `MediaQuery` in `MobileShell`, before layout). From 600 (a landscape phone, a tablet, a narrow Linux window
+  up to 1199) the shell passes no bar: the mini player takes the whole row (72 high, 16 + inset at the sides), the selection
+  panel stays above it, and every destination is reached from the menu button and the sidebar (`mobileTab` items are listed
+  there too). Wide with no song and nothing selected the dock is `null`, like Settings, so pages keep the system bottom
+  inset. `MobileDock` is one `Column` of the blocks it is given, with keyed children (`dock-selection`, `dock-mini`,
+  `dock-bar`), so the single `MiniPlayer` (its app-wide `GlobalKey`s) and the selection slot keep their state when a block
+  comes or goes or the window rotates; the page below is never remounted. `MobileShell` wraps its Back handling in
+  `StableBackListener` (registers once): a `BackButtonListener` with a new closure moves itself in front of the panel's on
+  every rebuild, so a rotation would send Back past an expanded selection panel. In a window too short for every block the
+  dock cuts its top (bottom aligned, clipped) and the last block stays whole; nothing throws.
   Gaps are not hit targets (a touch there reaches the page). The dock's height is capped so the page header and a
   two-line SnackBar still fit above it (`dockRoomAbove`); only the selection panel shrinks for that (its body gets what the
   header leaves, `KSelectionPanel` under a bounded height). While the keyboard is open the dock is `Offstage` (state kept)

@@ -506,6 +506,11 @@ void main() {
     (tester) async {
       var backs = 0;
       var consume = true;
+      // A phone-sized window: the stand-in slot lives in the dock, which a
+      // wide window leaves out while nothing is shown in it.
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.reset);
       final router = GoRouter(
         routes: [
           StatefulShellRoute.indexedStack(

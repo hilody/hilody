@@ -154,7 +154,7 @@ void main() {
       final radius = tester.widget<ClipRRect>(_clip()).borderRadius;
       expect(radius, KRadius.floating);
       expect(KRadius.floating.bottomLeft, const Radius.circular(24));
-        expect(_line(tester).bottom, card.bottom);
+      expect(_line(tester).bottom, card.bottom);
     },
   );
 

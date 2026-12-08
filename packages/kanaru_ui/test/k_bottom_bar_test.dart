@@ -374,31 +374,6 @@ void main() {
       });
     });
 
-    testWidgets('a tight 72 height is filled, the pill stays centred', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        host(
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: SizedBox(
-              width: 360,
-              height: 72,
-              child: KBottomBar(
-                items: _items,
-                selectedIndex: 0,
-                onSelected: _ignore,
-              ),
-            ),
-          ),
-        ),
-      );
-      final bar = find.byType(KBottomBar);
-      expect(tester.getSize(bar).height, 72);
-      expect(tester.getSize(pills.first), const Size(60, 48));
-      expect(tester.getCenter(pills.first).dy, tester.getCenter(bar).dy);
-    });
-
     testWidgets('no item selected: no pill is filled', (tester) async {
       await tester.pumpWidget(host(bar(selected: null)));
       for (var i = 0; i < _items.length; i++) {

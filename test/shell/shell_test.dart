@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/kanaru.dart';
 import 'package:kanaru/src/router/app_router.dart';
+import 'package:kanaru/src/shell/ui/mobile_shell.dart';
 
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
@@ -201,10 +202,13 @@ void main() {
   });
 
   testWidgets('1199 px is mobile, 1200 px is desktop', (tester) async {
+    // The mobile shell has no bar from 600 wide: its mark is the menu button.
     await _pump(tester, 1199);
-    expect(bottomBar(), findsOneWidget);
-    await _pump(tester, 1200);
     expect(bottomBar(), findsNothing);
+    expect(find.byType(MobileShell), findsOneWidget);
+    expect(_byTooltip('Show or hide the sidebar'), findsNothing);
+    await _pump(tester, 1200);
+    expect(find.byType(MobileShell), findsNothing);
     expect(_byTooltip('Show or hide the sidebar'), findsOneWidget);
   });
 

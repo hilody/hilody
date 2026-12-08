@@ -21,8 +21,7 @@ class KBottomBarItem {
 
 /// Floating icon-only navigation bar: [KLayout.bottomBar] tall, a full pill
 /// shape on a [KFloatingBlock], with equal-width buttons inside a small side
-/// padding. A tight height from the parent (the one-row layout) wins over the
-/// default. The chosen button shows a pill and its filled icon; [selectedIndex]
+/// padding. The chosen button shows a pill and its filled icon; [selectedIndex]
 /// null highlights none.
 ///
 /// The bar has no outer margin and no system-inset handling: its parent sets
