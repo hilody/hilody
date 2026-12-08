@@ -32,18 +32,27 @@ Uri? judgeUpstreamUrl(String raw, UpstreamSite site) {
 }
 
 /// The target of a `Location` value resolved against [current], or null when
-/// the install may not request it. A port written in an absolute (or
-/// network-path) `Location` refuses it; a relative one has no authority.
-Uri? judgeRedirectTarget(String location, Uri current, UpstreamSite site) {
+/// it may not be followed. Its host need not be declared (see
+/// [judgeRedirectedUrl]). A port written in an absolute (or network-path)
+/// `Location` refuses it; a relative one has no authority.
+Uri? judgeRedirectTarget(String location, Uri current) {
   final parsed = Uri.tryParse(location.trim());
   if (parsed == null) return null;
   if (parsed.hasAuthority && writesPort(location.trim())) return null;
-  return _allowed(current.resolveUri(parsed).toString(), site);
+  return judgeRedirectedUrl(current.resolveUri(parsed));
 }
 
-/// Judges an URL that was already parsed (a final URL kept from an earlier
-/// chunk): Dart has dropped a default port from it, but it was judged when
-/// it was first met.
+/// Judges an URL a permitted host redirected to: https, a public name, no
+/// port, no user info; any host. What the name resolves to is still checked
+/// when it is dialled.
+Uri? judgeRedirectedUrl(Uri url) {
+  final verdict = judgePluginRedirect(url.toString());
+  return verdict.verdict == PluginUrlVerdict.allowed ? verdict.uri : null;
+}
+
+/// Judges an URL that was already parsed (the stream URL, one a playlist
+/// names) against the install's hosts: Dart has dropped a default port from
+/// it, so its raw text must have been judged when it was first met.
 Uri? judgeKnownUrl(Uri url, UpstreamSite site) =>
     _allowed(url.toString(), site);
 

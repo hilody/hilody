@@ -24,6 +24,15 @@ const testSite = UpstreamSite(
   consentedHosts: declaredHosts,
 );
 
+/// An install that declares only the stream host: the other names of the
+/// fixture are undeclared for it.
+const streamOnlySite = UpstreamSite(
+  installId: 'install-1',
+  sourceName: 'Test Source',
+  manifestHosts: {'stream.example.test'},
+  consentedHosts: {'stream.example.test'},
+);
+
 /// A fixture upstream plus a pinned client that reaches it.
 class ProxyHarness {
   ProxyHarness._(this.fixture, this.client, this.dialer);

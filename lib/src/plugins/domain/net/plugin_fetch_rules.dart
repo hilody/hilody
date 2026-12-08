@@ -74,6 +74,23 @@ PluginUrlJudgement judgePluginUrl(
   return const PluginUrlJudgement.blocked();
 }
 
+/// Whether the app may follow a redirect to [raw] while it loads media for a
+/// plugin: the rules of [judgePluginUrl] without the host list.
+///
+/// A media server picks its CDN host itself, often a new one each time, so a
+/// plugin cannot declare them all. Only for an absolute URL a permitted host
+/// redirected to, never for one a script chose: a script could put data in it.
+PluginUrlJudgement judgePluginRedirect(String raw) {
+  final uri = Uri.tryParse(raw);
+  if (uri == null || !uri.hasAuthority || uri.host.isEmpty) {
+    return const PluginUrlJudgement.invalid();
+  }
+  if (!_isPublicHttpsName(uri) || uri.hasPort) {
+    return const PluginUrlJudgement.blocked();
+  }
+  return PluginUrlJudgement.allowed(uri.removeFragment());
+}
+
 /// `https`, no user info, a real public-looking name, a usable port.
 bool _isPublicHttpsName(Uri uri) {
   if (uri.scheme != 'https' || uri.userInfo.isNotEmpty) return false;
