@@ -18,7 +18,9 @@ import '../tokens/k_motion.dart';
 ///
 /// The page paints its own opaque `colorScheme.surface` ground, so a child that
 /// draws nothing (a Settings page) never lets the page below show through. The
-/// ground also covers the [KPageBleed] around the page.
+/// ground also covers the [KPageBleed] around the page, except for a page that
+/// uses the iOS swipe transition (see [edgeSwipeBack]), which stays inside its
+/// box.
 ///
 /// With [edgeSwipeBack] the page keeps the platform's own transition on iOS
 /// (the theme's page transition: slide with the left-edge swipe back, the page
@@ -72,12 +74,17 @@ class _KDetailRoute extends PageRoute<void> {
   /// The theme's iOS page transition when this page asked for the edge swipe
   /// and runs on iOS with motion on; null means the page's own transition.
   PageTransitionsBuilder? get _swipeBuilder {
-    if (!_page.edgeSwipeBack || _instant) return null;
-    final context = navigator?.context;
-    if (context == null) return null;
-    final theme = Theme.of(context);
-    if (theme.platform != TargetPlatform.iOS) return null;
+    if (!_isSwipePage || _instant) return null;
+    final theme = Theme.of(navigator!.context);
     return theme.pageTransitionsTheme.builders[TargetPlatform.iOS];
+  }
+
+  /// A page that asked for the edge swipe and runs on iOS, whether or not
+  /// motion is on right now.
+  bool get _isSwipePage {
+    if (!_page.edgeSwipeBack) return false;
+    final context = navigator?.context;
+    return context != null && Theme.of(context).platform == TargetPlatform.iOS;
   }
 
   @override
@@ -154,7 +161,12 @@ class _KDetailRoute extends PageRoute<void> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    final bleed = KPageBleed.of(context);
+    // The iOS swipe transition is clipped to the page box and starts one page
+    // width away, so a ground reaching into the strips would show early and
+    // vanish late: that page keeps the shell's surface in the strips. Decided
+    // by platform, not by motion, so toggling motion while the page is open
+    // cannot leave a stale ground.
+    final bleed = _isSwipePage ? EdgeInsets.zero : KPageBleed.of(context);
     return Semantics(
       scopesRoute: true,
       explicitChildNodes: true,

@@ -13,6 +13,7 @@ Widget _app({
   bool instantTheme = false,
   ValueNotifier<bool>? instantNotifier,
   bool swipe = false,
+  EdgeInsets? bleed,
 }) {
   final base = buildKanaruTheme(brightness: Brightness.light);
   ThemeData themeFor(bool instant) => instant
@@ -25,7 +26,7 @@ Widget _app({
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context)
           .copyWith(disableAnimations: disableAnimations),
-      child: child!,
+      child: bleed == null ? child! : KPageBleed(insets: bleed, child: child!),
     ),
     home: Builder(
       builder: (context) => Scaffold(
@@ -225,6 +226,41 @@ void main() {
     );
     expect(node, isSemantics(scopesRoute: true));
     handle.dispose();
+  });
+
+  group('ground bleed', () {
+    const side = EdgeInsets.symmetric(horizontal: 59);
+
+    Future<Rect> groundRect(WidgetTester tester, {required bool swipe}) async {
+      useWindow(tester, const Size(852, 393));
+      await tester.pumpWidget(
+        _app(disableAnimations: false, swipe: swipe, bleed: side),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      return tester.getRect(find.byKey(KDetailPage.groundKey));
+    }
+
+    testWidgets('iOS swipe page: the ground stays inside the page', (
+      tester,
+    ) async {
+      final rect = await groundRect(tester, swipe: true);
+      expect(rect, const Rect.fromLTWH(0, 0, 852, 393));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('iOS page without the flag: the ground reaches the strips', (
+      tester,
+    ) async {
+      final rect = await groundRect(tester, swipe: false);
+      expect(rect, const Rect.fromLTWH(-59, 0, 970, 393));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    testWidgets('Android with the flag: the ground reaches the strips', (
+      tester,
+    ) async {
+      final rect = await groundRect(tester, swipe: true);
+      expect(rect, const Rect.fromLTWH(-59, 0, 970, 393));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   });
 
   group('edgeSwipeBack', () {
