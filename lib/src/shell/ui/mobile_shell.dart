@@ -290,8 +290,11 @@ class MobileShell extends ConsumerWidget {
                   child: KPageBleed(
                     insets: MediaQuery.paddingOf(context).copyWith(bottom: 0),
                     child: KBackSwipeHost(
-                      canSwipe: () =>
-                          mobileAllowsSwipeBack(ref, GoRouter.of(context)),
+                      canSwipe: () => mobileAllowsSwipeBack(
+                        ref,
+                        GoRouter.of(context),
+                        panelMounted: !inSettings,
+                      ),
                       child: SafeArea(bottom: false, child: navigationShell),
                     ),
                   ),

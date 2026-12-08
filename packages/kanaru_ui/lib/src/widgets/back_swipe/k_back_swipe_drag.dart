@@ -81,7 +81,7 @@ class KBackSwipeDrag extends ChangeNotifier {
     bool Function()? canSwipe,
   }) {
     if (_phase != _Phase.idle || travel <= 0) return;
-    if (!route.popGestureEnabled || !(canSwipe?.call() ?? true)) return;
+    if (!route.popGestureEnabled || !_allows(canSwipe)) return;
     recognizer.gestureSettings = gestureSettings;
     _canSwipe = canSwipe;
     recognizer.addPointer(event);
@@ -98,7 +98,7 @@ class KBackSwipeDrag extends ChangeNotifier {
   void _onStart(DragStartDetails details) {
     final nav = route.navigator;
     if (_phase != _Phase.idle || nav == null) return;
-    if (!route.popGestureEnabled || !(_canSwipe?.call() ?? true)) return;
+    if (!route.popGestureEnabled || !_allows(_canSwipe)) return;
     _navigator = nav;
     _phase = _Phase.dragging;
     _hidden = false;
@@ -143,7 +143,27 @@ class KBackSwipeDrag extends ChangeNotifier {
       !route.isFirst &&
       !route.willHandlePopInternally &&
       route.popDisposition != RoutePopDisposition.doNotPop &&
-      (_canSwipe?.call() ?? true);
+      _allows(_canSwipe);
+
+  /// The shell's answer. An error in it is reported as the framework reports
+  /// one in a callback and counts as "no": the gesture then settles back
+  /// instead of staying open on a page that cannot be left.
+  bool _allows(bool Function()? canSwipe) {
+    if (canSwipe == null) return true;
+    try {
+      return canSwipe();
+    } on Object catch (error, stack) {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'kanaru_ui back swipe',
+          context: ErrorDescription('while asking if the page may be left'),
+        ),
+      );
+      return false;
+    }
+  }
 
   void _leave() {
     _phase = _Phase.deciding;

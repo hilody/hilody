@@ -188,6 +188,30 @@ void main() {
       expect(app.edge(tester), 0);
     }, variant: _both);
 
+    testWidgets('an error in canSwipe is reported and the page settles back', (
+      tester,
+    ) async {
+      var throwing = false;
+      final app = BackSwipeApp(
+        bleed: _bleed,
+        withHost: true,
+        canSwipe: () {
+          if (throwing) throw StateError('shell is gone');
+          return true;
+        },
+      );
+      await app.open(tester, window: _landscape);
+      final f = await Finger.down(tester, 30, y: 200);
+      await f.move(500, steps: 10, ms: 100);
+      throwing = true;
+      await f.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isA<StateError>());
+      expect(find.byKey(pageKey), findsOneWidget);
+      expect(app.edge(tester), 0);
+      expect(app.gestureOpen, isFalse);
+    }, variant: _both);
+
     testWidgets('a page laid over the edge refuses the strip', (tester) async {
       final app = BackSwipeApp(bleed: _bleed, withHost: true);
       await app.open(tester, window: _landscape);

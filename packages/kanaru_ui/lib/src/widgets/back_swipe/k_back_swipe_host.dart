@@ -36,6 +36,11 @@ class KBackSwipeHost extends StatefulWidget {
 class _KBackSwipeHostState extends State<KBackSwipeHost> {
   final _childKey = GlobalKey();
 
+  /// What the drags hold on to. It asks the widget that is current now, and
+  /// says no once this host is gone (the app swapped its shells), so a drag
+  /// that outlives the shell never calls a closure of a dead one.
+  bool _ask() => mounted && widget.canSwipe();
+
   void _stripDown(PointerDownEvent event) {
     final box = _childKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return;
@@ -50,7 +55,7 @@ class _KBackSwipeHostState extends State<KBackSwipeHost> {
   Widget build(BuildContext context) {
     final strip = KPageBleed.of(context).left;
     return KBackSwipeScope(
-      canSwipe: widget.canSwipe,
+      canSwipe: _ask,
       child: Stack(
         fit: StackFit.passthrough,
         clipBehavior: Clip.none,

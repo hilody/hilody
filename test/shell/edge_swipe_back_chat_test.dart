@@ -16,7 +16,8 @@ import 'package:kanaru/src/router/state/router_provider.dart';
 import 'package:kanaru/src/screens/screens_extension.dart';
 import 'package:kanaru/src/shell/ui/chat_host_shell.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
-import 'package:material_ui/material_ui.dart' show TargetPlatform;
+import 'package:material_ui/material_ui.dart'
+    show Navigator, Size, TargetPlatform;
 
 import '../ai/ui/support/chat_ui_support.dart';
 import '../support/app_harness.dart';
@@ -179,6 +180,58 @@ void main() {
       await _swipe(tester, from: edge + 30);
       expect(routerTopPath(router), _songs);
       expect(tester.takeException(), isNull);
+    }, variant: _phones);
+  });
+
+  group('the shell around the page changes', () {
+    testWidgets('window crossing the desktop width while the page is held', (
+      tester,
+    ) async {
+      final (_, router) = await _open(tester);
+      router.go(_songs);
+      await tester.pumpAndSettle();
+      unawaited(router.push<void>(_album));
+      await tester.pumpAndSettle();
+      final navigator = Navigator.of(tester.element(_ground));
+      final g = await tester.startGesture(const Offset(30, 400));
+      var clock = 0;
+      Future<void> move(double dx) async {
+        clock += 100;
+        await g.moveBy(Offset(dx, 0), timeStamp: Duration(milliseconds: clock));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      for (var i = 0; i < 4; i++) {
+        await move(60);
+      }
+      expect(navigator.userGestureInProgress, isTrue);
+      // The app swaps its shells at 1200: the old shell's closure is gone.
+      tester.view.physicalSize = const Size(1300, 800);
+      await tester.pump();
+      await tester.pump();
+      await move(20);
+      await g.up(timeStamp: Duration(milliseconds: clock));
+      await tester.pumpAndSettle();
+      expect(navigator.userGestureInProgress, isFalse);
+      expect(tester.takeException(), isNull);
+    }, variant: _phones);
+
+    testWidgets('a selection left expanded does not stop a swipe in Settings', (
+      tester,
+    ) async {
+      final (c, router) = await _open(tester);
+      c.read(librarySelectionProvider.notifier)
+        ..toggle(const TrackId(1))
+        ..setExpanded(true);
+      router.go('/settings/library');
+      // Frames only: settling would let the summary lookup prune the ids.
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(c.read(librarySelectionProvider).expanded, isTrue);
+      expect(_ground, findsOneWidget);
+      await _swipe(tester);
+      expect(routerTopPath(router), isNot('/settings/library'));
     }, variant: _phones);
   });
 }
