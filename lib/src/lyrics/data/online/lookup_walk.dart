@@ -111,9 +111,12 @@ class LookupWalk {
     final transient = <String, SourceBackoff>{};
     // Sources that gave a result (a row, a miss, a refused text).
     final answered = <String>{};
-    // Sources asked or passed over in this walk.
+    // Sources picked in this walk (asked, or left by the gate). One in its
+    // backoff is not added on purpose: it may be asked later in the walk.
     final tried = <String>{};
     late OpenSources o;
+    // Whether lyrics were on screen at the last step.
+    var overLyrics = false;
     var rests = const <String, DateTime>{};
     walkStep:
     while (true) {
@@ -126,6 +129,7 @@ class LookupWalk {
         target.query.duration,
         rejected,
       );
+      overLyrics = shown != null;
       rests = backoff.restingOf(song);
       o = openSources(
         sources: sources,
@@ -146,9 +150,16 @@ class LookupWalk {
       if (source == null) break;
       tried.add(source.id);
       // Failures count towards a rest only while lyrics are on screen.
-      final overLyrics = shown != null;
       void countFailure() {
-        if (overLyrics) backoff.failedOver(song, source.id);
+        // The count expires [songRest] after the source could be asked again,
+        // not after the failure.
+        if (shown != null) {
+          backoff.failedOver(
+            song,
+            source.id,
+            until: (transient[source.id] ?? backoff.of(source.id))?.until,
+          );
+        }
       }
 
       PlayingTicket? ticket;
@@ -288,7 +299,9 @@ class LookupWalk {
     }
     // A change landed under the walk: the next walk records the end.
     if (_stale(job, epoch) || job.dirty) return const WalkLeft();
-    return WalkEnded(_endOf(o, answered, transient, rests));
+    return WalkEnded(
+      _endOf(o, answered, transient, rests)?.withOverLyrics(overLyrics),
+    );
   }
 
   /// The end of a walk, from the last [OpenSources] it saw. [answered]

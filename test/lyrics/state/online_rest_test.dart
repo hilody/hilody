@@ -65,6 +65,59 @@ void main() {
     expect(h.runner.callsOf(b, 'search'), 3);
   });
 
+  test('a result over the size limit counts: asked three times over plain '
+      'lyrics, then it rests', () async {
+    final a = await h.installLyrics('a');
+    final b = await h.installLyrics('b');
+    plain(a, 'words');
+    // Over the 1 MiB the store keeps.
+    plain(b, 'some words here\n' * 90000);
+    h.container.listen(trackLyricsProvider(t), (_, _) {});
+    h.play(t);
+    await h.advance(const Duration(minutes: 10));
+    expect(h.runner.callsOf(b, 'search'), 3);
+    expect(wantedIdle(), isFalse);
+    h.clock = h.clock.add(const Duration(hours: 3));
+    await h.advance(const Duration(seconds: 30));
+    expect(h.runner.callsOf(b, 'search'), 3);
+  });
+
+  test('a database error while the answer is written counts: asked three '
+      'times over plain lyrics, then it rests', () async {
+    final a = await h.installLyrics('a');
+    final b = await h.installLyrics('b');
+    plain(a, 'words');
+    plain(b, '[00:01.00] better words');
+    await h.db.customStatement(
+      'CREATE TRIGGER fail_write BEFORE INSERT ON online_lyrics '
+      "WHEN NEW.provider_id = '$b' "
+      "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+    );
+    h.container.listen(trackLyricsProvider(t), (_, _) {});
+    h.play(t);
+    await h.advance(const Duration(minutes: 10));
+    expect(h.runner.callsOf(b, 'search'), 3);
+    h.clock = h.clock.add(const Duration(hours: 3));
+    await h.advance(const Duration(seconds: 30));
+    expect(h.runner.callsOf(b, 'search'), 3);
+  });
+
+  test('a source that asks for a wait longer than 15 minutes rests after '
+      'three asks, not never', () async {
+    final a = await h.installLyrics('a');
+    final b = await h.installLyrics('b');
+    plain(a, 'words');
+    h.runner.on(
+      b,
+      'search',
+      (_, _) async => RunPaused(h.clock.add(const Duration(minutes: 20))),
+    );
+    h.container.listen(trackLyricsProvider(t), (_, _) {});
+    h.play(t);
+    await h.advance(const Duration(minutes: 100));
+    expect(h.runner.callsOf(b, 'search'), 3);
+  });
+
   test('a source that needs configuration next to a rested one: the rested '
       'one is asked at a replay 20 minutes later', () async {
     final a = await h.installLyrics('a');

@@ -22,6 +22,8 @@ enum _Answer {
   timeout,
   busy,
   paused,
+  pausedLong,
+  retryAfterLong,
   needsConfig,
   unavailable;
 
@@ -92,7 +94,8 @@ class _World {
 
     final sub = h.container.listen(trackLyricsProvider(track), (_, _) {});
     h.play(track);
-    await h.advance(const Duration(minutes: 20));
+    // Long enough for waits of 20 minutes to come round more than 3 times.
+    await h.advance(const Duration(minutes: 100));
     final shown = _isShown(sub.read());
     _checkCounts();
     if (shown) await _checkQuiet();
@@ -140,6 +143,15 @@ class _World {
       _Answer.timeout => const RunFailed(RunFailReason.timeout),
       _Answer.busy => const RunBusy(),
       _Answer.paused => RunPaused(h.clock.add(const Duration(minutes: 2))),
+      // Waits of 15 minutes or more: a count must outlive the wait.
+      _Answer.pausedLong => RunPaused(h.clock.add(const Duration(minutes: 20))),
+      _Answer.retryAfterLong => const RunFailed(
+        RunFailReason.timeout,
+        fetchFailure: FetchFailureInfo(
+          kind: FetchFailureKind.rateLimited,
+          retryAfter: Duration(minutes: 15),
+        ),
+      ),
       _Answer.needsConfig => const RunNeedsConfig(['key']),
       _Answer.unavailable => const RunUnavailable(
         RunUnavailableReason.packageUnreadable,

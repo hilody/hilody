@@ -65,6 +65,45 @@ void main() {
       });
     });
 
+    test('a count lives until the source could be asked again, not until '
+        'the failure', () {
+      final until = now.add(const Duration(minutes: 20));
+      backoff.failedOver('song', 'a', until: until);
+      // The wait is over; the count is 10 minutes old, not 30.
+      now = until.add(const Duration(minutes: 10));
+      backoff.failedOver(
+        'song',
+        'a',
+        until: now.add(const Duration(minutes: 20)),
+      );
+      now = now.add(const Duration(minutes: 20, seconds: 1));
+      backoff.failedOver('song', 'a');
+      expect(backoff.restingOf('song').keys, {'a'});
+    });
+
+    test('the rest ends 15 minutes after the source could be asked again', () {
+      final until = now.add(const Duration(minutes: 20));
+      for (var i = 0; i < 3; i++) {
+        backoff.failedOver('song', 'a', until: until);
+      }
+      expect(backoff.restingOf('song'), {
+        'a': until.add(const Duration(minutes: 15)),
+      });
+    });
+
+    test('a wait that is already over counts as now', () {
+      for (var i = 0; i < 3; i++) {
+        backoff.failedOver(
+          'song',
+          'a',
+          until: now.subtract(const Duration(minutes: 5)),
+        );
+      }
+      expect(backoff.restingOf('song'), {
+        'a': now.add(const Duration(minutes: 15)),
+      });
+    });
+
     test('counts are per song and per source', () {
       for (var i = 0; i < 2; i++) {
         backoff.failedOver('song', 'a');

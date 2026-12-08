@@ -186,6 +186,31 @@ void main() {
       },
     );
 
+    test('a rest that ends within a second of the record is kept one second '
+        'longer', () async {
+      final song = songTarget();
+      r.sources = [fakeSource('a'), fakeSource('b')];
+      await r.cache.putFound(
+        song.cacheKey,
+        'a',
+        remoteId: 'x',
+        plainText: 'words',
+        now: r.nowMs,
+      );
+      for (var i = 0; i < 3; i++) {
+        r.backoff.failedOver(song.jobKey, 'b');
+      }
+      // Half a second before the rest ends.
+      r.clock = r.clock.add(
+        const Duration(minutes: 15) - const Duration(milliseconds: 500),
+      );
+      r.lookups.watch(song);
+      await r.settle();
+      final end = r.outcomes[song.jobKey];
+      expect(end, isNotNull);
+      expect(end!.restEnd, r.clock.add(minWake));
+    });
+
     test('a plain rebuild keeps the end and does not walk again', () async {
       r.sources = [ownSource()];
       r.sourceLyrics.answer('own', const RunBusy());

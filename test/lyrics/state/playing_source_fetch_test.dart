@@ -181,6 +181,38 @@ void main() {
       expect(await rows(), hasLength(1));
     });
 
+    Future<void> keepOther() => pins.put(
+      track,
+      providerId: lrclib,
+      providerName: 'lrclib',
+      remoteId: 'x',
+      syncedText: '[00:01.00] other',
+      now: 3,
+    );
+
+    test('a failed tap, then another copy kept: the newest explicit action '
+        'wins, the retry uses the source', () async {
+      await open();
+      failTap();
+      expect(await tap(), PlayingFetchResult.failed);
+      await keepOther();
+      expect(await pinOf(), lrclib);
+      h.sourceLyrics.answerLyrics(src, _text);
+      expect(await tap(), PlayingFetchResult.used);
+      expect(await pinOf(), src);
+    });
+
+    test('an automatic failure, then another copy kept: the retry only '
+        'caches, the kept copy stays', () async {
+      await open();
+      await automaticFailure();
+      await keepOther();
+      h.sourceLyrics.answerLyrics(src, _text);
+      expect(await tap(), PlayingFetchResult.cached);
+      expect(await pinOf(), lrclib);
+      expect(await rows(), hasLength(1));
+    });
+
     test(
       'a failed tap, then a failed automatic run: the tap still counts',
       () async {

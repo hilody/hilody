@@ -27,7 +27,7 @@ const stalePauseRetry = Duration(seconds: 30);
 /// the lookup clears it when its retry time comes or the sources, the
 /// settings or a plugin's configuration change.
 sealed class LookupOutcome {
-  const LookupOutcome({this.wakeAt, this.restEnd});
+  const LookupOutcome({this.wakeAt, this.restEnd, this.overLyrics = false});
 
   /// The earliest time any source still open for the track can be asked
   /// again (null: not before a reset). It arms the timer that asks again; the
@@ -37,6 +37,12 @@ sealed class LookupOutcome {
   /// The earliest end of a rest: a source that failed too often over shown
   /// lyrics and is left out until then. No timer waits for it.
   final DateTime? restEnd;
+
+  /// Lyrics were on screen at the last step of the walk that made this end.
+  /// Such an end says nothing about an empty screen: when the lyrics are not
+  /// shown yet (their row has not reached the view), the view keeps searching
+  /// instead of showing a failure that only concerns the sources left over.
+  final bool overLyrics;
 
   /// How long the end holds: until the earlier of [wakeAt] and [restEnd]
   /// (null: until a reset). Without it an end that has no wake time (another
@@ -52,26 +58,40 @@ sealed class LookupOutcome {
 
   /// The same end with another [wakeAt].
   LookupOutcome withWakeAt(DateTime wakeAt) =>
-      _copy(wakeAt: wakeAt, restEnd: restEnd);
+      _copy(wakeAt: wakeAt, restEnd: restEnd, overLyrics: overLyrics);
 
   /// The same end with another [restEnd].
   LookupOutcome withRestEnd(DateTime? restEnd) =>
-      _copy(wakeAt: wakeAt, restEnd: restEnd);
+      _copy(wakeAt: wakeAt, restEnd: restEnd, overLyrics: overLyrics);
 
-  LookupOutcome _copy({DateTime? wakeAt, DateTime? restEnd}) => switch (this) {
+  /// The same end, made [overLyrics] or not.
+  LookupOutcome withOverLyrics(bool overLyrics) =>
+      _copy(wakeAt: wakeAt, restEnd: restEnd, overLyrics: overLyrics);
+
+  LookupOutcome _copy({
+    DateTime? wakeAt,
+    DateTime? restEnd,
+    required bool overLyrics,
+  }) => switch (this) {
     LookupFailed(:final reason, :final asked, :final retryAt) => LookupFailed(
       reason: reason,
       asked: asked,
       retryAt: retryAt,
       wakeAt: wakeAt,
       restEnd: restEnd,
+      overLyrics: overLyrics,
     ),
     LookupPaused(:final until) => LookupPaused(
       until,
       wakeAt: wakeAt,
       restEnd: restEnd,
+      overLyrics: overLyrics,
     ),
-    LookupNotFound() => LookupNotFound(wakeAt: wakeAt, restEnd: restEnd),
+    LookupNotFound() => LookupNotFound(
+      wakeAt: wakeAt,
+      restEnd: restEnd,
+      overLyrics: overLyrics,
+    ),
   };
 }
 
@@ -86,6 +106,7 @@ class LookupFailed extends LookupOutcome {
     this.retryAt,
     DateTime? wakeAt,
     super.restEnd,
+    super.overLyrics,
   }) : super(wakeAt: wakeAt ?? retryAt);
 
   final LookupFailReason reason;
@@ -99,13 +120,17 @@ class LookupFailed extends LookupOutcome {
 /// lives until [liveUntil]; with a null one it lives until the sources or
 /// settings change or the reject set changes.
 class LookupNotFound extends LookupOutcome {
-  const LookupNotFound({super.wakeAt, super.restEnd});
+  const LookupNotFound({super.wakeAt, super.restEnd, super.overLyrics});
 }
 
 /// Every enabled source is paused (a rate-limit answer) until [until].
 class LookupPaused extends LookupOutcome {
-  const LookupPaused(this.until, {DateTime? wakeAt, super.restEnd})
-    : super(wakeAt: wakeAt ?? until);
+  const LookupPaused(
+    this.until, {
+    DateTime? wakeAt,
+    super.restEnd,
+    super.overLyrics,
+  }) : super(wakeAt: wakeAt ?? until);
 
   final DateTime until;
 }

@@ -14,7 +14,8 @@ const maxRetryAfter = Duration(minutes: 15);
 const maxTriesOverLyrics = 3;
 
 /// How long a source rests for one song after [maxTriesOverLyrics] failures,
-/// counted from the last one.
+/// ending [songRest] after the time the source could be asked again following
+/// the last one.
 const songRest = Duration(minutes: 15);
 
 /// In-memory pause of automatic lookups per source after a failure. An entry
@@ -28,8 +29,9 @@ class OnlineBackoff {
   final _byId = <String, SourceBackoff>{};
 
   /// Failures over shown lyrics per song (job key) and source id: how many,
-  /// and when the last one was. A record older than [songRest] counts as
-  /// none and is dropped on the next [failedOver].
+  /// and when the source could be asked again after the last one
+  /// (`askableAt`). A record [songRest] past that time counts as none and is
+  /// dropped on the next [failedOver].
   final _over = <String, Map<String, _OverRecord>>{};
 
   /// Pauses [id] for [minBackoff], or for [retryAfter] (kept within
@@ -74,18 +76,23 @@ class OnlineBackoff {
 
   /// A failure of [id] for [song] (a job key) that happened while lyrics were
   /// on screen. After [maxTriesOverLyrics] of them the source rests for that
-  /// song until [songRest] after the last one; failures older than that count
-  /// as none, so two old ones never make the next one a rest. Nothing waits
-  /// for the end of a rest: the next lookup after it may ask again.
-  void failedOver(String song, String id) {
+  /// song until [songRest] after the time it could be asked again; older
+  /// failures count as none, so two old ones never make the next one a rest.
+  /// [until] is the end of the wait this failure caused (a long pause or
+  /// `Retry-After` must not let the count expire before the source is asked
+  /// again); null: now.
+  /// Nothing waits for the end of a rest: the next lookup after it may ask
+  /// again.
+  void failedOver(String song, String id, {DateTime? until}) {
     final now = _now();
     _over.removeWhere((_, records) {
-      records.removeWhere((_, r) => !r.last.add(songRest).isAfter(now));
+      records.removeWhere((_, r) => !r.askableAt.add(songRest).isAfter(now));
       return records.isEmpty;
     });
     final records = _over.putIfAbsent(song, () => {});
     final failures = (records[id]?.failures ?? 0) + 1;
-    records[id] = _OverRecord(failures, now);
+    final askable = until != null && until.isAfter(now) ? until : now;
+    records[id] = _OverRecord(failures, askable);
   }
 
   /// The sources resting for [song] and until when.
@@ -96,12 +103,14 @@ class OnlineBackoff {
     return {
       for (final e in records.entries)
         if (e.value.failures >= maxTriesOverLyrics &&
-            e.value.last.add(songRest).isAfter(now))
-          e.key: e.value.last.add(songRest),
+            e.value.askableAt.add(songRest).isAfter(now))
+          e.key: e.value.askableAt.add(songRest),
     };
   }
 
   /// Lifts every pause, count and rest (a manual retry, a new manual search).
+  /// A recorded end of a lookup stays until its time unless the service is
+  /// reset (`retryAll`, `reset`): it is not held here.
   void clear() {
     _byId.clear();
     _over.clear();
@@ -109,8 +118,10 @@ class OnlineBackoff {
 }
 
 class _OverRecord {
-  const _OverRecord(this.failures, this.last);
+  const _OverRecord(this.failures, this.askableAt);
 
   final int failures;
-  final DateTime last;
+
+  /// When the source could be asked again after the last failure.
+  final DateTime askableAt;
 }

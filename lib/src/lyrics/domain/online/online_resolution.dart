@@ -34,14 +34,16 @@ class LyricsResolution {
 
   /// When the lookup should look again although nothing else changes: the
   /// live end's [LookupOutcome.wakeAt], or the retry time of a source that
-  /// is open above a cached result. Null while something is being asked, and
-  /// when only a change can bring a source back.
+  /// is open and cannot be asked yet, over cached lyrics. Null while
+  /// something is being asked, and when only a change can bring a source
+  /// back.
   final DateTime? wakeAt;
 
   /// Open sources to ask, in the user's order: not closed by a cache row, not
   /// paused, not in backoff, not needing configuration. Non-empty when a
   /// lookup has to start: [state] is [LyricsSearching], or cached lyrics are
-  /// on screen and the track's own source above them is still to ask.
+  /// on screen and a source that can still improve them is to ask (any source
+  /// over plain lyrics, the track's own source above synced ones).
   final List<String> sourcesToAsk;
 
   bool get needsLookup => sourcesToAsk.isNotEmpty;
@@ -240,6 +242,16 @@ LyricsResolution resolveTrackLyrics({
     return LyricsResolution(LyricsNotFound(asked: askedOf, off: off));
   }
   final outcome = _liveOutcome(lookup, now);
+  if (outcome != null && outcome.overLyrics) {
+    // The end was made over lyrics that are not shown yet (their row has not
+    // reached the view): it says nothing about this screen. Keep searching;
+    // every open source stays wanted, so an idle job restarts after
+    // [minWake] and the walk sees the lyrics it saw before.
+    return LyricsResolution(
+      LyricsSearching(o.eligible.length),
+      sourcesToAsk: [for (final s in o.open) s.id],
+    );
+  }
   if (outcome != null) {
     return _notFoundAware(
       stateOfOutcome(outcome, asked: askedOf, off: off),
