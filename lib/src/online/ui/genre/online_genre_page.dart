@@ -85,6 +85,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
       ref,
       installId: widget.installId,
       listKey: _listKey,
+      page: null,
       sourceName: widget.sourceName,
       queue: _queue,
       index: index,
@@ -130,6 +131,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
           installId: widget.installId,
           sourceName: widget.sourceName,
           listKey: _listKey,
+          page: null,
           skeleton: CustomScrollView(
             slivers: [
               SliverToBoxAdapter(child: head),
@@ -145,6 +147,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
             ref,
             installId: widget.installId,
             listKey: _listKey,
+            page: null,
             sourceName: widget.sourceName,
             queue: _queue,
             mounted: () => mounted,

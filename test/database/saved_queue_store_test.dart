@@ -251,6 +251,36 @@ void main() {
     expect(await label(), 'B');
   });
 
+  test('a queue saved with an old context is touched, not duplicated, by '
+      'the same queue with a new one', () async {
+    await recordSavedQueue(
+      db,
+      trackIds: [t[0], t[1]],
+      contextKind: 'selection',
+      contextLabel: 'YouTube',
+      now: 1,
+    );
+    final outcome = await recordSavedQueue(
+      db,
+      trackIds: [t[0], t[1]],
+      contextKind: 'queue',
+      contextLabel: 'YouTube',
+      now: 2,
+    );
+    expect(outcome, SavedQueueOutcome.touched);
+    expect(
+      await count("SELECT COUNT(*) AS c FROM playlists WHERE kind='queue'"),
+      1,
+    );
+    final row = await db
+        .customSelect(
+          "SELECT context_kind AS k, context_ref AS r FROM playlists WHERE kind='queue'",
+        )
+        .getSingle();
+    expect(row.read<String>('k'), 'queue');
+    expect(row.readNullable<String>('r'), isNull);
+  });
+
   test('prefix, longer and reordered queues are new saves', () async {
     expect(await save([t[0], t[1]], now: 1), SavedQueueOutcome.saved);
     expect(await save([t[0], t[1], t[2]], now: 2), SavedQueueOutcome.saved);

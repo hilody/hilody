@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/src/online/state/browse/browse_key.dart';
+import 'package:kanaru/src/online/state/detail/online_detail_controller.dart';
+import 'package:kanaru/src/online/state/paged/more_route.dart';
+import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
 import 'package:kanaru/src/online/domain/contract/online_detail.dart';
 import 'package:kanaru/src/online/domain/contract/online_page.dart';
@@ -28,6 +32,7 @@ Future<DetailHarness> _open(
   List<OnlineCard> tracks = const [],
   List<PageSection>? sections,
   double width = 412,
+  DetailHeader head = _head,
   KRowNumberStyle numberStyle = KRowNumberStyle.onCover,
 }) async {
   final h = await pumpDetail(
@@ -41,7 +46,7 @@ Future<DetailHarness> _open(
   await h.answer(
     tester,
     answerWith(
-      head: _head,
+      head: head,
       tracks: tracks,
       sections:
           sections ??
@@ -101,6 +106,7 @@ void main() {
     await tester.pump();
     final call = h.play.calls.single;
     expect(call.shuffle, isTrue);
+    expect(call.page, (kind: OnlineCardKind.artist, title: 'The Weeknd'));
     expect(call.cards.map((c) => c.id), [
       't0',
       't1',
@@ -127,6 +133,8 @@ void main() {
     final call = h.play.calls.single;
     expect(call.cards, hasLength(5));
     expect(call.tapped, 1);
+    // A list inside the artist page is the artist's.
+    expect(call.page, (kind: OnlineCardKind.artist, title: 'The Weeknd'));
   });
 
   testWidgets('`›` and the title open Xem tất cả of that section', (
@@ -165,7 +173,7 @@ void main() {
     final top = h.router.routerDelegate.currentConfiguration.last;
     expect(
       (top as ImperativeRouteMatch).matches.uri.toString(),
-      '/online/source/$sourceId/paged?sc=more&in=tok&t=B%C3%A0i+n%E1%BB%95i+b%E1%BA%ADt&ar=ar1',
+      '/online/source/$sourceId/paged?sc=more&in=tok&t=B%C3%A0i+n%E1%BB%95i+b%E1%BA%ADt&ar=ar1&ok=artist&on=The+Weeknd',
     );
   });
 
@@ -181,6 +189,144 @@ void main() {
       ],
     );
     expect(byIconButton('Xem tất cả'), findsNothing);
+  });
+
+  for (final width in [412.0, 1400.0]) {
+    testWidgets('a song in a shelf is named after the artist at $width', (
+      tester,
+    ) async {
+      final h = await _open(
+        tester,
+        width: width,
+        sections: [
+          PageSection(
+            title: 'Videos',
+            layout: SectionLayout.shelf,
+            cards: [albumSong(0), albumSong(1)],
+          ),
+        ],
+      );
+      await tester.tap(find.text('Too Late'));
+      await tester.pump();
+      final call = h.play.calls.single;
+      expect(call.cards.map((c) => c.id), ['t0', 't1']);
+      expect(call.page, (kind: OnlineCardKind.artist, title: 'The Weeknd'));
+    });
+  }
+
+  testWidgets('a song in Xem tất cả of an artist page is the artist\'s', (
+    tester,
+  ) async {
+    final h = await _open(tester);
+    await tester.tap(byIconButton('Xem tất cả').first);
+    await tester.pumpAndSettle();
+    expect(h.location, '/online/source/$sourceId/more');
+    // The seventh row is only on the Xem tất cả page.
+    await tester.tap(find.text('Scared To Live 15'));
+    await tester.pump();
+    expect(h.play.calls.single.page, (
+      kind: OnlineCardKind.artist,
+      title: 'The Weeknd',
+    ));
+  });
+
+  testWidgets('shuffle on Xem tất cả of an artist page is the artist\'s', (
+    tester,
+  ) async {
+    final h = await _open(tester);
+    await tester.tap(byIconButton('Xem tất cả').first);
+    await tester.pumpAndSettle();
+    await tester.tap(byIconButton('Phát ngẫu nhiên'));
+    await tester.pump();
+    expect(h.play.calls.single.shuffle, isTrue);
+    expect(h.play.calls.single.page, (
+      kind: OnlineCardKind.artist,
+      title: 'The Weeknd',
+    ));
+  });
+
+  testWidgets('the top song of an artist page is named after the artist', (
+    tester,
+  ) async {
+    final h = await _open(
+      tester,
+      sections: [
+        PageSection(layout: SectionLayout.top, cards: [albumSong(1)]),
+      ],
+    );
+    await tester.tap(find.text('Too Late'));
+    await tester.pump();
+    expect(h.play.calls.single.page, (
+      kind: OnlineCardKind.artist,
+      title: 'The Weeknd',
+    ));
+  });
+
+  testWidgets('a › page of an artist with no name has no owner, so its songs '
+      'play under the plugin', (tester) async {
+    final h = await _open(
+      tester,
+      head: const DetailHeader(title: '  '),
+      sections: [
+        PageSection(
+          title: 'Bài nổi bật',
+          layout: SectionLayout.list,
+          cards: [for (var i = 0; i < 3; i++) _hit(i)],
+          moreCall: const ScriptCall(
+            installId: sourceId,
+            script: 'more',
+            input: 'tok',
+          ),
+        ),
+      ],
+    );
+    await tester.tap(byIconButton('Xem tất cả'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final top =
+        h.router.routerDelegate.currentConfiguration.last
+            as ImperativeRouteMatch;
+    final route = moreRouteOf(top.matches.uri.queryParameters);
+    expect(route, isNotNull);
+    expect(route!.ownArtist, 'ar1');
+    expect(route.owner, isNull);
+  });
+
+  testWidgets('Xem tất cả of an artist with no name plays with a blank page '
+      'title, which names no queue', (tester) async {
+    final h = await _open(tester, head: const DetailHeader(title: '  '));
+    await tester.tap(byIconButton('Xem tất cả').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scared To Live 15'));
+    await tester.pump();
+    final page = h.play.calls.single.page;
+    expect(page?.kind, OnlineCardKind.artist);
+    expect(page?.title.trim(), isEmpty);
+  });
+
+  testWidgets('when the owner is refreshed under Xem tất cả the page leaves '
+      'without a play', (tester) async {
+    final h = await _open(tester);
+    await tester.tap(byIconButton('Xem tất cả').first);
+    await tester.pumpAndSettle();
+    expect(h.location, '/online/source/$sourceId/more');
+    final row = h.container.read(installedPluginProvider(sourceId)).value!;
+    final BrowseKey key = (
+      installId: sourceId,
+      installedAt: row.installedAt,
+      packageSha256: row.packageSha256,
+    );
+    h.container.invalidate(
+      onlineDetailProvider((
+        browse: key,
+        kind: OnlineCardKind.artist,
+        id: 'ar1',
+      )),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Scared To Live 15'), findsNothing);
+    expect(h.play.calls, isEmpty);
   });
 
   testWidgets('a shelf `›` opens its cards as a grid', (tester) async {

@@ -58,7 +58,15 @@ class DetailPlay implements OnlinePlayAction {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
-  final calls = <({List<OnlineCard> cards, int tapped, bool shuffle})>[];
+  final calls =
+      <
+        ({
+          List<OnlineCard> cards,
+          int tapped,
+          bool shuffle,
+          OnlinePlayPage? page,
+        })
+      >[];
   Map<String, TrackId> upserted = const {};
 
   @override
@@ -68,9 +76,10 @@ class DetailPlay implements OnlinePlayAction {
     List<OnlineCard> cards,
     int tapped, {
     bool shuffle = false,
+    OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
   }) async {
-    calls.add((cards: cards, tapped: tapped, shuffle: shuffle));
+    calls.add((cards: cards, tapped: tapped, shuffle: shuffle, page: page));
     onUpserted?.call(upserted);
     return OnlinePlayResult.played;
   }

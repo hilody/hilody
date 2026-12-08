@@ -6,6 +6,7 @@ import '../../domain/history/history_days.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../browse/library_labels.dart';
 import '../history/history_labels.dart';
+import 'selection_count_label.dart';
 
 /// Name of a saved queue: the time it was saved, `Today · 21:17`,
 /// `Yesterday · …`, the weekday up to six days back, then `dd/MM` (the same
@@ -42,14 +43,19 @@ String savedQueueStatsLine(
 ].join(' · ');
 
 /// Where the queue was playing from, as `From album X`. Null when it is not
-/// known: a queue built by "play next" / "add to queue", a kind this build
-/// does not know, or a source without the name it needs.
+/// known: a queue built by "play next" / "add to queue" (a plain queue with no
+/// name), a kind this build does not know, or a source without the name it
+/// needs.
 String? savedQueueSourceLine(AppLocalizations l10n, SavedQueueInfo info) {
   final kind = _kindOf(info);
   final name = info.contextLabel?.trim();
   final named = name != null && name.isNotEmpty ? name : null;
   return switch (kind) {
-    null || PlayContextKind.queue => null,
+    null => null,
+    // A queue is plain unless it names its source (an online list, the AI
+    // assistant): then it reads "From <name>".
+    PlayContextKind.queue =>
+      named == null ? null : l10n.savedQueueFromList(named),
     PlayContextKind.album =>
       named == null ? null : l10n.savedQueueFromAlbum(named),
     PlayContextKind.artist =>
@@ -64,7 +70,13 @@ String? savedQueueSourceLine(AppLocalizations l10n, SavedQueueInfo info) {
       named == null ? null : l10n.savedQueueFromPlaylist(named),
     PlayContextKind.favorites => l10n.savedQueueFromFavorites,
     PlayContextKind.songs => l10n.savedQueueFromSongs,
-    PlayContextKind.selection => l10n.savedQueueFromSelection,
+    // A real selection stores its song count as the label; rows saved before
+    // online lists and the AI assistant had their own source hold their name
+    // here, and read like a queue that names its source.
+    PlayContextKind.selection =>
+      named == null || isSelectionCountLabel(named)
+          ? l10n.savedQueueFromSelection
+          : l10n.savedQueueFromList(named),
     PlayContextKind.history => l10n.savedQueueFromList(
       named ?? l10n.libraryNavHistory,
     ),

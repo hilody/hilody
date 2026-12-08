@@ -2,16 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
 import '../../../library/ui/browse/play_actions.dart';
-import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/domain/playback_commands.dart';
 import '../../data/tracks/online_track_writer.dart';
 import '../../domain/contract/online_card.dart';
+import '../../domain/tracks/online_play_context.dart';
 import '../../domain/tracks/play_window.dart';
 import '../online_data_providers.dart';
 import 'online_list_key.dart';
 
+export '../../domain/tracks/online_play_context.dart' show OnlinePlayPage;
 export 'online_list_key.dart';
 
 enum OnlinePlayResult { played, superseded, refused, failed }
@@ -33,13 +34,16 @@ class OnlinePlayAction {
   final PlaybackCommands commands;
 
   /// [cards] is the whole queue (`playQueueCards`), [tapped] an index in it.
-  /// [onUpserted] gets card id to track id of the rows just written.
+  /// [onUpserted] gets card id to track id of the rows just written. [page]
+  /// is the album, playlist or artist page the play started on; without it
+  /// the queue is named after the plugin ([sourceName]).
   Future<OnlinePlayResult> playFrom(
     String installId,
     String sourceName,
     List<OnlineCard> cards,
     int tapped, {
     bool shuffle = false,
+    OnlinePlayPage? page,
     void Function(Map<String, TrackId> idsByCard)? onUpserted,
   }) async {
     // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
@@ -64,7 +68,7 @@ class OnlinePlayAction {
         ids,
         startIndex: window.index,
         shuffle: shuffle,
-        context: PlayContext(PlayContextKind.selection, label: sourceName),
+        context: onlinePlayContext(sourceName, page: page),
       );
       return OnlinePlayResult.played;
     } on OnlineWriteRefused {

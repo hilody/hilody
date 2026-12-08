@@ -104,7 +104,7 @@ is loaded. Identity is the queue entry: the same track can be queued twice.
 | `playing` | `bool` | Playing or paused |
 | `index` | `int?` | Zero-based position in the queue |
 | `length` | `int` | Queue size |
-| `context` | `PlayContext?` | Where playback started (source line on Now Playing) |
+| `context` | `PlayContext?` | Where playback started (the source line of a saved queue; `ref` only for library items, null for an online page; a named `queue` is an online list or the AI assistant) |
 
 `NowPlaying.none` is the empty state. Position and duration are not part of
 the snapshot: they tick, so they live on the player's own provider.
@@ -646,7 +646,7 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
 Two controller commands for the AI tools; both run through `_cmd`, so they keep command order with user edits.
 
 - `removeEntriesForTool(Set<int>)` removes entries like `remove` and returns the `RemovedQueueEntry` list (entry id + track id) of those really removed (unknown ids are ignored). It does not call `_remember`: the user's pending undo token stays valid and the tool gets no token.
-- `playTracksForTool(List<TrackId>, {startIndex})` replaces the queue with `PlayContext(selection, label: contextLabel)` (required; the `ai` module passes its l10n text, `Trợ lý AI` in vi) and turns shuffle off. It returns `ToolPlayResult = (previous, previousIndex, shuffled)`: `previous` is the replaced queue (null when it was empty), `previousIndex` its current position in play order (null when nothing was loaded), `shuffled` whether shuffle was on (`previous.tracks` is then in shuffled play order). To restore: play `previous.userOrder` and turn shuffle back on when `shuffled`; `previous.tracks[previousIndex]` was playing. Like any play it drops the user's pending undo. An empty list throws `ArgumentError`, a bad `startIndex` `RangeError`; nothing changes. Callers pass ids already checked with `TrackLookup.visibleOf`.
+- `playTracksForTool(List<TrackId>, {startIndex})` replaces the queue with `PlayContext(queue, label: contextLabel)` (required; the `ai` module passes its l10n text, `Trợ lý AI` in vi) and turns shuffle off. It returns `ToolPlayResult = (previous, previousIndex, shuffled)`: `previous` is the replaced queue (null when it was empty), `previousIndex` its current position in play order (null when nothing was loaded), `shuffled` whether shuffle was on (`previous.tracks` is then in shuffled play order). To restore: play `previous.userOrder` and turn shuffle back on when `shuffled`; `previous.tracks[previousIndex]` was playing. Like any play it drops the user's pending undo. An empty list throws `ArgumentError`, a bad `startIndex` `RangeError`; nothing changes. Callers pass ids already checked with `TrackLookup.visibleOf`.
 
 ## Sleep timer
 
@@ -833,7 +833,7 @@ The UI only reads the queue, shuffle, repeat and volume keys. (`shell.right_pane
 | `playback.shuffle` | `shuffleSetting` | Shuffle on or off |
 | `playback.repeat` | `repeatSetting` | `'off'`, `'all'`, `'one'` or `'allShuffled'` (the first three are the original values) |
 | `playback.repeat_count` | `repeatCountSetting` | Plays of the loaded entry still to come under a counted repeat, 0-99 (default 0; clamped; ignored on restore while the mode is `one`) |
-| `playback.context` | `contextSetting` | `{kind, ref, label}` of the `PlayContext`; an unknown kind reads as `queue` |
+| `playback.context` | `contextSetting` | `{kind, ref, label}` of the `PlayContext`; an unknown kind reads as a plain `queue` without its label and ref |
 | `playback.volume` | `volumeSetting` | 0-100 (default 100; out of range is clamped) |
 | `playback.volume_before_mute` | `volumeBeforeMuteSetting` | Level 1-100 to restore on unmute when muted (null otherwise) |
 | `playback.seek_bar_style` | `seekBarStyleSetting` (built-in names) / `seekStyleChoiceSetting` (`SeekStyleChoice`) | `bars` (default), `dots`, `line`, `mirror`, `squiggle`, `flat`, or `plugin:<installId>`; a stored `'waveform'` reads as `bars`; a plugin value with a bad id shape reads the default (never rewritten on read) |

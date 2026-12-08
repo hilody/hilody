@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../domain/contract/online_card.dart' show OnlineCardKind;
 import '../../domain/contract/online_page.dart';
 import '../../state/paged/more_route.dart';
 import '../../state/paged/paged_key.dart';
@@ -17,12 +18,14 @@ typedef SectionOpen = void Function(int index, PageSection drawn);
 /// The opener of an owner page. A section whose plugin gave a `more` script
 /// opens the paged "Trang có more" page; any other opens Xem tất cả, named
 /// by [refOf] (the owner's ref of the section at an index). [ownArtist] is
-/// the artist id when the owner is that artist's page.
+/// the artist id when the owner is that artist's page; [owner] names the
+/// owner page (kind and title) for the queue the opened page plays.
 SectionOpen sectionOpener(
   BuildContext context,
   String installId,
   SeeAllRef Function(int index) refOf, {
   String? ownArtist,
+  ({OnlineCardKind kind, String name})? owner,
 }) => (index, drawn) {
   final call = drawn.moreCall;
   final title = drawn.title;
@@ -36,6 +39,7 @@ SectionOpen sectionOpener(
           title: title.trim(),
           grid: isCardGrid(drawn.cards),
           ownArtist: ownArtist,
+          owner: owner,
         ),
       ),
     );

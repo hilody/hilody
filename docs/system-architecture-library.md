@@ -593,8 +593,17 @@ store). Strings: arb part `savedqueue` (prefix `savedQueue`); the nav label is
   "Today".
 - **Source line.** `savedQueueSourceLine`: `From album|artist|genre|language|
   folder|playlist <name>`, `From Favorites`, `From Songs`, `From the selected
-  songs`, History / Most played by their label; none for a plain queue, an
-  unknown kind or a source without its name.
+  songs`, History / Most played by their label; none for a plain queue with no
+  name, an unknown kind or a source without its name. A queue with a name reads
+  `From <name>`: that is how an online list (`From YouTube`) and the AI
+  assistant (`From AI assistant`) are saved, and an online album, playlist or
+  artist page (and every list of it) is saved as that kind labelled `<title> · <plugin>`
+  with no `ref` (`From artist X · YouTube`); only the saved queue line reads the label (`ref` is a
+  library key; an online page is no library item). Rows saved before that hold
+  kind `selection` with the plugin or assistant name as label: a `selection`
+  label that is not a song count (`isSelectionCountLabel`: the `librarySongCount`
+  text of any supported language for the number in it) is shown as `From <name>`;
+  a count, null or blank label stays `From the selected songs`. No migration.
 - **One queue** (`saved_queue_page.dart`): `HistoryPageFrame.layout` with
   `showBack: true` (a sub-page on both shells), tinted by the first cover. The
   hero (`saved_queue_hero.dart`) is the playlist hero without a description:

@@ -1,5 +1,6 @@
-/// Where playback started; written to play_log (context_kind/ref) and shown
-/// as the source name on Now Playing ("Playlist · Chill tối thứ 7").
+/// Where playback started; written to play_log (context_kind/ref) and kept
+/// in a saved queue, whose list shows it as the source line
+/// ("From playlist Chill Hits").
 enum PlayContextKind {
   songs,
   album,

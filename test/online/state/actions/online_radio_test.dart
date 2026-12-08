@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/library/state/play/play_requests.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
@@ -113,6 +114,9 @@ void main() {
       expect(await result, OnlinePlayResult.played);
       expect(writer.written.single, ['seed', 'a', 'b']);
       expect(plays().single.startIndex, 0);
+      // A radio is the plugin's, whatever page it started on.
+      expect(plays().single.context.kind, PlayContextKind.queue);
+      expect(plays().single.context.label, 'Audius');
     },
   );
 

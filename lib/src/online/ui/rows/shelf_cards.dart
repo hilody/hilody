@@ -10,6 +10,7 @@ import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_page.dart';
 import '../../state/search/online_list_key.dart';
+import '../../state/search/online_play.dart' show OnlinePlayPage;
 import '../search/play_feedback.dart';
 import 'online_card_lines.dart' show onlineCardFooterExtent;
 import 'online_card_tile.dart';
@@ -26,11 +27,13 @@ List<OnlineCard> shelfTracks(PageSection section) {
 
 /// The sliver of a `shelf` section: a sideways row of [OnlineCardTile]s. A
 /// track card plays the shelf's tracks from it on [listKey]. [onSeeAll] adds
-/// the `›` of the title (null: a plain title).
+/// the `›` of the title (null: a plain title). [page] is the album, playlist
+/// or artist page the shelf is on (null: none, the queue is the plugin's).
 List<Widget> shelfSlivers(
   BuildContext context,
   PageSection section, {
   required OnlineListKey listKey,
+  required OnlinePlayPage? page,
   VoidCallback? onSeeAll,
 }) {
   final l10n = AppLocalizations.of(context);
@@ -57,7 +60,8 @@ List<Widget> shelfSlivers(
               card: section.cards[i],
               listKey: listKey,
               cellFooterExtent: footer,
-              onPlay: (card) => _playShelf(context, ref, listKey, queue, card),
+              onPlay: (card) =>
+                  _playShelf(context, ref, listKey, page, queue, card),
             ),
           ),
         ),
@@ -70,6 +74,7 @@ void _playShelf(
   BuildContext context,
   WidgetRef ref,
   OnlineListKey listKey,
+  OnlinePlayPage? page,
   List<OnlineCard> queue,
   OnlineCard card,
 ) {
@@ -88,6 +93,7 @@ void _playShelf(
       sourceName: name,
       queue: queue,
       index: index,
+      page: page,
       mounted: () => context.mounted,
     ),
   );

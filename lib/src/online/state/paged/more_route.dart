@@ -1,6 +1,7 @@
 import '../../data/contract/card_reader.dart' show idProblem;
 import '../../data/contract/output_json.dart' show tokenBytes;
 import '../../domain/contract/contract_limits.dart';
+import '../../domain/contract/online_card.dart' show OnlineCardKind;
 import '../../domain/contract/declared_scripts.dart';
 import 'paged_key.dart';
 
@@ -16,6 +17,7 @@ final class MoreRoute {
     required this.title,
     this.grid = false,
     this.ownArtist,
+    this.owner,
   });
 
   /// The plugin's script name. Never a fixed script (see [moreRouteOf]).
@@ -29,12 +31,19 @@ final class MoreRoute {
   /// Id of the artist whose page opened this one, or null.
   final String? ownArtist;
 
+  /// The album, playlist or artist page that opened this one, by kind and
+  /// name, only to name the queue it plays. Optional (an old link has none)
+  /// and not part of the page's identity: [==], the list key and the cache
+  /// ignore it.
+  final ({OnlineCardKind kind, String name})? owner;
+
   Map<String, String> toQuery() => {
     'sc': script.key,
     'in': input,
     't': title,
     if (grid) 'g': '1',
     'ar': ?ownArtist,
+    if (owner case final o?) ...{'ok': o.kind.name, 'on': o.name},
   };
 
   @override
@@ -78,5 +87,30 @@ MoreRoute? moreRouteOf(Map<String, String> query) {
     title: title,
     grid: g == '1',
     ownArtist: ar,
+    owner: _ownerOf(query['ok'], query['on']),
   );
+}
+
+/// The owner page named by the `ok` / `on` fields, or null when either is
+/// missing or bad. The page still opens without it (a plain plugin name), so
+/// a bad value is dropped, never an error. The name is a page title, so it
+/// may have [maxTitleRunes] characters (a section title only
+/// [maxSectionTitleRunes]); page titles are already cleaned of control
+/// characters and trimmed, so the checks here only reject crafted links.
+({OnlineCardKind kind, String name})? _ownerOf(String? ok, String? on) {
+  final kind = switch (ok) {
+    'album' => OnlineCardKind.album,
+    'playlist' => OnlineCardKind.playlist,
+    'artist' => OnlineCardKind.artist,
+    _ => null,
+  };
+  final name = on?.trim();
+  if (kind == null ||
+      name == null ||
+      name.isEmpty ||
+      name.runes.length > maxTitleRunes ||
+      name.runes.any((r) => r < 0x20 || r == 0x7f)) {
+    return null;
+  }
+  return (kind: kind, name: name);
 }

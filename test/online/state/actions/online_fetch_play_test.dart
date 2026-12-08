@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/state/play/play_requests.dart';
+import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/online/data/tracks/online_track_writer.dart';
 import 'package:kanaru/src/online/domain/contract/online_card.dart';
@@ -67,6 +68,7 @@ void main() {
 
   Future<OnlinePlayResult> press(
     OnlineCardKind kind, {
+    String title = 'After Hours',
     bool shuffle = false,
     RunCancel? cancel,
   }) {
@@ -75,6 +77,7 @@ void main() {
       'Audius',
       kind,
       kind == OnlineCardKind.album ? 'alb-1' : 'art-1',
+      title: title,
       cancel: cancel ?? RunCancel(),
       shuffle: shuffle,
     );
@@ -93,6 +96,29 @@ void main() {
     expect(writer.written.single, ['a', 'b', 'c']);
     expect(plays().single.startIndex, 0);
     expect(plays().single.shuffle, isFalse);
+    // The queue is named after the album, and no library key is claimed.
+    expect(plays().single.context.kind, PlayContextKind.album);
+    expect(plays().single.context.label, 'After Hours · Audius');
+    expect(plays().single.context.ref, isNull);
+  });
+
+  test('an artist play is named after the artist', () async {
+    final result = press(OnlineCardKind.artist, title: 'The Weeknd');
+    await settle();
+    client.details.single.answer(detailOk(tracks: ['a']));
+    await result;
+    expect(plays().single.context.kind, PlayContextKind.artist);
+    expect(plays().single.context.label, 'The Weeknd · Audius');
+    expect(plays().single.context.ref, isNull);
+  });
+
+  test('a blank card title is a queue named after the plugin', () async {
+    final result = press(OnlineCardKind.album, title: '  ');
+    await settle();
+    client.details.single.answer(detailOk(tracks: ['a']));
+    await result;
+    expect(plays().single.context.kind, PlayContextKind.queue);
+    expect(plays().single.context.label, 'Audius');
   });
 
   test('an artist plays tracks, then the track cards of its lists', () async {
@@ -174,6 +200,7 @@ void main() {
       'Audius',
       OnlineCardKind.track,
       't-1',
+      title: 'Blinding Lights',
       cancel: RunCancel(),
     );
     expect(await result, OnlinePlayResult.failed);
@@ -186,6 +213,7 @@ void main() {
       'Audius',
       OnlineCardKind.playlist,
       'pl-1',
+      title: 'Today\'s Top Hits',
       cancel: RunCancel(),
     );
     await settle();

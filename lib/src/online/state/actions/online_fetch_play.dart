@@ -103,13 +103,14 @@ class OnlineFetchPlay {
   /// fetch and plays the result unless a newer play started meanwhile; then
   /// it plays nothing and answers [OnlinePlayResult.superseded]. A failed or
   /// empty fetch answers [OnlinePlayResult.failed]. [shuffle] starts from a
-  /// random track.
+  /// random track. [title] is the card's title: the queue is named after it.
   Future<OnlinePlayResult> play(
     String installId,
     String sourceName,
     OnlineCardKind kind,
     String id, {
     required RunCancel cancel,
+    required String title,
     bool shuffle = false,
   }) async {
     // reuse-ok: play-request: fetch-then-play, number taken on press, isNewest right before playFrom
@@ -137,6 +138,7 @@ class OnlineFetchPlay {
           value,
           shuffle ? _random.nextInt(value.length) : 0,
           shuffle: shuffle,
+          page: (kind: kind, title: title),
         );
     }
   }

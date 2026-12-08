@@ -52,6 +52,7 @@ class _Rig {
           context,
           PageSection(layout: SectionLayout.list, cards: [c]),
           listKey: _listKey,
+          page: null,
           onPlay: onPlay,
         );
       case _Layout.top:
@@ -59,6 +60,7 @@ class _Rig {
           context,
           PageSection(layout: SectionLayout.top, cards: [c]),
           listKey: _listKey,
+          page: null,
           onPlay: onPlay,
         );
       case _Layout.shelf:
@@ -71,6 +73,7 @@ class _Rig {
             cards: [song('t0', 'Save Your Tears'), c, song('t2', 'Starboy')],
           ),
           listKey: _listKey,
+          page: null,
           onPlay: onPlay,
         );
       case _Layout.grid:

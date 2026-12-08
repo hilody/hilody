@@ -14,7 +14,8 @@ import '../../state/paged/paged_key.dart';
 import '../../state/paged/paged_page_controller.dart';
 import '../../state/paged/paged_page_state.dart';
 import '../../state/search/online_list_key.dart';
-import '../../state/search/online_play.dart' show playedIdsProvider;
+import '../../state/search/online_play.dart'
+    show OnlinePlayPage, playedIdsProvider;
 import '../../state/search/play_queue_cards.dart' show indexOfCard;
 import '../search/online_locations.dart';
 import '../search/online_source_gate.dart';
@@ -64,6 +65,12 @@ class _LoadedState extends ConsumerState<_Loaded> {
   List<OnlineCard> _queue = const [];
   OnlineListKey? _listKey;
 
+  /// The page that opened this one, when its link says so.
+  OnlinePlayPage? get _page => switch (widget.route.owner) {
+    final o? => (kind: o.kind, title: o.name),
+    null => null,
+  };
+
   void _playAt(int index, {bool shuffle = false}) {
     final listKey = _listKey;
     if (listKey == null) return;
@@ -72,6 +79,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
       ref,
       installId: widget.installId,
       listKey: listKey,
+      page: _page,
       sourceName: widget.sourceName,
       queue: _queue,
       index: index,
@@ -119,6 +127,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
               installId: widget.installId,
               sourceName: widget.sourceName,
               listKey: listKey,
+              page: _page,
               skeleton: PagedListSkeleton(grid: route.grid),
               emptyMessage: AppLocalizations.of(context).onlineDetailEmpty,
               onPlay: (card) => _playAt(indexOfCard(_queue, card)),
@@ -128,6 +137,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
                 ref,
                 installId: widget.installId,
                 listKey: listKey,
+                page: _page,
                 sourceName: widget.sourceName,
                 queue: _queue,
                 mounted: () => mounted,

@@ -5,7 +5,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/contract/online_page.dart';
 import '../../state/see_all/see_all_section.dart' show sectionHasSeeAll;
-import '../../state/search/online_play.dart' show OnlineListKey;
+import '../../state/search/online_play.dart' show OnlineListKey, OnlinePlayPage;
 import 'online_card_open.dart' show PlayCard;
 import 'online_card_row.dart';
 import 'online_top_result_card.dart';
@@ -19,7 +19,9 @@ export 'online_card_open.dart' show PlayCard;
 /// draws a `›` (and makes the title open it) on every section that has a Xem
 /// tất cả page ([sectionHasSeeAll]): a titled shelf, a titled `list` with a
 /// plugin `more` script, or a titled `list` cut to [maxListRows]. Null: none.
-/// [listKey] names the list a played card belongs to.
+/// [listKey] names the list a played card belongs to. [page] is the album,
+/// playlist or artist page the section is on (null: none); a tapped shelf song
+/// is named after it.
 /// [onPlay] plays a track of a `top` or `list` section with the page's queue;
 /// a shelf plays its own tracks (see [shelfSlivers]). [showPlays] adds the play
 /// count to a list row's third line when the plugin gave one (an artist's
@@ -28,6 +30,7 @@ List<Widget> onlineSectionSlivers(
   BuildContext context,
   PageSection section, {
   required OnlineListKey listKey,
+  required OnlinePlayPage? page,
   required PlayCard onPlay,
   int? maxListRows,
   VoidCallback? onSeeAll,
@@ -91,7 +94,13 @@ List<Widget> onlineSectionSlivers(
         ),
       ];
     case SectionLayout.shelf:
-      return shelfSlivers(context, section, listKey: listKey, onSeeAll: seeAll);
+      return shelfSlivers(
+        context,
+        section,
+        listKey: listKey,
+        page: page,
+        onSeeAll: seeAll,
+      );
   }
 }
 

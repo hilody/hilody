@@ -9,13 +9,15 @@ import '../../state/browse/browse_key.dart';
 import '../../state/browse/browse_queue.dart';
 import '../../state/browse/source_page_controller.dart';
 import '../../state/browse/tab_state.dart';
+import '../../state/detail/detail_state.dart' show DetailLoaded;
 import '../../state/detail/online_detail_controller.dart';
 import '../../state/genre/genre_key.dart';
 import '../../state/paged/paged_page_controller.dart';
 import '../../state/search/online_list_key.dart';
 import '../../state/search/online_search_controller.dart'
     show SearchKey, onlineSourceSearchProvider;
-import '../../state/search/online_play.dart' show playedIdsProvider;
+import '../../state/search/online_play.dart'
+    show OnlinePlayPage, playedIdsProvider;
 import '../../state/search/play_queue_cards.dart' show indexOfCard;
 import '../../state/see_all/see_all_ref.dart';
 import '../../state/see_all/see_all_section.dart';
@@ -69,6 +71,18 @@ class _LoadedState extends ConsumerState<_Loaded> {
   /// The title the section had when the page first showed it.
   String? _title;
 
+  /// The title of the owner album, playlist or artist page, as the last build
+  /// read it from the owner's state. A press can only come from a drawn
+  /// section, which exists only while that state is loaded, so it is set.
+  String? _ownerTitle;
+
+  /// The owner page a Xem tất cả of an album, playlist or artist page comes
+  /// from, to name the queue; null for any other owner.
+  OnlinePlayPage? get _page => switch (widget.seeAll) {
+    DetailSeeAll(:final kind) => (kind: kind, title: _ownerTitle ?? ''),
+    _ => null,
+  };
+
   /// The section as its owner's state holds it now. `select` keeps the
   /// build quiet while other tabs or sections change.
   SeeAllSection? _watchSection(BrowseKey key) => switch (widget.seeAll) {
@@ -114,6 +128,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
       ref,
       installId: widget.installId,
       listKey: listKey,
+      page: _page,
       sourceName: widget.sourceName,
       queue: _queue,
       index: index,
@@ -133,6 +148,13 @@ class _LoadedState extends ConsumerState<_Loaded> {
     );
     final listKey = SeeAllListKey(widget.seeAll, key);
     _listKey = listKey;
+    if (widget.seeAll case DetailSeeAll(:final kind, :final id)) {
+      final owner = ref.watch(
+        onlineDetailProvider((browse: key, kind: kind, id: id))
+            .select((s) => s is DetailLoaded ? s.header.title : null),
+      );
+      if (owner != null) _ownerTitle = owner;
+    }
     var section = _watchSection(key);
     // A refresh can put another section at this index: a new title means
     // the one the page was opened for is gone. Kept here, not in the
@@ -169,6 +191,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
                 ref,
                 installId: widget.installId,
                 listKey: listKey,
+                page: _page,
                 sourceName: widget.sourceName,
                 queue: _queue,
                 mounted: () => mounted,

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
@@ -168,10 +169,104 @@ void main() {
 
     test('no line: no source, a plain queue, an unknown kind, no name', () {
       expect(line(null), isNull);
-      expect(line('queue', label: 'x'), isNull);
+      expect(line('queue'), isNull);
       expect(line('somethingNew', label: 'x'), isNull);
       expect(line('album'), isNull);
       expect(line('album', label: '   '), isNull);
+    });
+  });
+
+  group('savedQueueSourceLine for online and AI sources', () {
+    String? line(AppLocalizations l10n, String? kind, {String? label}) =>
+        savedQueueSourceLine(
+          l10n,
+          SavedQueueInfo(savedAt: 0, contextKind: kind, contextLabel: label),
+        );
+
+    test('a queue with a source name says "From <name>"', () {
+      expect(line(_vi, 'queue', label: 'YouTube'), 'Từ YouTube');
+      expect(line(_en, 'queue', label: 'YouTube'), 'From YouTube');
+      expect(line(_vi, 'queue', label: '  Trợ lý AI '), 'Từ Trợ lý AI');
+      expect(line(_en, 'queue', label: 'AI assistant'), 'From AI assistant');
+    });
+
+    test('a queue without a name has no line', () {
+      expect(line(_vi, 'queue'), isNull);
+      expect(line(_vi, 'queue', label: ''), isNull);
+      expect(line(_vi, 'queue', label: '   '), isNull);
+    });
+
+    test('a very long source name stays one string for the row to clip', () {
+      final long = 'A' * 500;
+      expect(line(_en, 'queue', label: long), 'From $long');
+    });
+
+    test(
+      'a real selection keeps its line, whatever language it was saved in',
+      () {
+        for (final label in [
+          '24 bài',
+          '24 songs',
+          '1 song',
+          '1 bài',
+          '0 bài',
+          '1000 songs',
+          ' 24 songs ',
+        ]) {
+          expect(line(_vi, 'selection', label: label), 'Từ các bài đã chọn');
+          expect(
+            line(_en, 'selection', label: label),
+            'From the selected songs',
+          );
+        }
+        expect(line(_vi, 'selection'), 'Từ các bài đã chọn');
+        expect(line(_vi, 'selection', label: ''), 'Từ các bài đã chọn');
+        expect(line(_vi, 'selection', label: '  '), 'Từ các bài đã chọn');
+      },
+    );
+
+    test('an old online or AI selection shows its name', () {
+      expect(line(_vi, 'selection', label: 'YouTube'), 'Từ YouTube');
+      expect(line(_en, 'selection', label: 'Audius'), 'From Audius');
+      expect(line(_vi, 'selection', label: 'Trợ lý AI'), 'Từ Trợ lý AI');
+      expect(line(_vi, 'selection', label: 'AI assistant'), 'Từ AI assistant');
+    });
+
+    test('a plugin whose name has a number is not taken for a count', () {
+      expect(line(_en, 'selection', label: '1001 Tracks'), 'From 1001 Tracks');
+      expect(line(_en, 'selection', label: 'Top 40'), 'From Top 40');
+      expect(line(_en, 'selection', label: '24'), 'From 24');
+      expect(line(_en, 'selection', label: '24 song'), 'From 24 song');
+      expect(line(_en, 'selection', label: '24 bài hát'), 'From 24 bài hát');
+      expect(line(_en, 'selection', label: '1 songs'), 'From 1 songs');
+    });
+  });
+
+  group('online page sources', () {
+    test('an online album, playlist or artist says its kind', () {
+      const l = 'Divide';
+      String? line(String kind) => savedQueueSourceLine(
+        _vi,
+        SavedQueueInfo(savedAt: 0, contextKind: kind, contextLabel: l),
+      );
+      expect(line('album'), 'Từ album Divide');
+      expect(line('playlist'), 'Từ playlist Divide');
+      expect(line('artist'), 'Từ nghệ sĩ Divide');
+    });
+
+    test('replay keeps the source of an old and of a new row', () {
+      for (final (kind, label) in [
+        ('selection', 'YouTube'),
+        ('queue', 'YouTube'),
+        ('album', 'Divide'),
+      ]) {
+        final ctx = savedQueuePlayContext(
+          SavedQueueInfo(savedAt: 0, contextKind: kind, contextLabel: label),
+        );
+        expect(ctx.kind.name, kind);
+        expect(ctx.label, label);
+        expect(ctx.ref, isNull);
+      }
     });
   });
 

@@ -10,7 +10,7 @@ import '../../state/browse/browse_queue.dart' show browseListRows;
 import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_queue.dart';
 import '../../state/detail/detail_state.dart';
-import '../../state/search/online_play.dart' show DetailListKey;
+import '../../state/search/online_play.dart' show DetailListKey, OnlinePlayPage;
 import '../../state/search/play_queue_cards.dart';
 import '../../state/see_all/see_all_ref.dart';
 import '../menus/online_menu_actions.dart';
@@ -45,6 +45,10 @@ mixin DetailBodyPlay<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     installId,
   );
 
+  /// The page itself, as the name of what it plays.
+  OnlinePlayPage get playPage =>
+      (kind: detailKey.kind, title: loadedDetail.header.title);
+
   /// Plays [index] of [queue] on this page's list.
   void playAt(List<OnlineCard> queue, int index, {bool shuffle = false}) {
     if (index < 0 || index >= queue.length) return;
@@ -57,6 +61,7 @@ mixin DetailBodyPlay<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       queue: queue,
       index: index,
       shuffle: shuffle,
+      page: playPage,
       mounted: () => mounted,
     );
   }
@@ -88,6 +93,7 @@ mixin DetailBodyPlay<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     installId,
     (section) => DetailSeeAll(detailKey.kind, detailKey.id, section),
     ownArtist: isArtistPage ? detailKey.id : null,
+    owner: (kind: playPage.kind, name: playPage.title),
   );
 
   void playAll({required bool shuffle}) {

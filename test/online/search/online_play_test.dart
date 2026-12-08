@@ -1,6 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations_en.dart';
+import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
 import 'package:kanaru/src/database/app_database.dart';
+import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
+import 'package:kanaru/src/library/ui/saved_queues/saved_queue_labels.dart';
 import 'package:kanaru/src/library/ui/browse/play_actions.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
@@ -102,13 +106,27 @@ void main() {
       expect(play.ids.length, 200);
       expect(play.startIndex, 150);
       expect(play.ids[play.startIndex], written!['c250']);
-      expect(play.context.kind, PlayContextKind.selection);
       expect(play.context.label, 'Audius');
       expect(written!.length, 200);
       expect(written!.containsKey('c99'), isFalse);
       expect(written!.containsKey('c100'), isTrue);
     },
   );
+
+  test('a play from a source list is saved as "From <plugin>"', () async {
+    await action.playFrom(installId, 'YouTube', songs(5), 1);
+    final context = commands.plays.single.context;
+    // The saved queue stores kind name, ref and label as plain strings.
+    final info = SavedQueueInfo(
+      savedAt: 0,
+      contextKind: context.kind.name,
+      contextRef: context.ref,
+      contextLabel: context.label,
+    );
+    expect(savedQueueSourceLine(AppLocalizationsEn(), info), 'From YouTube');
+    expect(savedQueueSourceLine(AppLocalizationsVi(), info), 'Từ YouTube');
+    expect(context.ref, isNull);
+  });
 
   test('the newest tap wins', () async {
     final cards = songs(10);

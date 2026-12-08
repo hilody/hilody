@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/contract/online_page.dart';
 import '../../state/browse/browse_queue.dart';
 import '../../state/browse/tab_state.dart';
-import '../../state/search/online_play.dart' show OnlineListKey;
+import '../../state/search/online_play.dart' show OnlineListKey, OnlinePlayPage;
 import '../rows/online_section.dart';
 import '../see_all/section_opener.dart';
 import 'lazy_section.dart';
@@ -24,6 +24,7 @@ List<Widget> tabSectionSlivers(
   TabLoaded tab,
   List<PageSection> sections, {
   required OnlineListKey listKey,
+  required OnlinePlayPage? page,
   required PlayCard onPlay,
   required void Function(int section) onNeeded,
   required void Function(int section) onGone,
@@ -35,6 +36,7 @@ List<Widget> tabSectionSlivers(
     context,
     section,
     listKey: listKey,
+    page: page,
     onPlay: onPlay,
     maxListRows: browseListRows,
     onSeeAll: onSeeAll == null ? null : () => onSeeAll(i, section),

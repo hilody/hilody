@@ -47,6 +47,13 @@ void main() {
       roundTrip(contextSetting, const PlayContext(PlayContextKind.songs)),
       const PlayContext(PlayContextKind.songs),
     );
+    // A named queue and an online page (no library key) survive a restart.
+    for (final c in const [
+      PlayContext(PlayContextKind.queue, label: 'YouTube'),
+      PlayContext(PlayContextKind.album, label: 'After Hours'),
+    ]) {
+      expect(roundTrip(contextSetting, c), c);
+    }
     expect(roundTrip(contextSetting, null), isNull);
   });
 
@@ -56,7 +63,8 @@ void main() {
       'ref': 'x',
       'label': 'L',
     });
-    expect(c, const PlayContext(PlayContextKind.queue, ref: 'x', label: 'L'));
+    // Neither the label nor the ref of a kind we cannot read is kept.
+    expect(c, const PlayContext(PlayContextKind.queue));
   });
 
   test('bad values throw FormatException; out of range is clamped', () {

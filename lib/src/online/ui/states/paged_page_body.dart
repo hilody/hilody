@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../state/paged/paged_page_controller.dart';
 import '../../state/paged/paged_page_state.dart';
 import '../../state/paged/paged_tab.dart';
-import '../../state/search/online_play.dart' show OnlineListKey;
+import '../../state/search/online_play.dart' show OnlineListKey, OnlinePlayPage;
 import '../detail/detail_failure_views.dart';
 import '../see_all/section_opener.dart' show SectionOpen;
 import '../rows/online_section.dart' show PlayCard;
@@ -25,6 +25,7 @@ class PagedPageBody extends StatelessWidget {
     required this.installId,
     required this.sourceName,
     required this.listKey,
+    required this.page,
     required this.skeleton,
     required this.emptyMessage,
     required this.onPlay,
@@ -42,6 +43,10 @@ class PagedPageBody extends StatelessWidget {
   final String installId;
   final String sourceName;
   final OnlineListKey listKey;
+
+  /// The album, playlist or artist page this one was opened from (null:
+  /// none); names the queue of a song played from a shelf.
+  final OnlinePlayPage? page;
 
   /// The whole body while loading.
   final Widget skeleton;
@@ -94,6 +99,7 @@ class PagedPageBody extends StatelessWidget {
               context,
               tab,
               listKey: listKey,
+              page: page,
               installId: installId,
               sourceName: sourceName,
               title: title,

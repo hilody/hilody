@@ -72,6 +72,7 @@ List<Widget> resultsSlivers(
           context,
           section,
           listKey: listKey,
+          page: null,
           onPlay: onPlay,
           maxListRows: _cutBy(section, chipInputs),
           onSeeAll: switch (section.moreFilter) {
