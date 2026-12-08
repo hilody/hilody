@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/kanaru.dart';
@@ -228,11 +229,22 @@ class OverTabsRig {
   Finder get onlineRoot => find.text(onlineRootText);
 }
 
+/// [pluginOverrides] null: the fake plugin the test installs and removes with
+/// [OverTabsRig.setInstalled]. A list: it replaces that fake with real plugin
+/// rows, a license and the rest the caller wires (see `song_info_support`).
+/// [width] / [height] replace the default window of the shell. [browse]
+/// answers the album, playlist and artist calls (default: at once, with a
+/// page of songs).
 Future<OverTabsRig> pumpOverTabs(
   WidgetTester tester, {
   required bool wide,
   bool installed = true,
   bool gatedRoot = false,
+  double? width,
+  double? height,
+  List<Override>? pluginOverrides,
+  List<Override> overrides = const [],
+  FakeDetailBrowse? browse,
 }) async {
   // The platform side of Back (the app exits on the last step).
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -249,40 +261,47 @@ Future<OverTabsRig> pumpOverTabs(
   addTearDown(feed.close);
   final container = await pumpKanaruApp(
     tester,
-    width: wide ? 1400 : 400,
-    height: wide ? 900 : 800,
+    width: width ?? (wide ? 1400 : 400),
+    height: height ?? (wide ? 900 : 800),
     extensions: [
       for (final e in builtInExtensions)
         if (e is! OnlineExtension) e,
       _OnlineTab(gatedRoot: gatedRoot),
     ],
     overrides: [
-      onlineBrowseClientProvider.overrideWithValue(_InstantBrowse()),
-      installedPluginsProvider.overrideWith((ref) async* {
-        yield [if (installed) audiusInstalled()];
-        yield* feed.stream;
-      }),
-      pluginRowsProvider.overrideWithValue(OnlineTestRows()),
-      pluginActivityProvider.overrideWith(
-        (ref) => Stream.value(const PluginActivitySnapshot()),
-      ),
-      pluginStreamingUnlockedProvider.overrideWithValue(true),
+      onlineBrowseClientProvider.overrideWithValue(browse ?? _InstantBrowse()),
       pluginIconProvider.overrideWith((ref, id) async => null),
-      onlineSourceScriptsProvider(sourceId)
-          .overrideWith((ref) => ref.watch(testScripts)),
-      pluginConfigStatusProvider.overrideWith(
-        (ref, id) => ref.watch(testConfigStatus),
-      ),
-      onlineCapabilitiesProvider(sourceId).overrideWithValue(
-        const OnlineCapabilities(album: true, artist: true, playlist: true),
-      ),
-      onlineSourceLockedProvider.overrideWith(
-        (ref, id) => id == sourceId && ref.watch(_testLocked),
-      ),
+      ...?pluginOverrides,
+      if (pluginOverrides == null) ..._fakePlugin(feed.stream, installed),
+      ...overrides,
     ],
   );
   return OverTabsRig._(tester, container, feed, wide);
 }
+
+/// The one fake plugin of [sourceId], installed or not, followed by [feed].
+List<Override> _fakePlugin(Stream<List<PluginRow>> feed, bool installed) => [
+  installedPluginsProvider.overrideWith((ref) async* {
+    yield [if (installed) audiusInstalled()];
+    yield* feed;
+  }),
+  pluginRowsProvider.overrideWithValue(OnlineTestRows()),
+  pluginActivityProvider.overrideWith(
+    (ref) => Stream.value(const PluginActivitySnapshot()),
+  ),
+  pluginStreamingUnlockedProvider.overrideWithValue(true),
+  onlineSourceScriptsProvider(sourceId)
+      .overrideWith((ref) => ref.watch(testScripts)),
+  pluginConfigStatusProvider.overrideWith(
+    (ref, id) => ref.watch(testConfigStatus),
+  ),
+  onlineCapabilitiesProvider(sourceId).overrideWithValue(
+    const OnlineCapabilities(album: true, artist: true, playlist: true),
+  ),
+  onlineSourceLockedProvider.overrideWith(
+    (ref, id) => id == sourceId && ref.watch(_testLocked),
+  ),
+];
 
 /// The sidebar row labelled [label] (desktop).
 Finder sidebarRow(String label) => find.descendant(
