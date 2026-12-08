@@ -7,6 +7,7 @@ import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_icon_button.dart';
+import 'k_latin_input.dart';
 import 'k_number_spec.dart';
 import 'k_text_field_footer.dart';
 
@@ -24,6 +25,8 @@ import 'k_text_field_footer.dart';
 /// - [number]: number / integer field with in-field − / + buttons, see
 ///   [KNumberSpec].
 /// - [keyboard]: e.g. [TextInputType.url].
+/// - [latin]: Latin-only text (url, code): matching keyboard and no
+///   autocorrect, suggestions or personalised learning.
 /// - [isRequired]: a `*` after the label.
 /// - [maxLength]: a limit with a counter, see there. [warning] is a soft note line.
 /// - [invalid]: the red outline without an error line (an item of a list
@@ -42,6 +45,7 @@ class KTextFieldRow extends StatelessWidget {
     this.error,
     this.enabled = true,
     this.keyboard,
+    this.latin,
     this.onSubmitted,
     this.onChanged,
     this.focusNode,
@@ -67,6 +71,10 @@ class KTextFieldRow extends StatelessWidget {
   final String? error;
   final bool enabled;
   final TextInputType? keyboard;
+
+  /// Latin-only text; its keyboard is used unless [keyboard] is set.
+  /// Ignored by a multi-line ([rows]) field.
+  final KLatinInput? latin;
   final ValueChanged<String>? onSubmitted;
 
   /// Typing only. A [number] step does not call it: it reports through
@@ -154,6 +162,7 @@ class KTextFieldRow extends StatelessWidget {
     final lines = rows;
     final grow = lines != null && FormFactor.of(context) == FormFactor.desktop;
     final text = label;
+    final plain = lines == null ? latin : null;
     final footer =
         maxLength != null || (warning != null && warning!.isNotEmpty);
     return TextField(
@@ -163,7 +172,10 @@ class KTextFieldRow extends StatelessWidget {
       enabled: enabled,
       keyboardType: lines != null
           ? TextInputType.multiline
-          : spec?.keyboard ?? keyboard,
+          : spec?.keyboard ?? keyboard ?? plain?.keyboard,
+      autocorrect: plain == null,
+      enableSuggestions: plain == null,
+      enableIMEPersonalizedLearning: plain == null,
       inputFormatters: spec?.formatters,
       maxLength: maxLength,
       minLines: lines,

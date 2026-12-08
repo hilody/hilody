@@ -4,6 +4,7 @@ import '../../icons/k_icons.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
 import '../k_icon_button.dart';
+import 'k_latin_input.dart';
 import 'k_text_field_row.dart';
 
 /// The live state of one row of a `KFieldRows`: a controller and a focus node
@@ -45,7 +46,7 @@ class FieldRowView extends StatelessWidget {
     required this.flexes,
     required this.stacked,
     required this.enabled,
-    required this.keyboard,
+    required this.latin,
     required this.invalid,
     required this.error,
     required this.removeTooltip,
@@ -63,7 +64,7 @@ class FieldRowView extends StatelessWidget {
   final List<int> flexes;
   final bool stacked;
   final bool enabled;
-  final TextInputType? keyboard;
+  final KLatinInput? latin;
   final bool invalid;
 
   /// Under the first field; also draws its red outline.
@@ -82,7 +83,7 @@ class FieldRowView extends StatelessWidget {
     focusNode: model.nodes[column],
     dense: true,
     enabled: enabled,
-    keyboard: keyboard,
+    latin: latin,
     invalid: invalid,
     error: column == 0 ? error : null,
     onSubmitted: (_) => onSubmitted(),

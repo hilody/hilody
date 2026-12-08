@@ -107,7 +107,7 @@ class _LinkDialogState extends State<LinkInstallDialog> {
               : l10n.pluginsLinkHelper,
           error: _error,
           autofocus: true,
-          keyboard: TextInputType.url,
+          latin: KLatinInput.url,
           onChanged: (_) {
             if (_error != null) setState(() => _error = null);
           },

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/plugins/domain/config/config_field.dart';
 import 'package:kanaru/src/plugins/state/config_form_provider.dart';
@@ -173,6 +172,20 @@ void main() {
         expect(find.text('Enter an https address'), findsNothing);
         expect(h.calls, ['set:server="https://a.example.com"']);
       });
+
+      testWidgets(
+        'text and url boxes ask for plain input, multiline does not',
+        (tester) async {
+          final h = ConfigHarness([_host, _server, _prompt]);
+          await pumpConfigForm(tester, h, size: size);
+          TextField box(String label) => tester.widget<TextField>(boxOf(label));
+          expect(box('Host').autocorrect, isFalse);
+          expect(box('Host').enableSuggestions, isFalse);
+          expect(box('Server').keyboardType, TextInputType.url);
+          expect(box('Server').autocorrect, isFalse);
+          expect(box('Prompt').autocorrect, isTrue);
+        },
+      );
 
       testWidgets('multiline keeps Enter as a new line and shows its default', (
         tester,

@@ -235,7 +235,11 @@ class _TextFieldEditorState extends State<TextFieldEditor>
       error: error,
       enabled: !widget.env.locked,
       isRequired: field.required,
-      keyboard: field.format == InputFormat.url ? TextInputType.url : null,
+      latin: switch (field.format) {
+        InputFormat.url => KLatinInput.url,
+        InputFormat.text => KLatinInput.code,
+        _ => null,
+      },
       rows: multiline ? (field.rows ?? 3) : null,
       number: numeric
           ? KNumberSpec(

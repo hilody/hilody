@@ -85,7 +85,7 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog> {
           error: _error,
           enabled: !_loading,
           autofocus: true,
-          keyboard: TextInputType.url,
+          latin: KLatinInput.url,
           onChanged: (_) => setState(() => _error = null),
           onSubmitted: (_) => _submit(),
         ),
