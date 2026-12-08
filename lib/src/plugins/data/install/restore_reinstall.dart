@@ -32,15 +32,18 @@ class PluginRestorer {
   });
 
   final Future<List<RestoreCandidate>> _startup;
-  final Future<List<RestoreCandidate>> Function() _scan;
+
+  /// A fresh scan; null when it failed (the known state stays).
+  final Future<List<RestoreCandidate>?> Function() _scan;
   final PluginRepairer _repairer;
   final PluginActivity _activity;
 
   Future<List<RestoreOutcome>>? _run;
 
   /// After the first queue job: a fresh scan, then reinstalls what is
-  /// missing. The startup list is only awaited (it marks the end of the first
-  /// job), never replayed: a plugin restored since is not downloaded again.
+  /// missing. The startup list is only awaited (the scan is a queue job, so
+  /// it runs after the first one), never replayed: a plugin restored since is
+  /// not downloaded again.
   Future<List<RestoreOutcome>> restoreAtStartup() =>
       _run ??= _startup.then((_) => _scan()).then(_restore).whenComplete(() {
         _run = null;
@@ -54,8 +57,9 @@ class PluginRestorer {
       });
 
   Future<List<RestoreOutcome>> _restore(
-    List<RestoreCandidate> candidates,
+    List<RestoreCandidate>? candidates,
   ) async {
+    if (candidates == null) return const [];
     _activity.setMissing(candidates);
     final outcomes = <RestoreOutcome>[];
     for (final candidate in candidates) {

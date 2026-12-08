@@ -92,8 +92,9 @@ class InstallHarness {
     final restore = Completer<List<RestoreCandidate>>();
     queue = PluginWriteQueue(
       firstJob: () async {
+        // The app's order: the scan only reads, so it goes first.
+        restore.complete(await sweeper.findMissing() ?? const []);
         await sweeper.sweep();
-        restore.complete(await sweeper.findMissing());
       },
     );
     storage = PluginStorageStore(db, queue);
@@ -122,10 +123,8 @@ class InstallHarness {
       streamingUnlocked: () => unlocked,
       streamingPreferred: () => preferred,
       startupRestore: restore.future,
-      findMissing: () => queue.run(
-        sweeper.findMissing,
-        onError: (_, _) => const <RestoreCandidate>[],
-      ),
+      findMissing: () =>
+          queue.run(sweeper.findMissing, onError: (_, _) => null),
     );
   }
 

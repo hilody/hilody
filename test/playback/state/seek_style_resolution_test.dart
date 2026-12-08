@@ -34,6 +34,7 @@ void main() {
       Err(:final error) => fail('refused: $error'),
     };
     final id = repoInstallId(_url, slug);
+    await h.started();
     await h.container
         .read(pluginRowsProvider)
         .installOrRevive(

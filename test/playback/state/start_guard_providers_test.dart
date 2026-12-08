@@ -14,9 +14,12 @@ import 'package:kanaru/src/playback/domain/play_intent.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:kanaru/src/plugins/data/install/streaming_gate.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
+import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 import 'package:kanaru/src/plugins/state/remote_sources_provider.dart';
+import 'package:kanaru/src/plugins/state/streaming_slot_preference.dart';
 
 import '../support/controller_harness.dart' show ctx;
 import '../support/start_guard_world.dart';
@@ -263,28 +266,49 @@ void main() {
       () async {
         w = StartGuardWorld();
         await w.open();
-        await w.install(startGuardInstall);
-        await w.install(startGuardSecondInstall);
+        await installAll();
         await w.settle();
         w.player; // starts reading the rows
         await w.settle();
-        // No scan: only the disk changed, as after a restored backup.
+        final ids = byInstall.keys.toList();
+        Set<String> rowsLocked() => {
+          for (final id in ids)
+            if (w.container
+                    .read(remoteSourcesProvider)
+                    .stateOf(
+                      RemoteTrackInfo(sourceId: 1, installId: id, locator: 'x'),
+                    ) ==
+                TrackSourceState.locked)
+              id,
+        };
+        // Only the disk changes, as after a restored backup: no scan runs.
         await w.plugins.loseFolder(startGuardInstall);
-        final gateLocked = await locked();
-        expect(gateLocked, isNot(contains(startGuardSecondInstall)));
-        // The premise: the rows still lock the second plugin (no scan has put
-        // the lost folder into the activity), the gate does not.
-        final song = RemoteTrackInfo(
-          sourceId: 1,
-          installId: startGuardSecondInstall,
-          locator: 'x',
-        );
+        final staleRows = rowsLocked();
+        // The gate's answer from a gate that reports to nobody, so the rows
+        // are not corrected yet.
+        final gateLocked = await StreamingGate(
+          rows: w.container.read(pluginRowsProvider),
+          files: w.container.read(pluginFilesProvider),
+          unlocked: () => false,
+          preferred: () => w.container.read(streamingSlotPreferenceProvider),
+        ).lockedIds();
+        await w.settle();
+        expect(rowsLocked(), staleRows, reason: 'the rows are still stale');
+        expect(gateLocked, contains(startGuardInstall));
+        // A plugin the rows lock and the gate does not (for a limit of 1 or 2).
+        final freed = staleRows.difference(gateLocked);
+        expect(freed, isNotEmpty);
+
+        // The guard follows the gate, not the stale rows.
+        final id = freed.first;
+        expect(await play(byInstall[id]!(w)), isTrue);
         expect(
-          w.container.read(remoteSourcesProvider).stateOf(song),
-          TrackSourceState.locked,
+          w.player.queueState.items.map((i) => i.trackId),
+          byInstall[id]!(w),
         );
-        expect(await play(w.second), isTrue);
-        expect(w.player.queueState.items.map((i) => i.trackId), w.second);
+        // The guard's own look corrected the rows: they agree for every plugin.
+        await w.settle();
+        expect(rowsLocked(), gateLocked);
         // The plugin without a folder: the guard says what the gate says.
         expect(await play(w.online), !gateLocked.contains(startGuardInstall));
       },

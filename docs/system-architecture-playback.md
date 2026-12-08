@@ -74,8 +74,10 @@ imports nothing of plugins) and made in `playback_providers.dart`.
   is what the player itself uses (live rows, package folders on disk, Pro
   state, last-used source), so the guard cannot refuse a source the player
   would play. The rows on screen still read the lock from
-  `remoteSourcesProvider`, which follows the plugin activity (folders found
-  missing by a scan).
+  `remoteSourcesProvider`, which follows the plugin activity (the startup
+  scan of the package folders, then every later scan and every look of the
+  gate itself in Free); a folder lost while the app runs reaches the rows at
+  the gate's next look.
 - **Reading early.** Building the player also starts `remoteSourcesProvider`
   (its inputs stay live for the life of the container), so the wait for the
   rows is normally zero.

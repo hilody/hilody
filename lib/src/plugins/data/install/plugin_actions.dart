@@ -38,7 +38,7 @@ class PluginActions {
     required RunGate runGate,
     required bool Function() streamingUnlocked,
     required Future<List<RestoreCandidate>> startupRestore,
-    required Future<List<RestoreCandidate>> Function() findMissing,
+    required Future<List<RestoreCandidate>?> Function() findMissing,
     String? Function() streamingPreferred = _noPreferredSource,
   }) {
     gate = StreamingGate(
@@ -46,7 +46,9 @@ class PluginActions {
       files: files,
       unlocked: streamingUnlocked,
       preferred: streamingPreferred,
+      activity: activity,
     );
+    activity.awaitStartupScan(startupRestore);
     installer = PluginInstaller(
       queue: queue,
       rows: rows,

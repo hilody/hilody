@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../database/state/database_providers.dart';
 import '../../platform/state/document_picker_provider.dart';
@@ -22,6 +23,8 @@ import '../data/run/run_gate.dart';
 import '../data/store/plugin_storage_store.dart';
 import '../domain/install/script_checker.dart';
 import 'plugin_store_providers.dart';
+
+final _log = Logger('plugin_services');
 
 /// The only way the plugin feature reaches the network. Tests override it.
 final pluginFetcherProvider = Provider<HttpFetcher>((ref) => HttpFetcher());
@@ -61,17 +64,19 @@ class PluginServices {
   final Future<List<RestoreCandidate>> _startupRestore;
 
   /// The live plugins whose package folder was missing when the first queue
-  /// job ran (completes after the sweep; never fails). The restore step
-  /// reinstalls them with one queue job each, outside this job, so a slow
-  /// network never holds up config saves.
+  /// job ran (completes right after the scan, before the sweep; never fails,
+  /// an unreadable scan reads as empty). The restore step reinstalls them with
+  /// one queue job each, outside this job, so a slow network never holds up
+  /// config saves.
   Future<List<RestoreCandidate>> get startupRestore => _startupRestore;
 
   /// A fresh scan for missing folders, as a queue job (run again when the
-  /// store opens, to retry what was offline at startup).
-  Future<List<RestoreCandidate>> findMissingPackages() => queue.run(
+  /// store opens, to retry what was offline at startup). Null when the scan
+  /// failed: that is not "nothing is missing".
+  Future<List<RestoreCandidate>?> findMissingPackages() => queue.run(
     sweeper.findMissing,
     key: 'restore-scan',
-    onError: (_, _) => const <RestoreCandidate>[],
+    onError: (_, _) => null,
   );
 }
 
@@ -100,11 +105,18 @@ final pluginServicesProvider = Provider<PluginServices>((ref) {
   final restore = Completer<List<RestoreCandidate>>();
   final queue = PluginWriteQueue(
     firstJob: () async {
+      // The scan only reads and the sweep never deletes a folder a live row
+      // points to, so the scan goes first: the screens learn the missing
+      // folders without waiting for the deletes.
       try {
-        await sweeper.sweep();
-        restore.complete(await sweeper.findMissing());
+        restore.complete(await sweeper.findMissing() ?? const []);
       } finally {
         if (!restore.isCompleted) restore.complete(const []);
+      }
+      try {
+        await sweeper.sweep();
+      } on Object catch (error) {
+        _log.warning('Plugin sweep failed: ${error.runtimeType}');
       }
     },
   );

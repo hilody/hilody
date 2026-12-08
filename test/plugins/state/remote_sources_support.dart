@@ -54,33 +54,48 @@ const linkSource = PluginSource.link('https://example.com/audius.zip');
 /// Real plugin rows and package folders on an in-memory database, behind the
 /// real providers, with a Free license and a clock that never repeats.
 class SourceWorld {
-  SourceWorld({AppDatabase? db, List<Override> more = const []}) {
+  SourceWorld({AppDatabase? db, this._more = const []}) {
     this.db = db ?? openTestDb();
     dir = tempDir();
-    container = ProviderContainer(
-      overrides: [
-        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-        appDatabaseProvider.overrideWithValue(this.db),
-        appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),
-        documentPickerProvider.overrideWithValue(
-          FakeDocumentPicker()
-            ..onRead = (_, _) async => throw StateError('unused'),
-        ),
-        scriptCheckerProvider.overrideWithValue(FakeChecker()),
-        pluginFetcherProvider.overrideWithValue(
-          FakeFetcher((_) async => throw StateError('offline')),
-        ),
-        licenseServiceProvider.overrideWithValue(license),
-        // `installed_at` and package folder names never repeat.
-        pluginClockProvider.overrideWithValue(() => _tick += 10),
-        ...more,
-      ],
-    );
+    container = _open();
+  }
+
+  final List<Override> _more;
+
+  ProviderContainer _open() => ProviderContainer(
+    overrides: [
+      settingsStoreProvider.overrideWithValue(_settings),
+      appDatabaseProvider.overrideWithValue(db),
+      appPathsProvider.overrideWithValue(TestAppPaths.single(dir)),
+      documentPickerProvider.overrideWithValue(
+        FakeDocumentPicker()
+          ..onRead = (_, _) async => throw StateError('unused'),
+      ),
+      scriptCheckerProvider.overrideWithValue(FakeChecker()),
+      pluginFetcherProvider.overrideWithValue(fetcher),
+      licenseServiceProvider.overrideWithValue(license),
+      // `installed_at` and package folder names never repeat.
+      pluginClockProvider.overrideWithValue(() => _tick += 10),
+      ..._more,
+    ],
+  );
+
+  final _settings = MemorySettingsStore();
+
+  /// Offline; every call it got, across restarts.
+  final fetcher = FakeFetcher((_) async => throw StateError('offline'));
+
+  /// A new app start over the same rows, folders and settings: the services,
+  /// the write queue and the startup scan begin again.
+  Future<void> restart() async {
+    final old = container;
+    container = _open();
+    old.dispose();
   }
 
   late final AppDatabase db;
   late final Directory dir;
-  late final ProviderContainer container;
+  late ProviderContainer container;
   final license = SwitchLicense();
   var _tick = 1000;
 
