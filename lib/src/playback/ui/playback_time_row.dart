@@ -25,7 +25,9 @@ class PlaybackTimeRow extends ConsumerWidget {
         : ref.watch(
             trackInfoProvider(id).select((a) {
               final i = a.value;
-              return i == null ? null : (i.format, i.sampleRate, i.bitrate);
+              return i == null
+                  ? null
+                  : (i.format, i.bitDepth, i.sampleRate, i.bitrate);
             }),
           );
     final lines = fields == null
@@ -33,8 +35,9 @@ class PlaybackTimeRow extends ConsumerWidget {
         : trackFormatLines(
             AppLocalizations.of(context),
             format: fields.$1,
-            sampleRate: fields.$2,
-            bitrate: fields.$3,
+            bitDepth: fields.$2,
+            sampleRate: fields.$3,
+            bitrate: fields.$4,
           );
     return KTimeRow(
       start: const PlaybackTimeLabel(followScrub: true),

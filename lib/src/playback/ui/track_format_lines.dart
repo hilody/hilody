@@ -7,11 +7,13 @@ String khzText(int hz) {
 }
 
 /// Candidate format lines for the time row, longest first:
-/// `[format · rate · bitrate, format · rate, format]`. Missing parts are left
-/// out and duplicates removed; empty when nothing is known.
+/// `format · bit depth · rate · bitrate`, then without the bitrate, without
+/// the rate, without the bit depth. Missing parts are left out (a lossy file
+/// has no bit depth) and duplicates removed; empty when nothing is known.
 List<String> trackFormatLines(
   AppLocalizations l10n, {
   String? format,
+  int? bitDepth,
   int? sampleRate,
   int? bitrate,
 }) {
@@ -19,13 +21,17 @@ List<String> trackFormatLines(
   final rate = sampleRate == null
       ? null
       : l10n.playbackInfoSampleRate(khzText(sampleRate));
-  final rateAndHead = [...head, ?rate];
+  final depthAndHead = [
+    ...head,
+    if (bitDepth != null) l10n.libraryInfoBitDepthValue(bitDepth),
+  ];
+  final rateAndHead = [...depthAndHead, ?rate];
   final all = [
     ...rateAndHead,
     if (bitrate != null) l10n.playbackInfoBitrate(bitrate),
   ];
   final lines = <String>[];
-  for (final parts in [all, rateAndHead, head]) {
+  for (final parts in [all, rateAndHead, depthAndHead, head]) {
     if (parts.isEmpty) continue;
     final line = parts.join(' · ');
     if (!lines.contains(line)) lines.add(line);

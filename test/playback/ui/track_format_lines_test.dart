@@ -4,8 +4,8 @@ import 'package:kanaru/src/playback/ui/track_format_lines.dart';
 
 void main() {
   final l10n = AppLocalizationsEn();
-  List<String> lines({String? f, int? r, int? b}) =>
-      trackFormatLines(l10n, format: f, sampleRate: r, bitrate: b);
+  List<String> lines({String? f, int? d, int? r, int? b}) =>
+      trackFormatLines(l10n, format: f, bitDepth: d, sampleRate: r, bitrate: b);
 
   test('flac 44.1 with bitrate: three shrinking candidates', () {
     expect(lines(f: 'FLAC', r: 44100, b: 1114), [
@@ -14,6 +14,18 @@ void main() {
       'FLAC',
     ]);
   });
+
+  test(
+    'with a bit depth: bitrate goes first, then the rate, then the depth',
+    () {
+      expect(lines(f: 'FLAC', d: 24, r: 96000, b: 2304), [
+        'FLAC · 24-bit · 96 kHz · 2304 kbps',
+        'FLAC · 24-bit · 96 kHz',
+        'FLAC · 24-bit',
+        'FLAC',
+      ]);
+    },
+  );
 
   test('whole kHz has no decimal, others one', () {
     expect(lines(f: 'FLAC', r: 48000).first, 'FLAC · 48 kHz');

@@ -42,6 +42,7 @@ void main() {
             status: TrackAvailability.present,
             relPath: 'a.flac',
             format: 'FLAC',
+            bitDepth: 16,
             sampleRate: sampleRate ?? 44100,
             bitrate: 1114,
           ),
@@ -61,7 +62,7 @@ void main() {
     await settleIo(tester);
     expect(find.text('0:10'), findsOneWidget);
     expect(find.text('1:02:33'), findsOneWidget);
-    expect(find.text('FLAC · 44.1 kHz · 1114 kbps'), findsOneWidget);
+    expect(find.text('FLAC · 16-bit · 44.1 kHz · 1114 kbps'), findsOneWidget);
     expect(tester.getSize(find.byType(KTimeRow)).height, 16);
   });
 
