@@ -10,6 +10,7 @@ import '../../../media/domain/play_context.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/song_scope.dart';
+import '../../state/browse/list_prefs_providers.dart';
 import '../browse/item_covers.dart';
 import '../browse/library_labels.dart';
 import '../browse/library_navigation.dart';
@@ -113,6 +114,10 @@ class AlbumTile extends ConsumerWidget {
       SongScope.album(key),
       BrowseList.albumTracks,
       PlayContext(PlayContextKind.album, ref: album.key, label: album.title),
+      // The order the album page shows.
+      sort: ref.read(
+        detailSortProvider((list: BrowseList.albumTracks, item: album.key)),
+      ),
     );
   }
 }

@@ -1,4 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/data/browse/song_ids_query.dart';
+import 'package:kanaru/src/library/domain/browse/list_sort.dart';
+import 'package:kanaru/src/library/domain/browse/song_scope.dart';
+import 'package:kanaru/src/library/domain/browse/sort_order.dart';
+import 'package:kanaru/src/library/state/browse/list_prefs_providers.dart';
 import 'package:kanaru/src/library/ui/collections/artist_tile.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
@@ -100,6 +105,37 @@ void main() {
     expect(call.tracks.length, 3);
     expect(call.context.kind, PlayContextKind.artist);
     expect(call.context.label, 'Mai');
+    await unmountApp(tester);
+  });
+
+  testWidgets('play on a row follows the sort chosen on the artist page', (
+    tester,
+  ) async {
+    final playback = FakePlaybackCommands();
+    final h = await _pump(tester, playback: playback);
+    final key = ArtistKey(groupKey('Mai'));
+    await h.container.read(detailSortOverridesProvider.notifier).set((
+      list: BrowseList.detailSongs,
+      item: key.encode(),
+    ), SortOrder.by(SortCriterion.title, descending: true));
+    await tester.pump();
+    await tester.tap(byIconButton('Play all songs').last);
+    await pumpUntil(
+      tester,
+      () => playback.calls.isNotEmpty,
+      what: 'play request',
+    );
+    await settleIo(tester, rounds: 1);
+    final call = playback.calls.single as PlayTracksCall;
+    expect(call.context.label, 'Mai');
+    final ascending = await songIds(
+      h.db,
+      SongScope.artist(key),
+      SortOrder.by(SortCriterion.title),
+      '',
+    );
+    expect(ascending.length, 3);
+    expect(call.tracks, ascending.reversed.toList());
     await unmountApp(tester);
   });
 
