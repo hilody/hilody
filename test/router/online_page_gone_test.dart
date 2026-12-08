@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart' show Offset, Text;
+import 'package:flutter/widgets.dart'
+    show Navigator, NavigatorState, Offset, Text;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/domain/playlists/playlist_ids.dart';
 import 'package:kanaru/src/library/ui/library_locations.dart';
@@ -184,6 +185,61 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text(coverPageText), findsNothing);
         expect(rig.artistPage, findsNothing);
+        expect(rig.base, _favorites);
+        expect(rig.pushed, isEmpty);
+        expect(rig.favoritesPage, findsOneWidget);
+        await unmountApp(tester);
+      });
+    });
+
+    group('$shell: a back gesture is running on the page', () {
+      NavigatorState navigatorOf(WidgetTester tester, OverTabsRig rig) =>
+          Navigator.of(tester.element(rig.artistPage));
+
+      testWidgets('a cancelled gesture: the page leaves after it, once', (
+        tester,
+      ) async {
+        final rig = await pumpOverTabs(tester, wide: wide);
+        await rig.go(_favorites);
+        await rig.pushArtist();
+        final navigator = navigatorOf(tester, rig);
+
+        navigator.didStartUserGesture();
+        expect(navigator.userGestureInProgress, isTrue);
+        await rig.setInstalledNoSettle(false);
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        // Not taken off the screen under the finger.
+        expect(rig.artistPage, findsOneWidget);
+        expect(rig.pushed, [_artist]);
+
+        navigator.didStopUserGesture();
+        await tester.pumpAndSettle();
+        expect(rig.artistPage, findsNothing);
+        expect(rig.base, _favorites);
+        expect(rig.pushed, isEmpty);
+        expect(rig.favoritesPage, findsOneWidget);
+        await unmountApp(tester);
+      });
+
+      testWidgets('a completed gesture: exactly one page is gone', (
+        tester,
+      ) async {
+        final rig = await pumpOverTabs(tester, wide: wide);
+        await rig.go(_favorites);
+        await rig.pushArtist();
+        final navigator = navigatorOf(tester, rig);
+
+        navigator.didStartUserGesture();
+        await rig.setInstalledNoSettle(false);
+        await tester.pump(const Duration(milliseconds: 50));
+        // The finger lets go past the threshold: the page is popped.
+        navigator.pop();
+        navigator.didStopUserGesture();
+        await tester.pumpAndSettle();
+        expect(rig.artistPage, findsNothing);
+        // Favorites is still there: nothing else was popped with it.
         expect(rig.base, _favorites);
         expect(rig.pushed, isEmpty);
         expect(rig.favoritesPage, findsOneWidget);

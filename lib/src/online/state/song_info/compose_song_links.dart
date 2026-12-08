@@ -1,5 +1,6 @@
 import '../../../library/ui/menus/online_song_entry.dart';
 import '../../../media/domain/remote_sources.dart';
+import '../../../plugins/domain/package/host_rules.dart' show publicHostProblem;
 import '../../data/lookup/link_rule_inputs.dart';
 import '../../data/tracks/card_refs.dart';
 import '../../domain/tracks/artist_spans.dart';
@@ -91,7 +92,8 @@ String? songWebLink(
       );
     }
     final host = Uri.tryParse(url)?.host ?? '';
-    if (host.isEmpty) return null;
+    // Its own host must be a public name, as the hosts of a manifest are.
+    if (publicHostProblem(host) != null) return null;
     return persistableCoverUrl(
       url,
       manifestHosts: {host},

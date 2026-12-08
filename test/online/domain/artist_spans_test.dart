@@ -113,4 +113,35 @@ void main() {
     expect(shape('Drake', const []), ['Drake']);
     expect(splitArtistText('', ['Drake']), isEmpty);
   });
+
+  test('signs of other scripts separate names like a comma', () {
+    for (final sep in ['、', '،', '·', '•', '，', '；', '＆']) {
+      expect(shape('YOASOBI${sep}Ado', ['YOASOBI', 'Ado']), [
+        '[YOASOBI]#0',
+        sep,
+        '[Ado]#1',
+      ], reason: sep);
+      expect(shape('YOASOBI $sep Ado', ['YOASOBI', 'Ado']), [
+        '[YOASOBI]#0',
+        ' $sep ',
+        '[Ado]#1',
+      ], reason: sep);
+    }
+  });
+
+  test('a name holding such a sign is found whole', () {
+    expect(shape('Mr.Children、Ado', ['Mr.Children', 'Ado']), [
+      '[Mr.Children]#0',
+      '、',
+      '[Ado]#1',
+    ]);
+    expect(shape('Mid·Night, Ado', ['Mid·Night', 'Ado']), [
+      '[Mid·Night]#0',
+      ', ',
+      '[Ado]#1',
+    ]);
+    expect(shape('Mid·Night', ['Mid·Night']), ['[Mid·Night]#0']);
+    const text = 'A•B、C';
+    expect(splitArtistText(text, ['A', 'B']).map((s) => s.text).join(), text);
+  });
 }

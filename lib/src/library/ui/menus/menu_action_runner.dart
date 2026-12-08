@@ -62,8 +62,13 @@ class MenuActionRunner {
         // awaited, the future completes when that page is popped.
         try {
           unawaited(openLibraryPage<void>(_context, location, extra: extra));
-        } on Object catch (e, s) {
-          _fail('opening $location', _l10n.libraryMenuLoadFailed, e, s);
+        } on Object catch (e) {
+          // The error type only: a location (and some error texts) hold a
+          // plugin's ids or names, which stay out of logs.
+          _log.warning('opening a page failed: ${e.runtimeType}');
+          if (_context.mounted) {
+            showAppSnackBar(_context, _l10n.libraryMenuLoadFailed);
+          }
         }
       case FavoriteAction(:final ids, :final on):
         await _guard('setting favorites', _l10n.libraryFavoriteFailed, () {

@@ -23,18 +23,19 @@ class ArtistSpan {
 const _joiners = r'(?:&|\+|/|\||x|and|with|vs\.?|feat\.?|ft\.?|featuring|và)';
 
 /// What may stand right before a name: the start of the text, a comma, a
-/// semicolon or an opening bracket (white space after it allowed), or a
-/// joiner word between spaces.
+/// semicolon (also the ideographic, Arabic and full-width ones, a middle dot,
+/// a bullet, a full-width `＆`) or an opening bracket (white space after it
+/// allowed), or a joiner word between spaces.
 final _beforeName = RegExp(
-  '(?:^\\s*|[,;(\\[]\\s*|[\\s(\\[]$_joiners\\s+)\$',
+  '(?:^\\s*|[,;、،·•，；＆(\\[]\\s*|[\\s(\\[]$_joiners\\s+)\$',
   caseSensitive: false,
 );
 
 /// What may stand right after a name: the end of the text, a comma, a
-/// semicolon or a closing bracket (white space before it allowed), or a
-/// joiner word between spaces.
+/// semicolon (the same signs as before a name) or a closing bracket (white
+/// space before it allowed), or a joiner word between spaces.
 final _afterName = RegExp(
-  '^(?:\\s*\$|\\s*[,;)\\]]|\\s+$_joiners\\s)',
+  '^(?:\\s*\$|\\s*[,;、،·•，；＆)\\]]|\\s+$_joiners\\s)',
   caseSensitive: false,
 );
 

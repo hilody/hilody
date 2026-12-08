@@ -20,6 +20,7 @@ import 'package:kanaru/src/platform/domain/file_manager.dart';
 import 'package:kanaru/src/platform/state/file_manager_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_favorites.dart';
@@ -392,5 +393,41 @@ void main() {
     await tester.pump();
     expect(settled, isTrue);
     expect(find.text(l10n.libraryActionFailed), findsOneWidget);
+  });
+
+  testWidgets('a page that fails to open logs the error type, not the place', (
+    tester,
+  ) async {
+    final records = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(records.add);
+    addTearDown(sub.cancel);
+    late BuildContext bare;
+    // No router above this context: opening a page throws at once.
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) {
+            bare = context;
+            return const Scaffold(body: Text('home'));
+          },
+        ),
+      ),
+    );
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await MenuActionRunner(
+      container,
+      bare,
+    ).run(const MenuAction.go('/online/secret-source/artist/secret-id'));
+    await tester.pump();
+    expect(find.text(l10n.libraryMenuLoadFailed), findsOneWidget);
+    final logged = records.map((r) => '${r.message} ${r.error}').join('\n');
+    expect(logged, contains('opening a page failed'));
+    expect(logged, isNot(contains('secret')));
   });
 }

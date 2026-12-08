@@ -189,6 +189,13 @@ class OverTabsRig {
     await tester.pumpAndSettle();
   }
 
+  /// Like [setInstalled], but one frame only: a running gesture keeps
+  /// animations going, so settling would never end.
+  Future<void> setInstalledNoSettle(bool installed) async {
+    _feed.add([if (installed) audiusInstalled()]);
+    await tester.pump();
+  }
+
   Future<void> setLocked(bool locked) async {
     container.read(_testLocked.notifier).set(locked);
     await tester.pumpAndSettle();

@@ -207,5 +207,26 @@ void main() {
       expect(songWebLink('not a link', live: false, liveRule: null), isNull);
       expect(songWebLink('https:///x', live: false, liveRule: null), isNull);
     });
+
+    test('a removed source shows a link only under a public host name', () {
+      for (final url in [
+        'https://0x7f.1/a',
+        'https://2130706433/a',
+        'https://127.1/a',
+        'https://1.1/a',
+        'https://127.0.0.1/a',
+        'https://[::1]/a',
+        'https://localhost/a',
+        'https://nas/a',
+        'https://printer.local/a',
+      ]) {
+        expect(
+          songWebLink(url, live: false, liveRule: null),
+          isNull,
+          reason: url,
+        );
+      }
+      expect(songWebLink(_good, live: false, liveRule: null), _good);
+    });
   });
 }
