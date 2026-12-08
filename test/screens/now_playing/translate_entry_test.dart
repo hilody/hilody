@@ -298,8 +298,9 @@ void main() {
       final opened = <TrackId>[];
       await _pumpEntries(tester, _Feed(), opened: opened);
       final handle = tester.ensureSemantics();
-      tester.binding.pipelineOwner.semanticsOwner!.performAction(
-        _node(tester, TranslatePill).id,
+      final id = _node(tester, TranslatePill).id;
+      tester.semantics.performAction(
+        find.semantics.byPredicate((node) => node.id == id),
         SemanticsAction.tap,
       );
       await tester.pump();
