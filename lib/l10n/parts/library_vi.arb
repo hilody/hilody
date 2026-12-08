@@ -13,7 +13,8 @@
   "@librarySongCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -21,7 +22,8 @@
   "@libraryAlbumCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -29,7 +31,8 @@
   "@libraryArtistCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -37,7 +40,8 @@
   "@libraryGenreCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -45,7 +49,8 @@
   "@libraryLanguageCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -53,7 +58,8 @@
   "@libraryFolderCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -61,10 +67,12 @@
   "@libraryCountOf": {
     "placeholders": {
       "shown": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "unit": {
         "type": "String"
@@ -181,10 +189,12 @@
   "@libraryScanningTags": {
     "placeholders": {
       "done": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -192,7 +202,8 @@
   "@libraryScanningTagsCount": {
     "placeholders": {
       "done": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -200,10 +211,12 @@
   "@libraryScanningCovers": {
     "placeholders": {
       "done": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -251,7 +264,8 @@
   "@libraryAlbumStats": {
     "placeholders": {
       "songs": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "minutes": {
         "type": "int"
@@ -270,10 +284,12 @@
   "@libraryFolderCounts": {
     "placeholders": {
       "songs": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "folders": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -281,7 +297,8 @@
   "@libraryFolderSongsHeader": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -289,7 +306,8 @@
   "@libraryFlatSongsHeader": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -357,10 +375,12 @@
   "@libraryMenuSongsInFolders": {
     "placeholders": {
       "songs": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "folders": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -423,7 +443,8 @@
   "@libraryMenuFileCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -442,7 +463,8 @@
   "@libraryMenuPlayDirectNote": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -450,7 +472,8 @@
   "@libraryMenuSelectionTitle": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -572,7 +595,8 @@
   "@libraryInfoTimes": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },

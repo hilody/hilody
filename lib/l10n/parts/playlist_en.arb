@@ -22,7 +22,8 @@
   "@playlistCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -30,7 +31,8 @@
   "@playlistTrackCount": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -61,7 +63,8 @@
   "@playlistUnavailableNote": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -69,7 +72,8 @@
   "@playlistRemoveUnavailableAction": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -88,7 +92,8 @@
   "@playlistMenuCopyToHint": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -108,7 +113,8 @@
   "@playlistMenuRemoveDuplicatesHint": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -117,7 +123,8 @@
   "@playlistMenuRemoveUnavailableHint": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -127,7 +134,8 @@
   "@playlistMenuClearFavoritesHint": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -155,7 +163,8 @@
   "@playlistRemovedEntries": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -163,7 +172,8 @@
   "@playlistRemovedDuplicates": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -171,7 +181,8 @@
   "@playlistRemovedUnavailable": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -197,10 +208,12 @@
   "@playlistFavoritedAll": {
     "placeholders": {
       "added": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "skipped": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -229,7 +242,8 @@
   "@playlistDeleteBody": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -239,7 +253,8 @@
   "@playlistClearFavoritesBody": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -253,7 +268,8 @@
   "@playlistPickerSubtitle": {
     "placeholders": {
       "songs": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "source": {
         "type": "String"
@@ -272,7 +288,8 @@
   "@playlistPickerSelectedSongs": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -286,10 +303,12 @@
   "@playlistPickerHasSome": {
     "placeholders": {
       "have": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -323,7 +342,8 @@
   "@playlistAddedSummary": {
     "placeholders": {
       "songs": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "playlists": {
         "type": "int"
@@ -332,7 +352,8 @@
         "type": "int"
       },
       "skipped": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -351,7 +372,8 @@
   "@playlistM3uImported": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "name": {
         "type": "String"
@@ -363,10 +385,12 @@
   "@playlistM3uReportSummary": {
     "placeholders": {
       "added": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "file": {
         "type": "String"
@@ -380,7 +404,8 @@
   "@playlistM3uReportNotInLibrary": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -388,7 +413,8 @@
   "@playlistM3uReportUnresolved": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -396,7 +422,8 @@
   "@playlistM3uReportSkipped": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -404,7 +431,8 @@
   "@playlistM3uReportNoBase": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -424,7 +452,8 @@
   "@playlistM3uReportMore": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -436,7 +465,8 @@
   "@playlistM3uExported": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "file": {
         "type": "String"

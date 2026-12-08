@@ -210,7 +210,7 @@ void main() {
           '1 song',
           '1 bài',
           '0 bài',
-          '1000 songs',
+          '1,000 songs',
           ' 24 songs ',
         ]) {
           expect(line(_vi, 'selection', label: label), 'Từ các bài đã chọn');
