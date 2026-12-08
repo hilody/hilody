@@ -322,15 +322,15 @@ void main() {
   for (final bar in [true, false]) {
     testWidgets('a window too short for every block cuts the top, not the '
         'last block (${bar ? 'with' : 'without'} a bar)', (tester) async {
-      _view(tester, size: const Size(400, 200), bottom: 48);
+      _view(tester, size: const Size(400, 160), bottom: 48);
       await tester.pumpWidget(_dockHost(mini: true, selection: true, bar: bar));
       expect(tester.takeException(), isNull);
       final last = _rect(tester, bar ? _bar : _mini);
-      expect(last.bottom, 200 - 48);
+      expect(last.bottom, 160 - 48);
       expect(last.top, greaterThanOrEqualTo(0));
       final dock = tester.getRect(find.byType(MobileDock));
       expect(dock.top, greaterThanOrEqualTo(0));
-      expect(dock.bottom, lessThanOrEqualTo(200));
+      expect(dock.bottom, lessThanOrEqualTo(160));
     });
   }
 
