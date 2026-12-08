@@ -403,7 +403,7 @@ Where they are used: the card in `MobileNowPlaying`, the lyrics screen (`screens
   lyrics icon with a ring turning around it (a still arc with animations off). 48 dp wide on mobile, 40 on desktop. Semantics label = `lyricsLabelOf` (the modal
   title while loading). Disabled only without a track: a track whose file cannot be read keeps the dimmed look of "none" but still opens the modal (and the right-click toggle works), the same rule as every other entry, because the song menu cannot know a file is unreadable without file I/O; the modal then says the file has no lyrics and still offers "Không hiện lời". Desktop tooltip "<label> (L)" plus the
   right-click line when `onToggle` is given; right-click (`KContextRegion`, no long press) calls `onToggle`, built by
-  `toggleLyricsOfPlaying(ref)` (off ↔ automatic through `LyricsChoiceCommands.toggle`).
+  `toggleLyricsOfPlaying(context, ref)` (off ↔ automatic through `LyricsChoiceCommands.toggle`); once the write succeeded it shows a snack bar "Đã tắt lời bài này" / "Đã bật lại lời bài này" (nothing after a refused write or a disposed context).
 
 ## Online lyrics (`lyrics/*/online/`)
 
