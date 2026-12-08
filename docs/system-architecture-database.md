@@ -339,7 +339,7 @@ UNIQUE `(source_id, locator)`: the scanner's natural key, and the conflict targe
 | `web_url` | TEXT | NULL | | Song page link of an online track (the plugin card's `webUrl`), written under the same rule as `cover_url`; NULL for local rows and for a link the rule refused. |
 | `track_no`, `track_total`, `disc_no`, `disc_total`, `year` | INTEGER | NULL | | |
 | `duration_ms`, `bitrate`, `sample_rate`, `bit_depth`, `channels` | INTEGER | NULL | | |
-| `codec` | TEXT | NULL | | Format the decoder reported (`FLAC`, `MP3`), written by the scanner. NULL = derive the format from the extension of `rel_path`. |
+| `codec` | TEXT | NULL | | Format the decoder reported (`FLAC`, `MP3`; for an MP4 file the codec inside it, `AAC` or `ALAC`), written by the scanner. NULL = derive the format from the extension of `rel_path`. |
 | `name_key` | TEXT | NULL | | `groupKey(file name without extension)`, '' for an empty name. Written by the scanner row builder on every read (snapshot upsert column), so a full re-read after a key change rewrites it. NULL = never merges. |
 | `dup_hidden` | INTEGER | NOT NULL | 0 | CHECK in (0, 1). 1 = another present copy with the same `name_key` is shown instead (setting `library.dedup_by_file_name`). Written by `applyDuplicateHiding` only; library views skip such rows, playlists, queue and playback do not. |
 

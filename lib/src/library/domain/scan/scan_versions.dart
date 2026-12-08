@@ -5,7 +5,8 @@
 /// 2: `extra_tags` (release date, description) is read from the file.
 /// 3: every composer value is read, composers and genres are split into
 /// child rows.
-const int tagsPassVersion = 3;
+/// 4: the codec of an MP4 file is the one inside it (AAC, ALAC), not `MP4`.
+const int tagsPassVersion = 4;
 
 /// Version of the cover pass written to `tracks.cover_scan_version`. Bump it
 /// when the cover rules change (sources, sizes, key): every present row below

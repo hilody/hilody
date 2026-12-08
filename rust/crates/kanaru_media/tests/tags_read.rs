@@ -33,6 +33,20 @@ fn fixtures_are_valid_audio() {
 }
 
 #[test]
+fn an_mp4_file_gives_the_codec_inside_it() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/waveform_fixtures");
+    for (name, codec, lossless) in [
+        ("tone.aac.m4a", "AAC", false),
+        ("tone.alac.m4a", "ALAC", true),
+    ] {
+        let tags = read(&dir.join(name)).expect(name);
+        assert_eq!(tags.codec.as_deref(), Some(codec), "{name}");
+        assert_eq!(tags.bit_depth.is_some(), lossless, "{name}");
+        assert!(tags.duration_ms.is_some(), "{name}");
+    }
+}
+
+#[test]
 fn wav_with_id3_tags() {
     let dir = TempDir::new();
     let path = dir.write("song.wav", &wav_bytes());

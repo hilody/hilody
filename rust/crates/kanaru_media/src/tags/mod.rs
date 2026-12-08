@@ -12,7 +12,7 @@ mod parse;
 mod tags_fallback;
 
 pub(crate) use parse::probe;
-use parse::{parse, parse_options};
+use parse::{mp4_codec, parse, parse_options};
 
 use std::fs::File;
 use std::io::BufReader;
@@ -68,7 +68,8 @@ pub struct TrackTags {
     pub sample_rate: Option<i32>,
     pub bit_depth: Option<i32>,
     pub channels: Option<i32>,
-    /// `FLAC`, `MP3`, ...: the container lofty recognised.
+    /// `FLAC`, `MP3`, ...: the format lofty recognised. An MP4 file gives the
+    /// codec inside it (`AAC`, `ALAC`, `MP3`, `FLAC`), `MP4` when unknown.
     pub codec: Option<String>,
 }
 
@@ -117,11 +118,17 @@ pub fn read_tags(
                 .ok_or(error);
         }
     };
-    Ok(assemble(
+    let mut tags = assemble(
         tagged.file_type(),
         Some(tagged.properties()),
         tagged.primary_tag().or_else(|| tagged.first_tag()),
-    ))
+    );
+    if tagged.file_type() == FileType::Mp4 {
+        if let Some(codec) = mp4_codec(&mut reader)? {
+            tags.codec = Some(codec.to_owned());
+        }
+    }
+    Ok(tags)
 }
 
 /// The tags of a file of `file_type` from its audio `properties` and its

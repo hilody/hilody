@@ -160,7 +160,7 @@ The consumer side (scan status as shown, folder exclusions, the lists) is in
   inside a root is `insideExisting`; a folder that contains a root is
   `containsExisting`; comparison is by whole path segments after dropping trailing
   slashes (`Live Albums` is not inside `Live`).
-- Versions: `tagsPassVersion` is 3 and `coverPassVersion` is 1
+- Versions: `tagsPassVersion` is 4 and `coverPassVersion` is 1
   (`library/domain/scan/scan_versions.dart`). Bump the first when the tag mapping
   changes, the second when the cover rules change; present rows below it are visited
   again. Version 2 added `extra_tags`: the next scan re-reads the tags of every
@@ -983,7 +983,7 @@ The key (`tracks.name_key = groupKey(stem of locator)`) is written by
 copies (playlist code owns it).
 
 Lossless = `codec` in `losslessCodecs` (`FLAC`, `ALAC`, `WAV`, `AIFF`, `APE`,
-`WavPack`; `MP4` is lossy because it covers AAC too) or, when the codec is NULL,
+`WavPack`; `MP4`, an `.m4a` whose codec is not known, counts as lossy) or, when the codec is NULL,
 the extension in `losslessExtensions`. Known limit: only the file name is
 compared, so unrelated songs both called `01.mp3` merge while the setting is on.
 
@@ -1093,7 +1093,8 @@ ReleaseDate, OriginalReleaseDate: the first one that parses), `trackNo`,
 `trackTotal`, `discNo`, `discTotal`, `titleSort`, `artistSort`, `albumSort`,
 `languageTag`, `detectedLanguage`, `comment`, `durationMs`, `bitrate`, `sampleRate`,
 `bitDepth`, `channels`, `codec` (`FLAC`, `MP3`, `MP4`, `WAV`, `Opus`, `Vorbis`, ...:
-the container lofty recognised).
+the format lofty recognised; an MP4 file is parsed a second time for the codec
+inside it: `AAC`, `ALAC`, `MP3`, `FLAC`, or `MP4` when unknown).
 
 Caps (on character boundaries): 1 KiB per text value, 4 KiB comment, 32 values per
 multi-value field, a raw date over 64 bytes is skipped.
