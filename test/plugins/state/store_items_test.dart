@@ -44,6 +44,7 @@ void main() {
     final package = kind == 'streaming'
         ? packageOf(streamingManifest(), {'src/stream.js': 'x'})
         : packageOf(withMeta((m) => m['version'] = version));
+    await h.started();
     await h.container
         .read(pluginRowsProvider)
         .installOrRevive(

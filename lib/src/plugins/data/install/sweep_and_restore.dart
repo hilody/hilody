@@ -18,6 +18,14 @@ enum RestoreAction {
   pickFile,
 }
 
+/// What a live plugin with a missing folder needs, from where it came from.
+RestoreAction restoreActionOf(PluginRow row) {
+  final origin = row.originKind;
+  return origin == PluginOrigin.repo || origin == PluginOrigin.link
+      ? RestoreAction.download
+      : RestoreAction.pickFile;
+}
+
 /// A live plugin whose package folder is gone (a restored backup, a cleared
 /// cache, a failed write). The row and its config are intact; the plugin
 /// cannot run until the package is back.
@@ -76,26 +84,19 @@ class PluginSweeper {
   }
 
   /// The live rows whose folder is missing or has no `plugin.json`, with what
-  /// each needs. Empty when the rows cannot be read.
-  Future<List<RestoreCandidate>> findMissing() async {
+  /// each needs. Null when the rows or folders cannot be read: a failed scan
+  /// is not "nothing is missing".
+  Future<List<RestoreCandidate>?> findMissing() async {
     try {
       final candidates = <RestoreCandidate>[];
       for (final row in await _rows.live()) {
         if (await _files.exists(row)) continue;
-        final origin = row.originKind;
-        candidates.add(
-          RestoreCandidate(
-            row,
-            origin == PluginOrigin.repo || origin == PluginOrigin.link
-                ? RestoreAction.download
-                : RestoreAction.pickFile,
-          ),
-        );
+        candidates.add(RestoreCandidate(row, restoreActionOf(row)));
       }
       return candidates;
     } on Object catch (error) {
       _log.warning('Restore scan failed: ${error.runtimeType}');
-      return const [];
+      return null;
     }
   }
 }

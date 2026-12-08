@@ -66,6 +66,7 @@ void main() {
 
       final services = container.read(pluginServicesProvider);
       final missing = await services.startupRestore;
+      await services.queue.startup;
 
       expect([for (final c in missing) c.installId], [testInstallId(1)]);
       expect(missing.single.action, RestoreAction.download);

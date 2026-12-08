@@ -26,6 +26,7 @@ void main() {
     Map<String, Object> extra = const {},
   }) async {
     final id = repoInstallId(_url, slug);
+    await h.started();
     await h.container
         .read(pluginRowsProvider)
         .installOrRevive(

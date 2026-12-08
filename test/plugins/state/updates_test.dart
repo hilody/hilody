@@ -45,13 +45,16 @@ void main() {
         );
   }
 
-  Future<void> install(String slug) => h.container
-      .read(pluginRowsProvider)
-      .installOrRevive(
-        repoInstallId(_url, slug),
-        draftOf(packageOf(), 'v3-1'),
-        PluginSource.repo(_url, slug),
-      );
+  Future<void> install(String slug) async {
+    await h.started();
+    await h.container
+        .read(pluginRowsProvider)
+        .installOrRevive(
+          repoInstallId(_url, slug),
+          draftOf(packageOf(), 'v3-1'),
+          PluginSource.repo(_url, slug),
+        );
+  }
 
   Future<PluginUpdates> updates() async =>
       (await h.settled(updatesProvider)).requireValue;
@@ -106,6 +109,7 @@ void main() {
       {'slug': 'a', ...entry},
       {'slug': 'b', ...entry},
     ]);
+    await h.started();
     for (final s in ['a', 'b']) {
       await h.container
           .read(pluginRowsProvider)
@@ -137,6 +141,7 @@ void main() {
         {'slug': 'a', ...entry},
         {'slug': 'b', ...entry},
       ]);
+      await h.started();
       for (final s in ['a', 'b']) {
         await h.container
             .read(pluginRowsProvider)
