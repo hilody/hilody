@@ -45,6 +45,10 @@ const _server = InputField(
   title: 'Server',
   format: InputFormat.url,
 );
+const _instruction = InputField(
+  key: 'customInstruction',
+  title: 'Your own instruction',
+);
 const _prompt = InputField(
   key: 'prompt',
   title: 'Prompt',
@@ -184,8 +188,22 @@ void main() {
           expect(box('Server').keyboardType, TextInputType.url);
           expect(box('Server').autocorrect, isFalse);
           expect(box('Prompt').autocorrect, isTrue);
+          expect(box('Prompt').enableSuggestions, isTrue);
+          expect(box('Prompt').keyboardType, TextInputType.multiline);
         },
       );
+
+      testWidgets('the instruction note keeps normal typing', (tester) async {
+        final h = ConfigHarness([_instruction, _host]);
+        await pumpConfigForm(tester, h, size: size);
+        final note = tester.widget<TextField>(boxOf('Your own instruction'));
+        expect(note.autocorrect, isTrue);
+        expect(note.enableSuggestions, isTrue);
+        expect(note.enableIMEPersonalizedLearning, isTrue);
+        expect(note.keyboardType, TextInputType.text);
+        // Any other single-line text input stays Latin-only.
+        expect(tester.widget<TextField>(boxOf('Host')).autocorrect, isFalse);
+      });
 
       testWidgets('multiline keeps Enter as a new line and shows its default', (
         tester,
