@@ -6,6 +6,7 @@ import 'package:kanaru/src/database/tables.dart';
 import 'package:kanaru/src/extension/domain/license.dart';
 import 'package:kanaru/src/library/data/info/song_details_query.dart';
 import 'package:kanaru/src/library/ui/menus/online_song_entry.dart';
+import 'package:kanaru/src/media/domain/remote_sources.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/online/data/tracks/card_refs.dart';
 import 'package:kanaru/src/online/ui/menus/online_song_entry_impl.dart';
@@ -14,6 +15,7 @@ import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
 import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_services_provider.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
+import 'package:kanaru/src/plugins/state/remote_sources_provider.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../plugins/data/store_test_support.dart';
@@ -50,7 +52,7 @@ class _NoRunner extends Fake implements PluginRunner {
 }
 
 final _a = testInstallId(1);
-final _b = testInstallId(2);
+final _b = testInstallId(4);
 
 void main() {
   late SourceWorld w;
@@ -255,9 +257,22 @@ void main() {
   );
 
   test('locked: no pages, the link still passes the live rule', () async {
-    await install(_a);
+    // Older sources first, so the tested one is past any Free limit (one or
+    // two sources): the premise is the app's own answer, not a count here.
+    for (var n = 1; n <= 3; n++) {
+      await install(
+        testInstallId(n),
+        source: PluginSource.file('older-$n.zip'),
+      );
+    }
     final row = await install(_b, source: secondRepoSource);
     final id = await addSong(row, extra: refs());
+    final sources = w.container.listen(remoteSourcesProvider, (_, _) {});
+    addTearDown(sources.close);
+    await until(
+      () => sources.read().stateOf(w.songOf(row)) == TrackSourceState.locked,
+      what: 'the source to count as locked',
+    );
     await watch(id);
     await waitFor((l) => l.webLink != null, 'the state');
     expect(places(now()).every((p) => p == null), isTrue);
