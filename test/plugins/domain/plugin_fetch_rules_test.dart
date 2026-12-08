@@ -36,6 +36,10 @@ void main() {
         'https://localhost/',
         'https://router/',
         'https://nas.local/',
+        'https://127.1/',
+        'https://0x7f.0.0.1/',
+        'https://8.8.2056/',
+        'https://wiki.corp/',
       ]) {
         expect(hop(url), PluginUrlVerdict.blocked, reason: url);
       }

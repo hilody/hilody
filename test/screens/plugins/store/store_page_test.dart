@@ -72,7 +72,8 @@ void main() {
         expect(
           find.text(
             'Plugins run in a sandbox and can only connect to the '
-            'addresses declared when installed.',
+            'addresses declared when installed. Music and covers may load '
+            'from other servers those addresses redirect to.',
           ),
           findsOneWidget,
         );

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_media_load.dart';
+import 'package:kanaru/src/online/data/proxy/install_view.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_fetch.dart'
     show UpstreamResult;
@@ -20,9 +21,10 @@ void main() {
     String path, {
     ProxyLimits limits = const ProxyLimits(),
     Duration left = const Duration(seconds: 5),
+    InstallView? view,
   }) => loadHlsMedia(
     hlsAnswer(path),
-    testView,
+    view ?? testView,
     client: up.client,
     limits: limits,
     clock: () => DateTime.utc(2026, 12, 2),
@@ -56,6 +58,18 @@ void main() {
   test('a segment on an undeclared host is blocked', () async {
     up.text('/media.m3u8', mediaText(host: 'evil.example.org'));
     expect(failureCode(await load('/media.m3u8')), 'blocked-host');
+  });
+
+  test('a playlist redirected to an undeclared host is blocked', () async {
+    // Its segments are on a declared host: the playlist's own host decides.
+    up.text('/moved.m3u8', mediaText(host: 'stream.example.test'));
+    up.answer('/media.m3u8', 302, {
+      'location': 'https://cdn.example.test/moved.m3u8',
+    });
+    final r = await load('/media.m3u8', view: streamOnlyView);
+    expect(failureCode(r), 'blocked-host');
+    expect(up.hits('/moved.m3u8'), 1);
+    expect(okValue(await load('/media.m3u8')).media.segments, isNotEmpty);
   });
 
   test('a variant on an undeclared host is blocked', () async {

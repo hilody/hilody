@@ -5130,7 +5130,7 @@
       }
     }
   },
-  "pluginsSandboxNote": "Plugins run in a sandbox and can only connect to the addresses declared when installed.",
+  "pluginsSandboxNote": "Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.",
   "pluginsNoMatch": "No matching plugins.",
   "pluginsClearFilters": "Clear filters",
   "pluginsLoadFailed": "Couldn't read the plugin list.",
