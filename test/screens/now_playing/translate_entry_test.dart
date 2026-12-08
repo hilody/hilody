@@ -1,3 +1,5 @@
+import 'package:flutter/semantics.dart' show SemanticsAction;
+
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/gestures.dart';
@@ -292,6 +294,19 @@ void main() {
       expect(find.text('Vietnamese'), findsOneWidget);
     });
 
+    testWidgets('a screen reader presses the pill', (tester) async {
+      final opened = <TrackId>[];
+      await _pumpEntries(tester, _Feed(), opened: opened);
+      final handle = tester.ensureSemantics();
+      tester.binding.pipelineOwner.semanticsOwner!.performAction(
+        _node(tester, TranslatePill).id,
+        SemanticsAction.tap,
+      );
+      await tester.pump();
+      expect(opened, hasLength(1));
+      handle.dispose();
+    });
+
     testWidgets('no lyrics: both dimmed and inert, nothing opens', (
       tester,
     ) async {
@@ -304,6 +319,13 @@ void main() {
         expect(_label(tester, of), label);
         expect(_enabled(tester, of), isFalse);
       }
+      expect(
+        _node(
+          tester,
+          TranslatePill,
+        ).getSemanticsData().hasAction(SemanticsAction.tap),
+        isFalse,
+      );
       await tester.tap(find.byType(TranslateButton));
       await tester.tap(find.byType(TranslatePill));
       await tester.pump();

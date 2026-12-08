@@ -43,6 +43,7 @@ class TranslatePill extends ConsumerWidget {
       button: true,
       enabled: enabled,
       label: label,
+      onTap: enabled ? () => unawaited(opener(context, id)) : null,
       child: ExcludeSemantics(
         // KPressable (kanaru_ui) gives the press, hover and focus looks.
         child: DecoratedBox(

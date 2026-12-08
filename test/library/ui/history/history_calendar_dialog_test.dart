@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/library/ui/history/history_calendar_dialog.dart';
@@ -164,6 +165,32 @@ void main() {
     expect(_buttonOn(tester, 'Previous month'), isFalse);
     expect(_buttonOn(tester, 'Next month'), isTrue);
     expect(_enabled(tester, 5), isTrue);
+    handle.dispose();
+  });
+
+  testWidgets('a screen reader picks a day with plays, not one without', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final picked = <DateTime?>[];
+    await _open(
+      tester,
+      year: 2026,
+      plays: _days([
+        [2026, 10, 10, 3],
+      ]),
+      picked: picked,
+    );
+    final off = tester.getSemantics(
+      find.bySemanticsLabel('Sunday, October 11, 2026'),
+    );
+    expect(off.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
+    tester.semantics.performAction(
+      find.semantics.byLabel('Saturday, October 10, 2026, 3 plays'),
+      SemanticsAction.tap,
+    );
+    await tester.pumpAndSettle();
+    expect(picked, [DateTime(2026, 10, 10)]);
     handle.dispose();
   });
 
