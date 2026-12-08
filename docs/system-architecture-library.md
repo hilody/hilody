@@ -1182,6 +1182,10 @@ what the menu showed.
   Description and the Codec). The Codec row shows only when its family differs
   from the format's (`codecDiffersFromFormat`, a table in `song_info_formats.dart`).
   The release date is the full date only when its year equals `tracks.year`.
+  `SongDetails.artistText` is `tracks.artist`, read only when the song has no
+  `track_artists` rows (an online song keeps rows only for artists with an
+  id); the hero and the Artist row show it as plain text then. It is part of
+  the hand-written equality, or an open page would not follow a change.
 - `song_info_view.dart` draws the states (loading bars, gone message, read
   error, groups) with `KInfoGroup` / `KInfoRow` / `KTextLink`; `song_info_rows.dart`
   and `song_info_path_row.dart` map a row spec to a `KInfoRow`;
