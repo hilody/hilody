@@ -37,6 +37,7 @@ class SetupNextButton extends StatelessWidget {
       enabled: enabled,
       label: semanticLabel,
       excludeSemantics: true,
+      onTap: onPressed,
       child: Material(
         color: scheme.primary,
         elevation: enabled ? 3 : 0,

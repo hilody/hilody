@@ -77,7 +77,11 @@ class _ListFieldEditorState extends State<ListFieldEditor>
           hint: field.placeholder ?? '',
           addLabel: l10n.pluginsCfgAddRow,
           removeTooltip: l10n.pluginsCfgRemoveRow,
-          keyboard: field.format == ListFormat.url ? TextInputType.url : null,
+          latin: switch (field.format) {
+            ListFormat.url => KLatinInput.url,
+            ListFormat.text => KLatinInput.code,
+            _ => null,
+          },
           maxRows: max,
           enabled: !widget.env.locked,
           error: error,

@@ -1138,6 +1138,8 @@
     }
   },
   "lyricsTranslateToastOff": "Đã tắt bản dịch",
+  "lyricsToastLyricsOff": "Đã tắt lời bài này",
+  "lyricsToastLyricsOn": "Đã bật lại lời bài này",
   "lyricsTranslateEntryHintDesktop": "Chuột phải hoặc T: bật hoặc tắt bản dịch",
   "lyricsSourceRowRunning": "Đang lấy lời từ {plugin}…",
   "@lyricsSourceRowRunning": {

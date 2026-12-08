@@ -24,7 +24,7 @@ void main() {
         helper: helper,
         error: error,
         enabled: enabled,
-        keyboard: TextInputType.url,
+        latin: KLatinInput.url,
         onSubmitted: onSubmitted,
       ),
     ),

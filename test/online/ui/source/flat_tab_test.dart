@@ -153,12 +153,16 @@ void main() {
     expect(page.retries, 1);
   });
 
-  for (final n in [1, 200, 1000]) {
+  for (final (n, count) in [
+    (1, '1 bài'),
+    (200, '200 bài'),
+    (1000, '1.000 bài'),
+  ]) {
     testWidgets('$n rows: first row, last row, footer and bar', (tester) async {
       await pumpTab(tester, readyPage(loadedFlat(songs(n), ranked: true)));
       expect(tester.takeException(), isNull);
       expect(find.text('Blinding Lights 0'), findsOneWidget);
-      expect(find.text(n == 1 ? '1 bài' : '$n bài'), findsOneWidget);
+      expect(find.text(count), findsOneWidget);
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -9e6));
       await tester.pump();
       expect(tester.takeException(), isNull);

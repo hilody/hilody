@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/ai/domain/conversation/ai_message.dart';
@@ -517,6 +518,20 @@ void main() {
       );
       // The model button and the note's button.
       expect(find.text('Choose a model'), findsNWidgets(2));
+    });
+
+    testWidgets('the model button opens its picker from a screen reader', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpComposer(tester);
+      tester.semantics.performAction(
+        find.semantics.byLabel('Model: m1'),
+        SemanticsAction.tap,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Model · Claude'), findsOneWidget);
+      handle.dispose();
     });
 
     testWidgets('a reinstalled plugin locks the field and offers the picker', (

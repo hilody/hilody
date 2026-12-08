@@ -103,6 +103,7 @@ class TranslateLanguageRow extends ConsumerWidget {
                 label: l10n.lyricsTranslateTarget(targetName),
                 excludeSemantics: true,
                 button: true,
+                onTap: onOpenTarget,
                 child: TextButton(
                   style: TextButton.styleFrom(
                     minimumSize: const Size.fromHeight(KSpace.x8),

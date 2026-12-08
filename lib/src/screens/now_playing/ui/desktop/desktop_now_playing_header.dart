@@ -131,7 +131,7 @@ class _DesktopNowPlayingHeaderState
             ),
             LyricsSourceButton(
               onOpen: () => unawaited(_openLyrics()),
-              onToggle: toggleLyricsOfPlaying(ref),
+              onToggle: toggleLyricsOfPlaying(context, ref),
             ),
             Padding(
               padding: const EdgeInsets.only(left: KSpace.x1),

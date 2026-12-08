@@ -68,6 +68,7 @@ class _AddChoiceDialogState extends State<_AddChoiceDialog> {
           KTextFieldRow(
             controller: _name,
             hint: l10n.pluginsCfgModelNameHint,
+            latin: KLatinInput.code,
             autofocus: true,
             onChanged: (_) => _limit(_name, _maxName),
             onSubmitted: (_) => _submit(),

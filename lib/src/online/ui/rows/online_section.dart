@@ -19,6 +19,7 @@ export 'online_card_open.dart' show PlayCard;
 /// draws a `›` (and makes the title open it) on every section that has a Xem
 /// tất cả page ([sectionHasSeeAll]): a titled shelf, a titled `list` with a
 /// plugin `more` script, or a titled `list` cut to [maxListRows]. Null: none.
+/// [seeAllOnly] names that `›` when it selects a chip ("Chỉ bài hát").
 /// [listKey] names the list a played card belongs to. [page] is the album,
 /// playlist or artist page the section is on (null: none); a tapped shelf song
 /// is named after it.
@@ -34,6 +35,7 @@ List<Widget> onlineSectionSlivers(
   required PlayCard onPlay,
   int? maxListRows,
   VoidCallback? onSeeAll,
+  String? seeAllOnly,
   bool showPlays = false,
 }) {
   final l10n = AppLocalizations.of(context);
@@ -72,7 +74,12 @@ List<Widget> onlineSectionSlivers(
           : section.cards.take(maxListRows).toList();
       return [
         if (section.title != null)
-          sectionTitleSliver(section.title!, gutter, onSeeAll: seeAll),
+          sectionTitleSliver(
+            section.title!,
+            gutter,
+            onSeeAll: seeAll,
+            onlyLabel: seeAllOnly,
+          ),
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: libraryRowGutter(context)),
           sliver: SliverFixedExtentList(
@@ -100,22 +107,28 @@ List<Widget> onlineSectionSlivers(
         listKey: listKey,
         page: page,
         onSeeAll: seeAll,
+        onlyLabel: seeAllOnly,
       );
   }
 }
 
 /// Title row of a section, shared with the lazy section's placeholders.
 /// With [onSeeAll] the title opens the section's Xem tất cả page and a `›`
-/// button sits at its end.
+/// button sits at its end; [onlyLabel] names it when it selects a chip.
 Widget sectionTitleSliver(
   String text,
   double gutter, {
   VoidCallback? onSeeAll,
+  String? onlyLabel,
 }) => SliverPadding(
   padding: EdgeInsets.symmetric(horizontal: gutter),
   sliver: SliverToBoxAdapter(
     child: onSeeAll == null
         ? SectionTitleText(text)
-        : SectionSeeAllTitle(text: text, onSeeAll: onSeeAll),
+        : SectionSeeAllTitle(
+            text: text,
+            onSeeAll: onSeeAll,
+            onlyLabel: onlyLabel,
+          ),
   ),
 );

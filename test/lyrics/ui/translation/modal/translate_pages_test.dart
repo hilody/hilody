@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/domain/translation/translation_status.dart';
 import 'package:kanaru/src/lyrics/state/translation/translation_services_provider.dart';
@@ -100,6 +101,16 @@ void main() {
       },
     );
 
+    testWidgets('"Get more translation plugins" has no fill of its own', (
+      tester,
+    ) async {
+      await _openService(tester);
+      final fill = Theme.of(
+        tester.element(find.text('Get more translation plugins')),
+      ).colorScheme.surfaceContainerLow;
+      expect(fill, Colors.transparent);
+    });
+
     testWidgets('"This song" and "Queue" are disabled, "Every song" is not', (
       tester,
     ) async {
@@ -143,6 +154,20 @@ void main() {
       await host.settle(tester);
       return host;
     }
+
+    testWidgets('a screen reader opens the language page', (tester) async {
+      final handle = tester.ensureSemantics();
+      final host = TranslateHost();
+      await host.turnOn();
+      await host.open(tester);
+      tester.semantics.performAction(
+        find.semantics.byLabel('Translate into Vietnamese'),
+        SemanticsAction.tap,
+      );
+      await host.settle(tester);
+      expect(find.text('Translate into'), findsWidgets);
+      handle.dispose();
+    });
 
     testWidgets('the target is chosen; the app language says so', (
       tester,

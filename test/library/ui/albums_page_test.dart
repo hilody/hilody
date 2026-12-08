@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/data/browse/song_ids_query.dart';
 import 'package:kanaru/src/library/domain/browse/list_sort.dart';
 import 'package:kanaru/src/library/domain/browse/sort_order.dart';
 import 'package:kanaru/src/library/domain/browse/list_view_prefs.dart';
+import 'package:kanaru/src/library/domain/browse/song_scope.dart';
 import 'package:kanaru/src/library/state/browse/list_prefs_providers.dart';
 import 'package:kanaru/src/library/ui/collections/album_tile.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
@@ -160,6 +162,39 @@ void main() {
             .data['title'],
     ];
     expect(titles, ['Amber 1', 'Amber 2', 'Amber 3']);
+    await unmountApp(tester);
+  });
+
+  testWidgets('play on a row follows the sort chosen on the album page', (
+    tester,
+  ) async {
+    final playback = FakePlaybackCommands();
+    final h = await _pump(tester, playback: playback);
+    await tester.tap(byIconButton('List'));
+    await h.settle(tester, rounds: 1);
+    final key = AlbumKey(groupKey('Yan'), groupKey('Amber'));
+    await h.container.read(detailSortOverridesProvider.notifier).set((
+      list: BrowseList.albumTracks,
+      item: key.encode(),
+    ), SortOrder.by(SortCriterion.title, descending: true));
+    await tester.pump();
+    await tester.tap(byIconButton('Play album').at(0)); // Amber
+    await pumpUntil(
+      tester,
+      () => playback.calls.isNotEmpty,
+      what: 'play request',
+    );
+    await settleIo(tester, rounds: 1);
+    final call = playback.calls.single as PlayTracksCall;
+    expect(call.context.label, 'Amber');
+    final ascending = await songIds(
+      h.db,
+      SongScope.album(key),
+      SortOrder.by(SortCriterion.title),
+      '',
+    );
+    expect(ascending.length, 3);
+    expect(call.tracks, ascending.reversed.toList());
     await unmountApp(tester);
   });
 

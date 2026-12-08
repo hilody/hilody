@@ -131,12 +131,12 @@ void main() {
       },
     );
 
-    testWidgets('a locked source: dimmed, quiet colour, state in line 3', (
+    testWidgets('a locked source: dimmed, quiet colour, source in line 3', (
       tester,
     ) async {
       await _pump(tester, [online], sources: lockedSources());
       final card = _cardOf(tester, online.title);
-      expect(card.line3, 'Cần Hilody Pro · Audius');
+      expect(card.line3, 'Audius');
       expect(card.broken, isFalse);
       expect(card.dimmed, isTrue);
     });
@@ -161,7 +161,7 @@ void main() {
       expect(_cardOf(tester, online.title).line3, 'Divide');
       h.sources(lockedSources());
       await tester.pump();
-      expect(_cardOf(tester, online.title).line3, 'Cần Hilody Pro · Audius');
+      expect(_cardOf(tester, online.title).line3, 'Audius');
     });
 
     testWidgets('a missing file wins over the source state', (tester) async {

@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,6 +55,33 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(SetupNextButton));
     expect(taps, 1);
+  });
+
+  testWidgets('a screen reader can press it, but not when disabled', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final handle = tester.ensureSemantics();
+    var taps = 0;
+    await tester.pumpWidget(
+      host(_button(visible: true, onPressed: () => taps++)),
+    );
+    await tester.pumpAndSettle();
+    tester.semantics.performAction(
+      find.semantics.byLabel('Continue'),
+      SemanticsAction.tap,
+    );
+    expect(taps, 1);
+    await tester.pumpWidget(host(_button(visible: true)));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .getSemantics(find.bySemanticsLabel('Continue'))
+          .getSemanticsData()
+          .hasAction(SemanticsAction.tap),
+      isFalse,
+    );
+    handle.dispose();
   });
 
   testWidgets('hidden: not tappable and not in the semantics tree', (

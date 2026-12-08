@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../state/translation/translation_commands.dart';
 import '../../../state/translation/translation_services_provider.dart';
+import '../../lyrics_plain_rows.dart';
 import 'translate_frame.dart';
 import 'translate_links.dart';
 import 'translate_page_parts.dart';
@@ -70,11 +71,13 @@ class TranslateServicePage extends ConsumerWidget {
                     selected: service.installId == current?.installId,
                     onTap: () => _pick(context, ref, service),
                   ),
-                KListRow(
-                  leading: const Icon(KIcons.add),
-                  title: Text(l10n.lyricsTranslateMoreServices),
-                  subtitle: Text(l10n.lyricsTranslateMoreServicesSub),
-                  onTap: () => openTranslateStore(context, ref, control),
+                LyricsPlainRows(
+                  child: KListRow(
+                    leading: const Icon(KIcons.add),
+                    title: Text(l10n.lyricsTranslateMoreServices),
+                    subtitle: Text(l10n.lyricsTranslateMoreServicesSub),
+                    onTap: () => openTranslateStore(context, ref, control),
+                  ),
                 ),
                 const KGap(KSpace.x2),
               ],

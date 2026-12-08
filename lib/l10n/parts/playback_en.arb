@@ -87,10 +87,12 @@
   "@playbackQueueMobileCounts": {
     "placeholders": {
       "position": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "remaining": {
         "type": "String"
@@ -143,7 +145,8 @@
   "@playbackQueueRemovedMany": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -167,7 +170,8 @@
   "@playbackInfoPlays": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -195,7 +199,8 @@
   "@playbackQueuePanelCounts": {
     "placeholders": {
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "remaining": {
         "type": "String"
@@ -206,7 +211,8 @@
   "@playbackQueuePanelShort": {
     "placeholders": {
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -214,7 +220,21 @@
   "@playbackQueuePlayingAt": {
     "placeholders": {
       "position": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "playbackQueueMobileShort": "{position}/{total}",
+  "@playbackQueueMobileShort": {
+    "placeholders": {
+      "position": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -342,7 +362,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLocked": "Skipped “{title}”: needs Hilody Pro",
+  "playbackNoticeSkippedLocked": "Skipped “{title}”: can't play",
   "@playbackNoticeSkippedLocked": {
     "placeholders": {
       "title": {
@@ -350,7 +370,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLockedMany": "Skipped “{title}” and {others} more: need Hilody Pro",
+  "playbackNoticeSkippedLockedMany": "Skipped “{title}” and {others} more: can't play",
   "@playbackNoticeSkippedLockedMany": {
     "placeholders": {
       "title": {

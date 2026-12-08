@@ -294,6 +294,14 @@
       }
     }
   },
+  "onlineSeeOnlyKind": "Chỉ {title}",
+  "@onlineSeeOnlyKind": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "onlineEndOfList": "Hết danh sách",
   "onlineTopSongsTitle": "Bài nổi bật",
   "onlineDetailSongCount": "{count, plural, other{{count} bài}}",

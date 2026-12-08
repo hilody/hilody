@@ -87,10 +87,12 @@
   "@playbackQueueMobileCounts": {
     "placeholders": {
       "position": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "remaining": {
         "type": "String"
@@ -143,7 +145,8 @@
   "@playbackQueueRemovedMany": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -167,7 +170,8 @@
   "@playbackInfoPlays": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -195,7 +199,8 @@
   "@playbackQueuePanelCounts": {
     "placeholders": {
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "remaining": {
         "type": "String"
@@ -206,7 +211,8 @@
   "@playbackQueuePanelShort": {
     "placeholders": {
       "total": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -214,7 +220,21 @@
   "@playbackQueuePlayingAt": {
     "placeholders": {
       "position": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "playbackQueueMobileShort": "{position}/{total}",
+  "@playbackQueueMobileShort": {
+    "placeholders": {
+      "position": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -342,7 +362,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLocked": "Bỏ qua “{title}”: cần Hilody Pro",
+  "playbackNoticeSkippedLocked": "Bỏ qua “{title}”: không phát được",
   "@playbackNoticeSkippedLocked": {
     "placeholders": {
       "title": {
@@ -350,7 +370,7 @@
       }
     }
   },
-  "playbackNoticeSkippedLockedMany": "Bỏ qua “{title}” và {others} bài nữa: cần Hilody Pro",
+  "playbackNoticeSkippedLockedMany": "Bỏ qua “{title}” và {others} bài nữa: không phát được",
   "@playbackNoticeSkippedLockedMany": {
     "placeholders": {
       "title": {

@@ -26,6 +26,19 @@ void main() {
     expect(find.textContaining('1/6'), findsOneWidget);
   });
 
+  testWidgets('mobile counts without a time left: position/total only', (
+    tester,
+  ) async {
+    await pumpWithPlayer(
+      tester,
+      const QueueCounts(mobile: true),
+      overrides: [
+        queueRemainingProvider.overrideWith((ref) => const Stream.empty()),
+      ],
+    );
+    expect(find.text('1/6'), findsOneWidget);
+  });
+
   testWidgets('panel counts: total · time left, position in the tooltip', (
     tester,
   ) async {

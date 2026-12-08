@@ -167,17 +167,29 @@ class _SearchingGlyph extends StatelessWidget {
 }
 
 /// A right-click handler for [LyricsSourceButton.onToggle]: turns the playing
-/// song's lyrics off, or back to automatic when they are off.
-VoidCallback toggleLyricsOfPlaying(WidgetRef ref) => () {
+/// song's lyrics off, or back to automatic when they are off, and says so in a
+/// snack bar once the write succeeded. A refused write is logged and says
+/// nothing (the choice did not change).
+VoidCallback toggleLyricsOfPlaying(BuildContext context, WidgetRef ref) =>
+    () => unawaited(_toggleLyrics(context, ref));
+
+Future<void> _toggleLyrics(BuildContext context, WidgetRef ref) async {
   final playing = ref.read(playingLyricsProvider);
   final id = playing.trackId;
   if (id == null) return;
-  final write = ref
-      .read(lyricsChoiceCommandsProvider)
-      .toggle(id, currentlyOff: playing.lyrics is LyricsOff);
-  unawaited(
-    write.catchError((Object error, StackTrace stack) {
-      _log.warning('lyrics toggle failed', error, stack);
-    }),
+  final l10n = AppLocalizations.of(context);
+  final turningOff = playing.lyrics is! LyricsOff;
+  try {
+    await ref
+        .read(lyricsChoiceCommandsProvider)
+        .toggle(id, currentlyOff: !turningOff);
+  } on Object catch (error, stack) {
+    _log.warning('lyrics toggle failed', error, stack);
+    return;
+  }
+  if (!context.mounted) return;
+  showAppSnackBar(
+    context,
+    turningOff ? l10n.lyricsToastLyricsOff : l10n.lyricsToastLyricsOn,
   );
-};
+}

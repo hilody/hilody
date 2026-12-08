@@ -46,7 +46,7 @@ class QueueCounts extends ConsumerWidget {
     final left = remaining == null ? null : formatRemaining(l10n, remaining);
     final text = mobile
         ? (left == null
-              ? '$position/$total'
+              ? l10n.playbackQueueMobileShort(position, total)
               : l10n.playbackQueueMobileCounts(position, total, left))
         : (left == null
               ? l10n.playbackQueuePanelShort(total)

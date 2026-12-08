@@ -387,7 +387,7 @@ void main() {
       );
     }
     await h.settle(tester);
-    expect(find.text('1500 songs'), findsOneWidget);
+    expect(find.text('1,500 songs'), findsOneWidget);
     expect(find.byType(SongTile).evaluate().length, lessThan(60));
     expect(find.text('Song 0000'), findsOneWidget);
     await unmountApp(tester);

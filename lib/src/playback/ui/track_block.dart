@@ -37,7 +37,8 @@ class TrackBlock {
     required this.message,
   });
 
-  /// The state, for the third line (source name included when known).
+  /// For the third line: the state with the source name when known, or the
+  /// source name alone for a source past the Free limit.
   final String line;
 
   /// Needs the user to act (the plugin is gone): the third line is in the
@@ -69,9 +70,8 @@ TrackBlock? trackBlockOf(
           : l10n.libraryRowPluginGoneTap(name),
     ),
     TrackSourceState.locked => TrackBlock(
-      line: name == null
-          ? l10n.libraryRowNeedsProBare
-          : l10n.libraryRowNeedsPro(name),
+      // Only the source: a Pro text on every row would nag. A tap names Pro.
+      line: name ?? l10n.libraryRowCannotPlay,
       broken: false,
       message: l10n.onlineSourcesFreeLine,
     ),
@@ -79,7 +79,8 @@ TrackBlock? trackBlockOf(
 }
 
 /// "Source: Audius" for screen readers, on every online row; null for a
-/// local song or when the plugin's name is unknown.
+/// local song or when the plugin's name is unknown. A locked source adds that
+/// the song can't play: its third line shows that only by being dimmed.
 String? sourceNoteOf(
   AppLocalizations l10n,
   TrackInfo info,
@@ -87,7 +88,10 @@ String? sourceNoteOf(
 ) {
   if (info.remote == null || source == null) return null;
   final name = _nameOf(source);
-  return name == null ? null : l10n.libraryRowSourceNote(name);
+  if (name == null) return null;
+  return source.state == TrackSourceState.locked
+      ? l10n.libraryRowSourceNoteCannotPlay(name)
+      : l10n.libraryRowSourceNote(name);
 }
 
 String? _nameOf(TrackSource source) {

@@ -211,6 +211,9 @@ void main() {
           '1 bài',
           '0 bài',
           '1000 songs',
+          '1,000 songs',
+          '2400 bài',
+          '2.400 bài',
           ' 24 songs ',
         ]) {
           expect(line(_vi, 'selection', label: label), 'Từ các bài đã chọn');
@@ -218,6 +221,10 @@ void main() {
             line(_en, 'selection', label: label),
             'From the selected songs',
           );
+        }
+        // Not counts: a name with a number, a wrong plural, a misplaced group.
+        for (final name in ['Top 40', '24 song', '2,40 songs', '1.00 bài']) {
+          expect(line(_en, 'selection', label: name), 'From $name');
         }
         expect(line(_vi, 'selection'), 'Từ các bài đã chọn');
         expect(line(_vi, 'selection', label: ''), 'Từ các bài đã chọn');

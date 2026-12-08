@@ -531,7 +531,8 @@ the queue and the player skips them with one notice. `TrackInfo.remote` carries
 the install id and account, so rows read the state from `RemoteSources`
 (`remoteSourcesProvider`, selected per row) and show it through `trackBlockOf`
 (`playback/ui/track_block.dart`, the only place from state to words): dimmed,
-the state as line 3 (a time or count in front in History and Most played), a
+the state as line 3 (a time or count in front in History and Most played; a
+source past the Free limit shows only its name there, Pro is named on a tap), a
 tap says why instead of playing. A list in which **every** song is blocked is
 refused by the player's start guard (see the playback doc), so no button can
 replace the running queue with it; `playIds` answers `false` then.
@@ -602,7 +603,7 @@ store). Strings: arb part `savedqueue` (prefix `savedQueue`); the nav label is
   library key; an online page is no library item). Rows saved before that hold
   kind `selection` with the plugin or assistant name as label: a `selection`
   label that is not a song count (`isSelectionCountLabel`: the `librarySongCount`
-  text of any supported language for the number in it) is shown as `From <name>`;
+  text of any supported language for the number in it, with or without its digit grouping: `2.400 bài` and `2400 bài`) is shown as `From <name>`;
   a count, null or blank label stays `From the selected songs`. No migration.
 - **One queue** (`saved_queue_page.dart`): `HistoryPageFrame.layout` with
   `showBack: true` (a sub-page on both shells), tinted by the first cover. The

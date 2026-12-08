@@ -94,6 +94,19 @@ String? readRegexp(Object? value) {
   return value;
 }
 
+/// Key of the host-defined free-text note of an `ai-translate` plugin (the
+/// user's own instruction). It is a `text` input that holds prose.
+const instructionFieldKey = 'customInstruction';
+
+/// Whether [field] is that instruction note. The settings form types prose
+/// into it normally, unlike the other single-line `text` inputs (keys, ids,
+/// addresses), which are Latin-only. The field model does not know the plugin
+/// type, so the key decides.
+bool isInstructionField(ConfigField field) =>
+    field is InputField &&
+    field.key == instructionFieldKey &&
+    field.format == InputFormat.text;
+
 /// An `ai-translate` plugin must declare the fields its settings screen is
 /// built around: `model` and `style` (single selects with options, or `custom`
 /// for the model) and `customInstruction` (a plain text input). A custom
@@ -116,9 +129,9 @@ void requireTuneFields(List<ConfigField> config) {
   }
   final model = find('model') as SelectField;
   if (model.custom && !model.required) invalid('config.model.required');
-  final instruction = find('customInstruction');
+  final instruction = find(instructionFieldKey);
   if (instruction is! InputField || instruction.format != InputFormat.text) {
-    invalid('config.customInstruction');
+    invalid('config.$instructionFieldKey');
   }
 }
 

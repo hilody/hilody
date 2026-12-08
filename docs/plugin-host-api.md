@@ -502,6 +502,10 @@ A plugin of type `ai-chat` declares one script, `chat`. `execute(input)` runs as
 | `empty` | `invalidResponse` | The model returned nothing |
 | `server` | `server` | Provider or plugin failure |
 
+## Settings inputs
+
+A single-line `input` with `format: text` (and the items of a `list` of `text`) is Latin-only in the app: the keyboard asks for plain characters and the input method does not autocorrect, suggest or learn from it, so Vietnamese typing (Telex) does not apply. Use it for keys, ids and addresses. Prose, such as a prompt or a note, uses `format: multiline`. The one exception is `customInstruction` of an `ai-translate` plugin: the host requires it as `text` and the app keeps normal typing in it.
+
 ## What is absent
 
 `XMLHttpRequest`, `WebSocket`, `require`, `import`, `setTimeout` and

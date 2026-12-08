@@ -4,7 +4,8 @@
   "@historyHeroPlays": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -12,7 +13,8 @@
   "@historyHeroSongsSince": {
     "placeholders": {
       "songs": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "date": {
         "type": "String"
@@ -26,7 +28,8 @@
         "type": "String"
       },
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -38,7 +41,8 @@
   "@historyDayPlays": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -74,7 +78,8 @@
   "@historyRemoved": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -116,7 +121,8 @@
   "@historyCleared": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -125,7 +131,8 @@
   "@historyDeleteDayBody": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "date": {
         "type": "String"
@@ -144,7 +151,8 @@
   "@historyFilterMatches": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -152,7 +160,8 @@
   "@historyFilterCapped": {
     "placeholders": {
       "max": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -173,7 +182,8 @@
   "@historyTrackListHeader": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -304,10 +314,12 @@
   "@historyMostPlayedHeroTotals": {
     "placeholders": {
       "songs": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "plays": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },
@@ -315,7 +327,8 @@
   "@historyMostPlayedPlays": {
     "placeholders": {
       "count": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },

@@ -352,22 +352,6 @@
   },
   "pluginsPkgFromLink": "Từ đường dẫn",
   "pluginsPkgSendTo": "Gửi dữ liệu tới",
-  "pluginsPkgWildcard": "{labels}: chỉ plugin nguồn nhạc được khai kiểu này (tối đa 10).",
-  "@pluginsPkgWildcard": {
-    "placeholders": {
-      "labels": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPkgWildcardHost": "Mọi tên miền con của {domain}",
-  "@pluginsPkgWildcardHost": {
-    "placeholders": {
-      "domain": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsPkgUserEndpoint": "Địa chỉ bạn nhập ở ô {field}",
   "@pluginsPkgUserEndpoint": {
     "placeholders": {
@@ -865,17 +849,6 @@
   },
   "pluginsPageNoUpdatesFile": "Plugin này cài từ file nên không có cập nhật. Hãy gỡ rồi cài file mới.",
   "pluginsPageNoUpdatesLink": "Plugin này cài từ đường dẫn nên không có cập nhật. Hãy gỡ rồi cài bản mới.",
-  "pluginsPageWildcardLine": "{label} ({host})",
-  "@pluginsPageWildcardLine": {
-    "placeholders": {
-      "label": {
-        "type": "String"
-      },
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsPageNotEntered": "(chưa nhập)",
   "pluginsPageEndpointLine": "Địa chỉ bạn nhập ở ô {field}: {hosts}",
   "@pluginsPageEndpointLine": {

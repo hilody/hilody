@@ -35,13 +35,13 @@ void main() {
       expect(block.message, 'Plugin Audius đã gỡ.');
     });
 
-    test('locked: needs Pro, with the existing Free sentence', () {
+    test('locked: only the source name, Pro is named on a tap', () {
       final block = trackBlockOf(
         vi,
         song,
         source(TrackSourceState.locked, 'ZingMP3'),
       )!;
-      expect(block.line, 'Cần Hilody Pro · ZingMP3');
+      expect(block.line, 'ZingMP3');
       expect(block.broken, isFalse);
       expect(block.message, vi.onlineSourcesFreeLine);
     });
@@ -51,7 +51,7 @@ void main() {
       expect(removed.line, 'Plugin removed · Audius');
       expect(removed.message, 'Plugin Audius was removed.');
       final locked = trackBlockOf(en, song, source(TrackSourceState.locked))!;
-      expect(locked.line, 'Needs Hilody Pro · Audius');
+      expect(locked.line, 'Audius');
     });
 
     for (final name in [null, '']) {
@@ -68,13 +68,19 @@ void main() {
           song,
           source(TrackSourceState.locked, name),
         )!;
-        expect(locked.line, 'Cần Hilody Pro');
+        expect(locked.line, 'Không phát được');
         expect(removed.line + locked.line, isNot(contains('·')));
       });
     }
   });
 
   group('sourceNoteOf', () {
+    test('a locked source says that the song cannot play', () {
+      final locked = source(TrackSourceState.locked);
+      expect(sourceNoteOf(vi, song, locked), 'Nguồn: Audius, không phát được');
+      expect(sourceNoteOf(en, song, locked), "Source: Audius, can't play");
+    });
+
     test('every online song names its source, also one that plays', () {
       expect(
         sourceNoteOf(vi, song, source(TrackSourceState.available)),

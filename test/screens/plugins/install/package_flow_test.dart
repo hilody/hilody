@@ -236,10 +236,8 @@ void main() {
           onTap: (c) => _open(c, ops),
         );
         expect(find.text('www.tube.com'), findsOneWidget);
-        expect(
-          find.textContaining('Every subdomain of cdn.tube.com'),
-          findsWidgets,
-        );
+        expect(find.text('*.cdn.tube.com'), findsOneWidget);
+        expect(find.textContaining('subdomain'), findsNothing);
         expect(find.text('Address you enter in Server'), findsOneWidget);
         expect(find.text('No fixed address.'), findsNothing);
       });

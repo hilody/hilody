@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/config/config_field.dart';
 import '../../../plugins/domain/config/config_input_checks.dart';
+import '../../../plugins/domain/package/manifest_rules.dart'
+    show isInstructionField;
 import 'config_env.dart';
 import 'config_texts.dart';
 
@@ -235,7 +237,12 @@ class _TextFieldEditorState extends State<TextFieldEditor>
       error: error,
       enabled: !widget.env.locked,
       isRequired: field.required,
-      keyboard: field.format == InputFormat.url ? TextInputType.url : null,
+      latin: switch (field.format) {
+        InputFormat.url => KLatinInput.url,
+        InputFormat.text when isInstructionField(field) => null,
+        InputFormat.text => KLatinInput.code,
+        _ => null,
+      },
       rows: multiline ? (field.rows ?? 3) : null,
       number: numeric
           ? KNumberSpec(

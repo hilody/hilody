@@ -226,6 +226,59 @@ void main() {
     expect(tester.getSize(find.byType(TextField)).height, 48);
   });
 
+  testWidgets('latin text asks for plain input, ordinary text keeps help', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        Column(
+          children: [
+            KTextFieldRow(
+              label: 'Url',
+              controller: controller,
+              latin: KLatinInput.url,
+            ),
+            KTextFieldRow(
+              label: 'Key',
+              controller: TextEditingController(),
+              latin: KLatinInput.code,
+            ),
+            KTextFieldRow(label: 'Name', controller: TextEditingController()),
+          ],
+        ),
+      ),
+    );
+    final fields = tester
+        .widgetList<TextField>(find.byType(TextField))
+        .toList();
+    expect(fields[0].keyboardType, TextInputType.url);
+    expect(fields[1].keyboardType, TextInputType.visiblePassword);
+    for (final f in fields.take(2)) {
+      expect(f.autocorrect, isFalse);
+      expect(f.enableSuggestions, isFalse);
+      expect(f.enableIMEPersonalizedLearning, isFalse);
+    }
+    expect(fields[2].autocorrect, isTrue);
+    expect(fields[2].enableSuggestions, isTrue);
+    expect(fields[2].enableIMEPersonalizedLearning, isTrue);
+  });
+
+  testWidgets('a multi-line field ignores latin', (tester) async {
+    await tester.pumpWidget(
+      host(
+        KTextFieldRow(
+          label: 'P',
+          controller: controller,
+          rows: 3,
+          latin: KLatinInput.code,
+        ),
+      ),
+    );
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.keyboardType, TextInputType.multiline);
+    expect(field.autocorrect, isTrue);
+  });
+
   testWidgets('helper keeps its line breaks', (tester) async {
     await tester.pumpWidget(
       host(

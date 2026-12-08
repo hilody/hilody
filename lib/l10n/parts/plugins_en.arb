@@ -352,22 +352,6 @@
   },
   "pluginsPkgFromLink": "From link",
   "pluginsPkgSendTo": "Sends data to",
-  "pluginsPkgWildcard": "{labels}: only music source plugins may declare this (up to 10).",
-  "@pluginsPkgWildcard": {
-    "placeholders": {
-      "labels": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPkgWildcardHost": "Every subdomain of {domain}",
-  "@pluginsPkgWildcardHost": {
-    "placeholders": {
-      "domain": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsPkgUserEndpoint": "Address you enter in {field}",
   "@pluginsPkgUserEndpoint": {
     "placeholders": {
@@ -865,17 +849,6 @@
   },
   "pluginsPageNoUpdatesFile": "This plugin was installed from a file, so it gets no updates. Remove it and install the new file.",
   "pluginsPageNoUpdatesLink": "This plugin was installed from a link, so it gets no updates. Remove it and install the new version.",
-  "pluginsPageWildcardLine": "{label} ({host})",
-  "@pluginsPageWildcardLine": {
-    "placeholders": {
-      "label": {
-        "type": "String"
-      },
-      "host": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsPageNotEntered": "(not entered)",
   "pluginsPageEndpointLine": "Address you enter in {field}: {hosts}",
   "@pluginsPageEndpointLine": {

@@ -154,6 +154,7 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
       label: enabled
           ? '$full, ${AppLocalizations.of(context).historyHeroPlays(plays)}'
           : full,
+      onTap: enabled ? () => Navigator.of(context).pop(date) : null,
       child: InkResponse(
         key: ValueKey('history-calendar-day-$day'),
         onTap: enabled ? () => Navigator.of(context).pop(date) : null,

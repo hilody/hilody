@@ -7,6 +7,7 @@ import '../../icons/k_icons.dart';
 import '../../layout/form_factor.dart';
 import '../../tokens/k_space.dart';
 import 'k_field_row_view.dart';
+import 'k_latin_input.dart';
 
 /// Editable rows of short text: a **list** (one field per row) or a **map**
 /// (a name field and a value field per row). One widget for both.
@@ -38,7 +39,7 @@ class KFieldRows extends StatefulWidget {
     required String this.hint,
     required this.addLabel,
     required this.removeTooltip,
-    this.keyboard,
+    this.latin,
     this.maxRows = 50,
     this.enabled = true,
     this.error,
@@ -67,7 +68,7 @@ class KFieldRows extends StatefulWidget {
     this.rowErrors = const {},
   }) : labels = [nameLabel, valueLabel],
        hint = null,
-       keyboard = null,
+       latin = null,
        values = [
          for (final (n, v) in values) [n, v],
        ],
@@ -80,7 +81,9 @@ class KFieldRows extends StatefulWidget {
   final String? hint;
   final String addLabel;
   final String removeTooltip;
-  final TextInputType? keyboard;
+
+  /// Latin-only text in every field of a list, see [KLatinInput].
+  final KLatinInput? latin;
   final int maxRows;
 
   /// False dims every field and button.
@@ -232,7 +235,7 @@ class _KFieldRowsState extends State<KFieldRows> {
             flexes: flexes,
             stacked: stacked,
             enabled: widget.enabled,
-            keyboard: widget.keyboard,
+            latin: widget.latin,
             invalid: widget.invalidRows.contains(positions[i]),
             error: widget.rowErrors[positions[i]],
             removeTooltip: widget.removeTooltip,
