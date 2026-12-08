@@ -117,6 +117,9 @@ class _ComposerButtonsState extends ConsumerState<ComposerButtons> {
                 label: l10n.aiChatModelLabel(modelText),
                 excludeSemantics: true,
                 enabled: view.modelPickerEnabled,
+                onTap: view.modelPickerEnabled
+                    ? () => showModelPicker(context, ref, anchor: _modelKey)
+                    : null,
                 child: TextButton(
                   onPressed: view.modelPickerEnabled
                       ? () => showModelPicker(context, ref, anchor: _modelKey)
