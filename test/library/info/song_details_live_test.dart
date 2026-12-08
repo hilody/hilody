@@ -117,5 +117,39 @@ void main() {
       await pumpEventQueue();
       expect(seen.last, isNull);
     });
+
+    test(
+      'the stored link and the source account of an online song emit',
+      () async {
+        final plugin = await addSource(
+          db,
+          kind: SourceKind.plugin,
+          root: 'inst',
+        );
+        final id = await addTrack(
+          db,
+          plugin,
+          locator: 'song-1',
+          status: TrackStatus.remote,
+        );
+        seen = [];
+        sub = watchSongDetails(db, TrackId(id)).listen(seen.add);
+        addTearDown(sub.cancel);
+        await pumpEventQueue();
+        expect(seen.last!.remote!.webUrl, isNull);
+
+        await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+          const TracksCompanion(webUrl: Value('https://music.audius.co/x')),
+        );
+        await pumpEventQueue();
+        expect(seen.last!.remote!.webUrl, 'https://music.audius.co/x');
+
+        await (db.update(db.sources)..where((t) => t.id.equals(plugin))).write(
+          const SourcesCompanion(account: Value('install:9')),
+        );
+        await pumpEventQueue();
+        expect(seen.last!.remote!.account, 'install:9');
+      },
+    );
   });
 }

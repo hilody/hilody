@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 
 import '../../../media/domain/library_keys.dart';
+import '../../../media/domain/remote_track_info.dart';
 import '../../../media/domain/track_id.dart';
 import '../browse/menu_targets.dart';
 import 'release_date.dart';
@@ -49,6 +50,7 @@ class SongDetails {
     this.bitDepth,
     this.channels,
     this.path,
+    this.remote,
     this.sourceName,
     this.sourceRoot,
     this.sizeBytes,
@@ -113,6 +115,10 @@ class SongDetails {
   /// mounted local root.
   final String? path;
 
+  /// Where an online song came from and the links the plugin gave (as
+  /// stored); null for a local song and for a plugin row without a source.
+  final RemoteTrackInfo? remote;
+
   /// For navigation only: `songCount` is not counted and stays 0.
   final FolderRef folder;
   final String? sourceName;
@@ -165,6 +171,7 @@ class SongDetails {
     bitDepth,
     channels,
     path,
+    remote,
     folder,
     sourceName,
     sourceRoot,

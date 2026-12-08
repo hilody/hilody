@@ -1186,6 +1186,19 @@ what the menu showed.
   `track_artists` rows (an online song has none: the artists that have an id
   are in `track_details.extra_tags` under `online`); the hero and the Artist row show it as plain text then. It is part of
   the hand-written equality, or an open page would not follow a change.
+- Online songs: `SongDetails.remote` (`RemoteTrackInfo?`: plugin install id,
+  `sources.account`, locator, the stored cover and web links; from `s.root`,
+  `s.account`, `s.kind`; null for a local song) is in the equality too. The
+  online facts come through the port `ui/menus/online_song_entry.dart`
+  (`OnlineSongEntry`, `onlineSongEntryProvider`, default null): for an
+  `OnlineSongKey` (id, `remote`, artist text, album name) the family
+  `onlineSongLinksProvider` gives `OnlineSongLinks`: the artist text as ordered
+  pieces `{text, place?}`, the album `{name, place?}` and the usable web link
+  or null; `OnlinePlace` is the router location plus the name the opened page
+  gets. It is a watched provider, never a one-time read: a page watches it, so
+  plugin removal, lock, update, reinstall and changed ids reach it. Without the
+  port the texts are plain and there is no link. `library` does not import
+  `online`; the implementation is in the online module.
 - `song_info_view.dart` draws the states (loading bars, gone message, read
   error, groups) with `KInfoGroup` / `KInfoRow` / `KTextLink`; `song_info_rows.dart`
   and `song_info_path_row.dart` map a row spec to a `KInfoRow`;

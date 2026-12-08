@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../../database/database.dart';
 import '../../../media/domain/library_keys.dart';
+import '../../../media/domain/remote_track_info.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../domain/browse/menu_targets.dart';
@@ -18,7 +19,9 @@ import '../track_path_sql.dart';
 /// rerun this query on every playlist edit.
 const _detailsSql =
     'SELECT t.*, td.comment, td.extra_tags, td.lrc_locator, '
-    's.uid AS source_uid, s.name AS source_name, m.root AS mount_root, '
+    's.uid AS source_uid, s.name AS source_name, s.kind AS source_kind, '
+    's.root AS plugin_root, s.account AS plugin_account, '
+    'm.root AS mount_root, '
     '$trackDirSql AS dir, ps.play_count, ps.skip_count, ps.first_played_at, '
     'ps.last_played_at, '
     '(SELECT g.genre_key FROM track_genres g WHERE g.track_id = t.id '
@@ -86,6 +89,7 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
   final titleKey = r.readNullable<String>('album_title_key');
   final albumArtist = r.readNullable<String>('album_artist');
   final remote = r.read<String>('status') == 'remote';
+  final pluginRoot = r.readNullable<String>('plugin_root');
   return SongDetails(
     id: TrackId(r.read<int>('id')),
     title: r.read<String>('title'),
@@ -137,6 +141,21 @@ SongDetails _build(QueryRow r, List<ArtistRef> artists) {
       name: dir.isEmpty ? sourceName : dir.substring(dir.lastIndexOf('/') + 1),
       songCount: 0,
     ),
+    // Only a plugin source gives an origin; its links are the stored ones,
+    // judged by whoever shows them.
+    remote:
+        remote &&
+            r.read<String>('source_kind') == 'plugin' &&
+            pluginRoot != null
+        ? RemoteTrackInfo(
+            sourceId: r.read<int>('source_id'),
+            installId: pluginRoot,
+            account: r.readNullable<String>('plugin_account'),
+            locator: locator,
+            coverUrl: r.readNullable<String>('cover_url'),
+            webUrl: r.readNullable<String>('web_url'),
+          )
+        : null,
     sourceName: sourceName,
     sourceRoot: base,
     sizeBytes: r.readNullable<int>('size_bytes'),
