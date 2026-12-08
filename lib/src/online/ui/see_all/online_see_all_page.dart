@@ -25,7 +25,6 @@ import '../search/online_locations.dart';
 import '../search/online_source_gate.dart';
 import '../source/flat_tab.dart';
 import '../states/paged_play.dart';
-import '../states/readable_width.dart';
 import 'section_gone.dart';
 
 /// The Xem tất cả page of one section: every card the section loaded, drawn
@@ -174,33 +173,31 @@ class _LoadedState extends ConsumerState<_Loaded> {
       title: section.title,
       titleInContent: false,
       fallback: OnlineLocations.root,
-      child: ReadableWidth(
-        child: CustomScrollView(
-          slivers: [
-            ...flatTabSlivers(
+      child: CustomScrollView(
+        slivers: [
+          ...flatTabSlivers(
+            context,
+            tab,
+            tab.content as TabFlat,
+            listKey: listKey,
+            installId: widget.installId,
+            sourceName: widget.sourceName,
+            onPlay: (card) => _playAt(indexOfCard(_queue, card)),
+            onPlayAll: () => _playAt(0),
+            onShuffle: () => playPagedShuffle(
               context,
-              tab,
-              tab.content as TabFlat,
-              listKey: listKey,
+              ref,
               installId: widget.installId,
+              listKey: listKey,
+              page: _page,
               sourceName: widget.sourceName,
-              onPlay: (card) => _playAt(indexOfCard(_queue, card)),
-              onPlayAll: () => _playAt(0),
-              onShuffle: () => playPagedShuffle(
-                context,
-                ref,
-                installId: widget.installId,
-                listKey: listKey,
-                page: _page,
-                sourceName: widget.sourceName,
-                queue: _queue,
-                mounted: () => mounted,
-              ),
-              onRetry: () {},
+              queue: _queue,
+              mounted: () => mounted,
             ),
-            const SelectionInsetSliver(),
-          ],
-        ),
+            onRetry: () {},
+          ),
+          const SelectionInsetSliver(),
+        ],
       ),
     );
   }

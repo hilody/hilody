@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/browse/library_list_scaffold.dart';
+import 'skeleton_title_bar.dart';
 import '../../../library/ui/collections/album_tile.dart'
     show albumCardMaxWidth, albumCardSpacing;
 
@@ -29,7 +30,9 @@ class PagedListSkeleton extends StatelessWidget {
     container: true,
     label: AppLocalizations.of(context).onlineLoading,
     child: ExcludeSemantics(
-      child: CustomScrollView(slivers: grid ? _gridSlivers(context) : _rowSlivers(context)),
+      child: CustomScrollView(
+        slivers: grid ? _gridSlivers(context) : _rowSlivers(context),
+      ),
     ),
   );
 
@@ -45,7 +48,7 @@ class PagedListSkeleton extends StatelessWidget {
               height: KListSortFilterBar.height,
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: KSkeletonLine(fontSize: 14, widthFactor: 0.3),
+                child: SkeletonTitleBar(fontSize: 14),
               ),
             ),
           ),
@@ -69,7 +72,9 @@ class PagedListSkeleton extends StatelessWidget {
           itemCount: tiles,
           maxTileWidth: albumCardMaxWidth,
           spacing: albumCardSpacing,
-          footerExtent: KGridCard.footerExtent(MediaQuery.textScalerOf(context)),
+          footerExtent: KGridCard.footerExtent(
+            MediaQuery.textScalerOf(context),
+          ),
           padding: EdgeInsets.symmetric(horizontal: libraryGutter(context)),
           itemBuilder: (_, _) => Column(
             key: tileKey,

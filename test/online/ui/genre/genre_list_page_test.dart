@@ -63,18 +63,19 @@ void main() {
     expect(work.dy, greaterThan(chill.dy));
   });
 
-  testWidgets('desktop shows three columns, 1280 x 800', (tester) async {
+  testWidgets('desktop adds columns with the width, 1280 x 800', (
+    tester,
+  ) async {
     await _open(tester, width: 1280);
     final chill = tester.getTopLeft(find.text('Chill'));
     final focus = tester.getTopLeft(find.text('Focus'));
     final work = tester.getTopLeft(find.text('Workout'));
     final sleep = tester.getTopLeft(find.text('Sleep'));
+    // Four tiles fit one row, where three did at the old 720 column.
     expect(chill.dy, focus.dy);
     expect(focus.dy, work.dy);
-    // The fourth tile wraps to the next row, under the first.
-    expect(sleep.dy, greaterThan(chill.dy));
-    expect(sleep.dx, chill.dx);
-    // The grid stays inside the readable width.
+    expect(work.dy, sleep.dy);
+    // The grid spans the window between the gutters, not a readable column.
     final tiles = find.byType(KColorTile);
     var left = double.infinity;
     var right = 0.0;
@@ -83,7 +84,9 @@ void main() {
       if (r.left < left) left = r.left;
       if (r.right > right) right = r.right;
     }
-    expect(right - left, lessThanOrEqualTo(KLayout.readable));
+    expect(left, 24);
+    expect(right, lessThanOrEqualTo(1280 - 24));
+    expect(right, greaterThan(KLayout.readable));
   });
 
   testWidgets('a tile tap opens the genre with the tapped genre as extra', (

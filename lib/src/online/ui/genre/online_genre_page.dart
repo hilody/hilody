@@ -21,7 +21,6 @@ import '../see_all/section_opener.dart';
 import '../search/online_source_gate.dart';
 import '../states/paged_page_body.dart';
 import '../states/paged_play.dart';
-import '../states/readable_width.dart';
 import '../states/results_skeleton.dart';
 import 'genre_head_line.dart';
 
@@ -123,40 +122,38 @@ class _LoadedState extends ConsumerState<_Loaded> {
       title: failed ? '' : title,
       titleInContent: false,
       fallback: OnlineLocations.root,
-      child: ReadableWidth(
-        child: PagedPageBody(
-          state: state,
-          controller: controller,
-          title: title,
+      child: PagedPageBody(
+        state: state,
+        controller: controller,
+        title: title,
+        installId: widget.installId,
+        sourceName: widget.sourceName,
+        listKey: _listKey,
+        page: null,
+        skeleton: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(child: head),
+            const SliverToBoxAdapter(child: ResultsSkeleton()),
+          ],
+        ),
+        head: head,
+        emptyMessage: l10n.onlineDetailEmpty,
+        onPlay: (card) => _playAt(indexOfCard(_queue, card)),
+        onPlayAll: () => _playAt(0),
+        onShuffle: () => playPagedShuffle(
+          context,
+          ref,
           installId: widget.installId,
-          sourceName: widget.sourceName,
           listKey: _listKey,
           page: null,
-          skeleton: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(child: head),
-              const SliverToBoxAdapter(child: ResultsSkeleton()),
-            ],
-          ),
-          head: head,
-          emptyMessage: l10n.onlineDetailEmpty,
-          onPlay: (card) => _playAt(indexOfCard(_queue, card)),
-          onPlayAll: () => _playAt(0),
-          onShuffle: () => playPagedShuffle(
-            context,
-            ref,
-            installId: widget.installId,
-            listKey: _listKey,
-            page: null,
-            sourceName: widget.sourceName,
-            queue: _queue,
-            mounted: () => mounted,
-          ),
-          onSeeAll: sectionOpener(
-            context,
-            widget.installId,
-            (section) => GenreSeeAll(widget.input, section),
-          ),
+          sourceName: widget.sourceName,
+          queue: _queue,
+          mounted: () => mounted,
+        ),
+        onSeeAll: sectionOpener(
+          context,
+          widget.installId,
+          (section) => GenreSeeAll(widget.input, section),
         ),
       ),
     );

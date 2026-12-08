@@ -281,12 +281,14 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('desktop rows keep the readable width', (tester) async {
-      final env = await openMore(tester, width: 1280);
+    testWidgets('desktop rows span the window between the gutters', (
+      tester,
+    ) async {
+      final env = await openMore(tester, width: 1920);
       await answerMore(tester, env, songsPage(2));
       expect(
         tester.getSize(find.byType(OnlineCardRow).first).width,
-        lessThanOrEqualTo(KLayout.readable),
+        greaterThan(KLayout.readable),
       );
     });
   });
