@@ -36,7 +36,7 @@ class MobileShell extends ConsumerWidget {
     required this.navigationShell,
     required this.items,
     this.sidebarItems = const [],
-    this.selectionBar = const LibrarySelectionBar(),
+    this.selectionBar = const LibrarySelectionBar(docked: true),
     this.onOpenNowPlaying,
     this.onOpenQueue,
   });

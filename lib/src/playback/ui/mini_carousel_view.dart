@@ -89,7 +89,7 @@ class _EmptySlot extends StatelessWidget {
           art: TrackArt.none,
           size: CoverSize.thumb,
           dimension: KMediaCard.coverSize,
-          radius: KMediaCard.coverRadius,
+          radius: MiniPlayerBody.coverRadius,
         ),
       ),
     );

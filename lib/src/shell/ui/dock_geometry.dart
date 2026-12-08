@@ -4,8 +4,12 @@ import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 /// Gap between two blocks of the mobile dock, and the least gap between the
-/// last block and the side or bottom edges.
+/// last block and the bottom edge.
 const double dockGap = KSpace.x2;
+
+/// Distance of every dock block from the left and right edges, on top of the
+/// system insets.
+const double dockSideMargin = KSpace.x4;
 
 /// Room the dock leaves above itself for the page header and a two-line
 /// SnackBar (56 + 83): an expanded selection panel never takes it.
@@ -31,7 +35,7 @@ bool dockIsWide(double width, double insetLeft, double insetRight) =>
     width - insetLeft - insetRight >= KBreakpoints.compactSheet;
 
 /// Least and most width of the bottom bar in the one-row layout.
-const double dockBarMinWidth = 280;
+const double dockBarMinWidth = 270;
 const double dockBarMaxWidth = 360;
 
 /// Room the mini player's title and artist keep before the bar takes more.

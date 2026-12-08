@@ -80,7 +80,11 @@ class _MiniSeekBandState extends ConsumerState<MiniSeekBand> {
               cardHeight: widget.cardHeight,
               bandHeight: MiniSeekBand.height,
             ),
-            child: _Strip(state: state, radius: widget.radius),
+            child: _Strip(
+              state: state,
+              cardHeight: widget.cardHeight,
+              radius: widget.radius,
+            ),
           ),
         ),
       ),
@@ -88,12 +92,19 @@ class _MiniSeekBandState extends ConsumerState<MiniSeekBand> {
   }
 }
 
-/// The line (clipped to the card's corners) and the thumb (never clipped:
-/// it centres on the line and so hangs up to 5 dp below the card edge).
+/// The line (clipped to the whole card's shape, so it follows the rounded
+/// bottom corners) and the thumb (never clipped: it centres on the line and so
+/// hangs up to 5 dp below the card edge). The clip is as tall as the card and
+/// bottom aligned, over this band's own height, which it does not enlarge.
 class _Strip extends StatelessWidget {
-  const _Strip({required this.state, required this.radius});
+  const _Strip({
+    required this.state,
+    required this.cardHeight,
+    required this.radius,
+  });
 
   final KSeekState state;
+  final double cardHeight;
   final BorderRadius radius;
 
   @override
@@ -124,9 +135,14 @@ class _Strip extends StatelessWidget {
       builder: (context, lineHeight, _) => Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned.fill(
+          Positioned(
+            key: const ValueKey('seek-clip'),
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: cardHeight,
             child: ClipRRect(
-              borderRadius: BorderRadius.vertical(bottom: radius.bottomLeft),
+              borderRadius: radius,
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: Container(

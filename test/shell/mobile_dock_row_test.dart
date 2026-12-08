@@ -96,16 +96,16 @@ void main() {
       expect(dockIsWide(873, 47, 48), isTrue);
     });
 
-    test('bar width: as wide as the text room allows, 280 to 360', () {
-      const chrome = 164.0;
-      // 584 wide row at 600: 576 - 164 - 120.
-      expect(dockBarWidth(584, chrome), 292);
+    test('bar width: as wide as the text room allows, 270 to 360', () {
+      const chrome = 170.0;
+      // A 600 wide row: 600 - 8 - 170 - 120.
+      expect(dockBarWidth(600, chrome), 302);
       expect(dockBarWidth(300, chrome), dockBarMinWidth);
       expect(dockBarWidth(1000, chrome), dockBarMaxWidth);
     });
 
     test('the mini player chrome is padding, cover, gap, Play and Next', () {
-      expect(MiniPlayer.chromeWidth, 8 + 56 + 12 + 48 + 40);
+      expect(MiniPlayer.chromeWidth, 8 + 56 + 12 + 48 + 40 + 6);
     });
   });
 
@@ -132,8 +132,8 @@ void main() {
           await tester.pumpWidget(_host(mini: song));
           expect(tester.takeException(), isNull);
           final bar = _rect(tester, _bar);
-          final inLeft = left + 8;
-          final inRight = width - right - 8;
+          final inLeft = left + 16;
+          final inRight = width - right - 16;
           if (!wide) {
             expect(bar.left, inLeft);
             expect(bar.right, inRight);
@@ -153,10 +153,10 @@ void main() {
             expect(mini.left, inLeft);
             expect(bar.right, inRight);
             expect(bar.left - mini.right, 8);
-            expect(bar.width, inInclusiveRange(280, 360));
+            expect(bar.width, inInclusiveRange(270, 360));
             expect(393 - bar.bottom, 8);
           } else {
-            expect(bar.size, const Size(360, 56));
+            expect(bar.size, const Size(360, KLayout.bottomBar));
             expect((bar.left + bar.right) / 2, (inLeft + inRight) / 2);
           }
         });
@@ -178,8 +178,8 @@ void main() {
     ) async {
       _view(tester, size: const Size(873, 393));
       await tester.pumpWidget(_host(mini: true, bar: false));
-      expect(_rect(tester, _mini).left, 8);
-      expect(_rect(tester, _mini).right, 873 - 8);
+      expect(_rect(tester, _mini).left, 16);
+      expect(_rect(tester, _mini).right, 873 - 16);
       expect(_rect(tester, _mini).height, 72);
       await tester.pumpWidget(_host(mini: false, bar: false));
       expect(tester.takeException(), isNull);
@@ -197,7 +197,7 @@ void main() {
         _host(mini: true, miniCreated: mini, barCreated: bar),
       );
       final stacked = _rect(tester, _bar);
-      expect(stacked.left, 8);
+      expect(stacked.left, 16);
       tester.view.physicalSize = const Size(667, 393);
       await tester.pump();
       expect(_rect(tester, _bar).left, greaterThan(stacked.left));
@@ -215,8 +215,8 @@ void main() {
       final panel = _rect(tester, _sel);
       final mini = _rect(tester, _mini);
       expect(mini.top - panel.bottom, 8);
-      expect(panel.left, 8);
-      expect(panel.right, 873 - 8);
+      expect(panel.left, 16);
+      expect(panel.right, 873 - 16);
       expect(393 - _rect(tester, _bar).bottom, 8);
     });
   });
@@ -270,7 +270,7 @@ void main() {
         );
         expect(text.width, greaterThanOrEqualTo(120));
         final bar = tester.getRect(find.byType(KBottomBar));
-        expect(bar.width, inInclusiveRange(280, 360));
+        expect(bar.width, inInclusiveRange(270, 360));
         expect(tester.takeException(), isNull);
       });
     }

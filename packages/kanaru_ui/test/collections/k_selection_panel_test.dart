@@ -4,10 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
 
-Widget _panel({bool expanded = false, double bodyHeight = 200}) => Align(
+Widget _panel({
+  bool expanded = false,
+  double bodyHeight = 200,
+  bool docked = false,
+}) => Align(
   alignment: Alignment.bottomCenter,
   child: KSelectionPanel(
     semanticLabel: 'Selection',
+    docked: docked,
     expanded: expanded,
     bodyHeight: bodyHeight,
     header: const SizedBox(height: 56, child: Center(child: Text('3 songs'))),
@@ -109,6 +114,44 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(tester.getSize(find.byType(KSelectionPanel)).height, 56);
+  });
+
+  testWidgets('docked: full width, radius 24, the shared soft look', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(host(_panel(docked: true)));
+    expect(tester.getSize(find.byType(KSelectionPanel)).width, 400);
+    expect(find.byType(KFloatingBlock), findsOneWidget);
+    expect(_radius(_frame(tester)), 24);
+    expect(_frame(tester).elevation, 0);
+    expect(_frame(tester).clipBehavior, Clip.antiAlias);
+    final shadow =
+        (tester
+                    .widget<DecoratedBox>(
+                      find
+                          .descendant(
+                            of: find.byType(KFloatingBlock),
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration)
+            .boxShadow!
+            .single;
+    expect(shadow.offset, const Offset(0, 2));
+    expect(shadow.blurRadius, 10);
+  });
+
+  testWidgets('not docked on mobile (queue sheet): radius 20, elevation 3', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(host(_panel()));
+    expect(find.byType(KFloatingBlock), findsNothing);
+    expect(_radius(_frame(tester)), 20);
+    expect(_frame(tester).elevation, 3);
   });
 
   testWidgets('desktop: 440 wide, centred, radius 22, shadow', (tester) async {

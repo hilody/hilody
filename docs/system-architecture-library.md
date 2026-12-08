@@ -1245,7 +1245,7 @@ the `TrackId` anchor of this provider, because a track can be queued twice.
   (`KSelectionPanel.heightFor`, which includes the cap at half the window), so
   the last row scrolls clear of it while the page keeps its full height and the
   rows beside the panel stay reachable. On the mobile shell the panel sits in
-  the bottom bar and pushes the page up by itself.
+  the bottom bar, docked (`LibrarySelectionBar(docked: true)`), and pushes the page up by itself.
 
 ## Navigation and routes
 
@@ -1873,7 +1873,7 @@ badge and veil alphas of `KCoverNumberBadge` / `KPlayingOverlay`.
 | `showKOverlayPage`, `KOverlayPageScope` | One route on the root navigator that is a full-screen page under 600 dp and a centred box (620, at most 85 % of the height) from there up, switching live on resize; Back, Esc, ← / ✕ and the barrier close one layer. `KOverlayPageScope` tells its content which it is |
 | `KInfoGroup`, `KInfoRow` | A titled card of label + value rows (label column 112 / 148, stacked at 200 % text); the row decides copy (selectable and a hover button on desktop, long press elsewhere), the "soon", unknown and missing looks; links go in `valueWidget` |
 | `KInfoToggleButton` | Icon button that is an on / off switch with an optional count badge (the info page's eye) |
-| `KSelectionPanel` | Frame of the multi-select panel: `header`, optional expanded `body` clamped to 460 dp (`bodyHeight`), no state. Mobile: full width minus 8, radius 20. Desktop: 440 wide, centred, radius 22, shadow. The frame is only as high as its content, so a full-width slot does not take taps beside it |
+| `KSelectionPanel` | Frame of the multi-select panel: `header`, optional expanded `body` clamped to 460 dp (`bodyHeight`), no state. Mobile: as wide as its parent, radius 20, elevation 3 (also in the queue sheet). `docked: true` (the mobile shell's dock): radius 24 on the shared `KFloatingBlock` look, no elevation. Desktop: 440 wide, centred, radius 22, shadow. The frame is only as high as its content, so a full-width slot does not take taps beside it |
 
 A menu page of more than 24 rows is a lazy list in the height the sheet or
 dialog gives it (a sub-page of hundreds of rows builds only the visible ones);

@@ -27,6 +27,11 @@ class MiniPlayerBody extends ConsumerWidget {
   /// Height of the card this body sits in.
   final double cardHeight;
 
+  /// Corner radius of the cover: the card's radius minus the card's padding
+  /// (24 - 8). Used by the current entry, the neighbours, the empty slot and
+  /// the queue flight.
+  static const BorderRadius coverRadius = KRadius.md;
+
   /// Largest text scale at which a title and an artist line still fit
   /// [cardHeight] with [KSpace.x1] of room above and below.
   static double maxTextScale(double cardHeight) =>
@@ -53,7 +58,7 @@ class MiniPlayerBody extends ConsumerWidget {
               art: TrackArt.ofOrNone(info),
               size: CoverSize.thumb,
               dimension: KMediaCard.coverSize,
-              radius: KMediaCard.coverRadius,
+              radius: coverRadius,
             ),
           ),
           Expanded(

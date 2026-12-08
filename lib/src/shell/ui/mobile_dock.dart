@@ -18,8 +18,8 @@ import 'dock_geometry.dart';
 /// window rotates.
 ///
 /// The dock owns every distance: [dockGap] between two shown blocks, nothing
-/// above the top one, the left and right system insets plus [dockGap] at the
-/// sides, and [dockBottomGap] under the last block. The blocks have no outer
+/// above the top one, the left and right system insets plus [dockSideMargin]
+/// at the sides, and [dockBottomGap] under the last block. The blocks have no outer
 /// margin. A null block is not shown and adds no gap. The gaps are not hit
 /// targets: a touch there reaches the page below.
 ///
@@ -88,7 +88,7 @@ class MobileDock extends StatelessWidget {
             constraints.maxWidth -
             media.padding.left -
             media.padding.right -
-            2 * dockGap;
+            2 * dockSideMargin;
         // Fixed blocks, their gaps and the panel header: what the cap never
         // cuts.
         final fixed =
@@ -121,9 +121,9 @@ class MobileDock extends StatelessWidget {
                 constraints: BoxConstraints(maxHeight: math.max(cap, fixed)),
                 child: Padding(
                   padding: EdgeInsets.fromLTRB(
-                    media.padding.left + dockGap,
+                    media.padding.left + dockSideMargin,
                     0,
-                    media.padding.right + dockGap,
+                    media.padding.right + dockSideMargin,
                     bottomGap,
                   ),
                   child: Column(

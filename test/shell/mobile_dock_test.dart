@@ -113,12 +113,12 @@ void main() {
             reason: '$sel $mini block $i',
           );
         }
-        // 8 from the bottom edge and from the sides; nothing above the top
+        // 8 from the bottom edge, 16 from the sides; nothing above the top
         // block (the dock is exactly as tall as its content).
         final last = _rect(tester, shown.last);
         expect(800 - last.bottom, 8);
-        expect(last.left, 8);
-        expect(400 - last.right, 8);
+        expect(last.left, 16);
+        expect(400 - last.right, 16);
         final dock = tester.getRect(find.byType(MobileDock));
         expect(_rect(tester, shown.first).top, dock.top);
       });
@@ -176,13 +176,13 @@ void main() {
   });
 
   group('system insets', () {
-    testWidgets('left 47 and right 48 plus 8 at the sides', (tester) async {
+    testWidgets('left 47 and right 48 plus 16 at the sides', (tester) async {
       _view(tester, left: 47, right: 48);
       await tester.pumpWidget(_dockHost(mini: true, bar: true));
       for (final key in [_mini, _bar]) {
         final r = _rect(tester, key);
-        expect(r.left, 55, reason: '$key');
-        expect(400 - r.right, 56, reason: '$key');
+        expect(r.left, 63, reason: '$key');
+        expect(400 - r.right, 64, reason: '$key');
       }
     });
 
@@ -425,8 +425,8 @@ void main() {
       await pumpShell(tester, song: true);
       double pad() =>
           MediaQuery.paddingOf(tester.element(find.text('page /'))).bottom;
-      // 72 + 8 + 56 + 8.
-      expect(pad(), 144);
+      // 72 + 8 + 60 + 8.
+      expect(pad(), 148);
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
       expect(bottomBar(), findsNothing);
@@ -434,7 +434,7 @@ void main() {
       tester.view.viewInsets = FakeViewPadding.zero;
       await tester.pumpAndSettle();
       expect(bottomBar(), findsOneWidget);
-      expect(pad(), 144);
+      expect(pad(), 148);
     });
   });
 }

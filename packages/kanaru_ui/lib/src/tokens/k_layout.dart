@@ -4,16 +4,16 @@ abstract final class KLayout {
   static const double gutterDesktop = 24;
 
   /// Floating bottom bar (`KBottomBar`): height of the bar, size of the
-  /// selected pill. Buttons share the bar width; a pill never outgrows its
-  /// button.
-  static const double bottomBar = 56;
-  static const double bottomBarPadding = 4;
-  static const double bottomBarPillWidth = 64;
+  /// selected pill (a stadium: its radius is half its height). Buttons share
+  /// the bar width; a pill never outgrows its button.
+  static const double bottomBar = 60;
+  static const double bottomBarPadding = 6;
+  static const double bottomBarPillWidth = 60;
 
   /// Least gap between a pill and its button's edge, so a narrow pill never
   /// touches its neighbour or the bar edge.
-  static const double bottomBarPillGap = 4;
-  static const double bottomBarPillHeight = 32;
+  static const double bottomBarPillGap = 2;
+  static const double bottomBarPillHeight = 48;
 
   /// Max width of reading content and of settings pages.
   static const double readable = 720;
