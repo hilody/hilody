@@ -89,14 +89,11 @@ LookupTarget songTarget({
   int id = 1,
   String title = 'Song',
   SourceItem? item,
+  Duration duration = const Duration(seconds: 200),
 }) => LookupTarget(
   item: item,
   trackId: TrackId(id),
-  query: LyricsQuery(
-    title: title,
-    artist: 'Artist',
-    duration: const Duration(seconds: 200),
-  ),
+  query: LyricsQuery(title: title, artist: 'Artist', duration: duration),
   artists: const ['Artist'],
 );
 
@@ -135,6 +132,7 @@ class LookupRig {
       onOutcomes: (m) {
         outcomes = m;
         outcomeLog.add(m);
+        onPublish?.call();
       },
       timer: (after, run) {
         if (after == Duration.zero) return Timer(after, run);
@@ -165,6 +163,10 @@ class LookupRig {
   DateTime clock = DateTime.utc(2026, 11, 23, 12);
   List<LyricsSource> sources = [];
   Map<String, LookupOutcome> outcomes = {};
+
+  /// Called at every publish of the recorded ends, as the resolution that
+  /// watches them recomputes.
+  void Function()? onPublish;
 
   /// Every publish of the recorded ends, in order.
   final outcomeLog = <Map<String, LookupOutcome>>[];
@@ -216,6 +218,7 @@ class LookupRig {
       started: started,
       trackDuration: target.query.duration,
       backoff: backoff.snapshot(),
+      resting: backoff.restingOf(target.jobKey).keys.toSet(),
       lookup: outcomes[target.jobKey],
       rejected: RejectedResults(refs: set.refs, hashes: set.hashes),
       ownAskedBefore:

@@ -43,23 +43,26 @@ bool durationFits(int? remoteMs, Duration? trackDuration) {
 bool isCacheMiss(OnlineCacheEntry e, DateTime now) =>
     e.found ? !e.hasResult : now.difference(e.fetchedAt) < notFoundTtl;
 
-/// Whether the row of a source needs no new question for this track: a still
-/// valid miss, or a result the track cannot use because of its duration
-/// (another track with the same key may; the row is never overwritten). A
-/// result the track [rejected] is not closed: the source is asked again.
+/// Whether the row of a lyrics plugin needs no new question for this track: a
+/// still valid miss, or a found row.
+///
+/// With nothing on screen ([lyricsShown] false) a found row the track
+/// [rejected] does not close it (the next candidate is still to be reached);
+/// a found row that is not refused does (a usable one would be on screen, so
+/// this one cannot be used: its duration does not fit). While lyrics show, any
+/// found row closes the plugin, refused or not: the source gave an answer and
+/// is not asked again at every later play.
 bool isSourceClosed(
   Iterable<OnlineCacheEntry> cache,
   String providerId,
   DateTime now,
-  Duration? trackDuration,
-  RejectedResults rejected,
-) => cache.any(
+  RejectedResults rejected, {
+  required bool lyricsShown,
+}) => cache.any(
   (e) =>
       e.providerId == providerId &&
       (isCacheMiss(e, now) ||
-          (e.hasResult &&
-              !rejected.refuses(e) &&
-              !durationFits(e.remoteDurationMs, trackDuration))),
+          (e.hasResult && (lyricsShown || !rejected.refuses(e)))),
 );
 
 /// Whether the track's own source needs no new question: the track refused
@@ -93,8 +96,10 @@ int? shownSourceIndex(TrackLyrics? cached, List<LyricsSource> sources) {
   return at < 0 ? null : at;
 }
 
-/// The state a cached result of a known source gives, or null. Lyrics beat
-/// instrumental, sources keep their order, a duration further than
+/// The state a cached result of a known source gives, or null: the first
+/// usable result with synced text, else the first with any text, else the
+/// first instrumental, each in the order of [sources]. "Synced" is what the
+/// parsed text says, not the column it was stored in. A duration further than
 /// [maxDurationDelta] from [trackDuration] and a result the track refused are
 /// ignored.
 TrackLyrics? lyricsFromCache(
@@ -120,9 +125,13 @@ TrackLyrics? lyricsFromCache(
             durationFits(e.remoteDurationMs, trackDuration))
           (e, s),
   ];
-  for (final (e, s) in usable) {
-    final text = e.text;
-    if (text != null) return LyricsShown(onlineLyricsOf(text, refOf(e, s)));
+  for (final wantSynced in [true, false]) {
+    for (final (e, s) in usable) {
+      final text = e.text;
+      if (text != null && (!wantSynced || text.synced)) {
+        return LyricsShown(onlineLyricsOf(text, refOf(e, s)));
+      }
+    }
   }
   for (final (e, s) in usable) {
     if (e.instrumental) return LyricsInstrumental(refOf(e, s));

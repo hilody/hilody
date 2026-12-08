@@ -47,7 +47,8 @@ void main() {
         expect((await r.resolve(target)).sourcesToAsk, contains('own'));
       });
 
-      test('the backoff of the source ends while LRCLIB $name', () async {
+      test('the backoff of the source ends while LRCLIB $name: the source is '
+          'asked in that walk', () async {
         r.sources = [ownSource(), fakeSource('a')];
         r.backoff.failed('own', network: true);
         r.clock = r.clock.add(const Duration(seconds: 55));
@@ -55,13 +56,20 @@ void main() {
         r.runner.on('a', 'search', (_, _) => gate.future);
         r.lookups.watch(target);
         await r.settle();
+        expect(r.sourceLyrics.callsOf('own'), 0);
         r.clock = r.clock.add(const Duration(seconds: 10));
         gate.complete(answer);
         await r.settle();
         expect(await r.isStuck(target), isFalse);
-        // The end must expire: ten minutes later the source is asked.
+        // The rule is asked anew after every answer: the source, whose wait
+        // is over by now, is asked by the same walk.
+        expect(r.sourceLyrics.callsOf('own'), 1);
+        // Ten minutes later only a source that failed is still to ask.
         r.clock = r.clock.add(const Duration(minutes: 10));
-        expect((await r.resolve(target)).sourcesToAsk, contains('own'));
+        expect(
+          (await r.resolve(target)).sourcesToAsk,
+          answer is RunFailed ? ['a'] : isEmpty,
+        );
       });
     }
 
@@ -177,6 +185,73 @@ void main() {
         expect(await r.isStuck(songTarget(id: 2)), isFalse);
       },
     );
+
+    for (final (name, answer) in <(String, RunOutcome Function(DateTime))>[
+      (
+        'a 20-minute pause',
+        (now) => RunPaused(now.add(const Duration(minutes: 20))),
+      ),
+      (
+        'a 15-minute Retry-After',
+        (_) => const RunScriptError(
+          RunErrorKind.rateLimited,
+          'rate limited',
+          retryAfter: Duration(minutes: 15),
+        ),
+      ),
+    ]) {
+      test('over plain lyrics a source with $name is asked 3 times, then '
+          'quiet', () async {
+        final song = songTarget();
+        r.sources = [fakeSource('a'), fakeSource('b')];
+        await r.cache.putFound(
+          song.cacheKey,
+          'a',
+          remoteId: 'x',
+          plainText: 'words',
+          now: r.nowMs,
+        );
+        r.runner.on('b', 'search', (_, _) async => answer(r.clock));
+        r.lookups.watch(song);
+        await r.settle();
+        // The song stays loaded: a recompute every 21 minutes, inside the rest.
+        for (var i = 0; i < 3; i++) {
+          r.clock = r.clock.add(const Duration(minutes: 21));
+          await r.restartIfIdle(song);
+        }
+        expect(r.runner.callsOf('b', 'search'), 3);
+        r.clock = r.clock.add(const Duration(hours: 3));
+        await r.settle();
+        expect(r.runner.callsOf('b', 'search'), 3);
+        expect(r.lookups.runningJobs, 0);
+        expect(r.timers.any((t) => t.isActive), isFalse);
+      });
+    }
+
+    test('a rest that ends within a second of the record is kept one second '
+        'longer', () async {
+      final song = songTarget();
+      r.sources = [fakeSource('a'), fakeSource('b')];
+      await r.cache.putFound(
+        song.cacheKey,
+        'a',
+        remoteId: 'x',
+        plainText: 'words',
+        now: r.nowMs,
+      );
+      for (var i = 0; i < 3; i++) {
+        r.backoff.failedOver(song.jobKey, 'b');
+      }
+      // Half a second before the rest ends.
+      r.clock = r.clock.add(
+        const Duration(minutes: 15) - const Duration(milliseconds: 500),
+      );
+      r.lookups.watch(song);
+      await r.settle();
+      final end = r.outcomes[song.jobKey];
+      expect(end, isNotNull);
+      expect(end!.restEnd, r.clock.add(minWake));
+    });
 
     test('a plain rebuild keeps the end and does not walk again', () async {
       r.sources = [ownSource()];

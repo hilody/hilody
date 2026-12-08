@@ -13,8 +13,10 @@ import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/online_lookup_providers.dart';
 import 'package:kanaru/src/lyrics/state/online/playing_source_fetch_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/playing_source_info_provider.dart';
+import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
+import 'package:kanaru/src/plugins/state/plugin_run_provider.dart';
 
 import '../support/fake_plugin_runner.dart';
 import '../support/lyrics_harness.dart';
@@ -68,6 +70,19 @@ void main() {
 
   PlayingRun? run() => h.container.read(playingRunsProvider)[item.cacheKey];
 
+  /// The track plays with automatic search on and the source fails: the job's
+  /// own run failed. Automatic search is off again afterwards.
+  Future<void> automaticFailure() async {
+    await h.container.read(lyricsAutoSearchProvider.notifier).set(true);
+    h.sourceLyrics.answer(src, const RunFailed(RunFailReason.timeout));
+    h.container.listen(trackLyricsProvider(track), (_, _) {});
+    h.play(track);
+    await h.advance(const Duration(seconds: 10));
+    expect(run()?.running, isFalse);
+    expect(run()?.failure, isNotNull);
+    await h.container.read(lyricsAutoSearchProvider.notifier).set(false);
+  }
+
   test('never asked: the lyrics are cached, kept and shown', () async {
     final info = await open();
     h.sourceLyrics.answerLyrics(src, _text);
@@ -102,11 +117,10 @@ void main() {
     );
   });
 
-  test('after a failure the tap is a retry: cached only, the choice and the '
-      'copy of another source stay', () async {
+  test('after an automatic failure the tap is a retry: cached only, the '
+      'choice and the copy of another source stay', () async {
     await open();
-    h.sourceLyrics.answer(src, const RunFailed(RunFailReason.timeout));
-    expect(await tap(), PlayingFetchResult.failed);
+    await automaticFailure();
     expect(run()?.failure, PlayingRunFailure.network);
     expect(await rows(), isEmpty);
     await pins.put(
@@ -127,6 +141,135 @@ void main() {
       hasLength(1),
     );
     expect(run(), isNull);
+  });
+
+  group('the retry intent', () {
+    void failTap() =>
+        h.sourceLyrics.answer(src, const RunFailed(RunFailReason.timeout));
+
+    Future<void> expectUsed() async {
+      h.sourceLyrics.answerLyrics(src, _text);
+      expect(await tap(), PlayingFetchResult.used);
+      expect(await pinOf(), src);
+      expect(
+        await h.db.customSelect('SELECT * FROM track_lyrics_choices').get(),
+        isEmpty,
+      );
+    }
+
+    test('a failed tap: the retry is kept and the choice dropped', () async {
+      await open();
+      await setLyricsOff(h.db, track, now: 2);
+      failTap();
+      expect(await tap(), PlayingFetchResult.failed);
+      expect(run()?.wanted, isTrue);
+      await expectUsed();
+      expect(run(), isNull);
+    });
+
+    test('an automatic failure: the retry is cached only, also when it fails '
+        'and is pressed again', () async {
+      await open();
+      await automaticFailure();
+      expect(run()?.wanted, isFalse);
+      failTap();
+      expect(await tap(), PlayingFetchResult.failed);
+      expect(run()?.wanted, isFalse);
+      h.sourceLyrics.answerLyrics(src, _text);
+      expect(await tap(), PlayingFetchResult.cached);
+      expect(await pinOf(), isNull);
+      expect(await rows(), hasLength(1));
+    });
+
+    Future<void> keepOther() => pins.put(
+      track,
+      providerId: lrclib,
+      providerName: 'lrclib',
+      remoteId: 'x',
+      syncedText: '[00:01.00] other',
+      now: 3,
+    );
+
+    test('a failed tap, then another copy kept: the newest explicit action '
+        'wins, the retry uses the source', () async {
+      await open();
+      failTap();
+      expect(await tap(), PlayingFetchResult.failed);
+      await keepOther();
+      expect(await pinOf(), lrclib);
+      h.sourceLyrics.answerLyrics(src, _text);
+      expect(await tap(), PlayingFetchResult.used);
+      expect(await pinOf(), src);
+    });
+
+    test('an automatic failure, then another copy kept: the retry only '
+        'caches, the kept copy stays', () async {
+      await open();
+      await automaticFailure();
+      await keepOther();
+      h.sourceLyrics.answerLyrics(src, _text);
+      expect(await tap(), PlayingFetchResult.cached);
+      expect(await pinOf(), lrclib);
+      expect(await rows(), hasLength(1));
+    });
+
+    test(
+      'a failed tap, then a failed automatic run: the tap still counts',
+      () async {
+        await open();
+        failTap();
+        expect(await tap(), PlayingFetchResult.failed);
+        await automaticFailure();
+        expect(run()?.wanted, isTrue);
+        await expectUsed();
+      },
+    );
+
+    test('a failed tap, then an automatic run that was cancelled', () async {
+      final other = await h.addRemoteSong(src, 'vid2');
+      await open();
+      failTap();
+      expect(await tap(), PlayingFetchResult.failed);
+      await h.container.read(lyricsAutoSearchProvider.notifier).set(true);
+      h.sourceLyrics.block(src);
+      h.container.listen(trackLyricsProvider(track), (_, _) {});
+      h.play(track);
+      await h.until(() => h.sourceLyrics.callsOf(src) == 2);
+      expect(run()?.running, isTrue);
+      // Another track takes over: the run of this one is let go.
+      h.play(other, entryId: 2);
+      await h.advance(const Duration(seconds: 3));
+      expect(run()?.running, isFalse);
+      expect(run()?.wanted, isTrue);
+      await h.container.read(lyricsAutoSearchProvider.notifier).set(false);
+      await expectUsed();
+    });
+
+    test('a tap that failed on a database write: the retry is used', () async {
+      await open();
+      await h.db.customStatement(
+        'CREATE TRIGGER fail_write BEFORE INSERT ON online_lyrics '
+        "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+      );
+      h.sourceLyrics.answerLyrics(src, _text);
+      expect(await tap(), PlayingFetchResult.failed);
+      expect(run()?.failure, PlayingRunFailure.noAnswer);
+      expect(run()?.wanted, isTrue);
+      await h.db.customStatement('DROP TRIGGER fail_write');
+      await expectUsed();
+    });
+
+    test('a failed tap, then the source got a standing problem: the retry is '
+        'used', () async {
+      await open();
+      failTap();
+      expect(await tap(), PlayingFetchResult.failed);
+      h.container
+          .read(pluginPausesProvider)
+          .pause(src, const Duration(hours: 1));
+      await h.advance(const Duration(seconds: 2));
+      await expectUsed();
+    });
   });
 
   test('a double tap runs once', () async {

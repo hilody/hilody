@@ -4,6 +4,8 @@ import 'dart:math';
 import 'package:drift/drift.dart' show BooleanExpressionOperators;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/lyrics/data/online/pin_store.dart';
+import 'package:kanaru/src/lyrics/data/online/playing_source_fetch.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_content_hash.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/online/online_text.dart';
@@ -62,6 +64,10 @@ class _World {
   var entry = 1;
   var started = true;
 
+  /// Counts the steps that may write or drop a kept copy (a keep, a refusal),
+  /// so a check of a pin can tell that the world did something else.
+  var _pinTouches = 0;
+
   /// The first view is covered (its provider paused) until it is uncovered.
   var covered = false;
   late final String? src;
@@ -87,6 +93,8 @@ class _World {
     ];
     for (final p in plugins) {
       h.runner.on(p, 'search', (_, _) => _pend(plugin: true));
+      // A result without inline lyrics is fetched: an instrumental song.
+      h.runner.answer(p, 'lyrics', lyricsAnswer(instrumental: true));
     }
     if (src != null) h.sourceLyrics.on(src!, (_) => _pend(plugin: false));
     started = rnd.nextBool();
@@ -110,6 +118,7 @@ class _World {
     await Future.wait(taps);
     await h.advance(const Duration(seconds: 2));
     _check('at the end');
+    await _checkBestCached();
     if (h.sourceLyrics.maxInFlightPerItem > 1) {
       _fail('two runs of one item at once');
     }
@@ -134,22 +143,27 @@ class _World {
   }
 
   RunOutcome _answer(bool plugin) {
-    final k = rnd.nextInt(6);
+    final k = rnd.nextInt(9);
+    final words = rnd.nextInt(3);
     if (plugin) {
       return switch (k) {
-        0 || 1 => searchAnswer([]),
-        2 || 3 => searchAnswer([
-          searchItem(id: 'r', lyrics: '[00:01.00] words ${rnd.nextInt(3)}'),
+        0 => searchAnswer([]),
+        1 || 2 => searchAnswer([
+          searchItem(id: 'r', lyrics: '[00:01.00] words $words'),
         ]),
-        4 => const RunFailed(RunFailReason.timeout),
+        3 || 4 => searchAnswer([searchItem(id: 'r', lyrics: 'words $words')]),
+        5 => searchAnswer([searchItem(id: 'r')]),
+        6 || 7 => const RunFailed(RunFailReason.timeout),
         _ => const RunBusy(),
       };
     }
     return switch (k) {
       0 => lyricsAnswer(),
-      1 || 2 => lyricsAnswer(synced: '[00:01.00] words ${rnd.nextInt(3)}'),
-      3 => const RunFailed(RunFailReason.timeout),
-      4 => RunPaused(h.clock.add(const Duration(minutes: 2))),
+      1 || 2 => lyricsAnswer(synced: '[00:01.00] words $words'),
+      3 => lyricsAnswer(plain: 'words $words'),
+      4 => lyricsAnswer(instrumental: true),
+      5 || 6 => const RunFailed(RunFailReason.timeout),
+      7 => RunPaused(h.clock.add(const Duration(minutes: 2))),
       _ => const RunBusy(),
     };
   }
@@ -213,16 +227,21 @@ class _World {
             itemId: 'v${['a', 'b'][playing]}',
           ).cacheKey;
           openTaps.add(itemKey);
+          final track = tracks[playing];
           taps.add(
-            h.container
-                .read(playingSourceFetchProvider)
-                .fetch(tracks[playing])
-                .whenComplete(() => openTaps.remove(itemKey)),
+            h.container.read(playingSourceFetchProvider).fetch(track).then((
+              result,
+            ) async {
+              openTaps.remove(itemKey);
+              if (result == PlayingFetchResult.used) await _checkPinned(track);
+              return result;
+            }),
           );
         }
       case 13:
         if (src != null) {
           log.add('keepPlaying');
+          _pinTouches++;
           await h.container
               .read(onlineLyricsCommandsProvider)
               .keepPlaying(tracks[playing]);
@@ -246,6 +265,7 @@ class _World {
     final state = subs[playing]!.read();
     if (state is! LyricsShown || state.lyrics.online == null) return;
     log.add('reject');
+    _pinTouches++;
     await h.container
         .read(onlineLyricsCommandsProvider)
         .reject(tracks[playing]);
@@ -266,6 +286,7 @@ class _World {
 
   Future<void> _refuseText(int k) async {
     log.add('refuse words $k');
+    _pinTouches++;
     await h.container
         .read(rejectStoreProvider)
         .add(
@@ -287,6 +308,83 @@ class _World {
       if (pending.isEmpty && i > 2) break;
     }
     await h.advance(const Duration(seconds: 2));
+  }
+
+  /// What shows is the best usable cached result, worked out here from the
+  /// rows: the first synced text in list order, else the first text, else
+  /// the first instrumental; a refused result is not usable.
+  Future<void> _checkBestCached() async {
+    final track = tracks[playing];
+    final facts = h.container.read(lyricsFactsProvider(track)).value;
+    if (facts == null) return;
+    final rejected = h.container.read(lyricsRejectsProvider(track)).value;
+    final target = lookupTargetOf(
+      facts,
+      h.container.read(playingSourceProvider(track)),
+    );
+    final rows = [
+      ...await h.container.read(
+        onlineCacheEntriesProvider(target.cacheKey).future,
+      ),
+      if (facts.item != null)
+        ...await h.container.read(
+          onlineCacheEntriesProvider(facts.item!.cacheKey).future,
+        ),
+    ];
+    final order = [
+      for (final s in sourcesForTrack(
+        h.container.read(lyricsSourceListProvider),
+        h.container.read(playingSourceProvider(track)),
+      ))
+        s.id,
+    ];
+    final usable = [
+      for (final id in order)
+        for (final e in rows)
+          if (e.providerId == id &&
+              e.hasResult &&
+              !(rejected?.refuses(e) ?? false))
+            e,
+    ];
+    String? expected;
+    for (final e in usable) {
+      if (e.text?.synced ?? false) {
+        expected = '${e.providerId}:synced';
+        break;
+      }
+    }
+    for (final e in usable) {
+      if (expected == null && e.text != null) {
+        expected = '${e.providerId}:plain';
+      }
+    }
+    for (final e in usable) {
+      if (expected == null && e.instrumental) {
+        expected = '${e.providerId}:instrumental';
+      }
+    }
+    final state = subs[playing]!.read();
+    final got = switch (state) {
+      LyricsShown(:final lyrics) when lyrics.online != null =>
+        '${lyrics.online!.providerId}:${lyrics.synced ? 'synced' : 'plain'}',
+      LyricsInstrumental(:final ref) => '${ref.providerId}:instrumental',
+      _ => null,
+    };
+    if (expected != null && got != expected) {
+      _fail('shows $got, the best cached is $expected');
+    }
+  }
+
+  /// A tap whose result was `used` left the copy of the own source kept for
+  /// its track. Read right after the tap returned; skipped when a step that
+  /// may write or drop a copy ran in between.
+  Future<void> _checkPinned(TrackId track) async {
+    final touched = _pinTouches;
+    final pin = await PinStore(h.db).read(track);
+    if (touched != _pinTouches) return;
+    if (pin?.providerId != src) {
+      _fail('a tap was used but the kept copy is ${pin?.providerId}');
+    }
   }
 
   /// A tap that has not returned is running its item (or the job runs it).

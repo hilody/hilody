@@ -13,8 +13,8 @@ import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
 final _now = DateTime.utc(2026, 11, 23, 12);
 final _later = _now.add(const Duration(minutes: 5));
 const _item = SourceItem(installId: 'own', account: null, itemId: 'i1');
-const _text = OnlineText([LyricLine(Duration.zero, 'x')], synced: false);
-const _ownText = OnlineText([LyricLine(Duration.zero, 'own')], synced: false);
+const _text = OnlineText([LyricLine(Duration.zero, 'x')], synced: true);
+const _ownText = OnlineText([LyricLine(Duration.zero, 'own')], synced: true);
 
 LyricsSource _plugin(
   String id, {

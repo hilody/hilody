@@ -27,24 +27,48 @@ class LyricsResolution {
     this.state, {
     this.sourcesToAsk = const [],
     this.wakeAt,
+    this.ownPassedOver = false,
   });
 
   final TrackLyrics state;
 
   /// When the lookup should look again although nothing else changes: the
   /// live end's [LookupOutcome.wakeAt], or the retry time of a source that
-  /// is open above a cached result. Null while something is being asked, and
-  /// when only a change can bring a source back.
+  /// is open and cannot be asked yet, over cached lyrics. Null while
+  /// something is being asked, and when only a change can bring a source
+  /// back.
   final DateTime? wakeAt;
 
   /// Open sources to ask, in the user's order: not closed by a cache row, not
   /// paused, not in backoff, not needing configuration. Non-empty when a
   /// lookup has to start: [state] is [LyricsSearching], or cached lyrics are
-  /// on screen and the track's own source above them is still to ask.
+  /// on screen and a source that can still improve them is to ask (any source
+  /// over plain lyrics, the track's own source above synced ones).
   final List<String> sourcesToAsk;
 
   bool get needsLookup => sourcesToAsk.isNotEmpty;
+
+  /// [state] is [LyricsNotFound] although the track's own source is still
+  /// open (it is in a wait, or its turn has not come): "not found" was shown
+  /// while the source can still be asked. A caller that remembers it passes
+  /// `ownAskedBefore` the next time, so the screen does not go back to
+  /// "searching" when the source is asked.
+  final bool ownPassedOver;
 }
+
+/// [state] of an end or an ask without a spinner, with [ownPassedOver] set
+/// when it is "not found" while a source with an item is in [open].
+LyricsResolution _notFoundAware(
+  TrackLyrics state,
+  List<LyricsSource> open, {
+  List<String> sourcesToAsk = const [],
+  DateTime? wakeAt,
+}) => LyricsResolution(
+  state,
+  sourcesToAsk: sourcesToAsk,
+  wakeAt: wakeAt,
+  ownPassedOver: state is LyricsNotFound && open.any((s) => s.item != null),
+);
 
 OnlineLyricsRef _pickRef(OnlinePick pick, {bool fromPlaying = false}) =>
     OnlineLyricsRef(
@@ -76,10 +100,13 @@ TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
 /// 4. [local] lyrics.
 /// 4b. [sourcesLoaded] false: [LyricsLoading] (the plugin list or a plugin's
 ///    configuration is not known yet; nothing is asked).
-/// 5. a cached result of a known source (lyrics before instrumental, sources
-///    in order, a duration further than [maxDurationDelta] from
-///    [trackDuration] ignored). The track's own source is still asked once
-///    when it is on and above that result's source.
+/// 5. a cached result of a known source (synced text, else any text, else
+///    the instrumental flag; sources in order within each; a duration further
+///    than [maxDurationDelta] from [trackDuration] ignored). It is shown
+///    whatever is still to ask and the state is never [LyricsSearching]:
+///    [openSources] says which sources are still asked, over plain lyrics all
+///    of them (except those that [resting] holds back), over synced or
+///    instrumental ones the track's own source when it is above them.
 /// 6. no source at all: [LyricsNoSource]; [autoOn] false: [LyricsNone] (auto
 ///    off).
 /// 7. nothing eligible ([openSources]): the own source held back until
@@ -98,10 +125,12 @@ TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
 ///
 /// The one exception to "searching" in step 10: a lyrics plugin is eligible,
 /// every eligible plugin is closed (only the track's own source is open) and
-/// the own source was asked before ([ownAskedBefore], it failed): the state is
-/// [LyricsNotFound] with the same sources to ask. A retry of the source alone
-/// does not turn the screen back to a spinner. The first ask still shows
-/// [LyricsSearching]; with no plugin eligible nothing changes.
+/// the own source was asked before ([ownAskedBefore]: it failed on this very
+/// value, or "not found" was already shown while it was open, see
+/// [LyricsResolution.ownPassedOver]): the state is [LyricsNotFound] with the
+/// same sources to ask. A retry of the source alone does not turn the screen
+/// back to a spinner. The first ask still shows [LyricsSearching]; with no
+/// plugin eligible nothing changes.
 ///
 /// A cached result that [rejected] refuses is not shown and does not count as
 /// a miss: its source is open again, so a lookup can reach the next candidate
@@ -111,8 +140,9 @@ TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
 /// the track's own source (with its item) in the place of its row. [backoff]
 /// is the in-memory failure backoff by source id. [started] is whether
 /// playback of the track has started; until then its own source is held back
-/// (not asked, in no end). [cache] rows of sources not in [sources] are
-/// ignored.
+/// (not asked, in no end). [resting] are the sources that failed too often
+/// over shown lyrics for this song: only used while lyrics show. [cache] rows
+/// of sources not in [sources] are ignored.
 LyricsResolution resolveTrackLyrics({
   required LyricsChoice? choice,
   required OnlinePick? pin,
@@ -129,6 +159,7 @@ LyricsResolution resolveTrackLyrics({
   RejectedResults rejected = const RejectedResults(),
   bool sourcesLoaded = true,
   bool ownAskedBefore = false,
+  Set<String> resting = const {},
 }) {
   final pinned = _fromPick(pin, sources);
   final cached = sourcesLoaded
@@ -162,10 +193,10 @@ LyricsResolution resolveTrackLyrics({
       autoSearchable: autoSearchable,
       now: now,
       started: started,
-      trackDuration: trackDuration,
       backoff: backoff,
       lookup: lookup,
       rejected: rejected,
+      resting: resting,
     );
   }
   if (sources.isEmpty) return const LyricsResolution(LyricsNoSource());
@@ -175,7 +206,6 @@ LyricsResolution resolveTrackLyrics({
     sources: sources,
     cache: cache,
     now: now,
-    duration: trackDuration,
     rejected: rejected,
     searchable: autoSearchable,
     started: started,
@@ -212,9 +242,20 @@ LyricsResolution resolveTrackLyrics({
     return LyricsResolution(LyricsNotFound(asked: askedOf, off: off));
   }
   final outcome = _liveOutcome(lookup, now);
-  if (outcome != null) {
+  if (outcome != null && outcome.overLyrics) {
+    // The end was made over lyrics that are not shown yet (their row has not
+    // reached the view): it says nothing about this screen. Keep searching;
+    // every open source stays wanted, so an idle job restarts after
+    // [minWake] and the walk sees the lyrics it saw before.
     return LyricsResolution(
+      LyricsSearching(o.eligible.length),
+      sourcesToAsk: [for (final s in o.open) s.id],
+    );
+  }
+  if (outcome != null) {
+    return _notFoundAware(
       stateOfOutcome(outcome, asked: askedOf, off: off),
+      o.open,
       wakeAt: outcome.wakeAt,
     );
   }
@@ -224,8 +265,9 @@ LyricsResolution resolveTrackLyrics({
         o.eligible.any((s) => s.item == null) &&
         o.open.every((s) => s.item != null);
     if (ownAskedBefore && onlyOwnOpen) {
-      return LyricsResolution(
+      return _notFoundAware(
         LyricsNotFound(asked: askedOf, off: off),
+        o.open,
         sourcesToAsk: ask,
       );
     }
@@ -240,15 +282,15 @@ LyricsResolution resolveTrackLyrics({
     backoff: backoff,
     now: now,
   );
-  return LyricsResolution(
+  return _notFoundAware(
     stateOfOutcome(end, asked: askedOf, off: off),
+    o.open,
     wakeAt: end.wakeAt,
   );
 }
 
-/// A cached result is on screen. The track's own source is still asked once
-/// when its row is on and above the result's source; the result stays until
-/// the source answers with lyrics.
+/// A cached result is on screen and stays until a source gives a better one.
+/// What is still asked is [openSources] with that result as `shown`.
 LyricsResolution _cachedResolution(
   TrackLyrics cached, {
   required bool autoOn,
@@ -257,20 +299,20 @@ LyricsResolution _cachedResolution(
   required bool autoSearchable,
   required DateTime now,
   required bool started,
-  required Duration? trackDuration,
   required Map<String, SourceBackoff> backoff,
   required LookupOutcome? lookup,
   required RejectedResults rejected,
+  required Set<String> resting,
 }) {
   if (!autoOn) return LyricsResolution(cached);
   final o = openSources(
     sources: sources,
     cache: cache,
     now: now,
-    duration: trackDuration,
     rejected: rejected,
     searchable: autoSearchable,
-    shownAt: shownSourceIndex(cached, sources),
+    shown: cached,
+    resting: resting,
     started: started,
   );
   if (o.open.isEmpty) return LyricsResolution(cached);
@@ -310,10 +352,10 @@ TrackLyrics _noSourceOf(
   return const LyricsNoSource();
 }
 
-/// A recorded end is live until its [LookupOutcome.wakeAt].
+/// A recorded end is live until its [LookupOutcome.liveUntil].
 LookupOutcome? _liveOutcome(LookupOutcome? lookup, DateTime now) {
-  final wake = lookup?.wakeAt;
-  return wake != null && !wake.isAfter(now) ? null : lookup;
+  final until = lookup?.liveUntil;
+  return until != null && !until.isAfter(now) ? null : lookup;
 }
 
 bool _inBackoff(SourceBackoff? b, DateTime now) =>
