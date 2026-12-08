@@ -28,4 +28,14 @@ void main() {
     expect(vi.librarySongCount(999), '999 bài');
     expect(en.librarySongCount(1), '1 song');
   });
+
+  test('the queue position is grouped with and without a time left', () {
+    final vi = lookupAppLocalizations(const Locale('vi'));
+    expect(vi.playbackQueueMobileShort(1234, 2400), '1.234/2.400');
+    expect(
+      vi.playbackQueueMobileCounts(1234, 2400, '5 phút'),
+      startsWith('1.234/2.400'),
+    );
+    expect(vi.playbackQueuePlayingAt(1234), contains('1.234'));
+  });
 }

@@ -220,7 +220,21 @@
   "@playbackQueuePlayingAt": {
     "placeholders": {
       "position": {
-        "type": "int"
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "playbackQueueMobileShort": "{position}/{total}",
+  "@playbackQueueMobileShort": {
+    "placeholders": {
+      "position": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },

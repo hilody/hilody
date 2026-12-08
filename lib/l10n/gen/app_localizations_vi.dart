@@ -780,7 +780,23 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String playbackQueuePlayingAt(int position) {
-    return 'Đang phát bài $position';
+    final intl.NumberFormat positionNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String positionString = positionNumberFormat.format(position);
+
+    return 'Đang phát bài $positionString';
+  }
+
+  @override
+  String playbackQueueMobileShort(int position, int total) {
+    final intl.NumberFormat positionNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String positionString = positionNumberFormat.format(position);
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+
+    return '$positionString/$totalString';
   }
 
   @override

@@ -1352,6 +1352,12 @@ abstract class AppLocalizations {
   /// **'Playing track {position}'**
   String playbackQueuePlayingAt(int position);
 
+  /// No description provided for @playbackQueueMobileShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{position}/{total}'**
+  String playbackQueueMobileShort(int position, int total);
+
   /// No description provided for @playbackQueueEmpty.
   ///
   /// In en, this message translates to:
