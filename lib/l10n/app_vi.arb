@@ -263,6 +263,10 @@
   },
   "scanHomeNoTracks": "Không tìm thấy bài nào",
   "scanHomeChangeFolders": "Đổi thư mục",
+  "scanHomeNoTracksDetail": "Thêm thư mục khác hoặc bỏ bớt thư mục loại trừ",
+  "scanHomeFailed": "Không quét được thư viện",
+  "scanHomeFailedDetail": "Không đọc được thư mục nhạc. Kiểm tra quyền truy cập rồi thử lại.",
+  "scanHomeRetry": "Thử lại",
   "playbackCover": "Ảnh bìa",
   "playbackNavQueue": "Hàng đợi",
   "playbackPlay": "Phát",
@@ -3647,6 +3651,34 @@
     }
   },
   "historyMostPlayedOpenDay": "Mở trong Phát nhiều nhất",
+  "homeShelfRecent": "Nghe gần đây",
+  "homeShelfAdded": "Mới thêm",
+  "homeShelfMemories": "Kí ức",
+  "homeShelfAlbums": "Album gần đây",
+  "homeShelfArtists": "Nghệ sĩ gần đây",
+  "homeWindowDays": "{n, plural, other{{n} ngày}}",
+  "@homeWindowDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWindowAll": "Tất cả",
+  "homeWindowGroup": "Khoảng thời gian",
+  "homeWindowCustom": "Tuỳ chọn…",
+  "homeAddedDayMark": "Có bài mới thêm",
+  "homeAddedEmpty": "Không có bài nào được thêm trong khoảng này.",
+  "homeMemoriesEmpty": "Ngày này năm ngoái bạn chưa nghe bài nào.",
+  "homeAlbumsEmpty": "Chưa nghe album nào trong thư viện.",
+  "homeArtistsEmpty": "Chưa nghe nghệ sĩ nào trong thư viện.",
+  "homeNoPlaysTitle": "Nghe vài bài để Trang chủ đầy lên",
+  "homeNoPlaysBody": "Bài, album và nghệ sĩ bạn nghe gần đây sẽ hiện ở đây.",
+  "homePermissionTitle": "Hilody không còn quyền đọc nhạc",
+  "homePermissionBody": "Không quét và không phát được bài trong máy. Bật lại quyền Nhạc và âm thanh.",
+  "homePermissionLater": "Để sau",
+  "homePermissionGrant": "Cấp quyền",
+  "homePermissionOpenSettings": "Mở cài đặt ứng dụng",
   "savedQueueExplain": "Khi bạn phát thứ khác, hàng đợi bị thay được giữ ở đây (tối đa 20, cũ nhất bị bỏ).",
   "savedQueueEmpty": "Chưa có hàng đợi nào được lưu. Khi bạn phát thứ khác, hàng đợi bị thay sẽ được giữ ở đây.",
   "savedQueueName": "{day} · {time}",

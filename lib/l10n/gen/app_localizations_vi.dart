@@ -461,6 +461,20 @@ class AppLocalizationsVi extends AppLocalizations {
   String get scanHomeChangeFolders => 'Đổi thư mục';
 
   @override
+  String get scanHomeNoTracksDetail =>
+      'Thêm thư mục khác hoặc bỏ bớt thư mục loại trừ';
+
+  @override
+  String get scanHomeFailed => 'Không quét được thư viện';
+
+  @override
+  String get scanHomeFailedDetail =>
+      'Không đọc được thư mục nhạc. Kiểm tra quyền truy cập rồi thử lại.';
+
+  @override
+  String get scanHomeRetry => 'Thử lại';
+
+  @override
   String get playbackCover => 'Ảnh bìa';
 
   @override
@@ -4997,6 +5011,78 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get historyMostPlayedOpenDay => 'Mở trong Phát nhiều nhất';
+
+  @override
+  String get homeShelfRecent => 'Nghe gần đây';
+
+  @override
+  String get homeShelfAdded => 'Mới thêm';
+
+  @override
+  String get homeShelfMemories => 'Kí ức';
+
+  @override
+  String get homeShelfAlbums => 'Album gần đây';
+
+  @override
+  String get homeShelfArtists => 'Nghệ sĩ gần đây';
+
+  @override
+  String homeWindowDays(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n ngày',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWindowAll => 'Tất cả';
+
+  @override
+  String get homeWindowGroup => 'Khoảng thời gian';
+
+  @override
+  String get homeWindowCustom => 'Tuỳ chọn…';
+
+  @override
+  String get homeAddedDayMark => 'Có bài mới thêm';
+
+  @override
+  String get homeAddedEmpty => 'Không có bài nào được thêm trong khoảng này.';
+
+  @override
+  String get homeMemoriesEmpty => 'Ngày này năm ngoái bạn chưa nghe bài nào.';
+
+  @override
+  String get homeAlbumsEmpty => 'Chưa nghe album nào trong thư viện.';
+
+  @override
+  String get homeArtistsEmpty => 'Chưa nghe nghệ sĩ nào trong thư viện.';
+
+  @override
+  String get homeNoPlaysTitle => 'Nghe vài bài để Trang chủ đầy lên';
+
+  @override
+  String get homeNoPlaysBody =>
+      'Bài, album và nghệ sĩ bạn nghe gần đây sẽ hiện ở đây.';
+
+  @override
+  String get homePermissionTitle => 'Hilody không còn quyền đọc nhạc';
+
+  @override
+  String get homePermissionBody =>
+      'Không quét và không phát được bài trong máy. Bật lại quyền Nhạc và âm thanh.';
+
+  @override
+  String get homePermissionLater => 'Để sau';
+
+  @override
+  String get homePermissionGrant => 'Cấp quyền';
+
+  @override
+  String get homePermissionOpenSettings => 'Mở cài đặt ứng dụng';
 
   @override
   String get savedQueueExplain =>
