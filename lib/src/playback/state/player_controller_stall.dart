@@ -29,6 +29,19 @@ extension _Stall on PlayerController {
         !_forceReload;
   }
 
+  /// The current entry is remote and the engine should be playing it, opened
+  /// or not: the 1 s ticker runs, and each tick asks the port whether the
+  /// stream got nothing and cannot reach the network (a file that never
+  /// opens gets there too).
+  bool get _watchActive {
+    final c = _loaded;
+    return !_disposed &&
+        c != null &&
+        _remoteUri.containsKey(c) &&
+        _enginePlaying &&
+        !_forceReload;
+  }
+
   /// Progress clock back to now at the current position (load, seek, play,
   /// resume, advance).
   void _resetProgress() {
@@ -49,7 +62,7 @@ extension _Stall on PlayerController {
   /// Starts the ticker when the entry is active; one ticker at most. Made in
   /// the home zone: this runs inside a chain task.
   void _startStallWatch() {
-    if (!_stallActive || _stallTimer?.isActive == true) return;
+    if (!_watchActive || _stallTimer?.isActive == true) return;
     _stallTimer = _homeZone.run(
       () => _stallTicker(const Duration(seconds: 1), _onStallTick),
     );
@@ -61,8 +74,9 @@ extension _Stall on PlayerController {
   }
 
   void _onStallTick() {
-    if (!_stallActive) return _stopStallWatch();
-    if (_stallPending) return;
+    if (!_watchActive) return _stopStallWatch();
+    _askStartLost();
+    if (!_stallActive || _stallPending) return;
     final now = _mono();
     if (now - _stallAskMs < _stallAfter.inMilliseconds) return;
     _stallAskMs = now;
@@ -85,6 +99,49 @@ extension _Stall on PlayerController {
           },
         )
         .whenComplete(() => _stallPending = false);
+  }
+
+  /// Asks the port, in memory, whether the current stream is lost at its
+  /// start; only a yes opens a chain task, which asks again.
+  void _askStartLost() {
+    if (_lostPending) return;
+    final token = _loaded!;
+    final info = _remoteUri[token];
+    if (info == null || _remote.startLost(info.uri) == null) return;
+    _lostPending = true;
+    final generation = _generation;
+    _chain
+        .run(() => _onStartLost(token, generation))
+        .then<void>(
+          (_) {},
+          onError: (Object e) {
+            if (_disposed) {
+              _log.fine('start-lost check dropped: $e');
+            } else {
+              _log.warning('start-lost check failed: $e');
+            }
+          },
+        )
+        .whenComplete(() => _lostPending = false);
+  }
+
+  /// The stream got nothing and cannot reach the network: stop at this
+  /// song's start with the offline notice, without waiting for the window
+  /// that was kept to play out. A user move queued before it wins.
+  Future<void> _onStartLost(EngineToken token, int generation) async {
+    if (!_watchActive || token != _loaded || generation != _generation) {
+      return;
+    }
+    final info = _remoteUri[token];
+    final f = info == null ? null : _remote.startLost(info.uri);
+    if (f == null) return;
+    _dirty = true;
+    _position = _startAt;
+    _furthest = _startAt;
+    await _pauseAt(token, f);
+    _saveNow();
+    _publish();
+    _flushTrackEnds();
   }
 
   /// One stall check, inside the chain. A user move queued before it wins.

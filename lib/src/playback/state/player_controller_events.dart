@@ -112,6 +112,7 @@ extension _Events on PlayerController {
     _furthest = Duration.zero;
     _resetProgress();
     _pruneRemote();
+    _startStallWatch();
     _saveNow();
     if (natural) {
       // The sleep bookkeeping comes first: the title lookup below reads the

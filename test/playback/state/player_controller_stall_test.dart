@@ -240,12 +240,16 @@ void main() {
   });
 
   group('start lost', () {
-    void expectPausedAtStart(int current) {
+    void expectPausedAtStart(int current, {int askedBefore = 0}) {
       expect(h.notices.whereType<PausedOffline>(), hasLength(1));
       expect(h.c.intent, PlayIntent.paused);
       expect(h.c.queueState.current, current);
       expect(h.settings.read(positionMsSetting.key), 0);
-      expect(port.failureCalls, 0, reason: 'the 5 s rule did not run');
+      expect(
+        port.failureCalls,
+        askedBefore,
+        reason: 'the 5 s rule did not run',
+      );
     }
 
     test('an opened song with no position yet: paused at 0:00', () async {
@@ -274,9 +278,11 @@ void main() {
       );
       await settle();
       expect(h.c.queueState.current, 1);
+      // The advance itself asked for the old file's record once.
+      final asked = port.failureCalls;
       port.lost[h.remoteUri(1)] = _failure(RemoteFailureKind.offline);
       await h.advanceStall(_s(1));
-      expectPausedAtStart(1);
+      expectPausedAtStart(1, askedBefore: asked);
     });
 
     test('nothing lost: the question is asked, nothing happens', () async {

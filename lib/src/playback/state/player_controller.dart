@@ -135,6 +135,9 @@ class PlayerController implements PlaybackCommands {
   Duration _progressPos = Duration.zero;
   bool _stallPending = false;
 
+  /// A start-lost check is queued or running.
+  bool _lostPending = false;
+
   /// The zone the controller was made in, outside every chain task. Code that
   /// may run while a task still runs and calls the chain (event handlers, a
   /// fade timer) is registered through it: the chain asserts on calls from a

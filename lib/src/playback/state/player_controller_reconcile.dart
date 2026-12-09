@@ -239,6 +239,7 @@ extension _Reconcile on PlayerController {
       _enginePlaying = play;
       final currentMedia = _mediaOf(token, playable!);
       _pruneRemote();
+      _startStallWatch();
       await engine.load(
         currentMedia,
         next: nextMedia,

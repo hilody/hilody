@@ -563,6 +563,14 @@ Events: `EngineAdvanced`, `EngineLoaded(token, duration)`, `EngineFailed`, `Engi
     late `EngineEnded` is dropped); no record asks again 5 s later, and after 50 s without progress it pauses as source
     busy at the furthest position (saved). The task re-checks token, generation and activity first, so a user move queued
     before it wins; a pending flag keeps one task at a time.
+  - **Start lost** (same file): the ticker also runs while the current entry is remote and the engine should play, opened
+    or not (it starts at a load and at a promote, so a file whose kept window was dropped gets it too). Each tick asks
+    `RemotePlayback.startLost(uri)`, in memory: "this stream got no byte from upstream and could not reach the network for
+    3 s" (`system-architecture-online.md` § Start lost). Only a yes opens a chain task (`_lostPending`), which checks token,
+    generation and activity, asks again, puts the position back to `_startAt` (0:00 after a change) and calls `_pauseAt`
+    with the offline failure: one `PausedOffline`, intent paused, the local song behind never becomes current. It does not
+    wait for the kept window to play out and does not use the 5 s record rule, which stays as it is. A user move queued
+    before it wins.
   - **Open rule:** a remote current is loaded only while the intent is `playing` and its install is not blocked
     (`_holdRemote`). A held entry stays current, nothing is loaded or resolved by the engine, and its row duration is
     shown (`_heldDuration`). A new remote next is handed over only while playing and not blocked; one already handed
