@@ -69,10 +69,15 @@ class _AddedWindowChipsState extends ConsumerState<AddedWindowChips> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final chip = _selectedKey.currentContext;
       if (!mounted || chip == null) return;
+      // Only the chip row scrolls: `Scrollable.ensureVisible` would also
+      // scroll every page the row sits in.
+      final row = Scrollable.maybeOf(chip)?.position;
+      final box = chip.findRenderObject();
+      if (row == null || box == null) return;
       final instant = MediaQuery.disableAnimationsOf(context);
       unawaited(
-        Scrollable.ensureVisible(
-          chip,
+        row.ensureVisible(
+          box,
           alignment: 0.5,
           duration: instant ? Duration.zero : KMotion.normal,
           curve: KMotion.emphasized,

@@ -150,8 +150,12 @@ class SongGridCard extends ConsumerWidget {
   /// Same rules as a song row's tap.
   void _tap(WidgetRef ref, BuildContext context, TrackBlock? block) {
     final selection = ref.read(librarySelectionProvider.notifier);
-    final selecting = selectable && !ref.read(librarySelectionProvider).isEmpty;
-    switch (songClick(selecting: selecting)) {
+    // Shift / Ctrl clicks and an active selection mean nothing on a card
+    // that takes no part in selection: a tap plays.
+    final click = selectable
+        ? songClick(selecting: !ref.read(librarySelectionProvider).isEmpty)
+        : SongClick.play;
+    switch (click) {
       case SongClick.range:
         selection.selectRangeTo(ids, info.id);
       case SongClick.toggle:

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
@@ -121,6 +122,23 @@ void main() {
       ], reason: 'the tap did not toggle');
     });
   });
+
+  for (final (name, key) in [
+    ('Ctrl', LogicalKeyboardKey.controlLeft),
+    ('Shift', LogicalKeyboardKey.shiftLeft),
+  ]) {
+    testWidgets('$name + click on a card that is not selectable plays', (
+      tester,
+    ) async {
+      final (h, playback) = await _pump(tester, _local, selectable: false);
+      await tester.sendKeyDownEvent(key);
+      await tester.tap(find.text('So What'));
+      await tester.sendKeyUpEvent(key);
+      await tester.pump();
+      expect(playback.calls.single, isA<PlayTracksCall>());
+      expect(h.container.read(librarySelectionProvider).isEmpty, isTrue);
+    });
+  }
 
   testWidgets(
     'a selectable card (the Songs grid) still selects on long press',

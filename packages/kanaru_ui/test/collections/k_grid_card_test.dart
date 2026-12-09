@@ -317,7 +317,7 @@ void main() {
     ) async {
       useWindow(tester, const Size(400, 800));
       await tester.pumpWidget(card());
-      expect(opacity(tester), isNull);
+      expect(opacity(tester), 1);
       final scheme = Theme.of(tester.element(find.text('Audius'))).colorScheme;
       expect(detailColor(tester), scheme.onSurfaceVariant);
     });
@@ -351,6 +351,41 @@ void main() {
       await tester.tap(find.text('Shape of You'));
       expect(taps, 1);
       expect(find.byKey(const ValueKey('heart')), findsOneWidget);
+    });
+
+    testWidgets('dimming fades the same card instead of mounting a new one', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(card());
+      final element = tester.element(find.byType(KGridCard));
+      final fade = find.ancestor(
+        of: find.text('Shape of You'),
+        matching: find.byType(AnimatedOpacity),
+      );
+      final before = tester.state(fade.first);
+      await tester.pumpWidget(card(dimmed: true));
+      expect(tester.element(find.byType(KGridCard)), element);
+      expect(tester.state(fade.first), same(before));
+      // Not at the end value yet: it animates.
+      expect(
+        tester.renderObject<RenderBox>(find.text('Shape of You')).attached,
+        isTrue,
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+      final mid = tester
+          .widget<FadeTransition>(
+            find
+                .descendant(
+                  of: fade.first,
+                  matching: find.byType(FadeTransition),
+                )
+                .first,
+          )
+          .opacity
+          .value;
+      expect(mid, inExclusiveRange(0.5, 1.0));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('dimming does not change the height', (tester) async {

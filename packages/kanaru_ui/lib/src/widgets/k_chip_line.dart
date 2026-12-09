@@ -50,8 +50,10 @@ class _KChipLineState extends State<KChipLine> {
       if (!mounted) return;
       final chip = _revealKey.currentContext;
       // Jump, not animate: it is the state the line opens in.
-      if (chip != null && _scroll.hasClients) {
-        Scrollable.ensureVisible(chip, alignment: 0.5);
+      final box = chip?.findRenderObject();
+      // Only this row scrolls, never the page around it.
+      if (box != null && _scroll.hasClients) {
+        _scroll.position.ensureVisible(box, alignment: 0.5);
       }
     });
   }

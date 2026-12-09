@@ -334,9 +334,10 @@ class KGridCard extends StatelessWidget {
             ),
             child: card,
           );
-    if (!dimmed && !broken) return shown;
+    // Always wrapped, so the card fades when it becomes unavailable instead of
+    // mounting again at the dimmed value.
     return AnimatedOpacity(
-      opacity: 0.5,
+      opacity: dimmed || broken ? 0.5 : 1,
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : KMotion.fast,

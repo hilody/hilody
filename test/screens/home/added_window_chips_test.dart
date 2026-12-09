@@ -33,6 +33,7 @@ Future<ProviderContainer> _pump(
   WidgetTester tester,
   FakeHomeStore store, {
   double width = 700,
+  Widget Function(Widget chips)? wrap,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, 800);
@@ -57,7 +58,7 @@ Future<ProviderContainer> _pump(
           body: Builder(
             builder: (context) {
               container = ProviderScope.containerOf(context);
-              return const _Page();
+              return wrap == null ? const _Page() : wrap(const _Page());
             },
           ),
         ),
@@ -240,5 +241,41 @@ void main() {
         tester.getTopLeft(find.byType(KChip).at(i)).dy,
     };
     expect(tops, hasLength(1));
+  });
+
+  testWidgets('the chips never scroll the page they sit in', (tester) async {
+    final page = ScrollController();
+    addTearDown(page.dispose);
+    final c = await _pump(
+      tester,
+      store,
+      wrap: (chips) => SingleChildScrollView(
+        controller: page,
+        child: Column(children: [const SizedBox(height: 1500), chips]),
+      ),
+    );
+    expect(page.offset, 0, reason: 'opening must not scroll the page');
+    c
+        .read(addedWindowChoiceProvider.notifier)
+        .choose(HomeAddedRange(DateTime(2026, 12, 1), DateTime(2026, 12, 3)));
+    await tester.pumpAndSettle();
+    expect(page.offset, 0, reason: 'a pick must not scroll the page');
+  });
+
+  testWidgets('a chosen range chip is brought into view in a narrow row', (
+    tester,
+  ) async {
+    final c = await _pump(tester, store, width: 220);
+    final label = find.widgetWithText(KChip, 'Tuỳ chọn…');
+    expect(tester.getRect(label).right, greaterThan(220));
+    c
+        .read(addedWindowChoiceProvider.notifier)
+        .choose(HomeAddedRange(DateTime(2026, 12, 1), DateTime(2026, 12, 3)));
+    await tester.pumpAndSettle();
+    final chip = find.widgetWithText(KChip, '01/12 – 03/12/2026');
+    final rect = tester.getRect(chip);
+    // The test font is wide: the chip is wider than the row, so it is
+    // centred in view (its middle is on screen).
+    expect(rect.center.dx, inInclusiveRange(0, 220));
   });
 }
