@@ -6,9 +6,9 @@ import '../../../library/ui/browse/library_list_scaffold.dart';
 import '../../domain/failure/online_failure.dart';
 import '../source/tab_failure_view.dart';
 import '../states/failure_style.dart';
+import '../states/gone_view.dart';
 import '../states/online_failure_band.dart';
 import '../states/online_failure_view.dart';
-import '../states/online_icons.dart';
 
 /// The failure of the first page of an album, playlist or artist page, under
 /// the header. [name] is what the page is called ("After Hours"): the gone view
@@ -57,15 +57,10 @@ class DetailFailedView extends StatelessWidget {
       );
     }
     if (kind == OnlineFailureKind.gone) {
-      // The server-down look with its own title and no second line.
       return centred(
-        Semantics(
-          liveRegion: true,
-          child: KEmpty(
-            icon: onlineServerDownIcon,
-            title: l10n.onlineDetailGone(name, sourceName),
-            actions: [KErrorAction(label: l10n.onlineRetry, onPressed: retry)],
-          ),
+        GoneView(
+          title: l10n.onlineDetailGone(name, sourceName),
+          onRetry: retry,
         ),
       );
     }

@@ -11697,6 +11697,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Install the music source plugin of that site, then paste the link again.';
 
   @override
+  String onlineLinkGone(String source) {
+    return 'This link is no longer on $source.';
+  }
+
+  @override
   String get onlineFindInStore => 'Find in the plugin store';
 
   @override

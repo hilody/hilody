@@ -542,6 +542,14 @@
   "onlineFromLinkTitle": "Từ link",
   "onlineLinkNoMatch": "Không nguồn nào mở được link này.",
   "onlineLinkNoMatchHint": "Cài plugin nguồn nhạc của trang đó rồi dán lại link.",
+  "onlineLinkGone": "Link này không còn trên {source}.",
+  "@onlineLinkGone": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "onlineFindInStore": "Tìm trong kho plugin",
   "onlineFromLinkLine": "{source} · {link}",
   "@onlineFromLinkLine": {

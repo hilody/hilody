@@ -9126,6 +9126,14 @@
   "onlineFromLinkTitle": "From link",
   "onlineLinkNoMatch": "No source can open this link.",
   "onlineLinkNoMatchHint": "Install the music source plugin of that site, then paste the link again.",
+  "onlineLinkGone": "This link is no longer on {source}.",
+  "@onlineLinkGone": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "onlineFindInStore": "Find in the plugin store",
   "onlineFromLinkLine": "{source} · {link}",
   "@onlineFromLinkLine": {

@@ -98,6 +98,32 @@ void main() {
     expect(link.retries, 1);
   });
 
+  testWidgets('a link that is gone: own message and Thử lại, no store', (
+    tester,
+  ) async {
+    final (_, link, _) = await openLink(
+      tester,
+      const LinkFailed(OnlineFailure(OnlineFailureKind.gone)),
+    );
+    expect(find.text('Link này không còn trên Audius.'), findsOneWidget);
+    expect(find.textContaining('Cài plugin'), findsNothing);
+    expect(find.text('Tìm trong kho plugin'), findsNothing);
+    await tester.tap(find.text('Thử lại'));
+    expect(link.retries, 1);
+  });
+
+  testWidgets('unreadable data on a link shows the shared failure band', (
+    tester,
+  ) async {
+    await openLink(
+      tester,
+      const LinkFailed(OnlineFailure(OnlineFailureKind.invalidOutput)),
+    );
+    expect(find.text('Audius trả về dữ liệu không đọc được'), findsOneWidget);
+    expect(find.text('Link này không còn trên Audius.'), findsNothing);
+    expect(find.textContaining('Cài plugin'), findsNothing);
+  });
+
   testWidgets('a plugin that is gone leaves the link page', (tester) async {
     final (h, _, _) = await openLink(
       tester,
