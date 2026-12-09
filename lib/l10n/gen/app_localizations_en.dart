@@ -70,6 +70,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appRescan => 'Rescan library';
 
   @override
+  String appSidebarThemeTip(String current, String next) {
+    return 'Theme: $current · tap to switch to $next';
+  }
+
+  @override
+  String get appSidebarSleepNoTrack => 'Sleep timer, no song playing';
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override

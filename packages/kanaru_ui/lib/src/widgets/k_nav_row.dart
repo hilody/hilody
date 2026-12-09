@@ -46,7 +46,7 @@ class KNavRow extends StatefulWidget {
   final Widget? trailing;
 
   /// Accessible name when it differs from [label] (e.g. "Albums, coming
-  /// soon"). Defaults to [label].
+  /// soon"). Defaults to [label], followed by [value] when there is one.
   final String? semanticLabel;
 
   /// Lets the owner move focus to this row (for example after a dialog it
@@ -113,7 +113,9 @@ class _KNavRowState extends State<KNavRow> {
       button: true,
       enabled: enabled,
       selected: selected,
-      label: widget.semanticLabel ?? widget.label,
+      label:
+          widget.semanticLabel ??
+          (value == null ? widget.label : '${widget.label}, $value'),
       onTap: widget.onTap,
       child: ExcludeSemantics(
         child: KFocusRing(

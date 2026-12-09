@@ -21,6 +21,18 @@
   "appAiChat": "AI chat",
   "appSearch": "Search",
   "appRescan": "Rescan library",
+  "appSidebarThemeTip": "Theme: {current} · tap to switch to {next}",
+  "@appSidebarThemeTip": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "appSidebarSleepNoTrack": "Sleep timer, no song playing",
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",

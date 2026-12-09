@@ -118,6 +118,8 @@ void main() {
         expect(_location(c), '/settings/about');
         expect(find.byKey(const ValueKey('sidebar')), findsOneWidget);
         // Selecting Settings again from a sub-page goes to the root.
+        await tester.ensureVisible(_sidebarRow('Settings'));
+        await tester.pumpAndSettle();
         await tester.tap(_sidebarRow('Settings'));
         await tester.pumpAndSettle();
         expect(_location(c), '/settings');

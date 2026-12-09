@@ -2,12 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/kanaru.dart';
+import 'package:kanaru/src/playback/state/playback_providers.dart';
+import 'package:kanaru/src/playback/state/sleep_timer_provider.dart';
 import 'package:kanaru/src/shell/state/mobile_sidebar_state.dart';
 import 'package:kanaru/src/shell/ui/mobile_dock.dart';
 import 'package:kanaru/src/shell/ui/mobile_sidebar.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../playback/ui/sleep_timer/sleep_timer_modal_host.dart'
+    show FakeSleepTimer, sleepEstimates;
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
 import '../support/icon_button_finders.dart';
@@ -294,5 +298,154 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.open, isFalse);
     expect(tester.getTopLeft(find.byType(MobileDock)).dx, closeTo(0, 1));
+  });
+
+  group('one scrolling list', () {
+    Future<_Handle> pumpShort(WidgetTester tester) async {
+      final c = await pumpKanaruApp(
+        tester,
+        extensions: [const NavFixture(), const _Kid()],
+        width: 400,
+        height: 300,
+        overrides: [
+          hasCurrentTrackProvider.overrideWithValue(true),
+          sleepTimerProvider.overrideWith(FakeSleepTimer.new),
+          ...sleepEstimates(),
+        ],
+      );
+      return _Handle(c);
+    }
+
+    double offset(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byType(MobileSidebar),
+            matching: find.byType(Scrollable),
+          ),
+        )
+        .position
+        .pixels;
+
+    Future<void> scrollSidebar(WidgetTester tester) async {
+      final position = tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: find.byType(MobileSidebar),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pump();
+    }
+
+    testWidgets('it opens at the top, also when reopened while sliding away', (
+      tester,
+    ) async {
+      final h = await pumpShort(tester);
+      await _open(tester);
+      await scrollSidebar(tester);
+      expect(offset(tester), greaterThan(0));
+
+      // Closed and reopened after it is gone.
+      h.container.read(mobileSidebarOpenProvider.notifier).close();
+      await tester.pumpAndSettle();
+      await _open(tester);
+      expect(offset(tester), 0);
+
+      // Reopened while the old one is still on its way out.
+      await scrollSidebar(tester);
+      h.container.read(mobileSidebarOpenProvider.notifier).close();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byType(MobileSidebar, skipOffstage: false), findsOneWidget);
+      h.container.read(mobileSidebarOpenProvider.notifier).open();
+      await tester.pump();
+      expect(offset(tester), 0);
+      await tester.pumpAndSettle();
+      expect(offset(tester), 0);
+    });
+
+    testWidgets('a left inset of 47: 256 of content, the page slides 303', (
+      tester,
+    ) async {
+      await pumpShort(tester);
+      tester.view.padding = const FakeViewPadding(left: 47);
+      addTearDown(tester.view.resetPadding);
+      await tester.pump();
+      await _open(tester);
+      expect(tester.getSize(find.byType(MobileSidebar)).width, 303);
+      expect(tester.getTopLeft(find.byType(MobileDock)).dx, closeTo(303, 1));
+      expect(tester.getSize(find.text('Alpha')).width, lessThan(256));
+      // The scrim still closes it: a tap right of the sidebar.
+      await tester.tapAt(const Offset(380, 150));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.byType(MobileDock)).dx, closeTo(0, 1));
+    });
+
+    testWidgets('the sleep row closes the sidebar and opens the sheet in one '
+        'tap; focus goes back to the menu button of the page it was opened '
+        'from, after two tabs were visited', (tester) async {
+      final h = await pumpShort(tester);
+      // Visit a second tab, so two headers (two menu buttons) are alive.
+      await tester.tap(_tab('Beta'));
+      await tester.pumpAndSettle();
+      final menuRect = tester.getRect(byIconButton('Menu').hitTestable());
+      await _open(tester);
+      expect(h.open, isTrue);
+      await scrollSidebar(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MobileSidebar),
+          matching: find.text('Sleep timer'),
+        ),
+      );
+      // One frame after the tap: the sidebar is closing, the sheet is up.
+      await tester.pump();
+      expect(h.open, isFalse);
+      expect(find.textContaining('45'), findsWidgets);
+      await tester.pumpAndSettle();
+      expect(find.byType(MobileSidebar, skipOffstage: false), findsNothing);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('45'), findsNothing);
+      final focused = FocusManager.instance.primaryFocus;
+      expect(focused, isNotNull);
+      expect(
+        focused,
+        h.container.read(mobileSidebarOpenProvider.notifier).openedFrom,
+      );
+      final button = focused!.context!
+          .findAncestorWidgetOfExactType<KIconButton>()!;
+      expect(button.tooltip, 'Menu');
+      expect(
+        tester.getRect(find.byElementPredicate((e) => e == focused.context)),
+        menuRect,
+      );
+    });
+
+    testWidgets('a menu button disposed while the sheet is open is no '
+        'problem when the sheet closes', (tester) async {
+      await pumpShort(tester);
+      await _open(tester);
+      await scrollSidebar(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MobileSidebar),
+          matching: find.text('Sleep timer'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('45'), findsWidgets);
+      // The window widens to the desktop shell: every menu button goes.
+      tester.view.physicalSize = const Size(1300, 800);
+      await tester.pumpAndSettle();
+      expect(byIconButton('Menu'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('45'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

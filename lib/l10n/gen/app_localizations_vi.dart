@@ -70,6 +70,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appRescan => 'Quét lại thư viện';
 
   @override
+  String appSidebarThemeTip(String current, String next) {
+    return 'Chủ đề: $current · bấm để đổi sang $next';
+  }
+
+  @override
+  String get appSidebarSleepNoTrack => 'Hẹn giờ ngủ, chưa có bài đang phát';
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override

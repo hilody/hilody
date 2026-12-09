@@ -359,6 +359,31 @@ void main() {
       expect(node.hasPrimaryFocus, isTrue);
     });
 
+    testWidgets('spoken name includes the value; semanticLabel wins', (
+      t,
+    ) async {
+      final handle = t.ensureSemantics();
+      await t.pumpWidget(valueRow(value: '23:41'));
+      expect(find.bySemanticsLabel('Hẹn giờ ngủ, 23:41'), findsOneWidget);
+      await t.pumpWidget(valueRow());
+      expect(find.bySemanticsLabel('Hẹn giờ ngủ'), findsOneWidget);
+      await t.pumpWidget(
+        host(
+          KNavRow(
+            icon: Icons.timer_outlined,
+            selectedIcon: Icons.timer,
+            label: 'Hẹn giờ ngủ',
+            value: '23:41',
+            semanticLabel: 'còn 24 phút',
+            selected: false,
+            onTap: () {},
+          ),
+        ),
+      );
+      expect(find.bySemanticsLabel('còn 24 phút'), findsOneWidget);
+      handle.dispose();
+    });
+
     testWidgets('rail: icon or glyph only, no label, no value', (t) async {
       await t.pumpWidget(valueRow(value: '23:41', expanded: false));
       expect(find.text('23:41'), findsNothing);

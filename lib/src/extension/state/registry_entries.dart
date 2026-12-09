@@ -46,7 +46,8 @@ class NavItem {
   /// page (a link, the header's Search button) and are never highlighted there.
   final bool mobileTab;
 
-  /// Desktop: pinned at the foot of the sidebar instead of the main list.
+  /// Sidebars: listed after the theme control and the sleep timer row, at the
+  /// end of the scrolling list, instead of among the main items.
   /// Mobile: with [mobileTab] it is a bottom-bar button that is never
   /// highlighted and always opens its root page, like Settings.
   final bool footer;

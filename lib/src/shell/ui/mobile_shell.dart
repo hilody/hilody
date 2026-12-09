@@ -242,11 +242,7 @@ class MobileShell extends ConsumerWidget {
                           initialLocation: true,
                         ),
                 )
-              : KIconButton(
-                  icon: KIcons.sidebarToggle,
-                  tooltip: l10n.playbackSidebarOpen,
-                  onPressed: ref.read(mobileSidebarOpenProvider.notifier).open,
-                ),
+              : const _MenuButton(),
           trailing: [
             if (!inSettings)
               KIconButton(
@@ -271,6 +267,9 @@ class MobileShell extends ConsumerWidget {
           ],
           child: MobilePushLayout(
             sidebar: MobileSidebar(
+              key: ValueKey(
+                ref.read(mobileSidebarOpenProvider.notifier).openings,
+              ),
               items: listed,
               selectedId: current,
               onSelect: (item) =>
@@ -358,6 +357,37 @@ class MobileShell extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The header's menu button. Each root header builds its own and several are
+/// alive at once, so it keeps its own focus node and tells the sidebar which
+/// button opened it.
+class _MenuButton extends ConsumerStatefulWidget {
+  const _MenuButton();
+
+  @override
+  ConsumerState<_MenuButton> createState() => _MenuButtonState();
+}
+
+class _MenuButtonState extends ConsumerState<_MenuButton> {
+  final _node = FocusNode(debugLabel: 'menu button');
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return KIconButton(
+      icon: KIcons.sidebarToggle,
+      tooltip: AppLocalizations.of(context).playbackSidebarOpen,
+      focusNode: _node,
+      onPressed: () =>
+          ref.read(mobileSidebarOpenProvider.notifier).open(from: _node),
     );
   }
 }

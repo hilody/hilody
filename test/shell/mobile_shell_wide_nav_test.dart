@@ -60,6 +60,9 @@ Future<void> _reachesEverything(
     await tester.tap(byIconButton('Menu'));
     await tester.pumpAndSettle();
     expect(_row(label), findsOneWidget, reason: '$label from $root');
+    // The footer rows end the sidebar's scrolling list: scroll to the row.
+    await tester.ensureVisible(_row(label));
+    await tester.pumpAndSettle();
     await tester.tap(_row(label));
     await tester.pumpAndSettle();
     expect(_where(tester), path, reason: '$label from $root');

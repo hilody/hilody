@@ -218,6 +218,18 @@ abstract class AppLocalizations {
   /// **'Rescan library'**
   String get appRescan;
 
+  /// No description provided for @appSidebarThemeTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme: {current} · tap to switch to {next}'**
+  String appSidebarThemeTip(String current, String next);
+
+  /// No description provided for @appSidebarSleepNoTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer, no song playing'**
+  String get appSidebarSleepNoTrack;
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:

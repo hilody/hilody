@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../state/appearance_settings.dart';
+import 'theme_choice_look.dart';
 
 /// The theme and language rows: the row shows the value, a tap opens the
 /// picker, the choice applies at once. Shared by first-run and Settings; the
@@ -19,21 +20,9 @@ class _ThemeLanguageRowsState extends ConsumerState<ThemeLanguageRows> {
   final _themeKey = GlobalKey();
   final _languageKey = GlobalKey();
 
-  String _themeName(AppLocalizations l10n, ThemeChoice c) => switch (c) {
-    ThemeChoice.system => l10n.scanSetupThemeSystem,
-    ThemeChoice.dark => l10n.scanSetupThemeDark,
-    ThemeChoice.light => l10n.scanSetupThemeLight,
-  };
-
   String _languageName(AppLocalizations l10n, AppLanguage l) => switch (l) {
     AppLanguage.vi => l10n.scanSetupLanguageVietnamese,
     AppLanguage.en => l10n.scanSetupLanguageEnglish,
-  };
-
-  IconData _themeIcon(ThemeChoice c) => switch (c) {
-    ThemeChoice.system => KIcons.themeSystem,
-    ThemeChoice.dark => KIcons.themeDark,
-    ThemeChoice.light => KIcons.themeLight,
   };
 
   Future<void> _pickTheme(AppLocalizations l10n, ThemeChoice current) async {
@@ -49,8 +38,8 @@ class _ThemeLanguageRowsState extends ConsumerState<ThemeLanguageRows> {
         for (final c in ThemeChoice.values)
           SelectionOption(
             value: c,
-            leading: Icon(_themeIcon(c)),
-            title: Text(_themeName(l10n, c)),
+            leading: Icon(themeChoiceIcon(c)),
+            title: Text(themeChoiceName(l10n, c)),
           ),
       ],
     );
@@ -85,7 +74,7 @@ class _ThemeLanguageRowsState extends ConsumerState<ThemeLanguageRows> {
           anchorKey: _themeKey,
           icon: KIcons.theme,
           title: Text(l10n.scanSetupThemeLabel),
-          value: Text(_themeName(l10n, theme)),
+          value: Text(themeChoiceName(l10n, theme)),
           onTap: () => _pickTheme(l10n, theme),
         ),
         SetupValueRow(

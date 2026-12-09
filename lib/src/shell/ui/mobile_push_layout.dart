@@ -84,7 +84,9 @@ class _MobilePushLayoutState extends ConsumerState<MobilePushLayout>
               children: [
                 // Mounted only while open or moving: a closed sidebar costs
                 // nothing on a re-theme. It holds no state worth keeping (the
-                // nav list's scroll offset restarts at the top).
+                // nav list's scroll offset restarts at the top; the shell keys
+                // the sidebar by opening so it also restarts when it opens
+                // again while still sliding away).
                 if (open || t > 0)
                   Align(
                     alignment: Alignment.centerLeft,
@@ -97,7 +99,7 @@ class _MobilePushLayoutState extends ConsumerState<MobilePushLayout>
                     ),
                   ),
                 Transform.translate(
-                  offset: Offset(MobileSidebar.width * t, 0),
+                  offset: Offset(MobileSidebar.extentOf(context) * t, 0),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(
                       MobilePushLayout.contentRadius * t,
