@@ -246,6 +246,43 @@ void main() {
       expect(item.containsLocation('/lib/songs'), isTrue);
       expect(item.containsLocation('/library'), isFalse);
     });
+
+    test(
+      'Home: its child prefix is inside, a lookalike and others are not',
+      () {
+        final home = NavItem(
+          id: 'home',
+          path: '/',
+          icon: KIcons.placeholder,
+          selectedIcon: KIcons.placeholder,
+          label: (_) => 'Home',
+          order: 1,
+          childPrefix: '/home',
+        );
+        expect(home.containsLocation('/'), isTrue);
+        expect(home.containsLocation('/home'), isTrue);
+        expect(home.containsLocation('/home/added'), isTrue);
+        expect(home.containsLocation('/homework'), isFalse);
+        expect(home.containsLocation('/library/songs'), isFalse);
+        expect(home.containsLocation('/search'), isFalse);
+      },
+    );
+
+    test('a tab without a prefix keeps `/` exact', () {
+      final root = _nav('root', 1);
+      expect(
+        NavItem(
+          id: 'h',
+          path: '/',
+          icon: KIcons.placeholder,
+          selectedIcon: KIcons.placeholder,
+          label: (_) => 'H',
+          order: 1,
+        ).containsLocation('/home/added'),
+        isFalse,
+      );
+      expect(root.containsLocation('/root/x'), isTrue);
+    });
   });
 
   test('flush hooks keep registration order', () {
