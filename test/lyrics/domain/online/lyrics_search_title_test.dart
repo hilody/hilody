@@ -139,4 +139,87 @@ void main() {
       );
     });
   });
+
+  group('pipe segments and video titles', () {
+    test('a trailing pipe noise segment is cut, the dash head kept', () {
+      expect(
+        searchTitle(
+          'Jah Cure ft. Phyllisia Ross - Risk It All | Official Audio',
+          artist: 'VP Records',
+        ),
+        'Jah Cure ft. Phyllisia Ross - Risk It All',
+      );
+      expect(searchTitle('Shape of You ｜ Official Video'), 'Shape of You');
+      expect(
+        searchTitle('Shape of You - Official Video | Lyrics'),
+        'Shape of You',
+      );
+    });
+
+    test('a pipe tail that is not noise stays', () {
+      expect(searchTitle('Song | Artist'), 'Song | Artist');
+      expect(searchTitle('Live | Remix'), 'Live | Remix');
+      expect(searchTitle('Song|Official Audio'), 'Song|Official Audio');
+    });
+
+    LookupTarget target({required bool video, String? artist = 'VP Records'}) =>
+        LookupTarget(
+          trackId: const TrackId(1),
+          query: LyricsQuery(
+            title: 'Jah Cure ft. Phyllisia Ross - Risk It All | Official Audio',
+            artist: artist,
+          ),
+          artists: [?artist],
+          videoTitle: video,
+        );
+
+    test('a streamed title splits only in the fallback query', () {
+      final t = target(video: true);
+      expect(t.searchQuery.title, 'Jah Cure ft. Phyllisia Ross - Risk It All');
+      expect(t.searchQuery.artist, 'VP Records');
+      final q = t.fallbackQuery!;
+      expect(q.title, 'Risk It All');
+      expect(q.artist, 'Jah Cure');
+      expect(q.artists, ['VP Records']);
+    });
+
+    test('a local track with the same tags has no fallback', () {
+      final t = target(video: false);
+      expect(t.fallbackQuery, isNull);
+      expect(t.searchQuery.artist, 'VP Records');
+    });
+
+    LookupTarget streamed(String title, String artist) => LookupTarget(
+      trackId: const TrackId(1),
+      query: LyricsQuery(title: title, artist: artist),
+      artists: [artist],
+      videoTitle: true,
+    );
+
+    test('no split when the raw title names the channel artist', () {
+      for (final title in [
+        'Ed Sheeran - Shape of You',
+        'Ed Sheeran - Shape of You - Acoustic',
+      ]) {
+        final t = streamed(title, 'Ed Sheeran');
+        expect(t.fallbackQuery, isNull, reason: title);
+      }
+      expect(
+        streamed(
+          'Ed Sheeran - Shape of You - Acoustic',
+          'Ed Sheeran',
+        ).searchQuery.title,
+        'Shape of You - Acoustic',
+      );
+    });
+
+    test('a head that is a title splits when the artist is not named', () {
+      final q = streamed('Blinding Lights - Remix', 'The Weeknd').fallbackQuery;
+      expect(q?.artist, 'Blinding Lights');
+    });
+
+    test('the cache key does not change with the flag', () {
+      expect(target(video: true).cacheKey, target(video: false).cacheKey);
+    });
+  });
 }

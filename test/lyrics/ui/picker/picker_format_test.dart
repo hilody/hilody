@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_facts.dart';
+import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
 import 'package:kanaru/src/lyrics/ui/picker/picker_controller.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/lyrics/ui/picker/picker_format.dart';
@@ -79,6 +80,32 @@ void main() {
         artists: const ['Singer'],
       );
       expect(defaultQueryText(facts), 'Song Singer');
+    });
+
+    LyricsFacts videoFacts({SourceItem? item}) => LyricsFacts(
+      trackId: const TrackId(1),
+      trackRevision: null,
+      lrcLocator: null,
+      lrcRevision: null,
+      off: false,
+      title: 'Jah Cure ft. Phyllisia Ross - Risk It All | Official Audio',
+      artist: 'VP Records',
+      artists: const ['VP Records'],
+      item: item,
+    );
+
+    test('a streamed video title gives the artist it names', () {
+      final streamed = videoFacts(
+        item: SourceItem(installId: 'yt', account: null, itemId: 'abc'),
+      );
+      expect(defaultQueryText(streamed), 'Risk It All Jah Cure');
+    });
+
+    test('a local track keeps its whole title', () {
+      expect(
+        defaultQueryText(videoFacts()),
+        'Jah Cure ft. Phyllisia Ross - Risk It All VP Records',
+      );
     });
 
     test('nothing known', () {

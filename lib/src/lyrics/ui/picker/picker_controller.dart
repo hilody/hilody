@@ -18,13 +18,19 @@ final _log = Logger('lyrics_picker');
 String defaultQueryText(LyricsFacts? facts) {
   final title = facts?.title;
   final artist = facts?.artist;
-  final parts = [
-    title == null || title.trim().isEmpty
-        ? ''
-        : searchTitle(title, artist: artist, artists: facts!.artists),
-    artist == null ? '' : searchArtist(artist),
-  ].where((p) => p.isNotEmpty);
-  return parts.join(' ');
+  var text = title == null || title.trim().isEmpty
+      ? ''
+      : searchTitle(title, artist: artist, artists: facts!.artists);
+  var name = artist == null ? '' : searchArtist(artist);
+  // A streamed video title `Artist - Song` names the artist the channel hides.
+  final split = facts?.item != null && text.isNotEmpty
+      ? splitVideoTitle(title!, artist: artist, artists: facts!.artists)
+      : null;
+  if (split != null) {
+    text = split.title;
+    name = split.artist;
+  }
+  return [text, name].where((p) => p.isNotEmpty).join(' ');
 }
 
 /// What the user chose in the picker. The results themselves are the
