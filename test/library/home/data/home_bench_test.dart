@@ -26,6 +26,8 @@ void main() {
     required int artists,
     bool localPlaysRecent = false,
     int? artistCards,
+    int? unevenArtists,
+    bool libraryAddedLately = false,
   }) {
     test(
       name,
@@ -42,6 +44,8 @@ void main() {
           remoteShare: remoteShare,
           artists: artists,
           localPlaysRecent: localPlaysRecent,
+          unevenArtists: unevenArtists,
+          libraryAddedLately: libraryAddedLately,
           now: now,
         );
         // ignore: avoid_print
@@ -83,6 +87,9 @@ void main() {
         };
         // ignore: avoid_print
         print('[$name] rows per shelf: $filled');
+        // Every shelf must have rows, or its read would time nothing.
+        expect(filled['added'], greaterThan(0), reason: '$filled');
+        expect(filled['memories'], greaterThan(0), reason: '$filled');
         if (artistCards != null) {
           expect(filled['artists'], artistCards, reason: '$filled');
           expect(filled['albums'], greaterThan(0), reason: '$filled');
@@ -140,5 +147,19 @@ void main() {
     artists: 15,
     localPlaysRecent: true,
     artistCards: 15,
+    libraryAddedLately: true,
+  );
+
+  // Big collections are uneven: a few artists own thousands of songs. The
+  // artist and album cards must stay inside the budget there too.
+  shape(
+    'uneven library',
+    library: 100000,
+    remote: 20000,
+    played: 20000,
+    perTrack: 10,
+    remoteShare: 0.25,
+    artists: 2000,
+    unevenArtists: 2000,
   );
 }

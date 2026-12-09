@@ -202,6 +202,18 @@ void main() {
           expect(text, contains('json_each'), reason: text);
         },
       );
+
+      test(
+        'artist cards: keys drive it, songs through tracks_visible ($when)',
+        () async {
+          if (stats) await big.customStatement('ANALYZE');
+          final text = await explain(artistCardsQuery(['ar1', 'ar2']));
+          final lines = text.split('\n');
+          expect(lines.any(_scanTracks.hasMatch), isFalse, reason: text);
+          expect(text, contains('json_each'), reason: text);
+          expect(text, contains('tracks_visible'), reason: text);
+        },
+      );
     }
   });
 }

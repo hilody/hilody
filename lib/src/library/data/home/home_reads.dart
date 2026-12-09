@@ -120,11 +120,12 @@ Future<List<AlbumSummary>> readAlbumSummaries(
   return [for (final k in keys) ?byKey[k]];
 }
 
-/// Artist summaries of [keys] in the order of [keys]; a gone key is dropped.
+/// Artist cards of [keys] (key, name, song count, photo) in the order of
+/// [keys]; a gone key is dropped.
 Future<List<ArtistSummary>> readArtistSummaries(
   AppDatabase db,
   List<String> keys,
 ) async {
-  final byKey = {for (final a in await artistSummariesFor(db, keys)) a.key: a};
+  final byKey = {for (final a in await artistCardsFor(db, keys)) a.key: a};
   return [for (final k in keys) ?byKey[k]];
 }

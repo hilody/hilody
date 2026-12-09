@@ -23,6 +23,8 @@ Future<int> addLibraryTrack(
   String? album,
   String? albumArtist,
   List<String> artists = const [],
+  String? cover,
+  int? year,
 }) async {
   final key = albumKeyFor(
     album: album,
@@ -45,6 +47,8 @@ Future<int> addLibraryTrack(
           albumTitleKey: Value(key?.titleKey),
           albumArtistKey: Value(key?.artistKey),
           durationMs: const Value(180000),
+          coverKey: Value(cover),
+          year: Value(year),
           addedAt: addedAt,
           updatedAt: addedAt,
         ),
@@ -58,6 +62,21 @@ Future<int> addLibraryTrack(
             artistKey: groupKey(artists[i]),
             artistName: artists[i],
             position: i,
+          ),
+        );
+  }
+  // The owners of the album, as the scanner writes them: the album artist,
+  // else the first artist. Only for a song with an album key.
+  final owner = albumArtist ?? (artists.isEmpty ? null : artists.first);
+  if (key != null && owner != null) {
+    await db
+        .into(db.trackAlbumArtists)
+        .insert(
+          TrackAlbumArtistsCompanion.insert(
+            trackId: id,
+            artistKey: groupKey(owner),
+            artistName: owner,
+            position: 0,
           ),
         );
   }

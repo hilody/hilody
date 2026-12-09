@@ -2208,8 +2208,14 @@ in the header and what play / shuffle start), read in pages of 50
   artists: one window of the newest `homeRecencyCap` (5000) played songs, joined
   to library tracks (`track_artists` for artists), grouped by key; an online
   play moves nothing, and a song past the window is not looked at. Card numbers
-  come from `albumSummariesFor` / `artistSummariesFor` (`album_artist_queries`,
-  key lists through `json_each`), the same SQL as the Albums / Artists pages.
+  come from `albumSummariesFor` and `artistCardsFor` (`album_artist_queries`,
+  key lists through `json_each`). Albums use the Albums page SQL. Artist cards
+  read only what the card shows (name, song count, photo; `ArtistSummary`
+  album count and duration stay 0): songs are counted through the
+  `tracks_visible` index and the photo rule is the Artists page's, so the
+  numbers match it, while the album count and duration reads (every song of the
+  artist again, twice) are left out; they cost 80 ms of 120 for an artist who
+  owns thousands of songs.
   Rows of any status come from `loadTrackInfos`; order is kept and a gone row
   is dropped.
 - **Windows** (`home_windows.dart`, pure). `memoriesWindow(now)` is
@@ -2240,8 +2246,10 @@ in the header and what play / shuffle start), read in pages of 50
     starts when the batch *ends* and lasts as long as the batch took (1 to 5 s).
     A read slower than the minimum therefore still gets shown while a scan
     keeps writing.
-  - A read that runs past 30 s stops counting (logged by type), so one stuck
-    read cannot freeze Home.
+  - A read that runs past 30 s stops counting and fails with a
+    `TimeoutException` (logged by type); its shelf or see-all list keeps its
+    rows and reads again at the next bump, so one stuck read cannot freeze
+    Home.
   - The day is checked by the page (`checkDay`, on mount and on resume); no
     timer waits for midnight; everything is cancelled on dispose.
 - **Shelf providers** are `FutureProvider.autoDispose`s with `retry` off: a
@@ -2257,13 +2265,21 @@ in the header and what play / shuffle start), read in pages of 50
   rows together, so the list is never a mix of two versions, a shorter list is
   simply shorter, and a page asked for during a refresh is part of it. A list
   that was read keeps what it shows (also when empty) until the answer arrives,
-  and a failed refresh keeps it. A key whose row is gone is dropped from the
+  and a failed refresh keeps it. A failed list is repaired by the next
+  refresh (success clears `failed`; another failure leaves it failed) as well
+  as by `retry()`. A request for more rows is recorded before the state that
+  answers the previous one is published, so a listener that scrolls on arrival
+  is served. A key whose row is gone is dropped from the
   keys too; a failed page shows `failed` and `retry()` asks again. The count in
   the header is the length of the key list (at most 100).
 - Cost: `home_query_plan_test.dart` checks every statement's plan with and
-  without `ANALYZE`; `home_read_cost_test.dart` bounds each shelf read against
-  loading the rows of the same ids; `home_bench_test.dart` (`HOME_BENCH=1`,
-  local) is the 100k-song benchmark.
+  without `ANALYZE`; `home_read_cost_test.dart` bounds each shelf read by a
+  baseline that does the same kind of work (the rows of 20 songs; for albums
+  and artists, which always look through the 5000-song window, a plain read of
+  that window joined to its tracks plus the rows), fastest of 7 interleaved
+  rounds; `home_bench_test.dart` (`HOME_BENCH=1`, local) is the 100k-song
+  benchmark in three shapes: mixed, an online listener (3000 own songs, 15
+  artists) and an uneven library (a few artists own thousands of songs).
 - Shared bits that ship with it: `PlayContextKind.home`, `NavItem.childPrefix`
   (Home is `/`, its see-all pages live under `/home` and keep it selected),
   `KChipLine.alignStart`, `KGridCard` `dimmed` / `broken`, `SongGridCard`

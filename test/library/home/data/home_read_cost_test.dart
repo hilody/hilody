@@ -54,6 +54,26 @@ void main() {
       final ids = await repo.recentTrackIds(homeShelfLimit);
       expect(ids, isNotEmpty, reason: await countsOf(db));
       Future<void> rows() => repo.trackInfos(ids);
+      // Albums and artists always look through the recency window (the newest
+      // 5000 played songs joined to their tracks), so their baseline does the
+      // same work with no grouping: one plain read of that window, then the
+      // rows. A grouping or a card read that is out of line, or one that scans
+      // a table, is far above it.
+      Future<void> windowAndRows() async {
+        await db
+            .customSelect(
+              'SELECT t.id FROM play_stats w CROSS JOIN tracks t '
+              'ON t.id = w.track_id WHERE w.last_played_at IS NOT NULL '
+              'ORDER BY w.last_played_at DESC LIMIT $homeRecencyCap',
+            )
+            .get();
+        await rows();
+      }
+
+      final baselines = <String, Future<void> Function()>{
+        'albums': windowAndRows,
+        'artists': windowAndRows,
+      };
 
       final shelves = <String, Future<void> Function()>{
         'recent': () async =>
@@ -94,13 +114,13 @@ void main() {
         var base = 1 << 30;
         var took = 1 << 30;
         for (var round = 0; round < 7; round++) {
-          base = math.min(base, await _micros(rows));
+          base = math.min(base, await _micros(baselines[e.key] ?? rows));
           took = math.min(took, await _micros(e.value));
         }
         expect(
           took,
           lessThanOrEqualTo(base * 5),
-          reason: '${e.key} ${took}us vs rows of 20 songs ${base}us',
+          reason: '${e.key} ${took}us vs its baseline ${base}us',
         );
       }
     }, timeout: const Timeout(Duration(minutes: 3)));
@@ -108,7 +128,7 @@ void main() {
 
   check(
     'shelves cost a few row loads, not a table scan',
-    library: 30000,
+    library: 100000,
     remote: 6000,
     played: 4000,
     perTrack: 4,

@@ -256,15 +256,72 @@ Future<List<ArtistSummary>> artistSummariesFor(
         'WHERE oa.artist_key = $keyCol '
         "AND o.album_title_key IS NOT NULL AND ${visibleTrackWhere('o')}) "
         'AS albums, '
-        '(SELECT c.cover_key FROM track_album_artists ca '
-        'CROSS JOIN tracks c ON c.id = ca.track_id '
-        'WHERE ca.artist_key = $keyCol '
-        'AND c.album_title_key IS NOT NULL AND c.cover_key IS NOT NULL '
-        "AND ${visibleTrackWhere('c')} "
-        'ORDER BY (c.year IS NULL), c.year DESC, c.album_title_key, c.id '
-        'LIMIT 1) AS cover '
+        '${_artistCoverSql(keyCol)} AS cover '
         'FROM ${names.table} ta JOIN tracks t ON t.id = ta.track_id '
         'WHERE ${where.sql} GROUP BY $keyCol',
     vars: where.vars,
   );
 }
+
+/// The photo of the artist whose key is [keyCol]: the cover of the newest own
+/// album that has one. The Artists page, the artist page and the Home cards
+/// use this one rule.
+String _artistCoverSql(String keyCol) =>
+    '(SELECT c.cover_key FROM track_album_artists ca '
+    'CROSS JOIN tracks c ON c.id = ca.track_id '
+    'WHERE ca.artist_key = $keyCol '
+    'AND c.album_title_key IS NOT NULL AND c.cover_key IS NOT NULL '
+    "AND ${visibleTrackWhere('c')} "
+    'ORDER BY (c.year IS NULL), c.year DESC, c.album_title_key, c.id '
+    'LIMIT 1)';
+
+/// What an artist card shows, for the artists of [keys] (encoded
+/// `ArtistKey`s), in no particular order: key, name, song count and photo,
+/// equal to what [artistSummaries] gives. [ArtistSummary.albumCount] and
+/// [ArtistSummary.durationMs] are 0: a card does not show them, and reading
+/// them costs far more than the rest for an artist who owns thousands of
+/// songs (every song of the artist is read again for each). A key that is not
+/// a visible artist, or does not decode, is left out.
+Future<List<ArtistSummary>> artistCardsFor(
+  AppDatabase db,
+  List<String> keys,
+) async {
+  final raw = [
+    for (final k in keys)
+      if (ArtistKey.decode(k) case final key?) key.key,
+  ];
+  if (raw.isEmpty) return const [];
+  final q = artistCardsQuery(raw);
+  final rows = await db
+      .customSelect(
+        q.sql,
+        variables: q.vars,
+        readsFrom: {db.tracks, db.trackAlbumArtists, db.trackArtists},
+      )
+      .get();
+  return [
+    for (final r in rows)
+      ArtistSummary(
+        key: ArtistKey(r.read<String>('key')).encode(),
+        name: r.read<String>('name'),
+        trackCount: r.read<int>('tracks'),
+        albumCount: 0,
+        durationMs: 0,
+        coverKey: r.readNullable<String>('cover'),
+      ),
+  ];
+}
+
+/// The SQL and variables of [artistCardsFor] for the raw artist [keys]. The
+/// artist key list drives the query (`track_artists` primary key), then each
+/// song is checked through the small `tracks_visible` index, so the wide
+/// track rows are not read for the count.
+({String sql, List<Variable> vars}) artistCardsQuery(List<String> keys) => (
+  sql:
+      'SELECT ta.artist_key AS key, MIN(ta.artist_name) AS name, '
+      'COUNT(*) AS tracks, ${_artistCoverSql('ta.artist_key')} AS cover '
+      'FROM track_artists ta CROSS JOIN tracks t ON t.id = ta.track_id '
+      "WHERE ta.artist_key IN $jsonEach AND ${visibleTrackWhere('t')} "
+      'GROUP BY ta.artist_key',
+  vars: [jsonList(keys)],
+);

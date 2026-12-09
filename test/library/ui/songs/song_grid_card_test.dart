@@ -7,6 +7,7 @@ import 'package:kanaru/src/library/state/browse/selection_providers.dart';
 import 'package:kanaru/src/library/ui/songs/song_grid_card.dart';
 import 'package:kanaru/src/library/ui/songs/song_tile.dart';
 import 'package:kanaru/src/media/domain/play_context.dart';
+import 'package:kanaru/src/plugins/domain/install/free_rule.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -167,7 +168,10 @@ void main() {
       await tester.tap(find.text('Shape of You'));
       await tester.pump();
       expect(playback.calls, isEmpty);
-      expect(find.text(_en.onlineSourcesFreeLine), findsOneWidget);
+      expect(
+        find.text(_en.onlineSourcesFreeLine(freeStreamingLimit)),
+        findsOneWidget,
+      );
     });
 
     testWidgets('removed: error line with the plugin gone, nothing plays', (

@@ -47,6 +47,8 @@ abstract interface class HomeStore {
 
   Future<List<TrackInfo>> trackInfos(List<TrackId> ids);
   Future<List<AlbumSummary>> albumSummaries(List<String> keys);
+  /// Artist cards: key, name, song count and photo (equal to the Artists
+  /// page); album count and duration are 0, a card does not show them.
   Future<List<ArtistSummary>> artistSummaries(List<String> keys);
 
   /// Folded changes of the play log (inserts and deletes only).

@@ -360,17 +360,81 @@ void main() {
       expect(await repo.recentArtistKeys(20), [ArtistKey('zed').encode()]);
     });
 
-    test('artist numbers equal the artists page for the same key', () async {
+    test(
+      'the artist card equals the artists page: name, songs, photo',
+      () async {
+        await song('a1', 'Alpha', 'Ann', at: 100);
+        await song('a2', 'Alpha', 'Ann');
+        await song('b1', 'Beta', 'Ann', at: 200);
+        // Covers and years decide the photo: the newest album that has one.
+        await addLibraryTrack(
+          db,
+          src,
+          'old',
+          album: 'Old',
+          albumArtist: 'Ann',
+          artists: ['Ann'],
+          cover: 'cover-old',
+          year: 1999,
+        );
+        await addLibraryTrack(
+          db,
+          src,
+          'new',
+          album: 'New',
+          albumArtist: 'Ann',
+          artists: ['Ann'],
+          cover: 'cover-new',
+          year: 2021,
+        );
+        await addLibraryTrack(
+          db,
+          src,
+          'bare',
+          album: 'Bare',
+          albumArtist: 'Ann',
+          artists: ['Ann'],
+          year: 2024,
+        );
+        final key = ArtistKey('ann').encode();
+        final card = (await repo.artistSummaries([key])).single;
+        final page = (await artistSummaries(db))
+            .singleWhere((a) => a.key == key);
+        expect(page.coverKey, 'cover-new');
+        expect(card.name, page.name);
+        expect(card.trackCount, page.trackCount);
+        expect(card.coverKey, page.coverKey);
+        // What a card does not show is not read.
+        expect(card.albumCount, 0);
+        expect(card.durationMs, 0);
+      },
+    );
+
+    test('a card counts only visible songs, as the page does', () async {
       await song('a1', 'Alpha', 'Ann', at: 100);
-      await song('a2', 'Alpha', 'Ann');
-      await song('b1', 'Beta', 'Ann', at: 200);
+      await addLibraryTrack(
+        db,
+        src,
+        'gone',
+        album: 'Alpha',
+        albumArtist: 'Ann',
+        artists: ['Ann'],
+        status: TrackStatus.hidden,
+      );
+      await addLibraryTrack(
+        db,
+        src,
+        'dup',
+        album: 'Alpha',
+        albumArtist: 'Ann',
+        artists: ['Ann'],
+        dupHidden: true,
+      );
       final key = ArtistKey('ann').encode();
       final card = (await repo.artistSummaries([key])).single;
       final page = (await artistSummaries(db)).singleWhere((a) => a.key == key);
+      expect(card.trackCount, 1);
       expect(card.trackCount, page.trackCount);
-      expect(card.albumCount, page.albumCount);
-      expect(card.durationMs, page.durationMs);
-      expect(card.name, page.name);
     });
 
     test('album numbers equal the albums page for the same key', () async {

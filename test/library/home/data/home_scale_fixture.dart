@@ -22,6 +22,8 @@ Future<void> seedScale(
   double remoteShare = 0.25,
   int artists = 1500,
   bool localPlaysRecent = false,
+  int? unevenArtists,
+  bool libraryAddedLately = false,
   required DateTime now,
 }) async {
   final src = await addSource(db);
@@ -30,24 +32,52 @@ Future<void> seedScale(
   final yearAgo = now
       .subtract(const Duration(days: 365))
       .millisecondsSinceEpoch;
+  // `libraryAddedLately`: a small library added in the last days (the shelf
+  // Mới thêm has rows); else five minutes apart over the year.
   await bulkTracks(
     db,
     src,
     library,
     prefix: 'l',
-    addedBase: yearAgo,
-    addedStep: 300000,
+    addedBase: libraryAddedLately
+        ? now.subtract(const Duration(days: 3)).millisecondsSinceEpoch
+        : yearAgo,
+    addedStep: libraryAddedLately ? 60000 : 300000,
   );
   await db.customStatement(
     "UPDATE tracks SET album_artist_key = 'aa' || (id % 500), "
     "album_title_key = 'al' || (id % ${library ~/ 10 + 1}), album = 'x' "
     "WHERE uid LIKE 'l-%'",
   );
-  await db.customStatement(
-    'INSERT INTO track_artists (track_id, artist_key, artist_name, position) '
-    "SELECT id, 'ar' || (id % $artists), 'Artist', 0 FROM tracks "
-    "WHERE uid LIKE 'l-%'",
-  );
+  if (unevenArtists == null) {
+    await db.customStatement(
+      'INSERT INTO track_artists (track_id, artist_key, artist_name, '
+      "position) SELECT id, 'ar' || (id % $artists), 'Artist', 0 FROM tracks "
+      "WHERE uid LIKE 'l-%'",
+    );
+  } else {
+    // A few artists own thousands of songs, most own a handful: the artist
+    // number is a cubed pseudo-random fraction of [unevenArtists]. Albums,
+    // covers and owner rows are filled too, so the album count and photo
+    // reads have real work.
+    final u = '(((id * 7919) % 1000) / 1000.0)';
+    await db.customStatement(
+      'INSERT INTO track_artists (track_id, artist_key, artist_name, '
+      "position) SELECT id, 'ar' || CAST($u * $u * $u * $unevenArtists AS "
+      "INTEGER), 'Artist', 0 FROM tracks WHERE uid LIKE 'l-%'",
+    );
+    await db.customStatement(
+      'UPDATE tracks SET album_artist_key = (SELECT artist_key FROM '
+      "track_artists WHERE track_id = tracks.id), album_title_key = 'al' || "
+      "(id / 12), cover_key = 'c' || (id % 4000), year = 1990 + (id % 30) "
+      "WHERE uid LIKE 'l-%'",
+    );
+    await db.customStatement(
+      'INSERT INTO track_album_artists (track_id, artist_key, artist_name, '
+      'position) SELECT track_id, artist_key, artist_name, 0 FROM '
+      'track_artists',
+    );
+  }
   await bulkTracks(
     db,
     a.id,
