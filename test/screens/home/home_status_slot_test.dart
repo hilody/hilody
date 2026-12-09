@@ -234,6 +234,51 @@ void main() {
       await endHome(tester, host);
     });
 
+    testWidgets('put off, a failure for the missing permission shows no card', (
+      tester,
+    ) async {
+      final host = await pumpHome(
+        tester,
+        store: _store(),
+        permissions: FakeMediaPermissions(FakeMediaPermissions.missing),
+        scanStatus: const ScanFailed('permission'),
+      );
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(find.text(_missingTitle), findsNothing);
+      expect(find.text('Could not scan the library'), findsNothing);
+      await endHome(tester, host);
+    });
+
+    testWidgets('put off, another kind of failure still shows its card', (
+      tester,
+    ) async {
+      final host = await pumpHome(
+        tester,
+        store: _store(),
+        permissions: FakeMediaPermissions(FakeMediaPermissions.missing),
+        scanStatus: const ScanFailed('io'),
+      );
+      await tester.tap(find.text('Not now'));
+      await tester.pumpAndSettle();
+      expect(find.text('Could not scan the library'), findsOneWidget);
+      await endHome(tester, host);
+    });
+
+    testWidgets('a stale permission failure shows once the permission is '
+        'there', (tester) async {
+      final host = await pumpHome(
+        tester,
+        store: _store(),
+        permissions: FakeMediaPermissions(FakeMediaPermissions.granted),
+        scanStatus: const ScanFailed('permission'),
+      );
+      // Nothing blocks the music now: the failure is shown until the next
+      // scan replaces it.
+      expect(find.text('Could not scan the library'), findsOneWidget);
+      await endHome(tester, host);
+    });
+
     testWidgets('the permission card takes the place of the failed card', (
       tester,
     ) async {
@@ -245,9 +290,6 @@ void main() {
       );
       expect(find.text(_missingTitle), findsOneWidget);
       expect(find.text('Could not scan the library'), findsNothing);
-      await tester.tap(find.text('Not now'));
-      await tester.pumpAndSettle();
-      expect(find.text('Could not scan the library'), findsOneWidget);
       await endHome(tester, host);
     });
   });

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
+import '../../../library/domain/scan_status.dart';
 import '../../../library/state/scan_providers.dart';
 import '../../../library/ui/scan/scan_progress_card.dart';
 import '../../../platform/domain/media_permissions.dart';
@@ -11,7 +12,8 @@ import '../../../platform/state/media_permissions_provider.dart';
 import 'home_permission_card.dart';
 
 /// The one card above the shelves: the missing-permission card (Android, not
-/// put off this session) or else the scan card.
+/// put off this session) or else the scan card (none for a scan that failed
+/// for the permission while it is still missing).
 ///
 /// The permission is read again whenever the app comes back to the front (the
 /// user may have used the system settings); once it turns from missing to
@@ -61,6 +63,15 @@ class _HomeStatusSlotState extends ConsumerState<HomeStatusSlot> {
           blocked: permission.audio == MediaPermissionStatus.permanentlyDenied,
         ),
       );
+    }
+    // The user put the missing permission off: a scan that failed for that
+    // very reason is not news, and Try again cannot fix it.
+    final status = ref.watch(scanStatusProvider).value;
+    if (permission != null &&
+        permission.audioBlocked &&
+        status is ScanFailed &&
+        status.kind == 'permission') {
+      return const SizedBox.shrink();
     }
     return const ScanProgressCard();
   }
