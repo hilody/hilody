@@ -97,7 +97,7 @@ void main() {
       expect(rig.w.failureOf(u)?.kind, RemoteFailureKind.offline);
       expect(
         logs.messages.where(
-          (m) => RegExp(r'failed offline after \d+ ms').hasMatch(m),
+          (m) => RegExp(r'failed offline unreachable after \d+ ms').hasMatch(m),
         ),
         isNotEmpty,
         reason: 'the failure kind was not logged: ${logs.messages}',

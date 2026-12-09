@@ -146,6 +146,11 @@ void main() {
 
     final rows = <(String, RemoteFailure, String)>[
       ('offline', plain(RemoteFailureKind.offline), 'network'),
+      (
+        'unreachable',
+        plain(RemoteFailureKind.offline, codeUnreachable),
+        'network',
+      ),
       ('stall', plain(RemoteFailureKind.busy, codeStall), 'timeout'),
       ('timeout', plain(RemoteFailureKind.busy, codeTimeout), 'timeout'),
       ('rate limit', plain(RemoteFailureKind.rateLimited), 'rateLimited'),
