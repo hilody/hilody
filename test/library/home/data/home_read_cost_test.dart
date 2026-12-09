@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/data/home/home_repository.dart';
 import 'package:kanaru/src/library/domain/home/home_limits.dart';
@@ -10,6 +12,12 @@ import 'home_scale_fixture.dart';
 /// rows of the same ids. A read that scans a table (a plan the EXPLAIN test
 /// also forbids) costs many times that; the budget is relative, so a slow
 /// runner moves both sides. The absolute budget is the local benchmark.
+Future<int> _micros(Future<void> Function() body) async {
+  final sw = Stopwatch()..start();
+  await body();
+  return sw.elapsedMicroseconds;
+}
+
 void main() {
   final now = DateTime(2026, 12, 9, 12);
 
@@ -20,6 +28,9 @@ void main() {
     required int played,
     required int perTrack,
     double remoteShare = 0.25,
+    int artists = 1500,
+    bool localPlaysRecent = false,
+    int? artistCards,
   }) async {
     test(name, () async {
       final db = openTestDb();
@@ -32,6 +43,8 @@ void main() {
         played: played,
         perTrack: perTrack,
         remoteShare: remoteShare,
+        artists: artists,
+        localPlaysRecent: localPlaysRecent,
         now: now,
       );
       final memories = memoriesWindow(now);
@@ -62,13 +75,28 @@ void main() {
         'see-all ids': () async => repo.addedTrackIds(limit: homeSeeAllCap),
       };
 
-      await rows();
+      // The cannot-fill shape must return its library artists, or the
+      // summary reads below would time nothing.
+      if (artistCards != null) {
+        expect(
+          (await repo.recentArtistKeys(homeShelfLimit)).length,
+          artistCards,
+        );
+        expect(await repo.recentAlbumKeys(homeShelfLimit), isNotEmpty);
+      }
       for (final e in shelves.entries) {
         await e.value();
       }
-      final base = await median3(rows);
+      // Baseline and shelf are timed in turns, several rounds, and compared by
+      // their fastest run: load that comes and goes hits both sides, and a
+      // shelf that scans a table is slow in every round.
       for (final e in shelves.entries) {
-        final took = await median3(e.value);
+        var base = 1 << 30;
+        var took = 1 << 30;
+        for (var round = 0; round < 7; round++) {
+          base = math.min(base, await _micros(rows));
+          took = math.min(took, await _micros(e.value));
+        }
         expect(
           took,
           lessThanOrEqualTo(base * 5),
@@ -87,10 +115,13 @@ void main() {
   );
   check(
     'shelves that cannot fill (almost all plays online) stay cheap too',
-    library: 30000,
+    library: 3000,
     remote: 6000,
     played: 4000,
     perTrack: 4,
     remoteShare: 0.99,
+    artists: 15,
+    localPlaysRecent: true,
+    artistCards: 15,
   );
 }

@@ -1,10 +1,12 @@
 import 'package:drift/drift.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
+import 'package:kanaru/src/library/data/browse/album_artist_queries.dart';
 import 'package:kanaru/src/library/data/home/home_sql.dart';
 
 import '../../../database/support/test_db.dart';
 import 'home_fixture.dart';
+import 'home_scale_fixture.dart';
 
 /// What each Home statement's plan must (and must not) contain. The app never
 /// runs `ANALYZE`, so every statement is checked as it stands and again after
@@ -36,7 +38,7 @@ void main() {
       db,
       plugin.id,
       200,
-      prefix: 'r',
+      prefix: 'rm',
       status: TrackStatus.remote,
     );
     await bulkPlays(db, 'rm', playedBase: 200000);
@@ -125,5 +127,81 @@ void main() {
     final details = [for (final r in rows) r.read<String>('detail')].join('\n');
     expect(details, contains('tracks_added_at'));
     expect(details.split('\n').any(_scanTracks.hasMatch), isFalse);
+  });
+
+  group('the card numbers of a key list', () {
+    late AppDatabase big;
+
+    // Enough songs and albums that the key list, not a scan, is the cheap way
+    // in (a few hundred rows make the planner take either).
+    setUp(() async {
+      big = openTestDb();
+      await seedScale(
+        big,
+        library: 20000,
+        remote: 10,
+        played: 100,
+        perTrack: 1,
+        now: DateTime(2026, 12, 9),
+      );
+    });
+    tearDown(() => big.close());
+
+    Future<String> explain(({String sql, List<Variable> vars}) q) async {
+      final rows = await big
+          .customSelect('EXPLAIN QUERY PLAN ${q.sql}', variables: q.vars)
+          .get();
+      return [for (final r in rows) r.read<String>('detail')].join('\n');
+    }
+
+    for (final stats in [false, true]) {
+      final when = stats ? 'after ANALYZE' : 'without statistics';
+      test(
+        'albums of keys: no scan of tracks, no status index ($when)',
+        () async {
+          if (stats) await big.customStatement('ANALYZE');
+          final text = await explain(
+            albumSummariesQuery(
+              onlyPairs: [
+                ['aa1', 'al1'],
+                ['aa2', 'al2'],
+              ],
+            ),
+          );
+          expect(
+            text.split('\n').any(_scanTracks.hasMatch),
+            isFalse,
+            reason: text,
+          );
+          expect(
+            text,
+            isNot(contains('USING INDEX tracks_status')),
+            reason: text,
+          );
+          expect(text, contains('json_each'), reason: text);
+        },
+      );
+
+      test(
+        'artists of keys: no scan of tracks, no status index ($when)',
+        () async {
+          if (stats) await big.customStatement('ANALYZE');
+          final text = await explain(
+            artistSummariesQuery(onlyKeys: ['ar1', 'ar2']),
+          );
+          expect(
+            text.split('\n').any(_scanTracks.hasMatch),
+            isFalse,
+            reason: text,
+          );
+          expect(
+            text,
+            isNot(contains('USING INDEX tracks_status')),
+            reason: text,
+          );
+          expect(text, contains('json_each'), reason: text);
+        },
+      );
+    }
   });
 }

@@ -24,6 +24,8 @@ void main() {
     required int perTrack,
     required double remoteShare,
     required int artists,
+    bool localPlaysRecent = false,
+    int? artistCards,
   }) {
     test(
       name,
@@ -39,6 +41,7 @@ void main() {
           perTrack: perTrack,
           remoteShare: remoteShare,
           artists: artists,
+          localPlaysRecent: localPlaysRecent,
           now: now,
         );
         // ignore: avoid_print
@@ -80,6 +83,10 @@ void main() {
         };
         // ignore: avoid_print
         print('[$name] rows per shelf: $filled');
+        if (artistCards != null) {
+          expect(filled['artists'], artistCards, reason: '$filled');
+          expect(filled['albums'], greaterThan(0), reason: '$filled');
+        }
         for (final e in shelves.entries) {
           await e.value();
         }
@@ -122,13 +129,16 @@ void main() {
     remoteShare: 0.25,
     artists: 1500,
   );
+  // A listener who streams: few songs of their own (15 artists), many online.
   shape(
     'online listener',
-    library: 100000,
+    library: 3000,
     remote: 20000,
     played: 20000,
     perTrack: 10,
     remoteShare: 0.995,
     artists: 15,
+    localPlaysRecent: true,
+    artistCards: 15,
   );
 }

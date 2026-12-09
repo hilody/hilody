@@ -10,8 +10,9 @@ import 'home_fixture.dart';
 /// * [remote] `remote` rows on two plugin installs, one of them removed;
 /// * [played] songs with [perTrack] plays each, [remoteShare] of them online,
 ///   spread over two years so a slice falls in the memories window;
-/// * `onlinePlayedOnly` (second shape): almost every played song is online,
-///   15 library artists.
+/// * [artists] library artists and [localPlaysRecent] (second shape: almost
+///   every played song is online, 15 library artists whose songs were played
+///   lately).
 Future<void> seedScale(
   AppDatabase db, {
   required int library,
@@ -20,6 +21,7 @@ Future<void> seedScale(
   required int perTrack,
   double remoteShare = 0.25,
   int artists = 1500,
+  bool localPlaysRecent = false,
   required DateTime now,
 }) async {
   final src = await addSource(db);
@@ -63,7 +65,7 @@ Future<void> seedScale(
 
   final remotePlayed = (played * remoteShare).round();
   final localPlayed = played - remotePlayed;
-  await _plays(db, 'l', localPlayed, perTrack, now);
+  await _plays(db, 'l', localPlayed, perTrack, now, recent: localPlaysRecent);
   await _plays(db, 'ra', remotePlayed, perTrack, now);
 }
 
@@ -74,10 +76,13 @@ Future<void> _plays(
   String prefix,
   int songs,
   int perTrack,
-  DateTime now,
-) async {
+  DateTime now, {
+  bool recent = false,
+}) async {
   if (songs <= 0) return;
-  final span = const Duration(days: 730).inMilliseconds;
+  // `recent`: the songs were played in the last 30 days (a listener whose
+  // library songs are few but new, so they sit inside the recency window).
+  final span = Duration(days: recent ? 30 : 730).inMilliseconds;
   final base = now.millisecondsSinceEpoch - span;
   await db.customStatement(
     'WITH RECURSIVE k(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM k '
