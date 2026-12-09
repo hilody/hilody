@@ -5,8 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../state/first_run_gate.dart';
 
-/// How long taps stay unheard after the first page of the app appears.
-const Duration setupHandoffQuietTime = Duration(milliseconds: 500);
+/// How long taps stay unheard after the first page of the app appears: the
+/// time to see that the page has changed and to stop aiming at the arrow. A
+/// tap half a second after the frame still came from a finger on its way to
+/// the arrow (seen on a phone), so it is longer than a double tap.
+const Duration setupHandoffQuietTime = Duration(milliseconds: 800);
 
 /// Keeps a tap meant for the setup page's arrow from landing on the page that
 /// replaces it.

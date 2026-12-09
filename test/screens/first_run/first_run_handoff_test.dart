@@ -79,7 +79,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(_path(c), '/', reason: 'the tap fell into the change of pages');
 
-    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 900));
     await tester.tapAt(arrow);
     await tester.pumpAndSettle();
     expect(_path(c), isNot('/'), reason: 'a later tap is heard');

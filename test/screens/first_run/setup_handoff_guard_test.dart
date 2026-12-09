@@ -53,11 +53,11 @@ void main() {
     await tester.pump();
     // The frame that shows the new page may take long; the tap that was held
     // back and the quick second tap both come in this time.
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 700));
     await tester.tap(find.byType(GestureDetector), warnIfMissed: false);
-    expect(taps, 1);
+    expect(taps, 1, reason: '700 ms after the first frame is held');
 
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byType(GestureDetector));
     expect(taps, 2);
   });
@@ -69,10 +69,10 @@ void main() {
     container.read(_gate.notifier).set(false);
     // No frame yet: nothing has started counting.
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 450));
+    await tester.pump(const Duration(milliseconds: 700));
     await tester.tap(find.byType(GestureDetector), warnIfMissed: false);
     expect(taps, 0);
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 150));
     await tester.tap(find.byType(GestureDetector));
     expect(taps, 1);
   });
