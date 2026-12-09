@@ -7,12 +7,11 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/host.dart';
 
-Route<void> _route(String name, {VoidCallback? onClose}) =>
-    MaterialPageRoute<void>(
-      builder: (context) => KModalEscScope(
-        child: Scaffold(body: Center(child: Text(name))),
-      ),
-    );
+Route<void> _route(String name) => MaterialPageRoute<void>(
+  builder: (context) => KModalEscScope(
+    child: Scaffold(body: Center(child: Text(name))),
+  ),
+);
 
 void main() {
   testWidgets('a held Esc closes only the top of two stacked routes', (
