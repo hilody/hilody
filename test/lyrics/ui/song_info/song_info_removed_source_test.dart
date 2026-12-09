@@ -176,4 +176,25 @@ void main() {
     final row = tester.widget<Text>(find.textContaining('NetEase'));
     expect(row.style!.fontWeight, FontWeight.w500);
   });
+
+  testWidgets(
+    'a saved instrumental result keeps the area wording, not dimmed',
+    (tester) async {
+      await tester.runAsync(() async {
+        await OnlineCacheStore(h.db).putFound(
+          SourceItem(installId: src, account: null, itemId: 'vid1').cacheKey,
+          src,
+          remoteId: 'vid1',
+          instrumental: true,
+          now: h.clock.millisecondsSinceEpoch,
+        );
+        await removePlugin();
+      });
+      await pumpSection(tester);
+      final row = tester.widget<Text>(find.textContaining('ZingMP3'));
+      expect(row.data, contains('plugin removed'));
+      expect(row.data, contains('Instrumental'));
+      expect(row.style!.fontWeight, FontWeight.w500);
+    },
+  );
 }

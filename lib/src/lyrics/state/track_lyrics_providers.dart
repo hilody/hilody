@@ -151,7 +151,7 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
     ref.read(lyricsClockProvider)(),
   );
   // Stored view only: a removed own plugin still names the lyrics it cached
-  // (never asked: it is out of the lookup). Now Playing and the modal keep
+  // (never asked: disabled), in the row's place of the user's order. Now Playing and the modal keep
   // today's rule, a removed plugin is not a source.
   final removedOwn = lookup || own != null
       ? null
@@ -162,10 +162,11 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
         (e) => e.providerId == removedOwn.id && e.hasResult,
       );
   final sourceList = sourcesLoaded
-      ? [
-          if (keepsRemoved) removedOwn,
-          ...sourcesForTrack(ref.watch(lyricsSourceListProvider), own),
-        ]
+      ? sourcesForTrack(
+          ref.watch(lyricsSourceListProvider),
+          own,
+          removed: keepsRemoved ? removedOwn : null,
+        )
       : const <LyricsSource>[];
   final resolution = resolveTrackLyrics(
     choice: f == null

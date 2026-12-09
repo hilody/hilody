@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/lyrics/data/online/online_cache_store.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_status.dart';
 import 'package:kanaru/src/lyrics/domain/online/source_item.dart';
+import 'package:kanaru/src/lyrics/domain/online/playing_source_row.dart'
+    show playingSourceId;
+import 'package:kanaru/src/lyrics/state/online/lyrics_sources_provider.dart';
 import 'package:kanaru/src/lyrics/state/online/streaming_lyrics_sources_provider.dart';
 import 'package:kanaru/src/lyrics/state/stored_track_lyrics_provider.dart';
 import 'package:kanaru/src/lyrics/state/track_lyrics_providers.dart';
@@ -13,7 +16,9 @@ import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 
 import '../../plugins/data/store_test_support.dart';
 import '../../plugins/domain/plugin_test_support.dart';
+import '../support/fake_plugin_runner.dart';
 import '../support/lyrics_harness.dart';
+import '../support/online_lookup_rig.dart' show songTarget;
 
 const _text = '[00:01.00] from the source\n[00:05.00] second line';
 
@@ -82,31 +87,96 @@ void main() {
     expect(state.lyrics.lines, hasLength(2));
   });
 
-  test(
-    'removed own source with nothing saved: no lyrics, not unreadable',
-    () async {
-      await removePlugin();
-      final sub = stored();
-      await h.until(() => sub.read() is! LyricsLoading);
-      for (var i = 0; i < 5; i++) {
-        await pumpEventQueue();
-      }
-      expect(sub.read(), isNot(isA<LyricsUnavailable>()));
-      expect(sub.read(), isNot(isA<LyricsShown>()));
-    },
-  );
-
-  test('removed: nothing runs and nothing is looked up', () async {
-    await cacheOwn();
+  test('removed own source with nothing saved: no lyrics yet', () async {
     await removePlugin();
-    h.play(track);
     final sub = stored();
     await h.until(() => sub.read() is! LyricsLoading);
     for (var i = 0; i < 5; i++) {
       await pumpEventQueue();
     }
+    expect(sub.read(), const LyricsNone(reason: LyricsNoneReason.notPlaying));
+  });
+
+  test('Now Playing of a removed own source stays unavailable and asks no '
+      'source', () async {
+    h.runner.answer(
+      lrclib,
+      'search',
+      searchAnswer([searchItem(id: 'x', lyrics: '[00:01.00] from lrclib')]),
+    );
+    h.sourceLyrics.answerLyrics(src, _text);
+    await cacheOwn();
+    await removePlugin();
+    h.play(track);
+    final sub = h.container.listen(trackLyricsProvider(track), (_, _) {});
+    await h.until(() => sub.read() is! LyricsLoading);
+    for (var i = 0; i < 5; i++) {
+      await pumpEventQueue();
+    }
+    expect(sub.read(), const LyricsUnavailable(UnplayableReason.sourceRemoved));
     expect(h.sourceLyrics.calls, isEmpty);
-    expect(h.runner.callsOf(lrclib), 0);
+    expect(h.runner.calls, isEmpty);
+  });
+
+  group("the place in the user's source order", () {
+    Future<String?> shownBy({
+      required bool removed,
+      required bool lrclibFirst,
+    }) async {
+      await cacheOwn();
+      await OnlineCacheStore(h.db).putFound(
+        songTarget().cacheKey,
+        lrclib,
+        remoteId: 'x',
+        syncedText: '[00:01.00] from lrclib',
+        now: h.clock.millisecondsSinceEpoch,
+      );
+      h.container.listen(lyricsSourceListProvider, (_, _) {});
+      await h.until(() => h.container.read(lyricsSourcesLoadedProvider));
+      await h.container
+          .read(lyricsSourceActionsProvider)
+          .reorder(
+            lrclibFirst ? [lrclib, playingSourceId] : [playingSourceId, lrclib],
+          );
+      if (removed) await removePlugin();
+      final sub = stored();
+      await h.until(() => sub.read() is LyricsShown);
+      return (sub.read() as LyricsShown).lyrics.online!.providerId;
+    }
+
+    Future<void> freshHarness() async {
+      await h.dispose();
+      h = LyricsHarness();
+      lrclib = await h.installLyrics('lrclib');
+      src = await h.installStreamingSource('ZingMP3');
+      track = await h.addRemoteSong(src, 'vid1');
+    }
+
+    test('lrclib above the row: lrclib before and after the removal', () async {
+      expect(await shownBy(removed: false, lrclibFirst: true), lrclib);
+      await freshHarness();
+      expect(await shownBy(removed: true, lrclibFirst: true), lrclib);
+    });
+
+    test('the row above lrclib: the source before and after', () async {
+      expect(await shownBy(removed: false, lrclibFirst: false), src);
+      await freshHarness();
+      expect(await shownBy(removed: true, lrclibFirst: false), src);
+    });
+  });
+
+  test('a saved instrumental result of a removed own source shows', () async {
+    await OnlineCacheStore(h.db).putFound(
+      _ownKey(src),
+      src,
+      remoteId: 'vid1',
+      instrumental: true,
+      now: h.clock.millisecondsSinceEpoch,
+    );
+    await removePlugin();
+    final sub = stored();
+    await h.until(() => sub.read() is LyricsInstrumental);
+    expect((sub.read() as LyricsInstrumental).ref.providerName, 'ZingMP3');
   });
 
   test('a local track with an unreadable file stays unavailable', () async {
