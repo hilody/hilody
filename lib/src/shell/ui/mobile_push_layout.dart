@@ -95,7 +95,14 @@ class _MobilePushLayoutState extends ConsumerState<MobilePushLayout>
                         -MobilePushLayout.sidebarShift * (1 - t),
                         0,
                       ),
-                      child: widget.sidebar,
+                      // Its own traversal group: without one the sidebar's
+                      // nodes are sorted in the same bucket as the content's
+                      // group node, whose rect spans the window, which turns
+                      // Tab into left-edge order.
+                      child: FocusTraversalGroup(
+                        policy: ReadingOrderTraversalPolicy(),
+                        child: widget.sidebar,
+                      ),
                     ),
                   ),
                 Transform.translate(
