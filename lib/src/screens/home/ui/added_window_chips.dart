@@ -109,14 +109,12 @@ class _AddedWindowChipsState extends ConsumerState<AddedWindowChips> {
           for (final w in HomeAddedWindow.values)
             KChip(
               key: choice == HomeAddedPreset(w) ? _selectedKey : null,
-              dense: true,
               label: Text(_label(l10n, w)),
               selected: choice == HomeAddedPreset(w),
               onTap: () => widget.onPicked(HomeAddedPreset(w)),
             ),
           KChip(
             key: custom ? _selectedKey : null,
-            dense: true,
             label: Text(
               choice is HomeAddedRange
                   ? historySpanText(choice.start, choice.endInclusive)

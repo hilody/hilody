@@ -35,7 +35,7 @@ void main() {
           alignStart: true,
           children: [
             for (var i = 0; i < 3; i++)
-              KChip(dense: true, label: Text('+${i + 1} ph'), onTap: () {}),
+              KChip(label: Text('+${i + 1} ph'), onTap: () {}),
           ],
         ),
       ),
