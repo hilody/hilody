@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
 import '../app_snack_bar.dart';
+import '../k_modal_esc_scope.dart';
 
 /// Floating snack bar metrics the strip height is derived from: margin round
 /// the bar, padding inside it, room for the action, and spare pixels.
@@ -143,7 +144,8 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
         key: _messenger,
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          body: widget.child,
+          // The scaffold answers Esc with a disabled drawer action: pass it on.
+          body: KEscForward(from: context, child: widget.child),
         ),
       );
     }

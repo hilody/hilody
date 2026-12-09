@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../k_icon_button_scope.dart';
 import '../../tokens/k_space.dart';
 import '../k_focus_ring.dart';
 
@@ -63,62 +64,66 @@ class _KColorPickerTileState extends State<KColorPickerTile> {
       excludeSemantics: true,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
-        child: Actions(
-          actions: {
-            ActivateIntent: CallbackAction<ActivateIntent>(
-              onInvoke: (_) {
-                widget.onTap();
-                return null;
-              },
-            ),
-          },
-          child: Focus(
-            focusNode: _focus,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: widget.onTap,
-              child: SizedBox.square(
-                dimension: _area,
-                child: KFocusRing(
-                  focused: _focus.hasPrimaryFocus,
-                  radius: BorderRadius.circular(_area),
-                  child: Center(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: widget.selected
-                              ? scheme.primary
-                              : const Color(0x00000000),
-                          width: _ring,
+        child: KIconButtonScope(
+          child: Actions(
+            actions: {
+              ActivateIntent: CallbackAction<ActivateIntent>(
+                onInvoke: (_) {
+                  widget.onTap();
+                  return null;
+                },
+              ),
+            },
+            child: Focus(
+              focusNode: _focus,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: widget.onTap,
+                child: SizedBox.square(
+                  dimension: _area,
+                  child: KFocusRing(
+                    focused: _focus.hasPrimaryFocus,
+                    radius: BorderRadius.circular(_area),
+                    child: Center(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: widget.selected
+                                ? scheme.primary
+                                : const Color(0x00000000),
+                            width: _ring,
+                          ),
                         ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(_ring),
-                        child: SizedBox.square(
-                          dimension: _dot,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: widget.color,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: scheme.onSurface.withValues(alpha: 0.15),
+                        child: Padding(
+                          padding: const EdgeInsets.all(_ring),
+                          child: SizedBox.square(
+                            dimension: _dot,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: widget.color,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: scheme.onSurface.withValues(
+                                    alpha: 0.15,
+                                  ),
+                                ),
                               ),
-                            ),
-                            child: widget.isApp
-                                ? Padding(
-                                    padding: const EdgeInsets.all(7),
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(
-                                          color: const Color(0xD9FFFFFF),
-                                          width: _ring,
+                              child: widget.isApp
+                                  ? Padding(
+                                      padding: const EdgeInsets.all(7),
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: const Color(0xD9FFFFFF),
+                                            width: _ring,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  )
-                                : null,
+                                    )
+                                  : null,
+                            ),
                           ),
                         ),
                       ),

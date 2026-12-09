@@ -1,7 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KEscClaim;
 
+import '../../../playback/state/now_playing_panel.dart';
 import '../../state/browse/selection_providers.dart';
 import 'selection_shortcuts.dart';
 
@@ -41,11 +43,17 @@ class _SelectionBackScopeState extends ConsumerState<SelectionBackScope> {
     super.dispose();
   }
 
+  /// Whether the panel is open and nothing covers it.
+  bool _canCollapse() =>
+      mounted &&
+      ref.read(librarySelectionProvider).expanded &&
+      ModalRoute.of(context)?.isCurrent != false &&
+      // Desktop Now Playing lies over the page: its Esc comes first.
+      !ref.read(nowPlayingPanelProvider).open;
+
   /// Collapses the panel when it is open and nothing covers it.
   bool _collapse() {
-    if (!mounted) return false;
-    if (!ref.read(librarySelectionProvider).expanded) return false;
-    if (ModalRoute.of(context)?.isCurrent == false) return false;
+    if (!_canCollapse()) return false;
     ref.read(librarySelectionProvider.notifier).setExpanded(false);
     return true;
   }
@@ -54,6 +62,7 @@ class _SelectionBackScopeState extends ConsumerState<SelectionBackScope> {
     if (event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
     if (textFieldHasFocus()) return false;
+    if (!_canCollapse() || !KEscClaim.take(event)) return false;
     return _collapse();
   }
 

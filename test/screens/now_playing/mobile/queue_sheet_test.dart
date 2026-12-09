@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +22,7 @@ import '../../../playback/support/controller_harness.dart' show ctx;
 import '../../../playback/support/ui_host.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/icon_button_finders.dart';
+import '../support/song_menu_pump.dart' show menuLoads;
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -143,6 +145,54 @@ void main() {
     expect(find.byType(QueueRow), findsWidgets);
     expect(find.text('Queue'), findsWidgets);
     await _frames(tester, 3);
+  });
+
+  testWidgets('Esc closes the sheet, with nothing focused and with a row '
+      'focused', (tester) async {
+    await _openFromNowPlaying(tester);
+    // Nothing inside has focus: the scope itself does.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _frames(tester);
+    expect(_sheet, findsNothing);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+
+    await tester.tap(byActionTile('Queue'));
+    await tester.pump();
+    await _frames(tester);
+    await settleIo(tester);
+    expect(_sheet, findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final focus = FocusManager.instance.primaryFocus;
+    expect(
+      focus?.context?.findAncestorWidgetOfExactType<QueueSheetPage>(),
+      isNotNull,
+      reason: 'focus is inside the sheet',
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _frames(tester);
+    expect(_sheet, findsNothing);
+  });
+
+  testWidgets('Esc with a row menu open closes only the menu', (tester) async {
+    await _openFromNowPlaying(tester);
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(QueueRow).first,
+            matching: find.byIcon(KIcons.moreVert),
+          )
+          .first,
+    );
+    await menuLoads(tester, until: find.text('Play this track'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _frames(tester);
+    expect(find.text('Play this track'), findsNothing);
+    expect(_sheet, findsOneWidget, reason: 'the sheet stays');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await _frames(tester);
+    expect(_sheet, findsNothing);
   });
 
   testWidgets('the strip holds the cover (72), the title and two buttons', (

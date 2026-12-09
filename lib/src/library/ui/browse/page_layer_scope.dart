@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KEscClaim;
 
 import '../../state/browse/selection_providers.dart';
 import '../selection/selection_back.dart' show rootModalOpen;
@@ -23,10 +24,10 @@ import '../selection/selection_shortcuts.dart' show textFieldHasFocus;
 ///   field (the filter field's own Esc closes it) and to a root modal.
 ///
 /// The app-wide selection panel and the FAB menu close themselves on Esc
-/// through global key handlers, which run in the same dispatch as this node
-/// (the focus tree is asked even when they answered). An Esc that just closed
-/// one of them is theirs: this node swallows it instead of closing a layer
-/// too (or letting the shell go back).
+/// through global key handlers, which run before the focus tree is asked. They
+/// claim the press (`KEscClaim`): an Esc that closed one of them is theirs and
+/// this node swallows it instead of closing a layer too (or letting the shell
+/// go back).
 class PageLayerScope extends ConsumerStatefulWidget {
   const PageLayerScope({
     super.key,
@@ -68,9 +69,6 @@ class PageLayerScope extends ConsumerStatefulWidget {
 class _PageLayerScopeState extends ConsumerState<PageLayerScope> {
   FocusNode get _node => widget.focusNode;
 
-  /// An outer layer closed during the key dispatch under way.
-  bool _outerClosed = false;
-
   @override
   void initState() {
     super.initState();
@@ -108,17 +106,10 @@ class _PageLayerScopeState extends ConsumerState<PageLayerScope> {
 
   void _onOuterMenu() {
     final open = widget.outerMenu?.value ?? false;
-    if (_menuWasOpen && !open) _noteOuterClosed();
     // An open menu answers Esc through a global handler while the shell's own
     // Esc asks "is focus inside the page?": hold focus here meanwhile.
     if (open && !_menuWasOpen) _retakeLater();
     _menuWasOpen = open;
-  }
-
-  /// Remembered for the rest of the synchronous key dispatch only.
-  void _noteOuterClosed() {
-    _outerClosed = true;
-    scheduleMicrotask(() => _outerClosed = false);
   }
 
   void _onFocusChanged() {
@@ -156,9 +147,11 @@ class _PageLayerScopeState extends ConsumerState<PageLayerScope> {
     }
     // Esc that closed the panel or the FAB menu is theirs, whatever is open
     // here (and the page is not left either).
-    if (_outerClosed) return KeyEventResult.handled;
+    if (KEscClaim.isTaken(event)) return KeyEventResult.handled;
     if (!widget.active) return KeyEventResult.ignored;
-    return widget.closeTop() ? KeyEventResult.handled : KeyEventResult.ignored;
+    if (!widget.closeTop()) return KeyEventResult.ignored;
+    KEscClaim.take(event);
+    return KeyEventResult.handled;
   }
 
   Future<bool> _onBack() async {
@@ -174,9 +167,6 @@ class _PageLayerScopeState extends ConsumerState<PageLayerScope> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(librarySelectionProvider.select((s) => s.expanded), (was, now) {
-      if (was == true && !now) _noteOuterClosed();
-    });
     // reuse-ok: page-layer: PageLayerScope, the one page layer scope
     final scope = PopScope(
       canPop: !widget.active,

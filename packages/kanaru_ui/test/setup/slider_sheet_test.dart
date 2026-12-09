@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -85,7 +86,10 @@ void main() {
     final commits = <int>[];
     await _open(tester, [_spec(commits, value: 0)]);
     expect(bySliderValue('Tắt'), findsOneWidget);
-    await tester.tapAt(tester.getCenter(find.byType(Slider)));
+    await tester.tapAt(
+      tester.getCenter(find.byType(Slider)),
+      kind: PointerDeviceKind.mouse,
+    );
     await tester.pump();
     // The middle of a 7-stop slider is stop 3, not the numeric middle.
     expect(commits.last, 300);
@@ -260,6 +264,257 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await tester.pump();
     expect(tester.widget<KFocusRing>(find.byType(KFocusRing)).visible, isTrue);
+  });
+
+  testWidgets('Tab between two sliders shows one ring at a time', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await _open(tester, [_spec([]), _spec([], value: 100)]);
+    int visibleRings() => tester
+        .widgetList<KFocusRing>(find.byType(KFocusRing))
+        .where((r) => r.visible)
+        .length;
+    // The first slider has focus (autofocus); a key puts rings on.
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(visibleRings(), 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(visibleRings(), 1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(visibleRings(), lessThanOrEqualTo(1));
+  });
+
+  testWidgets('desktop panel: Tab between two sliders shows one ring', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(1400, 900));
+    final key = GlobalKey();
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) => Align(
+            alignment: Alignment.topLeft,
+            child: SetupRowFrame(
+              key: key,
+              title: const Text('row'),
+              onTap: () => showSliderSheet(
+                context,
+                title: const Text('T'),
+                sliders: [_spec([]), _spec([], value: 100)],
+                anchor: key,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    int visibleRings() => tester
+        .widgetList<KFocusRing>(find.byType(KFocusRing))
+        .where((r) => r.visible)
+        .length;
+    expect(find.text('T'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(visibleRings(), 1, reason: 'slider 1 only, not the opening row');
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(visibleRings(), 1);
+  });
+
+  testWidgets('Esc in the middle of a drag leaves the opening value saved', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final commits = <int>[];
+    await _open(tester, [_spec(commits)]);
+    final slider = find.byType(Slider);
+    final gesture = await tester.startGesture(tester.getCenter(slider));
+    await gesture.moveTo(tester.getTopRight(slider) - const Offset(30, -10));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Bỏ qua tệp nhỏ hơn'), findsNothing);
+    expect(commits.isEmpty || commits.last == 200, isTrue, reason: '$commits');
+  });
+
+  testWidgets('a click on the second slider moves focus and the ring to it, '
+      'and a mouse open shows no ring', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    final first = <int>[];
+    final second = <int>[];
+    await _open(tester, [_spec(first), _spec(second, value: 100)]);
+    int visibleRings() => tester
+        .widgetList<KFocusRing>(find.byType(KFocusRing))
+        .where((r) => r.visible)
+        .length;
+    // Opened without a key: no ring yet, whatever the highlight mode.
+    await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    expect(visibleRings(), 0);
+
+    await tester.tapAt(
+      tester.getCenter(find.byType(Slider).last),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(visibleRings(), 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(first, isEmpty, reason: 'the first slider no longer has the keys');
+    expect(second, isNotEmpty);
+    expect(visibleRings(), 1);
+  });
+
+  testWidgets('a high-resolution wheel steps once per notch, not per event', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final commits = <int>[];
+    await _open(tester, [_spec(commits)]);
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(
+      pointer.hover(tester.getCenter(find.byType(Slider))),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -5)));
+    }
+    await tester.pump();
+    // 10 events of 5 px: 50 px, one step.
+    expect(commits, [300]);
+  });
+
+  testWidgets('a fine wheel keeps its leftover: no drift between steps', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final commits = <int>[];
+    await _open(tester, [_spec(commits)]);
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(
+      pointer.hover(tester.getCenter(find.byType(Slider))),
+    );
+    // 4 x 30 px = 120 px: three steps of 40 px, none lost to a reset.
+    for (var i = 0; i < 4; i++) {
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -30)));
+    }
+    await tester.pump();
+    expect(commits, [300, 1000, 1500]);
+  });
+
+  testWidgets('a two-finger swipe steps like the wheel: content up lowers', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final commits = <int>[];
+    await _open(tester, [_spec(commits)]);
+    final pointer = TestPointer(2, PointerDeviceKind.trackpad);
+    final at = tester.getCenter(find.byType(Slider));
+    await tester.sendEventToBinding(pointer.panZoomStart(at));
+    // Fingers move up (negative dy): the content scrolls down, as a wheel
+    // turned down: the value goes down.
+    await tester.sendEventToBinding(
+      pointer.panZoomUpdate(at, pan: const Offset(0, -60)),
+    );
+    await tester.sendEventToBinding(pointer.panZoomEnd());
+    await tester.pump();
+    expect(commits, [100]);
+  });
+
+  group('sheet keys and wheel', () {
+    testWidgets('the wheel moves one stop per notch, up raises, and commits', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final commits = <int>[];
+      await _open(tester, [_spec(commits)]);
+      final centre = tester.getCenter(find.byType(Slider));
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(pointer.hover(centre));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -120)));
+      await tester.pump();
+      expect(find.text('300 KB'), findsOneWidget);
+      // A big delta is still one notch.
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, 480)));
+      await tester.pump();
+      expect(find.text('200 KB'), findsOneWidget);
+      expect(commits, [300, 200]);
+    });
+
+    testWidgets('Enter keeps the value and closes', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      final commits = <int>[];
+      await _open(tester, [_spec(commits)]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Bỏ qua tệp nhỏ hơn'), findsNothing);
+      expect(commits, [300]);
+    });
+
+    testWidgets('Esc puts every slider back to its opening value and closes', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final first = <int>[];
+      final second = <int>[];
+      await _open(tester, [_spec(first), _spec(second, value: 100)]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(first, [300, 1000]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Bỏ qua tệp nhỏ hơn'), findsNothing);
+      expect(first, [300, 1000, 200]);
+      // The second slider never moved: nothing to save.
+      expect(second, isEmpty);
+    });
+
+    testWidgets('Esc on an unchanged slider closes without a save', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final commits = <int>[];
+      await _open(tester, [_spec(commits)]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Bỏ qua tệp nhỏ hơn'), findsNothing);
+      expect(commits, isEmpty);
+    });
+
+    testWidgets('a mouse click hides the ring, a key brings it back', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(host(_InlineBody(<int>[])));
+      await tester.pump();
+      final ring = find.byType(KFocusRing);
+      // A key puts the focus manager in keyboard (traditional) mode, as on
+      // Linux where it starts there; the ring shows.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(tester.widget<KFocusRing>(ring).visible, isTrue);
+      await tester.tapAt(
+        tester.getCenter(find.byType(Slider)),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pump();
+      expect(tester.widget<KFocusRing>(ring).visible, isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      expect(tester.widget<KFocusRing>(ring).visible, isTrue);
+    });
   });
 }
 

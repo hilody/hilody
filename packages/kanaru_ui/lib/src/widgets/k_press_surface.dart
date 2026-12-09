@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'k_focus_ring.dart';
+import 'k_icon_button_scope.dart';
 
 /// Overlay alpha of a hovered / pressed [KPressSurface].
 const double kHoverOverlay = 0.08;
@@ -68,7 +69,7 @@ class _KPressSurfaceState extends State<KPressSurface> {
         : pressed
         ? kPressedOverlay
         : (_hovered ? kHoverOverlay : 0.0);
-    return Semantics(
+    final surface = Semantics(
       container: true,
       button: true,
       enabled: enabled,
@@ -113,5 +114,9 @@ class _KPressSurfaceState extends State<KPressSurface> {
         ),
       ),
     );
+    // A segment is a choice: Space picks it, it is not the app's play / pause.
+    return widget.inMutuallyExclusiveGroup
+        ? KIconButtonScope(child: surface)
+        : surface;
   }
 }

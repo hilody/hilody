@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../layout/form_factor.dart';
 import '../layout/k_button_metrics.dart';
 import '../tokens/k_font.dart';
+import 'k_icon_button_scope.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_shape.dart';
@@ -216,7 +217,9 @@ class KChip extends StatelessWidget {
           : KShape.of(radius),
       clipBehavior: Clip.antiAlias,
       child: _interactive
-          ? InkWell(onTap: enabled ? onTap : null, child: content)
+          ? KIconButtonScope(
+              child: InkWell(onTap: enabled ? onTap : null, child: content),
+            )
           : content,
     );
     if (!_interactive) return pill;

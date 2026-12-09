@@ -29,6 +29,28 @@ void main() {
     expect(find.text(_short), findsNothing);
   });
 
+  testWidgets('the popover claims the Esc it closes with', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(host(_icon(_short)));
+    await tester.tap(byIconButton('Giải thích'));
+    await tester.pumpAndSettle();
+    // A handler added later (the shell's) sees the press already claimed.
+    final claimed = <bool>[];
+    bool record(KeyEvent e) {
+      if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
+        claimed.add(KEscClaim.isTaken(e));
+      }
+      return false;
+    }
+
+    HardwareKeyboard.instance.addHandler(record);
+    addTearDown(() => HardwareKeyboard.instance.removeHandler(record));
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text(_short), findsNothing);
+    expect(claimed, [true]);
+  });
+
   testWidgets('a tap outside closes the popover', (tester) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(host(_icon(_short)));

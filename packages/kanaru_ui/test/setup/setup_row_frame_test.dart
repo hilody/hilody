@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/src/widgets/setup/setup_row_frame.dart';
 import 'package:flutter/services.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KDependentRows, SetupCard;
 import 'package:kanaru_ui/src/widgets/k_focus_ring.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -129,4 +130,148 @@ void main() {
       handle.dispose();
     });
   });
+
+  testWidgets('in a card the ring of the top and bottom rows follows the '
+      "card's rounded corners and sits inside the row", (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        SetupCard(
+          children: [
+            for (final t in ['top', 'middle', 'bottom'])
+              SetupRowFrame(title: Text(t), onTap: () {}),
+          ],
+        ),
+      ),
+    );
+    final rings = <String, KFocusRing>{};
+    for (final t in ['top', 'middle', 'bottom']) {
+      rings[t] = tester.widget<KFocusRing>(
+        find.ancestor(of: find.text(t), matching: find.byType(KFocusRing)),
+      );
+    }
+    expect(rings['top']!.radius.topLeft.x, greaterThan(0));
+    expect(rings['top']!.radius.bottomLeft, Radius.zero);
+    expect(rings['middle']!.radius, BorderRadius.zero);
+    expect(rings['bottom']!.radius.bottomRight.x, greaterThan(0));
+    expect(rings['bottom']!.radius.topLeft, Radius.zero);
+    for (final r in rings.values) {
+      expect(r.inset, lessThan(0), reason: 'drawn inside the card edge');
+    }
+  });
+
+  testWidgets('a row outside a card keeps its square ring on the edge', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(SetupRowFrame(title: const Text('alone'), onTap: () {})),
+    );
+    final ring = tester.widget<KFocusRing>(
+      find.ancestor(of: find.text('alone'), matching: find.byType(KFocusRing)),
+    );
+    expect(ring.radius, BorderRadius.zero);
+    expect(ring.inset, 0);
+  });
+
+  Widget cardWithDependent({required bool on}) => host(
+    SetupCard(
+      children: [
+        SetupRowFrame(title: const Text('parent'), onTap: () {}),
+        KDependentRows(
+          visible: on,
+          child: Column(
+            children: [
+              SetupRowFrame(title: const Text('dep1'), onTap: () {}),
+              SetupRowFrame(title: const Text('dep2'), onTap: () {}),
+            ],
+          ),
+        ),
+      ],
+    ),
+    reduceMotion: true,
+  );
+
+  KFocusRing ringOf(WidgetTester tester, String t) => tester.widget<KFocusRing>(
+    find.ancestor(of: find.text(t), matching: find.byType(KFocusRing)),
+  );
+
+  testWidgets('dependent rows on: only the last of them closes the card', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(cardWithDependent(on: true));
+    expect(ringOf(tester, 'parent').radius.bottomLeft, Radius.zero);
+    expect(ringOf(tester, 'dep1').radius.bottomLeft, Radius.zero);
+    expect(ringOf(tester, 'dep1').radius.topLeft, Radius.zero);
+    expect(ringOf(tester, 'dep2').radius.bottomLeft.x, greaterThan(0));
+  });
+
+  testWidgets('dependent rows off: the parent row closes the card', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(cardWithDependent(on: false));
+    expect(ringOf(tester, 'parent').radius.bottomLeft.x, greaterThan(0));
+    expect(ringOf(tester, 'parent').radius.topLeft.x, greaterThan(0));
+  });
+
+  testWidgets('keyed rows keep their state when a sibling is removed', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    Widget card(List<String> ids) => host(
+      SetupCard(
+        children: [
+          for (final id in ids) _Stateful(key: ValueKey(id), label: id),
+        ],
+      ),
+    );
+    await tester.pumpWidget(card(['a', 'b', 'c']));
+    final before = tester.state<_StatefulState>(
+      find.byKey(const ValueKey('c')),
+    );
+    await tester.pumpWidget(card(['a', 'c']));
+    final after = tester.state<_StatefulState>(find.byKey(const ValueKey('c')));
+    expect(identical(before, after), isTrue);
+  });
+
+  testWidgets('the same const row three times: only the ends are edges', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        const SetupCard(
+          children: [
+            SetupRowFrame(title: Text('x'), onTap: _noop),
+            SetupRowFrame(title: Text('x'), onTap: _noop),
+            SetupRowFrame(title: Text('x'), onTap: _noop),
+          ],
+        ),
+      ),
+    );
+    KFocusRing ring(int i) => tester.widget<KFocusRing>(
+      find
+          .ancestor(of: find.text('x').at(i), matching: find.byType(KFocusRing))
+          .first,
+    );
+    expect(ring(0).radius.bottomLeft, Radius.zero);
+    expect(ring(1).radius, BorderRadius.zero);
+    expect(ring(2).radius.topLeft, Radius.zero);
+  });
+}
+
+void _noop() {}
+
+class _Stateful extends StatefulWidget {
+  const _Stateful({super.key, required this.label});
+  final String label;
+  @override
+  State<_Stateful> createState() => _StatefulState();
+}
+
+class _StatefulState extends State<_Stateful> {
+  @override
+  Widget build(BuildContext context) => Text(widget.label);
 }

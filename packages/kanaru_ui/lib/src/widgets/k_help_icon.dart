@@ -8,6 +8,7 @@ import '../layout/form_factor.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_space.dart';
 import 'anchored_panel_layout.dart';
+import 'k_esc_claim.dart';
 import 'k_help_panel.dart';
 import 'k_icon_button.dart';
 import 'k_sheet.dart';
@@ -129,7 +130,10 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
     if (event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.escape) {
       // The pinned panel holds focus and consumes Esc itself; a hover popover
-      // only closes.
+      // only closes. The popover is the topmost thing: it closes whoever got
+      // there first, and claims the press when it is still free, so the shell
+      // does not also go back on it.
+      KEscClaim.take(event);
       _close();
     }
     // Never consumed here: dialogs or fields above still see Esc.

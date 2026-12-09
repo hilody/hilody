@@ -187,9 +187,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape) {
       if (!DesktopHistoryInput.shellOwnsFocus(_historyNode)) return false;
-      if (_closeNowPlaying()) return true;
-      if (!history.canGoBack) return false;
-      history.back();
+      DesktopHistoryInput.escBack(event, history, _closeNowPlaying);
       return true;
     }
     if (!DesktopHistoryInput.shellHasFocus(_historyNode)) return false;

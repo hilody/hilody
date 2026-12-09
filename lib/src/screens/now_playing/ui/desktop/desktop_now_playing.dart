@@ -65,7 +65,7 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.escape) {
       if (_textFieldFocused) return KeyEventResult.ignored;
-      _close();
+      if (KEscClaim.take(event)) _close();
       return KeyEventResult.handled;
     }
     if (key != LogicalKeyboardKey.keyV &&
