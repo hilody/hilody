@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/domain/home/home_windows.dart';
-import 'package:kanaru/src/library/state/home/home_refresh.dart';
 import 'package:kanaru/src/library/state/home/home_shelf_providers.dart';
 import 'package:kanaru/src/library/state/home/home_store_provider.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';

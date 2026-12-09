@@ -26,7 +26,6 @@ Future<(LibraryHarness, FakePlaybackCommands)> _pump(
   WidgetTester tester,
   TrackInfo Function(int localId) info, {
   required bool selectable,
-  bool blocked = false,
 }) async {
   final playback = FakePlaybackCommands();
   final h = await pumpLibrary(
