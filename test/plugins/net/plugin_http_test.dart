@@ -413,8 +413,12 @@ void main() {
       );
     });
 
-    test('errno 100, 113, 50, 51 and 65 are no route too', () async {
-      for (final code in [100, 113, 50, 51, 65]) {
+    test('every no-route errno of the platform is unreachable', () async {
+      // Linux and Android: 100, 101, 113. iOS and macOS: 50, 51, 65.
+      final codes = Platform.isIOS || Platform.isMacOS
+          ? [50, 51, 65]
+          : [100, 101, 113];
+      for (final code in codes) {
         expect(
           await run(scripted((_, _) => errno(code))),
           PluginHttpFailure.unreachable,

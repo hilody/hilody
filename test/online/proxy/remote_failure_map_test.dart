@@ -129,9 +129,11 @@ void main() {
         failureOfHttp(f, installId: _id, sourceName: 'Src', onHop: hop);
 
     test('unreachable is offline with its own code', () {
-      final f = http(PluginHttpFailure.unreachable)!;
-      expectFailure(f, RemoteFailureKind.offline);
-      expect(f.code, codeUnreachable);
+      expectFailure(
+        http(PluginHttpFailure.unreachable)!,
+        RemoteFailureKind.offline,
+        code: codeUnreachable,
+      );
       expect(http(PluginHttpFailure.network)!.code, isNull);
     });
 

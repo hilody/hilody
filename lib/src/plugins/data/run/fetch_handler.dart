@@ -77,6 +77,7 @@ class HttpPluginFetchHandler implements PluginFetchHandler {
           PluginHttpFailure.tooLarge => EngineFetchOutcome.invalidResponse,
           PluginHttpFailure.cancelled => EngineFetchOutcome.abandoned,
           PluginHttpFailure.network ||
+          PluginHttpFailure.unreachable ||
           PluginHttpFailure.timeout ||
           PluginHttpFailure.connectTimeout => EngineFetchOutcome.network,
         });
