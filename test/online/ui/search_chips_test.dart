@@ -265,6 +265,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ResultsChips), findsOneWidget);
     expect(find.textContaining('không có kết quả'), findsOneWidget);
+    // The hint belongs to a search with no results at all, not to one chip.
+    expect(
+      find.text('Thử từ khoá khác, hoặc tìm trên nguồn khác.'),
+      findsNothing,
+    );
 
     page.fakes['playlists']!.emit(
       const SearchFailed(OnlineFailure(OnlineFailureKind.server)),

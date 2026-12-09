@@ -41,6 +41,7 @@ List<Widget> firstPageSlivers(
   required SearchKey searchKey,
   required String sourceName,
   required VoidCallback onRetry,
+  bool chipChosen = false,
 }) {
   switch (view) {
     case SearchResults():
@@ -51,7 +52,11 @@ List<Widget> firstPageSlivers(
       return [
         fillSliver(
           context,
-          NoResultsView(sourceName: sourceName, query: searchKey.query),
+          NoResultsView(
+            sourceName: sourceName,
+            query: searchKey.query,
+            withHint: !chipChosen,
+          ),
         ),
       ];
     case SearchFailed(:final failure, :final retryAt, :final span):

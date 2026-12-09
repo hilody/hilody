@@ -168,6 +168,7 @@ class _ResultsBodyState extends ConsumerState<ResultsBody> {
                 searchKey: widget.searchKey,
                 sourceName: widget.sourceName,
                 onRetry: _retry,
+                chipChosen: widget.chip != null,
               ),
               if (results != null) ...[
                 ...resultsSlivers(
