@@ -108,7 +108,9 @@ void main() {
     final catalog = FakeCatalog()..suggestion = '/home/u/Music';
     final h = await pumpFirstRun(tester, catalog: catalog);
     await tester.tap(find.byType(SetupNextButton));
-    await tester.pumpAndSettle();
+    // The ring turns on, so nothing settles: a few frames are enough.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
     expect(h.settings.read('library.setup_done'), isTrue);
     expect(h.scanner.rescans, 1);
   });
@@ -137,8 +139,11 @@ void main() {
     expect(h.scanner.rescans, 1);
 
     gate.complete();
-    await tester.pumpAndSettle();
-    expect(tester.widget<SetupNextButton>(button).busy, isFalse);
+    // The ring turns on, so nothing settles: a few frames are enough.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    // Done: the page is on its way out, the ring stays until it is gone.
+    expect(tester.widget<SetupNextButton>(button).busy, isTrue);
   });
 
   testWidgets('a failed finish gives the arrow back and says so', (
@@ -288,7 +293,9 @@ void main() {
     await tester.pump();
     expect(h.scanner.rescans, 1);
     h.scanner.gate!.complete();
-    await tester.pumpAndSettle();
+    // The ring turns on, so nothing settles: a few frames are enough.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
     expect(h.scanner.rescans, 1);
   });
 

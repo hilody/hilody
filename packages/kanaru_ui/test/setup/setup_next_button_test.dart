@@ -66,6 +66,15 @@ void main() {
     );
     await tester.pump();
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    // A clear arc already in the first frame, not a dot that grows.
+    expect(
+      tester
+          .widget<CircularProgressIndicator>(
+            find.byType(CircularProgressIndicator),
+          )
+          .value,
+      isNotNull,
+    );
     expect(find.byIcon(KIcons.arrowForward), findsNothing);
     expect(
       tester.getSemantics(find.bySemanticsLabel('Finishing')),

@@ -23,6 +23,9 @@ import 'permissions_section.dart';
 
 final _log = Logger('screens.first_run');
 
+/// Longest wait for the frame that shows the progress ring.
+const Duration _ringWait = Duration(seconds: 1);
+
 /// Widest the setup column grows (the mockup's desktop column).
 const double _columnMaxWidth = 640;
 
@@ -72,16 +75,30 @@ class _FirstRunPageState extends ConsumerState<FirstRunPage> {
     final messenger = ScaffoldMessenger.of(context);
     final failed = AppLocalizations.of(context).scanSetupWriteFailed;
     setState(() => _finishing = true);
+    // Finishing replaces this page by the app, and the frame that builds the
+    // app can take long: let the ring be drawn first. No frame comes while
+    // the app is paused, and none may come for a long time: setup then goes
+    // on without it.
+    await _ringDrawn();
     try {
       await completeSetup(setupDone: setupDone, scan: scan, store: store);
+      // Success: the page is on its way out; the ring stays until it is gone.
     } on Object catch (e, st) {
       _log.severe('finishing setup failed', e, st);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(failed)));
-    } finally {
       if (mounted) setState(() => _finishing = false);
     }
+  }
+
+  /// Completes after the frame that shows the ring, at once when the app is
+  /// not in the foreground, and after [_ringWait] at the latest.
+  Future<void> _ringDrawn() async {
+    final binding = WidgetsBinding.instance;
+    final state = binding.lifecycleState;
+    if (state != null && state != AppLifecycleState.resumed) return;
+    await binding.endOfFrame.timeout(_ringWait, onTimeout: () {});
   }
 
   @override

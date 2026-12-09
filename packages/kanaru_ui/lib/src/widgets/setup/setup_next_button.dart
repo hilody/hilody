@@ -61,10 +61,7 @@ class SetupNextButton extends StatelessWidget {
             child: busy
                 ? Padding(
                     padding: const EdgeInsets.all(KSpace.x5),
-                    child: CircularProgressIndicator(
-                      strokeWidth: 3,
-                      color: scheme.onPrimary,
-                    ),
+                    child: _BusyRing(color: scheme.onPrimary, spin: !reduce),
                   )
                 : Icon(
                     KIcons.arrowForward,
@@ -93,4 +90,56 @@ class SetupNextButton extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A ring that is a clear arc from its first frame (an indeterminate
+/// progress indicator starts as a dot, and the frame after the tap may be the
+/// only one drawn for a while). It turns; without [spin] it stands still.
+class _BusyRing extends StatefulWidget {
+  const _BusyRing({required this.color, required this.spin});
+
+  final Color color;
+  final bool spin;
+
+  @override
+  State<_BusyRing> createState() => _BusyRingState();
+}
+
+class _BusyRingState extends State<_BusyRing>
+    with SingleTickerProviderStateMixin {
+  static const double _arc = 0.7;
+
+  late final AnimationController _turn = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.spin) _turn.repeat();
+  }
+
+  @override
+  void didUpdateWidget(_BusyRing old) {
+    super.didUpdateWidget(old);
+    if (widget.spin && !_turn.isAnimating) _turn.repeat();
+    if (!widget.spin) _turn.stop();
+  }
+
+  @override
+  void dispose() {
+    _turn.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RotationTransition(
+    turns: _turn,
+    child: CircularProgressIndicator(
+      value: _arc,
+      strokeWidth: 3,
+      color: widget.color,
+    ),
+  );
 }
