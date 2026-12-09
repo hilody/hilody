@@ -150,8 +150,22 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
   final now = DateTime.fromMillisecondsSinceEpoch(
     ref.read(lyricsClockProvider)(),
   );
+  // Stored view only: a removed own plugin still names the lyrics it cached
+  // (never asked: it is out of the lookup). Now Playing and the modal keep
+  // today's rule, a removed plugin is not a source.
+  final removedOwn = lookup || own != null
+      ? null
+      : ref.watch(removedPlayingSourceProvider(id));
+  final keepsRemoved =
+      removedOwn != null &&
+      (ownCache?.value ?? const []).any(
+        (e) => e.providerId == removedOwn.id && e.hasResult,
+      );
   final sourceList = sourcesLoaded
-      ? sourcesForTrack(ref.watch(lyricsSourceListProvider), own)
+      ? [
+          if (keepsRemoved) removedOwn,
+          ...sourcesForTrack(ref.watch(lyricsSourceListProvider), own),
+        ]
       : const <LyricsSource>[];
   final resolution = resolveTrackLyrics(
     choice: f == null
@@ -186,7 +200,13 @@ TrackLyrics resolveLyricsState(Ref ref, TrackId id, {required bool lookup}) {
   );
   final state = resolution.state;
   if (playing) _notePassOver(ref, sourceList, resolution);
-  final unavailable = result.unavailable;
+  // A track whose streaming plugin was removed has no file to read and no
+  // reason to be "unreadable": the stored view shows what it kept. A lookup
+  // view keeps the reason.
+  final unavailable =
+      !lookup && result.unavailable == UnplayableReason.sourceRemoved
+      ? null
+      : result.unavailable;
   if (unavailable != null &&
       state is! LyricsShown &&
       state is! LyricsInstrumental &&

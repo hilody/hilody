@@ -14,9 +14,9 @@ import '../online/online_row_info.dart';
 ///
 /// [lrcName] is the file name of the matched `.lrc` (null when unknown);
 /// [removed] marks a plugin that is no longer installed. [fromPlaying]: the
-/// online copy (found automatically or kept) is the playing source's, which
-/// is named by its plugin alone ("ZingMP3"); a removed plugin keeps the
-/// wording above.
+/// online copy is the track's own source's, which is named by its plugin alone
+/// ("ZingMP3"), also after that plugin was removed; a copy of another removed
+/// plugin keeps the wording above.
 String lyricsInfoSourceLabel(
   AppLocalizations l10n,
   Lyrics lyrics, {
@@ -30,7 +30,7 @@ String lyricsInfoSourceLabel(
         ? l10n.lyricsInfoSourceLrcBare
         : l10n.lyricsInfoSourceLrc(lrcName),
   LyricsOrigin.online =>
-    fromPlaying && !removed
+    fromPlaying
         ? lyrics.online!.providerName
         : _online(
             l10n,
