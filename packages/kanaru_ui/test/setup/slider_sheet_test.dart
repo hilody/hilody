@@ -392,6 +392,43 @@ void main() {
     expect(commits, [300]);
   });
 
+  testWidgets('a fine wheel keeps its leftover: no drift between steps', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final commits = <int>[];
+    await _open(tester, [_spec(commits)]);
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(
+      pointer.hover(tester.getCenter(find.byType(Slider))),
+    );
+    // 4 x 30 px = 120 px: three steps of 40 px, none lost to a reset.
+    for (var i = 0; i < 4; i++) {
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -30)));
+    }
+    await tester.pump();
+    expect(commits, [300, 1000, 1500]);
+  });
+
+  testWidgets('a two-finger swipe steps like the wheel: content up lowers', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final commits = <int>[];
+    await _open(tester, [_spec(commits)]);
+    final pointer = TestPointer(2, PointerDeviceKind.trackpad);
+    final at = tester.getCenter(find.byType(Slider));
+    await tester.sendEventToBinding(pointer.panZoomStart(at));
+    // Fingers move up (negative dy): the content scrolls down, as a wheel
+    // turned down: the value goes down.
+    await tester.sendEventToBinding(
+      pointer.panZoomUpdate(at, pan: const Offset(0, -60)),
+    );
+    await tester.sendEventToBinding(pointer.panZoomEnd());
+    await tester.pump();
+    expect(commits, [100]);
+  });
+
   group('sheet keys and wheel', () {
     testWidgets('the wheel moves one stop per notch, up raises, and commits', (
       tester,

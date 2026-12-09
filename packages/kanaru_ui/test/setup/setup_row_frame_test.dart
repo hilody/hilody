@@ -235,7 +235,34 @@ void main() {
     final after = tester.state<_StatefulState>(find.byKey(const ValueKey('c')));
     expect(identical(before, after), isTrue);
   });
+
+  testWidgets('the same const row three times: only the ends are edges', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        const SetupCard(
+          children: [
+            SetupRowFrame(title: Text('x'), onTap: _noop),
+            SetupRowFrame(title: Text('x'), onTap: _noop),
+            SetupRowFrame(title: Text('x'), onTap: _noop),
+          ],
+        ),
+      ),
+    );
+    KFocusRing ring(int i) => tester.widget<KFocusRing>(
+      find
+          .ancestor(of: find.text('x').at(i), matching: find.byType(KFocusRing))
+          .first,
+    );
+    expect(ring(0).radius.bottomLeft, Radius.zero);
+    expect(ring(1).radius, BorderRadius.zero);
+    expect(ring(2).radius.topLeft, Radius.zero);
+  });
 }
+
+void _noop() {}
 
 class _Stateful extends StatefulWidget {
   const _Stateful({super.key, required this.label});

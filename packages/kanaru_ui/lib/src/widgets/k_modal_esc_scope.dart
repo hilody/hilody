@@ -64,7 +64,34 @@ class _KModalEscScopeState extends State<KModalEscScope> {
     }
     if (KEscClaim.isTaken(event)) return KeyEventResult.handled;
     _pressed = event;
+    // The innermost *enabled* dismiss action from the focused widget runs. A
+    // `Scaffold` registers a disabled one (for its drawer), and the shortcut
+    // machinery would stop at it, so Esc was lost whenever focus was on a
+    // control below a scaffold. A text field's or an autocomplete's action is
+    // enabled and still passes Esc outward when it has nothing open.
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused != null && _invokeEnabledDismiss(focused)) {
+      return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
+  }
+
+  static bool _invokeEnabledDismiss(BuildContext from) {
+    const intent = DismissIntent();
+    var invoked = false;
+    from.visitAncestorElements((element) {
+      final widget = element.widget;
+      if (widget is Actions) {
+        final action = widget.actions[DismissIntent];
+        if (action != null && action.isEnabled(intent)) {
+          Actions.of(element).invokeAction(action, intent, element);
+          invoked = true;
+          return false;
+        }
+      }
+      return true;
+    });
+    return invoked;
   }
 
   Object? _dismiss(DismissIntent intent) {

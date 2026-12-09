@@ -41,4 +41,39 @@ void main() {
     expect(find.text('home'), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
   });
+
+  testWidgets('Esc closes Now Playing while a control inside it has focus', (
+    tester,
+  ) async {
+    final host = await pumpWithPlayer(
+      tester,
+      const Text('home'),
+      routes: _routes,
+      size: const Size(500, 800),
+    );
+    host.router!.push('/now-playing');
+    await tester.pump();
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await settleIo(tester);
+    // Tab walks onto a control of the page's own Scaffold.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final focus = FocusManager.instance.primaryFocus;
+    expect(focus, isNotNull);
+    expect(
+      focus!.context?.findAncestorWidgetOfExactType<MobileNowPlaying>(),
+      isNotNull,
+      reason: 'focus is inside Now Playing',
+    );
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.byType(MobileNowPlaying), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+  });
 }

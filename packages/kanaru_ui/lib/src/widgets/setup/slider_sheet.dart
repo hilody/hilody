@@ -298,7 +298,8 @@ class _StopSliderState<T> extends State<_StopSlider<T>> {
     _scroll += dy;
     if (_scroll.abs() < _stepScroll) return;
     final up = _scroll < 0;
-    _scroll = 0;
+    // The rest stays for the next step: a fine wheel does not drift.
+    _scroll -= (up ? -1 : 1) * _stepScroll;
     final next = (_index + (up ? 1 : -1)).clamp(0, _last);
     if (next != _index) _jump(next);
   }
@@ -347,7 +348,15 @@ class _StopSliderState<T> extends State<_StopSlider<T>> {
                 _node.requestFocus();
               },
               onPointerSignal: _onWheel,
-              onPointerPanZoomUpdate: (e) => _scrollBy(e.panDelta.dy),
+              // The fingers move the opposite way to the content: scrolling
+              // up (fingers down) raises the value like a wheel. Mostly
+              // vertical swipes only, so a sideways drag of the thumb does not
+              // also step.
+              onPointerPanZoomUpdate: (e) {
+                if (e.panDelta.dy.abs() > e.panDelta.dx.abs()) {
+                  _scrollBy(-e.panDelta.dy);
+                }
+              },
               onPointerPanZoomEnd: (_) => _scroll = 0,
               child: CallbackShortcuts(
                 bindings: {

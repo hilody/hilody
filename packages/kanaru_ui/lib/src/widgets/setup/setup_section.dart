@@ -159,17 +159,20 @@ class SetupSection extends StatelessWidget {
 /// a [KDependentRows] that is hidden does not count, and its keys carry over
 /// so keyed rows keep their state when siblings come and go.
 List<Widget> _slotted(List<Widget> children) {
+  // Indices, not identity: the same const widget may appear twice.
   final shown = [
-    for (final c in children)
-      if (!(c is KDependentRows && !c.visible)) c,
+    for (var i = 0; i < children.length; i++)
+      if (!(children[i] is KDependentRows &&
+          !(children[i] as KDependentRows).visible))
+        i,
   ];
   return [
-    for (final c in children)
+    for (var i = 0; i < children.length; i++)
       SetupRowSlot(
-        key: c.key == null ? null : ValueKey(c.key),
-        first: identical(c, shown.firstOrNull),
-        last: identical(c, shown.lastOrNull),
-        child: c,
+        key: children[i].key == null ? null : ValueKey(children[i].key),
+        first: shown.isNotEmpty && i == shown.first,
+        last: shown.isNotEmpty && i == shown.last,
+        child: children[i],
       ),
   ];
 }
