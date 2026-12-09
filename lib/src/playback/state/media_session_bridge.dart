@@ -11,6 +11,7 @@ import '../../platform/domain/media_controls.dart';
 import '../domain/now_playing.dart';
 import '../domain/play_intent.dart';
 import '../domain/playback_focus.dart';
+import '../domain/playback_loading.dart';
 import '../domain/playback_views.dart';
 import '../domain/queue_logic.dart' show nextIndex;
 import '../domain/repeat_mode.dart';
@@ -93,6 +94,8 @@ class MediaSessionBridge implements PlaybackFocus {
   int? _positionEntry;
   Duration? _duration;
   Duration _position = Duration.zero;
+  LoadingKind _loadingKind = LoadingKind.none;
+  bool _loadingShown = false;
 
   // The track facts of the current entry, reloaded when the entry changes.
   int? _infoEntry;
@@ -137,6 +140,14 @@ class MediaSessionBridge implements PlaybackFocus {
             _duration = p.duration;
             _schedule();
           }
+        }),
+      )
+      ..add(
+        controller.loading.listen((l) {
+          if (l.kind == _loadingKind && l.shown == _loadingShown) return;
+          _loadingKind = l.kind;
+          _loadingShown = l.shown;
+          _schedule();
         }),
       )
       ..add(controller.seeks.listen(_onSeek));
@@ -234,10 +245,17 @@ class MediaSessionBridge implements PlaybackFocus {
       // Previous always works: at the first entry it goes back to the start.
       canPrevious: hasTrack,
       canNext: hasTrack && nextIndex(queue, auto: false) != null,
-      canSeek: hasTrack && (_duration ?? Duration.zero) > Duration.zero,
+      // The player refuses a seek while the file is not open.
+      canSeek:
+          hasTrack &&
+          (_duration ?? Duration.zero) > Duration.zero &&
+          _loadingKind != LoadingKind.opening,
       shuffle: _queue.shuffled,
       repeat: _shownRepeat,
       volume: _transport.volume / 100,
+      // Only once the ring shows (0.5 s of silence): a short load never
+      // reaches the system controls.
+      loading: hasTrack && _loadingKind != LoadingKind.none && _loadingShown,
     );
   }
 

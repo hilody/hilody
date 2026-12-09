@@ -8,6 +8,7 @@ import 'package:super_sliver_list/super_sliver_list.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/track_id.dart';
+import '../../playback/state/playback_position_provider.dart';
 import '../../playback/state/playback_providers.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
@@ -91,6 +92,11 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   void initState() {
     super.initState();
     _setIndex(ref.read(playingLyricsLineProvider));
+    ref.listenManual<bool>(
+      playbackPositionProvider.select((p) => p.value?.seekable ?? true),
+      (_, seekable) => _seekable = seekable,
+      fireImmediately: true,
+    );
     revealAfterLayout();
   }
 
@@ -148,7 +154,14 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     }
   }
 
+  /// Whether the file of the song is open: a line press seeks only then.
+  /// Kept by a listener (no rebuild); true until the player says otherwise.
+  bool _seekable = true;
+
   void _seek(int index) {
+    // The file is not open: a seek has nothing to act on, and marking the
+    // line first would leave it marked while the song stays where it is.
+    if (!_seekable) return;
     // Pressing a line gives the view back to the song at once; the seek
     // lands a moment later and the provider then agrees.
     _setIndex(index);

@@ -134,6 +134,16 @@ void main() {
       expect(p['CanControl'], const DBusBoolean(true));
     });
 
+    test('loading keeps status Playing and Rate 1', () {
+      const loading = MediaControlsState(
+        playing: true,
+        stopped: false,
+        loading: true,
+      );
+      expect(mprisPlaybackStatus(_item, loading), 'Playing');
+      expect(mprisPlayerProperties(_item, loading)['Rate'], const DBusDouble(1));
+    });
+
     test('status: paused, stopped (from app state) and empty', () {
       expect(mprisPlaybackStatus(_item, const MediaControlsState(playing: false, stopped: false)), 'Paused');
       // The engine may still say playing right after a stop.

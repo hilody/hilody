@@ -101,11 +101,19 @@ extension _Events on PlayerController {
       _writeSetting(repeatCountSetting, _repeatTimes);
     }
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
+    final handed = token == _handedNext;
+    final handedLength = handed ? _handedDurationMs : null;
     _loaded = token;
+    _stopLoadOf = null;
+    _listenAs = null;
+    // A silence that follows the old entry's music keeps its grace.
+    _ldSoundedFor = token.entryId;
     _handedNext = null;
     _handedSkip = null;
     _loadedOk = false;
     _duration = null;
+    _heldDurationMs = handedLength;
+    _handedDurationMs = null;
     _atEnd = false;
     _position = Duration.zero;
     _startAt = Duration.zero;
@@ -130,6 +138,26 @@ extension _Events on PlayerController {
         ),
       );
     }
+    if (!handed) await _publishRowLength(token);
+  }
+
+  /// An entry the engine moved to without a hand-over has no length yet:
+  /// publish the one its source gave until the file reports its own. Dropped
+  /// when the entry is no longer the loaded one.
+  Future<void> _publishRowLength(EngineToken token) async {
+    final int? length;
+    try {
+      length = _lengthOf(
+        await _playableAt(_queue.indexOfEntry(token.entryId), {}),
+      );
+    } on Object catch (e) {
+      // Cosmetic: the file's own length arrives with its load event.
+      _log.fine('row length not resolved: ${e.runtimeType}');
+      return;
+    }
+    if (_loaded != token || _loadedOk || _heldDurationMs != null) return;
+    _heldDurationMs = length;
+    _pos.add(_positionView());
   }
 
   Future<void> _onFailed(EngineToken token, String? code) async {

@@ -97,7 +97,11 @@ class _MiniCardLayerState extends ConsumerState<MiniCardLayer> {
   /// (when the track can seek) or in the system gesture area at a screen edge.
   bool _declines(PointerDownEvent e) {
     final seekable =
-        (ref.read(playbackPositionProvider).value?.duration?.inMilliseconds ??
+        (ref
+                .read(playbackPositionProvider)
+                .value
+                ?.seekDuration
+                ?.inMilliseconds ??
             0) >
         0;
     if (seekable &&

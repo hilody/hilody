@@ -902,6 +902,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeSourceSlow(String source) {
+    return '$source trả lời chậm, vẫn đang tải…';
+  }
+
+  @override
   String playbackNoticeSkippedRemoved(String title) {
     return 'Bỏ qua “$title”: plugin đã gỡ';
   }

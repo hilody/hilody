@@ -49,7 +49,7 @@ class _MiniSeekBandState extends ConsumerState<MiniSeekBand> {
     final l10n = AppLocalizations.of(context);
     final pos = ref.watch(playbackPositionProvider).value;
     final position = pos?.position ?? Duration.zero;
-    final duration = pos?.duration;
+    final duration = pos?.seekDuration;
     return RepaintBoundary(
       child: KSeekGestureArea(
         track: pos?.entryId,

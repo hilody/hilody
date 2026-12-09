@@ -19,7 +19,11 @@ extension _Reconcile on PlayerController {
   }
 
   /// Empties the engine; the entry stays current.
-  Future<void> _halt() async {
+  ///
+  /// [releaseFocus] false keeps the audio focus (a pause that stopped a
+  /// load): releasing it would drop the resume after a phone call.
+  Future<void> _halt({bool releaseFocus = true}) async {
+    _stopLoadOf = null;
     final engine = _engine;
     _startAt = _position;
     _loaded = null;
@@ -28,6 +32,7 @@ extension _Reconcile on PlayerController {
     _remoteUri.clear();
     if (engine != null) await engine.stop();
     _enginePlaying = false;
+    if (!releaseFocus) return;
     try {
       await _focus.deactivate();
     } on Object catch (e) {
@@ -77,10 +82,16 @@ extension _Reconcile on PlayerController {
               _cutChecking) {
             return;
           }
+          // Second way out should `core-idle` be wrong: a tick past the
+          // progress mark, with no seek pending and the engine playing, is
+          // sound. A tick at a seek's target proves nothing.
+          final seekPending = _seekTarget != null;
+          final moved = p > _progressPos;
           if (_staleAfterSeek(p)) return;
           _position = p;
           if (p > _furthest) _furthest = p;
           _noteProgress(p);
+          if (!seekPending && moved) _setSounding(true);
           _saver.observe(
             entryId: _queue.currentItem?.entryId,
             context: _context,
@@ -88,15 +99,10 @@ extension _Reconcile on PlayerController {
             playing: true,
           );
           _observeListen();
-          _pos.add(
-            PlaybackPosition(
-              entryId: _queue.currentItem?.entryId,
-              position: p,
-              duration: _loadedOk ? _duration : null,
-            ),
-          );
+          _pos.add(_positionView(at: p));
         }),
       );
+      _subs.add(engine.sounding.listen(_setSounding));
     });
     unawaited(engine.setVolume(_outVolume));
     return engine;
@@ -179,6 +185,7 @@ extension _Reconcile on PlayerController {
     }
 
     final current = _queue.currentItem!;
+    if (await _stopPausedLoad(playable!, current.entryId)) return;
     final needsLoad =
         _forceReload || _loaded == null || _loaded!.entryId != current.entryId;
     if (needsLoad) {
@@ -231,13 +238,18 @@ extension _Reconcile on PlayerController {
         );
       }
       _loaded = token;
+      _stopLoadOf = null;
       _handedNext = nextMedia?.token;
+      _handedDurationMs = handNext ? _lengthOf(nextEntry.media) : null;
       _handedSkip = handNext ? nextEntry.skip : null;
       _loadedOk = false;
+      // The new load replaces whatever sounded: the old file's sound must
+      // not pass for this one's.
+      _sounding = false;
       _position = _startAt;
       _furthest = _startAt;
       _enginePlaying = play;
-      final currentMedia = _mediaOf(token, playable!);
+      final currentMedia = _mediaOf(token, playable);
       _pruneRemote();
       _startStallWatch();
       await engine.load(
@@ -272,6 +284,7 @@ extension _Reconcile on PlayerController {
               handed.media,
             );
       _handedNext = media?.token;
+      _handedDurationMs = handed == null ? null : _lengthOf(handed.media);
       _handedSkip = handed?.skip;
       _pruneRemote();
       await engine.setNext(media);
@@ -297,6 +310,13 @@ extension _Reconcile on PlayerController {
       }
     }
   }
+
+  /// The length a source gave for [p], if any.
+  int? _lengthOf(Playable? p) => switch (p) {
+    LocalFile(:final durationMs) => durationMs,
+    RemoteStream(:final durationMs) => durationMs,
+    _ => null,
+  };
 
   /// [Playable] of the entry at [index], from [cache] or from one query for
   /// the next 50 entries in play order.

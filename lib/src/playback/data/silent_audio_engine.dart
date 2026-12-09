@@ -17,6 +17,8 @@ class SilentAudioEngine implements AudioEngine {
   final _events = StreamController<EngineEvent>.broadcast();
   final _position = StreamController<Duration>.broadcast();
   final _playing = StreamController<bool>.broadcast();
+  final _sounding = StreamController<bool>.broadcast();
+  bool _isSounding = false;
   EngineMedia? _current;
   EngineMedia? _next;
   Duration _pos = Duration.zero;
@@ -29,6 +31,11 @@ class SilentAudioEngine implements AudioEngine {
     _timer?.cancel();
     _timer = v ? Timer.periodic(tick, (_) => _advance(tick)) : null;
     if (!_playing.isClosed) _playing.add(v);
+    // Nothing is opened slowly here: it sounds exactly while it plays.
+    if (v != _isSounding) {
+      _isSounding = v;
+      if (!_sounding.isClosed) _sounding.add(v);
+    }
   }
 
   void _advance(Duration by) {
@@ -121,6 +128,9 @@ class SilentAudioEngine implements AudioEngine {
   @override
   Stream<bool> get playing => _playing.stream;
 
+  @override
+  Stream<bool> get sounding => _sounding.stream;
+
   /// Whether it is playing now (tests).
   bool get isPlaying => _isPlaying;
 
@@ -133,5 +143,6 @@ class SilentAudioEngine implements AudioEngine {
     await _events.close();
     await _position.close();
     await _playing.close();
+    await _sounding.close();
   }
 }

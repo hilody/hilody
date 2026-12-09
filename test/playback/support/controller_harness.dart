@@ -84,6 +84,10 @@ class Harness {
   final stallTicker = ManualTicker();
   int stallMs = 0;
 
+  /// The loading state's one-shot timers (0.5 s and 10 s); a test fires them
+  /// by hand with `fireFor`.
+  final loadingTicker = ManualTicker();
+
   /// The recorder's monotonic clock; tests advance it with the ticks.
   Duration mono = Duration.zero;
 
@@ -202,6 +206,7 @@ class Harness {
       startGuard: _startGuard,
       oneShot: failureTicker.call,
       stallTicker: stallTicker.call,
+      loadingTimer: loadingTicker.call,
       monotonicMs: () => stallMs,
     );
     c.notices.listen(notices.add);
@@ -283,9 +288,29 @@ class ManualTicker {
   int get active => _timers.where((t) => t.isActive).length;
 
   Timer call(Duration interval, void Function() onTick) {
-    final timer = _ManualTimer(onTick);
+    final timer = _ManualTimer(onTick, interval);
     _timers.add(timer);
     return timer;
+  }
+
+  /// Every timer made, with its length and whether it was cancelled.
+  List<({Duration length, bool cancelled})> get made => [
+    for (final t in _timers) (length: t.length, cancelled: !t.isActive),
+  ];
+
+  /// Runs the callback of every active timer of [length].
+  void fireFor(Duration length) {
+    for (final t in List.of(_timers)) {
+      if (t.isActive && t.length == length) t.onTick();
+    }
+  }
+
+  /// Runs the callbacks of timers already cancelled (a timer that was due
+  /// just before it was cancelled); they must do nothing.
+  void fireCancelled() {
+    for (final t in List.of(_timers)) {
+      if (!t.isActive) t.onTick();
+    }
   }
 
   void fire() {
@@ -296,8 +321,9 @@ class ManualTicker {
 }
 
 class _ManualTimer implements Timer {
-  _ManualTimer(this.onTick);
+  _ManualTimer(this.onTick, [this.length = Duration.zero]);
   final void Function() onTick;
+  final Duration length;
   bool _active = true;
 
   @override

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../playback/domain/playable.dart';
+import '../../playback/domain/playback_loading.dart';
 import '../../playback/domain/playback_notice.dart';
 import '../../playback/domain/repeat_mode.dart';
 import '../../playback/state/playback_providers.dart';
@@ -45,6 +46,11 @@ class PlaybackNoticeListener extends ConsumerStatefulWidget {
 class PlaybackNoticeListenerState
     extends ConsumerState<PlaybackNoticeListener> {
   StreamSubscription<PlaybackNotice>? _subscription;
+  StreamSubscription<PlaybackLoading>? _loadingSub;
+
+  /// The slow-source bar, from the moment it is queued until it closes or the
+  /// load ends.
+  _SlowBar? _slowBar;
 
   @override
   void initState() {
@@ -60,20 +66,81 @@ class PlaybackNoticeListenerState
     // The controller's own stream, not a provider: a provider drops an
     // update equal to the last one, and notices such as "end of the queue"
     // are equal every time.
-    _subscription = ref.read(playerControllerProvider).notices.listen((notice) {
+    final controller = ref.read(playerControllerProvider);
+    _subscription = controller.notices.listen((notice) {
       if (!mounted) return;
+      if (notice is SourceSlow &&
+          !slowNoticeStillUseful(
+            lifecycle: WidgetsBinding.instance.lifecycleState,
+            loading: controller.loadingNow,
+          )) {
+        return;
+      }
+      if (notice is SourceSlow) {
+        _showSlow(notice);
+        return;
+      }
       showPlaybackNotice(context, notice);
     });
+    // The wait it tells about is over (sound came, pause, stop): hide it.
+    _loadingSub = controller.loading.listen((l) {
+      if (l.kind == LoadingKind.none) _closeSlow();
+    });
+  }
+
+  void _showSlow(SourceSlow notice) {
+    late final _SlowBar slow;
+    final controller = showAppSnackBarOn(
+      ScaffoldMessenger.of(context),
+      noticeText(AppLocalizations.of(context), notice),
+      // Built only when the bar reaches the screen: another bar may still be
+      // leaving, and a queued bar cannot be closed by itself.
+      wrapContent: (text) => Builder(
+        builder: (_) {
+          slow.reachedScreen();
+          return text;
+        },
+      ),
+    );
+    slow = _SlowBar(controller);
+    _slowBar = slow;
+    unawaited(
+      controller.closed.then((_) {
+        if (identical(_slowBar, slow)) _slowBar = null;
+      }),
+    );
+  }
+
+  void _closeSlow() {
+    final bar = _slowBar;
+    _slowBar = null;
+    if (bar != null && mounted) bar.end();
   }
 
   @override
   void dispose() {
     unawaited(_subscription?.cancel());
+    unawaited(_loadingSub?.cancel());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// Whether the slow-source notice is still worth showing. It tells of a
+/// passing state, so it is dropped (never kept for later) when the app is
+/// hidden (a window without focus is still visible) or when the load it is
+/// about is over. A null [lifecycle] (no engine binding yet) counts as shown.
+bool slowNoticeStillUseful({
+  required AppLifecycleState? lifecycle,
+  required PlaybackLoading loading,
+}) {
+  final hidden =
+      lifecycle == AppLifecycleState.hidden ||
+      lifecycle == AppLifecycleState.paused ||
+      lifecycle == AppLifecycleState.detached;
+  return !hidden && loading.kind != LoadingKind.none;
 }
 
 /// Shows [notice] as a snack bar: its words, and its action when it has one.
@@ -223,6 +290,7 @@ String noticeText(
   PausedSourceBusy(:final sourceName) => l10n.playbackNoticePausedBusy(
     sourceName,
   ),
+  SourceSlow(:final sourceName) => l10n.playbackNoticeSourceSlow(sourceName),
 };
 
 String _failedText(AppLocalizations l10n, TrackFailed n) {
@@ -240,4 +308,36 @@ String _failedText(AppLocalizations l10n, TrackFailed n) {
       l10n.playbackNoticeFailedCode(n.title, code),
     _ => l10n.playbackNoticeFailed(n.title),
   };
+}
+
+/// The slow-source bar and whether it is on screen yet. A load that ends
+/// while the bar still waits behind another one closes it as it arrives.
+class _SlowBar {
+  _SlowBar(this._controller) {
+    unawaited(_controller.closed.then((_) => _gone = true));
+  }
+
+  final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _controller;
+  bool _onScreen = false;
+  bool _ended = false;
+  bool _gone = false;
+
+  /// The bar is built: it is the one on screen now.
+  void reachedScreen() {
+    _onScreen = true;
+    if (_ended) _close();
+  }
+
+  /// The load it tells about is over.
+  void end() {
+    _ended = true;
+    if (_onScreen) _close();
+  }
+
+  /// Closing is only valid for the bar on screen, and not while building.
+  void _close() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_gone) _controller.close();
+    });
+  }
 }

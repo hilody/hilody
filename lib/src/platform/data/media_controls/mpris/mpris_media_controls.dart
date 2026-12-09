@@ -63,6 +63,9 @@ class MprisMediaControls implements MediaControls {
   bool _timedOut = false;
   bool _lost = false;
 
+  /// A load started or ended since the last flush: send `Seeked` after it.
+  bool _seekedPending = false;
+
   /// Nobody waits for the connection any more.
   bool get _gaveUp => _disposed || _timedOut;
 
@@ -131,6 +134,9 @@ class MprisMediaControls implements MediaControls {
 
   @override
   Future<void> update(MediaControlsItem? item, MediaControlsState state) async {
+    // Clients count the clock on their own; Seeked puts them right when a
+    // published load starts and when it ends.
+    if (_active && state.loading != _state.loading) _seekedPending = true;
     _item = item;
     _state = state;
     _position = state.position;
@@ -149,14 +155,25 @@ class MprisMediaControls implements MediaControls {
     final latest = _build();
     final changed = mprisChangedProperties(_emitted, latest);
     _emitted = latest;
-    if (changed.isEmpty) return;
-    _send(
-      _object.emitPropertiesChanged(
-        mprisPlayerInterface,
-        changedProperties: changed,
-      ),
-    );
+    if (changed.isNotEmpty) {
+      _send(
+        _object.emitPropertiesChanged(
+          mprisPlayerInterface,
+          changedProperties: changed,
+        ),
+      );
+    }
+    if (_seekedPending) {
+      _seekedPending = false;
+      _emitSeeked(_position);
+    }
   }
+
+  void _emitSeeked(Duration position) => _send(
+    _object.emitSignal(mprisPlayerInterface, 'Seeked', [
+      DBusInt64(position.inMicroseconds),
+    ]),
+  );
 
   @override
   void seeked(Duration position) {
@@ -164,12 +181,9 @@ class MprisMediaControls implements MediaControls {
     if (_disposed || !_active) return;
     // Clients that see Seeked before the new Metadata would show the old
     // length: pending properties go first.
+    _seekedPending = false;
     _flush();
-    _send(
-      _object.emitSignal(mprisPlayerInterface, 'Seeked', [
-        DBusInt64(position.inMicroseconds),
-      ]),
-    );
+    _emitSeeked(position);
   }
 
   /// Sends in the background. A failed send (the bus went away) is logged
