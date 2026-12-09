@@ -37,6 +37,7 @@ class ChatPageMobile extends ConsumerWidget {
             children: [
               if (historyOpen)
                 ChatHistoryHeader(
+                  fullScreenPage: true,
                   style: Theme.of(context).textTheme.titleLarge
                       ?.copyWith(fontWeight: FontWeight.w700),
                 )

@@ -270,7 +270,8 @@ void main() {
       expect(find.widgetWithText(KChip, '03/11 – 07/11/2026'), findsNothing);
       expect(_chosen(tester, '7 ngày'), isTrue);
 
-      // The remembered range comes back with the chip, without the dialog.
+      // The remembered range is offered again when the chip is tapped; Lưu
+      // chooses it.
       await _tapChip(tester, 'Tuỳ chọn…');
       await settleIo(tester, rounds: 1, andSettle: true);
       await tester.tap(find.text('Lưu'));

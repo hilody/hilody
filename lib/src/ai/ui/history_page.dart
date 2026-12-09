@@ -21,7 +21,12 @@ const ValueKey<String> chatHistoryPageKey = ValueKey('chat history page');
 /// conversation, the open one when still empty, and leaves the history), and
 /// on the desktop panel ✕ ([onClose]) after it.
 class ChatHistoryHeader extends ConsumerWidget {
-  const ChatHistoryHeader({super.key, required this.style, this.onClose});
+  const ChatHistoryHeader({
+    super.key,
+    required this.style,
+    this.onClose,
+    this.fullScreenPage = false,
+  });
 
   /// Text style of the title; the panel and the phone page differ.
   final TextStyle? style;
@@ -30,16 +35,18 @@ class ChatHistoryHeader extends ConsumerWidget {
   /// presence also marks the desktop panel, which shows keyboard hints.
   final VoidCallback? onClose;
 
+  /// The header of the phone's full-screen page: its icons sit at the page
+  /// header edge. False in the desktop panel, which keeps the panel's 8.
+  final bool fullScreenPage;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return SizedBox(
       height: KLayout.minTarget + KSpace.x2,
       child: Padding(
-        // The phone page is a full-screen page: its icons sit 24 from the
-        // edge. The desktop panel (it has ✕) keeps the panel's 8.
         padding: EdgeInsets.symmetric(
-          horizontal: onClose == null ? KLayout.mobileHeaderEdge : KSpace.x2,
+          horizontal: fullScreenPage ? KLayout.mobileHeaderEdge : KSpace.x2,
         ),
         child: Row(
           children: [

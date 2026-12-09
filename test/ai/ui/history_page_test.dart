@@ -85,6 +85,7 @@ Future<_Setup> _pump(
               ChatHistoryHeader(
                 style: null,
                 onClose: size.width >= 1200 ? () {} : null,
+                fullScreenPage: size.width < 1200,
               ),
               const Expanded(child: ChatHistoryPage()),
             ],

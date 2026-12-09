@@ -16,8 +16,8 @@ import 'range_dialog/history_range_dialog.dart';
 /// The range chips above the list, one row that scrolls sideways: Hôm nay,
 /// 7 ngày, 30 ngày, 6 tháng, 1 năm, Tất cả, Tuỳ chọn…. The chosen one is
 /// tinted. The chosen Tuỳ chọn… shows its dates ("07/10 – 24/10/2026"); any
-/// other chip brings the name back. Tuỳ chọn… is dim while nothing was ever played (no day to pick) and
-/// otherwise opens the range dialog; leaving it with Huỷ keeps the chip that
+/// other chip brings the name back. Tuỳ chọn… is dim while nothing was ever
+/// played (no day to pick) and otherwise opens the range dialog; leaving it with Huỷ keeps the chip that
 /// was chosen.
 class MostPlayedRangeChips extends ConsumerStatefulWidget {
   const MostPlayedRangeChips({super.key});
