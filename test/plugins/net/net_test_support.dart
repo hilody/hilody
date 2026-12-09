@@ -82,8 +82,18 @@ class FakeResolver {
   final Map<String, List<String>> answers;
   final lookups = <String>[];
 
+  /// While true every lookup fails like a name server that cannot be
+  /// reached (Android: errno 7, no address associated with the host).
+  bool failing = false;
+
   Future<List<InternetAddress>> call(String host) async {
     lookups.add(host);
+    if (failing) {
+      throw const SocketException(
+        'Failed host lookup',
+        osError: OSError('No address associated with hostname', 7),
+      );
+    }
     final answer = answers[host];
     if (answer == null) throw SocketException('no such host: $host');
     return [for (final a in answer) InternetAddress(a)];

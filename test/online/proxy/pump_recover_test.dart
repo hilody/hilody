@@ -404,6 +404,93 @@ void main() {
       expect(cuts.single.code, 'bad-answer');
     });
   });
+
+  group('start lost', () {
+    RemoteFailure unreachable() => plainFailure(
+      RemoteFailureKind.offline,
+      w.installId,
+      'S',
+      codeUnreachable,
+    );
+
+    /// Runs tries that fail with [failureAt] (by time since the first try)
+    /// until 5 s; returns `p.startLost` as sampled at each of [at].
+    Future<Map<int, bool>> sampled(
+      RemoteFailure Function(Duration at) failureAt,
+      List<int> at,
+    ) async {
+      final seen = <int, bool>{};
+      for (final ms in at) {
+        w.manual.timer(Duration(milliseconds: ms), () {
+          seen[ms] = p.startLost;
+        });
+      }
+      await drive(() async {
+        final now = w.manual.now().difference(start);
+        if (now.inMilliseconds >= 5000) return const AttemptDone();
+        return setback(failureAt(now));
+      });
+      return seen;
+    }
+
+    test('every try unreachable: lost once the 3.5 s try failed', () async {
+      final seen = await sampled((_) => unreachable(), [100, 3400, 3600]);
+      expect(seen, {100: false, 3400: false, 3600: true});
+      expect(cuts, isEmpty);
+    });
+
+    test('a refusal between two unreachable tries starts over', () async {
+      final seen = await sampled(
+        (at) => at.inMilliseconds == 1500 ? offline() : unreachable(),
+        [3600],
+      );
+      expect(seen[3600], isFalse);
+    });
+
+    test('a timeout between two unreachable tries starts over', () async {
+      final seen = await sampled(
+        (at) => at.inMilliseconds == 1500 ? http(504) : unreachable(),
+        [3600],
+      );
+      expect(seen[3600], isFalse);
+    });
+
+    test('a byte from upstream ends it for good', () {
+      p
+        ..noteUnreachable()
+        ..noteFed();
+      w.manual.advance(const Duration(seconds: 10));
+      p.noteUnreachable();
+      expect(p.startLost, isFalse);
+    });
+
+    test('a body from byte 0 of a fed stream counts again', () async {
+      p.noteFed();
+      p.bodyStarted(0);
+      p.noteUnreachable();
+      w.manual.advance(const Duration(seconds: 4));
+      p.noteUnreachable();
+      expect(p.startLost, isTrue);
+    });
+
+    test('a body from byte 0 of a stream not fed keeps its times', () {
+      p.noteUnreachable();
+      w.manual.advance(const Duration(seconds: 2));
+      p.bodyStarted(0);
+      w.manual.advance(const Duration(milliseconds: 1500));
+      p.noteUnreachable();
+      expect(p.startLost, isTrue);
+    });
+
+    test('a body from the middle never resets', () {
+      p.noteFed();
+      p.bodyStarted(5000);
+      p.noteUnreachable();
+      w.manual.advance(const Duration(seconds: 4));
+      p.noteUnreachable();
+      expect(p.startLost, isFalse);
+    });
+  });
 }
 
 extension on Playthroughs {

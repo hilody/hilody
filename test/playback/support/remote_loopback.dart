@@ -143,6 +143,9 @@ class SmokeRemotePort implements RemotePlayback {
   Future<RemoteFailure?> failureOf(Uri uri) async => null;
 
   @override
+  RemoteFailure? startLost(Uri uri) => null;
+
+  @override
   void prepare(Uri uri) {}
 }
 

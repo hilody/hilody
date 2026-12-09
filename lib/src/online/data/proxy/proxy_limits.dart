@@ -39,9 +39,14 @@ class ProxyLimits {
     this.reconnectDelay = const Duration(milliseconds: 500),
     this.reconnectDelayCap = const Duration(seconds: 4),
     this.prepareKeep = const Duration(minutes: 2),
+    this.startLostAfter = const Duration(seconds: 3),
     this.preparedPerInstall = 1,
     this.streamRunsPerInstall = 2,
   });
+
+  /// A stream that got no byte from upstream and could not reach the network
+  /// for this long is reported lost to the player.
+  final Duration startLostAfter;
 
   // Sizes.
   final int chunkBytes;

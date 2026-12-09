@@ -23,6 +23,31 @@ class ConnectTimeout implements Exception {
   String toString() => 'ConnectTimeout';
 }
 
+/// The network cannot be reached at all: the name lookup failed, or every
+/// address answered "no route" / "network down" (see [isNoRouteError]). A
+/// [SocketException] like the one it wraps, so every caller that does not
+/// know it sees what it saw before.
+class NetworkUnreachable extends SocketException {
+  NetworkUnreachable(SocketException from)
+    : super(
+        from.message,
+        osError: from.osError,
+        address: from.address,
+        port: from.port,
+      );
+}
+
+/// errno of a connect that has no route: network down, network unreachable,
+/// host unreachable (Linux and Android: 100, 101, 113; iOS and macOS: 50, 51,
+/// 65).
+bool isNoRouteError(SocketException e) {
+  final code = e.osError?.errorCode;
+  if (code == null) return false;
+  return (Platform.isIOS || Platform.isMacOS)
+      ? const {50, 51, 65}.contains(code)
+      : const {100, 101, 113}.contains(code);
+}
+
 Future<List<InternetAddress>> systemHostResolver(String host) =>
     InternetAddress.lookup(host);
 
@@ -90,8 +115,17 @@ Future<List<InternetAddress>> _resolveOnce(
     found = await resolver(host).timeout(timeout);
   } on TimeoutException {
     throw const ConnectTimeout();
+  } on SocketException catch (e) {
+    // The name could not be resolved: no network, or a dead name. Both are
+    // "cannot reach" here; where the lookup happens is the only reliable
+    // sign (the errno of a failed lookup differs per platform).
+    throw NetworkUnreachable(e);
   }
-  if (found.isEmpty) throw const SocketException('Host lookup found nothing');
+  if (found.isEmpty) {
+    throw NetworkUnreachable(
+      const SocketException('Host lookup found nothing'),
+    );
+  }
   return found;
 }
 
@@ -126,12 +160,25 @@ class _PinnedAttempt {
   Future<Socket> connect() async {
     final clock = Stopwatch()..start();
     Object? last;
+    // The first error that is not "no route" (a timeout, a refusal): an IPv4
+    // timeout followed by an IPv6 no route stays a timeout.
+    Object? firstOther;
+    var noRoute = 0;
+    void note(Object e) {
+      last = e;
+      if (e is SocketException && isNoRouteError(e)) {
+        noRoute++;
+      } else {
+        firstOther ??= e;
+      }
+    }
+
     for (var i = 0; i < addresses.length; i++) {
       if (_cancelled) break;
       final remaining = budget - clock.elapsed;
       if (remaining <= Duration.zero) {
         // The lookup (or earlier dials) used the whole budget.
-        if (!_cancelled) last = const ConnectTimeout();
+        if (!_cancelled) note(const ConnectTimeout());
         break;
       }
       // An equal share of what is left for this and the addresses after it.
@@ -179,9 +226,9 @@ class _PinnedAttempt {
         }
         return tls;
       } on SocketException catch (e) {
-        last = e;
+        note(e);
       } on ConnectTimeout catch (e) {
-        last = e;
+        note(e);
       } on Object {
         // Destroying the socket of a cancelled attempt fails its handshake;
         // that is the cancellation, not an error to report. Any other error
@@ -195,7 +242,11 @@ class _PinnedAttempt {
     }
     // A dial that only timed out stays a ConnectTimeout so the caller can
     // tell "too slow" from "refused".
-    throw last ?? const SocketException('Connection cancelled');
+    final other = firstOther;
+    if (noRoute > 0 && other != null) throw other;
+    final end = last;
+    if (end is SocketException && noRoute > 0) throw NetworkUnreachable(end);
+    throw end ?? const SocketException('Connection cancelled');
   }
 
   void cancel() {

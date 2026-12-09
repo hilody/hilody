@@ -53,6 +53,7 @@ extension PumpRead on PumpSource {
               ? Uint8List.sublistView(value.bytes, 0, span - got)
               : value.bytes;
           got += bytes.length;
+          if (bytes.isNotEmpty) _p.noteFed();
           await sink(bytes);
           if (gone()) return (got: got, end: const AttemptOver());
           _sinceProgress += bytes.length;

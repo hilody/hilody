@@ -76,7 +76,7 @@ void main() {
     rig.w.scriptStream(url: 'https://missing.example.test/a.mp3');
     expect(await rig.open(await rig.url()), isNull);
     expect(written().single.$2, 'network');
-    expect(written().single.$3, startsWith('proxy offline'));
+    expect(written().single.$3, startsWith('proxy unreachable'));
   });
 
   test('a body cut writes the failure with the upstream host', () async {

@@ -98,6 +98,70 @@ class Playthrough {
 
   bool ended = false;
 
+  /// Whether any body got a byte from upstream since the stream was last
+  /// started. A kept window or segment is not upstream.
+  bool fed = false;
+
+  DateTime? _firstUnreachable;
+  DateTime? _lastUnreachable;
+
+  bool _played = false;
+
+  /// A segment arrived from upstream. It feeds the stream only once a body
+  /// has started: the segment fetched at open, before anything was played,
+  /// is not proof that the network works now.
+  void noteFetched() {
+    if (_played) noteFed();
+  }
+
+  /// A body read a byte from upstream: the stream is alive.
+  void noteFed() {
+    fed = true;
+    _firstUnreachable = _lastUnreachable = null;
+  }
+
+  /// A try failed because the network cannot be reached at all. Not counted
+  /// once the stream was fed: a gap in mid-song is ridden out.
+  void noteUnreachable() {
+    if (fed) return;
+    final now = clock.now();
+    _firstUnreachable ??= now;
+    _lastUnreachable = now;
+  }
+
+  /// A try failed some other way (refused, timeout, 5xx, a short read): the
+  /// run of unreachable tries is over.
+  void noteSetback() {
+    _firstUnreachable = _lastUnreachable = null;
+  }
+
+  /// A body starts at [from]. From byte 0 of a stream that was fed it is a
+  /// new play of the song (repeat): count from nothing again. A stream not
+  /// yet fed keeps its times, so mpv asking again does not restart the count.
+  void bodyStarted(int from) {
+    _played = true;
+    if (from == 0 && fed) {
+      fed = false;
+      _firstUnreachable = _lastUnreachable = null;
+    }
+  }
+
+  /// Not one byte came from upstream, and every try since the first was
+  /// unreachable for at least [ProxyLimits.startLostAfter].
+  bool get startLost {
+    final first = _firstUnreachable;
+    final last = _lastUnreachable;
+    return !ended &&
+        !fed &&
+        first != null &&
+        last != null &&
+        last.difference(first) >= limits.startLostAfter;
+  }
+
+  /// The byte offset of the last cut of a body of this stream; a later body
+  /// that starts at or before it and sends past it clears the record.
+  int? cutAt;
+
   /// Warmed by `prepare`, not yet counted by the engine: it holds no failure
   /// record and is never served. Cleared by the first counted call.
   bool prepared = false;

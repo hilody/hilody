@@ -43,11 +43,20 @@ class SocketTracker extends RecordingDialer {
   /// While true every dial fails like an unreachable network.
   bool refuseConnect = false;
 
+  /// While set, every dial fails with this error (a socket error with an
+  /// errno, say 101 = no route); wins over [refuseConnect].
+  Object? dialError;
+
   /// Dials refused so far.
   int refused = 0;
 
   @override
   Future<ConnectionTask<Socket>> call(InternetAddress address, int port) async {
+    final error = dialError;
+    if (error != null) {
+      refused++;
+      throw error;
+    }
     if (refuseConnect) {
       refused++;
       throw const SocketException('network unreachable');

@@ -9,6 +9,10 @@ const codeBlockedAddress = 'blocked-address';
 const codeRedirectBlocked = 'redirect-blocked';
 const codeRedirectAddress = 'redirect-address';
 const codeTimeout = 'timeout';
+
+/// Offline, and the network cannot be reached at all (no route, or the name
+/// lookup failed): what `startLost` reports.
+const codeUnreachable = 'unreachable';
 const codeFormatUnsupported = 'format-unsupported';
 const codeStall = 'stall';
 const codeSizeChanged = 'size-changed';

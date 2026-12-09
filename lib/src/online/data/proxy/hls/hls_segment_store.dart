@@ -32,7 +32,13 @@ class _Flight {
 /// unlinked when the fetch is over. A body asks for the budget with
 /// `takeRequest`: the body that starts a fetch pays for its requests.
 class SegmentStore {
-  SegmentStore(this._fetch, this._limits, this._parent, {this.onThrow});
+  SegmentStore(
+    this._fetch,
+    this._limits,
+    this._parent, {
+    this.onThrow,
+    this.onFetched,
+  });
 
   final SegmentFetch _fetch;
   final ProxyLimits _limits;
@@ -41,6 +47,10 @@ class SegmentStore {
   /// The failure a fetch that threw becomes (recorded by the body that
   /// waited); null leaves it a silent cut.
   final RemoteFailure Function()? onThrow;
+
+  /// Called when a segment arrived from upstream (not when one is read from
+  /// memory): the playthrough counts it as feeding the stream.
+  final void Function()? onFetched;
 
   final _kept = <int, Uint8List>{};
   final _flights = <int, _Flight>{};
@@ -161,6 +171,7 @@ class SegmentStore {
       result = const SegmentCut(null);
     } else if (result is SegmentOk) {
       _keep(k, result.bytes);
+      onFetched?.call();
     }
     flight.done.complete(result);
   }

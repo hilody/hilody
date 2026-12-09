@@ -118,6 +118,12 @@ RemoteFailure? failureOfHttp(
     installId,
     sourceName,
   ),
+  PluginHttpFailure.unreachable => plainFailure(
+    RemoteFailureKind.offline,
+    installId,
+    sourceName,
+    codeUnreachable,
+  ),
   PluginHttpFailure.connectTimeout => plainFailure(
     RemoteFailureKind.offline,
     installId,

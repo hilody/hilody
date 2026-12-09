@@ -121,6 +121,11 @@ abstract interface class RemotePlayback {
   /// Last recorded failure of [uri], from memory.
   Future<RemoteFailure?> failureOf(Uri uri);
 
+  /// "This stream got nothing from upstream and cannot reach the network":
+  /// an offline failure once that has held for a few seconds, else null. In
+  /// memory, no request; reads the live stream, never the failure record.
+  RemoteFailure? startLost(Uri uri);
+
   /// Warms the next stream.
   void prepare(Uri uri);
 }
@@ -141,6 +146,9 @@ class NoRemotePlayback implements RemotePlayback {
 
   @override
   Future<RemoteFailure?> failureOf(Uri uri) async => null;
+
+  @override
+  RemoteFailure? startLost(Uri uri) => null;
 
   @override
   void prepare(Uri uri) {}

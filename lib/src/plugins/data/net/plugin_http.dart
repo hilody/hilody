@@ -48,6 +48,10 @@ enum PluginHttpFailure {
   /// Socket, TLS, lookup or protocol failure.
   network,
 
+  /// The network cannot be reached at all: the name lookup failed, or every
+  /// address answered no route / network down. Scripts see it as [network].
+  unreachable,
+
   /// The overall time passed after a socket was connected (head or body).
   timeout,
 
@@ -274,6 +278,7 @@ PluginHttpFailure pluginHttpFailureOf(Object error) {
       _ => PluginHttpFailure.network,
     };
   }
+  if (error is NetworkUnreachable) return PluginHttpFailure.unreachable;
   if (error is ConnectTimeout) return PluginHttpFailure.connectTimeout;
   if (error is TimeoutException) return PluginHttpFailure.timeout;
   // Socket, TLS, HTTP, closed client and anything else: the text of the

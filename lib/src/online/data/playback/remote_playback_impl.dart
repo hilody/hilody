@@ -176,6 +176,12 @@ class OnlineRemotePlayback implements RemotePlayback {
     return key == null ? null : memory.of(key);
   }
 
+  @override
+  RemoteFailure? startLost(Uri uri) {
+    final key = canonicalProxyUrl(uri.toString());
+    return key == null ? null : playthroughs.startLost(key);
+  }
+
   /// Warms [uri] without serving it; the engine's open adopts it.
   @override
   void prepare(Uri uri) {
