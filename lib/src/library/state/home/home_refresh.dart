@@ -21,7 +21,8 @@ class HomeRefreshTiming {
   final Duration max;
 }
 
-/// Tests shorten the throttle through this.
+/// The bounds of the cooldown; a test overrides them to run it in a few
+/// milliseconds.
 final homeRefreshTimingProvider = Provider<HomeRefreshTiming>(
   (ref) => const HomeRefreshTiming(),
 );
@@ -45,8 +46,9 @@ final homeRefreshTimingProvider = Provider<HomeRefreshTiming>(
 ///   *ends* and lasts as long as the whole batch took (1 to 5 s), so reads
 ///   slower than the minimum still get their turn instead of being re-read
 ///   from the start for as long as a scan writes.
-/// * **A read that never ends stops counting after 30 s** and is logged by
-///   type, so a stuck read cannot freeze Home.
+/// * **A read that never ends stops counting after 30 s**, fails with a
+///   `TimeoutException` (logged by type) and its caller reads again at the
+///   next bump, so a stuck read cannot freeze a shelf or an open see-all page.
 ///
 /// The day is checked by the page ([checkDay], on mount and on resume); no
 /// timer waits for midnight. Everything is cancelled when the provider is
@@ -101,7 +103,10 @@ class HomeRefresh extends Notifier<int> {
   }
 
   /// Runs [read] as one tracked Home read (see the class comment). [read] is
-  /// called after the read is counted.
+  /// called after the read is counted. A read that is still running after
+  /// [readLimit] stops counting and fails with a [TimeoutException], so its
+  /// caller (a shelf, a see-all list) is free to read again; its late answer is
+  /// ignored.
   Future<T> track<T>(Future<T> Function() read) async {
     if (_running == 0) {
       // A read that starts right after a batch end continues that batch.
@@ -111,17 +116,23 @@ class HomeRefresh extends Notifier<int> {
     }
     _running++;
     var counted = true;
+    final tooLong = Completer<T>();
     late final Timer limit;
     limit = Timer(readLimit, () {
       _limits.remove(limit);
       if (!counted) return;
       counted = false;
-      _log.warning('A Home read ran past ${readLimit.inSeconds} s: ignored');
+      _log.warning(
+        'A Home read ran past ${readLimit.inSeconds} s: TimeoutException',
+      );
+      tooLong.completeError(
+        TimeoutException('A Home read ran too long', readLimit),
+      );
       _release();
     });
     _limits.add(limit);
     try {
-      return await read();
+      return await Future.any([read(), tooLong.future]);
     } finally {
       limit.cancel();
       _limits.remove(limit);
@@ -174,7 +185,6 @@ class HomeRefresh extends Notifier<int> {
       _cooldown = null;
       if (ref.mounted) _tryTracksBump();
     });
-    _tryTracksBump();
   }
 
   void _bumpOrWait() {

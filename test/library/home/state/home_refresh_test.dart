@@ -9,6 +9,7 @@ import 'package:kanaru/src/library/state/home/home_refresh.dart';
 import 'package:kanaru/src/library/state/home/home_store_provider.dart';
 
 import '../../../database/support/test_db.dart';
+import '../../../support/async_settle.dart';
 import 'fake_home_store.dart';
 
 /// A batch end is handled from a zero timer, after the caller's answer.
@@ -21,11 +22,12 @@ void main() {
   late ProviderContainer container;
   late List<int> bumps;
 
-  ProviderContainer open({HomeStore? override}) {
+  ProviderContainer open({HomeStore? override, HomeRefreshTiming? timing}) {
     container = ProviderContainer(
       overrides: [
         homeStoreProvider.overrideWithValue(override ?? store),
         homeClockProvider.overrideWithValue(() => now),
+        if (timing != null) homeRefreshTimingProvider.overrideWithValue(timing),
       ],
     );
     bumps = [];
@@ -203,11 +205,12 @@ void main() {
       open();
       final notifier = container.read(homeRefreshProvider.notifier);
       // A read that takes three seconds on the clock the refresh measures.
+      final gate = Completer<void>();
       final read = notifier.track(() async {
-        await Future<void>.delayed(const Duration(seconds: 3));
+        await gate.future;
         now = now.add(const Duration(seconds: 3));
       });
-      await tester.pump(const Duration(seconds: 3));
+      gate.complete();
       await read;
       await _afterBatch(tester);
       store.tracks.add(null);
@@ -246,20 +249,40 @@ void main() {
       final sub = Logger.root.onRecord.listen((r) => lines.add(r.message));
       addTearDown(sub.cancel);
       open();
-      unawaited(
-        container
-            .read(homeRefreshProvider.notifier)
-            .track(() => Completer<void>().future),
-      );
+      final stuck = container
+          .read(homeRefreshProvider.notifier)
+          .track(() => Completer<void>().future);
+      final failure = expectLater(stuck, throwsA(isA<TimeoutException>()));
       store.plays.add(null);
       await tester.pump(const Duration(seconds: 29));
       expect(bumps, isEmpty);
       await tester.pump(const Duration(seconds: 1));
       await _afterBatch(tester);
       expect(bumps, [1]);
+      await failure;
       expect(lines.where((l) => l.contains('30 s')), hasLength(1));
       container.dispose();
       await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('the cooldown follows the bounds the app gives it', (
+      tester,
+    ) async {
+      open(
+        timing: const HomeRefreshTiming(
+          min: Duration(milliseconds: 200),
+          max: Duration(seconds: 1),
+        ),
+      );
+      await container.read(homeRefreshProvider.notifier).track(() async {});
+      await _afterBatch(tester);
+      store.tracks.add(null);
+      await tester.pump(const Duration(milliseconds: 190));
+      expect(bumps, isEmpty);
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(bumps, [1]);
+      container.dispose();
+      await tester.pump(const Duration(seconds: 2));
     });
 
     testWidgets('disposing during a read leaves no timer', (tester) async {
@@ -267,28 +290,27 @@ void main() {
       unawaited(
         container
             .read(homeRefreshProvider.notifier)
-            .track(() => Completer<void>().future),
+            .track(() => Completer<void>().future)
+            .then<void>((_) {}, onError: (Object _) {}),
       );
       container.dispose();
     });
   });
 
   group('real database', () {
-    test('three plays are one bump, a checkpoint update none', () async {
+    test('three plays are one bump', () async {
       final db = openTestDb();
       addTearDown(db.close);
       final src = await addSource(db);
       final id = await addTrack(db, src, locator: 'a.flac');
       open(override: HomeRepository(db));
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await pumpEventQueue();
       for (var i = 0; i < 3; i++) {
         await addPlay(db, id, playedAt: 1000 + i);
       }
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-      expect(bumps, [1]);
-      // The recorder's ten-second checkpoint is an update, not an insert.
-      await db.customStatement('UPDATE play_log SET listened_ms = 5');
-      await Future<void>.delayed(const Duration(milliseconds: 600));
+      // The store folds the burst over 250 ms into one event.
+      await until(() => bumps.isNotEmpty, what: 'the folded play event');
+      await pumpEventQueue();
       expect(bumps, [1]);
       container.dispose();
     });

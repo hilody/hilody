@@ -146,7 +146,9 @@ abstract class HomeSeeAllList<K, T> extends Notifier<HomeSeeAllState<K, T>> {
   Future<void> _loopBody() async {
     while (ref.mounted) {
       final s = state;
-      if (s.failed) return;
+      // A failed list waits for `retry()`, but a refresh that is wanted still
+      // runs: a success repairs it, another failure leaves it failed.
+      if (s.failed && !_refreshWanted) return;
       if (!s.ready || _refreshWanted) {
         _refreshWanted = false;
         final ok = await _readAll(s);
@@ -174,8 +176,10 @@ abstract class HomeSeeAllList<K, T> extends Notifier<HomeSeeAllState<K, T>> {
           .read(homeRefreshProvider.notifier)
           .track(() => _readState(want));
       if (!ref.mounted) return false;
-      state = read;
+      // Before the state: a listener that asks for more rows when the state
+      // changes must not have its request overwritten.
       if (_wanted <= want) _wanted = read.loaded;
+      state = read;
       return true;
     } on Object catch (e) {
       if (!ref.mounted) return false;
@@ -197,7 +201,7 @@ abstract class HomeSeeAllList<K, T> extends Notifier<HomeSeeAllState<K, T>> {
           .track(() => readRows(_store, asked));
       if (!ref.mounted) return false;
       final kept = _existing(asked, rows);
-      state = HomeSeeAllState(
+      final next = HomeSeeAllState<K, T>(
         keys: [
           ...before.keys.sublist(0, before.loaded),
           ...kept,
@@ -208,7 +212,9 @@ abstract class HomeSeeAllList<K, T> extends Notifier<HomeSeeAllState<K, T>> {
         loading: false,
         ready: true,
       );
-      if (_wanted <= end) _wanted = state.loaded;
+      // Before the state, as in `_readAll`.
+      if (_wanted <= end) _wanted = next.loaded;
+      state = next;
       return true;
     } on Object catch (e) {
       if (!ref.mounted) return false;

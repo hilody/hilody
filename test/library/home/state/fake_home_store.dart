@@ -64,7 +64,12 @@ class FakeHomeStore implements HomeStore {
 
   Future<T> _answer<T>(String call, T Function() value) async {
     calls.add(call);
-    if (delay > Duration.zero) await Future<void>.delayed(delay);
+    if (delay > Duration.zero) {
+      // A timer on the test's clock (fake inside `testWidgets`).
+      final done = Completer<void>();
+      Timer(delay, done.complete);
+      await done.future;
+    }
     final gate = hold;
     if (gate != null) await gate.future;
     final error = failWith;
