@@ -212,4 +212,99 @@ void main() {
       expect((runner.calls.first.input! as Map)['title'], 'Song');
     },
   );
+
+  group('video title fallback', () {
+    LookupTarget video({
+      String title =
+          'Jah Cure ft. Phyllisia Ross - Risk It All | Official Audio',
+      String artist = 'VP Records',
+    }) => LookupTarget(
+      trackId: const TrackId(1),
+      query: LyricsQuery(
+        title: title,
+        artist: artist,
+        duration: const Duration(milliseconds: 200000),
+      ),
+      artists: [artist],
+      videoTitle: true,
+    );
+
+    Future<SourceLookup> run(LookupTarget t) => runOnlineLookup(
+      client: client,
+      installId: _id,
+      target: t,
+      rejected: const RejectedResults(),
+    );
+
+    test('a miss runs one more search with the split query', () async {
+      runner.answerInOrder(_id, 'search', [
+        searchAnswer([]),
+        searchAnswer([
+          searchItem(
+            title: 'Risk It All',
+            artist: 'Jah Cure',
+            lyrics: inlineLyrics,
+          ),
+        ]),
+      ]);
+      final found = await run(video()) as LookupFound;
+      expect(found.chosen.title, 'Risk It All');
+      final inputs = [for (final c in runner.calls) c.input! as Map];
+      expect(inputs.map((m) => m['title']), [
+        'Jah Cure ft. Phyllisia Ross - Risk It All',
+        'Risk It All',
+      ]);
+      expect(inputs.last['artist'], 'Jah Cure');
+    });
+
+    test('a hit on the normal query never runs the fallback', () async {
+      runner.answer(
+        _id,
+        'search',
+        searchAnswer([
+          searchItem(
+            title: 'Jah Cure ft. Phyllisia Ross - Risk It All',
+            artist: 'VP Records',
+            lyrics: inlineLyrics,
+          ),
+        ]),
+      );
+      expect(await run(video()), isA<LookupFound>());
+      expect(runner.callsOf(_id, 'search'), 1);
+    });
+
+    test('a failure is returned, the fallback does not run', () async {
+      runner.answer(_id, 'search', const RunFailed(RunFailReason.timeout));
+      expect(await run(video()), isA<LookupSourceFailed>());
+      expect(runner.callsOf(_id, 'search'), 1);
+    });
+
+    test('a title that does not split has no second search', () async {
+      runner.answer(_id, 'search', searchAnswer([]));
+      expect(
+        await run(
+          video(
+            title: 'Ed Sheeran - Shape of You - Acoustic',
+            artist: 'Ed Sheeran',
+          ),
+        ),
+        isA<LookupMiss>(),
+      );
+      expect(runner.callsOf(_id, 'search'), 1);
+    });
+
+    test('a local track never runs the fallback', () async {
+      runner.answer(_id, 'search', searchAnswer([]));
+      final local = LookupTarget(
+        trackId: const TrackId(1),
+        query: const LyricsQuery(
+          title: 'Jah Cure - Risk It All',
+          artist: 'VP Records',
+        ),
+        artists: const ['VP Records'],
+      );
+      expect(await run(local), isA<LookupMiss>());
+      expect(runner.callsOf(_id, 'search'), 1);
+    });
+  });
 }

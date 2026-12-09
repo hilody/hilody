@@ -10925,6 +10925,11 @@ class AppLocalizationsVi extends AppLocalizations {
       'Cài plugin nguồn nhạc của trang đó rồi dán lại link.';
 
   @override
+  String onlineLinkGone(String source) {
+    return 'Link này không còn trên $source.';
+  }
+
+  @override
   String get onlineFindInStore => 'Tìm trong kho plugin';
 
   @override

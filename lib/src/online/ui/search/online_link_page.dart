@@ -10,6 +10,7 @@ import '../../../library/ui/collections/album_tile.dart'
 import '../../../library/ui/selection/selection_inset.dart';
 import '../../../plugins/state/store_ops.dart' show pluginIconProvider;
 import '../../domain/contract/online_card.dart';
+import '../../domain/failure/online_failure.dart';
 import '../../state/link/link_open_controller.dart';
 import '../../state/link/link_open_state.dart';
 import '../../state/search/online_play.dart'
@@ -20,6 +21,7 @@ import '../rows/online_section.dart' show sectionTitleSliver;
 import '../rows/online_card_row.dart';
 import '../states/failure_style.dart';
 import '../states/first_page_states.dart';
+import '../states/gone_view.dart';
 import '../states/link_no_match_view.dart';
 import '../states/results_skeleton.dart';
 import 'link_config_retry.dart';
@@ -144,6 +146,20 @@ class _LinkBodyState extends ConsumerState<_LinkBody> {
             SliverToBoxAdapter(child: ResultsSkeleton(narrowColumn: true)),
           ],
           LinkNoMatch() => [fillSliver(context, const LinkNoMatchView())],
+          LinkFailed(:final failure)
+              when failure.kind == OnlineFailureKind.gone =>
+            [
+              fillSliver(
+                context,
+                GoneView(
+                  title: AppLocalizations.of(context)
+                      .onlineLinkGone(widget.sourceName),
+                  onRetry: () => ref
+                      .read(linkOpenProvider(widget.linkKey).notifier)
+                      .retry(),
+                ),
+              ),
+            ],
           LinkFailed(:final failure, :final retryAt, :final span) =>
             failureSlivers(
               context,

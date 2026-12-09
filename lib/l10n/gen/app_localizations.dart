@@ -16635,6 +16635,12 @@ abstract class AppLocalizations {
   /// **'Install the music source plugin of that site, then paste the link again.'**
   String get onlineLinkNoMatchHint;
 
+  /// No description provided for @onlineLinkGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This link is no longer on {source}.'**
+  String onlineLinkGone(String source);
+
   /// No description provided for @onlineFindInStore.
   ///
   /// In en, this message translates to:

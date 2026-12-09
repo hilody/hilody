@@ -227,8 +227,6 @@ void main() {
 
   group('failure mapping', () {
     for (final kind in [
-      OnlineFailureKind.gone,
-      OnlineFailureKind.invalidOutput,
       OnlineFailureKind.unsupported,
       OnlineFailureKind.noScript,
       OnlineFailureKind.blockedHost,
@@ -237,6 +235,19 @@ void main() {
         final rig = _Rig();
         rig.browse.results.add(OnlineFailed(OnlineFailure(kind)));
         expect(await rig.settled(_good), isA<LinkNoMatch>());
+      });
+    }
+
+    for (final kind in [
+      OnlineFailureKind.gone,
+      OnlineFailureKind.invalidOutput,
+    ]) {
+      test('${kind.name} is a failure the page can retry', () async {
+        final rig = _Rig();
+        rig.browse.results.add(OnlineFailed(OnlineFailure(kind)));
+        final state = await rig.settled(_good);
+        expect(state, isA<LinkFailed>());
+        expect((state as LinkFailed).failure.kind, kind);
       });
     }
 

@@ -214,6 +214,24 @@ void main() {
       expect(_pushedCount(tester), 0);
     });
 
+    testWidgets('leaving a tab with a pushed Settings page: Back goes to the '
+        'tab, not to the dropped page', (tester) async {
+      await setUp(tester);
+      _router(tester).go('/albums');
+      await tester.pumpAndSettle();
+      await _push(tester, '/prefs/sub');
+      expect(_pushedCount(tester), 1);
+      await tester.tap(_sidebarRow('Beta'));
+      await tester.pumpAndSettle();
+      expect(_top(tester), '/beta');
+      expect(_pushedCount(tester), 0);
+      // The drop counts as a pop: its forward entry is cut by the switch.
+      expect(history!.canGoForward, isFalse);
+      await back(tester);
+      expect(_top(tester), '/albums');
+      expect(_pushedCount(tester), 0);
+    });
+
     testWidgets('tab ping-pong Home -> Albums -> Home is three entries', (
       tester,
     ) async {

@@ -11,6 +11,7 @@ class LookupTarget {
     required this.query,
     this.artists = const [],
     this.item,
+    this.videoTitle = false,
   }) : cacheKey = onlineLyricsCacheKey(query);
 
   final TrackId trackId;
@@ -22,6 +23,11 @@ class LookupTarget {
   /// The track's own item of a streaming plugin, when it has a source with
   /// lyrics to ask; part of the identity, so a changed item is a new target.
   final SourceItem? item;
+
+  /// The title is a streamed video's (`Artist - Song`, the channel stored as
+  /// the artist), so [fallbackQuery] may search the artist the title names.
+  /// Never set for local files: a tag `Love - Acoustic Session` is a title.
+  final bool videoTitle;
 
   /// Names the job of this target: the tag key, the exact length of the track
   /// in milliseconds, plus the item's key when it has one (two items with the
@@ -48,13 +54,31 @@ class LookupTarget {
   /// channel noise ([searchTitle], [searchArtist]). The cache key still uses
   /// the raw [query].
   LyricsQuery get searchQuery {
-    final title = query.title;
+    final raw = query.title;
     final artist = query.artist;
     return LyricsQuery(
-      title: title == null
+      title: raw == null
           ? null
-          : searchTitle(title, artist: artist, artists: artists),
+          : searchTitle(raw, artist: artist, artists: artists),
       artist: artist == null ? null : searchArtist(artist),
+      artists: [for (final a in artists) searchArtist(a)],
+      album: query.album,
+      duration: query.duration,
+    );
+  }
+
+  /// A second query for a streamed video title `Artist - Song` whose channel
+  /// is not the artist ([splitVideoTitle]): tried only after [searchQuery]
+  /// found nothing, so a correct record is never judged against a split
+  /// title. Null for local files and when the title does not split.
+  LyricsQuery? get fallbackQuery {
+    final raw = query.title;
+    if (!videoTitle || raw == null) return null;
+    final split = splitVideoTitle(raw, artist: query.artist, artists: artists);
+    if (split == null) return null;
+    return LyricsQuery(
+      title: split.title,
+      artist: split.artist,
       artists: [for (final a in artists) searchArtist(a)],
       album: query.album,
       duration: query.duration,
@@ -70,6 +94,7 @@ class LookupTarget {
       other.trackId == trackId &&
       other.cacheKey == cacheKey &&
       other.item == item &&
+      other.videoTitle == videoTitle &&
       other.query.title == query.title &&
       other.query.artist == query.artist &&
       other.query.album == query.album &&
@@ -83,6 +108,7 @@ class LookupTarget {
     trackId,
     cacheKey,
     item,
+    videoTitle,
     query.title,
     query.artist,
     query.album,

@@ -56,4 +56,5 @@ LookupTarget lookupTargetOf(LyricsFacts facts, LyricsSource? playing) =>
       query: facts.query,
       artists: facts.artists,
       item: playing?.item,
+      videoTitle: facts.item != null,
     );

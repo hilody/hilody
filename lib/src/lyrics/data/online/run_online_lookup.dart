@@ -59,7 +59,11 @@ final class LookupAbandoned extends SourceLookup {
 
 /// Looks [target] up at one source: `search` by the tags, the match gate and
 /// ranking, then the first good match that carries lyrics, else up to
-/// [maxLookupFetches] `lyrics` calls for good matches without. A result the
+/// [maxLookupFetches] `lyrics` calls for good matches without. When that is a
+/// miss (the source answered, nothing matched) and the target has a
+/// [LookupTarget.fallbackQuery], one more search and ranking runs with it, so
+/// a lookup makes at most 2 `search` and 2 × [maxLookupFetches] `lyrics`
+/// calls; a failure, skip or cancel ends it at once. A result the
 /// user [rejected] (by id or text) never wins. A failure is returned, never
 /// turned into a miss; nothing is written here.
 Future<SourceLookup> runOnlineLookup({
@@ -70,7 +74,30 @@ Future<SourceLookup> runOnlineLookup({
   RunCancel? cancel,
   ArtistSplitRules? artistRules,
 }) async {
-  final query = target.searchQuery;
+  Future<SourceLookup> once(LyricsQuery query) => _lookupOnce(
+    client: client,
+    installId: installId,
+    target: target,
+    query: query,
+    rejected: rejected,
+    cancel: cancel,
+    artistRules: artistRules,
+  );
+  final first = await once(target.searchQuery);
+  final fallback = target.fallbackQuery;
+  if (first is! LookupMiss || fallback == null) return first;
+  return once(fallback);
+}
+
+Future<SourceLookup> _lookupOnce({
+  required LyricsRunClient client,
+  required String installId,
+  required LookupTarget target,
+  required LyricsQuery query,
+  required RejectedResults rejected,
+  RunCancel? cancel,
+  ArtistSplitRules? artistRules,
+}) async {
   final searched = await client.searchByTags(
     installId,
     title: query.title,

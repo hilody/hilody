@@ -82,6 +82,8 @@ String normalizeTitle(String title) {
 
 final _headDash = RegExp(r'\s[-–—]\s');
 final _tailDash = RegExp(r'\s[-–—]\s(?!.*\s[-–—]\s)');
+// The last ` | ` or fullwidth ` ｜ ` (spaces on both sides).
+final _tailPipe = RegExp(r'\s[|｜]\s(?!.*\s[|｜]\s)');
 // Only `ft.` / `feat.` (with the dot) or `featuring`, so `Six Ft Under` stays,
 // and never across a ` - `, so `Artist ft. X - Title` keeps its title.
 final _trailingFeat = RegExp(
@@ -112,7 +114,7 @@ String searchArtist(String artist) {
   return cut.isEmpty ? artist.trim() : cut;
 }
 
-/// A title as searched and ranked: bracketed or ` - ` suffix noise and a
+/// A title as searched and ranked: bracketed, ` - ` or ` | ` suffix noise and a
 /// trailing `ft. X` removed, and an `Artist - ` head removed when it names the
 /// track's artist ([artist], [artists] or a part of [artist]). Case and
 /// diacritics stay as written. Never cuts live, remix, acoustic or other
@@ -131,33 +133,69 @@ String searchTitle(
         ? ' '
         : m[0]!,
   );
-  for (var m = _tailDash.firstMatch(text); m != null;) {
-    if (!_isSearchNoise(_fold(text.substring(m.end)))) break;
+  // A trailing ` - noise` or ` | noise` segment, however they alternate.
+  for (;;) {
+    final m = [_tailDash.firstMatch(text), _tailPipe.firstMatch(text)].nonNulls
+        .fold<RegExpMatch?>(
+          null,
+          (best, m) => best == null || m.start > best.start ? m : best,
+        );
+    if (m == null || !_isSearchNoise(_fold(text.substring(m.end)))) break;
     final head = text.substring(0, m.start).trim();
     if (head.isEmpty) break;
     text = head;
-    m = _tailDash.firstMatch(text);
   }
   text = text.replaceFirst(_trailingFeat, '').trim();
-  final names = <String>{
-    for (final a in artists) foldArtist(searchArtist(a)),
-    if (artist != null) ...[
-      foldArtist(artist),
-      foldArtist(searchArtist(artist)),
-      for (final n in remoteArtistNames(artist)) foldArtist(searchArtist(n)),
-    ],
-  }..remove('');
+  final names = artistNameKeys(artist, artists);
   final head = _headDash.firstMatch(text);
   if (head != null &&
-      names.contains(
-        foldArtist(
-          text.substring(0, head.start).replaceFirst(_trailingFeat, ''),
-        ),
-      )) {
+      names.contains(foldArtist(_dropFeat(text.substring(0, head.start))))) {
     text = text.substring(head.end);
   }
   text = text.replaceAll(_spaces, ' ').trim();
   return text.isEmpty ? original : text;
+}
+
+String _dropFeat(String text) => text.replaceFirst(_trailingFeat, '');
+
+/// Every folded name the track's artist goes by: [artist] and [artists] as
+/// written, without a channel suffix, and each name inside them. One rule for
+/// "does this text name the track's artist".
+Set<String> artistNameKeys(String? artist, List<String> artists) => {
+  for (final a in [?artist, ...artists]) ...[
+    foldArtist(a),
+    foldArtist(searchArtist(a)),
+    for (final n in remoteArtistNames(a)) foldArtist(searchArtist(n)),
+  ],
+}..remove('');
+
+/// A streamed video title `Artist - Title` whose channel is not the artist.
+typedef VideoTitleSplit = ({String artist, String title});
+
+/// Splits the RAW [title] of a streamed track into the artist it names and
+/// the song, when its cleaned form ([searchTitle]) still has a head
+/// `Head - Rest` that is not the track's artist and the artist's name occurs
+/// nowhere in the raw title (so `Ed Sheeran - Shape of You - Acoustic` from
+/// the channel Ed Sheeran never splits, and a channel such as "VP Records"
+/// does not hide the real artist). A trailing `ft. X` of the head is dropped.
+/// Null when it does not apply.
+VideoTitleSplit? splitVideoTitle(
+  String title, {
+  String? artist,
+  List<String> artists = const [],
+}) {
+  final names = artistNameKeys(artist, artists);
+  final foldedRaw = foldArtist(title);
+  if (names.any(foldedRaw.contains)) return null;
+  final cleaned = searchTitle(title, artist: artist, artists: artists);
+  final m = _headDash.firstMatch(cleaned);
+  if (m == null) return null;
+  final head = _dropFeat(cleaned.substring(0, m.start)).trim();
+  final rest = cleaned.substring(m.end).trim();
+  if (head.isEmpty || rest.isEmpty || names.contains(foldArtist(head))) {
+    return null;
+  }
+  return (artist: head, title: rest);
 }
 
 /// [normalizeTitle] with the spaces removed, so `Night Call` equals
