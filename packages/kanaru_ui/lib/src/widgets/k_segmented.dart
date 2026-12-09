@@ -12,10 +12,24 @@ class KSegment<T> {
     required this.label,
     this.enabled = true,
     this.leading,
-  });
+    this.icon,
+    this.selectedIcon,
+  }) : assert(
+         (icon == null) == (selectedIcon == null),
+         'icon and selectedIcon come together',
+       ),
+       assert(icon == null || leading == null, 'icon excludes leading');
 
   final T value;
+
+  /// The spoken name; with [icon] it is also the tooltip.
   final String label;
+
+  /// An icon in place of the label text, with [selectedIcon] (the filled one)
+  /// while chosen. Given together, not with [leading]; every segment of a
+  /// control has icons or none does.
+  final IconData? icon;
+  final IconData? selectedIcon;
 
   /// A small picture before the label (for example the colour dots of a
   /// plugin's own colours). Decoration only: the label is the spoken name.
@@ -33,6 +47,10 @@ class KSegment<T> {
 /// On touch shells the segments stack vertically (full width, one per row,
 /// same look) at 200 % text or when the labels do not fit one line; desktop
 /// keeps one row. Up / Down then move between segments.
+///
+/// With icons on every segment the control is icon-only: one row at a fixed
+/// height at any text scale, the chosen icon filled, [KSegment.label] as the
+/// tooltip and the spoken name.
 ///
 /// Uses a [LayoutBuilder] to measure the labels, so it must not sit under
 /// `IntrinsicWidth` / `IntrinsicHeight` (Flutter throws when a parent asks
@@ -77,10 +95,18 @@ class _KSegmentedState<T> extends State<KSegmented<T>> {
   @override
   void initState() {
     super.initState();
-    assert(_valid, 'a segmented control holds 2 to 4 segments');
+    assert(
+      _valid,
+      'a segmented control holds 2 to 4 segments, all with icons or none',
+    );
   }
 
-  bool get _valid => widget.segments.length >= 2 && widget.segments.length <= 4;
+  bool get _valid =>
+      widget.segments.length >= 2 &&
+      widget.segments.length <= 4 &&
+      widget.segments.every((s) => (s.icon != null) == _iconOnly);
+
+  bool get _iconOnly => widget.segments.first.icon != null;
 
   List<FocusNode> _makeNodes() => [
     for (var i = 0; i < widget.segments.length; i++)
@@ -90,7 +116,10 @@ class _KSegmentedState<T> extends State<KSegmented<T>> {
   @override
   void didUpdateWidget(KSegmented<T> old) {
     super.didUpdateWidget(old);
-    assert(_valid, 'a segmented control holds 2 to 4 segments');
+    assert(
+      _valid,
+      'a segmented control holds 2 to 4 segments, all with icons or none',
+    );
     if (old.segments.length != widget.segments.length) {
       for (final n in _nodes) {
         n.dispose();
@@ -147,6 +176,8 @@ class _KSegmentedState<T> extends State<KSegmented<T>> {
         child: KSegmentedPart(
           label: widget.segments[i].label,
           leading: widget.segments[i].leading,
+          icon: widget.segments[i].icon,
+          selectedIcon: widget.segments[i].selectedIcon,
           selected: widget.segments[i].value == widget.value,
           focusNode: _nodes[i],
           onTap: widget.segments[i].enabled
@@ -171,6 +202,7 @@ class _KSegmentedState<T> extends State<KSegmented<T>> {
         // would not fit on one line; desktop always keeps one row.
         final stacked =
             mobile &&
+            !_iconOnly &&
             (MediaQuery.textScalerOf(context).scale(100) >= 200 ||
                 (constraints.hasBoundedWidth &&
                     !kSegmentedLabelsFit(context, [
@@ -195,6 +227,21 @@ class _KSegmentedState<T> extends State<KSegmented<T>> {
                     children: [
                       for (var i = 0; i < count; i++)
                         _segmentAt(i, height, true, rtl),
+                    ],
+                  )
+                : _iconOnly
+                // Icons never wrap: fixed height, no equal-height pass.
+                ? Row(
+                    children: [
+                      for (var i = 0; i < count; i++)
+                        Expanded(
+                          child: _segmentAt(
+                            i,
+                            height - 2 * kSegmentedTrackPad,
+                            false,
+                            rtl,
+                          ),
+                        ),
                     ],
                   )
                 // Equal-height segments: one wrapped label grows them all.

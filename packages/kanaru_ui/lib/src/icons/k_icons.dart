@@ -168,6 +168,10 @@ abstract final class KIcons {
   static const IconData themeSystem = FluentIcons.desktop_24_regular;
   static const IconData themeDark = FluentIcons.weather_moon_24_regular;
   static const IconData themeLight = FluentIcons.weather_sunny_24_regular;
+  static const IconData themeSystemSelected = FluentIcons.desktop_24_filled;
+  static const IconData themeDarkSelected = FluentIcons.weather_moon_24_filled;
+  static const IconData themeLightSelected =
+      FluentIcons.weather_sunny_24_filled;
 
   // Library sort criteria and menus.
   static const IconData duration = FluentIcons.hourglass_half_24_regular;
