@@ -289,7 +289,7 @@ class _Shelf extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final desktop = FormFactor.of(context) == FormFactor.desktop;
-    final width = desktop ? 150.0 : 128.0;
+    final width = KLayout.shelfCard(FormFactor.of(context));
     final scaler = MediaQuery.textScalerOf(context);
     final collapsed = ref.watch(
       shelfBlockCollapsedProvider.select((kinds) => kinds.contains(kind)),
