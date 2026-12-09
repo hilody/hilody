@@ -65,6 +65,7 @@ class HomeRefresh extends Notifier<int> {
   DateTime? _batchStart;
   Timer? _settle;
   Timer? _cooldown;
+  DateTime? _cooldownEnd;
   bool _playPending = false;
   bool _tracksDirty = false;
   final _limits = <Timer>{};
@@ -180,11 +181,13 @@ class HomeRefresh extends Notifier<int> {
         math.max(timing.min.inMilliseconds, took.inMilliseconds),
       ),
     );
+    // No timer yet: one is armed only when a change of `tracks` has to wait
+    // (see [_tryTracksBump]), so an idle page holds no timer.
     _cooldown?.cancel();
-    _cooldown = Timer(wait, () {
-      _cooldown = null;
-      if (ref.mounted) _tryTracksBump();
-    });
+    _cooldown = null;
+    _cooldownEnd = ref.read(homeClockProvider)().add(wait);
+    // A change that waited for the batch now waits for the cooldown.
+    _tryTracksBump();
   }
 
   void _bumpOrWait() {
@@ -197,6 +200,22 @@ class HomeRefresh extends Notifier<int> {
 
   void _tryTracksBump() {
     if (!_tracksDirty || _busy || _cooldown != null) return;
+    final end = _cooldownEnd;
+    if (end != null) {
+      var left = end.difference(ref.read(homeClockProvider)());
+      // A clock moved back must not stretch the wait past the cooldown's cap.
+      final cap = ref.read(homeRefreshTimingProvider).max;
+      if (left > cap) left = cap;
+      if (left > Duration.zero) {
+        _cooldown = Timer(left, () {
+          _cooldown = null;
+          _cooldownEnd = null;
+          if (ref.mounted) _tryTracksBump();
+        });
+        return;
+      }
+      _cooldownEnd = null;
+    }
     _tracksDirty = false;
     _bump();
   }

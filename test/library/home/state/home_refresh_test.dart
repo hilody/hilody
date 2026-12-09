@@ -136,6 +136,95 @@ void main() {
       container.dispose();
     });
 
+    testWidgets('an idle page holds no timer after a read batch', (
+      tester,
+    ) async {
+      open();
+      await container.read(homeRefreshProvider.notifier).track(() async {});
+      await _afterBatch(tester);
+      // No dispose: the binding fails the test if any timer is still pending.
+      expect(bumps, isEmpty);
+    });
+
+    testWidgets('a change during the cooldown bumps once, when it ends', (
+      tester,
+    ) async {
+      open();
+      await container.read(homeRefreshProvider.notifier).track(() async {});
+      await _afterBatch(tester);
+      // The cooldown is the 1 s minimum; the clock moves with the fake time.
+      Future<void> elapse(Duration d) async {
+        now = now.add(d);
+        await tester.pump(d);
+      }
+
+      await elapse(const Duration(milliseconds: 400));
+      store.tracks.add(null);
+      store.tracks.add(null);
+      await elapse(const Duration(milliseconds: 500));
+      expect(bumps, isEmpty);
+      await elapse(const Duration(milliseconds: 200));
+      expect(bumps, [1]);
+      await elapse(const Duration(seconds: 10));
+      expect(bumps, [1]);
+      container.dispose();
+    });
+
+    testWidgets('a change after the cooldown ended bumps at once, no timer', (
+      tester,
+    ) async {
+      open();
+      await container.read(homeRefreshProvider.notifier).track(() async {});
+      await _afterBatch(tester);
+      now = now.add(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
+      store.tracks.add(null);
+      expect(bumps, [1]);
+      // No dispose: a pending timer would fail the test.
+    });
+
+    testWidgets('a cooldown that ends during a new batch waits for its end', (
+      tester,
+    ) async {
+      open();
+      final notifier = container.read(homeRefreshProvider.notifier);
+      await notifier.track(() async {});
+      await _afterBatch(tester);
+      store.tracks.add(null);
+      final gate = Completer<void>();
+      final read = notifier.track(() => gate.future);
+      // The cooldown timer fires inside the new batch: nothing bumps.
+      now = now.add(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 2));
+      expect(bumps, isEmpty);
+      gate.complete();
+      await read;
+      await _afterBatch(tester);
+      // The change that waited bumps after this batch's own cooldown (it
+      // lasted as long as the batch, 2 s), once.
+      await tester.pump(const Duration(milliseconds: 1500));
+      expect(bumps, isEmpty);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(bumps, [1]);
+      await tester.pump(const Duration(seconds: 10));
+      expect(bumps, [1]);
+      container.dispose();
+    });
+
+    testWidgets('a clock moved back cannot stretch the wait past the cap', (
+      tester,
+    ) async {
+      open();
+      await container.read(homeRefreshProvider.notifier).track(() async {});
+      await _afterBatch(tester);
+      // The wall clock jumps back three hours during the cooldown.
+      now = now.subtract(const Duration(hours: 3));
+      store.tracks.add(null);
+      await tester.pump(const Duration(seconds: 5));
+      expect(bumps, [1]);
+      container.dispose();
+    });
+
     testWidgets('disposing leaves no timer behind', (tester) async {
       open();
       store.tracks.add(null);
