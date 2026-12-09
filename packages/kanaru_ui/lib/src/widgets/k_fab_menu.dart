@@ -6,6 +6,7 @@ import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_space.dart';
+import 'k_esc_claim.dart';
 import 'k_fab_menu_parts.dart';
 
 /// One pill of a [KFabMenu]. A null [onPressed] or `enabled: false` dims it
@@ -216,6 +217,7 @@ class _KFabMenuState extends State<KFabMenu>
     if (focus?.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
       return false;
     }
+    if (!_ownsDismissal || !KEscClaim.take(event)) return false;
     return _dismiss();
   }
 

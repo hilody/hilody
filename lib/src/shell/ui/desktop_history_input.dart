@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show KEscClaim;
 import 'package:material_ui/material_ui.dart';
 
 import '../state/nav_history.dart';
@@ -75,6 +76,19 @@ class DesktopHistoryInput extends StatefulWidget {
     return false;
   }
 
+  /// Esc as "go back": the last resort of an Esc press. It runs after every
+  /// other claimant of the press had its turn (`KEscClaim`), so a panel that
+  /// closed on this Esc, or a page layer, never also sends the shell back.
+  /// [intercept] (Now Playing, the chat) is asked first; true = it took it.
+  static void escBack(
+    KeyEvent event,
+    NavHistory history,
+    bool Function()? intercept,
+  ) => KEscClaim.later(event, () {
+    if (intercept?.call() ?? false) return;
+    if (history.canGoBack) history.back();
+  });
+
   /// Whether a text input has focus, so plain keys and arrows belong to it.
   static bool textFieldFocused() {
     final ctx = FocusManager.instance.primaryFocus?.context;
@@ -128,9 +142,7 @@ class _DesktopHistoryInputState extends State<DesktopHistoryInput> {
       return KeyEventResult.ignored;
     }
     if (DesktopHistoryInput.textFieldFocused()) return KeyEventResult.ignored;
-    if (widget.interceptBack?.call() ?? false) return KeyEventResult.handled;
-    if (!widget.history.canGoBack) return KeyEventResult.ignored;
-    widget.history.back();
+    DesktopHistoryInput.escBack(event, widget.history, widget.interceptBack);
     return KeyEventResult.handled;
   }
 
