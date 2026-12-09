@@ -92,4 +92,78 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets('the error tone colours the icon, not the card', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        const ProgressNoticeCard(
+          icon: KIcons.errorCircle,
+          title: Text('Failed'),
+          showBar: false,
+          tone: ProgressNoticeTone.error,
+        ),
+      ),
+    );
+    final scheme = Theme.of(tester.element(find.text('Failed'))).colorScheme;
+    expect(tester.widget<Icon>(find.byType(Icon)).color, scheme.error);
+    expect(
+      tester
+          .widget<Material>(
+            find
+                .ancestor(
+                  of: find.text('Failed'),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color,
+      scheme.surfaceContainerHigh,
+    );
+  });
+
+  testWidgets('the alert tone is an errorContainer card with its actions '
+      'under the text', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    var later = 0;
+    var grant = 0;
+    await tester.pumpWidget(
+      host(
+        ProgressNoticeCard(
+          icon: KIcons.permissionMissing,
+          title: const Text('No access'),
+          subtitle: const Text('Turn the permission back on'),
+          showBar: false,
+          tone: ProgressNoticeTone.alert,
+          actions: [
+            TextButton(onPressed: () => later++, child: const Text('Later')),
+            FilledButton(onPressed: () => grant++, child: const Text('Grant')),
+          ],
+        ),
+      ),
+    );
+    final scheme = Theme.of(tester.element(find.text('No access'))).colorScheme;
+    expect(
+      tester
+          .widget<Material>(
+            find
+                .ancestor(
+                  of: find.text('No access'),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color,
+      scheme.errorContainer,
+    );
+    expect(
+      tester.getTopLeft(find.text('Later')).dy,
+      greaterThan(
+        tester.getBottomLeft(find.text('Turn the permission back on')).dy,
+      ),
+    );
+    await tester.tap(find.text('Later'));
+    await tester.tap(find.text('Grant'));
+    expect((later, grant), (1, 1));
+  });
 }
