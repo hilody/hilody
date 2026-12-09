@@ -111,6 +111,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
     // A failed first load leaves the header with the back button only.
     final failed = state is PagedPageFailed || state is PagedPageNeedsConfig;
     return DetailFrame(
+      shellActions: false,
       title: failed ? '' : route.title,
       titleInContent: false,
       fallback: OnlineLocations.root,

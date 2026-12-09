@@ -115,6 +115,7 @@ class _Loaded extends ConsumerWidget {
     };
     return DetailFrame(
       tint: tint,
+      shellActions: false,
       title: loaded?.header.title ?? '',
       titleInContent: !empty,
       fallback: OnlineLocations.root,

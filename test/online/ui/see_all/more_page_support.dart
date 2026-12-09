@@ -40,6 +40,7 @@ Future<GenreEnv> openMore(
   List<Override> overrides = const [],
   OnlineCapabilities capabilities = genreCaps,
   Widget? Function(BuildContext)? rootBody,
+  List<Widget> shellTrailing = const [],
 }) => pumpGenre(
   tester,
   location: location ?? morePageLocation(),
@@ -48,6 +49,7 @@ Future<GenreEnv> openMore(
   overrides: overrides,
   capabilities: capabilities,
   rootBody: rootBody,
+  shellTrailing: shellTrailing,
 );
 
 /// Answers the [call]th page call.

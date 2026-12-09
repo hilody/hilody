@@ -170,6 +170,7 @@ class _LoadedState extends ConsumerState<_Loaded> {
     );
     _queue = browseQueueCards(tab);
     return DetailFrame(
+      shellActions: false,
       title: section.title,
       titleInContent: false,
       fallback: OnlineLocations.root,

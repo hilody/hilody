@@ -53,6 +53,7 @@ class _Loaded extends ConsumerWidget {
     // A failed first load leaves the header with the back button only.
     final failed = state is GenreListFailed || state is GenreListNeedsConfig;
     return DetailFrame(
+      shellActions: false,
       title: failed ? '' : title,
       titleInContent: false,
       fallback: OnlineLocations.root,
