@@ -135,6 +135,7 @@ Future<DetailHarness> pumpDetail(
   List<RouteBase> extraRoutes = const [],
   bool open = true,
   KRowNumberStyle numberStyle = KRowNumberStyle.onCover,
+  List<Widget> shellTrailing = const [],
 }) async {
   tester.view.physicalSize = Size(width, height);
   tester.view.devicePixelRatio = 1;
@@ -203,7 +204,15 @@ Future<DetailHarness> pumpDetail(
           ),
           child: KRowNumberStyleScope(
             style: numberStyle,
-            child: Scaffold(body: child),
+            child: Scaffold(
+              body: shellTrailing.isEmpty
+                  ? child
+                  : PageHeaderScope(
+                      trailing: shellTrailing,
+                      rootTrailing: shellTrailing,
+                      child: child!,
+                    ),
+            ),
           ),
         ),
         routerConfig: router,

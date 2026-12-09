@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,11 +69,19 @@ Future<UiHost> pumpWithPlayer(
 
   /// Extra routes: the app then runs on a `GoRouter` whose `/` shows [child].
   List<RouteBase>? routes,
+
+  /// Plugin rows queued in front of the harness tracks (see [Harness.create]).
+  int remoteTracks = 0,
+
+  /// The port that plays plugin rows; null = remote rows cannot play.
+  RemotePlayback? remote,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
-  final h = (await tester.runAsync(() => Harness.create()))!;
+  final h = (await tester.runAsync(
+    () => Harness.create(remoteTracks: remoteTracks, remote: remote),
+  ))!;
   final container = ProviderContainer(
     overrides: [
       playerControllerProvider.overrideWithValue(h.c),

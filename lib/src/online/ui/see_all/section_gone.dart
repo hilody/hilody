@@ -27,6 +27,7 @@ class _SectionGoneState extends State<SectionGone> {
     if (ModalRoute.isCurrentOf(context) != false) _leaving = true;
     if (_leaving) return const _LeaveOnce();
     return const DetailFrame(
+      shellActions: false,
       title: '',
       titleInContent: false,
       fallback: OnlineLocations.root,

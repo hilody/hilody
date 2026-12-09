@@ -70,6 +70,7 @@ Future<void> openOnlineCardMenu(
         play: (ctx) => play(ctx, shuffle: false),
         shuffle: (ctx) => play(ctx, shuffle: true),
         copyLink: (ctx) => acts.copyLink(ctx, card.webUrl!),
+        openLink: (ctx) => acts.openLink(ctx, card.webUrl!),
         save: savesAsPlaylist
             ? (ctx) => saveDetailCard(
                 container,

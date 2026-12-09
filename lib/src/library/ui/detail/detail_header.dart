@@ -44,6 +44,7 @@ class DetailFrame extends StatelessWidget {
     this.titleInContent = true,
     this.actions = const [],
     this.showBack = true,
+    this.shellActions = true,
   });
 
   final String title;
@@ -62,6 +63,10 @@ class DetailFrame extends StatelessWidget {
   /// desktop shell, but ☰ and ⚙ on the mobile shell. Pass it on desktop only.
   final bool showBack;
 
+  /// False hides the scope's trailing buttons (the plugin mark, search): a
+  /// page that is not part of the library shows `[←]` only.
+  final bool shellActions;
+
   @override
   Widget build(BuildContext context) {
     final page = Column(
@@ -72,6 +77,7 @@ class DetailFrame extends StatelessWidget {
             title: title,
             titleInContent: titleInContent,
             actions: actions,
+            shellActions: shellActions,
             onBack: showBack ? () => _back(context) : null,
           ),
         ),

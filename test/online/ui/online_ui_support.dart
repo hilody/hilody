@@ -82,6 +82,7 @@ Future<OnlineHarness> pumpOnline(
   Stream<PluginActivitySnapshot>? activity,
   bool unlocked = true,
   MemorySettingsStore? settings,
+  List<Widget> shellTrailing = const [],
 }) async {
   tester.view.physicalSize = Size(width, 800);
   tester.view.devicePixelRatio = 1;
@@ -179,7 +180,15 @@ Future<OnlineHarness> pumpOnline(
             textScaler: TextScaler.linear(textScale),
             disableAnimations: disableAnimations,
           ),
-          child: Scaffold(body: child),
+          child: Scaffold(
+            body: shellTrailing.isEmpty
+                ? child
+                : PageHeaderScope(
+                    trailing: shellTrailing,
+                    rootTrailing: shellTrailing,
+                    child: child!,
+                  ),
+          ),
         ),
         routerConfig: router,
       ),

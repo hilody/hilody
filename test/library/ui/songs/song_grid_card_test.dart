@@ -196,7 +196,10 @@ void main() {
       expect(find.byType(SongFavoriteButton), findsOneWidget);
       await tester.longPress(find.text('Shape of You'));
       await pumpMenu(tester);
-      expect(find.text('Play next'), findsOneWidget);
+      expect(find.text('Add to playlist…'), findsOneWidget);
+      // A song that cannot play has no queue footer.
+      expect(find.text('Play next'), findsNothing);
+      expect(find.text('Add to queue'), findsNothing);
     });
 
     testWidgets('the card recovers when the plugin comes back', (tester) async {

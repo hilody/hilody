@@ -367,6 +367,14 @@
       }
     }
   },
+  "onlineGoToAlbum": "Đi tới album: {name}",
+  "@onlineGoToAlbum": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "onlineStartRadio": "Phát radio từ bài này",
   "onlineStartRadioHint": "Bài giống bài này trên {source}",
   "@onlineStartRadioHint": {

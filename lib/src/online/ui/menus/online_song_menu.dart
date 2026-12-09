@@ -4,6 +4,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/song_menu_header.dart';
+import '../../../library/ui/menus/web_link_rows.dart';
 import '../../../media/domain/track_art.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_capabilities.dart';
@@ -17,6 +18,7 @@ class OnlineSongMenuActions {
     required this.addToPlaylist,
     required this.goArtist,
     required this.copyLink,
+    required this.openLink,
     this.radio,
   });
 
@@ -26,6 +28,7 @@ class OnlineSongMenuActions {
   final Future<void> Function(BuildContext context) addToPlaylist;
   final Future<void> Function(BuildContext context) goArtist;
   final Future<void> Function(BuildContext context) copyLink;
+  final Future<void> Function(BuildContext context) openLink;
 
   /// Starts a radio from the song; null when the plugin has no `related`.
   final Future<void> Function(BuildContext context)? radio;
@@ -48,7 +51,7 @@ CardRef? menuArtistOf(
 
 /// The menu of an online song, as plain data: no row is written by building
 /// it, each row's action writes only what it needs. No "Ask AI", no
-/// download, no "open on".
+/// download.
 MenuSpec buildOnlineSongMenu({
   required AppLocalizations l10n,
   required String installId,
@@ -108,14 +111,12 @@ MenuSpec buildOnlineSongMenu({
             ),
         ],
       if (canCopyLink)
-        [
-          MenuItemSpec(
-            MenuItemId.link,
-            icon: KIcons.installLink,
-            title: l10n.onlineMenuCopyLink,
-            action: MenuAction.run(actions.copyLink),
-          ),
-        ],
+        webLinkRows(
+          l10n,
+          sourceName: sourceName,
+          copy: actions.copyLink,
+          open: actions.openLink,
+        ),
     ],
   );
 }

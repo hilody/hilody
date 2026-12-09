@@ -36,6 +36,12 @@ class _Entry implements OnlineSongEntry {
 
   @override
   ProviderListenable<OnlineSongLinks> linksOf(OnlineSongKey song) => provider;
+
+  @override
+  Future<OnlineSongLinks> readLinks(
+    ProviderContainer container,
+    OnlineSongKey song,
+  ) async => container.read(provider);
 }
 
 void main() {

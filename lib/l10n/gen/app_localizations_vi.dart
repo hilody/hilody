@@ -10747,6 +10747,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String onlineGoToAlbum(String name) {
+    return 'Đi tới album: $name';
+  }
+
+  @override
   String get onlineStartRadio => 'Phát radio từ bài này';
 
   @override

@@ -149,6 +149,16 @@ abstract interface class OnlineSongEntry {
   /// change in the database while a page is open. Runs no plugin and makes no
   /// request. A failed read gives the plain facts, never an error.
   ProviderListenable<OnlineSongLinks> linksOf(OnlineSongKey song);
+
+  /// The facts of [song] as they are now, once every input has been read
+  /// (the stored ids and the link rule come from the database): for a menu
+  /// built once. The same rule as [linksOf]. Runs no plugin and makes no
+  /// request. Throws when an input cannot be read: the caller leaves the
+  /// linked rows out.
+  Future<OnlineSongLinks> readLinks(
+    ProviderContainer container,
+    OnlineSongKey song,
+  );
 }
 
 /// The online entry of the library; null (every text plain, no web link) until

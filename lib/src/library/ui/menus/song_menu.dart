@@ -10,6 +10,7 @@ import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
+import 'online_song_menu_spec.dart';
 import 'song_menu_header.dart';
 
 /// Everything the menu of one song shows, loaded before it opens.
@@ -21,6 +22,7 @@ class SongMenuData {
     required this.selected,
     this.lyricsLabel,
     this.openLyrics,
+    this.online,
   });
 
   final TrackInfo info;
@@ -35,6 +37,10 @@ class SongMenuData {
   /// Opens the lyrics modal of the song; null without a lyrics module (the
   /// row is then a soon row).
   final Future<void> Function(BuildContext context)? openLyrics;
+
+  /// What the source of an online song says (state, pages, web link); null
+  /// for a local song and before the app supplied it.
+  final OnlineMenuFacts? online;
 }
 
 /// Menu of a song. [origin] is the page the song is listed on: a song on its
@@ -47,6 +53,19 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
   final info = data.info;
   final links = data.links;
   final id = info.id;
+  if (info.status == TrackAvailability.remote) {
+    return buildOnlineSongMenuSpec(
+      info: info,
+      trackLinks: links,
+      favorite: data.favorite,
+      selected: data.selected,
+      facts: data.online,
+      origin: origin,
+      env: env,
+      lyricsLabel: data.lyricsLabel,
+      openLyrics: data.openLyrics,
+    );
+  }
 
   // Every artist is a link, the page's own artist included (old app: "always
   // show all artists in Go to artist"); only the album and the folder have a
@@ -55,10 +74,7 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
     for (final a in refs) LinkTarget(a.name, LibraryLocations.artist(a.key)),
   ];
 
-  // A plugin (remote) song has no library album, artist links, folder or
-  // file: those rows and the file actions are left out, not shown dead.
-  final remote = info.status == TrackAvailability.remote;
-  final goAlbum = remote ? null : _goAlbum(data, origin, env);
+  final goAlbum = _goAlbum(data, origin, env);
   final artists = artistTargets(links.artists);
   final artistRow = linkRow(
     id: MenuItemId.goArtist,
@@ -104,7 +120,7 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
     )!.item;
   }
 
-  final advanced = <List<MenuItemSpec>>[if (!remote) removeRows(env, 1)];
+  final advanced = <List<MenuItemSpec>>[removeRows(env, 1)];
 
   return MenuSpec(
     header: songMenuHeader(
@@ -115,17 +131,13 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
           ? info.artist
           : links.artists.map((a) => a.name).join(', '),
       album: info.album,
-      remote: remote,
-      sourceName: links.sourceName,
       duration: info.durationMs == null
           ? null
           : Duration(milliseconds: info.durationMs!),
-      // The plugin install of a removed plugin's row is gone (`sources` stays).
-      pluginGone: remote && links.pluginGone,
     ),
     groups: withAdvanced(
       [
-        if (!remote) [?goAlbum, artistRow, ?albumArtistRow, folderRow],
+        [?goAlbum, artistRow, ?albumArtistRow, folderRow],
         [lyricsSourceRow(l10n, data.lyricsLabel, data.openLyrics)],
         [
           addToPlaylistRow(
@@ -142,8 +154,7 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
                 : l10n.libraryFavoriteAdd,
             action: MenuAction.favorite([id], on: !data.favorite),
           ),
-          if (!remote)
-            soonRow(MenuItemId.edit, KIcons.edit, l10n.libraryMenuEditSong),
+          soonRow(MenuItemId.edit, KIcons.edit, l10n.libraryMenuEditSong),
           MenuItemSpec(
             MenuItemId.select,
             icon: data.selected ? KIcons.deselect : KIcons.select,
@@ -152,21 +163,20 @@ MenuSpec buildSongMenu(SongMenuData data, MenuOrigin origin, MenuEnv env) {
                 : l10n.libraryMenuSelect,
             action: MenuAction.select(id, on: !data.selected),
           ),
-          if (!remote)
-            askAiRow(
-              env,
-              l10n.libraryMenuAskAiSong,
-              AskAiTarget.song(
-                AskAiTrack(
-                  id: id.value,
-                  title: info.title,
-                  artist: info.artists.isEmpty
-                      ? info.artist ?? ''
-                      : info.artists.join(', '),
-                  album: info.album,
-                ),
+          askAiRow(
+            env,
+            l10n.libraryMenuAskAiSong,
+            AskAiTarget.song(
+              AskAiTrack(
+                id: id.value,
+                title: info.title,
+                artist: info.artists.isEmpty
+                    ? info.artist ?? ''
+                    : info.artists.join(', '),
+                album: info.album,
               ),
             ),
+          ),
         ],
       ],
       advanced,
@@ -208,7 +218,7 @@ typedef SongMenuAroundLyrics = ({
 });
 
 /// Adds the page's own rows to a song menu: [playlistGroup] as a group of its
-/// own right after the "Go to" group (the first), [aroundLyrics] in the group
+/// own right after the "Go to" group (the first of a local song), [aroundLyrics] in the group
 /// of the lyrics row (a group of its own right after "Go to" when the menu has
 /// no lyrics row), drops the heart row when [favoriteRow] is false, the "Select"
 /// row when [selectRow] is false and the "Play next" / "Add to queue" footer
@@ -264,6 +274,8 @@ MenuSpec withSongPageRows(
     ]);
   }
   if (playlistGroup.isNotEmpty) {
+    // Always after the first group: "Go to" in a local menu, the heart group
+    // in an online one, whatever groups follow.
     groups.insert(groups.isEmpty ? 0 : 1, playlistGroup);
   }
   if (around != null && !placed) {

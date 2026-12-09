@@ -4,7 +4,9 @@ import 'package:kanaru/src/library/domain/playlists/playlist_models.dart';
 import 'package:kanaru/src/library/ui/library_locations.dart';
 import 'package:kanaru/src/library/ui/menus/menu_model.dart';
 import 'package:kanaru/src/library/ui/menus/menu_origin.dart';
+import 'package:kanaru/src/library/ui/menus/online_song_menu_spec.dart';
 import 'package:kanaru/src/library/ui/menus/song_menu.dart';
+import 'package:kanaru/src/media/domain/remote_sources.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/remote_track_info.dart';
@@ -125,10 +127,10 @@ void main() {
       env(),
     );
     expect(rowIds(spec.groups), [
-      MenuItemId.lyrics,
-      MenuItemId.playlist,
       MenuItemId.favorite,
+      MenuItemId.playlist,
       MenuItemId.select,
+      MenuItemId.lyrics,
     ]);
     expect(spec.advanced.expand((g) => g), isEmpty);
     expect(spec.queueIds, [TrackId(1)]);
@@ -156,10 +158,17 @@ void main() {
           album: null,
           folder: '',
           sourceName: 'Audius',
-          pluginGone: pluginGone,
         ),
         favorite: false,
         selected: false,
+        online: OnlineMenuFacts(
+          state: pluginGone
+              ? TrackSourceState.removed
+              : TrackSourceState.available,
+          sourceName: 'Audius',
+          copyLink: (_, _) async {},
+          openLink: (_, _) async {},
+        ),
       ),
       const MenuOrigin.list(),
       env(),

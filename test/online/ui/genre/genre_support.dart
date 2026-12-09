@@ -53,6 +53,7 @@ Future<GenreEnv> pumpGenre(
   AsyncValue<PluginRow?>? plugin,
   List<Override> overrides = const [],
   Widget? Function(BuildContext)? rootBody,
+  List<Widget> shellTrailing = const [],
 }) async {
   final client = FakeBrowse();
   final play = BrowsePlay();
@@ -64,6 +65,7 @@ Future<GenreEnv> pumpGenre(
     brightness: brightness,
     plugin: plugin,
     rootBody: rootBody,
+    shellTrailing: shellTrailing,
     overrides: [
       onlineBrowseClientProvider.overrideWithValue(client),
       onlineSourceScriptsProvider(sourceId)

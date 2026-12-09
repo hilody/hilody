@@ -47,6 +47,12 @@ class _Entry implements OnlineSongEntry {
     asked.add(song.id.value);
     return _provider;
   }
+
+  @override
+  Future<OnlineSongLinks> readLinks(
+    ProviderContainer container,
+    OnlineSongKey song,
+  ) async => container.read(_provider);
 }
 
 /// Opens links by hand: records them, answers when the test says.

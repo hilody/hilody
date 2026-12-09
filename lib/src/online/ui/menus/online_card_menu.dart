@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/menus/menu_model.dart';
+import '../../../library/ui/menus/web_link_rows.dart';
 import '../../../media/domain/track_art.dart';
 import '../../domain/contract/online_card.dart';
 import '../rows/online_card_cover.dart' show onlineCardCoverRef;
@@ -14,12 +15,14 @@ class OnlineCardMenuActions {
     required this.play,
     required this.shuffle,
     required this.copyLink,
+    required this.openLink,
     this.save,
   });
 
   final Future<void> Function(BuildContext context) play;
   final Future<void> Function(BuildContext context) shuffle;
   final Future<void> Function(BuildContext context) copyLink;
+  final Future<void> Function(BuildContext context) openLink;
 
   /// Saves the album or playlist as a playlist; null for a card that cannot
   /// be.
@@ -79,14 +82,12 @@ MenuSpec buildOnlineCardMenu({
           ),
         ],
       if (canCopyLink)
-        [
-          MenuItemSpec(
-            MenuItemId.link,
-            icon: KIcons.installLink,
-            title: l10n.onlineMenuCopyLink,
-            action: MenuAction.run(actions.copyLink),
-          ),
-        ],
+        webLinkRows(
+          l10n,
+          sourceName: sourceName,
+          copy: actions.copyLink,
+          open: actions.openLink,
+        ),
     ],
   );
 }

@@ -32,6 +32,7 @@ import 'folder_menu.dart';
 import 'group_menu.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
+import 'online_menu_facts_loader.dart';
 import 'selection_menu.dart';
 import 'song_lyrics_entry.dart';
 import 'song_menu.dart';
@@ -135,6 +136,7 @@ Future<MenuSpec> songMenuSpec(
       favorite: favorites.contains(info.id),
       selected: container.read(librarySelectionProvider).set.contains(info.id),
       lyricsLabel: lyricsLabel,
+      online: await loadOnlineMenuFacts(container, info, links),
       openLyrics:
           openLyrics ??
           (entry == null ? null : (ctx) => entry.open(ctx, info.id)),

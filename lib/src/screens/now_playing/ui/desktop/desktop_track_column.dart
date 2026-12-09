@@ -138,7 +138,7 @@ class _TitleBlock extends ConsumerWidget {
           _Line(
             icon: KIcons.artists,
             text: trackArtistNames(info).join(', '),
-            onTap: () => goToArtist(context, info),
+            onTap: artistLineTap(context, ref, trackId, info),
           ),
         ],
         if (info != null && info.album != null) ...[
@@ -146,7 +146,7 @@ class _TitleBlock extends ConsumerWidget {
           _Line(
             icon: KIcons.album,
             text: info.album!,
-            onTap: canGoToAlbum(info) ? () => goToAlbum(context, info) : null,
+            onTap: albumLineTap(context, ref, trackId, info),
           ),
         ],
       ],

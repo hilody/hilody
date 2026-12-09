@@ -1,10 +1,16 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
+import '../../../database/state/database_providers.dart';
 import '../../../library/ui/menus/online_song_entry.dart';
 import '../../../media/domain/remote_sources.dart';
+import '../../../plugins/state/plugin_store_providers.dart'
+    show installedPluginsProvider;
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../../data/tracks/card_refs.dart';
+import '../../domain/contract/online_capabilities.dart';
+import '../../data/tracks/card_refs_watch.dart';
+import '../../state/actions/online_copy_link.dart' show linkRuleInputsProvider;
 import '../../state/online_data_providers.dart';
 import '../../state/song_info/compose_song_links.dart';
 import '../../state/song_info/song_info_inputs.dart';
@@ -52,4 +58,46 @@ class OnlineSongEntryImpl implements OnlineSongEntry {
   @override
   ProviderListenable<OnlineSongLinks> linksOf(OnlineSongKey song) =>
       onlineSongFactsProvider(song);
+
+  @override
+  Future<OnlineSongLinks> readLinks(
+    ProviderContainer container,
+    OnlineSongKey song,
+  ) async {
+    final remote = song.remote;
+    final sources = container.read(remoteSourcesProvider);
+    // The same state as the watched facts: nothing is linked before the rows
+    // have arrived.
+    if (sources == RemoteSources.unknown) return OnlineSongLinks.plain(song);
+    final state = sources.stateOf(remote);
+    // The plugin list is a stream: outside the online tab nobody has read it
+    // yet, and the capabilities of a plugin not yet listed would be empty.
+    final plugins = container.listen(installedPluginsProvider, (_, _) {});
+    final OnlineCapabilities? capabilities;
+    try {
+      await container.read(installedPluginsProvider.future);
+      capabilities = container.read(
+        onlineCapabilitiesProvider(remote.installId),
+      );
+    } finally {
+      plugins.close();
+    }
+    final refs = await watchCardRefs(
+      container.read(appDatabaseProvider),
+      song.id,
+    ).first;
+    final rule = state == TrackSourceState.removed
+        ? null
+        : await container.read(linkRuleInputsProvider).read(remote.installId);
+    return composeSongLinks(
+      song: song,
+      state: state,
+      hasArtistPage: capabilities?.artist ?? false,
+      hasAlbumPage: capabilities?.album ?? false,
+      refs: refs,
+      liveRule: rule,
+      artistLocation: OnlineLocations.artist,
+      albumLocation: OnlineLocations.album,
+    );
+  }
 }
