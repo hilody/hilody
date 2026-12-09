@@ -23,6 +23,7 @@ class OnlineSearchHeader extends StatefulWidget {
     required this.onSubmitted,
     required this.onChanged,
     required this.onEscapeWhenEmpty,
+    required this.onArrowDown,
   });
 
   final TextEditingController controller;
@@ -32,6 +33,9 @@ class OnlineSearchHeader extends StatefulWidget {
   final ValueChanged<String> onSubmitted;
   final ValueChanged<String> onChanged;
   final VoidCallback onEscapeWhenEmpty;
+
+  /// ↓ in the field: moves on to the rows under it.
+  final VoidCallback onArrowDown;
 
   @override
   State<OnlineSearchHeader> createState() => _OnlineSearchHeaderState();
@@ -80,7 +84,10 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final hasText = widget.controller.text.isNotEmpty;
     final field = CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _escape},
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): _escape,
+        const SingleActivator(LogicalKeyboardKey.arrowDown): widget.onArrowDown,
+      },
       child: Semantics(
         label: l10n.onlineSearchFieldLabel,
         child: TextField(

@@ -100,6 +100,36 @@ void main() {
     expect(h.history.first, 'Blinding Lights');
   });
 
+  testWidgets('desktop: ↓ in the field goes to the first history row', (
+    tester,
+  ) async {
+    final h = await pumpOnline(tester, width: 1280, history: _recent);
+    expect(tester.widget<EditableText>(field()).focusNode.hasFocus, isTrue);
+
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    expect(tester.widget<EditableText>(field()).focusNode.hasFocus, isFalse);
+    await key(tester, LogicalKeyboardKey.enter);
+    // The first row is "Blinding Lights" (a recent search): Enter runs it.
+    expect(h.location, '/online/search/$sourceId/results');
+    expect(h.history.first, 'Blinding Lights');
+  });
+
+  testWidgets('desktop: ↓ in the field goes to the first suggestion', (
+    tester,
+  ) async {
+    final h = await pumpOnline(
+      tester,
+      width: 1280,
+      suggestions: ['Blinding Lights', 'Blinding'],
+    );
+    await tester.enterText(field(), 'Blin');
+    await tester.pumpAndSettle();
+    await key(tester, LogicalKeyboardKey.arrowDown);
+    await key(tester, LogicalKeyboardKey.enter);
+    expect(h.location, '/online/search/$sourceId/results');
+    expect(h.history.first, 'Blinding Lights');
+  });
+
   for (final (name, dark) in [('light', false), ('dark', true)]) {
     testWidgets('200 % text, $name: no overflow', (tester) async {
       await pumpOnline(

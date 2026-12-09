@@ -7,6 +7,7 @@ import '../../../library/ui/selection/selection_inset.dart';
 import '../../state/online_data_providers.dart';
 import '../../state/search/suggest_controller.dart';
 import '../online_root/recent_search_list.dart';
+import '../rows/query_row.dart';
 import 'online_leave.dart';
 import 'online_search_header.dart';
 import 'online_source_gate.dart';
@@ -37,6 +38,14 @@ class _OnlineInputPageState extends ConsumerState<OnlineInputPage> {
   );
   final FocusNode _focus = FocusNode(debugLabel: 'online search field');
 
+  /// Wraps the rows under the field; `canRequestFocus: false`, it only lets
+  /// ↓ in the field find the first row.
+  final FocusNode _rows = FocusNode(
+    debugLabel: 'online search rows',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
   SuggestController get _suggest =>
       ref.read(suggestControllerProvider(widget.installId).notifier);
 
@@ -55,6 +64,7 @@ class _OnlineInputPageState extends ConsumerState<OnlineInputPage> {
   void dispose() {
     _text.dispose();
     _focus.dispose();
+    _rows.dispose();
     super.dispose();
   }
 
@@ -90,6 +100,18 @@ class _OnlineInputPageState extends ConsumerState<OnlineInputPage> {
     await openResults(context, ref, widget.installId, q);
     // Back from the results: the text stays, so its suggestions return.
     if (mounted) _suggest.typed(_text.text);
+  }
+
+  /// ↓ in the field: focus on the first query row (a recent search or a
+  /// suggestion), not on the buttons of the heading above them.
+  void _focusFirstRow() {
+    for (final node in _rows.traversalDescendants) {
+      if (node.canRequestFocus &&
+          node.context?.findAncestorWidgetOfExactType<QueryRow>() != null) {
+        node.requestFocus();
+        return;
+      }
+    }
   }
 
   @override
@@ -128,6 +150,7 @@ class _OnlineInputPageState extends ConsumerState<OnlineInputPage> {
                     onChanged: _changed,
                     onSubmitted: _open,
                     onEscapeWhenEmpty: () => leaveOnlinePage(context),
+                    onArrowDown: _focusFirstRow,
                   ),
                   Expanded(
                     child: CustomScrollView(
@@ -141,18 +164,21 @@ class _OnlineInputPageState extends ConsumerState<OnlineInputPage> {
                             top: desktop ? 0 : KSpace.x2,
                           ),
                           sliver: SliverToBoxAdapter(
-                            child: typed
-                                ? SuggestionRows(
-                                    query: _text.text,
-                                    suggestions: suggestions,
-                                    onOpen: _open,
-                                    onFill: _fill,
-                                  )
-                                : RecentSearchList(
-                                    sourceName: source,
-                                    onOpen: _open,
-                                    onFill: _fill,
-                                  ),
+                            child: Focus(
+                              focusNode: _rows,
+                              child: typed
+                                  ? SuggestionRows(
+                                      query: _text.text,
+                                      suggestions: suggestions,
+                                      onOpen: _open,
+                                      onFill: _fill,
+                                    )
+                                  : RecentSearchList(
+                                      sourceName: source,
+                                      onOpen: _open,
+                                      onFill: _fill,
+                                    ),
+                            ),
                           ),
                         ),
                         const SelectionInsetSliver(),
