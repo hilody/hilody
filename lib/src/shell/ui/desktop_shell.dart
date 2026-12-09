@@ -73,7 +73,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       return;
     }
     if (item.parentId != null) {
-      context.go(item.path);
+      _leaveThen(() => context.go(item.path));
       return;
     }
     final shell = widget.navigationShell;
@@ -84,23 +84,27 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     if (branch < 0) return;
     // Another tab keeps the sub-page it last showed; re-selecting the open tab
     // goes to its root. The footer item (Settings) always opens its root.
+    final initial = item.footer || branch == shell.currentIndex;
+    _leaveThen(() => shell.goBranch(branch, initialLocation: initial));
+  }
+
+  /// Runs [navigate] (a nav exit: a tab, a child item, Search, Home) after
+  /// dropping the Settings pages pushed into the current tab (see
+  /// [leaveBranch]). One rule for every exit through the nav.
+  void _leaveThen(VoidCallback navigate) {
     final branches = [
       for (final i in widget.items)
         if (i.isBranch) i,
     ];
-    final from = shell.currentIndex;
-    final initial = item.footer || branch == from;
-    void switchBranch() {
-      if (mounted) shell.goBranch(branch, initialLocation: initial);
-    }
-
-    // Settings pages pushed into the tab being left are dropped first.
+    final from = widget.navigationShell.currentIndex;
     leaveBranch(
       context,
       GoRouter.of(context),
       from < branches.length ? branches[from] : null,
       widget.items,
-      switchBranch,
+      () {
+        if (mounted) navigate();
+      },
     );
   }
 
@@ -242,7 +246,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     return true;
   }
 
-  void _openSearch() => context.go(_searchPath);
+  void _openSearch() => _leaveThen(() => context.go(_searchPath));
 
   Widget _leftRegion(
     AppLocalizations l10n,
@@ -356,7 +360,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                           desktopFullSidebarMinWidth
                       ? null
                       : () => setState(() => _expanded = !_expanded),
-                  onHome: () => context.go('/'),
+                  onHome: () => _leaveThen(() => context.go('/')),
                 ),
                 Expanded(
                   child: Row(

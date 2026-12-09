@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/screens/settings/settings_routes.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
@@ -11,6 +12,7 @@ import 'package:kanaru/src/shell/ui/mobile_sidebar.dart';
 
 import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/bottom_bar_finders.dart';
+import '../support/icon_button_finders.dart';
 import 'online_over_tabs_support.dart';
 
 /// A Settings page opened with `push` from a tab sits inside that tab's
@@ -172,6 +174,61 @@ void main() {
         await tester.pumpAndSettle();
         expect(rig.base, '/online');
         expect(rig.pushed, isEmpty);
+        expect(rig.onlineRoot, findsOneWidget);
+        await unmountApp(tester);
+      });
+    }
+
+    // Exits through the nav that are not a tab switch: a child item of the
+    // Library tab, Search, the top bar's Home. Desktop only here: the phone's
+    // bar is hidden over a Settings page and its drawer rows are covered by
+    // the tab tests above.
+    if (wide) {
+      Future<void> pluginPageInOnline(OverTabsRig rig) async {
+        await rig.go('/online');
+        await rig.push(pluginPageLocation(sourceId));
+        expect(rig.pushed, isNotEmpty);
+      }
+
+      testWidgets('$shell: a child nav item drops the pushed page', (
+        tester,
+      ) async {
+        final rig = await pumpOverTabs(tester, wide: wide);
+        await pluginPageInOnline(rig);
+        await tester.tap(sidebarRow('Songs'));
+        await tester.pumpAndSettle();
+        expect(rig.pushed, isEmpty);
+        await tapTab(rig, 'Online');
+        expect(rig.onlineRoot, findsOneWidget);
+        expect(rig.pushed, isEmpty);
+        await unmountApp(tester);
+      });
+
+      testWidgets('$shell: Search (Ctrl+F) drops the pushed page', (
+        tester,
+      ) async {
+        final rig = await pumpOverTabs(tester, wide: wide);
+        await pluginPageInOnline(rig);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+        expect(rig.pushed, isEmpty);
+        await tapTab(rig, 'Online');
+        expect(rig.onlineRoot, findsOneWidget);
+        await unmountApp(tester);
+      });
+
+      testWidgets('$shell: the top bar Home drops the pushed page', (
+        tester,
+      ) async {
+        final rig = await pumpOverTabs(tester, wide: wide);
+        await pluginPageInOnline(rig);
+        await tester.tap(byIconButton('Home'));
+        await tester.pumpAndSettle();
+        expect(rig.base, '/');
+        expect(rig.pushed, isEmpty);
+        await tapTab(rig, 'Online');
         expect(rig.onlineRoot, findsOneWidget);
         await unmountApp(tester);
       });

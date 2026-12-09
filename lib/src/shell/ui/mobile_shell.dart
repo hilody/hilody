@@ -63,28 +63,29 @@ class MobileShell extends ConsumerWidget {
   /// Mini player: long press. Null opens the queue sheet.
   final VoidCallback? onOpenQueue;
 
-  /// Switches to [branch] after dropping the Settings pages pushed into the
-  /// tab being left (see [leaveBranch]).
-  void _goBranch(
-    BuildContext context,
-    int branch, {
-    bool initialLocation = false,
-  }) {
+  /// Runs [navigate] after dropping the Settings pages pushed into the tab
+  /// being left (see [leaveBranch]): one rule for every exit through the nav.
+  void _leaveThen(BuildContext context, VoidCallback navigate) {
     final from = navigationShell.currentIndex;
-    void switchBranch() {
-      if (context.mounted) {
-        navigationShell.goBranch(branch, initialLocation: initialLocation);
-      }
-    }
-
     leaveBranch(
       context,
       GoRouter.of(context),
       from < items.length ? items[from] : null,
       items,
-      switchBranch,
+      () {
+        if (context.mounted) navigate();
+      },
     );
   }
+
+  void _goBranch(
+    BuildContext context,
+    int branch, {
+    bool initialLocation = false,
+  }) => _leaveThen(
+    context,
+    () => navigationShell.goBranch(branch, initialLocation: initialLocation),
+  );
 
   void _select(
     BuildContext context,
@@ -104,7 +105,7 @@ class MobileShell extends ConsumerWidget {
     } else if (item.pushed) {
       context.push(item.path);
     } else if (item.parentId != null) {
-      context.go(item.path);
+      _leaveThen(context, () => context.go(item.path));
     } else {
       final branch = items.indexOf(item);
       if (branch >= 0) _goBranch(context, branch, initialLocation: true);
@@ -260,7 +261,7 @@ class MobileShell extends ConsumerWidget {
                   icon: KIcons.back,
                   tooltip: l10n.tooltipBack,
                   onPressed: () => homeBranch < 0
-                      ? context.go('/')
+                      ? _leaveThen(context, () => context.go('/'))
                       : _goBranch(context, homeBranch, initialLocation: true),
                 )
               : const _MenuButton(),
