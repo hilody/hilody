@@ -1,0 +1,211 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
+import 'package:kanaru/l10n/gen/app_localizations_en.dart';
+import 'package:kanaru/src/library/state/browse/selection_providers.dart';
+import 'package:kanaru/src/library/ui/songs/song_grid_card.dart';
+import 'package:kanaru/src/library/ui/songs/song_tile.dart';
+import 'package:kanaru/src/media/domain/play_context.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/media/domain/track_info.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../support/blocked_source_support.dart';
+import '../../../support/fake_playback_commands.dart';
+import '../../browse/support/library_fixture.dart';
+import '../menus/menu_pump.dart';
+import '../support/library_harness.dart';
+
+final _en = AppLocalizationsEn();
+const _context = PlayContext(PlayContextKind.home, ref: 'recent');
+
+/// One [SongGridCard] over the library harness (a real database, so the menu
+/// and the heart work), in a box as wide as a shelf card.
+Future<(LibraryHarness, FakePlaybackCommands)> _pump(
+  WidgetTester tester,
+  TrackInfo Function(int localId) info, {
+  required bool selectable,
+  bool blocked = false,
+}) async {
+  final playback = FakePlaybackCommands();
+  final h = await pumpLibrary(
+    tester,
+    initial: '/library/songs',
+    playback: playback,
+    overrides: blockedSourceOverrides(),
+  );
+  final id = await addLibraryTrack(
+    h.db,
+    source: h.sourceId,
+    locator: 'Blue/1.flac',
+    title: 'So What',
+    artists: ['Miles'],
+    album: 'Blue',
+  );
+  final song = info(id);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: h.container,
+      child: MaterialApp(
+        theme: buildKanaruTheme(brightness: Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 150,
+              height: 260,
+              child: SongGridCard(
+                info: song,
+                index: 0,
+                ids: [song.id],
+                playContext: _context,
+                selectable: selectable,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  return (h, playback);
+}
+
+KGridCard _card(WidgetTester tester) =>
+    tester.widget<KGridCard>(find.byType(KGridCard));
+
+TrackInfo _local(int id) => TrackInfo(
+  id: TrackId(id),
+  title: 'So What',
+  artist: 'Miles',
+  album: 'Blue',
+  status: TrackAvailability.present,
+  relPath: 'Blue/1.flac',
+  durationMs: 180000,
+);
+
+void main() {
+  group('not selectable (a Home shelf)', () {
+    testWidgets('long press opens the song menu and selects nothing', (
+      tester,
+    ) async {
+      final (h, _) = await _pump(tester, _local, selectable: false);
+      await tester.longPress(find.text('So What'));
+      await pumpMenu(tester);
+      expect(find.text('Play next'), findsOneWidget);
+      expect(h.container.read(librarySelectionProvider).isEmpty, isTrue);
+    });
+
+    testWidgets('a selection made elsewhere does not show on the card', (
+      tester,
+    ) async {
+      final (h, _) = await _pump(tester, _local, selectable: false);
+      h.container.read(librarySelectionProvider.notifier).toggle(TrackId(1));
+      await tester.pump();
+      expect(_card(tester).selecting, isFalse);
+      expect(_card(tester).selected, isFalse);
+      // The heart stays: a tap on the corner never selects.
+      expect(find.byType(SongFavoriteButton), findsOneWidget);
+    });
+
+    testWidgets('a tap plays, even with a selection active', (tester) async {
+      final (h, playback) = await _pump(tester, _local, selectable: false);
+      h.container.read(librarySelectionProvider.notifier).toggle(TrackId(99));
+      await tester.pump();
+      await tester.tap(find.text('So What'));
+      await tester.pump();
+      expect(playback.calls.single, isA<PlayTracksCall>());
+      expect(h.container.read(librarySelectionProvider).ids, [
+        TrackId(99),
+      ], reason: 'the tap did not toggle');
+    });
+  });
+
+  testWidgets(
+    'a selectable card (the Songs grid) still selects on long press',
+    (tester) async {
+      final (h, _) = await _pump(tester, _local, selectable: true);
+      await tester.longPress(find.text('So What'));
+      await tester.pump();
+      expect(h.container.read(librarySelectionProvider).isEmpty, isFalse);
+    },
+  );
+
+  group('an online song whose source cannot play', () {
+    final online = onlineSong();
+
+    TrackInfo song(int _) => online;
+
+    testWidgets('locked: dimmed, line 3 is the source, a tap says why', (
+      tester,
+    ) async {
+      final (h, playback) = await _pump(tester, song, selectable: false);
+      h.container.read(testSourcesProvider.notifier).set(lockedSources());
+      await tester.pump();
+      expect(_card(tester).dimmed, isTrue);
+      expect(_card(tester).broken, isFalse);
+      expect(_card(tester).detail, 'Audius');
+      await tester.tap(find.text('Shape of You'));
+      await tester.pump();
+      expect(playback.calls, isEmpty);
+      expect(find.text(_en.onlineSourcesFreeLine), findsOneWidget);
+    });
+
+    testWidgets('removed: error line with the plugin gone, nothing plays', (
+      tester,
+    ) async {
+      final (h, playback) = await _pump(tester, song, selectable: false);
+      h.container.read(testSourcesProvider.notifier).set(removedSources());
+      await tester.pump();
+      expect(_card(tester).broken, isTrue);
+      expect(_card(tester).dimmed, isTrue);
+      expect(_card(tester).detail, contains('Audius'));
+      await tester.tap(find.text('Shape of You'));
+      await tester.pump();
+      expect(playback.calls, isEmpty);
+      expect(find.text(_en.libraryRowPluginGoneTap('Audius')), findsOneWidget);
+    });
+
+    testWidgets('the heart and the menu still work', (tester) async {
+      final (h, _) = await _pump(tester, song, selectable: false);
+      h.container.read(testSourcesProvider.notifier).set(lockedSources());
+      await tester.pump();
+      expect(find.byType(SongFavoriteButton), findsOneWidget);
+      await tester.longPress(find.text('Shape of You'));
+      await pumpMenu(tester);
+      expect(find.text('Play next'), findsOneWidget);
+    });
+
+    testWidgets('the card recovers when the plugin comes back', (tester) async {
+      final (h, playback) = await _pump(tester, song, selectable: false);
+      final sources = h.container.read(testSourcesProvider.notifier)
+        ..set(removedSources());
+      await tester.pump();
+      expect(_card(tester).dimmed, isTrue);
+      sources.set(availableSources());
+      await tester.pump();
+      expect(_card(tester).dimmed, isFalse);
+      expect(_card(tester).broken, isFalse);
+      expect(_card(tester).detail, 'Divide • 3:53');
+      await tester.tap(find.text('Shape of You'));
+      await tester.pump();
+      expect(playback.calls.single, isA<PlayTracksCall>());
+    });
+
+    testWidgets('screen readers hear the source of an online card only', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, song, selectable: false);
+      expect(_card(tester).semanticsNote, 'Source: Audius');
+      handle.dispose();
+      await tester.pumpWidget(const SizedBox());
+      final handle2 = tester.ensureSemantics();
+      await _pump(tester, _local, selectable: false);
+      expect(_card(tester).semanticsNote, isNull);
+      handle2.dispose();
+    });
+  });
+}

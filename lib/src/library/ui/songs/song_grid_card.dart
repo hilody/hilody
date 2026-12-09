@@ -13,6 +13,7 @@ import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../media/domain/track_lines.dart';
 import '../../../playback/state/playback_providers.dart';
+import '../../../playback/ui/track_block.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../../playback/ui/track_row_cover.dart';
 import '../../../playback/ui/track_cover.dart';
@@ -39,6 +40,15 @@ String songCardDetail(TrackInfo info) {
 /// it while selecting, Shift / Ctrl clicks as in the rows), long press
 /// selects, right click / Menu key opens the song menu (the selection menu on
 /// one of several selected songs). No swipes and no ⋮, like every grid card.
+///
+/// An online song whose source cannot play (Free limit, plugin removed) is
+/// dimmed, its third line names the source (or the removal) and a tap says
+/// why instead of playing, as in the rows; the heart and the menu still work.
+/// Screen readers also hear which source an online song comes from.
+///
+/// With [selectable] false (a shelf of the Home page) the card takes no part
+/// in selection: long press opens the song's menu, a tap always plays, and the
+/// library selection never shows on it.
 class SongGridCard extends ConsumerWidget {
   const SongGridCard({
     super.key,
@@ -47,6 +57,7 @@ class SongGridCard extends ConsumerWidget {
     required this.ids,
     required this.playContext,
     this.origin = const MenuOrigin.list(),
+    this.selectable = true,
   });
 
   final TrackInfo info;
@@ -57,16 +68,22 @@ class SongGridCard extends ConsumerWidget {
   /// The page the grid is on, so the song's menu never links back to it.
   final MenuOrigin origin;
 
+  /// Whether long press selects (the Songs grid). False: long press opens the
+  /// menu and the card never shows the library selection.
+  final bool selectable;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final current = ref.watch(isCurrentTrackProvider(info.id));
-    final selected = ref.watch(isSelectedProvider(info.id));
-    final selecting = ref.watch(
-      librarySelectionProvider.select((s) => !s.isEmpty),
-    );
+    final selected = selectable && ref.watch(isSelectedProvider(info.id));
+    final selecting =
+        selectable &&
+        ref.watch(librarySelectionProvider.select((s) => !s.isEmpty));
+    final source = watchTrackSource(ref, info);
+    final block = trackBlockOf(l10n, info, source);
     return KContextRegion(
-      longPressOpens: false,
+      longPressOpens: !selectable,
       onOpen: (at) => _menu(context, ref, viaKeyboard: at == null),
       child: CallbackShortcuts(
         bindings: {
@@ -86,7 +103,10 @@ class SongGridCard extends ConsumerWidget {
             info,
             unknown: l10n.libraryInfoUnknownArtist,
           ),
-          detail: songCardDetail(info),
+          detail: block?.line ?? songCardDetail(info),
+          dimmed: block != null,
+          broken: block?.broken ?? false,
+          semanticsNote: sourceNoteOf(l10n, info, source),
           current: current,
           currentLabel: l10n.libraryNowPlaying,
           selected: selected,
@@ -95,8 +115,8 @@ class SongGridCard extends ConsumerWidget {
           coverBadge: selecting ? null : SongFavoriteButton(trackId: info.id),
           menuLabel: l10n.libraryMenuMore,
           onMenu: () => _menu(context, ref, viaKeyboard: true),
-          onTap: () => _tap(ref, context),
-          onLongPress: selected ? null : () => _select(ref),
+          onTap: () => _tap(ref, context, block),
+          onLongPress: !selectable || selected ? null : () => _select(ref),
           coverBuilder: (context, side) => TrackRowCover(
             picture: TrackCover(
               art: TrackArt.of(info),
@@ -116,7 +136,9 @@ class SongGridCard extends ConsumerWidget {
 
   void _menu(BuildContext context, WidgetRef ref, {required bool viaKeyboard}) {
     final selection = ref.read(librarySelectionProvider);
-    if (selection.set.contains(info.id) && selection.ids.length > 1) {
+    if (selectable &&
+        selection.set.contains(info.id) &&
+        selection.ids.length > 1) {
       unawaited(openSelectionMenu(context, viaKeyboard: viaKeyboard));
       return;
     }
@@ -126,14 +148,19 @@ class SongGridCard extends ConsumerWidget {
   }
 
   /// Same rules as a song row's tap.
-  void _tap(WidgetRef ref, BuildContext context) {
+  void _tap(WidgetRef ref, BuildContext context, TrackBlock? block) {
     final selection = ref.read(librarySelectionProvider.notifier);
-    switch (songClick(selecting: !ref.read(librarySelectionProvider).isEmpty)) {
+    final selecting = selectable && !ref.read(librarySelectionProvider).isEmpty;
+    switch (songClick(selecting: selecting)) {
       case SongClick.range:
         selection.selectRangeTo(ids, info.id);
       case SongClick.toggle:
         selection.toggle(info.id);
       case SongClick.play:
+        if (block != null) {
+          showAppSnackBar(context, block.message);
+          return;
+        }
         playFrom(ref, context, ids, index, playContext);
     }
   }

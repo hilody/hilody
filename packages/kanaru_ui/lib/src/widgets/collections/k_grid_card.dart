@@ -2,6 +2,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/k_row_colors.dart';
+import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import 'k_media_card_frame.dart' show KMediaCardCoverCheck;
@@ -35,6 +36,8 @@ class KGridCard extends StatelessWidget {
     this.currentLabel,
     this.selected = false,
     this.selecting = false,
+    this.dimmed = false,
+    this.broken = false,
     this.coverBadge,
     this.semanticsNote,
     this.onTap,
@@ -49,6 +52,8 @@ class KGridCard extends StatelessWidget {
                  !current &&
                  !selected &&
                  !selecting &&
+                 !dimmed &&
+                 !broken &&
                  coverBadge == null),
          'only a filled card has a third line, states and a badge',
        );
@@ -79,6 +84,15 @@ class KGridCard extends StatelessWidget {
 
   /// A multi-select is active: unselected covers show the ring.
   final bool selecting;
+
+  /// Unavailable item (an online song whose source cannot play now): the whole
+  /// card is dimmed, still tappable.
+  final bool dimmed;
+
+  /// The item cannot play and will not until the user acts (its plugin was
+  /// removed): dimmed, and the [detail] line is in the error colour. Same
+  /// meaning as `KMediaCard.broken`.
+  final bool broken;
 
   /// Small control at the cover's bottom-end corner, on a round backing the
   /// card draws (the song grid's heart). Null shows none.
@@ -296,7 +310,9 @@ class KGridCard extends StatelessWidget {
                             textTheme.bodySmall?.copyWith(
                               fontSize: _subtitleSize,
                               height: _filledSubtitleHeight,
-                              color: soft,
+                              color: broken && line == detail
+                                  ? scheme.error
+                                  : soft,
                             ),
                           ),
                       ],
@@ -309,13 +325,22 @@ class KGridCard extends StatelessWidget {
         ),
       ),
     );
-    if (!current) return card;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: KRowColors.playingGradient(scheme),
-        borderRadius: _filledRadius,
-      ),
-      child: card,
+    final shown = !current
+        ? card
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: KRowColors.playingGradient(scheme),
+              borderRadius: _filledRadius,
+            ),
+            child: card,
+          );
+    if (!dimmed && !broken) return shown;
+    return AnimatedOpacity(
+      opacity: 0.5,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : KMotion.fast,
+      child: shown,
     );
   }
 
