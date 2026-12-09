@@ -175,6 +175,56 @@ void main() {
     });
   });
 
+  group('tooltip placement', () {
+    const dimmed = 'Hẹn giờ ngủ, chưa có bài đang phát';
+
+    for (final width in [360.0, 412.0]) {
+      testWidgets('phone $width wide: the dimmed sleep row tip stays on '
+          'screen', (tester) async {
+        await pumpSidebar(
+          tester,
+          mobile: true,
+          width: width,
+          height: 1400,
+          hasTrack: false,
+        );
+        await tester.longPress(_sleepRow());
+        await tester.pump(const Duration(milliseconds: 100));
+        final tip = find.text(dimmed);
+        expect(tip, findsOneWidget);
+        final rect = tester.getRect(tip);
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(width));
+      });
+    }
+
+    testWidgets('desktop rail: the tip sits right of the icon', (tester) async {
+      await pumpSidebar(tester, expanded: false, width: 1200, height: 1400);
+      final target = tester.getRect(navRowLabelled('Item i0'));
+      await tester.longPress(navRowLabelled('Item i0'));
+      await tester.pump(const Duration(milliseconds: 100));
+      final tipRect = tester.getRect(find.text('Item i0'));
+      expect(tipRect.left, greaterThan(target.center.dx));
+    });
+  });
+
+  group('scrollbar', () {
+    testWidgets('desktop platform: none under the sidebar, still scrolls', (
+      tester,
+    ) async {
+      await pumpSidebar(tester, width: 1200, height: 600);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      expect(find.byType(Scrollbar), findsNothing);
+      expect(find.byType(RawScrollbar), findsNothing);
+      await tester.drag(find.byType(Scrollable), const Offset(0, -100));
+      await tester.pump();
+      expect(position.pixels, greaterThan(0));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+  });
+
   group('rail change', () {
     for (final scale in [1.0, 2.0]) {
       for (final toRail in [true, false]) {

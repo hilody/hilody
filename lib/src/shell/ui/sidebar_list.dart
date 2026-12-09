@@ -53,26 +53,33 @@ class SidebarList extends StatelessWidget {
       builder: (context, box) {
         // Never negative: a window shorter than the padding still lays out.
         final minHeight = math.max(0.0, box.maxHeight - padding.vertical);
-        return SingleChildScrollView(
-          padding: padding,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: minHeight),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ?head,
-                    for (var i = 0; i < items.length; i++) ...[
-                      if (startsNavGroup(items, i)) const SidebarDivider(),
-                      rowBuilder(items[i]),
+        // The mockup shows no scrollbar; the platform one would sit over the
+        // right padding on desktop.
+        final behavior = ScrollConfiguration.of(context)
+            .copyWith(scrollbars: false);
+        return ScrollConfiguration(
+          behavior: behavior,
+          child: SingleChildScrollView(
+            padding: padding,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: minHeight),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ?head,
+                      for (var i = 0; i < items.length; i++) ...[
+                        if (startsNavGroup(items, i)) const SidebarDivider(),
+                        rowBuilder(items[i]),
+                      ],
                     ],
-                  ],
-                ),
-                tail,
-              ],
+                  ),
+                  tail,
+                ],
+              ),
             ),
           ),
         );
@@ -112,10 +119,20 @@ class SidebarTip extends StatefulWidget {
   @override
   State<SidebarTip> createState() => _SidebarTipState();
 
-  /// Right of the target, centred on it, kept inside the overlay.
+  /// Right of the target, centred on it, when it fits; otherwise the
+  /// default below / above placement, which keeps the tooltip on screen.
   @visibleForTesting
   static Offset rightOfTarget(TooltipPositionContext context) {
     final x = context.target.dx + context.targetSize.width / 2 + gap;
+    if (x + context.tooltipSize.width > context.overlaySize.width) {
+      return positionDependentBox(
+        size: context.overlaySize,
+        childSize: context.tooltipSize,
+        target: context.target,
+        verticalOffset: context.targetSize.height / 2 + gap,
+        preferBelow: true,
+      );
+    }
     final y = context.target.dy - context.tooltipSize.height / 2;
     final maxY = context.overlaySize.height - context.tooltipSize.height;
     return Offset(x, maxY.isFinite ? y.clamp(0, math.max(0, maxY)) : y);
