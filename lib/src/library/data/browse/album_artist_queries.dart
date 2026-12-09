@@ -4,6 +4,7 @@ import '../../../database/database.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/song_scope.dart';
+import '../playlists/playlist_sql.dart' show jsonEach, jsonList;
 import 'scope_sql.dart';
 
 /// Albums of visible tracks that have an album tag, ordered by the stored
@@ -46,24 +47,49 @@ Future<List<AlbumSummary>> albumSummaries(
         },
       )
       .get();
-  return [
-    for (final r in rows)
-      AlbumSummary(
-        key: AlbumKey(
-          r.read<String>('artist_key'),
-          r.read<String>('title_key'),
-        ).encode(),
-        title: r.read<String>('title'),
-        artist: r.readNullable<String>('artist'),
-        year: r.readNullable<int>('year'),
-        trackCount: r.read<int>('tracks'),
-        durationMs: r.read<int>('duration'),
-        coverKey: r.readNullable<String>('cover'),
-        addedAt: r.read<int>('added'),
-        maxTrackNo: r.readNullable<int>('max_track_no'),
-      ),
-  ];
+  return [for (final r in rows) _albumFromRow(r)];
 }
+
+AlbumSummary _albumFromRow(QueryRow r) => AlbumSummary(
+  key: AlbumKey(
+    r.read<String>('artist_key'),
+    r.read<String>('title_key'),
+  ).encode(),
+  title: r.read<String>('title'),
+  artist: r.readNullable<String>('artist'),
+  year: r.readNullable<int>('year'),
+  trackCount: r.read<int>('tracks'),
+  durationMs: r.read<int>('duration'),
+  coverKey: r.readNullable<String>('cover'),
+  addedAt: r.read<int>('added'),
+  maxTrackNo: r.readNullable<int>('max_track_no'),
+);
+
+/// The albums of [keys] (encoded `AlbumKey`s), in no particular order, with
+/// the numbers of [albumSummaries]. A key that is not a visible album, or does
+/// not decode, is left out; the caller orders and handles gaps.
+Future<List<AlbumSummary>> albumSummariesFor(
+  AppDatabase db,
+  List<String> keys,
+) async {
+  final pairs = _albumPairs(keys);
+  if (pairs.isEmpty) return const [];
+  final q = albumSummariesQuery(onlyPairs: pairs);
+  final rows = await db
+      .customSelect(
+        q.sql,
+        variables: q.vars,
+        readsFrom: {db.tracks, db.trackArtists},
+      )
+      .get();
+  return [for (final r in rows) _albumFromRow(r)];
+}
+
+/// `[artistKey, titleKey]` pairs of the keys that decode.
+List<List<String>> _albumPairs(List<String> keys) => [
+  for (final k in keys)
+    if (AlbumKey.decode(k) case final key?) [key.artistKey, key.titleKey],
+];
 
 /// The SQL and variables of [albumSummaries] (same arguments). Public so a
 /// plan test runs `EXPLAIN QUERY PLAN` on the production text.
@@ -73,10 +99,15 @@ Future<List<AlbumSummary>> albumSummaries(
   String? notOwnedBy,
   String? featuring,
   bool newestFirst = false,
+  List<List<String>>? onlyPairs,
 }) {
   final where = visibleScopeWhere(
     scope,
-    albumKeyList: ownedBy != null || notOwnedBy != null || featuring != null,
+    albumKeyList:
+        ownedBy != null ||
+        notOwnedBy != null ||
+        featuring != null ||
+        onlyPairs != null,
   )..add('t.album_artist_key IS NOT NULL AND t.album_title_key IS NOT NULL');
   addScope(where, scope);
   if (ownedBy != null) {
@@ -96,6 +127,14 @@ Future<List<AlbumSummary>> albumSummaries(
       'JOIN tracks x ON x.id = fa.track_id WHERE fa.artist_key = ? '
       "AND ${visibleTrackWhere('x')})",
       [Variable.withString(featuring)],
+    );
+  }
+  if (onlyPairs != null) {
+    where.add(
+      '(t.album_artist_key, t.album_title_key) IN (SELECT '
+      "json_extract(value, '\$[0]'), json_extract(value, '\$[1]') "
+      'FROM json_each(?))',
+      [jsonList(onlyPairs)],
     );
   }
   final order = newestFirst
@@ -150,17 +189,39 @@ Future<List<ArtistSummary>> artistSummaries(
         },
       )
       .get();
-  return [
-    for (final r in rows)
-      ArtistSummary(
-        key: ArtistKey(r.read<String>('key')).encode(),
-        name: r.read<String>('name'),
-        trackCount: r.read<int>('tracks'),
-        albumCount: r.read<int>('albums'),
-        durationMs: r.read<int>('duration'),
-        coverKey: r.readNullable<String>('cover'),
-      ),
+  return [for (final r in rows) _artistFromRow(r)];
+}
+
+ArtistSummary _artistFromRow(QueryRow r) => ArtistSummary(
+  key: ArtistKey(r.read<String>('key')).encode(),
+  name: r.read<String>('name'),
+  trackCount: r.read<int>('tracks'),
+  albumCount: r.read<int>('albums'),
+  durationMs: r.read<int>('duration'),
+  coverKey: r.readNullable<String>('cover'),
+);
+
+/// The artists of [keys] (encoded `ArtistKey`s), in no particular order, with
+/// the numbers of [artistSummaries]. A key that is not a visible artist, or
+/// does not decode, is left out; the caller orders and handles gaps.
+Future<List<ArtistSummary>> artistSummariesFor(
+  AppDatabase db,
+  List<String> keys,
+) async {
+  final raw = [
+    for (final k in keys)
+      if (ArtistKey.decode(k) case final key?) key.key,
   ];
+  if (raw.isEmpty) return const [];
+  final q = artistSummariesQuery(onlyKeys: raw);
+  final rows = await db
+      .customSelect(
+        q.sql,
+        variables: q.vars,
+        readsFrom: {db.tracks, db.trackAlbumArtists, db.trackArtists},
+      )
+      .get();
+  return [for (final r in rows) _artistFromRow(r)];
 }
 
 /// The SQL and variables of [artistSummaries] (same arguments). Public so a
@@ -168,8 +229,12 @@ Future<List<ArtistSummary>> artistSummaries(
 ({String sql, List<Variable> vars}) artistSummariesQuery({
   SongScope scope = const SongScope.all(),
   ArtistRole role = ArtistRole.artist,
+  List<String>? onlyKeys,
 }) {
-  final where = scopedVisibleWhere(scope);
+  // A short key list drives the query: hide the status index, as the album
+  // key lists do.
+  final where = visibleScopeWhere(scope, albumKeyList: onlyKeys != null);
+  addScope(where, scope);
   // Fixed identifiers from the enum (never input).
   final names = switch (role) {
     ArtistRole.artist => TrackNameTable.artists,
@@ -177,6 +242,9 @@ Future<List<ArtistSummary>> artistSummaries(
     ArtistRole.albumArtist => TrackNameTable.albumArtists,
   };
   final keyCol = 'ta.${names.keyColumn}';
+  if (onlyKeys != null) {
+    where.add('$keyCol IN $jsonEach', [jsonList(onlyKeys)]);
+  }
   final nameCol = 'ta.${names.nameColumn}';
   return (
     sql:

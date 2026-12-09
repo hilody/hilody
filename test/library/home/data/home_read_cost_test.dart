@@ -1,0 +1,96 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/data/home/home_repository.dart';
+import 'package:kanaru/src/library/domain/home/home_limits.dart';
+import 'package:kanaru/src/library/domain/home/home_windows.dart';
+
+import '../../../database/support/test_db.dart';
+import 'home_scale_fixture.dart';
+
+/// Every shelf read, ids and rows together, against the cost of loading the
+/// rows of the same ids. A read that scans a table (a plan the EXPLAIN test
+/// also forbids) costs many times that; the budget is relative, so a slow
+/// runner moves both sides. The absolute budget is the local benchmark.
+void main() {
+  final now = DateTime(2026, 12, 9, 12);
+
+  Future<void> check(
+    String name, {
+    required int library,
+    required int remote,
+    required int played,
+    required int perTrack,
+    double remoteShare = 0.25,
+  }) async {
+    test(name, () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final repo = HomeRepository(db);
+      await seedScale(
+        db,
+        library: library,
+        remote: remote,
+        played: played,
+        perTrack: perTrack,
+        remoteShare: remoteShare,
+        now: now,
+      );
+      final memories = memoriesWindow(now);
+      final since = addedWindowSince(HomeAddedWindow.day30, now);
+
+      // The rows of 20 songs: what every shelf adds on top of its id read.
+      final ids = await repo.recentTrackIds(homeShelfLimit);
+      expect(ids, isNotEmpty, reason: await countsOf(db));
+      Future<void> rows() => repo.trackInfos(ids);
+
+      final shelves = <String, Future<void> Function()>{
+        'recent': () async =>
+            repo.trackInfos(await repo.recentTrackIds(homeShelfLimit)),
+        'memories': () async => repo.trackInfos(
+          await repo.memoryTrackIds(
+            memories.start,
+            memories.end,
+            homeShelfLimit,
+          ),
+        ),
+        'added': () async => repo.trackInfos(
+          await repo.addedTrackIds(since: since, limit: homeShelfLimit),
+        ),
+        'albums': () async =>
+            repo.albumSummaries(await repo.recentAlbumKeys(homeShelfLimit)),
+        'artists': () async =>
+            repo.artistSummaries(await repo.recentArtistKeys(homeShelfLimit)),
+        'see-all ids': () async => repo.addedTrackIds(limit: homeSeeAllCap),
+      };
+
+      await rows();
+      for (final e in shelves.entries) {
+        await e.value();
+      }
+      final base = await median3(rows);
+      for (final e in shelves.entries) {
+        final took = await median3(e.value);
+        expect(
+          took,
+          lessThanOrEqualTo(base * 5),
+          reason: '${e.key} ${took}us vs rows of 20 songs ${base}us',
+        );
+      }
+    }, timeout: const Timeout(Duration(minutes: 3)));
+  }
+
+  check(
+    'shelves cost a few row loads, not a table scan',
+    library: 30000,
+    remote: 6000,
+    played: 4000,
+    perTrack: 4,
+  );
+  check(
+    'shelves that cannot fill (almost all plays online) stay cheap too',
+    library: 30000,
+    remote: 6000,
+    played: 4000,
+    perTrack: 4,
+    remoteShare: 0.99,
+  );
+}
