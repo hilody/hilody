@@ -7,6 +7,10 @@ import '../../foundation/format/duration_clock.dart';
 import '../state/playback_position_provider.dart';
 import '../state/playback_providers.dart';
 import '../state/playback_scrub_provider.dart';
+import '../state/track_info_providers.dart';
+
+/// The total time while the length of the entry is not known.
+const _unknownClock = '–:––';
 
 /// Elapsed or total time of the loaded entry. It selects whole seconds, so it
 /// rebuilds once a second, not on every tick.
@@ -38,21 +42,36 @@ class PlaybackTimeLabel extends ConsumerWidget {
       );
       if (scrubbed != null) return _text(context, scrubbed);
     }
+    if (total) return _total(context, ref);
     final seconds = ref.watch(
-      playbackPositionProvider.select(
-        (p) =>
-            (total
-                ? p.value?.duration?.inSeconds
-                : p.value?.position.inSeconds) ??
-            0,
-      ),
+      playbackPositionProvider.select((p) => p.value?.position.inSeconds ?? 0),
     );
     return _text(context, seconds);
   }
 
-  Widget _text(BuildContext context, int seconds) {
+  /// The length: the published one, else the track's own (the player drops
+  /// its length for a few milliseconds when a new entry starts), else
+  /// [_unknownClock] while an entry is current. Nothing current reads 0:00.
+  Widget _total(BuildContext context, WidgetRef ref) {
+    final (entryId, seconds) = ref.watch(
+      playbackPositionProvider.select(
+        (p) => (p.value?.entryId, p.value?.duration?.inSeconds),
+      ),
+    );
+    if (seconds != null) return _text(context, seconds);
+    if (entryId == null) return _text(context, 0);
+    final track = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
+    final ms = track == null
+        ? null
+        : ref.watch(
+            trackInfoProvider(track).select((i) => i.value?.durationMs),
+          );
+    return _text(context, ms == null ? null : ms ~/ 1000);
+  }
+
+  Widget _text(BuildContext context, int? seconds) {
     return Text(
-      formatClock(Duration(seconds: seconds)),
+      seconds == null ? _unknownClock : formatClock(Duration(seconds: seconds)),
       textAlign: textAlign,
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -71,7 +90,7 @@ class PlaybackSeekBar extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final pos = ref.watch(playbackPositionProvider).value;
     final position = pos?.position ?? Duration.zero;
-    final duration = pos?.duration;
+    final duration = pos?.seekDuration;
     return KSeekBar(
       track: pos?.entryId,
       position: position,

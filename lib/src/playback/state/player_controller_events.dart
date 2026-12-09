@@ -102,6 +102,8 @@ extension _Events on PlayerController {
     }
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
     _loaded = token;
+    _stopLoadOf = null;
+    _listenAs = null;
     _handedNext = null;
     _handedSkip = null;
     _loadedOk = false;

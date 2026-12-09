@@ -229,6 +229,15 @@ class PlayerController implements PlaybackCommands {
   bool _loadedOk = false;
   bool _enginePlaying = false;
   bool _forceReload = false;
+
+  /// The load a pause stopped while its loading was published (see
+  /// `player_controller_loading.dart`); the reconcile empties the engine
+  /// for it. Null = nothing to stop.
+  EngineToken? _stopLoadOf;
+
+  /// The listen of a stopped load, kept so Play goes on with it instead of
+  /// starting a second one; see [_observeListen].
+  ({EngineToken token, int entryId, Duration length})? _listenAs;
   bool _dirty = false;
   bool _disposed = false;
 
@@ -635,6 +644,8 @@ class PlayerController implements PlaybackCommands {
     _furthest = Duration.zero;
     _loadedOk = false;
     _heldDurationMs = null;
+    _stopLoadOf = null;
+    _listenAs = null;
     // A jump or retry starts a new wait: no grace from earlier sound.
     _ldSoundedFor = null;
     _resetProgress();
@@ -706,6 +717,7 @@ class PlayerController implements PlaybackCommands {
     }
     // A user play (Retry included) starts the count of cuts over.
     _cutsInRow = null;
+    _stopLoadOf = null;
     _liftUserBlocks();
     _intent = PlayIntent.playing;
   }
@@ -714,6 +726,7 @@ class PlayerController implements PlaybackCommands {
 
   Future<void> _pauseBody() async {
     if (_intent == PlayIntent.playing) {
+      _noteLoadToStop();
       _intent = PlayIntent.paused;
       _saveNow();
     }
@@ -721,6 +734,7 @@ class PlayerController implements PlaybackCommands {
 
   Future<void> playPause() => _cmd(() async {
     if (_intent == PlayIntent.playing) {
+      _noteLoadToStop();
       _intent = PlayIntent.paused;
       _saveNow();
     } else if (_queue.items.isEmpty) {
@@ -809,11 +823,18 @@ class PlayerController implements PlaybackCommands {
     }
   }
 
-  Future<void> seek(Duration position) =>
-      _cmd(() => _seekTo(position), reconcile: false);
+  /// Does nothing while the file of the current entry is not open (the
+  /// loading state says `opening`); the future still completes.
+  Future<void> seek(Duration position) => _cmd(
+    () => _loading.value.isOpening ? Future.value() : _seekTo(position),
+    reconcile: false,
+  );
 
-  Future<void> seekRelative(Duration delta) =>
-      _cmd(() => _seekTo(_position + delta), reconcile: false);
+  Future<void> seekRelative(Duration delta) => _cmd(
+    () =>
+        _loading.value.isOpening ? Future.value() : _seekTo(_position + delta),
+    reconcile: false,
+  );
 
   Future<void> _seekTo(Duration target) async {
     var p = target < Duration.zero ? Duration.zero : target;

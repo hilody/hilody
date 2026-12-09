@@ -19,7 +19,11 @@ extension _Reconcile on PlayerController {
   }
 
   /// Empties the engine; the entry stays current.
-  Future<void> _halt() async {
+  ///
+  /// [releaseFocus] false keeps the audio focus (a pause that stopped a
+  /// load): releasing it would drop the resume after a phone call.
+  Future<void> _halt({bool releaseFocus = true}) async {
+    _stopLoadOf = null;
     final engine = _engine;
     _startAt = _position;
     _loaded = null;
@@ -28,6 +32,7 @@ extension _Reconcile on PlayerController {
     _remoteUri.clear();
     if (engine != null) await engine.stop();
     _enginePlaying = false;
+    if (!releaseFocus) return;
     try {
       await _focus.deactivate();
     } on Object catch (e) {
@@ -180,6 +185,7 @@ extension _Reconcile on PlayerController {
     }
 
     final current = _queue.currentItem!;
+    if (await _stopPausedLoad(playable!, current.entryId)) return;
     final needsLoad =
         _forceReload || _loaded == null || _loaded!.entryId != current.entryId;
     if (needsLoad) {
@@ -232,6 +238,7 @@ extension _Reconcile on PlayerController {
         );
       }
       _loaded = token;
+      _stopLoadOf = null;
       _handedNext = nextMedia?.token;
       _handedDurationMs = handNext ? _lengthOf(nextEntry.media) : null;
       _handedSkip = handNext ? nextEntry.skip : null;
@@ -242,7 +249,7 @@ extension _Reconcile on PlayerController {
       _position = _startAt;
       _furthest = _startAt;
       _enginePlaying = play;
-      final currentMedia = _mediaOf(token, playable!);
+      final currentMedia = _mediaOf(token, playable);
       _pruneRemote();
       _startStallWatch();
       await engine.load(

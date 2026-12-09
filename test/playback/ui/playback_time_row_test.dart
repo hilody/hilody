@@ -25,13 +25,18 @@ void main() {
   setUp(() => positions = StreamController<PlaybackPosition>.broadcast());
   tearDown(() => positions.close());
 
-  Future<UiHost> pump(WidgetTester tester, {int? sampleRate}) => pumpWithPlayer(
+  Future<UiHost> pump(
+    WidgetTester tester, {
+    int? sampleRate,
+    PlaybackPosition? first,
+    int? trackMs,
+  }) => pumpWithPlayer(
     tester,
     const PlaybackTimeRow(),
     size: const Size(1000, 800),
     overrides: [
       playbackPositionProvider.overrideWith((ref) async* {
-        yield _at(10);
+        yield first ?? _at(10);
         yield* positions.stream;
       }),
       trackInfoProvider.overrideWith(
@@ -45,6 +50,7 @@ void main() {
             bitDepth: 16,
             sampleRate: sampleRate ?? 44100,
             bitrate: 1114,
+            durationMs: trackMs,
           ),
         ),
       ),
@@ -85,5 +91,23 @@ void main() {
     await tester.pump();
     expect(find.text('1:30'), findsOneWidget);
     expect(find.text('0:10'), findsNothing);
+  });
+
+  const unknown = PlaybackPosition(entryId: 1, position: Duration(seconds: 10));
+
+  testWidgets('no published length: the track\'s own length shows', (
+    tester,
+  ) async {
+    await pump(tester, first: unknown, trackMs: 200000);
+    await settleIo(tester);
+    expect(find.text('3:20'), findsOneWidget);
+    expect(find.text('–:––'), findsNothing);
+  });
+
+  testWidgets('a length nobody knows reads –:––, not 0:00', (tester) async {
+    await pump(tester, first: unknown);
+    await settleIo(tester);
+    expect(find.text('–:––'), findsOneWidget);
+    expect(find.text('0:10'), findsOneWidget);
   });
 }

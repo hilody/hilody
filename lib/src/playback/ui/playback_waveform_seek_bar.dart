@@ -115,7 +115,7 @@ class _PlaybackWaveformSeekBarState
     ref.listen(playbackPositionProvider, (_, next) => _onPosition(next.value));
     final pos = ref.watch(playbackPositionProvider).value;
     final position = pos?.position ?? Duration.zero;
-    final duration = pos?.duration;
+    final duration = pos?.seekDuration;
     final positionEntry = pos?.entryId;
     final scrubbed = ref.watch(
       playbackScrubProvider.select((s) => scrubSecondsFor(s, positionEntry)),

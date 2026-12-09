@@ -6,6 +6,8 @@ import 'package:kanaru/src/lyrics/ui/lyrics_gap_mark.dart';
 import 'package:kanaru/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:kanaru/src/lyrics/ui/lyrics_line.dart';
 import 'package:kanaru/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:kanaru/src/playback/domain/playback_views.dart';
+import 'package:kanaru/src/playback/state/playback_position_provider.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -112,6 +114,34 @@ void main() {
     expect(host.player.seekTargets, [const Duration(seconds: 28)]);
     expect(isSelectedLine(tester, find.text('Line 7')), isTrue);
     expect(isSelectedLine(tester, find.text('Line 4')), isFalse);
+    handle.dispose();
+  });
+
+  testWidgets('pressing a line does nothing while the file is not open', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    host = LyricsUiHost(
+      line: 4,
+      extra: [
+        playbackPositionProvider.overrideWith(
+          (ref) => Stream.value(
+            const PlaybackPosition(
+              entryId: 1,
+              position: Duration.zero,
+              seekable: false,
+            ),
+          ),
+        ),
+      ],
+    );
+    await host.pump(tester, _view(syncedLyrics(50)));
+    await settleScroll(tester);
+    await tester.tap(find.text('Line 7'));
+    await tester.pump();
+    expect(host.player.seekTargets, isEmpty);
+    expect(isSelectedLine(tester, find.text('Line 7')), isFalse);
+    expect(isSelectedLine(tester, find.text('Line 4')), isTrue);
     handle.dispose();
   });
 

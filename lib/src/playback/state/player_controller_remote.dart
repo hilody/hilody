@@ -248,6 +248,8 @@ extension _Remote on PlayerController {
     _generation++;
     _forceReload = true;
     _trackFails = null;
+    // Retry after a failure starts a listen of its own.
+    _listenAs = null;
     final index = _queue.indexOfEntry(token.entryId);
     if (index >= 0 && index != _queue.current) _jump(index, user: false);
     _intent = PlayIntent.paused;

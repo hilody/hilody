@@ -115,4 +115,54 @@ extension _Loading on PlayerController {
     duration: _loadedOk ? _duration : _heldDuration,
     seekable: !_loading.value.isOpening,
   );
+
+  // ---- pause while loading ----
+
+  /// A pause is about to take the intent from playing: if the loading of the
+  /// current remote entry is published now, remember its load, so the
+  /// reconcile (after the burst of commands) stops it. The state already
+  /// reads `none` by then. A load not made yet, a local file and silence
+  /// still inside the first 0.5 s are left to the ordinary pause.
+  void _noteLoadToStop() {
+    final token = _loaded;
+    final cur = _queue.currentItem;
+    final published = _loading.value;
+    if (token == null ||
+        cur == null ||
+        token.entryId != cur.entryId ||
+        _forceReload ||
+        !_remoteUri.containsKey(token) ||
+        published.kind == LoadingKind.none ||
+        published.entryId != cur.entryId) {
+      return;
+    }
+    _stopLoadOf = token;
+  }
+
+  /// The reconcile's first look at the entry it keeps: when the last word was
+  /// a pause over a published load, stop that load. True = nothing more to
+  /// reconcile. The generation goes up first, as in `_pauseAt`: `_halt`
+  /// forgets the remote entry, and a late failure of the same generation
+  /// would be taken for a bad track. The focus stays (a pause for a phone
+  /// call must still resume). Position and row length stay; Play loads again
+  /// from there.
+  Future<bool> _stopPausedLoad(Playable playable, int entryId) async {
+    final token = _stopLoadOf;
+    _stopLoadOf = null;
+    if (token == null ||
+        _intent == PlayIntent.playing ||
+        token != _loaded ||
+        token.entryId != entryId) {
+      return false;
+    }
+    final length = _duration;
+    if (_loadedOk && length != null && _listenAs == null) {
+      _listenAs = (token: token, entryId: entryId, length: length);
+    }
+    _generation++;
+    _forceReload = true;
+    _heldDurationMs = _lengthOf(playable);
+    await _halt(releaseFocus: false);
+    return true;
+  }
 }

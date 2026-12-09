@@ -48,6 +48,29 @@ extension _Session on PlayerController {
   void _observeListen() {
     final token = _loaded;
     final cur = _queue.currentItem;
+    final held = _listenAs;
+    if (held != null &&
+        (cur?.entryId != held.entryId ||
+            _atEnd ||
+            _intent == PlayIntent.stopped)) {
+      _listenAs = null;
+    }
+    final kept = _listenAs;
+    if (kept != null && cur != null) {
+      // A pause stopped the load of this entry: the listen goes on under its
+      // old token and length, paused while the engine is empty or reopening.
+      _listens.observe(
+        ListenObservation(
+          token: kept.token,
+          trackId: cur.trackId,
+          context: _context,
+          position: _position,
+          length: kept.length,
+          playing: _loadedOk && _intent == PlayIntent.playing && _enginePlaying,
+        ),
+      );
+      return;
+    }
     final length = _duration;
     if (token == null ||
         !_loadedOk ||
