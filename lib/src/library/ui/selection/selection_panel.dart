@@ -132,6 +132,7 @@ class _PanelHeader extends ConsumerWidget {
                 AddToPlaylistRequest(
                   tracks: ref.read(librarySelectionProvider).ids,
                   sourceLabel: '',
+                  fromSelection: true,
                 ),
               ),
             ),

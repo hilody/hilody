@@ -17,6 +17,7 @@ import '../../platform/state/window_close_provider.dart';
 import '../../screens/settings/state/appearance_settings.dart';
 import '../../screens/settings/state/display_settings.dart';
 import '../state/app_flush.dart';
+import '../../screens/first_run/ui/setup_handoff_guard.dart';
 import 'app_theme_provider.dart';
 import '../state/router_provider.dart';
 
@@ -174,8 +175,10 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
             ),
             // Button corners and height follow the shell, decided once here.
             child: KButtonStyleScope(
-              child: AppNumberStyleScope(
-                child: child ?? const SizedBox.shrink(),
+              child: SetupHandoffGuard(
+                child: AppNumberStyleScope(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           ),

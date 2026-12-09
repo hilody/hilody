@@ -752,6 +752,12 @@ abstract class AppLocalizations {
   /// **'Add at least one music folder'**
   String get scanSetupNextDisabled;
 
+  /// No description provided for @scanSetupNextBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishing…'**
+  String get scanSetupNextBusy;
+
   /// No description provided for @scanSetupLoadFailed.
   ///
   /// In en, this message translates to:
@@ -10596,7 +10602,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSandboxNote.
   ///
   /// In en, this message translates to:
-  /// **'Plugins run in a sandbox and can only connect to the addresses declared when installed.'**
+  /// **'Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.'**
   String get pluginsSandboxNote;
 
   /// No description provided for @pluginsNoMatch.

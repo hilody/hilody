@@ -56,7 +56,6 @@ void main() {
       final target = judgeRedirectTarget(
         '/next?x=1',
         Uri.parse('https://cdn.example.test/a'),
-        testSite,
       );
       expect(target.toString(), 'https://cdn.example.test/next?x=1');
     });
@@ -67,7 +66,7 @@ void main() {
         'https://cdn.example.test:443/b',
         '//cdn.example.test:443/b',
       ]) {
-        expect(judgeRedirectTarget(location, current, testSite), isNull);
+        expect(judgeRedirectTarget(location, current), isNull);
       }
     });
   });

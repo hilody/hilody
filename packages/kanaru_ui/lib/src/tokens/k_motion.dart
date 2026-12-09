@@ -32,6 +32,9 @@ abstract final class KMotion {
   /// Delay between consecutive items of a staggered entrance (`KFabMenu`).
   static const Duration stagger = Duration(milliseconds: 50);
 
+  /// One full turn of a busy ring that has no progress to show.
+  static const Duration busyTurn = Duration(milliseconds: 1000);
+
   /// A modal dialog scaling in (96 -> 100 %); none with reduced motion.
   static const Duration dialogIn = Duration(milliseconds: 160);
 

@@ -422,6 +422,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanSetupNextDisabled => 'Add at least one music folder';
 
   @override
+  String get scanSetupNextBusy => 'Finishing…';
+
+  @override
   String get scanSetupLoadFailed => 'Could not load this section.';
 
   @override
@@ -7473,7 +7476,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsSandboxNote =>
-      'Plugins run in a sandbox and can only connect to the addresses declared when installed.';
+      'Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.';
 
   @override
   String get pluginsNoMatch => 'No matching plugins.';

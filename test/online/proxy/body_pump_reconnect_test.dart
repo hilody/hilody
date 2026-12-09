@@ -75,6 +75,29 @@ void main() {
       expectNoRecord(u);
     });
 
+    test('an undeclared server a redirect leads to serves the song', () async {
+      pr.w.fixture.redirect('/a.mp3', 'https://other.example.test/edge1');
+      final u = await pr.opened();
+      expectServed(await pr.drain(pr.pumpOf(u)));
+      expectNoRecord(u);
+      // Later chunks go straight to the server the redirect led to.
+      final paths = pr.w.fixture.requests.map((r) => r.path).toList();
+      expect(paths.where((p) => p == '/a.mp3'), hasLength(1));
+    });
+
+    test('a server that died is replaced through the stream URL', () async {
+      pr.w.fixture.redirect('/a.mp3', 'https://other.example.test/edge1');
+      final u = await pr.opened();
+      // From now on the first server leads nowhere (its certificate is
+      // refused) and the stream URL names another one.
+      pr.w.fixture
+        ..redirect('/edge1', 'https://nocert.example.test/dead')
+        ..redirect('/a.mp3', 'https://cdn.example.test/edge2');
+      expectServed(await pr.drain(pr.pumpOf(u)));
+      expectNoRecord(u);
+      expect(pr.w.fixture.requests.last.path, '/edge2');
+    });
+
     test('a stall reconnects', () async {
       final u = await pr.opened();
       final before = pr.w.fixture.requests.length;

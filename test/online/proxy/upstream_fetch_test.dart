@@ -4,6 +4,7 @@ import 'package:kanaru/src/online/data/proxy/upstream_fetch.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 
 import 'support/follow_rig.dart';
+import 'support/proxy_harness.dart';
 
 void main() {
   final rig = FollowRig()..install();
@@ -51,19 +52,31 @@ void main() {
       await open.handle.close();
     });
 
-    test('refuses a redirect to an undeclared host', () async {
-      rig.h.fixture.redirect('/a', 'https://evil.example.test/b');
-      expect(
-        codeOf(await follow('https://stream.example.test/a')),
-        'redirect-blocked',
+    test('follows redirects through undeclared hosts without keys', () async {
+      rig.h.fixture.redirect('/a', 'https://cdn.example.test/b');
+      rig.h.fixture.redirect('/b', 'https://other.example.test/c');
+      final open = rig.opened(
+        await follow(
+          'https://stream.example.test/a',
+          headers: pluginSecrets,
+          site: streamOnlySite,
+        ),
       );
-      expect(rig.h.fixture.requests, hasLength(1));
+      expect(open.finalUrl.toString(), 'https://other.example.test/c');
+      for (final hop in rig.h.fixture.requests.skip(1)) {
+        expect(hop.headers.containsKey('x-api-key'), isFalse);
+        expect(hop.headers.containsKey('authorization'), isFalse);
+        expect(hop.headers.containsKey('cookie'), isFalse);
+      }
+      await open.handle.close();
     });
 
     test('refuses a redirect to a private address after the lookup', () async {
       rig.h.fixture.redirect('/a', 'https://lan.example.test/b');
       expect(
-        codeOf(await follow('https://stream.example.test/a')),
+        codeOf(
+          await follow('https://stream.example.test/a', site: streamOnlySite),
+        ),
         'redirect-address',
       );
       expect(rig.h.fixture.requests, hasLength(1));

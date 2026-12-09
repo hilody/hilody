@@ -403,6 +403,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get scanSetupNextDisabled => 'Thêm ít nhất một thư mục nhạc';
 
   @override
+  String get scanSetupNextBusy => 'Đang hoàn tất…';
+
+  @override
   String get scanSetupLoadFailed => 'Không tải được mục này.';
 
   @override
@@ -7001,7 +7004,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get pluginsSandboxNote =>
-      'Plugin chạy trong hộp cát và chỉ kết nối được tới các địa chỉ đã khai lúc cài.';
+      'Plugin chạy trong hộp cát và chỉ kết nối được tới các địa chỉ đã khai lúc cài. Nhạc và ảnh bìa có thể tải từ máy chủ khác mà các địa chỉ đó chuyển tới.';
 
   @override
   String get pluginsNoMatch => 'Không có plugin khớp.';

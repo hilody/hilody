@@ -25,14 +25,19 @@ List<SourcePref> withPlayingRow(List<SourcePref> saved) =>
 
 /// [list] for a track: the row is replaced by the track's own source
 /// ([playing], which takes the row's switch), or dropped when the track has
-/// none. Other sources keep their place.
+/// none. Other sources keep their place. [removed] stands in the row when the
+/// track's own plugin was removed (a source that is never asked, kept only so
+/// the lyrics it cached are read in the user's order).
 List<LyricsSource> sourcesForTrack(
   List<LyricsSource> list,
-  LyricsSource? playing,
-) => [
+  LyricsSource? playing, {
+  LyricsSource? removed,
+}) => [
   for (final s in list)
     if (s.id != playingSourceId)
       s
     else if (playing != null)
-      playing.withEnabled(s.enabled),
+      playing.withEnabled(s.enabled)
+    else
+      ?removed,
 ];
