@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/domain/ask_ai_target.dart';
 import '../../../../library/ui/menus/ask_ai_entry.dart';
+import '../../../../playback/state/sleep_estimates.dart';
 import '../../../../playback/state/sleep_timer_provider.dart';
 import '../../../../playback/ui/sleep_timer/sleep_timer_entries.dart';
 import '../../../../playback/ui/sleep_timer/sleep_timer_texts.dart';
@@ -27,10 +28,12 @@ class NowPlayingButtonRow extends ConsumerWidget {
     final askAi = ref.watch(askAiEntryProvider);
     final l10n = AppLocalizations.of(context);
     final texts = SleepTimerTexts.of(context);
-    // Only a change of the widest value of a run rebuilds the row, not a tick.
-    final sleepWidest = ref.watch(
+    // Only a change of the reserved texts of a run rebuilds the row, not a
+    // tick. The queue's length sizes the end-of-queue count.
+    final queueTotal = ref.watch(queueEndShortProvider.select((q) => q?.total));
+    final sleepReserved = ref.watch(
       sleepTimerProvider.select(
-        (s) => s.active ? texts.widestTileCaption(s) : null,
+        (s) => s.active ? texts.reserved(s, queueTotal: queueTotal) : null,
       ),
     );
     return KActionTileRow(
@@ -38,7 +41,7 @@ class NowPlayingButtonRow extends ConsumerWidget {
         l10n.playbackNavQueue,
         l10n.playbackAskAi,
         l10n.playbackSleepCaption,
-        ?sleepWidest,
+        ...?sleepReserved?.texts,
         l10n.playbackSound,
       ],
       tiles: [

@@ -70,6 +70,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appRescan => 'Quét lại thư viện';
 
   @override
+  String appSidebarThemeTip(String current, String next) {
+    return 'Chủ đề: $current · bấm để đổi sang $next';
+  }
+
+  @override
+  String get appSidebarSleepNoTrack => 'Hẹn giờ ngủ, chưa có bài đang phát';
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override
@@ -4329,6 +4337,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get sleepTimerRepeatOneStops => 'Đang lặp một bài · dừng sau bài này';
 
   @override
+  String get sleepTimerRepeatingOne => 'Đang lặp một bài';
+
+  @override
   String sleepTimerLeftTracksCapped(int count) {
     return 'còn $count+ bài';
   }
@@ -4538,10 +4549,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get sleepTimerPillAlbum => 'Album';
 
   @override
-  String get sleepTimerPillQueue => 'Hàng đợi';
+  String get sleepTimerTileQueue => 'Cuối hàng';
 
   @override
-  String get sleepTimerTileQueue => 'Cuối hàng';
+  String sleepTimerKindLeft(String kind, String left) {
+    return '$kind, $left';
+  }
 
   @override
   String get sleepTimerEntryEndTrack => 'hết bài này';

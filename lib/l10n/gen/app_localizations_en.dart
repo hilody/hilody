@@ -70,6 +70,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appRescan => 'Rescan library';
 
   @override
+  String appSidebarThemeTip(String current, String next) {
+    return 'Theme: $current · tap to switch to $next';
+  }
+
+  @override
+  String get appSidebarSleepNoTrack => 'Sleep timer, no song playing';
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override
@@ -4696,6 +4704,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Repeating one track · stops after this one';
 
   @override
+  String get sleepTimerRepeatingOne => 'Repeating one track';
+
+  @override
   String sleepTimerLeftTracksCapped(int count) {
     return '$count+ tracks left';
   }
@@ -4947,10 +4958,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sleepTimerPillAlbum => 'Album';
 
   @override
-  String get sleepTimerPillQueue => 'Queue';
+  String get sleepTimerTileQueue => 'Queue end';
 
   @override
-  String get sleepTimerTileQueue => 'Queue end';
+  String sleepTimerKindLeft(String kind, String left) {
+    return '$kind, $left';
+  }
 
   @override
   String get sleepTimerEntryEndTrack => 'end of this track';

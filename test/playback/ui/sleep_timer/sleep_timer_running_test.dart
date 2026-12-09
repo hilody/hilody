@@ -1,4 +1,6 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/sleep_timer_state.dart';
 import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_number_field.dart';
@@ -22,6 +24,8 @@ Finder _chip(String text) => holding(KChip, text);
 
 bool _chipEnabled(WidgetTester tester, String text) =>
     tester.widget<KChip>(_chip(text)).onTap != null;
+
+final _repeatOne = StateProvider<bool>((ref) => false);
 
 void main() {
   testWidgets('opens on the running screen when a timer runs', (tester) async {
@@ -324,6 +328,85 @@ void main() {
       expect(find.text('album này'), findsOneWidget);
       expect(find.text('Đang lặp một bài · dừng sau bài này'), findsOneWidget);
       expect(find.textContaining('còn 4 bài'), findsNothing);
+    });
+
+    group('end of queue under repeat one', () {
+      const line = 'Đang lặp một bài';
+
+      testWidgets('says so, with no count or time, short value stays', (
+        tester,
+      ) async {
+        await pumpSleepModal(
+          tester,
+          initial: runningEndOf(SleepTimerMode.endOfQueue),
+          queueRepeatsOne: _repeatOne,
+        );
+        await openSleepModal(tester);
+        final container = ProviderScope.containerOf(tester.element(modalOpen));
+        container.read(_repeatOne.notifier).state = true;
+        await tester.pump();
+        expect(find.text(line), findsOneWidget);
+        expect(find.textContaining('còn '), findsNothing);
+        expect(find.text('hàng đợi'), findsOneWidget);
+        expect(find.text('Đang lặp một bài · dừng sau bài này'), findsNothing);
+      });
+
+      double barFraction(WidgetTester tester) =>
+          tester.widget<KClockProgress>(find.byType(KClockProgress)).fraction;
+
+      testWidgets('not the last song: the bar stays full', (tester) async {
+        await pumpSleepModal(
+          tester,
+          initial: runningEndOf(SleepTimerMode.endOfQueue),
+          queueRepeatsOne: _repeatOne,
+        );
+        await openSleepModal(tester);
+        final container = ProviderScope.containerOf(tester.element(modalOpen));
+        expect(barFraction(tester), lessThan(1));
+        container.read(_repeatOne.notifier).state = true;
+        await tester.pump();
+        expect(barFraction(tester), 1);
+      });
+
+      testWidgets('the last song: stops after it, the bar counts down', (
+        tester,
+      ) async {
+        await pumpSleepModal(
+          tester,
+          initial: runningEndOf(SleepTimerMode.endOfQueue),
+          queueRepeatsOne: _repeatOne,
+          queueTracks: 1,
+        );
+        await openSleepModal(tester);
+        final container = ProviderScope.containerOf(tester.element(modalOpen));
+        container.read(_repeatOne.notifier).state = true;
+        await tester.pump();
+        expect(
+          find.text('Đang lặp một bài · dừng sau bài này'),
+          findsOneWidget,
+        );
+        expect(find.text(line), findsNothing);
+        expect(barFraction(tester), lessThan(1));
+      });
+
+      testWidgets('follows repeat on and off while open', (tester) async {
+        await pumpSleepModal(
+          tester,
+          initial: runningEndOf(SleepTimerMode.endOfQueue),
+          queueRepeatsOne: _repeatOne,
+        );
+        await openSleepModal(tester);
+        final container = ProviderScope.containerOf(tester.element(modalOpen));
+        expect(find.text('còn 7 bài · 29 phút'), findsOneWidget);
+        container.read(_repeatOne.notifier).state = true;
+        await tester.pump();
+        expect(find.text(line), findsOneWidget);
+        expect(find.text('còn 7 bài · 29 phút'), findsNothing);
+        container.read(_repeatOne.notifier).state = false;
+        await tester.pump();
+        expect(find.text(line), findsNothing);
+        expect(find.text('còn 7 bài · 29 phút'), findsOneWidget);
+      });
     });
 
     testWidgets('Đổi… shows the tiles with the running card', (tester) async {

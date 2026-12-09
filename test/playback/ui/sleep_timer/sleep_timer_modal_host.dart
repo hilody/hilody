@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/playback/state/sleep_estimates.dart';
@@ -149,6 +149,8 @@ List<Override> sleepEstimates({
   bool noAlbum = false,
   bool repeatsOne = false,
   Stream<AlbumRun?>? albumRuns,
+  int queueTracks = 7,
+  ProviderListenable<bool>? queueRepeatsOne,
 }) => [
   currentTrackLeftProvider.overrideWithValue(168),
   currentTrackPlayedProvider.overrideWithValue((played: 12, total: 180)),
@@ -168,8 +170,11 @@ List<Override> sleepEstimates({
         ),
   ),
   albumLeftProvider.overrideWithValue(const Duration(minutes: 14)),
+  queueRepeatsOneProvider.overrideWith(
+    (ref) => queueRepeatsOne == null ? false : ref.watch(queueRepeatsOne),
+  ),
   queueLeftProvider.overrideWithValue((
-    tracks: 7,
+    tracks: queueTracks,
     time: const Duration(minutes: 29),
   )),
 ];
@@ -214,11 +219,15 @@ Future<SleepModalHost> pumpSleepModal(
   bool noAlbum = false,
   bool repeatsOne = false,
   Stream<AlbumRun?>? albumRuns,
+  ProviderListenable<bool>? queueRepeatsOne,
+  int queueTracks = 7,
   SleepTimerState? initial,
+  bool play = true,
 }) async {
   final ui = await pumpWithPlayer(
     tester,
     const SizedBox(),
+    play: play,
     size: size,
     overrides: [
       sleepTimerProvider.overrideWith(FakeSleepTimer.new),
@@ -226,6 +235,8 @@ Future<SleepModalHost> pumpSleepModal(
         noAlbum: noAlbum,
         repeatsOne: repeatsOne,
         albumRuns: albumRuns,
+        queueRepeatsOne: queueRepeatsOne,
+        queueTracks: queueTracks,
       ),
     ],
   );

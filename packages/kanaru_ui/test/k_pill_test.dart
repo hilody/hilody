@@ -13,7 +13,7 @@ Widget _pill({
   FocusNode? focusNode,
   bool held = false,
   KPillPlacement placement = KPillPlacement.standard,
-  String? widest,
+  List<String> reserved = const [],
   String? tooltip,
 }) => Center(
   child: KPill(
@@ -23,7 +23,7 @@ Widget _pill({
     focusNode: focusNode,
     held: held,
     placement: placement,
-    widestLabel: widest,
+    reservedLabels: reserved,
     tooltip: tooltip,
     semanticLabel: 'Hẹn giờ ngủ: còn $label',
   ),
@@ -118,26 +118,43 @@ void main() {
     }
   });
 
-  testWidgets('width stays stable across label values with widestLabel', (
+  testWidgets('width stays stable across label values with reservedLabels', (
     tester,
   ) async {
     final widths = <double>[];
     for (final l in ['1', '11', '23:41', '2:05:09']) {
       await tester.pumpWidget(
-        host(_pill(label: l, onPressed: () {}, widest: '2:05:09')),
+        host(_pill(label: l, onPressed: () {}, reserved: const ['2:05:09'])),
       );
       widths.add(tester.getSize(find.byType(KPill)).width);
     }
     expect(widths.toSet(), hasLength(1));
   });
 
-  testWidgets('long label is ellipsised at 56', (tester) async {
+  testWidgets('the label box takes the widest of several reserved texts', (
+    tester,
+  ) async {
+    final widths = <double>[];
+    for (final l in ['7', '12', '34']) {
+      await tester.pumpWidget(
+        host(_pill(label: l, onPressed: () {}, reserved: const ['9999', '1'])),
+      );
+      widths.add(tester.getSize(find.byType(KPill)).width);
+    }
+    await tester.pumpWidget(
+      host(_pill(label: '1', onPressed: () {}, reserved: const ['9999'])),
+    );
+    expect(widths.toSet(), hasLength(1));
+    expect(tester.getSize(find.byType(KPill)).width, widths.first);
+  });
+
+  testWidgets('long label is ellipsised at 70', (tester) async {
     await tester.pumpWidget(
       host(_pill(label: 'Hết album này và hàng đợi dài', onPressed: () {})),
     );
     final text = tester.widget<Text>(find.byType(Text));
     expect(text.overflow, TextOverflow.ellipsis);
-    expect(tester.getSize(find.byType(Text)).width, lessThanOrEqualTo(56));
+    expect(tester.getSize(find.byType(Text)).width, lessThanOrEqualTo(70));
   });
 
   testWidgets('held turns the icon to onSurfaceVariant', (tester) async {
@@ -218,7 +235,7 @@ void main() {
       useWindow(tester, Size(width, 640));
       await tester.pumpWidget(
         host(
-          _pill(onPressed: () {}, label: '0:59', widest: '0:59'),
+          _pill(onPressed: () {}, label: '0:59', reserved: const ['0:59']),
           textScale: 2.0,
         ),
       );

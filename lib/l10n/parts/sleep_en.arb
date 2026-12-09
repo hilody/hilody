@@ -67,6 +67,7 @@
     }
   },
   "sleepTimerRepeatOneStops": "Repeating one track · stops after this one",
+  "sleepTimerRepeatingOne": "Repeating one track",
   "sleepTimerLeftTracksCapped": "{count}+ tracks left",
   "@sleepTimerLeftTracksCapped": {
     "placeholders": {
@@ -288,8 +289,18 @@
   "sleepTimerStatusEndQueue": "Pause at the end of the queue",
   "sleepTimerPillTrack": "Track",
   "sleepTimerPillAlbum": "Album",
-  "sleepTimerPillQueue": "Queue",
   "sleepTimerTileQueue": "Queue end",
+  "sleepTimerKindLeft": "{kind}, {left}",
+  "@sleepTimerKindLeft": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
   "sleepTimerEntryEndTrack": "end of this track",
   "sleepTimerEntryEndAlbum": "end of this album",
   "sleepTimerEntryEndQueue": "end of the queue",

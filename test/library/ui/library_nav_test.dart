@@ -68,7 +68,8 @@ void main() {
         );
         expect(
           find.descendant(of: sidebar, matching: find.byType(Divider)),
-          findsNWidgets(2),
+          // Two between the bands, one before theme, sleep timer and Settings.
+          findsNWidgets(3),
         );
       },
     );

@@ -236,4 +236,97 @@ void main() {
       expect(modalOpen, findsNothing);
     });
   });
+
+  group('no song, timer running', () {
+    Finder change() => holding(KModalButton, 'Đổi…');
+    bool changeEnabled(WidgetTester t) =>
+        t.widget<KModalButton>(change()).onPressed != null;
+
+    testWidgets('running screen, "Đổi…" disabled, taps do nothing', (
+      tester,
+    ) async {
+      await pumpSleepModal(tester, play: false, initial: runningMinutes());
+      await openSleepModal(tester);
+      expect(find.text('Tắt hẹn giờ'), findsOneWidget);
+      expect(changeEnabled(tester), isFalse);
+      await tester.tap(change(), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.text('Tắt hẹn giờ'), findsOneWidget);
+      expect(modalOpen, findsOneWidget);
+    });
+
+    testWidgets('−, + and pause keep working', (tester) async {
+      final host = await pumpSleepModal(
+        tester,
+        play: false,
+        initial: runningMinutes(),
+      );
+      await openSleepModal(tester);
+      await tapVisible(tester, holding(KStepButton, '+5'));
+      await tapVisible(tester, find.text('Tạm dừng đếm'));
+      expect(host.timer.calls, ['addMinutes:5', 'pauseCounting']);
+    });
+
+    testWidgets('"Tắt hẹn giờ" cancels and closes once', (tester) async {
+      final host = await pumpSleepModal(
+        tester,
+        play: false,
+        initial: runningMinutes(),
+      );
+      await openSleepModal(tester);
+      await tapVisible(tester, find.text('Tắt hẹn giờ'));
+      expect(host.timer.calls, ['cancel']);
+      expect(modalOpen, findsNothing);
+      expect(host.pops.pops, 1);
+    });
+
+    testWidgets(
+      'desktop: with "Đổi…" disabled, focus starts on "Tắt hẹn giờ"',
+      (tester) async {
+        await pumpSleepModal(
+          tester,
+          size: _desktop,
+          play: false,
+          initial: runningEndOf(SleepTimerMode.endOfTrack),
+        );
+        await openSleepModal(tester);
+        expect(changeEnabled(tester), isFalse);
+        expect(focusedWithin(tester, change()), isFalse);
+        expect(
+          focusedWithin(tester, holding(KModalButton, 'Tắt hẹn giờ')),
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets('a song starting while it is open enables "Đổi…"', (
+      tester,
+    ) async {
+      final host = await pumpSleepModal(
+        tester,
+        play: false,
+        initial: runningMinutes(),
+      );
+      await openSleepModal(tester);
+      expect(changeEnabled(tester), isFalse);
+      await host.ui.run(tester, host.ui.h.play);
+      await tester.pump();
+      expect(modalOpen, findsOneWidget);
+      expect(changeEnabled(tester), isTrue);
+    });
+
+    testWidgets('the song going away still closes it; "Đổi…" stays as seen '
+        'while it animates out', (tester) async {
+      final host = await pumpSleepModal(tester, initial: runningMinutes());
+      await openSleepModal(tester);
+      expect(changeEnabled(tester), isTrue);
+      await host.ui.run(tester, host.ui.h.c.clearQueue);
+      // One frame into the exit animation: still there, still enabled.
+      expect(modalOpen, findsOneWidget);
+      expect(changeEnabled(tester), isTrue);
+      await tester.pumpAndSettle();
+      expect(modalOpen, findsNothing);
+      expect(host.pops.pops, 1);
+    });
+  });
 }

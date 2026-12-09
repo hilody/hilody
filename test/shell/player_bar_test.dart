@@ -98,6 +98,26 @@ void main() {
       );
     });
 
+    testWidgets('1000 wide: the longest end-of-queue values do not overflow', (
+      tester,
+    ) async {
+      final host = await pumpWithPlayer(
+        tester,
+        _bar,
+        size: const Size(1000, 700),
+        overrides: [
+          sleepTimerProvider.overrideWith(FakeSleepTimer.new),
+          ...sleepEstimates(queueTracks: 1234),
+        ],
+      );
+      final timer =
+          host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer;
+      timer.set(runningEndOf(SleepTimerMode.endOfQueue));
+      await tester.pump();
+      expect(tester.widget<KPill>(find.byType(KPill)).label, '1234 tracks');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('under 1000 there is no entry at all', (tester) async {
       final timer = await pumpBar(tester, 999);
       timer.set(runningMinutes());

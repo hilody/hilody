@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/sleep_timer_state.dart';
 import 'package:kanaru/src/playback/state/sleep_estimates.dart';
@@ -10,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import 'sleep_timer_modal_host.dart';
 
 const _desktop = Size(1300, 800);
+
+final _repeatOne = StateProvider<bool>((ref) => false);
 
 void main() {
   testWidgets('shows the title, the hint, the sections and no running card', (
@@ -74,6 +78,37 @@ void main() {
       await tester.pump();
       expect(find.text('còn 4 bài'), findsOneWidget);
       expect(find.text(repeatText), findsNothing);
+    });
+  });
+
+  group('end of queue under repeat one', () {
+    testWidgets('the last song: the row says it stops after this song', (
+      tester,
+    ) async {
+      await pumpSleepModal(tester, queueRepeatsOne: _repeatOne, queueTracks: 1);
+      await openSleepModal(tester);
+      final container = ProviderScope.containerOf(tester.element(modalOpen));
+      container.read(_repeatOne.notifier).state = true;
+      await tester.pump();
+      expect(find.text('Đang lặp một bài · dừng sau bài này'), findsOneWidget);
+    });
+
+    testWidgets('the row says repeating, no count or time, and follows live', (
+      tester,
+    ) async {
+      await pumpSleepModal(tester, queueRepeatsOne: _repeatOne);
+      await openSleepModal(tester);
+      final container = ProviderScope.containerOf(tester.element(modalOpen));
+      expect(find.text('còn 7 bài · 29 phút'), findsOneWidget);
+      container.read(_repeatOne.notifier).state = true;
+      await tester.pump();
+      expect(find.text('Đang lặp một bài'), findsOneWidget);
+      expect(find.text('còn 7 bài · 29 phút'), findsNothing);
+      expect(find.text('Hết hàng đợi'), findsOneWidget);
+      container.read(_repeatOne.notifier).state = false;
+      await tester.pump();
+      expect(find.text('Đang lặp một bài'), findsNothing);
+      expect(find.text('còn 7 bài · 29 phút'), findsOneWidget);
     });
   });
 

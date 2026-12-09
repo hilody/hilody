@@ -21,6 +21,18 @@
   "appAiChat": "AI chat",
   "appSearch": "Search",
   "appRescan": "Rescan library",
+  "appSidebarThemeTip": "Theme: {current} · tap to switch to {next}",
+  "@appSidebarThemeTip": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "appSidebarSleepNoTrack": "Sleep timer, no song playing",
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",
@@ -3104,6 +3116,7 @@
     }
   },
   "sleepTimerRepeatOneStops": "Repeating one track · stops after this one",
+  "sleepTimerRepeatingOne": "Repeating one track",
   "sleepTimerLeftTracksCapped": "{count}+ tracks left",
   "@sleepTimerLeftTracksCapped": {
     "placeholders": {
@@ -3325,8 +3338,18 @@
   "sleepTimerStatusEndQueue": "Pause at the end of the queue",
   "sleepTimerPillTrack": "Track",
   "sleepTimerPillAlbum": "Album",
-  "sleepTimerPillQueue": "Queue",
   "sleepTimerTileQueue": "Queue end",
+  "sleepTimerKindLeft": "{kind}, {left}",
+  "@sleepTimerKindLeft": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
   "sleepTimerEntryEndTrack": "end of this track",
   "sleepTimerEntryEndAlbum": "end of this album",
   "sleepTimerEntryEndQueue": "end of the queue",

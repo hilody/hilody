@@ -81,6 +81,23 @@ void main() {
     expect(t.leftTracks(100, capped: true), 'còn 100+ bài');
   });
 
+  testWidgets('end-of-queue line: counts, or repeat one without any', (
+    tester,
+  ) async {
+    const queue = (tracks: 7, time: Duration(minutes: 29));
+    final t = await texts(tester);
+    expect(t.queueRunLine(queue, repeatsOne: false), 'còn 7 bài · 29 phút');
+    expect(t.queueRunLine(queue, repeatsOne: true), 'Đang lặp một bài');
+    final en = await texts(tester, locale: 'en');
+    expect(en.queueRunLine(queue, repeatsOne: true), 'Repeating one track');
+    const last = (tracks: 1, time: Duration(minutes: 3));
+    expect(
+      t.queueRunLine(last, repeatsOne: true),
+      'Đang lặp một bài · dừng sau bài này',
+    );
+    expect(t.queueRunLine(last, repeatsOne: false), 'còn 1 bài · 3 phút');
+  });
+
   testWidgets('status counts seconds, the reader text counts minutes', (
     tester,
   ) async {
@@ -110,6 +127,82 @@ void main() {
       t.entryLabel(held, minutePrecision: true),
       'Hẹn giờ ngủ: còn 24 phút (tạm dừng đếm)',
     );
+  });
+
+  group('end of the queue', () {
+    const queue = SleepTimerState(mode: SleepTimerMode.endOfQueue);
+
+    testWidgets('the songs left, the kind still named', (tester) async {
+      final t = await texts(tester);
+      const short = (left: 7, total: 12);
+      expect(t.pillLabel(queue, queue: short), '7 bài');
+      expect(
+        t.entryLabel(queue, minutePrecision: true, queue: short),
+        'Hẹn giờ ngủ: hết hàng đợi, còn 7 bài',
+      );
+      expect(
+        t.entryStatusTooltip(queue, queue: short),
+        'Hẹn giờ ngủ: Tạm dừng khi hết hàng đợi, còn 7 bài',
+      );
+      expect(t.statusText(queue), 'Tạm dừng khi hết hàng đợi');
+    });
+
+    testWidgets('unknown count or repeat one: "Cuối hàng", kind only', (
+      tester,
+    ) async {
+      final t = await texts(tester);
+      for (final short in [null, (left: null, total: 12)]) {
+        expect(t.pillLabel(queue, queue: short), 'Cuối hàng');
+        expect(t.entryLabel(queue, queue: short), 'Hẹn giờ ngủ: hết hàng đợi');
+        expect(
+          t.entryStatusTooltip(queue, queue: short),
+          'Hẹn giờ ngủ: Tạm dừng khi hết hàng đợi',
+        );
+      }
+    });
+
+    testWidgets('English: "1 track", "7 tracks", "1234 tracks"', (
+      tester,
+    ) async {
+      final t = await texts(tester, locale: 'en');
+      expect(t.pillLabel(queue, queue: (left: 1, total: 5)), '1 track');
+      expect(t.pillLabel(queue, queue: (left: 7, total: 12)), '7 tracks');
+      expect(
+        t.pillLabel(queue, queue: (left: 1234, total: 2000)),
+        '1234 tracks',
+      );
+      expect(t.pillLabel(queue), 'Queue end');
+      expect(
+        t.entryLabel(queue, queue: (left: 1, total: 5)),
+        'Sleep timer: end of the queue, 1 track left',
+      );
+    });
+
+    testWidgets('1000+ songs, Vietnamese', (tester) async {
+      final t = await texts(tester);
+      expect(t.pillLabel(queue, queue: (left: 1234, total: 2000)), '1234 bài');
+    });
+
+    testWidgets('the reserved texts follow the queue length, not the songs '
+        'left, and include the fallback', (tester) async {
+      final t = await texts(tester);
+      List<String> reserved(int total) =>
+          t.reserved(queue, queueTotal: total).texts;
+      expect(reserved(7), ['9 bài', 'Cuối hàng']);
+      expect(reserved(12), ['99 bài', 'Cuối hàng']);
+      expect(reserved(1234), ['9999 bài', 'Cuối hàng']);
+      expect(reserved(123456), ['999999 bài', 'Cuối hàng']);
+      expect(t.reserved(queue).texts, ['9 bài', 'Cuối hàng']);
+      // Same list, same value: a select does not rebuild.
+      expect(
+        t.reserved(queue, queueTotal: 1234),
+        t.reserved(queue, queueTotal: 5000),
+      );
+      expect(
+        t.reserved(queue, queueTotal: 1234),
+        isNot(t.reserved(queue, queueTotal: 12345)),
+      );
+    });
   });
 
   testWidgets('tracks and end-of modes', (tester) async {

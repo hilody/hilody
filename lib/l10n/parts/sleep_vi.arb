@@ -67,6 +67,7 @@
     }
   },
   "sleepTimerRepeatOneStops": "Đang lặp một bài · dừng sau bài này",
+  "sleepTimerRepeatingOne": "Đang lặp một bài",
   "sleepTimerLeftTracksCapped": "còn {count}+ bài",
   "@sleepTimerLeftTracksCapped": {
     "placeholders": {
@@ -288,8 +289,18 @@
   "sleepTimerStatusEndQueue": "Tạm dừng khi hết hàng đợi",
   "sleepTimerPillTrack": "Bài",
   "sleepTimerPillAlbum": "Album",
-  "sleepTimerPillQueue": "Hàng đợi",
   "sleepTimerTileQueue": "Cuối hàng",
+  "sleepTimerKindLeft": "{kind}, {left}",
+  "@sleepTimerKindLeft": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
   "sleepTimerEntryEndTrack": "hết bài này",
   "sleepTimerEntryEndAlbum": "hết album này",
   "sleepTimerEntryEndQueue": "hết hàng đợi",

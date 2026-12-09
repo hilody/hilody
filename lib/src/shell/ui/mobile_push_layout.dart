@@ -35,6 +35,9 @@ class MobilePushLayout extends ConsumerStatefulWidget {
 
 class _MobilePushLayoutState extends ConsumerState<MobilePushLayout>
     with SingleTickerProviderStateMixin {
+  /// One policy for the sidebar's traversal group (it keeps arrow-key history).
+  final _sidebarTraversal = ReadingOrderTraversalPolicy();
+
   // Unbounded: the gentle spring does not overshoot, but the bouncy ones
   // would, and the helper's contract asks for it.
   late final AnimationController _controller = AnimationController.unbounded(
@@ -84,7 +87,9 @@ class _MobilePushLayoutState extends ConsumerState<MobilePushLayout>
               children: [
                 // Mounted only while open or moving: a closed sidebar costs
                 // nothing on a re-theme. It holds no state worth keeping (the
-                // nav list's scroll offset restarts at the top).
+                // nav list's scroll offset restarts at the top; the shell keys
+                // the sidebar by opening so it also restarts when it opens
+                // again while still sliding away).
                 if (open || t > 0)
                   Align(
                     alignment: Alignment.centerLeft,
@@ -93,11 +98,18 @@ class _MobilePushLayoutState extends ConsumerState<MobilePushLayout>
                         -MobilePushLayout.sidebarShift * (1 - t),
                         0,
                       ),
-                      child: widget.sidebar,
+                      // Its own traversal group: without one the sidebar's
+                      // nodes are sorted in the same bucket as the content's
+                      // group node, whose rect spans the window, which turns
+                      // Tab into left-edge order.
+                      child: FocusTraversalGroup(
+                        policy: _sidebarTraversal,
+                        child: widget.sidebar,
+                      ),
                     ),
                   ),
                 Transform.translate(
-                  offset: Offset(MobileSidebar.width * t, 0),
+                  offset: Offset(MobileSidebar.extentOf(context) * t, 0),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(
                       MobilePushLayout.contentRadius * t,

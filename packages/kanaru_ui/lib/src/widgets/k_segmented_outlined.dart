@@ -67,6 +67,10 @@ class KSegmentedOutlined<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    assert(
+      segments.every((s) => s.icon == null),
+      'an outlined segmented control shows text, not icons',
+    );
     final scheme = Theme.of(context).colorScheme;
     final stroke = BorderSide(color: scheme.outline);
     final last = segments.length - 1;

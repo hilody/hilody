@@ -17,9 +17,11 @@ import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/platform/domain/settings_store.dart';
 import 'package:kanaru/src/shell/ui/mobile_shell.dart';
+import 'package:kanaru/src/router/ui/kanaru_app.dart' show KanaruApp;
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/app_harness.dart';
 import '../support/memory_settings_store.dart';
 import '../support/nav_fixture.dart';
@@ -53,6 +55,10 @@ Future<void> _pump(
   FakeScanCommands? scanner,
   ScanStatus scan = const ScanIdle(),
 }) async {
+  // A second app in one test replaces the first: take the first down fully,
+  // so the autoDispose providers the sidebar watches finish disposing (a
+  // timer each) instead of leaving one pending at the end of the test.
+  if (find.byType(KanaruApp).evaluate().isNotEmpty) await unmountApp(tester);
   await pumpKanaruApp(
     tester,
     width: width,
@@ -96,11 +102,22 @@ void main() {
         expect(y, greaterThan(previous ?? -1), reason: label);
         previous = y;
       }
-      // Alpha|Beta and Beta|Gamma change band; Gamma|Soon share one.
-      expect(
-        find.descendant(of: sidebar, matching: find.byType(Divider)),
-        findsNWidgets(2),
-      );
+      // Alpha|Beta and Beta|Gamma change band; Gamma|Soon share one; one more
+      // divider sets off the last group (Gear, theme, sleep timer, Settings).
+      final dividers = find
+          .descendant(of: sidebar, matching: find.byType(Divider))
+          .evaluate()
+          .map(
+            (e) => tester.getTopLeft(find.byElementPredicate((x) => x == e)).dy,
+          )
+          .toList();
+      expect(dividers, hasLength(3));
+      double y(String label) => tester
+          .getTopLeft(find.descendant(of: sidebar, matching: find.text(label)))
+          .dy;
+      expect(dividers[0], inExclusiveRange(y('Alpha'), y('Beta')));
+      expect(dividers[1], inExclusiveRange(y('Beta'), y('Gamma')));
+      expect(dividers[2], inExclusiveRange(y('Soon'), y('Gear')));
     });
 
     testWidgets(

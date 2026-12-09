@@ -21,6 +21,18 @@
   "appAiChat": "Trò chuyện AI",
   "appSearch": "Tìm kiếm",
   "appRescan": "Quét lại thư viện",
+  "appSidebarThemeTip": "Chủ đề: {current} · bấm để đổi sang {next}",
+  "@appSidebarThemeTip": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "appSidebarSleepNoTrack": "Hẹn giờ ngủ, chưa có bài đang phát",
   "scanSetupWelcomeTitle": "Chào mừng đến Hilody",
   "scanSetupWelcomeSubtitle": "Thiết lập vài thứ cơ bản. Đổi lại được trong Cài đặt bất cứ lúc nào.",
   "scanSetupPermissionsTitle": "Quyền truy cập",
@@ -3091,6 +3103,7 @@
     }
   },
   "sleepTimerRepeatOneStops": "Đang lặp một bài · dừng sau bài này",
+  "sleepTimerRepeatingOne": "Đang lặp một bài",
   "sleepTimerLeftTracksCapped": "còn {count}+ bài",
   "@sleepTimerLeftTracksCapped": {
     "placeholders": {
@@ -3312,8 +3325,18 @@
   "sleepTimerStatusEndQueue": "Tạm dừng khi hết hàng đợi",
   "sleepTimerPillTrack": "Bài",
   "sleepTimerPillAlbum": "Album",
-  "sleepTimerPillQueue": "Hàng đợi",
   "sleepTimerTileQueue": "Cuối hàng",
+  "sleepTimerKindLeft": "{kind}, {left}",
+  "@sleepTimerKindLeft": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
   "sleepTimerEntryEndTrack": "hết bài này",
   "sleepTimerEntryEndAlbum": "hết album này",
   "sleepTimerEntryEndQueue": "hết hàng đợi",

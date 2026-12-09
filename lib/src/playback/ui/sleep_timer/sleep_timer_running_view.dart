@@ -30,7 +30,9 @@ class SleepTimerRunningView extends ConsumerWidget {
 
   /// "Tắt hẹn giờ": cancels the timer and closes the modal.
   final VoidCallback onOff;
-  final VoidCallback onChange;
+
+  /// "Đổi…". Null = disabled: nothing is loaded, so there is nothing to set.
+  final VoidCallback? onChange;
 
   /// The state to show instead of the live one: the modal is closing, and
   /// the screen keeps its content while the route animates out.
@@ -175,10 +177,13 @@ class _RunningClock extends ConsumerWidget {
         word = l10n.sleepTimerWordAlbum;
       default:
         final queue = ref.watch(queueLeftProvider);
-        left = queue?.time;
+        final repeatsOne = ref.watch(queueRepeatsOneProvider);
+        left = queue == null
+            ? null
+            : queueBarTime(queue, repeatsOne: repeatsOne);
         leftText = queue == null
             ? null
-            : texts.leftTracks(queue.tracks, time: queue.time);
+            : texts.queueRunLine(queue, repeatsOne: repeatsOne);
         word = l10n.sleepTimerWordQueue;
     }
     final startedAt = s.startedAt;

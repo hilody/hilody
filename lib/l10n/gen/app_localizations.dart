@@ -218,6 +218,18 @@ abstract class AppLocalizations {
   /// **'Rescan library'**
   String get appRescan;
 
+  /// No description provided for @appSidebarThemeTip.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme: {current} · tap to switch to {next}'**
+  String appSidebarThemeTip(String current, String next);
+
+  /// No description provided for @appSidebarSleepNoTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer, no song playing'**
+  String get appSidebarSleepNoTrack;
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:
@@ -6550,6 +6562,12 @@ abstract class AppLocalizations {
   /// **'Repeating one track · stops after this one'**
   String get sleepTimerRepeatOneStops;
 
+  /// No description provided for @sleepTimerRepeatingOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeating one track'**
+  String get sleepTimerRepeatingOne;
+
   /// No description provided for @sleepTimerLeftTracksCapped.
   ///
   /// In en, this message translates to:
@@ -6880,17 +6898,17 @@ abstract class AppLocalizations {
   /// **'Album'**
   String get sleepTimerPillAlbum;
 
-  /// No description provided for @sleepTimerPillQueue.
-  ///
-  /// In en, this message translates to:
-  /// **'Queue'**
-  String get sleepTimerPillQueue;
-
   /// No description provided for @sleepTimerTileQueue.
   ///
   /// In en, this message translates to:
   /// **'Queue end'**
   String get sleepTimerTileQueue;
+
+  /// No description provided for @sleepTimerKindLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind}, {left}'**
+  String sleepTimerKindLeft(String kind, String left);
 
   /// No description provided for @sleepTimerEntryEndTrack.
   ///

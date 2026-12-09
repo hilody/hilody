@@ -18,5 +18,17 @@
   "appKeymap": "Keyboard shortcuts",
   "appAiChat": "AI chat",
   "appSearch": "Search",
-  "appRescan": "Rescan library"
+  "appRescan": "Rescan library",
+  "appSidebarThemeTip": "Theme: {current} · tap to switch to {next}",
+  "@appSidebarThemeTip": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "appSidebarSleepNoTrack": "Sleep timer, no song playing"
 }

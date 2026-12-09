@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/playback_providers.dart';
+import '../../state/sleep_estimates.dart';
 import '../../state/sleep_timer_provider.dart';
 import 'sleep_timer_return_focus.dart';
 import 'sleep_timer_texts.dart';
@@ -88,15 +89,16 @@ class _RunningPill extends ConsumerWidget {
     final s = ref.watch(sleepTimerProvider);
     if (!s.active) return const SizedBox.shrink();
     final texts = SleepTimerTexts.of(context);
+    final queue = ref.watch(queueEndShortProvider);
     return KPill(
       icon: KIcons.sleepTimerActive,
-      label: texts.pillLabel(s),
-      widestLabel: texts.widestPillLabel(s),
+      label: texts.pillLabel(s, queue: queue),
+      reservedLabels: texts.reserved(s, queueTotal: queue?.total).texts,
       held: s.countingPaused,
       placement: placement,
       focusNode: focusNode,
-      tooltip: texts.entryStatusTooltip(s),
-      semanticLabel: texts.entryLabel(s, minutePrecision: true),
+      tooltip: texts.entryStatusTooltip(s, queue: queue),
+      semanticLabel: texts.entryLabel(s, minutePrecision: true, queue: queue),
       onPressed: onPressed,
     );
   }
@@ -107,7 +109,7 @@ class _RunningPill extends ConsumerWidget {
 /// timer runs, in every mode, the filled timer with a dot and the short value
 /// as its caption (`23:41`, `3 bài`, `Album`). Whether captions show is the
 /// row's rule ([KActionTileRow]), which measures the idle caption and
-/// [SleepTimerTexts.widestPillLabel].
+/// [SleepTimerTexts.reserved].
 ///
 /// The tile never leaves the tree, so focus always returns to it when the modal
 /// closes, also after Tắt. It is disabled while no track is loaded.
@@ -135,6 +137,7 @@ class _SleepTimerTileState extends ConsumerState<SleepTimerTile> {
   Widget build(BuildContext context) {
     final hasTrack = ref.watch(hasCurrentTrackProvider);
     final s = ref.watch(sleepTimerProvider);
+    final queue = ref.watch(queueEndShortProvider);
     final texts = SleepTimerTexts.of(context);
     final onPressed = hasTrack ? _open : null;
     if (!s.active) {
@@ -148,11 +151,11 @@ class _SleepTimerTileState extends ConsumerState<SleepTimerTile> {
     }
     return KActionTile(
       glyph: KDotIcon(icon: KIcons.sleepTimerActive, held: s.countingPaused),
-      caption: texts.tileCaption(s),
+      caption: texts.pillLabel(s, queue: queue),
       active: true,
       held: s.countingPaused,
-      tooltip: texts.entryLabel(s),
-      semanticLabel: texts.entryLabel(s, minutePrecision: true),
+      tooltip: texts.entryLabel(s, queue: queue),
+      semanticLabel: texts.entryLabel(s, minutePrecision: true, queue: queue),
       focusNode: _focus.node,
       onPressed: onPressed,
     );

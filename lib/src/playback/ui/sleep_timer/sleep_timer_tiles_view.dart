@@ -194,7 +194,12 @@ class _EndOfQueueRow extends ConsumerWidget {
       title: Text(texts.l10n.sleepTimerEndOfQueue),
       subtitle: left == null
           ? null
-          : Text(texts.leftTracks(left.tracks, time: left.time)),
+          : Text(
+              texts.queueRunLine(
+                left,
+                repeatsOne: ref.watch(queueRepeatsOneProvider),
+              ),
+            ),
       leading: const Icon(KIcons.queue),
       onTap: () => onStart((t) => t.startEndOfQueue()),
     );

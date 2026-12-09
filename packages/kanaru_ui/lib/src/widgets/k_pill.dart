@@ -12,7 +12,9 @@ import 'k_press_surface.dart';
 /// bar's is 36.
 enum KPillPlacement { standard, playerBar }
 
-const double _kMaxLabel = 56;
+/// Fits "1234 tracks" (69.8 dp in the bundled Nunito at 100 % text), the
+/// widest end-of-queue value the sleep timer reserves.
+const double _kMaxLabel = 70;
 
 /// Stadium with an icon and a short label (the sleep timer's "Dừng lúc 23:40"
 /// and its running indicator).
@@ -21,13 +23,14 @@ const double _kMaxLabel = 56;
 /// shells and 32 on desktop. With [onPressed] it is a button: [focusNode] is
 /// kept across label changes, hover 8 %, press 10 %, keyboard focus ring 2.
 ///
-/// The label of a button pill (the ticking indicator) is capped at 56 dp
+/// The label of a button pill (the ticking indicator) is capped at 70 dp
 /// (scaled with the text) so it stays small; an info pill shows its whole
 /// label on one line (two from 200 % text) and gets an ellipsis only when its
 /// parent is narrower.
 ///
-/// [widestLabel] is the widest string the label will ever show; the label box
-/// never gets narrower than it, so a ticking label does not relayout its
+/// [reservedLabels] are the strings the label may show; the label box never
+/// gets narrower than the widest of them (laid out invisibly, so the real
+/// font decides), so a ticking label does not relayout its
 /// neighbours. [held] draws the icon in `onSurfaceVariant` (a paused state).
 /// [semanticLabel] is spoken instead of the label (minute precision comes
 /// from the caller).
@@ -40,7 +43,7 @@ class KPill extends StatelessWidget {
     this.focusNode,
     this.tooltip,
     this.semanticLabel,
-    this.widestLabel,
+    this.reservedLabels = const [],
     this.held = false,
     this.placement = KPillPlacement.standard,
   });
@@ -51,7 +54,7 @@ class KPill extends StatelessWidget {
   final FocusNode? focusNode;
   final String? tooltip;
   final String? semanticLabel;
-  final String? widestLabel;
+  final List<String> reservedLabels;
   final bool held;
   final KPillPlacement placement;
 
@@ -118,8 +121,8 @@ class KPill extends StatelessWidget {
               child: Stack(
                 alignment: AlignmentDirectional.centerStart,
                 children: [
-                  if (widestLabel != null)
-                    Opacity(opacity: 0, child: text(widestLabel!)),
+                  for (final r in reservedLabels)
+                    Opacity(opacity: 0, child: text(r)),
                   text(label),
                 ],
               ),

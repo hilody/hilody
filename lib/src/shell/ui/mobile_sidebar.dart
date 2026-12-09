@@ -1,13 +1,18 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../l10n/gen/app_localizations.dart';
 import '../../extension/state/registry_entries.dart';
+import '../state/mobile_sidebar_state.dart';
 import 'nav_groups.dart';
+import 'sidebar_list.dart';
+import 'sidebar_tail.dart';
 
-/// Contents of the mobile push sidebar: logo and name, the nav list with group
-/// dividers, Settings pinned at the foot. 256 dp wide.
-class MobileSidebar extends StatelessWidget {
+/// Contents of the mobile push sidebar: one scrolling list of logo and name,
+/// the nav items, theme, sleep timer and Settings. 256 dp wide, plus the left
+/// system inset (a notch in landscape): the content stays 256 wide and the page
+/// slides by the sum.
+class MobileSidebar extends ConsumerWidget {
   const MobileSidebar({
     super.key,
     required this.items,
@@ -15,7 +20,12 @@ class MobileSidebar extends StatelessWidget {
     required this.onSelect,
   });
 
+  /// Width of the sidebar's content, without the inset.
   static const double width = 256;
+
+  /// How far the sidebar reaches (and the page slides) in [context].
+  static double extentOf(BuildContext context) =>
+      width + MediaQuery.paddingOf(context).left;
 
   /// Items to list, in nav order (callers drop those with `sidebar == false`).
   final List<NavItem> items;
@@ -23,48 +33,49 @@ class MobileSidebar extends StatelessWidget {
   final ValueChanged<NavItem> onSelect;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final inset = MediaQuery.paddingOf(context);
     final parts = splitNavItems(items);
+    Widget row(NavItem item, {FocusNode? focusNode}) => SidebarNavRow(
+      item: item,
+      selected: item.id == selectedId,
+      expanded: true,
+      leadingInset: KSpace.x4,
+      soonAsText: true,
+      onSelect: onSelect,
+      focusNode: focusNode,
+    );
     return SizedBox(
-      width: width,
+      width: width + inset.left,
       child: ColoredBox(
-        color: scheme.surfaceContainerLow,
-        child: SafeArea(
-          right: false,
-          child: Padding(
-            padding: const EdgeInsets.all(KSpace.x3),
-            child: Column(
-              children: [
-                const _Head(),
-                Expanded(
-                  child: ListView(
-                    children: [
-                      for (var i = 0; i < parts.main.length; i++) ...[
-                        if (startsNavGroup(parts.main, i))
-                          const Padding(
-                            padding: EdgeInsets.symmetric(
-                              vertical: KSpace.x1,
-                              horizontal: KSpace.x3,
-                            ),
-                            child: Divider(height: 1),
-                          ),
-                        _Row(
-                          item: parts.main[i],
-                          selected: parts.main[i].id == selectedId,
-                          onSelect: onSelect,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                for (final item in parts.footer)
-                  _Row(
-                    item: item,
-                    selected: item.id == selectedId,
-                    onSelect: onSelect,
-                  ),
-              ],
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        // Top and left are outside the scroll; the bottom inset is inside it,
+        // so the last row can stop above the gesture area.
+        child: Padding(
+          padding: EdgeInsets.only(left: inset.left, top: inset.top),
+          child: SidebarList(
+            head: const _Head(),
+            items: parts.main,
+            rowBuilder: row,
+            padding: EdgeInsets.fromLTRB(
+              KSpace.x3,
+              KSpace.x3,
+              KSpace.x3,
+              inset.bottom + KSpace.x2,
+            ),
+            tail: SidebarTail(
+              footer: parts.footer,
+              rowBuilder: row,
+              expanded: true,
+              leadingInset: KSpace.x4,
+              themeAsSegments: true,
+              // The row goes with the sidebar, which slides away at this tap:
+              // focus returns to the menu button that opened it.
+              sleepKeepsFocus: false,
+              sleepFallbackFocus: () =>
+                  ref.read(mobileSidebarOpenProvider.notifier).openedFrom,
+              beforeSleepOpen: () =>
+                  ref.read(mobileSidebarOpenProvider.notifier).close(),
             ),
           ),
         ),
@@ -85,51 +96,17 @@ class _Head extends StatelessWidget {
         children: [
           const SizedBox(width: KSpace.x3),
           const KanaruLogo(size: KIconSize.lg),
-          Text('Hilody', style: Theme.of(context).textTheme.titleMedium),
+          // Flexible: at a large text size the name gives way instead of
+          // running out of the 232 dp.
+          Flexible(
+            child: Text(
+              'Hilody',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
         ],
-      ),
-    );
-  }
-}
-
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.item,
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final NavItem item;
-  final bool selected;
-  final ValueChanged<NavItem> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    final label = item.label(context);
-    final soon = AppLocalizations.of(context).appComingSoon;
-    final enabled = !item.comingSoon;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: KSpace.x1),
-      child: KNavRow(
-        icon: item.icon,
-        selectedIcon: item.selectedIcon,
-        label: label,
-        semanticLabel: enabled ? null : '$label, $soon',
-        selected: selected,
-        leadingInset: KSpace.x4,
-        onTap: enabled ? () => onSelect(item) : null,
-        trailing: enabled
-            ? null
-            : Padding(
-                padding: const EdgeInsets.only(right: KSpace.x3),
-                child: Text(
-                  soon,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface
-                        .withValues(alpha: 0.38),
-                  ),
-                ),
-              ),
       ),
     );
   }

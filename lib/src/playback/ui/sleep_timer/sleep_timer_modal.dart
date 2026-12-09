@@ -46,9 +46,15 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal>
   SleepTimerState? _frozen;
   SleepTimerState? _lastActive;
 
+  /// Whether a song is loaded: "Đổi…" needs one. Stops following once the
+  /// modal closes through [requestModalClose] (the track going away is what
+  /// closes it); a close by Esc, Back or the scrim does not freeze it.
+  late bool _hasTrack;
+
   @override
   void initState() {
     super.initState();
+    _hasTrack = ref.read(hasCurrentTrackProvider);
     _screen = ref.read(sleepTimerProvider).active
         ? _Screen.running
         : _Screen.tiles;
@@ -66,7 +72,11 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal>
     });
     // No track, no timer entry: the modal has nothing to set.
     ref.listenManual(hasCurrentTrackProvider, (_, has) {
-      if (!has) requestModalClose();
+      if (!has) {
+        requestModalClose();
+      } else if (!closing) {
+        setState(() => _hasTrack = true);
+      }
     });
     _focusScreen();
   }
@@ -118,7 +128,6 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal>
       (_focus.plus, s.mode == SleepTimerMode.minutes || s.canAddTrack),
       (_focus.pause, s.mode == SleepTimerMode.minutes),
       (_focus.off, true),
-      (_focus.change, true),
     ];
     for (final (node, enabled) in candidates) {
       if (enabled && node.canRequestFocus && node.context != null) {
@@ -201,7 +210,7 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal>
           announcer: _announcer,
           frozen: _frozen,
           onOff: _turnOff,
-          onChange: _change,
+          onChange: _hasTrack ? _change : null,
         ),
       },
     );

@@ -219,10 +219,10 @@ file per concern (`*_registration.dart`), so lanes never share a file.
 | `order` | Desktop sidebar order (ascending, ties keep registration order). |
 | `mobileOrder` | Position in the mobile bottom bar; defaults to `order`. |
 | `mobileTab` | Shown in the mobile bottom bar (default true). The bar exists only below 600 dp wide (after the system side insets); from 600 it is gone and the item is reached from the sidebar (menu button). |
-| `footer` | Desktop: pinned at the foot of the sidebar (Settings). |
+| `footer` | Sidebars: listed after the theme control and the sleep timer row, at the end of the one scrolling list (Settings). Mobile: also a bottom-bar button. |
 | `pushed` | Opens above the shell as a full page with its own back. Settings is not pushed: it is a footer branch (see below). |
 | `parentId` | A child item: its route nests under the parent's tab route. Not a branch, not in the mobile bar. |
-| `sidebar` | Listed in the desktop sidebar (default true; Search is false). |
+| `sidebar` | Listed in the sidebars (default true; Search is false). |
 | `comingSoon` | Dimmed "coming soon" entry, not selectable, needs no route. |
 | `onSelect` | Runs instead of navigating to `path`; needs no route at `path`. |
 
@@ -262,7 +262,7 @@ stays with no button highlighted.
 
 ### Nav order bands
 
-The desktop sidebar draws a divider wherever `order ~/ 100` changes between
+Both sidebars draw a divider wherever `order ~/ 100` changes between
 neighbours, so pick `order` by band:
 
 | Band | Orders | Items |

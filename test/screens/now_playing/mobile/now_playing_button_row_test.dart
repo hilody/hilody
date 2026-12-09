@@ -39,6 +39,7 @@ Future<UiHost> _openVi(
   WidgetTester tester, {
   double width = 412,
   double textScale = 1,
+  int? queueTracks,
 }) => pumpWithPlayer(
   tester,
   Builder(
@@ -56,7 +57,7 @@ Future<UiHost> _openVi(
   ),
   overrides: [
     sleepTimerProvider.overrideWith(FakeSleepTimer.new),
-    ...sleepEstimates(),
+    ...sleepEstimates(queueTracks: queueTracks ?? 7),
   ],
   size: Size(width, 915),
   textScale: textScale,
@@ -228,6 +229,24 @@ void main() {
     }
 
     for (final width in [412.0, 360.0]) {
+      testWidgets('at $width dp a four-digit queue ("1234 bài") and the '
+          '"Cuối hàng" it falls back to keep all four captions', (
+        tester,
+      ) async {
+        final host = await _openVi(tester, width: width, queueTracks: 1234);
+        _timer(host).set(runningEndOf(SleepTimerMode.endOfQueue));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(captionsShown(tester), [
+          'Hàng đợi',
+          'Hỏi AI',
+          '1234 bài',
+          'Âm thanh',
+        ]);
+      });
+    }
+
+    for (final width in [412.0, 360.0]) {
       testWidgets('at $width dp and 100 %: every caption of every sleep '
           'state shows and nothing moves between states', (tester) async {
         final host = await _open(tester, width: width);
@@ -248,7 +267,7 @@ void main() {
           (runningMinutes(remaining: const Duration(hours: 12)), '12:00:00'),
           (runningTracks(), '3 tracks'),
           (runningEndOf(SleepTimerMode.endOfAlbum), 'Album'),
-          (runningEndOf(SleepTimerMode.endOfQueue), 'Queue end'),
+          (runningEndOf(SleepTimerMode.endOfQueue), '7 tracks'),
         ]) {
           _timer(host).set(state);
           await tester.pump();
@@ -267,7 +286,7 @@ void main() {
       });
 
       testWidgets('at $width dp the Vietnamese captions, "1:29:41", '
-          '"12:00:00" and "Cuối hàng" fit', (tester) async {
+          '"12:00:00" and "7 bài" fit', (tester) async {
         final host = await _openVi(tester, width: width);
         expect(captionsShown(tester), [
           'Hàng đợi',
@@ -283,7 +302,7 @@ void main() {
             '1:29:41',
           ),
           (runningMinutes(remaining: const Duration(hours: 12)), '12:00:00'),
-          (runningEndOf(SleepTimerMode.endOfQueue), 'Cuối hàng'),
+          (runningEndOf(SleepTimerMode.endOfQueue), '7 bài'),
         ]) {
           _timer(host).set(state);
           await tester.pump();

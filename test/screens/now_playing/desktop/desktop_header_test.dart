@@ -41,12 +41,17 @@ List<Override> _lyricsOverrides() => [
   trackLyricsProvider.overrideWith((ref, id) => LyricsShown(syncedLyrics(2))),
 ];
 
-Future<DesktopHost> _open(WidgetTester tester) async {
+Future<DesktopHost> _open(
+  WidgetTester tester, {
+  Size size = const Size(1280, 800),
+  int queueTracks = 7,
+}) async {
   final host = await pumpDesktopShell(
     tester,
+    size: size,
     overrides: [
       sleepTimerProvider.overrideWith(FakeSleepTimer.new),
-      ...sleepEstimates(),
+      ...sleepEstimates(queueTracks: queueTracks),
       ..._lyricsOverrides(),
       songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
     ],
@@ -204,6 +209,25 @@ void main() {
     final x = _x(tester, _in(header, find.byType(KPill)));
     expect(x, greaterThan(_x(tester, _in(header, find.byType(RepeatButton)))));
     expect(x, lessThan(_x(tester, _in(header, find.byType(VolumeControl)))));
+  });
+
+  testWidgets('the longest end-of-queue value fits the header at 1200 wide', (
+    tester,
+  ) async {
+    final host = await _open(
+      tester,
+      size: const Size(1200, 800),
+      queueTracks: 1234,
+    );
+    (host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer).set(
+      runningEndOf(SleepTimerMode.endOfQueue),
+    );
+    await tester.pump();
+    expect(
+      tester.widget<KPill>(_in(header, find.byType(KPill))).label,
+      '1234 tracks',
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the header is 64 dp tall', (tester) async {

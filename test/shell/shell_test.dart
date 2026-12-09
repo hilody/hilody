@@ -6,6 +6,9 @@ import 'package:kanaru/kanaru.dart';
 import 'package:kanaru/src/router/app_router.dart';
 import 'package:kanaru/src/shell/ui/mobile_shell.dart';
 
+import 'package:kanaru/src/router/ui/kanaru_app.dart' show KanaruApp;
+
+import '../library/ui/support/ui_harness.dart' show unmountApp;
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
 import '../support/bottom_bar_finders.dart';
@@ -85,6 +88,9 @@ Future<void> _pump(
   List<KanaruExtension> extra = const [],
   bool builtIns = false,
 }) async {
+  // A second app in one test replaces the first: take the first down fully,
+  // so the providers the sidebar watches finish disposing (a timer each).
+  if (find.byType(KanaruApp).evaluate().isNotEmpty) await unmountApp(tester);
   await pumpKanaruApp(
     tester,
     width: width,
@@ -180,6 +186,9 @@ void main() {
       tester,
     ) async {
       await _pump(tester, 1280, builtIns: true);
+      // Settings ends the sidebar's one scrolling list: scroll to it.
+      await tester.ensureVisible(find.text('Settings'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Appearance'), findsOneWidget);

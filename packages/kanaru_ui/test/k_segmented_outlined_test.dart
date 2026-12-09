@@ -211,4 +211,25 @@ void regularTests() {
     await tester.tap(find.text('Bài này'));
     expect(chosen, 'a');
   });
+
+  testWidgets('asserts when a segment has icons', (tester) async {
+    await tester.pumpWidget(
+      host(
+        KSegmentedOutlined<String>(
+          segments: [
+            KSegment(
+              value: 'a',
+              label: 'A',
+              icon: Icons.add,
+              selectedIcon: Icons.add,
+            ),
+            const KSegment(value: 'b', label: 'B'),
+          ],
+          value: 'a',
+          onChanged: (_) {},
+        ),
+      ),
+    );
+    expect(tester.takeException(), isAssertionError);
+  });
 }

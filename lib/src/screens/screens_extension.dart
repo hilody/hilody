@@ -13,8 +13,8 @@ import 'ui/search_page.dart';
 
 /// Home, Search and Settings. Search is a shell branch that is not a bottom
 /// bar button: the mobile header's magnifier opens it. Settings is a shell
-/// branch and the last bottom bar button on mobile; desktop pins it at the foot
-/// of the sidebar.
+/// branch and the last bottom bar button on mobile; both sidebars end their one
+/// scrolling list with it.
 class ScreensExtension implements KanaruExtension {
   const ScreensExtension();
 

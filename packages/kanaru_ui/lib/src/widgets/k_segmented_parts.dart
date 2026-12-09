@@ -48,6 +48,8 @@ class KSegmentedPart extends StatelessWidget {
     required this.selected,
     required this.focusNode,
     this.leading,
+    this.icon,
+    this.selectedIcon,
     required this.onTap,
     required this.minHeight,
     required this.radius,
@@ -59,6 +61,11 @@ class KSegmentedPart extends StatelessWidget {
 
   /// Decoration before the label, excluded from semantics.
   final Widget? leading;
+
+  /// Icon-only segment: [icon], or [selectedIcon] while chosen, in place of
+  /// the label text; [label] becomes the tooltip.
+  final IconData? icon;
+  final IconData? selectedIcon;
 
   /// Null: the segment is disabled.
   final VoidCallback? onTap;
@@ -90,6 +97,9 @@ class KSegmentedPart extends StatelessWidget {
       ],
     );
   }
+
+  /// The icon, filled while chosen.
+  Widget _iconFace(Color fg) => Icon(selected ? selectedIcon : icon, color: fg);
 
   @override
   Widget build(BuildContext context) {
@@ -123,12 +133,20 @@ class KSegmentedPart extends StatelessWidget {
         // height centres the label.
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: minHeight - KSpace.x1),
-          child: Center(heightFactor: 1, child: _labelRow(context, fg)),
+          child: Center(
+            heightFactor: 1,
+            child: icon == null ? _labelRow(context, fg) : _iconFace(fg),
+          ),
         ),
       ),
     );
-    return onTap == null
+    final shown = onTap == null
         ? Opacity(opacity: _kDisabledOpacity, child: face)
         : face;
+    // Icon-only: the whole segment is the tooltip target. It stays out of
+    // semantics: the segment already speaks [label].
+    return icon == null
+        ? shown
+        : Tooltip(message: label, excludeFromSemantics: true, child: shown);
   }
 }

@@ -18,5 +18,17 @@
   "appKeymap": "Phím tắt",
   "appAiChat": "Trò chuyện AI",
   "appSearch": "Tìm kiếm",
-  "appRescan": "Quét lại thư viện"
+  "appRescan": "Quét lại thư viện",
+  "appSidebarThemeTip": "Chủ đề: {current} · bấm để đổi sang {next}",
+  "@appSidebarThemeTip": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "appSidebarSleepNoTrack": "Hẹn giờ ngủ, chưa có bài đang phát"
 }
