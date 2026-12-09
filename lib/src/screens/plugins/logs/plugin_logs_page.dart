@@ -147,13 +147,11 @@ class _Filter extends StatelessWidget {
           KChip(
             label: Text(l10n.pluginsLogsAll),
             selected: !errorsOnly,
-            dense: true,
             onTap: () => onChanged(false),
           ),
           KChip(
             label: Text(l10n.pluginsLogsErrors),
             selected: errorsOnly,
-            dense: true,
             onTap: () => onChanged(true),
           ),
         ],

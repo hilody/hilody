@@ -123,7 +123,8 @@ class KInlineNotice extends StatelessWidget {
   final String? actionBusyLabel;
 
   /// The action is the main thing to do here: a filled button instead of a
-  /// text button.
+  /// text button. Ignored by the error tones, whose action is always the
+  /// tonal `KErrorAction`.
   final bool prominentAction;
 
   /// Second, always plain, action next to the first (under the text).
@@ -184,6 +185,9 @@ class KInlineNotice extends StatelessWidget {
             MediaQuery.textScalerOf(context).scale(14) / 14 >= _stackScale);
 
     final filled = _filled;
+    final isError =
+        tone == KInlineNoticeTone.error ||
+        tone == KInlineNoticeTone.errorFilled;
     final background = switch (tone) {
       KInlineNoticeTone.errorFilled => scheme.errorContainer,
       KInlineNoticeTone.primaryFilled => scheme.primaryContainer,
@@ -249,6 +253,7 @@ class KInlineNotice extends StatelessWidget {
             busy: actionBusy,
             busyLabel: actionBusyLabel,
             semanticsLabel: actionSemanticsLabel,
+            error: isError,
           )
         : hasAction
         ? KInlineNoticeAction(
@@ -261,6 +266,7 @@ class KInlineNotice extends StatelessWidget {
             busy: actionBusy,
             busyLabel: actionBusyLabel,
             semanticsLabel: actionSemanticsLabel,
+            error: isError,
           )
         : null;
     final second = secondaryActionLabel == null

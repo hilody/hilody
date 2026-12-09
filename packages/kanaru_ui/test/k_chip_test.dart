@@ -16,7 +16,6 @@ void main() {
             message: 'Thêm 10 phút',
             excludeFromSemantics: true,
             child: KChip(
-              dense: true,
               semanticLabel: 'Thêm 10 phút',
               label: const Text('+10 ph'),
               onTap: () {},
@@ -59,7 +58,7 @@ void main() {
       host(
         const Column(
           children: [
-            KChip(label: Text('a'), onRaised: true, dense: true),
+            KChip(label: Text('a'), onRaised: true),
             KChip(label: Text('b'), onRaised: true, selected: true),
             KChip(label: Text('c')),
           ],
@@ -138,14 +137,7 @@ void main() {
   testWidgets('outlined chip has no fill and stays a button', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(
-      host(
-        const KChip(
-          label: Text('Gợi ý'),
-          dense: true,
-          outlined: true,
-          onTap: _noop,
-        ),
-      ),
+      host(const KChip(label: Text('Gợi ý'), outlined: true, onTap: _noop)),
     );
     final mat = tester.widget<Material>(
       find

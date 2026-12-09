@@ -143,19 +143,25 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('height: 48 stadium on touch, 40 on desktop', (tester) async {
+  testWidgets('height 48 and r12 on touch, 40 and r8 on desktop', (
+    tester,
+  ) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(host(_button(onPressed: () {})));
     await tester.pumpAndSettle();
     expect(tester.getSize(byModalButton('Tạm dừng đếm')).height, 48);
     expect(
       (_deco(tester).shape as RoundedRectangleBorder).borderRadius,
-      KRadius.full,
+      KRadius.sm,
     );
     useWindow(tester, const Size(1300, 800));
     await tester.pumpWidget(host(_button(onPressed: () {})));
     await tester.pumpAndSettle();
     expect(tester.getSize(byModalButton('Tạm dừng đếm')).height, 40);
+    expect(
+      (_deco(tester).shape as RoundedRectangleBorder).borderRadius,
+      KRadius.xs,
+    );
   });
 
   testWidgets('destructive: error text on an error 40 % outline', (

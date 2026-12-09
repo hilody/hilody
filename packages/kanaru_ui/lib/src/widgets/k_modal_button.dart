@@ -28,8 +28,8 @@ enum KModalEmphasis {
   destructive,
 }
 
-/// Footer / control button of a modal (sheet or dialog): a 48 dp stadium on
-/// touch shells, 40 on desktop; the running screen's − / + and pause buttons
+/// Footer / control button of a modal (sheet or dialog): 48 dp tall with 12 dp corners
+/// on touch shells, 40 dp with 8 dp on desktop; the running screen's − / + and pause buttons
 /// are the same size.
 ///
 /// One widget whatever the emphasis, so a pause <-> resume swap only changes
@@ -64,7 +64,7 @@ class KModalButton extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final enabled = onPressed != null;
-    const radius = KRadius.full;
+    final radius = desktop ? KRadius.xs : KRadius.sm;
     final minHeight = desktop ? 40.0 : KLayout.minTarget;
     final dim = scheme.onSurface.withValues(alpha: 0.38);
     final (Color? fill, Color fg, Color? line) = switch (emphasis) {

@@ -37,7 +37,6 @@ class StoreFilterBody extends ConsumerWidget {
       final c = KChip(
         label: Text(label),
         selected: on,
-        dense: true,
         onRaised: raised,
         onTap: tap,
       );

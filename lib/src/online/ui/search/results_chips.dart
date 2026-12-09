@@ -76,7 +76,6 @@ class _ResultsChipsState extends State<ResultsChips> {
       final selected = widget.chip == input;
       return KChip(
         key: selected ? _chosen : null,
-        dense: true,
         selected: selected,
         label: Text(title),
         onTap: () => widget.onChip(input),

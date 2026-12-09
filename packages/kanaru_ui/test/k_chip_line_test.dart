@@ -7,7 +7,7 @@ import 'support/host.dart';
 Widget _line(int n) => KChipLine(
   children: [
     for (var i = 0; i < n; i++)
-      KChip(dense: true, label: Text('+${i + 1} ph'), onTap: () {}),
+      KChip(label: Text('+${i + 1} ph'), onTap: () {}),
   ],
 );
 
@@ -106,7 +106,7 @@ void main() {
             revealIndex: reveal,
             children: [
               for (var i = 0; i < 8; i++)
-                KChip(dense: true, label: Text('+${i + 1} ph'), onTap: () {}),
+                KChip(label: Text('+${i + 1} ph'), onTap: () {}),
             ],
           ),
         ),

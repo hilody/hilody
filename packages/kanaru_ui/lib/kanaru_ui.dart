@@ -31,6 +31,7 @@ export 'src/widgets/k_bottom_bar.dart';
 export 'src/widgets/k_check_mark.dart';
 export 'src/widgets/k_chip.dart';
 export 'src/widgets/k_chip_line.dart';
+export 'src/widgets/k_error_action.dart';
 export 'src/widgets/k_clock_progress.dart' show KClockProgress, KClockSegments;
 export 'src/widgets/k_context_chip.dart';
 export 'src/widgets/k_context_region.dart';

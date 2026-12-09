@@ -23,7 +23,7 @@ void main() {
       ));
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.byType(KListRow)).height, greaterThanOrEqualTo(48));
-      expect(tester.getSize(find.byType(KChip)).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(find.byType(KChip)).height, greaterThanOrEqualTo(40));
     });
   }
 
@@ -156,40 +156,54 @@ void main() {
     expect(taps, 0);
   });
 
-  group('KChip dense', () {
+  group('KChip size', () {
     for (final (width, height) in [(400.0, 40.0), (1300.0, 32.0)]) {
       testWidgets('is $height dp tall at ${width}dp', (tester) async {
         useWindow(tester, Size(width, 800));
         await tester.pumpWidget(
-          host(const Center(child: KChip(label: Text('15 ph'), dense: true))),
+          host(const Center(child: KChip(label: Text('15 ph')))),
         );
         expect(tester.getSize(find.byType(KChip)).height, height);
       });
     }
 
-    testWidgets('touch: r12 corners; default stays a 48 dp stadium', (
-      tester,
-    ) async {
+    ShapeBorder shapeOf(WidgetTester t) => t
+        .widget<Material>(
+          find
+              .descendant(
+                of: find.byType(KChip),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .shape!;
+
+    for (final (width, radius) in [
+      (400.0, KRadius.sm),
+      (1300.0, KRadius.xs),
+    ]) {
+      testWidgets('corners are $radius at ${width}dp', (tester) async {
+        useWindow(tester, Size(width, 800));
+        await tester.pumpWidget(
+          host(const Center(child: KChip(label: Text('a')))),
+        );
+        expect(
+          (shapeOf(tester) as RoundedRectangleBorder).borderRadius,
+          radius,
+        );
+      });
+    }
+
+    testWidgets('KChip.field is the 48 dp stadium', (tester) async {
       useWindow(tester, const Size(400, 800));
-      ShapeBorder shapeOf(WidgetTester t) => t
-          .widget<Material>(
-            find
-                .descendant(
-                  of: find.byType(KChip),
-                  matching: find.byType(Material),
-                )
-                .first,
-          )
-          .shape!;
       await tester.pumpWidget(
-        host(const Center(child: KChip(label: Text('a'), dense: true))),
+        host(const Center(child: KChip.field(label: Text('a')))),
       );
+      expect(tester.getSize(find.byType(KChip)).height, 48);
       expect(
         (shapeOf(tester) as RoundedRectangleBorder).borderRadius,
-        KRadius.sm,
+        KRadius.full,
       );
-      await tester.pumpWidget(host(const Center(child: KChip(label: Text('a')))));
-      expect(tester.getSize(find.byType(KChip)).height, 48);
     });
 
     testWidgets('keeps selected state and taps', (tester) async {
@@ -200,7 +214,6 @@ void main() {
           Center(
             child: KChip(
               label: const Text('1 giờ'),
-              dense: true,
               selected: true,
               onTap: () => taps++,
             ),
@@ -217,7 +230,7 @@ void main() {
       useWindow(tester, const Size(320, 640));
       await tester.pumpWidget(
         host(
-          const Center(child: KChip(label: Text('1 giờ 30'), dense: true)),
+          const Center(child: KChip(label: Text('1 giờ 30'))),
           textScale: 2,
         ),
       );

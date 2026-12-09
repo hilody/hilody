@@ -26,6 +26,7 @@ class KInlineNoticeRetryAction extends StatefulWidget {
     required this.busy,
     required this.busyLabel,
     required this.semanticsLabel,
+    this.error = false,
   });
 
   final String label;
@@ -40,6 +41,7 @@ class KInlineNoticeRetryAction extends StatefulWidget {
   final bool busy;
   final String? busyLabel;
   final String? semanticsLabel;
+  final bool error;
 
   @override
   State<KInlineNoticeRetryAction> createState() => _RetryActionState();
@@ -113,6 +115,7 @@ class _RetryActionState extends State<KInlineNoticeRetryAction> {
       label: locked ? widget.retryLabelOf(_leftRoundedUp()) : widget.label,
       onTap: locked ? null : widget.onTap,
       enabled: !locked,
+      error: widget.error,
       foreground: widget.foreground,
       filled: widget.filled,
       primary: true,
