@@ -107,7 +107,15 @@ extension _Stall on PlayerController {
     if (_lostPending) return;
     final token = _loaded!;
     final info = _remoteUri[token];
-    if (info == null || _remote.startLost(info.uri) == null) return;
+    if (info == null) return;
+    try {
+      if (_remote.startLost(info.uri) == null) return;
+    } on Object catch (e) {
+      // Like the record lookup: a port that misbehaves never breaks the
+      // ticker.
+      _log.warning('start-lost question failed: $e');
+      return;
+    }
     _lostPending = true;
     final generation = _generation;
     _chain

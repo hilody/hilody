@@ -65,7 +65,11 @@ abstract class BodyStream with BodyPace {
         unawaited(_run());
       },
       onPause: paused,
-      onResume: resumed,
+      onResume: () {
+        resumed();
+        // The wait of a paused client is no part of the unreachable span.
+        p.noteSetback();
+      },
       onCancel: stop,
     );
     startPace();
@@ -123,7 +127,7 @@ abstract class BodyStream with BodyPace {
     // A body that started at or before an older cut and went past it: the
     // song went on, so that cut is no longer the end of it.
     final cutAt = p.cutAt;
-    if (cutAt != null && _from <= cutAt && _pos > cutAt) {
+    if (cutAt != null && p.dead == null && _from <= cutAt && _pos > cutAt) {
       p.cutAt = null;
       hub.memory.clearCut(p.url, p.seq);
     }

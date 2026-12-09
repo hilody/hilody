@@ -34,6 +34,9 @@ class FakeRemotePlayback implements RemotePlayback {
   RemoteFailure? lostFallback;
   int startLostCalls = 0;
 
+  /// When set, `startLost` throws it (a port that misbehaves).
+  Object? startLostThrows;
+
   final refs = <RemoteTrackRef>[];
   int urlForCalls = 0;
   int openOptionsCalls = 0;
@@ -87,6 +90,8 @@ class FakeRemotePlayback implements RemotePlayback {
   @override
   RemoteFailure? startLost(Uri uri) {
     startLostCalls++;
+    final boom = startLostThrows;
+    if (boom != null) throw boom;
     return lost[uri] ?? lostFallback;
   }
 

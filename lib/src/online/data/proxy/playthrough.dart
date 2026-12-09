@@ -105,6 +105,15 @@ class Playthrough {
   DateTime? _firstUnreachable;
   DateTime? _lastUnreachable;
 
+  bool _played = false;
+
+  /// A segment arrived from upstream. It feeds the stream only once a body
+  /// has started: the segment fetched at open, before anything was played,
+  /// is not proof that the network works now.
+  void noteFetched() {
+    if (_played) noteFed();
+  }
+
   /// A body read a byte from upstream: the stream is alive.
   void noteFed() {
     fed = true;
@@ -130,6 +139,7 @@ class Playthrough {
   /// new play of the song (repeat): count from nothing again. A stream not
   /// yet fed keeps its times, so mpv asking again does not restart the count.
   void bodyStarted(int from) {
+    _played = true;
     if (from == 0 && fed) {
       fed = false;
       _firstUnreachable = _lastUnreachable = null;

@@ -3,6 +3,7 @@ import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/play_intent.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/playback/domain/playback_settings.dart';
+import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/playback/domain/sleep_stop_policy.dart';
 
@@ -254,10 +255,15 @@ void main() {
 
     test('an opened song with no position yet: paused at 0:00', () async {
       await make();
-      await open();
+      final token = await open();
+      // The kept window was heard: the position moved before it stopped.
+      h.engine.tickPosition(_s(2));
+      await settle();
+      expect(h.c.queueState.current, 0);
       port.lost[h.remoteUri(0)] = _failure(RemoteFailureKind.offline);
       await h.advanceStall(_s(1));
       expectPausedAtStart(0);
+      expect(token, isNotNull);
     });
 
     test('a file that never opened: paused at 0:00 on a tick', () async {
@@ -316,6 +322,99 @@ void main() {
       port.lost[h.remoteUri(0)] = _failure(RemoteFailureKind.offline);
       await h.advanceStall(_s(5));
       expect(h.notices, isEmpty);
+    });
+
+    test('the kept window dropped after 60 s: still paused at 0:00', () async {
+      await make();
+      await h.play();
+      await settle();
+      await h.advanceStall(_s(60));
+      expect(h.notices, isEmpty);
+      port.lost[h.remoteUri(0)] = _failure(RemoteFailureKind.offline);
+      await h.advanceStall(_s(1));
+      expectPausedAtStart(0);
+    });
+
+    for (final repeat in [RepeatMode.off, RepeatMode.all]) {
+      test('[online, online, local] with repeat ${repeat.name}: the local '
+          'song never becomes current', () async {
+        await make(remote: 2, locals: 1);
+        await h.c.setRepeat(repeat);
+        await open();
+        h.engine.tickPosition(_s(190));
+        await settle();
+        h.engine.emit(
+          EngineAdvanced(h.engine.nexts.where((n) => n != null).last!.token),
+        );
+        await settle();
+        expect(h.c.queueState.current, 1);
+        port.lost[h.remoteUri(1)] = _failure(RemoteFailureKind.offline);
+        await h.advanceStall(_s(1));
+        expect(h.c.queueState.current, 1);
+        expect(h.notices.whereType<PausedOffline>(), hasLength(1));
+        expect(h.c.intent, PlayIntent.paused);
+        expect(h.settings.read(positionMsSetting.key), 0);
+        expect(
+          h.engine.loads.where((l) => l.path.endsWith('.mp3')),
+          isEmpty,
+          reason: 'the local song was loaded',
+        );
+      });
+    }
+
+    test('repeat one: the song again, then lost, stops at 0:00', () async {
+      await make(remote: 1);
+      await h.c.setRepeat(RepeatMode.one);
+      final first = await open();
+      h.engine.tickPosition(_s(199));
+      await settle();
+      h.engine.emit(EngineEnded(first));
+      await settle();
+      expect(h.engine.loads, hasLength(2));
+      h.engine.emit(EngineLoaded(h.loadedToken, _s(200)));
+      await settle();
+      h.engine.tickPosition(_s(2));
+      await settle();
+      port.lost[h.remoteUri(0)] = _failure(RemoteFailureKind.offline);
+      await h.advanceStall(_s(1));
+      expectPausedAtStart(0);
+    });
+
+    test('a local song then a remote one: the ticker starts at the '
+        'promote', () async {
+      port = FakeRemotePlayback();
+      h = await Harness.create(tracks: 1, remoteTracks: 1, remote: port);
+      addTearDown(h.close);
+      await h.c.playTracks(
+        [h.tracks[1], h.tracks[0]],
+        startIndex: 0,
+        shuffle: false,
+        context: ctx,
+      );
+      await settle();
+      h.engine.emit(EngineLoaded(h.loadedToken, _s(100)));
+      await settle();
+      expect(h.stallTicker.active, 0, reason: 'a local song needs none');
+      h.engine.emit(
+        EngineAdvanced(h.engine.nexts.where((n) => n != null).last!.token),
+      );
+      await settle();
+      expect(h.c.queueState.current, 1);
+      expect(h.stallTicker.active, 1);
+      port.lost[h.remoteUri(0)] = _failure(RemoteFailureKind.offline);
+      await h.advanceStall(_s(1));
+      expect(h.notices.whereType<PausedOffline>(), hasLength(1));
+      expect(h.c.queueState.current, 1);
+    });
+
+    test('a port that throws is logged, never escapes the timer', () async {
+      await make();
+      await open();
+      port.startLostThrows = StateError('boom');
+      await h.advanceStall(_s(1));
+      await h.advanceStall(_s(1));
+      expect(h.notices, isEmpty);
+      expect(h.c.intent, PlayIntent.playing);
     });
   });
 }

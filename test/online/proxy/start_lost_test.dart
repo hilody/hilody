@@ -89,4 +89,21 @@ void main() {
     pr.w.dialer.dialError = null;
     await done;
   });
+
+  test('a client pause is not part of the span', () async {
+    final u = await pr.opened();
+    pr.w.dialer.dialError = _errno(101);
+    final events = <List<int>>[];
+    final sub = pr.pumpOf(u).stream.listen(events.add, onError: (Object _) {});
+    await until(() => pr.w.dialer.refused >= 1, what: 'the first refused dial');
+    sub.pause();
+    // reuse-ok: test-real-sleep: negative-wait: the span only grows with time; nothing positive to wait for
+    await Future<void>.delayed(_limits.startLostAfter * 2);
+    final before = pr.w.dialer.refused;
+    sub.resume();
+    await until(() => pr.w.dialer.refused > before, what: 'a try after resume');
+    expect(pr.w.startLost(u), isNull, reason: 'the pause counted as time');
+    pr.w.dialer.dialError = null;
+    await sub.cancel();
+  });
 }
