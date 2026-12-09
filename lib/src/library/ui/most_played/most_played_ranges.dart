@@ -6,6 +6,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/history/history_ranges.dart';
+import '../../domain/history/history_span.dart';
 import '../../state/history/history_providers.dart';
 import '../../state/history/most_played_selection.dart';
 import '../browse/library_list_scaffold.dart';
@@ -14,7 +15,8 @@ import 'range_dialog/history_range_dialog.dart';
 
 /// The range chips above the list, one row that scrolls sideways: Hôm nay,
 /// 7 ngày, 30 ngày, 6 tháng, 1 năm, Tất cả, Tuỳ chọn…. The chosen one is
-/// tinted. Tuỳ chọn… is dim while nothing was ever played (no day to pick) and
+/// tinted. The chosen Tuỳ chọn… shows its dates ("07/10 – 24/10/2026"); any
+/// other chip brings the name back. Tuỳ chọn… is dim while nothing was ever played (no day to pick) and
 /// otherwise opens the range dialog; leaving it with Huỷ keeps the chip that
 /// was chosen.
 class MostPlayedRangeChips extends ConsumerStatefulWidget {
@@ -28,7 +30,18 @@ class MostPlayedRangeChips extends ConsumerStatefulWidget {
 class _MostPlayedRangeChipsState extends ConsumerState<MostPlayedRangeChips> {
   /// Key of the chosen chip, to scroll it into view.
   final _selectedKey = GlobalKey();
-  MostPlayedPreset? _shown;
+
+  /// Scrolls the chip row only; the page around it stays where it is.
+  final _scroll = ScrollController();
+
+  /// Choice and chip text last brought into view.
+  (MostPlayedPreset, String)? _shown;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   static const _order = [
     MostPlayedPreset.today,
@@ -55,17 +68,20 @@ class _MostPlayedRangeChipsState extends ConsumerState<MostPlayedRangeChips> {
     );
   }
 
-  /// Brings the chosen chip on screen when the choice changed (also on the
-  /// first frame: the page may open on "Tuỳ chọn…", off to the right).
-  void _revealSelected(MostPlayedPreset preset) {
-    if (_shown == preset) return;
-    _shown = preset;
+  /// Brings the chosen chip on screen when the choice or its text changed
+  /// (also on the first frame: the page may open on "Tuỳ chọn…", off to the
+  /// right). Only the chip row scrolls: `Scrollable.ensureVisible` would also
+  /// move the page around it.
+  void _revealSelected(MostPlayedPreset preset, String text) {
+    final now = (preset, text);
+    if (_shown == now) return;
+    _shown = now;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final chip = _selectedKey.currentContext;
-      if (!mounted || chip == null) return;
+      final chip = _selectedKey.currentContext?.findRenderObject();
+      if (!mounted || chip == null || !_scroll.hasClients) return;
       final instant = MediaQuery.disableAnimationsOf(context);
       unawaited(
-        Scrollable.ensureVisible(
+        _scroll.position.ensureVisible(
           chip,
           alignment: 0.5,
           duration: instant ? Duration.zero : KMotion.normal,
@@ -73,6 +89,23 @@ class _MostPlayedRangeChipsState extends ConsumerState<MostPlayedRangeChips> {
         ),
       );
     });
+  }
+
+  /// Text of [preset]'s chip: the dates for the chosen custom range.
+  String _label(
+    AppLocalizations l10n,
+    MostPlayedRange range,
+    MostPlayedPreset preset,
+  ) {
+    final start = range.customStart;
+    final end = range.customEndInclusive;
+    if (preset == MostPlayedPreset.custom &&
+        range.preset == preset &&
+        start != null &&
+        end != null) {
+      return historySpanText(start, end);
+    }
+    return mostPlayedPresetLabel(l10n, preset);
   }
 
   @override
@@ -83,12 +116,13 @@ class _MostPlayedRangeChipsState extends ConsumerState<MostPlayedRangeChips> {
     final noPlays = ref.watch(
       historyBoundsProvider.select((b) => b.hasValue && b.value == null),
     );
-    _revealSelected(range.preset);
+    _revealSelected(range.preset, _label(l10n, range, MostPlayedPreset.custom));
     final gutter = libraryBarGutter(context);
     return Semantics(
       container: true,
       label: l10n.historyMostPlayedRangesLabel,
       child: SingleChildScrollView(
+        controller: _scroll,
         scrollDirection: Axis.horizontal,
         padding: EdgeInsetsDirectional.fromSTEB(
           gutter,
@@ -101,7 +135,7 @@ class _MostPlayedRangeChipsState extends ConsumerState<MostPlayedRangeChips> {
             for (final preset in _order) ...[
               KChip(
                 key: preset == range.preset ? _selectedKey : null,
-                label: Text(mostPlayedPresetLabel(l10n, preset)),
+                label: Text(_label(l10n, range, preset)),
                 selected: preset == range.preset,
                 enabled: preset != MostPlayedPreset.custom || !noPlays,
                 onTap: preset == MostPlayedPreset.custom

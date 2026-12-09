@@ -92,7 +92,7 @@ void main() {
       tester.getSize(find.byType(SongRowFailed)).height,
       closeTo(extent, 0.5),
     );
-    await tester.tap(find.byType(TextButton));
+    await tester.tap(find.byType(KErrorAction));
     expect(retried, isTrue);
   });
 
@@ -109,7 +109,7 @@ void main() {
         ),
       );
       final row = tester.getRect(find.byType(SongRowFailed));
-      final retry = tester.getRect(find.byType(TextButton));
+      final retry = tester.getRect(find.byType(KErrorAction));
       expect(retry.right, closeTo(row.right - KMediaCard.sidePadding, 0.5));
     });
   }

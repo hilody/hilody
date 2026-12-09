@@ -32,7 +32,7 @@ class SectionLoadFailed extends StatelessWidget {
       child: Row(
         children: [
           Expanded(child: Text(message ?? l10n.scanSetupLoadFailed)),
-          TextButton(onPressed: onRetry, child: Text(l10n.scanSetupRetry)),
+          KErrorAction(label: l10n.scanSetupRetry, onPressed: onRetry),
         ],
       ),
     );

@@ -141,9 +141,9 @@ class _StatsRow extends ConsumerWidget {
           l10n.aiSetHistErrorDesc,
           style: TextStyle(color: scheme.error),
         ),
-        trailing: TextButton(
+        trailing: KErrorAction(
+          label: l10n.aiSetHistRetry,
           onPressed: () => ref.invalidate(aiChatStatsProvider),
-          child: Text(l10n.aiSetHistRetry),
         ),
       );
     }

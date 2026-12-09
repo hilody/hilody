@@ -99,7 +99,7 @@ class LyricsStateView extends StatelessWidget {
         message: l10n.lyricsInstrumentalMessage,
         action: onFindOnline == null
             ? null
-            : OutlinedButton(
+            : FilledButton.tonal(
                 onPressed: onFindOnline,
                 child: Text(l10n.lyricsInstrumentalFindOnline),
               ),

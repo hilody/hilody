@@ -96,10 +96,7 @@ class RepositoryRow extends StatelessWidget {
           if (failed) ...[
             Text(reason!, style: TextStyle(color: scheme.error)),
             RowGestureShield(
-              child: TextButton(
-                onPressed: onRetry,
-                child: Text(l10n.pluginsRetry),
-              ),
+              child: KErrorAction(label: l10n.pluginsRetry, onPressed: onRetry),
             ),
           ] else
             Text(l10n.pluginsRepoPluginCount(repo.pluginCount)),

@@ -1,6 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/ui/most_played/most_played_period_row.dart';
+import 'package:kanaru/src/library/ui/most_played/most_played_ranges.dart';
+import 'package:kanaru/src/library/state/history/local_day_provider.dart';
+
+import '../../history/state/fake_history_store.dart';
+import '../history/history_page_harness.dart';
+
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/library/domain/history/history_ranges.dart';
 import 'package:kanaru/src/library/state/history/most_played_selection.dart';
@@ -173,8 +179,11 @@ void main() {
   });
 
   group('Tuỳ chọn…', () {
-    Future<void> openDialog(WidgetTester tester) async {
-      await _tapChip(tester, 'Tuỳ chọn…');
+    Future<void> openDialog(
+      WidgetTester tester, {
+      String chip = 'Tuỳ chọn…',
+    }) async {
+      await _tapChip(tester, chip);
       await settleIo(tester, rounds: 1, andSettle: true);
     }
 
@@ -189,10 +198,13 @@ void main() {
       await tester.tap(find.text('Lưu'));
       await settleIo(tester, rounds: 1, andSettle: true);
 
-      expect(_chosen(tester, 'Tuỳ chọn…'), isTrue);
+      // The chosen chip says the dates instead of its name.
+      expect(_chosen(tester, '03/11 – 07/11/2026'), isTrue);
+      expect(find.widgetWithText(KChip, 'Tuỳ chọn…'), findsNothing);
       expect(_chosen(tester, '30 ngày'), isFalse);
-      // The span shows in the period row and as the hero's second line.
-      expect(find.text('03/11 – 07/11/2026'), findsNWidgets(2));
+      // The span shows on the chip, in the period row and as the hero's
+      // second line.
+      expect(find.text('03/11 – 07/11/2026'), findsNWidgets(3));
       expect(
         h.store.topCalls.last,
         _window(DateTime(2026, 11, 3), DateTime(2026, 11, 8)),
@@ -235,9 +247,39 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Lưu'));
       await settleIo(tester, rounds: 1, andSettle: true);
-      await openDialog(tester);
+      await openDialog(tester, chip: '03/11 – 07/11/2026');
       expect(find.text('03/11 – 07/11/2026'), findsWidgets);
       expect(find.text('5 ngày'), findsOneWidget);
+    });
+
+    testWidgets('another preset brings the name back; the dates return with '
+        'the custom chip', (tester) async {
+      final h = await pumpMostPlayed(tester, top: topList([topEntry(1)]));
+      await openDialog(tester);
+      await tester.tap(_day(11, 3));
+      await tester.pump();
+      await tester.tap(_day(11, 7));
+      await tester.pump();
+      await tester.tap(find.text('Lưu'));
+      await settleIo(tester, rounds: 1, andSettle: true);
+      expect(find.widgetWithText(KChip, '03/11 – 07/11/2026'), findsOneWidget);
+
+      await _tapChip(tester, '7 ngày');
+      await settleIo(tester, rounds: 1, andSettle: true);
+      expect(find.widgetWithText(KChip, 'Tuỳ chọn…'), findsOneWidget);
+      expect(find.widgetWithText(KChip, '03/11 – 07/11/2026'), findsNothing);
+      expect(_chosen(tester, '7 ngày'), isTrue);
+
+      // The remembered range comes back with the chip, without the dialog.
+      await _tapChip(tester, 'Tuỳ chọn…');
+      await settleIo(tester, rounds: 1, andSettle: true);
+      await tester.tap(find.text('Lưu'));
+      await settleIo(tester, rounds: 1, andSettle: true);
+      expect(_chosen(tester, '03/11 – 07/11/2026'), isTrue);
+      expect(
+        h.container.read(mostPlayedRangeProvider).preset,
+        MostPlayedPreset.custom,
+      );
     });
 
     testWidgets('no play at all: the chip is dim and does nothing', (
@@ -268,5 +310,49 @@ void main() {
     await tester.drag(row, const Offset(-300, 0));
     await tester.pump();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('revealing a chip scrolls the chip row, not the page around it', (
+    tester,
+  ) async {
+    final page = ScrollController();
+    addTearDown(page.dispose);
+    final h = await pumpHistoryPage(
+      tester,
+      byYear: const {},
+      width: 360,
+      height: 600,
+      store: FakeHistoryStore()
+        ..played = (
+          first: DateTime(2026, 1, 5).millisecondsSinceEpoch,
+          last: DateTime(2026, 11, 19).millisecondsSinceEpoch,
+        ),
+      overrides: [historyClockProvider.overrideWithValue(() => testToday)],
+      page: SingleChildScrollView(
+        controller: page,
+        child: const Column(
+          children: [
+            SizedBox(height: 900),
+            MostPlayedRangeChips(),
+            SizedBox(height: 900),
+          ],
+        ),
+      ),
+    );
+    expect(page.offset, 0);
+    h.container
+        .read(mostPlayedRangeProvider.notifier)
+        .set(
+          h.container
+              .read(mostPlayedRangeProvider)
+              .withCustom(DateTime(2026, 11, 1), DateTime(2026, 11, 5)),
+        );
+    await tester.pumpAndSettle();
+    expect(page.offset, 0);
+    // The chip row did move: its last chip is inside the screen width.
+    final rect = tester.getRect(
+      find.widgetWithText(KChip, '01/11 – 05/11/2026'),
+    );
+    expect(rect.right, lessThanOrEqualTo(360));
   });
 }
