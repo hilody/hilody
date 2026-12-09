@@ -69,7 +69,12 @@ class QueueSheetRoute extends PopupRoute<void> {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) => QueueSheetPage(route: this);
+  ) => KModalEscScope(
+    // Not dismissible by a tap outside, so the route's own dismiss action is
+    // off: Esc closes it here, and a menu opened from a row closes first.
+    onDismiss: () => navigator?.maybePop(),
+    child: QueueSheetPage(route: this),
+  );
 }
 
 class QueueSheetPage extends ConsumerStatefulWidget {
