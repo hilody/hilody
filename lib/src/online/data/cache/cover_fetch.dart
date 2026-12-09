@@ -45,9 +45,9 @@ enum CoverFetchFailure {
 }
 
 /// Downloads the cover at [url] for the install [site]: the proxy's whole-body
-/// fetch (every hop judged against the manifest and consented hosts, public
-/// addresses only, one deadline, [coverMaxBytes]), then a cheap check of the
-/// image signature. Decoding is the importer's job. Never throws.
+/// fetch ([url] on a declared and consented host, redirects to any public
+/// host, one deadline, [coverMaxBytes]), then a cheap check of the image
+/// signature. Decoding is the importer's job. Never throws.
 Future<Result<Uint8List, CoverFetchFailure>> fetchCover(
   String url, {
   required UpstreamSite site,

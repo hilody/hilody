@@ -40,8 +40,11 @@ String? headerOf(List<(String, String)> headers, String name) {
 }
 
 /// Opens `GET url` for the closed [range] on [client]'s pinned transport and
-/// follows at most `limits.maxRedirects` redirects by hand. Every URL (the
-/// first included) is judged against [site] before it is requested; the
+/// follows at most `limits.maxRedirects` redirects by hand. Every URL is
+/// judged before it is requested: the first against the hosts of [site], a
+/// redirect target by [judgeRedirectedUrl] (any public host). [redirected]
+/// says that [url] itself was reached through a redirect of an earlier open;
+/// the caller must then have judged the stream URL it started from. The
 /// plugin headers are cut to an allow-list from the first hop whose host is
 /// not [originHost] on, for the rest of the chain. One [deadline] covers the
 /// whole chain. A returned handle is open; every other path closes it.
@@ -62,6 +65,7 @@ Future<UpstreamResult<UpstreamOpen>> openFollowing(
   required ProxyLimits limits,
   required Duration deadline,
   required CancelToken cancel,
+  bool redirected = false,
   bool Function()? takeRequest,
 }) async {
   RemoteFailure refusal(ProxyRefusal why) => failureOfRefusal(
@@ -85,7 +89,9 @@ Future<UpstreamResult<UpstreamOpen>> openFollowing(
     // The judge re-parses the URL and answers with a normalised copy: use it
     // for the verdict and the host only. The request, and the URL kept as
     // final, stay [current], so a playlist URL keeps its raw path and query.
-    final judged = judgeKnownUrl(current, site);
+    final judged = hop > 0 || redirected
+        ? judgeRedirectedUrl(current)
+        : judgeKnownUrl(current, site);
     if (judged == null) {
       return Err(
         refusal(
@@ -138,7 +144,7 @@ Future<UpstreamResult<UpstreamOpen>> openFollowing(
         Uri.tryParse(location) == null) {
       return Err(refusal(ProxyRefusal.badAnswer));
     }
-    final target = judgeRedirectTarget(location, judged, site);
+    final target = judgeRedirectTarget(location, judged);
     if (target == null) return Err(refusal(ProxyRefusal.redirectBlocked));
     current = target;
   }

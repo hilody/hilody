@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_fetch.dart';
+import 'package:kanaru/src/online/data/proxy/upstream_judge.dart';
 import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
 
 import 'proxy_harness.dart';
@@ -38,7 +39,14 @@ class FollowRig {
     Map<String, String> headers = const {},
     Duration deadline = const Duration(seconds: 5),
     CancelToken? cancel,
-  }) => followWith(url, headers: headers, deadline: deadline, cancel: cancel);
+    UpstreamSite site = testSite,
+  }) => followWith(
+    url,
+    headers: headers,
+    deadline: deadline,
+    cancel: cancel,
+    site: site,
+  );
 
   Future<UpstreamResult<UpstreamOpen>> followWith(
     String url, {
@@ -46,11 +54,12 @@ class FollowRig {
     Duration deadline = const Duration(seconds: 5),
     CancelToken? cancel,
     bool Function()? takeRequest,
+    UpstreamSite site = testSite,
   }) => openFollowing(
     Uri.parse(url),
     headers,
     (start: 0, end: 99),
-    site: testSite,
+    site: site,
     originHost: 'stream.example.test',
     client: h.client,
     limits: const ProxyLimits(),

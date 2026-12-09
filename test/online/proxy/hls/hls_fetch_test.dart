@@ -4,9 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_fetch.dart';
 import 'package:kanaru/src/online/data/proxy/hls/hls_whole_head.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/online/data/proxy/upstream_judge.dart';
 import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
 
-import '../support/proxy_harness.dart' show testSite;
+import '../support/proxy_harness.dart' show streamOnlySite, testSite;
 import 'support/hls_upstream.dart';
 
 void main() {
@@ -23,11 +24,12 @@ void main() {
     ProxyLimits limits = const ProxyLimits(),
     Duration deadline = const Duration(seconds: 5),
     CancelToken? cancel,
+    UpstreamSite site = testSite,
   }) => fetchWhole(
     Uri.parse(url),
     headers,
     originHost: 'stream.example.test',
-    site: testSite,
+    site: site,
     client: up.client,
     limits: limits,
     cap: cap,
@@ -114,8 +116,15 @@ void main() {
     expect(await up.settledSockets(), 0);
   });
 
-  test('a redirect to an undeclared host is refused', () async {
-    up.answer('/a', 302, {'location': 'https://evil.example.org/x'});
+  test('a redirect to an undeclared host is followed', () async {
+    up.put('/b', data);
+    up.answer('/a', 302, {'location': 'https://cdn.example.test/b'});
+    final r = await fetch(url, site: streamOnlySite);
+    expect((r as WholeOk).finalUrl.host, 'cdn.example.test');
+  });
+
+  test('a redirect that leaves https is refused', () async {
+    up.answer('/a', 302, {'location': 'http://cdn.example.test/b'});
     expect(codeOf(await fetch(url)), 'redirect-blocked');
   });
 

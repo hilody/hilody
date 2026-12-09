@@ -171,7 +171,11 @@ class PumpSource {
     }
     switch (result) {
       case Err(:final error):
-        return error == null ? over : (chunk: null, stop: _setback(error, gen));
+        if (error == null) return over;
+        // The server a redirect led to may be gone: the next try asks the
+        // stream URL again, which can lead to another one.
+        if (_p.answerGen == gen) _p.target = null;
+        return (chunk: null, stop: _setback(error, gen));
       case Ok(value: final ChunkOpen o):
         if (o.total != _p.total) {
           // The splice guard: another file would corrupt the body.

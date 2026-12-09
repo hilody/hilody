@@ -140,6 +140,11 @@ Future<UpstreamResult<LoadedMedia>> loadHlsMedia(
       final took = timer.elapsed;
       return Err(failureOfWhole(got, name, site, clock, took: took));
     }
+    // What a playlist names is requested with the plugin's headers, so the
+    // playlist itself must come from a declared host, redirects included.
+    if (judgeKnownUrl(got.finalUrl, site) == null) {
+      return Err(refused(HlsRefusalKind.blockedHost));
+    }
     final outcome = await parseHlsBodyOffThread(got.bytes, got.finalUrl);
     if (cancel.isCancelled) return const Err(null);
     if (outcome is! ParseOk) {

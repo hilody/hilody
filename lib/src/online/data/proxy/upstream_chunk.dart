@@ -51,7 +51,9 @@ class ChunkPastEnd extends ChunkResult {
 ///
 /// [start] is where to ask; [origin] is the stream URL with the plugin's
 /// headers. A cached [start] that answers 403 or 410 is replaced once by
-/// [origin], following its redirects again. Accepted: a `206` that starts at
+/// [origin], following its redirects again. A cached [start] may be on any
+/// public host (a redirect led there), but [origin] must still be allowed for
+/// [site]. Accepted: a `206` that starts at
 /// [from], ends within [to], knows the total, is not encoded and makes the
 /// minimum progress unless it reaches the end; a `416` is [ChunkPastEnd].
 /// A `200` to a ranged request is refused (the upstream ignores `Range`).
@@ -81,6 +83,9 @@ Future<UpstreamResult<ChunkResult>> openChunk(
   if (from < 0 || to < from || to - from + 1 > limits.chunkBytes) {
     return Err(refusal(ProxyRefusal.badAnswer));
   }
+  if (start.cached && judgeKnownUrl(origin.url, site) == null) {
+    return Err(refusal(ProxyRefusal.blockedHost));
+  }
   final clock = Stopwatch()..start();
   final cap = limits.chunkHeadDeadline;
   final allowed = deadline == null || deadline > cap ? cap : deadline;
@@ -97,6 +102,7 @@ Future<UpstreamResult<ChunkResult>> openChunk(
       limits: limits,
       deadline: allowed - clock.elapsed,
       cancel: cancel,
+      redirected: target.cached,
       takeRequest: takeRequest,
     );
     final UpstreamOpen open;

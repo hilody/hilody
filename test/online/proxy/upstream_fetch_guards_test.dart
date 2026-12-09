@@ -154,6 +154,9 @@ void main() {
           'https://u:p@cdn.example.test/b',
           'https://93.184.216.34/b',
           'https://[2001:db8::1]/b',
+          'https://cdn.example.test:8443/b',
+          'https://localhost/b',
+          'https://nas.local/b',
         ]) {
           rig.h.fixture.redirect('/a', to);
           expect(

@@ -10596,7 +10596,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSandboxNote.
   ///
   /// In en, this message translates to:
-  /// **'Plugins run in a sandbox and can only connect to the addresses declared when installed.'**
+  /// **'Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.'**
   String get pluginsSandboxNote;
 
   /// No description provided for @pluginsNoMatch.

@@ -4,10 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/online/data/cache/cover_fetch.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
+import 'package:kanaru/src/online/data/proxy/upstream_judge.dart';
 import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
 
 import '../proxy/hls/support/hls_upstream.dart';
-import '../proxy/support/proxy_harness.dart' show testSite;
+import '../proxy/support/proxy_harness.dart' show streamOnlySite, testSite;
 import 'cover_cache_support.dart';
 
 void main() {
@@ -19,9 +20,10 @@ void main() {
     String url, {
     CancelToken? cancel,
     ProxyLimits limits = const ProxyLimits(),
+    UpstreamSite site = testSite,
   }) => fetchCover(
     url,
-    site: testSite,
+    site: site,
     client: up.client,
     cancel: cancel ?? CancelToken(),
     limits: limits,
@@ -63,17 +65,17 @@ void main() {
     expect(up.requests, isEmpty);
   });
 
-  test('a redirect to an undeclared host is refused', () async {
-    up.answer('/a', 302, {'location': 'https://evil.example.org/x'});
+  test('a redirect that leaves https is refused', () async {
+    up.answer('/a', 302, {'location': 'http://cdn.example.test/x'});
     expect(failureOf(await fetch(url)), CoverFetchFailure.refused);
     expect(await up.settledSockets(), 0);
   });
 
-  test('a redirect to a declared host is followed', () async {
+  test('a redirect to an undeclared host is followed', () async {
     final body = jpegBytes(300);
     up.put('/b', body);
     up.answer('/a', 302, {'location': 'https://cdn.example.test/b'});
-    final r = await fetch(url);
+    final r = await fetch(url, site: streamOnlySite);
     expect((r as Ok<Uint8List, CoverFetchFailure>).value, body);
   });
 
