@@ -11,6 +11,13 @@ abstract final class KMotion {
   static const Duration pageIn = Duration(milliseconds: 280);
   static const Duration pageOut = Duration(milliseconds: 240);
 
+  /// A sub-page finishing a back swipe (leaving, or springing back to rest)
+  /// after the finger lifts.
+  static const Duration backSwipeSettle = Duration(milliseconds: 350);
+
+  /// Curve of [backSwipeSettle]: fast start from the finger's speed, slow end.
+  static const Curve backSwipeSettleCurve = Curves.fastEaseInToSlowEaseOut;
+
   /// Wait after a page opens before it scrolls to a block it was asked to
   /// show (layout and the route transition have settled).
   static const Duration focusSettle = Duration(milliseconds: 300);

@@ -41,7 +41,10 @@ router:
   (a shell branch route, which cannot be pushed over the same shell) is opened
   with `go` and `chatReturnProvider` remembers the full location and `extra` of
   the page the chat covered. Back and the page's ← then `go` there and push the
-  chat again (conversation and draft live in providers). The return lasts while
+  chat again (conversation and draft live in providers); a library detail (album,
+  artist, genre, language and their see-all pages) is restored as the library
+  list, then the detail with its `extra`, then the chat, so it has a page below
+  to leave to. The return lasts while
   the opened page is in the stack (pages pushed above it keep it) and is cleared
   when it leaves, or when the shell switches to desktop. Any other shell page
   (a playlist from "Xem") closes the chat and follows the tab's own Back.

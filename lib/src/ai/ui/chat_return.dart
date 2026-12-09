@@ -1,9 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../state/chat_return.dart';
+import '../../library/domain/library_tabs.dart';
+import '../../library/ui/library_locations.dart';
 import '../../library/ui/router_top_location.dart';
 import 'chat_host.dart';
 
@@ -15,7 +18,9 @@ bool chatReturnAt(ChatReturn? pending, String path) =>
 /// Back from a settings page the phone chat opened: shows the page the chat
 /// covered, then the chat on top of it (its conversation and draft live in
 /// providers, so the chat comes back as it was). The page below changes
-/// without a transition, so only the chat slides in. Returns false when
+/// without a transition, so only the chat slides in; for a library detail the
+/// pages below also move, as the list and then the detail are put back while
+/// the chat comes up. Returns false when
 /// nothing is pending at the router's top page.
 bool returnToChatIfPending(WidgetRef ref, GoRouter router) {
   final pending = ref.read(chatReturnProvider);
@@ -27,11 +32,37 @@ bool returnToChatIfPending(WidgetRef ref, GoRouter router) {
 }
 
 Future<void> _showChatOver(GoRouter router, ChatReturn target) async {
-  router.go(target.underLocation, extra: target.underExtra);
+  // A library detail restored with `go` would be alone in its tab, with no
+  // page to leave to: put the library list below it and push the detail.
+  final detail = _isLibraryDetail(target.underLocation);
+  if (detail) {
+    router.go(LibraryLocations.root);
+  } else {
+    router.go(target.underLocation, extra: target.underExtra);
+  }
   if (Uri.parse(target.underLocation).path != target.openedPath) {
     await _untilLeft(router, target.openedPath);
   }
+  if (detail) {
+    // Let the list lay out before it is covered (its tab bar centres itself
+    // after the frame and needs a size).
+    await WidgetsBinding.instance.endOfFrame;
+    unawaited(
+      router.push<void>(target.underLocation, extra: target.underExtra),
+    );
+  }
   await router.push<void>(chatPath);
+}
+
+/// A page below a library list (album, artist, genre, language and their
+/// see-all pages), as opposed to the list pages themselves.
+bool _isLibraryDetail(String location) {
+  final segments = Uri.parse(location).pathSegments;
+  if (segments.length < 2 || '/${segments.first}' != LibraryLocations.root) {
+    return false;
+  }
+  return segments.length > 2 ||
+      !LibraryTab.values.any((t) => t.name == segments[1]);
 }
 
 /// Completes once the top page is no longer [path] (the `go` took effect), or
