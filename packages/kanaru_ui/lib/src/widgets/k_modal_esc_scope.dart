@@ -1,7 +1,10 @@
 import 'dart:async' show scheduleMicrotask;
 
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/services.dart'
+    show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
+
+import 'k_esc_claim.dart';
 
 /// Esc closes the route and is consumed here, so a shortcut of the shell
 /// above the route never sees it.
@@ -13,9 +16,14 @@ import 'package:material_ui/material_ui.dart';
 /// (a screen swapped in) asks for focus itself with `requestFocus`, as an
 /// `autofocus` is ignored while some node of the route already has focus.
 class KModalEscScope extends StatefulWidget {
-  const KModalEscScope({super.key, required this.child});
+  const KModalEscScope({super.key, required this.child, this.onDismiss});
 
   final Widget child;
+
+  /// What Esc does; closes the route (`Navigator.maybePop`) when null. For a
+  /// page that leaves in its own way (a go_router page with a lyrics screen
+  /// above it).
+  final VoidCallback? onDismiss;
 
   @override
   State<KModalEscScope> createState() => _KModalEscScopeState();
@@ -43,21 +51,24 @@ class _KModalEscScopeState extends State<KModalEscScope> {
     super.dispose();
   }
 
+  /// A `Focus` key handler, not `Shortcuts` + `DismissIntent`: a `Scaffold`
+  /// (the toast host of a sheet has one) answers `DismissIntent` itself with a
+  /// disabled drawer action, which swallowed Esc whenever focus was on a
+  /// control below it. The key handler sees the key before any such action.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape) {
+      return KeyEventResult.ignored;
+    }
+    // Esc that already closed something above this route is not for it.
+    if (KEscClaim.take(event)) {
+      final onDismiss = widget.onDismiss;
+      onDismiss != null ? onDismiss() : Navigator.of(context).maybePop();
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
-  Widget build(BuildContext context) => Shortcuts(
-    shortcuts: const {
-      SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
-    },
-    child: Actions(
-      actions: {
-        DismissIntent: CallbackAction<DismissIntent>(
-          onInvoke: (_) {
-            Navigator.of(context).maybePop();
-            return null;
-          },
-        ),
-      },
-      child: Focus(focusNode: _node, child: widget.child),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      Focus(focusNode: _node, onKeyEvent: _onKey, child: widget.child);
 }
