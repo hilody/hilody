@@ -22,6 +22,7 @@ class KErrorAction extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.busy = false,
+    this.busyLabel,
     this.foreground,
   });
 
@@ -29,6 +30,9 @@ class KErrorAction extends StatelessWidget {
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool busy;
+
+  /// What a screen reader says while [busy]; defaults to [label].
+  final String? busyLabel;
   final Color? foreground;
 
   /// Fill of a button on a tinted band, as a share of its text colour.
@@ -59,15 +63,18 @@ class KErrorAction extends StatelessWidget {
       child: Text(label),
     );
     final child = busy
-        ? Stack(
-            alignment: Alignment.center,
-            children: [
-              text,
-              SizedBox.square(
-                dimension: KIconSize.xs,
-                child: CircularProgressIndicator(strokeWidth: 2, color: fg),
-              ),
-            ],
+        ? Semantics(
+            label: busyLabel ?? label,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                text,
+                SizedBox.square(
+                  dimension: KIconSize.xs,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: fg),
+                ),
+              ],
+            ),
           )
         : text;
     final style = FilledButton.styleFrom(

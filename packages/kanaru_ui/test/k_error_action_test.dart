@@ -75,6 +75,29 @@ void main() {
     expect(taps, 0);
   });
 
+  testWidgets('busy: a screen reader still hears the label, or the busy one', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(host(_action(onPressed: () {}, busy: true)));
+    expect(find.bySemanticsLabel('Thử lại'), findsOneWidget);
+    await tester.pumpWidget(
+      host(
+        Center(
+          child: KErrorAction(
+            label: 'Thử lại',
+            busyLabel: 'Đang thử lại',
+            busy: true,
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.bySemanticsLabel('Đang thử lại'), findsOneWidget);
+    expect(find.bySemanticsLabel('Thử lại'), findsNothing);
+    semantics.dispose();
+  });
+
   testWidgets('locked: the fill stays, only the label dims', (tester) async {
     await tester.pumpWidget(host(_action()));
     final scheme = Theme.of(tester.element(find.text('Thử lại'))).colorScheme;
