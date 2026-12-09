@@ -11,8 +11,11 @@ import 'package:material_ui/material_ui.dart' show ScaffoldMessenger;
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/domain/playlists/playlist_models.dart';
 import '../../../library/ui/add_to_playlist/add_to_playlist.dart';
+import '../../../library/ui/info/song_info_web_actions.dart'
+    show openSongInfoLink;
 import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../media/domain/track_id.dart';
+import '../../../platform/state/link_opener_provider.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/source_scripts.dart';
@@ -162,6 +165,10 @@ class OnlineMenuActions {
       fromPage ? l10n.onlineLinkCopied : l10n.onlineMenuLinkCopied,
     );
   }
+
+  /// Hands [url] to the system browser; says so when it cannot.
+  Future<void> openLink(BuildContext context, String url) =>
+      openSongInfoLink(context, container.read(linkOpenerProvider), url);
 
   /// Writes the rows of [cards] (chunks of 200), then queues them through the
   /// menu runner: next in the queue, or at its end. Nothing is written before

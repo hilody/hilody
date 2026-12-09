@@ -142,6 +142,18 @@ void main() {
     await rig.pump(tester, _tile(_album));
     await _openMenu(tester, _album);
     expect(find.text(_en.onlineMenuCopyLink), findsNothing);
+    expect(find.text(_en.libraryInfoOpenOn('Audius')), findsNothing);
+  });
+
+  testWidgets('open on the source hands the link to the system', (
+    tester,
+  ) async {
+    final rig = MenuRig();
+    await rig.pump(tester, _tile(_album));
+    await _openMenu(tester, _album);
+    await tester.tap(find.text(_en.libraryInfoOpenOn('Audius')));
+    await settleMenu(tester);
+    expect(rig.opener.opened, [Uri.parse(_album.webUrl!)]);
   });
 
   testWidgets('opening and closing the menu runs and writes nothing', (

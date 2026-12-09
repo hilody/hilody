@@ -16,11 +16,14 @@ import 'package:kanaru/src/online/state/actions/online_favorite.dart';
 import 'package:kanaru/src/online/state/actions/online_favorite_locators_provider.dart';
 import 'package:kanaru/src/online/state/online_browse_providers.dart';
 import 'package:kanaru/src/online/state/online_data_providers.dart';
+import 'package:kanaru/src/platform/state/link_opener_provider.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/plugins/state/plugin_store_providers.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../library/ui/info/song_info_online_support.dart'
+    show FakeLinkOpener;
 import '../../../support/fake_favorites.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../state/browse/browse_test_support.dart' show testScripts;
@@ -86,6 +89,9 @@ class MenuRig {
   final client = FakeDetailBrowse();
   final clipboard = <String>[];
 
+  /// What "Mở trên <nguồn>" handed to the system.
+  final opener = FakeLinkOpener();
+
   Set<String> _favorites = {};
   final _more = StreamController<Set<String>>.broadcast();
 
@@ -108,6 +114,7 @@ class MenuRig {
     onlineFavoriteActionProvider.overrideWithValue(favoriteAction),
     favoritesControllerProvider.overrideWithValue(favorites),
     copyableLinkProvider.overrideWith((ref, key) async => copyable),
+    linkOpenerProvider.overrideWithValue(opener),
     playbackCommandsProvider.overrideWithValue(commands),
     nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
     onlineBrowseClientProvider.overrideWithValue(client),

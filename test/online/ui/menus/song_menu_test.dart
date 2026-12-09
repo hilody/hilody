@@ -136,12 +136,12 @@ void main() {
     expect(find.text(_en.libraryMenuAddToPlaylist), findsOneWidget);
     expect(find.text('Go to artist: The Weeknd'), findsOneWidget);
     expect(find.text(_en.onlineMenuCopyLink), findsOneWidget);
+    expect(find.text(_en.libraryInfoOpenOn('Audius')), findsOneWidget);
     expect(find.text(_en.libraryMenuPlayNext), findsOneWidget);
     expect(find.text(_en.libraryMenuAddToQueue), findsOneWidget);
     // Not drawn for online songs.
     expect(find.textContaining('Ask AI'), findsNothing);
     expect(find.textContaining('Download'), findsNothing);
-    expect(find.textContaining('Open on'), findsNothing);
     expect(find.textContaining('radio'), findsNothing);
   });
 
@@ -185,6 +185,7 @@ void main() {
     await _openMore(tester);
     expect(find.textContaining('Go to artist'), findsNothing);
     expect(find.text(_en.onlineMenuCopyLink), findsNothing);
+    expect(find.text(_en.libraryInfoOpenOn('Audius')), findsNothing);
     expect(find.text(_en.libraryMenuAddToPlaylist), findsOneWidget);
   });
 
@@ -322,6 +323,30 @@ void main() {
       'https://music.audius.co/the-weeknd/blinding-lights',
     ]);
     expect(find.text(_en.onlineMenuLinkCopied), findsOneWidget);
+  });
+
+  testWidgets('open on the source hands the link to the system', (
+    tester,
+  ) async {
+    final rig = MenuRig();
+    await rig.pump(tester, _row(_song()));
+    await _openMore(tester);
+    await tester.tap(find.text(_en.libraryInfoOpenOn('Audius')));
+    await settleMenu(tester);
+    expect(rig.opener.opened, [
+      Uri.parse('https://music.audius.co/the-weeknd/blinding-lights'),
+    ]);
+    expect(find.text(_en.libraryInfoOpenLinkFailed), findsNothing);
+  });
+
+  testWidgets('a link the system cannot open says so', (tester) async {
+    final rig = MenuRig();
+    rig.opener.answer = Completer<bool>()..complete(false);
+    await rig.pump(tester, _row(_song()));
+    await _openMore(tester);
+    await tester.tap(find.text(_en.libraryInfoOpenOn('Audius')));
+    await settleMenu(tester);
+    expect(find.text(_en.libraryInfoOpenLinkFailed), findsOneWidget);
   });
 
   testWidgets('two quick presses open one menu', (tester) async {

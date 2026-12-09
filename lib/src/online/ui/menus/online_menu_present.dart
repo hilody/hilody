@@ -62,6 +62,7 @@ Future<void> openOnlineSongMenu(
         addToPlaylist: (ctx) => acts.addToPlaylist(ctx, card),
         goArtist: (ctx) => acts.goArtist(ctx, artist!),
         copyLink: (ctx) => acts.copyLink(ctx, card.webUrl!),
+        openLink: (ctx) => acts.openLink(ctx, card.webUrl!),
         // A live station (no duration) has no songs like it.
         radio: capabilities.related && card.duration != null
             ? (ctx) =>
