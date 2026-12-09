@@ -60,10 +60,12 @@ void openQueueRowMenu(
       };
 
   // A song whose source is removed or locked cannot start: playing it or
-  // playing it next would only skip it.
+  // playing it next would only skip it. A local song has no source to read.
+  final remote = info.remote;
   final playable =
-      container.read(remoteSourcesProvider).stateOf(info.remote) ==
-      TrackSourceState.available;
+      remote == null ||
+      container.read(remoteSourcesProvider).stateOf(remote) ==
+          TrackSourceState.available;
   final selected = container.read(isSelectedProvider(item.trackId));
   unawaited(
     openSongMenu(
