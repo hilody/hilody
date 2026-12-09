@@ -9,7 +9,7 @@ import 'package:kanaru/src/online/ui/rows/online_card_row.dart';
 import 'package:kanaru/src/online/ui/rows/online_card_tile.dart';
 import 'package:kanaru/src/online/ui/rows/online_top_result_card.dart';
 import 'package:kanaru/src/online/ui/states/paged_list_skeleton.dart';
-import 'package:kanaru/src/online/ui/states/results_skeleton.dart';
+import 'package:kanaru/src/online/ui/states/shelf_skeleton_row.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../state/browse/browse_fixtures.dart' show failed, flatPage, pageOk;
@@ -139,7 +139,7 @@ void main() {
           extra: genreOf('Lofi'),
           width: w,
         );
-        expect(find.byKey(ResultsSkeleton.tileKey), findsWidgets);
+        expect(find.byKey(ShelfSkeletonRow.tileKey), findsWidgets);
         env.client.pages[0].answer(pageOk(flatPage(['a', 'b'])));
         await tester.pumpAndSettle();
         final row = unionOf(tester, find.byType(OnlineCardRow));
