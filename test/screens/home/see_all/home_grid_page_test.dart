@@ -89,6 +89,29 @@ void main() {
       await _end(tester, container);
     });
 
+    testWidgets('a failed second page keeps the cards; Retry loads it', (
+      tester,
+    ) async {
+      store.albumKeys = _albumKeys(100);
+      final container = await _open(tester, store, HomeLocations.albums);
+      store.failWith = StateError('boom');
+      await _scrollToEnd(tester);
+      final retry = find.descendant(
+        of: find.byType(KInlineNotice),
+        matching: find.text('Retry'),
+      );
+      await tester.ensureVisible(retry);
+      await tester.pump();
+      expect(find.byType(AlbumCard), findsWidgets);
+      expect(container.read(homeSeeAllAlbumsProvider).failed, isTrue);
+      store.failWith = null;
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(find.byType(KInlineNotice), findsNothing);
+      expect(container.read(homeSeeAllAlbumsProvider).rows, hasLength(100));
+      await _end(tester, container);
+    });
+
     testWidgets('a card opens the album page and Back returns here', (
       tester,
     ) async {

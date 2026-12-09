@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/library/domain/home/home_limits.dart';
 import 'package:kanaru/src/library/state/favorites_providers.dart';
+import 'package:kanaru/src/library/state/home/home_see_all_list.dart';
 import 'package:kanaru/src/library/state/home/home_store_provider.dart';
 import 'package:kanaru/src/library/ui/menus/more_button.dart';
 import 'package:kanaru/src/library/ui/songs/song_tile.dart';
@@ -192,19 +193,16 @@ void main() {
     await _end(tester, host);
   });
 
-  testWidgets('empty: the shelf sentence and still the bar, disabled', (
-    tester,
-  ) async {
+  testWidgets('empty: the shelf sentence and no bar', (tester) async {
     store.memories = [];
     final host = await _pump(tester, store);
     expect(
       find.text('You did not listen to anything around this day last year.'),
       findsOneWidget,
     );
-    expect(_count('0 songs'), findsOneWidget);
-    await tester.tap(_button('Play'), warnIfMissed: false);
-    await tester.pump();
-    expect(host.playback.calls, isEmpty);
+    expect(_button('Play'), findsNothing);
+    expect(_button('Shuffle'), findsNothing);
+    expect(_count('0 songs'), findsNothing);
     await _end(tester, host);
   });
 
@@ -221,6 +219,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SongTile), findsNWidgets(2));
     await _end(tester, host);
+  });
+
+  testWidgets('a failed second page keeps the rows; Retry loads it', (
+    tester,
+  ) async {
+    store.memories = FakeHomeStore.ids(1, 100);
+    final host = await _pump(tester, store);
+    store.failWith = StateError('boom');
+    final list = find.byType(Scrollable).first;
+    for (var i = 0; i < 8; i++) {
+      await tester.drag(list, const Offset(0, -800));
+      await tester.pumpAndSettle();
+    }
+    final retry = find.descendant(
+      of: find.byType(KInlineNotice),
+      matching: find.text('Retry'),
+    );
+    await tester.ensureVisible(retry);
+    await tester.pump();
+    expect(find.byType(SongTile), findsWidgets);
+    store.failWith = null;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(find.byType(KInlineNotice), findsNothing);
+    expect(
+      host.container.read(homeSeeAllMemoriesProvider).rows,
+      hasLength(100),
+    );
+    await _end(tester, host);
+  });
+
+  testWidgets('the empty and failed states are live regions', (tester) async {
+    final handle = tester.ensureSemantics();
+    store.memories = [];
+    var host = await _pump(tester, store);
+    final empty = find.text(
+      'You did not listen to anything around this day last year.',
+    );
+    expect(tester.getSemantics(empty).flagsCollection.isLiveRegion, isTrue);
+    await _end(tester, host);
+
+    store.failWith = StateError('boom');
+    host = await _pump(tester, store);
+    expect(
+      tester
+          .getSemantics(find.text('Could not load the list'))
+          .flagsCollection
+          .isLiveRegion,
+      isTrue,
+    );
+    await _end(tester, host);
+    handle.dispose();
   });
 
   testWidgets('200 % text does not overflow', (tester) async {

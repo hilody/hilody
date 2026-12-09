@@ -70,7 +70,8 @@ class HomeSongListPage extends ConsumerWidget {
               ),
               child: chips,
             ),
-          if (state.ready) _Bar(state: state, playContext: playContext),
+          if (state.ready && state.keys.isNotEmpty)
+            _Bar(state: state, playContext: playContext),
           Expanded(
             child: HomeSeeAllBody<TrackId, TrackInfo>(
               state: state,

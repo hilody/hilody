@@ -105,6 +105,7 @@ class _HomeSeeAllBodyState<K, T> extends State<HomeSeeAllBody<K, T>> {
     if (state.keys.isEmpty) {
       return KEmpty(
         aboveDock: true,
+        announce: true,
         icon: widget.emptyIcon,
         message: widget.emptyText,
       );
