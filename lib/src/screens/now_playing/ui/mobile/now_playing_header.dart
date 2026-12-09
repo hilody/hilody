@@ -12,9 +12,9 @@ const double nowPlayingHeaderHeight = 56;
 /// Height from 200 % text on, so the two title lines fit.
 const double nowPlayingHeaderTallHeight = 72;
 
-/// Between the screen edge and a header button. With the button's own padding
-/// the icon starts 16 from the edge, as in the other full-screen headers.
-const double _edge = KSpace.x2;
+/// Between the screen edge and a header button; the icon starts 24 from the
+/// edge, as in the other full-screen headers.
+const double _edge = KLayout.mobileHeaderEdge;
 
 /// Each side of the title holds [_edge] and one header button: ⌄ on the left,
 /// ⋮ on the right, so the title is centred on the screen.

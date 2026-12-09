@@ -160,14 +160,14 @@ void main() {
     expect(find.byType(LyricsScreen), findsOneWidget);
     expect(byIconButton('Minimise'), findsOneWidget);
     final screen = tester.getRect(find.byType(LyricsScreen));
-    // ⌄ and ♥ keep the edge of the Now Playing header (8 + their padding).
+    // ⌄ and ♥ keep the edge of the Now Playing header (16 + their padding).
     expect(
       tester.getRect(byIconButton('Minimise')).left,
-      closeTo(screen.left + 8, 0.01),
+      closeTo(screen.left + 16, 0.01),
     );
     expect(
       tester.getRect(find.byType(FavoriteButton)).right,
-      closeTo(screen.right - 8, 0.01),
+      closeTo(screen.right - 16, 0.01),
     );
     expect(find.text('T0'), findsWidgets);
     expect(find.byType(FavoriteButton), findsOneWidget);

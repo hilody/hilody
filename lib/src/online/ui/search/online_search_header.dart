@@ -123,10 +123,12 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
         ),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 72),
-          // Mockup `.ksv`: icons 16 from the screen edge (8 + the button's own
-          // padding), gap 4, the field text 3 px into its box.
+          // Mockup `.ksv`: icons 24 from the screen edge (the header edge + the
+          // button's own padding), gap 4, the field text 3 px into its box.
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KLayout.mobileHeaderEdge,
+            ),
             child: Row(
               spacing: KSpace.x1,
               children: [

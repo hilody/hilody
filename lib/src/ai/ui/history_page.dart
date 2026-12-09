@@ -36,7 +36,11 @@ class ChatHistoryHeader extends ConsumerWidget {
     return SizedBox(
       height: KLayout.minTarget + KSpace.x2,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+        // The phone page is a full-screen page: its icons sit 24 from the
+        // edge. The desktop panel (it has ✕) keeps the panel's 8.
+        padding: EdgeInsets.symmetric(
+          horizontal: onClose == null ? KLayout.mobileHeaderEdge : KSpace.x2,
+        ),
         child: Row(
           children: [
             KIconButton(

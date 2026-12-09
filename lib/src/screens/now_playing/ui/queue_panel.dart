@@ -161,7 +161,10 @@ class _SheetHead extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Padding(
-      padding: const EdgeInsets.only(left: KSpace.x4, right: KSpace.x2),
+      padding: const EdgeInsets.only(
+        left: KSpace.x4,
+        right: KLayout.mobileHeaderEdge,
+      ),
       child: Row(
         children: [
           Expanded(

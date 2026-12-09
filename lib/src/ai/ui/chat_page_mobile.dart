@@ -44,7 +44,9 @@ class ChatPageMobile extends ConsumerWidget {
                 SizedBox(
                   height: KLayout.minTarget + KSpace.x2,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KLayout.mobileHeaderEdge,
+                    ),
                     child: Row(
                       children: [
                         KIconButton(
