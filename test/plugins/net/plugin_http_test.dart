@@ -323,12 +323,12 @@ void main() {
       expect(dialer.dialed, isEmpty);
     });
 
-    test('an unknown name is a network failure', () async {
+    test('an unknown name is unreachable (the lookup failed)', () async {
       expect(
         await failed(
           client().send(request(host: 'nowhere.test'), deadline: deadline),
         ),
-        PluginHttpFailure.network,
+        PluginHttpFailure.unreachable,
       );
     });
 
@@ -383,6 +383,67 @@ void main() {
         PluginHttpFailure.network,
       );
       expect(tls.requests, isEmpty);
+    });
+  });
+  group('no route to any address', () {
+    const v6 = '2606:2800:220:1:248:1893:25c8:1946';
+
+    PluginHttpClient scripted(
+      Future<ConnectionTask<Socket>> Function(InternetAddress, int) dial, {
+      Duration connect = const Duration(seconds: 5),
+    }) => PluginHttpClient(
+      resolver: FakeResolver({
+        'both.test': [fakePublicIp, v6],
+      }).call,
+      dialer: dial,
+      context: trustingTestCert(),
+      connectLimit: connect,
+    );
+
+    Future<ConnectionTask<Socket>> errno(int code) =>
+        Future.error(SocketException('x', osError: OSError('x', code)));
+
+    Future<PluginHttpFailure> run(PluginHttpClient c) =>
+        failed(c.send(request(host: 'both.test'), deadline: deadline));
+
+    test('every address with errno 101 is unreachable', () async {
+      expect(
+        await run(scripted((_, _) => errno(101))),
+        PluginHttpFailure.unreachable,
+      );
+    });
+
+    test('errno 100, 113, 50, 51 and 65 are no route too', () async {
+      for (final code in [100, 113, 50, 51, 65]) {
+        expect(
+          await run(scripted((_, _) => errno(code))),
+          PluginHttpFailure.unreachable,
+          reason: 'errno $code',
+        );
+      }
+    });
+
+    test('an IPv4 timeout then an IPv6 no route stays a timeout', () async {
+      final failure = await run(
+        scripted((a, _) {
+          if (a.type == InternetAddressType.IPv4) {
+            return Future.value(
+              ConnectionTask.fromSocket(Completer<Socket>().future, () {}),
+            );
+          }
+          return errno(101);
+        }, connect: const Duration(milliseconds: 400)),
+      );
+      expect(failure, PluginHttpFailure.connectTimeout);
+    });
+
+    test('a refusal between two no-routes is not unreachable', () async {
+      final failure = await run(
+        scripted(
+          (a, _) => errno(a.type == InternetAddressType.IPv4 ? 111 : 101),
+        ),
+      );
+      expect(failure, PluginHttpFailure.network);
     });
   });
 }

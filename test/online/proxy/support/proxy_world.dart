@@ -206,6 +206,9 @@ class ProxyWorld {
 
   RemoteFailure? failureOf(Uri u) => memory.of(key(u));
 
+  /// What the player's one-second question gets for [u].
+  RemoteFailure? startLost(Uri u) => playthroughs.startLost(key(u));
+
   Future<RemoteOpenOptions?> open(Uri u, [Completer<void>? abandon]) =>
       playthroughs.open(u, (abandon ?? Completer<void>()).future);
 

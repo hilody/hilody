@@ -29,6 +29,11 @@ class FakeRemotePlayback implements RemotePlayback {
   RemoteFailure? fallback;
   int failureCalls = 0;
 
+  /// Answer of `startLost` per URI; a URI with no entry gets [lostFallback].
+  final lost = <Uri, RemoteFailure?>{};
+  RemoteFailure? lostFallback;
+  int startLostCalls = 0;
+
   final refs = <RemoteTrackRef>[];
   int urlForCalls = 0;
   int openOptionsCalls = 0;
@@ -77,6 +82,12 @@ class FakeRemotePlayback implements RemotePlayback {
     failureCalls++;
     if (failureNever) return Completer<RemoteFailure?>().future;
     return Future.value(failures[uri] ?? fallback);
+  }
+
+  @override
+  RemoteFailure? startLost(Uri uri) {
+    startLostCalls++;
+    return lost[uri] ?? lostFallback;
   }
 
   @override

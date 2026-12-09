@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/online/data/proxy/proxy_refusal.dart';
 import 'package:kanaru/src/online/data/proxy/remote_failure_map.dart';
 import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
@@ -126,6 +127,13 @@ void main() {
   group('http failures', () {
     RemoteFailure? http(PluginHttpFailure f, {bool hop = false}) =>
         failureOfHttp(f, installId: _id, sourceName: 'Src', onHop: hop);
+
+    test('unreachable is offline with its own code', () {
+      final f = http(PluginHttpFailure.unreachable)!;
+      expectFailure(f, RemoteFailureKind.offline);
+      expect(f.code, codeUnreachable);
+      expect(http(PluginHttpFailure.network)!.code, isNull);
+    });
 
     test('network and a connect timeout are offline', () {
       expectFailure(

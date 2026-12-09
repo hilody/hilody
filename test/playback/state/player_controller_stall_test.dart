@@ -238,4 +238,78 @@ void main() {
       expect(port.failureCalls, 0);
     });
   });
+
+  group('start lost', () {
+    void expectPausedAtStart(int current) {
+      expect(h.notices.whereType<PausedOffline>(), hasLength(1));
+      expect(h.c.intent, PlayIntent.paused);
+      expect(h.c.queueState.current, current);
+      expect(h.settings.read(positionMsSetting.key), 0);
+      expect(port.failureCalls, 0, reason: 'the 5 s rule did not run');
+    }
+
+    test('an opened song with no position yet: paused at 0:00', () async {
+      await make();
+      await open();
+      port.lost[h.remoteUri(0)] = _failure(RemoteFailureKind.offline);
+      await h.advanceStall(_s(1));
+      expectPausedAtStart(0);
+    });
+
+    test('a file that never opened: paused at 0:00 on a tick', () async {
+      await make();
+      await h.play();
+      await settle();
+      expect(h.stallTicker.active, 1);
+      port.lost[h.remoteUri(0)] = _failure(RemoteFailureKind.offline);
+      await h.advanceStall(_s(1));
+      expectPausedAtStart(0);
+    });
+
+    test('after a natural advance: the new entry, at its start', () async {
+      await make();
+      await open();
+      h.engine.emit(
+        EngineAdvanced(h.engine.nexts.where((n) => n != null).last!.token),
+      );
+      await settle();
+      expect(h.c.queueState.current, 1);
+      port.lost[h.remoteUri(1)] = _failure(RemoteFailureKind.offline);
+      await h.advanceStall(_s(1));
+      expectPausedAtStart(1);
+    });
+
+    test('nothing lost: the question is asked, nothing happens', () async {
+      await make();
+      await open();
+      await h.advanceStall(_s(1));
+      await h.advanceStall(_s(1));
+      expect(port.startLostCalls, greaterThanOrEqualTo(2));
+      expect(h.notices, isEmpty);
+      expect(h.c.intent, PlayIntent.playing);
+    });
+
+    test('a user next queued before the check wins', () async {
+      await make();
+      await open();
+      port.lost[h.remoteUri(0)] = _failure(RemoteFailureKind.offline);
+      final next = h.c.next();
+      h.stallMs += 1000;
+      h.stallTicker.fire();
+      await next;
+      await settle();
+      expect(h.c.queueState.current, 1);
+      expect(h.notices, isEmpty);
+    });
+
+    test('a paused player asks nothing', () async {
+      await make();
+      await open();
+      await h.c.pause();
+      await settle();
+      port.lost[h.remoteUri(0)] = _failure(RemoteFailureKind.offline);
+      await h.advanceStall(_s(5));
+      expect(h.notices, isEmpty);
+    });
+  });
 }
