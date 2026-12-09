@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../k_icon_button_scope.dart';
 import '../../tokens/k_shape.dart';
 import '../k_focus_ring.dart';
 import 'k_seek_style_card_body.dart';
@@ -158,55 +159,57 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
             cursor: SystemMouseCursors.click,
             onEnter: (_) => setState(() => _hovered = true),
             onExit: (_) => setState(() => _hovered = false),
-            child: Actions(
-              actions: {
-                ActivateIntent: CallbackAction<ActivateIntent>(
-                  onInvoke: (_) {
-                    widget.onTap();
-                    return null;
-                  },
-                ),
-              },
-              // One traversal unit per card: Tab walks card to card.
-              child: FocusTraversalGroup(
-                child: Focus(
-                  focusNode: _node,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (_) => setState(() => _pressed = true),
-                    onTapUp: (_) => setState(() => _pressed = false),
-                    onTapCancel: () => setState(() => _pressed = false),
-                    onTap: widget.onTap,
-                    child: DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: Color.alphaBlend(
-                          scheme.onSurface.withValues(alpha: overlay),
-                          widget.customisable
-                              ? scheme.surfaceContainerLow
-                              : scheme.surface,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: KRadius.lg,
-                          side: BorderSide(
-                            color: selected
-                                ? scheme.primary
-                                : widget.unreadable
-                                ? scheme.error.withValues(alpha: 0.55)
-                                : widget.customisable
-                                ? const Color(0x00000000)
-                                : scheme.outlineVariant,
-                            width: selected || widget.customisable ? 2 : 1,
+            child: KIconButtonScope(
+              child: Actions(
+                actions: {
+                  ActivateIntent: CallbackAction<ActivateIntent>(
+                    onInvoke: (_) {
+                      widget.onTap();
+                      return null;
+                    },
+                  ),
+                },
+                // One traversal unit per card: Tab walks card to card.
+                child: FocusTraversalGroup(
+                  child: Focus(
+                    focusNode: _node,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (_) => setState(() => _pressed = true),
+                      onTapUp: (_) => setState(() => _pressed = false),
+                      onTapCancel: () => setState(() => _pressed = false),
+                      onTap: widget.onTap,
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          color: Color.alphaBlend(
+                            scheme.onSurface.withValues(alpha: overlay),
+                            widget.customisable
+                                ? scheme.surfaceContainerLow
+                                : scheme.surface,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: KRadius.lg,
+                            side: BorderSide(
+                              color: selected
+                                  ? scheme.primary
+                                  : widget.unreadable
+                                  ? scheme.error.withValues(alpha: 0.55)
+                                  : widget.customisable
+                                  ? const Color(0x00000000)
+                                  : scheme.outlineVariant,
+                              width: selected || widget.customisable ? 2 : 1,
+                            ),
                           ),
                         ),
-                      ),
-                      child: SeekStyleCardBody(
-                        preview: widget.preview,
-                        title: widget.title,
-                        caption: widget.caption,
-                        customisable: widget.customisable,
-                        selected: selected,
-                        fallback: widget.fallback,
-                        unreadable: widget.unreadable,
+                        child: SeekStyleCardBody(
+                          preview: widget.preview,
+                          title: widget.title,
+                          caption: widget.caption,
+                          customisable: widget.customisable,
+                          selected: selected,
+                          fallback: widget.fallback,
+                          unreadable: widget.unreadable,
+                        ),
                       ),
                     ),
                   ),

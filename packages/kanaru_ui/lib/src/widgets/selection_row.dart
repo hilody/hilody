@@ -8,6 +8,7 @@ import '../tokens/k_space.dart';
 import 'k_check_mark.dart';
 import 'collections/k_media_card.dart';
 import 'k_gap.dart';
+import 'k_icon_button_scope.dart';
 import 'k_inset_shape.dart';
 import 'k_row_edges.dart';
 import 'pro_badge.dart';
@@ -392,109 +393,113 @@ class SelectionRow extends StatelessWidget {
           type: MaterialType.transparency,
           child: SelectionRowMarker(
             selected: selected,
-            child: InkWell(
-              customBorder: KInsetShape(KShape.of(corners), band),
-              // M3 state layers (8 % hover, 10 % press/focus of onSurface),
-              // as the mockups draw them; the theme default (4 %) is too
-              // faint to see on surfaceContainerHighest menus.
-              hoverColor: scheme.onSurface.withValues(alpha: 0.08),
-              focusColor: scheme.onSurface.withValues(alpha: 0.10),
-              highlightColor: locked
-                  ? Colors.transparent
-                  : scheme.onSurface.withValues(alpha: 0.10),
-              autofocus: autofocus,
-              onTap: active ? onTap : null,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: minHeight),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal:
-                        (dense ? KSpace.x3 : KSpace.x4) + edges.contentExtra,
-                    vertical: KSpace.x2,
-                  ),
-                  child: rowOf(
-                    (maxWidth) => Row(
-                      children: [
-                        if (!iconLayout) ...[
-                          KCheckMark(size: _checkSlot, state: state),
-                          const KGap(KSpace.x3),
-                        ] else if (leading != null) ...[
-                          dimLocked(
-                            IconTheme.merge(
-                              data: IconThemeData(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                              child: leading!,
-                            ),
-                          ),
-                          KGap(gap),
-                        ],
-                        Expanded(
-                          child: dimLocked(
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                DefaultTextStyle.merge(
-                                  style: bodyStyle?.copyWith(
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : null,
-                                  ),
-                                  child: title,
+            // A row is a choice: Space picks it, it is not play / pause.
+            child: KIconButtonScope(
+              child: InkWell(
+                customBorder: KInsetShape(KShape.of(corners), band),
+                // M3 state layers (8 % hover, 10 % press/focus of onSurface),
+                // as the mockups draw them; the theme default (4 %) is too
+                // faint to see on surfaceContainerHighest menus.
+                hoverColor: scheme.onSurface.withValues(alpha: 0.08),
+                focusColor: scheme.onSurface.withValues(alpha: 0.10),
+                highlightColor: locked
+                    ? Colors.transparent
+                    : scheme.onSurface.withValues(alpha: 0.10),
+                autofocus: autofocus,
+                onTap: active ? onTap : null,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: minHeight),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal:
+                          (dense ? KSpace.x3 : KSpace.x4) + edges.contentExtra,
+                      vertical: KSpace.x2,
+                    ),
+                    child: rowOf(
+                      (maxWidth) => Row(
+                        children: [
+                          if (!iconLayout) ...[
+                            KCheckMark(size: _checkSlot, state: state),
+                            const KGap(KSpace.x3),
+                          ] else if (leading != null) ...[
+                            dimLocked(
+                              IconTheme.merge(
+                                data: IconThemeData(
+                                  color: scheme.onSurfaceVariant,
                                 ),
-                                if (subtitle != null)
-                                  DefaultTextStyle.merge(
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: problem
-                                          ? scheme.error
-                                          : scheme.onSurfaceVariant,
-                                    ),
-                                    child: subtitle!,
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (proLabel case final label?) ...[
-                          const KGap(KSpace.x2),
-                          ProBadge(label: label),
-                        ],
-                        if (iconLayout &&
-                            (multi || (alikeOptions && leading != null))) ...[
-                          const KGap(KSpace.x3),
-                          KCheckMark(
-                            size: _checkSlot,
-                            state: state,
-                            style: KCheckMarkStyle.plain,
-                          ),
-                        ],
-                        if (allActions.isNotEmpty)
-                          SelectionRowActionZone(
-                            // A text action never takes more than its share, so
-                            // the title keeps a readable width at large text;
-                            // its label wraps instead of being cut.
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: allActions.any((a) => a.label != null)
-                                    ? maxWidth * _textActionShare
-                                    : double.infinity,
+                                child: leading!,
                               ),
-                              child: Row(
+                            ),
+                            KGap(gap),
+                          ],
+                          Expanded(
+                            child: dimLocked(
+                              Column(
                                 mainAxisSize: MainAxisSize.min,
-                                children: selectionRowActionButtons(
-                                  allActions,
-                                  dense: dense,
-                                  revealed: revealed || !hasQuiet,
-                                  rowEnabled: enabled,
-                                  // The row's inner height: a text action
-                                  // fills it and adds none.
-                                  fillHeight: minHeight - 2 * KSpace.x2,
-                                ),
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  DefaultTextStyle.merge(
+                                    style: bodyStyle?.copyWith(
+                                      fontWeight: selected
+                                          ? FontWeight.w700
+                                          : null,
+                                    ),
+                                    child: title,
+                                  ),
+                                  if (subtitle != null)
+                                    DefaultTextStyle.merge(
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: problem
+                                            ? scheme.error
+                                            : scheme.onSurfaceVariant,
+                                      ),
+                                      child: subtitle!,
+                                    ),
+                                ],
                               ),
                             ),
                           ),
-                      ],
+                          if (proLabel case final label?) ...[
+                            const KGap(KSpace.x2),
+                            ProBadge(label: label),
+                          ],
+                          if (iconLayout &&
+                              (multi || (alikeOptions && leading != null))) ...[
+                            const KGap(KSpace.x3),
+                            KCheckMark(
+                              size: _checkSlot,
+                              state: state,
+                              style: KCheckMarkStyle.plain,
+                            ),
+                          ],
+                          if (allActions.isNotEmpty)
+                            SelectionRowActionZone(
+                              // A text action never takes more than its share, so
+                              // the title keeps a readable width at large text;
+                              // its label wraps instead of being cut.
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth:
+                                      allActions.any((a) => a.label != null)
+                                      ? maxWidth * _textActionShare
+                                      : double.infinity,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: selectionRowActionButtons(
+                                    allActions,
+                                    dense: dense,
+                                    revealed: revealed || !hasQuiet,
+                                    rowEnabled: enabled,
+                                    // The row's inner height: a text action
+                                    // fills it and adds none.
+                                    fillHeight: minHeight - 2 * KSpace.x2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
