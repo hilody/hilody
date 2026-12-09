@@ -2225,24 +2225,41 @@ in the header and what play / shuffle start), read in pages of 50
   Marked days are one `EXISTS` probe per day of the 42-day grid on
   `tracks_added_at`, never a read of all rows (a first scan adds the whole
   library on one day).
-- **Refresh** (`HomeRefresh`, `homeRefreshProvider`, an int every read
-  watches). Plays arrive folded over 250 ms (`watchPlayLog`; checkpoints are
-  updates and are ignored): a bump at once, or one bump when the running reads
-  end. A change of `tracks`: the first bump at once when idle, later ones wait
-  for no running read and a cooldown of the last read's duration (1 to 5 s).
-  Every read runs through `track(...)`, so reads never overlap a bump. The day
-  is checked by the page (`checkDay`, on mount and on resume); no timer waits
-  for midnight, and everything is cancelled on dispose.
+- **Refresh and ownership** (`HomeRefresh`, `homeRefreshProvider`, an int every
+  read watches). One rule for everything that reads:
+  - A read is one tracked unit: `track(() => ...)` wraps the whole read of a
+    shelf or of a see-all list (keys and rows together), never half of it.
+    Reads that run together are a *batch*.
+  - The answer comes before the next bump: a batch end is handled from a zero
+    timer, after the caller used its answer, so a bump never discards the read
+    that just finished.
+  - Bumps wait for the batch. Plays (folded over 250 ms by `watchPlayLog`;
+    checkpoints are updates and are ignored) and a new local day bump at once
+    when idle, else once after the batch. A change of `tracks`: the first bump
+    at once when idle; later ones wait for no running batch and a cooldown that
+    starts when the batch *ends* and lasts as long as the batch took (1 to 5 s).
+    A read slower than the minimum therefore still gets shown while a scan
+    keeps writing.
+  - A read that runs past 30 s stops counting (logged by type), so one stuck
+    read cannot freeze Home.
+  - The day is checked by the page (`checkDay`, on mount and on resume); no
+    timer waits for midnight; everything is cancelled on dispose.
 - **Shelf providers** are `FutureProvider.autoDispose`s with `retry` off: a
   failed read logs the error type only, keeps the previous rows and asks once.
-  The chip choice (`addedWindowChoiceProvider`) is session state, not
+  The added shelf returns its rows with the choice they were read for
+  (`HomeAddedRows`), so a page can tell old rows from a failed chip change. The
+  chip choice (`addedWindowChoiceProvider`) is session state, not
   auto-disposed, and remembers the last custom range after a preset replaced it.
-- **See-all lists** (`HomeSeeAllList`): one read of the capped key list (the
-  exact count), then the rows in pages of 50 as the page scrolls (two pages at
-  most); a bump reads the list and the loaded pages again and swaps them; a
-  generation counter drops an answer a newer read replaced; a key whose row is
-  gone is dropped from the keys too; a failed page shows `failed` and
-  `retry()` asks again.
+- **See-all lists** (`HomeSeeAllList`) have one owner: a single loop runs the
+  first read, a refresh or a page, one at a time. `loadNext()`, `retry()` and a
+  bump only record what is wanted (more rows, a refresh). A refresh reads the
+  key list and `max(shown, asked for)` rows as one read and replaces keys and
+  rows together, so the list is never a mix of two versions, a shorter list is
+  simply shorter, and a page asked for during a refresh is part of it. A list
+  that was read keeps what it shows (also when empty) until the answer arrives,
+  and a failed refresh keeps it. A key whose row is gone is dropped from the
+  keys too; a failed page shows `failed` and `retry()` asks again. The count in
+  the header is the length of the key list (at most 100).
 - Cost: `home_query_plan_test.dart` checks every statement's plan with and
   without `ANALYZE`; `home_read_cost_test.dart` bounds each shelf read against
   loading the rows of the same ids; `home_bench_test.dart` (`HOME_BENCH=1`,

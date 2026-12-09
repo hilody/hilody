@@ -62,7 +62,7 @@ void main() {
   test('the five shelves read what their store call gives', () async {
     open();
     expect((await load(homeMemoriesProvider)).length, 3);
-    expect((await load(homeAddedProvider)).length, 4);
+    expect((await load(homeAddedProvider)).rows.length, 4);
     expect([for (final a in await load(homeAlbumsProvider)) a.key], ['a', 'b']);
     expect([for (final a in await load(homeArtistsProvider)) a.key], ['x']);
     expect(await load(homeHasTracksProvider), isTrue);
@@ -189,5 +189,47 @@ void main() {
         const HomeAddedPreset(HomeAddedWindow.all),
       );
     });
+  });
+
+  testWidgets('continuous scan writes with slow reads still show a shelf', (
+    tester,
+  ) async {
+    store.delay = const Duration(milliseconds: 600);
+    open();
+    container.listen(homeRecentProvider, (_, _) {});
+    var shownAt = -1;
+    for (var t = 0; t < 12000; t += 50) {
+      store.tracks.add(null);
+      await tester.pump(const Duration(milliseconds: 50));
+      if (shownAt < 0 && container.read(homeRecentProvider).hasValue) {
+        shownAt = t;
+      }
+    }
+    expect(shownAt, inInclusiveRange(0, 3000));
+    container.dispose();
+    await tester.pump(const Duration(seconds: 40));
+  });
+
+  test('the added shelf names the choice its rows were read for', () async {
+    store.newest = now.millisecondsSinceEpoch;
+    open();
+    final first = await load(homeAddedProvider);
+    expect(first.choice, const HomeAddedPreset(HomeAddedWindow.day1));
+    container
+        .read(addedWindowChoiceProvider.notifier)
+        .choose(const HomeAddedPreset(HomeAddedWindow.day30));
+    await pumpEventQueue();
+    store.failWith = StateError('x');
+    container
+        .read(addedWindowChoiceProvider.notifier)
+        .choose(const HomeAddedPreset(HomeAddedWindow.day7));
+    await pumpEventQueue(times: 30);
+    final state = container.read(homeAddedProvider);
+    // The failed read keeps old rows, and says which chip they belong to.
+    expect(state.hasError, isTrue);
+    expect(
+      state.value!.choice,
+      isNot(const HomeAddedPreset(HomeAddedWindow.day7)),
+    );
   });
 }

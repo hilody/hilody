@@ -52,6 +52,9 @@ class FakeHomeStore implements HomeStore {
   /// Every read, by name, with its arguments.
   final calls = <String>[];
   Completer<void>? hold;
+
+  /// Every read takes this long (fake time inside `testWidgets`).
+  Duration delay = Duration.zero;
   Object? failWith;
 
   final plays = StreamController<void>.broadcast(sync: true);
@@ -61,6 +64,7 @@ class FakeHomeStore implements HomeStore {
 
   Future<T> _answer<T>(String call, T Function() value) async {
     calls.add(call);
+    if (delay > Duration.zero) await Future<void>.delayed(delay);
     final gate = hold;
     if (gate != null) await gate.future;
     final error = failWith;

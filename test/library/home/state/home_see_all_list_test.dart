@@ -91,9 +91,10 @@ void main() {
     final gate = store.hold = Completer<void>();
     final notifier = container.read(homeSeeAllAddedProvider(choice).notifier);
     final first = notifier.loadNext();
-    await notifier.loadNext();
+    final second = notifier.loadNext();
     gate.complete();
     await first;
+    await second;
     expect(store.calls.where((c) => c.startsWith('infos')).length, 2);
     expect(read().rows.length, 100);
   });
@@ -174,28 +175,130 @@ void main() {
     expect(read().failed, isFalse);
   });
 
-  test('a page that a refresh overtook is dropped, the refresh wins', () async {
-    store.added = FakeHomeStore.ids(1, 100);
+  test(
+    'a page asked for while a play lands: both pages of the new list',
+    () async {
+      store.added = FakeHomeStore.ids(1, 100);
+      await open();
+      final gate = store.hold = Completer<void>();
+      final notifier = container.read(homeSeeAllAddedProvider(choice).notifier);
+      final page = notifier.loadNext();
+      await pumpEventQueue();
+      store.added = FakeHomeStore.ids(700, 100);
+      store.plays.add(null);
+      gate.complete();
+      store.hold = null;
+      await page;
+      await _until(
+        () => read().keys.first.value == 700 && read().rows.length == 100,
+      );
+      expect(read().rows.map((r) => r.id.value).toSet().length, 100);
+      expect(read().hasMore, isFalse);
+    },
+  );
+
+  group('one owner: asking for a page while a refresh reads', () {
+    /// 100 songs, 50 shown; a play lands and the refresh waits on a gate.
+    Future<Completer<void>> refreshing() async {
+      store.added = FakeHomeStore.ids(1, 100);
+      await open();
+      final gate = store.hold = Completer<void>();
+      store.plays.add(null);
+      await pumpEventQueue();
+      return gate;
+    }
+
+    test('the refresh ends first: no key twice, none lost', () async {
+      final gate = await refreshing();
+      // Song 70 moves to the front while the user scrolls.
+      store.added = [
+        const TrackId(70),
+        ...FakeHomeStore.ids(1, 100).where((i) => i.value != 70),
+      ];
+      final next = container
+          .read(homeSeeAllAddedProvider(choice).notifier)
+          .loadNext();
+      gate.complete();
+      store.hold = null;
+      await next;
+      await _until(() => read().rows.length == 100 && !read().loading);
+      final keys = read().keys.map((k) => k.value).toList();
+      expect(keys.toSet().length, 100);
+      expect(keys.first, 70);
+      expect(read().rows.map((r) => r.id.value).toList(), keys);
+      expect(read().failed, isFalse);
+    });
+
+    test('the list shrinks meanwhile: no error, the shorter list', () async {
+      final gate = await refreshing();
+      store.added = FakeHomeStore.ids(1, 10);
+      final next = container
+          .read(homeSeeAllAddedProvider(choice).notifier)
+          .loadNext();
+      gate.complete();
+      store.hold = null;
+      await next;
+      await _until(() => read().keys.length == 10 && !read().loading);
+      expect(read().failed, isFalse);
+      expect(read().rows.length, 10);
+    });
+
+    test('the page lands first: the refresh keeps all rows shown', () async {
+      store.added = FakeHomeStore.ids(1, 100);
+      await open();
+      final gate = store.hold = Completer<void>();
+      final next = container
+          .read(homeSeeAllAddedProvider(choice).notifier)
+          .loadNext();
+      await pumpEventQueue();
+      store.plays.add(null);
+      gate.complete();
+      store.hold = null;
+      await next;
+      await _until(() => read().rows.length == 100 && !read().loading);
+      await pumpEventQueue(times: 30);
+      expect(read().rows.length, 100);
+      expect(read().keys.length, 100);
+    });
+  });
+
+  test('an empty list does not blink while it is read again', () async {
     await open();
-    final gate = store.hold = Completer<void>();
-    final notifier = container.read(homeSeeAllAddedProvider(choice).notifier);
-    // The second page is on its way with the old data...
-    final page = notifier.loadNext();
-    await pumpEventQueue();
-    // ...when the library changes: the refresh waits for the read to end.
-    store.added = FakeHomeStore.ids(700, 100);
-    store.plays.add(null);
-    gate.complete();
-    await page;
-    await _until(() => read().keys.first.value == 700 && !read().loading);
-    expect(read().rows.length, homeSeeAllPage);
-    expect(read().rows.first.id.value, 700);
-    expect(
-      read().rows.any((r) => r.id.value >= 51 && r.id.value <= 100),
-      isFalse,
-      reason: 'rows of the old page must not mix into the new list',
+    final seen = <bool>[];
+    container.listen(
+      homeSeeAllAddedProvider(choice),
+      (_, n) => seen.add(n.loading),
     );
-    expect(read().hasMore, isTrue);
+    store.plays.add(null);
+    await pumpEventQueue(times: 30);
+    expect(seen.where((l) => l), isEmpty);
+    expect(read().loading, isFalse);
+  });
+
+  test('a failed refresh of an empty list keeps the empty page', () async {
+    await open();
+    store.failWith = StateError('x');
+    store.plays.add(null);
+    await pumpEventQueue(times: 30);
+    expect(read().failed, isFalse);
+    expect(read().loading, isFalse);
+  });
+
+  testWidgets('continuous scan writes with slow reads still show rows', (
+    tester,
+  ) async {
+    store.added = FakeHomeStore.ids(1, 100);
+    store.delay = const Duration(milliseconds: 600);
+    container.listen(homeSeeAllAddedProvider(choice), (_, _) {});
+    var shownAt = -1;
+    for (var t = 0; t < 12000; t += 50) {
+      store.tracks.add(null);
+      await tester.pump(const Duration(milliseconds: 50));
+      if (shownAt < 0 && read().rows.isNotEmpty) shownAt = t;
+    }
+    expect(shownAt, inInclusiveRange(0, 3000));
+    container.dispose();
+    await tester.pump(const Duration(seconds: 40));
   });
 
   test('a row gone between the reads is dropped from rows and keys', () async {

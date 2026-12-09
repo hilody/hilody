@@ -123,7 +123,10 @@ void main() {
         HomeAddedChoice.fromSlug('7d'),
         const HomeAddedPreset(HomeAddedWindow.day7),
       );
-      final range = HomeAddedRange(DateTime(2026, 10, 20), DateTime(2026, 11, 10));
+      final range = HomeAddedRange(
+        DateTime(2026, 10, 20),
+        DateTime(2026, 11, 10),
+      );
       expect(range.slug, '20261020-20261110');
       expect(HomeAddedChoice.fromSlug(range.slug), range);
     });

@@ -40,10 +40,7 @@ Future<List<TrackId>> readAddedIds(
   required int limit,
 }) async {
   final rows = await db
-      .customSelect(
-        homeAddedSql,
-        variables: [_n(since), _n(until), _i(limit)],
-      )
+      .customSelect(homeAddedSql, variables: [_n(since), _n(until), _i(limit)])
       .get();
   return [for (final r in rows) TrackId(r.read<int>('id'))];
 }
@@ -90,7 +87,10 @@ Future<Set<DateTime>> readAddedDays(AppDatabase db, int start, int end) async {
 
 Future<List<String>> readRecentAlbumKeys(AppDatabase db, int limit) async {
   final rows = await db
-      .customSelect(homeAlbumKeysSql, variables: [_i(homeRecencyCap), _i(limit)])
+      .customSelect(
+        homeAlbumKeysSql,
+        variables: [_i(homeRecencyCap), _i(limit)],
+      )
       .get();
   return [
     for (final r in rows)

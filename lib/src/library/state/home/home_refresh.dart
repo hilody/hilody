@@ -28,28 +28,47 @@ final homeRefreshTimingProvider = Provider<HomeRefreshTiming>(
 
 /// One version number every Home read watches: a bump means "read again".
 ///
-/// * A play inserted or removed (the store already folds a burst into one
-///   event), or a new local day: bump at once, or, when a Home read is
-///   running, one bump when the running reads have ended.
-/// * A change of `tracks` (a scan, an online write): the first bump comes at
-///   once when nothing is running; later ones wait until no read runs and the
-///   cooldown (the last read's duration, 1 to 5 s) has passed. Reads never
-///   overlap a bump of their own making.
+/// The rule for everything that reads (shelf providers, see-all lists):
 ///
-/// Every Home read goes through [track]. The day is checked by the page on
-/// mount and on resume ([checkDay]); no timer waits for midnight. Everything
-/// is cancelled when the provider is disposed.
+/// * **A read is one tracked unit.** [track] wraps the whole read of a shelf
+///   or of a see-all list (its keys and its rows together), never half of it.
+///   Reads that run together form a *batch*; a batch ends when the last one
+///   does.
+/// * **The answer comes before the next bump.** A batch end is handled from a
+///   zero timer, after the caller has used its answer, so a bump never throws
+///   away the read that just finished.
+/// * **Bumps wait for the batch.** A play inserted or removed (the store folds
+///   a burst into one event) or a new local day bumps at once when no batch
+///   runs, else one bump follows the batch. A change of `tracks` (a scan, an
+///   online write) bumps at once when idle; later ones wait until no batch
+///   runs and a cooldown has passed. The cooldown starts when the batch
+///   *ends* and lasts as long as the whole batch took (1 to 5 s), so reads
+///   slower than the minimum still get their turn instead of being re-read
+///   from the start for as long as a scan writes.
+/// * **A read that never ends stops counting after 30 s** and is logged by
+///   type, so a stuck read cannot freeze Home.
+///
+/// The day is checked by the page ([checkDay], on mount and on resume); no
+/// timer waits for midnight. Everything is cancelled when the provider is
+/// disposed.
 final homeRefreshProvider = NotifierProvider.autoDispose<HomeRefresh, int>(
   HomeRefresh.new,
 );
 
 class HomeRefresh extends Notifier<int> {
+  /// A read still running after this long no longer holds the others back.
+  static const readLimit = Duration(seconds: 30);
+
   int _running = 0;
-  Duration _lastRead = Duration.zero;
+  DateTime? _batchStart;
+  Timer? _settle;
+  Timer? _cooldown;
   bool _playPending = false;
   bool _tracksDirty = false;
-  Timer? _cooldown;
+  final _limits = <Timer>{};
   late DateTime _day;
+
+  bool get _busy => _running > 0 || _settle != null;
 
   @override
   int build() {
@@ -71,22 +90,45 @@ class HomeRefresh extends Notifier<int> {
     ref.onDispose(() {
       unawaited(plays.cancel());
       unawaited(tracks.cancel());
+      _settle?.cancel();
       _cooldown?.cancel();
-      _cooldown = null;
+      for (final t in _limits) {
+        t.cancel();
+      }
+      _limits.clear();
     });
     return 0;
   }
 
-  /// Runs [read] as a Home read: while it runs, changes wait for it.
-  Future<T> track<T>(Future<T> read) async {
+  /// Runs [read] as one tracked Home read (see the class comment). [read] is
+  /// called after the read is counted.
+  Future<T> track<T>(Future<T> Function() read) async {
+    if (_running == 0) {
+      // A read that starts right after a batch end continues that batch.
+      _settle?.cancel();
+      _settle = null;
+      _batchStart ??= ref.read(homeClockProvider)();
+    }
     _running++;
-    final sw = Stopwatch()..start();
+    var counted = true;
+    late final Timer limit;
+    limit = Timer(readLimit, () {
+      _limits.remove(limit);
+      if (!counted) return;
+      counted = false;
+      _log.warning('A Home read ran past ${readLimit.inSeconds} s: ignored');
+      _release();
+    });
+    _limits.add(limit);
     try {
-      return await read;
+      return await read();
     } finally {
-      _running--;
-      _lastRead = sw.elapsed;
-      if (_running == 0 && ref.mounted) _readsEnded();
+      limit.cancel();
+      _limits.remove(limit);
+      if (counted) {
+        counted = false;
+        _release();
+      }
     }
   }
 
@@ -98,39 +140,55 @@ class HomeRefresh extends Notifier<int> {
     _bumpOrWait();
   }
 
+  void _release() {
+    _running--;
+    if (_running > 0 || !ref.mounted) return;
+    // After the caller used its answer (its continuation runs first).
+    _settle = Timer(Duration.zero, () {
+      _settle = null;
+      if (ref.mounted) _batchEnded();
+    });
+  }
+
+  void _batchEnded() {
+    final started = _batchStart;
+    _batchStart = null;
+    final took = started == null
+        ? Duration.zero
+        : ref.read(homeClockProvider)().difference(started);
+    if (_playPending) {
+      _playPending = false;
+      _bump();
+      // This bump re-reads everything a waiting `tracks` change touched.
+      _tracksDirty = false;
+    }
+    final timing = ref.read(homeRefreshTimingProvider);
+    final wait = Duration(
+      milliseconds: math.min(
+        timing.max.inMilliseconds,
+        math.max(timing.min.inMilliseconds, took.inMilliseconds),
+      ),
+    );
+    _cooldown?.cancel();
+    _cooldown = Timer(wait, () {
+      _cooldown = null;
+      if (ref.mounted) _tryTracksBump();
+    });
+    _tryTracksBump();
+  }
+
   void _bumpOrWait() {
-    if (_running > 0) {
+    if (_busy) {
       _playPending = true;
     } else {
       _bump();
     }
   }
 
-  void _readsEnded() {
-    if (_playPending) {
-      _playPending = false;
-      _bump();
-      // This bump re-reads everything a waiting `tracks` change touched.
-      if (_cooldown == null) _tracksDirty = false;
-    }
-    _tryTracksBump();
-  }
-
   void _tryTracksBump() {
-    if (!_tracksDirty || _running > 0 || _cooldown != null) return;
+    if (!_tracksDirty || _busy || _cooldown != null) return;
     _tracksDirty = false;
     _bump();
-    final timing = ref.read(homeRefreshTimingProvider);
-    final wait = Duration(
-      milliseconds: math.min(
-        timing.max.inMilliseconds,
-        math.max(timing.min.inMilliseconds, _lastRead.inMilliseconds),
-      ),
-    );
-    _cooldown = Timer(wait, () {
-      _cooldown = null;
-      if (ref.mounted) _tryTracksBump();
-    });
   }
 
   void _bump() {
@@ -147,7 +205,7 @@ Future<T> trackedHomeRead<T>(
   Future<T> Function() read,
 ) async {
   try {
-    return await ref.read(homeRefreshProvider.notifier).track(read());
+    return await ref.read(homeRefreshProvider.notifier).track(read);
   } on Object catch (e) {
     _log.warning('Reading the $name shelf failed: ${e.runtimeType}');
     rethrow;

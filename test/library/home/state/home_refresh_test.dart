@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:kanaru/src/library/data/home/home_repository.dart';
 import 'package:kanaru/src/library/domain/home/home_store.dart';
 import 'package:kanaru/src/library/state/home/home_refresh.dart';
@@ -10,7 +11,9 @@ import 'package:kanaru/src/library/state/home/home_store_provider.dart';
 import '../../../database/support/test_db.dart';
 import 'fake_home_store.dart';
 
-const _second = Duration(seconds: 1);
+/// A batch end is handled from a zero timer, after the caller's answer.
+Future<void> _afterBatch(WidgetTester tester) =>
+    tester.pump(const Duration(milliseconds: 1));
 
 void main() {
   late FakeHomeStore store;
@@ -59,13 +62,14 @@ void main() {
       final gate = Completer<int>();
       final read = container
           .read(homeRefreshProvider.notifier)
-          .track(gate.future);
+          .track(() => gate.future);
       store.plays.add(null);
       store.plays.add(null);
-      await tester.pump();
+      await _afterBatch(tester);
       expect(bumps, isEmpty);
       gate.complete(7);
       expect(await read, 7);
+      await _afterBatch(tester);
       expect(bumps, [1]);
       container.dispose();
     });
@@ -77,32 +81,33 @@ void main() {
       final gate = Completer<int>();
       final read = container
           .read(homeRefreshProvider.notifier)
-          .track(gate.future);
+          .track(() => gate.future);
       store.plays.add(null);
       gate.completeError(StateError('x'));
       await expectLater(read, throwsStateError);
+      await _afterBatch(tester);
       expect(bumps, [1]);
       container.dispose();
     });
   });
 
   group('tracks', () {
-    testWidgets('the first change bumps at once, the next waits a second', (
-      tester,
-    ) async {
+    testWidgets('the first change bumps at once, the next waits a second '
+        'after the reads it started', (tester) async {
       open();
       store.tracks.add(null);
       expect(bumps, [1]);
+      // The bump made the readers read; they are quick.
+      await container.read(homeRefreshProvider.notifier).track(() async {});
+      await _afterBatch(tester);
       store.tracks.add(null);
       store.tracks.add(null);
-      await tester.pump(const Duration(milliseconds: 999));
+      await tester.pump(const Duration(milliseconds: 998));
       expect(bumps, [1]);
-      await tester.pump(const Duration(milliseconds: 1));
-      expect(bumps, [1, 2]);
-      // The second bump starts a new wait: still nothing pending after it.
-      await tester.pump(_second);
+      await tester.pump(const Duration(milliseconds: 2));
       expect(bumps, [1, 2]);
       container.dispose();
+      await tester.pump(const Duration(seconds: 6));
     });
 
     testWidgets('a burst during a slow read bumps once, after it ends', (
@@ -112,7 +117,7 @@ void main() {
       final gate = Completer<void>();
       final read = container
           .read(homeRefreshProvider.notifier)
-          .track(gate.future);
+          .track(() => gate.future);
       for (var i = 0; i < 5; i++) {
         store.tracks.add(null);
       }
@@ -120,6 +125,9 @@ void main() {
       expect(bumps, isEmpty);
       gate.complete();
       await read;
+      await _afterBatch(tester);
+      expect(bumps, isEmpty, reason: 'the cooldown after the batch is running');
+      await tester.pump(const Duration(seconds: 1));
       expect(bumps, [1]);
       await tester.pump(const Duration(seconds: 10));
       expect(bumps, [1]);
@@ -159,13 +167,108 @@ void main() {
       final gate = Completer<void>();
       final read = container
           .read(homeRefreshProvider.notifier)
-          .track(gate.future);
+          .track(() => gate.future);
       now = DateTime(2026, 12, 10, 8);
       container.read(homeRefreshProvider.notifier).checkDay();
       expect(bumps, isEmpty);
       gate.complete();
       await read;
+      await _afterBatch(tester);
       expect(bumps, [1]);
+      container.dispose();
+      await tester.pump(const Duration(seconds: 6));
+    });
+  });
+
+  group('batch rule', () {
+    testWidgets('the caller has its answer before the bump', (tester) async {
+      open();
+      final order = <String>[];
+      container.listen(homeRefreshProvider, (_, _) => order.add('bump'));
+      final gate = Completer<int>();
+      final read = container
+          .read(homeRefreshProvider.notifier)
+          .track(() => gate.future)
+          .then((_) => order.add('answer'));
+      store.plays.add(null);
+      gate.complete(1);
+      await read;
+      await _afterBatch(tester);
+      expect(order, ['answer', 'bump']);
+      container.dispose();
+      await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('the cooldown lasts as long as the batch took', (tester) async {
+      open();
+      final notifier = container.read(homeRefreshProvider.notifier);
+      // A read that takes three seconds on the clock the refresh measures.
+      final read = notifier.track(() async {
+        await Future<void>.delayed(const Duration(seconds: 3));
+        now = now.add(const Duration(seconds: 3));
+      });
+      await tester.pump(const Duration(seconds: 3));
+      await read;
+      await _afterBatch(tester);
+      store.tracks.add(null);
+      await tester.pump(const Duration(milliseconds: 2900));
+      expect(bumps, isEmpty, reason: 'still cooling down after a 3 s batch');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(bumps, [1]);
+      container.dispose();
+      await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('a very long batch cools down for five seconds at most', (
+      tester,
+    ) async {
+      open();
+      final notifier = container.read(homeRefreshProvider.notifier);
+      final read = notifier.track(() async {
+        now = now.add(const Duration(seconds: 60));
+      });
+      await read;
+      await _afterBatch(tester);
+      store.tracks.add(null);
+      await tester.pump(const Duration(milliseconds: 4900));
+      expect(bumps, isEmpty);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(bumps, [1]);
+      container.dispose();
+      await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('a read that never ends stops holding the others after 30 s', (
+      tester,
+    ) async {
+      final lines = <String>[];
+      Logger.root.level = Level.ALL;
+      final sub = Logger.root.onRecord.listen((r) => lines.add(r.message));
+      addTearDown(sub.cancel);
+      open();
+      unawaited(
+        container
+            .read(homeRefreshProvider.notifier)
+            .track(() => Completer<void>().future),
+      );
+      store.plays.add(null);
+      await tester.pump(const Duration(seconds: 29));
+      expect(bumps, isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      await _afterBatch(tester);
+      expect(bumps, [1]);
+      expect(lines.where((l) => l.contains('30 s')), hasLength(1));
+      container.dispose();
+      await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('disposing during a read leaves no timer', (tester) async {
+      open();
+      unawaited(
+        container
+            .read(homeRefreshProvider.notifier)
+            .track(() => Completer<void>().future),
+      );
       container.dispose();
     });
   });

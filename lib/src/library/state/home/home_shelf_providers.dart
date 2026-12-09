@@ -68,8 +68,18 @@ final homeRecentProvider = FutureProvider.autoDispose<List<TrackInfo>>((ref) {
   });
 }, retry: (_, _) => null);
 
+/// The songs of Mới thêm with the choice they were read for. A failed read
+/// keeps the previous rows (right for a refresh); when the chip changed, the
+/// page can tell from [choice] that these rows belong to another one.
+class HomeAddedRows {
+  const HomeAddedRows(this.choice, this.rows);
+
+  final HomeAddedChoice choice;
+  final List<TrackInfo> rows;
+}
+
 /// Library songs added in the chosen range.
-final homeAddedProvider = FutureProvider.autoDispose<List<TrackInfo>>((
+final homeAddedProvider = FutureProvider.autoDispose<HomeAddedRows>((
   ref,
 ) async {
   final choice = await ref.watch(effectiveAddedChoiceProvider.future);
@@ -82,7 +92,7 @@ final homeAddedProvider = FutureProvider.autoDispose<List<TrackInfo>>((
       until: bounds.until,
       limit: homeShelfLimit,
     );
-    return store.trackInfos(ids);
+    return HomeAddedRows(choice, await store.trackInfos(ids));
   });
 }, retry: (_, _) => null);
 
