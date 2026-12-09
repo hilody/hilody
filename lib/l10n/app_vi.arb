@@ -264,6 +264,10 @@
   },
   "scanHomeNoTracks": "Không tìm thấy bài nào",
   "scanHomeChangeFolders": "Đổi thư mục",
+  "scanHomeNoTracksDetail": "Thêm thư mục khác hoặc bỏ bớt thư mục loại trừ",
+  "scanHomeFailed": "Không quét được thư viện",
+  "scanHomeFailedDetail": "Không đọc được thư mục nhạc. Kiểm tra quyền truy cập rồi thử lại.",
+  "scanHomeRetry": "Thử lại",
   "playbackCover": "Ảnh bìa",
   "playbackNavQueue": "Hàng đợi",
   "playbackPlay": "Phát",
@@ -1341,6 +1345,45 @@
   "libraryInfoMore": "Tùy chọn khác",
   "libraryInfoClose": "Đóng",
   "libraryInfoLoadFailed": "Không đọc được thông tin bài",
+  "libraryInfoGroupSource": "Nguồn",
+  "libraryInfoSourcePlugin": "Plugin",
+  "libraryInfoSourceLink": "Liên kết",
+  "libraryInfoSourceCode": "Mã bài",
+  "libraryInfoGoPlugin": "Mở trang plugin {name}",
+  "@libraryInfoGoPlugin": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoOpenOn": "Mở trên {source}",
+  "@libraryInfoOpenOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoOpenLinkFailed": "Không mở được link",
+  "libraryInfoSourceGoneTitle": "Plugin {source} đã gỡ",
+  "@libraryInfoSourceGoneTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoSourceGoneBody": "Bài vẫn trong playlist, Yêu thích và Lịch sử với thông tin đã lưu.",
+  "libraryInfoSourceGoneReinstall": "Cài lại {source} để phát bài này.",
+  "@libraryInfoSourceGoneReinstall": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoSourceGoneReinstallBare": "Cài lại plugin để phát bài này.",
   "libraryPanelLabel": "Các bài đã chọn",
   "libraryPanelClear": "Bỏ chọn tất cả",
   "libraryPanelPlayAll": "Phát tất cả bài đã chọn",
@@ -3648,6 +3691,34 @@
     }
   },
   "historyMostPlayedOpenDay": "Mở trong Phát nhiều nhất",
+  "homeShelfRecent": "Nghe gần đây",
+  "homeShelfAdded": "Mới thêm",
+  "homeShelfMemories": "Kí ức",
+  "homeShelfAlbums": "Album gần đây",
+  "homeShelfArtists": "Nghệ sĩ gần đây",
+  "homeWindowDays": "{n, plural, other{{n} ngày}}",
+  "@homeWindowDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWindowAll": "Tất cả",
+  "homeWindowGroup": "Khoảng thời gian",
+  "homeWindowCustom": "Tuỳ chọn…",
+  "homeAddedDayMark": "Có bài mới thêm",
+  "homeAddedEmpty": "Không có bài nào được thêm trong khoảng này.",
+  "homeMemoriesEmpty": "Ngày này năm ngoái bạn chưa nghe bài nào.",
+  "homeAlbumsEmpty": "Chưa nghe album nào trong thư viện.",
+  "homeArtistsEmpty": "Chưa nghe nghệ sĩ nào trong thư viện.",
+  "homeNoPlaysTitle": "Nghe vài bài để Trang chủ đầy lên",
+  "homeNoPlaysBody": "Bài, album và nghệ sĩ bạn nghe gần đây sẽ hiện ở đây.",
+  "homePermissionTitle": "Hilody không còn quyền đọc nhạc",
+  "homePermissionBody": "Không quét và không phát được bài trong máy. Bật lại quyền Nhạc và âm thanh.",
+  "homePermissionLater": "Để sau",
+  "homePermissionGrant": "Cấp quyền",
+  "homePermissionOpenSettings": "Mở cài đặt ứng dụng",
   "savedQueueExplain": "Khi bạn phát thứ khác, hàng đợi bị thay được giữ ở đây (tối đa 20, cũ nhất bị bỏ).",
   "savedQueueEmpty": "Chưa có hàng đợi nào được lưu. Khi bạn phát thứ khác, hàng đợi bị thay sẽ được giữ ở đây.",
   "savedQueueName": "{day} · {time}",
@@ -5103,7 +5174,7 @@
       }
     }
   },
-  "pluginsSandboxNote": "Plugin chạy trong hộp cát và chỉ kết nối được tới các địa chỉ đã khai lúc cài.",
+  "pluginsSandboxNote": "Plugin chạy trong hộp cát và chỉ kết nối được tới các địa chỉ đã khai lúc cài. Nhạc và ảnh bìa có thể tải từ máy chủ khác mà các địa chỉ đó chuyển tới.",
   "pluginsNoMatch": "Không có plugin khớp.",
   "pluginsClearFilters": "Xoá bộ lọc",
   "pluginsLoadFailed": "Không đọc được danh sách plugin.",

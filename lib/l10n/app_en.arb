@@ -264,6 +264,10 @@
   },
   "scanHomeNoTracks": "No songs found",
   "scanHomeChangeFolders": "Change folders",
+  "scanHomeNoTracksDetail": "Add another folder or remove some exclusions",
+  "scanHomeFailed": "Could not scan the library",
+  "scanHomeFailedDetail": "Could not read the music folders. Check access and try again.",
+  "scanHomeRetry": "Try again",
   "playbackCover": "Cover art",
   "playbackNavQueue": "Queue",
   "playbackPlay": "Play",
@@ -1341,6 +1345,45 @@
   "libraryInfoMore": "More options",
   "libraryInfoClose": "Close",
   "libraryInfoLoadFailed": "Could not read the song info",
+  "libraryInfoGroupSource": "Source",
+  "libraryInfoSourcePlugin": "Plugin",
+  "libraryInfoSourceLink": "Link",
+  "libraryInfoSourceCode": "Track ID",
+  "libraryInfoGoPlugin": "Open plugin page {name}",
+  "@libraryInfoGoPlugin": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoOpenOn": "Open on {source}",
+  "@libraryInfoOpenOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoOpenLinkFailed": "Could not open the link",
+  "libraryInfoSourceGoneTitle": "Plugin {source} removed",
+  "@libraryInfoSourceGoneTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoSourceGoneBody": "The song stays in your playlists, Favorites and History with the saved info.",
+  "libraryInfoSourceGoneReinstall": "Install {source} again to play this song.",
+  "@libraryInfoSourceGoneReinstall": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoSourceGoneReinstallBare": "Install the plugin again to play this song.",
   "libraryPanelLabel": "Selected songs",
   "libraryPanelClear": "Clear selection",
   "libraryPanelPlayAll": "Play all selected",
@@ -3683,6 +3726,34 @@
     }
   },
   "historyMostPlayedOpenDay": "Open in Most played",
+  "homeShelfRecent": "Recently played",
+  "homeShelfAdded": "Recently added",
+  "homeShelfMemories": "Memories",
+  "homeShelfAlbums": "Recent albums",
+  "homeShelfArtists": "Recent artists",
+  "homeWindowDays": "{n, plural, =1{1 day} other{{n} days}}",
+  "@homeWindowDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWindowAll": "All",
+  "homeWindowGroup": "Time range",
+  "homeWindowCustom": "Custom…",
+  "homeAddedDayMark": "Songs were added",
+  "homeAddedEmpty": "No songs were added in this range.",
+  "homeMemoriesEmpty": "You did not listen to anything around this day last year.",
+  "homeAlbumsEmpty": "No albums from the library listened to yet.",
+  "homeArtistsEmpty": "No artists from the library listened to yet.",
+  "homeNoPlaysTitle": "Listen to a few songs to fill Home",
+  "homeNoPlaysBody": "Songs, albums and artists you listen to will show up here.",
+  "homePermissionTitle": "Hilody can no longer read your music",
+  "homePermissionBody": "It cannot scan or play songs on the device. Turn the Music and audio permission back on.",
+  "homePermissionLater": "Not now",
+  "homePermissionGrant": "Allow",
+  "homePermissionOpenSettings": "Open app settings",
   "savedQueueExplain": "When you play something else, the queue it replaces is kept here (up to 20, the oldest is dropped).",
   "savedQueueEmpty": "No saved queues yet. When you play something else, the queue it replaces is kept here.",
   "savedQueueName": "{day} · {time}",
@@ -5138,7 +5209,7 @@
       }
     }
   },
-  "pluginsSandboxNote": "Plugins run in a sandbox and can only connect to the addresses declared when installed.",
+  "pluginsSandboxNote": "Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.",
   "pluginsNoMatch": "No matching plugins.",
   "pluginsClearFilters": "Clear filters",
   "pluginsLoadFailed": "Couldn't read the plugin list.",

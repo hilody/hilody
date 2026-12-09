@@ -272,6 +272,145 @@ void main() {
     handle.dispose();
   });
 
+  group('an unavailable item', () {
+    Widget card({
+      bool dimmed = false,
+      bool broken = false,
+      VoidCallback? onTap,
+      bool reduceMotion = false,
+    }) => host(
+      SizedBox(
+        width: 180,
+        child: KGridCard(
+          filled: true,
+          title: 'Shape of You',
+          subtitle: 'Ed Sheeran',
+          detail: 'Audius',
+          dimmed: dimmed,
+          broken: broken,
+          coverBadge: const SizedBox.square(
+            key: ValueKey('heart'),
+            dimension: 24,
+          ),
+          coverBuilder: (context, side) => SizedBox.square(dimension: side),
+          onTap: onTap,
+        ),
+      ),
+      reduceMotion: reduceMotion,
+    );
+
+    double? opacity(WidgetTester tester) {
+      final fade = find.ancestor(
+        of: find.text('Shape of You'),
+        matching: find.byType(AnimatedOpacity),
+      );
+      return fade.evaluate().isEmpty
+          ? null
+          : tester.widget<AnimatedOpacity>(fade.first).opacity;
+    }
+
+    Color? detailColor(WidgetTester tester) =>
+        tester.widget<Text>(find.text('Audius')).style?.color;
+
+    testWidgets('a normal card is not dimmed and shows line 3 quietly', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(card());
+      expect(opacity(tester), 1);
+      final scheme = Theme.of(tester.element(find.text('Audius'))).colorScheme;
+      expect(detailColor(tester), scheme.onSurfaceVariant);
+    });
+
+    testWidgets('dimmed: the card fades, line 3 keeps its colour', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(card(dimmed: true));
+      expect(opacity(tester), 0.5);
+      final scheme = Theme.of(tester.element(find.text('Audius'))).colorScheme;
+      expect(detailColor(tester), scheme.onSurfaceVariant);
+    });
+
+    testWidgets('broken: the card fades and line 3 is in the error colour', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(card(broken: true));
+      expect(opacity(tester), 0.5);
+      final scheme = Theme.of(tester.element(find.text('Audius'))).colorScheme;
+      expect(detailColor(tester), scheme.error);
+    });
+
+    testWidgets('it still answers a tap, and the badge stays in the tree', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      var taps = 0;
+      await tester.pumpWidget(card(dimmed: true, onTap: () => taps++));
+      await tester.tap(find.text('Shape of You'));
+      expect(taps, 1);
+      expect(find.byKey(const ValueKey('heart')), findsOneWidget);
+    });
+
+    testWidgets('dimming fades the same card instead of mounting a new one', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(card());
+      final element = tester.element(find.byType(KGridCard));
+      final fade = find.ancestor(
+        of: find.text('Shape of You'),
+        matching: find.byType(AnimatedOpacity),
+      );
+      final before = tester.state(fade.first);
+      await tester.pumpWidget(card(dimmed: true));
+      expect(tester.element(find.byType(KGridCard)), element);
+      expect(tester.state(fade.first), same(before));
+      // Not at the end value yet: it animates.
+      expect(
+        tester.renderObject<RenderBox>(find.text('Shape of You')).attached,
+        isTrue,
+      );
+      await tester.pump(const Duration(milliseconds: 10));
+      final mid = tester
+          .widget<FadeTransition>(
+            find
+                .descendant(
+                  of: fade.first,
+                  matching: find.byType(FadeTransition),
+                )
+                .first,
+          )
+          .opacity
+          .value;
+      expect(mid, inExclusiveRange(0.5, 1.0));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('dimming does not change the height', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(card());
+      final plain = tester.getSize(find.byType(KGridCard));
+      await tester.pumpWidget(card(broken: true));
+      expect(tester.getSize(find.byType(KGridCard)), plain);
+    });
+
+    testWidgets('with animations off the fade is instant', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(card(dimmed: true, reduceMotion: true));
+      final fade = tester.widget<AnimatedOpacity>(
+        find
+            .ancestor(
+              of: find.text('Shape of You'),
+              matching: find.byType(AnimatedOpacity),
+            )
+            .first,
+      );
+      expect(fade.duration, Duration.zero);
+    });
+  });
+
   testWidgets('tap and long press reach the callbacks', (tester) async {
     useWindow(tester, const Size(400, 800));
     var taps = 0;

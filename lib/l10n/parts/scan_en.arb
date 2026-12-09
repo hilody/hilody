@@ -241,5 +241,9 @@
     }
   },
   "scanHomeNoTracks": "No songs found",
-  "scanHomeChangeFolders": "Change folders"
+  "scanHomeChangeFolders": "Change folders",
+  "scanHomeNoTracksDetail": "Add another folder or remove some exclusions",
+  "scanHomeFailed": "Could not scan the library",
+  "scanHomeFailedDetail": "Could not read the music folders. Check access and try again.",
+  "scanHomeRetry": "Try again"
 }

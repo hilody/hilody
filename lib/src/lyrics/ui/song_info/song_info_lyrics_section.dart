@@ -51,6 +51,7 @@ class SongInfoLyricsSection extends ConsumerWidget {
         facts,
         _source(l10n, ref, lyrics, facts, ownId),
         ownId,
+        muted: _ownRemoved(ref, lyrics),
       ),
       LyricsOff(:final available) => [
         _sourceRow(context, l10n.lyricsLabelOff),
@@ -93,12 +94,14 @@ class SongInfoLyricsSection extends ConsumerWidget {
     Lyrics lyrics,
     LyricsFacts? facts,
     String source,
-    String? ownId,
-  ) => [
+    String? ownId, {
+    bool muted = false,
+  }) => [
     _sourceRow(
       context,
       source,
       copy: lyrics.origin == LyricsOrigin.lrc ? _lrcName(facts) : null,
+      muted: muted,
     ),
     _preview(context, lyrics, facts, ownId),
   ];
@@ -130,11 +133,24 @@ class SongInfoLyricsSection extends ConsumerWidget {
 
   /// Only the `.lrc` file name can be copied ([copy]); the other sources are
   /// plain text, which `KInfoRow` does not offer to copy.
-  Widget _sourceRow(BuildContext context, String value, {String? copy}) {
+  ///
+  /// [muted]: the source is gone (its plugin was removed), so the name is
+  /// dimmed instead of medium weight.
+  Widget _sourceRow(
+    BuildContext context,
+    String value, {
+    String? copy,
+    bool muted = false,
+  }) {
     final l10n = AppLocalizations.of(context);
     if (copy == null) {
-      final style = Theme.of(context).textTheme.bodyMedium
-          ?.copyWith(fontWeight: FontWeight.w500);
+      final theme = Theme.of(context);
+      final style = muted
+          ? theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w400,
+            )
+          : theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500);
       return KInfoRow(
         label: l10n.lyricsInfoSourceRow,
         valueWidget: Semantics(
@@ -153,9 +169,20 @@ class SongInfoLyricsSection extends ConsumerWidget {
     );
   }
 
-  /// The online copy is the track's own source's.
+  /// The online copy is the track's own source's: its plugin is installed
+  /// ([ownId]), or it is the cached copy of one that was removed (the
+  /// lyrics say so themselves).
   static bool _fromOwn(Lyrics lyrics, String? ownId) =>
-      ownId != null && lyrics.online?.providerId == ownId;
+      lyrics.online?.fromPlaying == true ||
+      (ownId != null && lyrics.online?.providerId == ownId);
+
+  /// The copy is the own source's and that plugin is no longer installed.
+  bool _ownRemoved(WidgetRef ref, Lyrics lyrics) {
+    final online = lyrics.online;
+    return online != null &&
+        online.fromPlaying &&
+        ref.watch(onlineSourceRemovedProvider(online.providerId));
+  }
 
   String _source(
     AppLocalizations l10n,

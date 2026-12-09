@@ -2,6 +2,7 @@ import 'package:kanaru/src/library/domain/browse/menu_targets.dart';
 import 'package:kanaru/src/library/domain/info/release_date.dart';
 import 'package:kanaru/src/library/domain/info/song_details.dart';
 import 'package:kanaru/src/media/domain/library_keys.dart';
+import 'package:kanaru/src/media/domain/remote_track_info.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 
 const _folder = FolderRef(
@@ -84,13 +85,62 @@ SongDetails bareDetails({
   String title = 'track07',
   String? path = '/home/u/Music/track07.mp3',
   String? scanError,
+  String? artistText,
+  SongFileStatus status = SongFileStatus.present,
 }) => SongDetails(
   id: TrackId(id),
   title: title,
-  status: SongFileStatus.present,
+  status: status,
+  artistText: artistText,
   addedAt: DateTime(2026, 11, 9, 10, 2).millisecondsSinceEpoch,
   folder: _folder,
   format: 'MP3',
   path: path,
   scanError: scanError,
+);
+
+/// An online song of plugin install `inst-1`: the stored facts only (no
+/// artist rows, no file). It carries an album key as stored online rows do,
+/// and a bit depth that must never be shown. [account] set = a file install.
+SongDetails onlineDetails({
+  int id = 7,
+  String title = 'Blinding Lights',
+  String? artistText = 'The Weeknd, Doja Cat',
+  String? album = 'After Hours',
+  String locator = 'D7KyD',
+  String installId = 'inst-1',
+  String? account,
+  String? webUrl = 'https://music.audius.co/the-weeknd/blinding-lights',
+  String? path,
+  int? durationMs = 200000,
+  String? format = 'MP3',
+  int? bitDepth = 16,
+}) => SongDetails(
+  id: TrackId(id),
+  title: title,
+  status: SongFileStatus.remote,
+  addedAt: DateTime(2026, 11, 21, 20, 47).millisecondsSinceEpoch,
+  folder: _folder,
+  artistText: artistText,
+  album: album,
+  albumKey: album == null ? null : AlbumKey('weeknd', 'after hours'),
+  durationMs: durationMs,
+  format: format,
+  codec: format,
+  bitrate: 320,
+  sampleRate: 44100,
+  bitDepth: bitDepth,
+  channels: 2,
+  path: path,
+  remote: RemoteTrackInfo(
+    sourceId: 1,
+    installId: installId,
+    account: account,
+    locator: locator,
+    webUrl: webUrl,
+  ),
+  playCount: 7,
+  skipCount: 1,
+  firstPlayedAt: DateTime(2026, 11, 21, 20, 48).millisecondsSinceEpoch,
+  lastPlayedAt: DateTime(2026, 11, 29, 22, 15).millisecondsSinceEpoch,
 );

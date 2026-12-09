@@ -14,6 +14,9 @@ enum PlayContextKind {
   playlist,
   history,
   mostPlayed,
+
+  /// A shelf of the Home page; [PlayContext.ref] is the shelf id.
+  home,
 }
 
 /// [ref] is the encoded key (album/artist/genre/language) or the folder

@@ -23,7 +23,6 @@ const _localSuffixes = [
   '.lan',
   '.home.arpa',
   '.localdomain',
-  '.test',
   '.invalid',
   '.example',
   '.onion',
@@ -36,7 +35,13 @@ const _localSuffixes = [
 /// DNS name passes: no scheme, port or path, no IP literal, no
 /// single-label or local name. A public name may still resolve to a private
 /// address: resolved addresses are checked when a request is made.
-String? publicHostProblem(String host) {
+String? publicHostProblem(String host) =>
+    host.endsWith('.test') ? 'local name' : routableHostProblem(host);
+
+/// [publicHostProblem] for a host met while loading (a redirect target)
+/// instead of declared. Only the reserved `.test` zone differs: it is let
+/// through, as it never resolves outside a test.
+String? routableHostProblem(String host) {
   if (!_hostChars.hasMatch(host)) return 'not a plain host name';
   final labels = host.split('.');
   if (host.length > 253) return 'host name too long';

@@ -82,9 +82,9 @@ void main() {
       expect(rig.onDisk(), isEmpty);
     });
 
-    test('a redirect to an undeclared host stores nothing', () async {
+    test('a redirect that leaves https stores nothing', () async {
       rig.start();
-      rig.up.answer('/c.jpg', 302, {'location': 'https://evil.example.org/x'});
+      rig.up.answer('/c.jpg', 302, {'location': 'http://cdn.example.test/x'});
       final r = await rig.fetch(rig.ref('s'));
       expect(retryOf(r), isNull);
       expect(rig.importer.calls, 0);

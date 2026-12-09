@@ -824,6 +824,30 @@ abstract class AppLocalizations {
   /// **'Change folders'**
   String get scanHomeChangeFolders;
 
+  /// No description provided for @scanHomeNoTracksDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Add another folder or remove some exclusions'**
+  String get scanHomeNoTracksDetail;
+
+  /// No description provided for @scanHomeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not scan the library'**
+  String get scanHomeFailed;
+
+  /// No description provided for @scanHomeFailedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the music folders. Check access and try again.'**
+  String get scanHomeFailedDetail;
+
+  /// No description provided for @scanHomeRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get scanHomeRetry;
+
   /// No description provided for @playbackCover.
   ///
   /// In en, this message translates to:
@@ -2993,6 +3017,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not read the song info'**
   String get libraryInfoLoadFailed;
+
+  /// No description provided for @libraryInfoGroupSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get libraryInfoGroupSource;
+
+  /// No description provided for @libraryInfoSourcePlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin'**
+  String get libraryInfoSourcePlugin;
+
+  /// No description provided for @libraryInfoSourceLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get libraryInfoSourceLink;
+
+  /// No description provided for @libraryInfoSourceCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Track ID'**
+  String get libraryInfoSourceCode;
+
+  /// No description provided for @libraryInfoGoPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Open plugin page {name}'**
+  String libraryInfoGoPlugin(String name);
+
+  /// No description provided for @libraryInfoOpenOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Open on {source}'**
+  String libraryInfoOpenOn(String source);
+
+  /// No description provided for @libraryInfoOpenLinkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the link'**
+  String get libraryInfoOpenLinkFailed;
+
+  /// No description provided for @libraryInfoSourceGoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin {source} removed'**
+  String libraryInfoSourceGoneTitle(String source);
+
+  /// No description provided for @libraryInfoSourceGoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The song stays in your playlists, Favorites and History with the saved info.'**
+  String get libraryInfoSourceGoneBody;
+
+  /// No description provided for @libraryInfoSourceGoneReinstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install {source} again to play this song.'**
+  String libraryInfoSourceGoneReinstall(String source);
+
+  /// No description provided for @libraryInfoSourceGoneReinstallBare.
+  ///
+  /// In en, this message translates to:
+  /// **'Install the plugin again to play this song.'**
+  String get libraryInfoSourceGoneReinstallBare;
 
   /// No description provided for @libraryPanelLabel.
   ///
@@ -7456,6 +7546,132 @@ abstract class AppLocalizations {
   /// **'Open in Most played'**
   String get historyMostPlayedOpenDay;
 
+  /// No description provided for @homeShelfRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently played'**
+  String get homeShelfRecent;
+
+  /// No description provided for @homeShelfAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently added'**
+  String get homeShelfAdded;
+
+  /// No description provided for @homeShelfMemories.
+  ///
+  /// In en, this message translates to:
+  /// **'Memories'**
+  String get homeShelfMemories;
+
+  /// No description provided for @homeShelfAlbums.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent albums'**
+  String get homeShelfAlbums;
+
+  /// No description provided for @homeShelfArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent artists'**
+  String get homeShelfArtists;
+
+  /// No description provided for @homeWindowDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 day} other{{n} days}}'**
+  String homeWindowDays(int n);
+
+  /// No description provided for @homeWindowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get homeWindowAll;
+
+  /// No description provided for @homeWindowGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Time range'**
+  String get homeWindowGroup;
+
+  /// No description provided for @homeWindowCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom…'**
+  String get homeWindowCustom;
+
+  /// No description provided for @homeAddedDayMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs were added'**
+  String get homeAddedDayMark;
+
+  /// No description provided for @homeAddedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No songs were added in this range.'**
+  String get homeAddedEmpty;
+
+  /// No description provided for @homeMemoriesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'You did not listen to anything around this day last year.'**
+  String get homeMemoriesEmpty;
+
+  /// No description provided for @homeAlbumsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No albums from the library listened to yet.'**
+  String get homeAlbumsEmpty;
+
+  /// No description provided for @homeArtistsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No artists from the library listened to yet.'**
+  String get homeArtistsEmpty;
+
+  /// No description provided for @homeNoPlaysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to a few songs to fill Home'**
+  String get homeNoPlaysTitle;
+
+  /// No description provided for @homeNoPlaysBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs, albums and artists you listen to will show up here.'**
+  String get homeNoPlaysBody;
+
+  /// No description provided for @homePermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody can no longer read your music'**
+  String get homePermissionTitle;
+
+  /// No description provided for @homePermissionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It cannot scan or play songs on the device. Turn the Music and audio permission back on.'**
+  String get homePermissionBody;
+
+  /// No description provided for @homePermissionLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get homePermissionLater;
+
+  /// No description provided for @homePermissionGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow'**
+  String get homePermissionGrant;
+
+  /// No description provided for @homePermissionOpenSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Open app settings'**
+  String get homePermissionOpenSettings;
+
   /// No description provided for @savedQueueExplain.
   ///
   /// In en, this message translates to:
@@ -10386,7 +10602,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsSandboxNote.
   ///
   /// In en, this message translates to:
-  /// **'Plugins run in a sandbox and can only connect to the addresses declared when installed.'**
+  /// **'Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.'**
   String get pluginsSandboxNote;
 
   /// No description provided for @pluginsNoMatch.

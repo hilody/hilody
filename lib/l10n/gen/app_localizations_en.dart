@@ -501,6 +501,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanHomeChangeFolders => 'Change folders';
 
   @override
+  String get scanHomeNoTracksDetail =>
+      'Add another folder or remove some exclusions';
+
+  @override
+  String get scanHomeFailed => 'Could not scan the library';
+
+  @override
+  String get scanHomeFailedDetail =>
+      'Could not read the music folders. Check access and try again.';
+
+  @override
+  String get scanHomeRetry => 'Try again';
+
+  @override
   String get playbackCover => 'Cover art';
 
   @override
@@ -2055,6 +2069,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryInfoLoadFailed => 'Could not read the song info';
+
+  @override
+  String get libraryInfoGroupSource => 'Source';
+
+  @override
+  String get libraryInfoSourcePlugin => 'Plugin';
+
+  @override
+  String get libraryInfoSourceLink => 'Link';
+
+  @override
+  String get libraryInfoSourceCode => 'Track ID';
+
+  @override
+  String libraryInfoGoPlugin(String name) {
+    return 'Open plugin page $name';
+  }
+
+  @override
+  String libraryInfoOpenOn(String source) {
+    return 'Open on $source';
+  }
+
+  @override
+  String get libraryInfoOpenLinkFailed => 'Could not open the link';
+
+  @override
+  String libraryInfoSourceGoneTitle(String source) {
+    return 'Plugin $source removed';
+  }
+
+  @override
+  String get libraryInfoSourceGoneBody =>
+      'The song stays in your playlists, Favorites and History with the saved info.';
+
+  @override
+  String libraryInfoSourceGoneReinstall(String source) {
+    return 'Install $source again to play this song.';
+  }
+
+  @override
+  String get libraryInfoSourceGoneReinstallBare =>
+      'Install the plugin again to play this song.';
 
   @override
   String get libraryPanelLabel => 'Selected songs';
@@ -5429,6 +5486,80 @@ class AppLocalizationsEn extends AppLocalizations {
   String get historyMostPlayedOpenDay => 'Open in Most played';
 
   @override
+  String get homeShelfRecent => 'Recently played';
+
+  @override
+  String get homeShelfAdded => 'Recently added';
+
+  @override
+  String get homeShelfMemories => 'Memories';
+
+  @override
+  String get homeShelfAlbums => 'Recent albums';
+
+  @override
+  String get homeShelfArtists => 'Recent artists';
+
+  @override
+  String homeWindowDays(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWindowAll => 'All';
+
+  @override
+  String get homeWindowGroup => 'Time range';
+
+  @override
+  String get homeWindowCustom => 'Custom…';
+
+  @override
+  String get homeAddedDayMark => 'Songs were added';
+
+  @override
+  String get homeAddedEmpty => 'No songs were added in this range.';
+
+  @override
+  String get homeMemoriesEmpty =>
+      'You did not listen to anything around this day last year.';
+
+  @override
+  String get homeAlbumsEmpty => 'No albums from the library listened to yet.';
+
+  @override
+  String get homeArtistsEmpty => 'No artists from the library listened to yet.';
+
+  @override
+  String get homeNoPlaysTitle => 'Listen to a few songs to fill Home';
+
+  @override
+  String get homeNoPlaysBody =>
+      'Songs, albums and artists you listen to will show up here.';
+
+  @override
+  String get homePermissionTitle => 'Hilody can no longer read your music';
+
+  @override
+  String get homePermissionBody =>
+      'It cannot scan or play songs on the device. Turn the Music and audio permission back on.';
+
+  @override
+  String get homePermissionLater => 'Not now';
+
+  @override
+  String get homePermissionGrant => 'Allow';
+
+  @override
+  String get homePermissionOpenSettings => 'Open app settings';
+
+  @override
   String get savedQueueExplain =>
       'When you play something else, the queue it replaces is kept here (up to 20, the oldest is dropped).';
 
@@ -7345,7 +7476,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pluginsSandboxNote =>
-      'Plugins run in a sandbox and can only connect to the addresses declared when installed.';
+      'Plugins run in a sandbox and can only connect to the addresses declared when installed. Music and covers may load from other servers those addresses redirect to.';
 
   @override
   String get pluginsNoMatch => 'No matching plugins.';

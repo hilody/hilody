@@ -16,6 +16,16 @@ final testView = InstallView(
   consentedHosts: declaredHosts,
 );
 
+/// An install that declares only the stream host.
+final streamOnlyView = InstallView(
+  installId: testView.installId,
+  name: testView.name,
+  installedAt: 1,
+  account: null,
+  manifestHosts: const {'stream.example.test'},
+  consentedHosts: const {'stream.example.test'},
+);
+
 /// The answer a plugin gives for the playlist at [path] of the main host.
 StreamAnswer hlsAnswer([
   String path = '/media.m3u8',

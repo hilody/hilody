@@ -12,7 +12,7 @@ sealed class MenuAction {
   const MenuAction();
 
   /// Opens a library page.
-  const factory MenuAction.go(String location) = GoAction;
+  const factory MenuAction.go(String location, {String? extra}) = GoAction;
 
   /// Favourites or unfavourites [ids].
   const factory MenuAction.favorite(List<TrackId> ids, {required bool on}) =
@@ -64,15 +64,19 @@ sealed class MenuAction {
 }
 
 class GoAction extends MenuAction {
-  const GoAction(this.location);
+  const GoAction(this.location, {this.extra});
   final String location;
+
+  /// The name the opened page is given (an online page shows it when it
+  /// cannot load); library pages pass none.
+  final String? extra;
 
   @override
   bool operator ==(Object other) =>
-      other is GoAction && other.location == location;
+      other is GoAction && other.location == location && other.extra == extra;
 
   @override
-  int get hashCode => location.hashCode;
+  int get hashCode => Object.hash(location, extra);
 }
 
 class FavoriteAction extends MenuAction {

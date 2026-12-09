@@ -63,6 +63,24 @@ class NavHistory extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    if (here.length == parts.length + 1 &&
+        _isPrefix(parts, here) &&
+        _sameBase(current, _entries[_index])) {
+      // A page left by itself (its plugin went away, a closing screen): the
+      // new place is the current one minus its last pushed page, but the
+      // previous entry is something else. It is not a new visit: the entry
+      // is replaced, or Back would restore the dead page and trap the user.
+      // Forward entries stay, as after a real pop: a page that closed did
+      // not start a new path. An equal next entry is dropped, so two equal
+      // entries never stand side by side (an equal previous one is the real
+      // pop above).
+      _entries[_index] = current;
+      if (_index + 1 < _entries.length && _keyOf(_entries[_index + 1]) == key) {
+        _entries.removeAt(_index + 1);
+      }
+      notifyListeners();
+      return;
+    }
     _entries
       ..removeRange(_index + 1, _entries.length)
       ..add(current);
