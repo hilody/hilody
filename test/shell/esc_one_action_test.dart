@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
 import 'package:kanaru/src/library/state/browse/selection_providers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/playback/state/now_playing_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../database/support/test_db.dart';
@@ -84,4 +85,43 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
     });
   }
+
+  testWidgets('Esc with Now Playing over a page with an open selection panel '
+      'closes Now Playing and leaves the panel', (tester) async {
+    final c = await pumpKanaruApp(tester, width: 1280, height: 800);
+    final db = c.read(appDatabaseProvider);
+    final source = await addSource(db, name: 'Music');
+    final id = TrackId(
+      await addLibraryTrack(
+        db,
+        source: source,
+        locator: 'Blue/1.flac',
+        title: 'Blue 1',
+        artists: ['Zed'],
+        album: 'Blue',
+        albumArtist: 'Zed',
+        trackNo: 1,
+        durationMs: 60000,
+      ),
+    );
+    await settleIo(tester, rounds: 4, step: const Duration(seconds: 2));
+    await _go(tester, _songs);
+    c.read(librarySelectionProvider.notifier)
+      ..addRange([id])
+      ..setExpanded(true);
+    c.read(nowPlayingPanelProvider.notifier).open();
+    await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    expect(c.read(nowPlayingPanelProvider).open, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settleIo(tester, rounds: 2, step: const Duration(seconds: 2));
+    expect(c.read(nowPlayingPanelProvider).open, isFalse);
+    expect(c.read(librarySelectionProvider).expanded, isTrue);
+    expect(_location(tester), _songs);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 6));
+  });
 }

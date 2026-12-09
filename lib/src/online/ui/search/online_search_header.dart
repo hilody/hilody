@@ -34,8 +34,8 @@ class OnlineSearchHeader extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final VoidCallback onEscapeWhenEmpty;
 
-  /// ↓ in the field: moves on to the rows under it.
-  final VoidCallback onArrowDown;
+  /// ↓ in the field: moves on to the rows under it; false when there is none.
+  final bool Function() onArrowDown;
 
   @override
   State<OnlineSearchHeader> createState() => _OnlineSearchHeaderState();
@@ -84,32 +84,39 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final hasText = widget.controller.text.isNotEmpty;
     final field = CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): _escape,
-        const SingleActivator(LogicalKeyboardKey.arrowDown): widget.onArrowDown,
-      },
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _escape},
       child: Semantics(
         label: l10n.onlineSearchFieldLabel,
-        child: TextField(
-          controller: widget.controller,
-          focusNode: widget.focusNode,
-          autofocus: true,
-          textInputAction: TextInputAction.search,
-          inputFormatters: [_RuneLimit(maxQueryRunes)],
-          onChanged: widget.onChanged,
-          onSubmitted: widget.onSubmitted,
-          style: Theme.of(context).textTheme.bodyLarge,
-          cursorColor: scheme.primary,
-          decoration: InputDecoration(
-            hintText: widget.placeholder,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-            // Mockup: the text sits 3 px inside the field box on mobile.
-            contentPadding: desktop
-                ? null
-                : const EdgeInsetsDirectional.only(start: 3),
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: (_, event) =>
+              event is KeyDownEvent &&
+                  event.logicalKey == LogicalKeyboardKey.arrowDown &&
+                  widget.onArrowDown()
+              ? KeyEventResult.handled
+              : KeyEventResult.ignored,
+          child: TextField(
+            controller: widget.controller,
+            focusNode: widget.focusNode,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            inputFormatters: [_RuneLimit(maxQueryRunes)],
+            onChanged: widget.onChanged,
+            onSubmitted: widget.onSubmitted,
+            style: Theme.of(context).textTheme.bodyLarge,
+            cursorColor: scheme.primary,
+            decoration: InputDecoration(
+              hintText: widget.placeholder,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              // Mockup: the text sits 3 px inside the field box on mobile.
+              contentPadding: desktop
+                  ? null
+                  : const EdgeInsetsDirectional.only(start: 3),
+            ),
           ),
         ),
       ),

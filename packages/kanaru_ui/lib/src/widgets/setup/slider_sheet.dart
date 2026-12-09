@@ -218,6 +218,19 @@ class _StopSliderState<T> extends State<_StopSlider<T>> {
   /// until a key moves the slider (see [SeekFocusTracker]).
   late final SeekFocusTracker _tracker = SeekFocusTracker(_rebuild);
 
+  /// Own node, so a click can move focus to this slider (the SDK slider does
+  /// not take focus from a click).
+  final FocusNode _node = FocusNode(debugLabel: 'KStopSlider');
+
+  /// Scroll distance gathered towards the next wheel / trackpad step.
+  double _scroll = 0;
+  bool _dragging = false;
+  bool _reverted = false;
+
+  /// A step per this much scroll, so a high-resolution wheel (many small
+  /// events per notch) does not run away and a standard notch (>= 53) steps.
+  static const double _stepScroll = 40;
+
   void _rebuild() {
     if (mounted) setState(() {});
   }
@@ -227,6 +240,8 @@ class _StopSliderState<T> extends State<_StopSlider<T>> {
     super.initState();
     _initial = _index;
     HardwareKeyboard.instance.addHandler(_onKey);
+    // Opened by the mouse (no key down) the ring waits for the first key.
+    if (widget.autofocus) _tracker.pointerFocuses();
   }
 
   static final _moveKeys = {
@@ -263,26 +278,37 @@ class _StopSliderState<T> extends State<_StopSlider<T>> {
     HardwareKeyboard.instance.removeHandler(_onKey);
     _registry?.remove(_revert);
     _tracker.dispose();
+    _node.dispose();
     super.dispose();
   }
 
   /// Puts the slider back to its opening value, saving it if it moved.
   void _revert() {
+    _reverted = true;
     if (_index == _initial) return;
     if (mounted) setState(() => _index = _initial);
     widget.spec.onCommitted(widget.spec.stops[_initial]);
   }
 
-  /// One step per wheel notch, up raises the value; saves like a key step.
+  /// Gathers [dy] (down is positive); one step once it adds up to
+  /// [_stepScroll] the same way, up raising the value; saves like a key step.
+  void _scrollBy(double dy) {
+    if (dy == 0 || _dragging) return;
+    if (_scroll != 0 && (_scroll < 0) != (dy < 0)) _scroll = 0;
+    _scroll += dy;
+    if (_scroll.abs() < _stepScroll) return;
+    final up = _scroll < 0;
+    _scroll = 0;
+    final next = (_index + (up ? 1 : -1)).clamp(0, _last);
+    if (next != _index) _jump(next);
+  }
+
   void _onWheel(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
-    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
-      final next = (_index + (event.scrollDelta.dy < 0 ? 1 : -1)).clamp(
-        0,
-        _last,
-      );
-      if (next != _index) _jump(next);
-    });
+    if (event is! PointerScrollEvent) return;
+    GestureBinding.instance.pointerSignalResolver.register(
+      event,
+      (_) => _scrollBy(event.scrollDelta.dy),
+    );
   }
 
   int get _last => widget.spec.stops.length - 1;
@@ -314,10 +340,15 @@ class _StopSliderState<T> extends State<_StopSlider<T>> {
             focused: _tracker.keyboardFocus(dragging: false),
             radius: KRadius.sm,
             child: Listener(
-              onPointerDown: (_) => _tracker
-                ..pointerDown()
-                ..pointerFocuses(),
+              onPointerDown: (_) {
+                _tracker
+                  ..pointerDown()
+                  ..pointerFocuses();
+                _node.requestFocus();
+              },
               onPointerSignal: _onWheel,
+              onPointerPanZoomUpdate: (e) => _scrollBy(e.panDelta.dy),
+              onPointerPanZoomEnd: (_) => _scroll = 0,
               child: CallbackShortcuts(
                 bindings: {
                   const SingleActivator(LogicalKeyboardKey.home): () =>
@@ -326,6 +357,7 @@ class _StopSliderState<T> extends State<_StopSlider<T>> {
                       _jump(_last),
                 },
                 child: Slider(
+                  focusNode: _node,
                   autofocus: widget.autofocus,
                   value: _index.toDouble(),
                   max: _last.toDouble(),
@@ -333,7 +365,14 @@ class _StopSliderState<T> extends State<_StopSlider<T>> {
                   semanticFormatterCallback: (v) =>
                       spec.liveLabel(spec.stops[v.round()]),
                   onChanged: (v) => setState(() => _index = v.round()),
-                  onChangeEnd: (v) => spec.onCommitted(spec.stops[v.round()]),
+                  onChangeStart: (_) => _dragging = true,
+                  onChangeEnd: (v) {
+                    _dragging = false;
+                    // Esc went back to the opening value while the pointer
+                    // was still down: the end of that drag saves nothing.
+                    if (_reverted) return;
+                    spec.onCommitted(spec.stops[v.round()]);
+                  },
                 ),
               ),
             ),

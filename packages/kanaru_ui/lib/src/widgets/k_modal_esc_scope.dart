@@ -51,24 +51,66 @@ class _KModalEscScopeState extends State<KModalEscScope> {
     super.dispose();
   }
 
-  /// A `Focus` key handler, not `Shortcuts` + `DismissIntent`: a `Scaffold`
-  /// (the toast host of a sheet has one) answers `DismissIntent` itself with a
-  /// disabled drawer action, which swallowed Esc whenever focus was on a
-  /// control below it. The key handler sees the key before any such action.
+  /// The Esc press the focus tree is handling: noted here, because the
+  /// `DismissIntent` action that follows gets no event to claim.
+  KeyEvent? _pressed;
+
+  /// Runs before the `Shortcuts` below: an Esc that something above this
+  /// route already claimed is theirs, and is not turned into a dismissal.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
     }
-    // Esc that already closed something above this route is not for it.
-    if (KEscClaim.take(event)) {
-      final onDismiss = widget.onDismiss;
-      onDismiss != null ? onDismiss() : Navigator.of(context).maybePop();
-    }
-    return KeyEventResult.handled;
+    if (KEscClaim.isTaken(event)) return KeyEventResult.handled;
+    _pressed = event;
+    return KeyEventResult.ignored;
   }
 
+  Object? _dismiss(DismissIntent intent) {
+    final pressed = _pressed;
+    _pressed = null;
+    if (pressed != null && !KEscClaim.take(pressed)) return null;
+    final onDismiss = widget.onDismiss;
+    onDismiss != null ? onDismiss() : Navigator.of(context).maybePop();
+    return null;
+  }
+
+  /// `Shortcuts` + `DismissIntent`, so Esc reaches the innermost overlay
+  /// first: a text field's context menu, an autocomplete list or a menu hide
+  /// themselves, and only an Esc nobody wanted closes the route. A `Scaffold`
+  /// below this scope answers `DismissIntent` itself and stops the chain: put
+  /// [KEscForward] under it.
   @override
-  Widget build(BuildContext context) =>
-      Focus(focusNode: _node, onKeyEvent: _onKey, child: widget.child);
+  Widget build(BuildContext context) => Shortcuts(
+    shortcuts: const {
+      SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
+    },
+    child: Actions(
+      actions: {
+        DismissIntent: CallbackAction<DismissIntent>(onInvoke: _dismiss),
+      },
+      child: Focus(focusNode: _node, onKeyEvent: _onKey, child: widget.child),
+    ),
+  );
+}
+
+/// Under a `Scaffold` inside a [KModalEscScope] route: hands `DismissIntent`
+/// on to the scope instead of letting the scaffold's disabled drawer action
+/// end the chain. [from] is a context above that scaffold.
+class KEscForward extends StatelessWidget {
+  const KEscForward({super.key, required this.from, required this.child});
+
+  final BuildContext from;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Actions(
+    actions: {
+      DismissIntent: CallbackAction<DismissIntent>(
+        onInvoke: (intent) => Actions.invoke(from, intent),
+      ),
+    },
+    child: child,
+  );
 }

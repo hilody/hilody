@@ -37,9 +37,12 @@ class KPressable extends StatefulWidget {
 
 class _KPressableState extends State<KPressable> {
   bool _pressed = false;
-  final FocusNode _node = FocusNode(debugLabel: 'KPressable');
+
+  // Only a surface that draws a ring needs its own node and a tracker
+  // (`focusRing` is read once; the rest of the lists' rows pay nothing).
+  FocusNode? _node;
+  SeekFocusTracker? _tracker;
   bool _wasPrimary = false;
-  late final SeekFocusTracker _tracker = SeekFocusTracker(_rebuild);
 
   void _rebuild() {
     if (mounted && widget.focusRing) setState(() {});
@@ -48,23 +51,26 @@ class _KPressableState extends State<KPressable> {
   @override
   void initState() {
     super.initState();
-    _node.addListener(_onFocus);
+    if (widget.focusRing) {
+      _node = FocusNode(debugLabel: 'KPressable')..addListener(_onFocus);
+      _tracker = SeekFocusTracker(_rebuild);
+    }
   }
 
   /// The ring follows this node alone: a child (the seek band) that takes
   /// focus has its own ring and the surface gives its own up.
   void _onFocus() {
-    final primary = _node.hasPrimaryFocus;
+    final primary = _node!.hasPrimaryFocus;
     if (primary == _wasPrimary) return;
     _wasPrimary = primary;
-    _tracker.focusChanged(primary);
+    _tracker!.focusChanged(primary);
   }
 
   @override
   void dispose() {
-    _node.removeListener(_onFocus);
-    _node.dispose();
-    _tracker.dispose();
+    _node?.removeListener(_onFocus);
+    _node?.dispose();
+    _tracker?.dispose();
     super.dispose();
   }
 
@@ -97,7 +103,7 @@ class _KPressableState extends State<KPressable> {
     if (!widget.focusRing) return surface;
     const gap = KPressable.ringInset;
     return KFocusRing(
-      focused: _tracker.keyboardFocus(dragging: false),
+      focused: _tracker!.keyboardFocus(dragging: false),
       radius: BorderRadius.only(
         topLeft: Radius.elliptical(
           radius.topLeft.x + gap,
@@ -118,7 +124,7 @@ class _KPressableState extends State<KPressable> {
       ),
       inset: gap,
       child: Listener(
-        onPointerDown: (_) => _tracker
+        onPointerDown: (_) => _tracker!
           ..pointerDown()
           ..pointerFocuses(),
         child: surface,

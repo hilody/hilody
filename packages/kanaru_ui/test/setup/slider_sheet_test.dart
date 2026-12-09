@@ -320,10 +320,76 @@ void main() {
         .where((r) => r.visible)
         .length;
     expect(find.text('T'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
     expect(visibleRings(), 1, reason: 'slider 1 only, not the opening row');
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     expect(visibleRings(), 1);
+  });
+
+  testWidgets('Esc in the middle of a drag leaves the opening value saved', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final commits = <int>[];
+    await _open(tester, [_spec(commits)]);
+    final slider = find.byType(Slider);
+    final gesture = await tester.startGesture(tester.getCenter(slider));
+    await gesture.moveTo(tester.getTopRight(slider) - const Offset(30, -10));
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(find.text('Bỏ qua tệp nhỏ hơn'), findsNothing);
+    expect(commits.isEmpty || commits.last == 200, isTrue, reason: '$commits');
+  });
+
+  testWidgets('a click on the second slider moves focus and the ring to it, '
+      'and a mouse open shows no ring', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    final first = <int>[];
+    final second = <int>[];
+    await _open(tester, [_spec(first), _spec(second, value: 100)]);
+    int visibleRings() => tester
+        .widgetList<KFocusRing>(find.byType(KFocusRing))
+        .where((r) => r.visible)
+        .length;
+    // Opened without a key: no ring yet, whatever the highlight mode.
+    await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    expect(visibleRings(), 0);
+
+    await tester.tapAt(
+      tester.getCenter(find.byType(Slider).last),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(visibleRings(), 0);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(first, isEmpty, reason: 'the first slider no longer has the keys');
+    expect(second, isNotEmpty);
+    expect(visibleRings(), 1);
+  });
+
+  testWidgets('a high-resolution wheel steps once per notch, not per event', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final commits = <int>[];
+    await _open(tester, [_spec(commits)]);
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(
+      pointer.hover(tester.getCenter(find.byType(Slider))),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -5)));
+    }
+    await tester.pump();
+    // 10 events of 5 px: 50 px, one step.
+    expect(commits, [300]);
   });
 
   group('sheet keys and wheel', () {
