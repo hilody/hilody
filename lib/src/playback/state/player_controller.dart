@@ -320,6 +320,10 @@ class PlayerController implements PlaybackCommands {
   /// Whether the user waits for sound, and for how long (see
   /// [PlaybackLoading]).
   Stream<PlaybackLoading> get loading => _loading.stream;
+
+  /// The loading state now, for a reader that must not wait for a stream
+  /// event (a notice about a load that may be over by the time it shows).
+  PlaybackLoading get loadingNow => _loading.value;
   Stream<PlaybackNotice> get notices => _noticeCtrl.stream;
 
   /// The old queue each time a non-empty queue was cleared or replaced by

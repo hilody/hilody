@@ -139,6 +139,47 @@ void main() {
     await bridge.flush();
   }
 
+  group('loading', () {
+    Future<void> openRemote() async {
+      await make(remoteTracks: 2);
+      h.engine.holdSound = true;
+      await h.play();
+      await settleAll();
+      h.loadingTicker.fireFor(const Duration(milliseconds: 500));
+      await settleAll();
+    }
+
+    test('a load that is shown reaches the controls; sound ends it', () async {
+      await openRemote();
+      final loading = controls.updates.last.$2;
+      expect(loading.loading, isTrue);
+      // The intent stays: the button is still Pause.
+      expect(loading.playing, isTrue);
+      h.engine.setSounding(true);
+      await settleAll();
+      expect(controls.updates.last.$2.loading, isFalse);
+      expect(controls.updates.last.$2.playing, isTrue);
+    });
+
+    test('a short local load is never published', () async {
+      await make();
+      await h.play();
+      await settleAll();
+      expect(controls.updates, isNotEmpty);
+      expect(controls.updates.every((u) => u.$2.loading), isFalse);
+    });
+
+    test('canSeek is false while opening and true while stalled', () async {
+      await openRemote();
+      expect(controls.updates.last.$2.canSeek, isFalse);
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 200)));
+      await settleAll();
+      final stalled = controls.updates.last.$2;
+      expect(stalled.loading, isTrue);
+      expect(stalled.canSeek, isTrue);
+    });
+  });
+
   group('updates', () {
     test('one update per burst of changes, none for a repeat', () async {
       await make();

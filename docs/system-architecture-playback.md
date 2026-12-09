@@ -679,9 +679,18 @@ The player says whether the user waits for sound, as one value with one clock.
   the first 0.5 s, so the 30 to 400 ms gaps of a gapless change never show. Next / Previous inside one
   silence keep `shown` and the silence clock; the 10 s clock starts over. Pause, Stop, sleep stop, focus
   loss, a failure (a pause with notice) and the queue end give `none` at once.
-- **Timers:** two one-shot timers, 0.5 s (`shown`) and 10 s (`_onSlowLoading`, a hook for the slow-source
+- **Timers:** two one-shot timers, 0.5 s (`shown`) and 10 s (`_onSlowLoading`, the slow-source
   notice), made through the injected `loadingTimer` in the home zone and dropped by a serial when the
   silence ends. None runs while music plays or after dispose.
+- **Slow-source notice:** when the 10 s clock runs and the same load still has no sound (opening or
+  stalled), `_onSlowLoading` emits `SourceSlow(sourceName)` once, for an entry whose loaded token is a
+  `RemoteStream` only (a local song, a pause, sound or a new load before the clock: nothing). Loading
+  goes on. A new load (Next, Play after a pause, Retry) starts its own 10 s; opening turning into
+  stalled does not. No action, normal 4 s bar, text from `playbackNoticeSourceSlow` (the name comes
+  from the data). `PlaybackNoticeListener` drops it (`slowNoticeStillUseful`, never queued for later)
+  when the app is `hidden`, `paused` or `detached` (a window without focus still shows it) or when
+  `PlayerController.loadingNow` is `none` by the time it would be drawn. The ends stay: opening
+  41 s and a stall 50 s, both `PausedSourceBusy` with Retry.
 - **Pause while loading:** a pause body (`_pauseBody`, `playPause`; `sleepPause` goes through the first)
   notes the load token in `_stopLoadOf` when the current entry is remote and its loading is published
   (kind not `none`). The command publishes before the reconcile runs, so the state already reads `none`
@@ -1036,6 +1045,11 @@ signalled.
 - Commands go through the controller's chain (`Seek` is `seekRelative`; `SetPosition` is ignored for
   an entry that is no longer current). A request that came before the controller existed is held by the
   platform's command buffer (Android) and arrives after the attach.
+- **Loading:** the bridge also follows `loading`; `MediaControlsState.loading` (part of equality) is
+  true while the published kind is not `none`, so the 150 ms window swallows the short loads of local
+  songs. `playing` stays the intent (the button stays Pause, a tap stops the load). `canSeek` is false
+  while `opening` (the player refuses the seek; Android leaves `seek` out of `systemActions`) and true
+  while `stalled`.
 - Focus: `activate()` asks the controls with a 2 s timeout (timeout = denied); `deactivate()` on stop.
 - `cancelPendingResume()` (controls, forwarded by the bridge, which logs a failure): drops the resume
   the system would send after an interruption that paused playback; a no-op where there is none
@@ -1065,6 +1079,10 @@ signalled.
   is `InvalidArgs`; other properties are read-only.
 - Introspection marks `Position` and `CanControl` with `EmitsChangedSignal=false`; `Position` is never
   in `PropertiesChanged`. `Seeked` goes out after pending properties.
+- Loading: `PlaybackStatus` stays `Playing` (MPRIS has no loading status, Paused would show Play) and
+  `Rate` stays 1 (0 is not allowed). One `Seeked(position)` goes out when a published load starts and
+  one when it ends, so clients that count on their own are put right; none at a gapless change (its
+  silence is not published).
 - `start()` never throws: the connect is bounded to 3 s, a client that cannot be built or a missing bus
   leave the controls idle. A connection that finishes after the timeout releases its name and closes. The first failed send marks the bus as lost. Dispose bounds each step to 1 s
   and is never awaited on the exit path.
@@ -1085,6 +1103,14 @@ runs over a wrapping base only ends the count. Same mapping as the old app.
   `drawable/ic_stat_kanaru` icon, channel `io.github.hilody.hilody.playback`, and
   configures the audio session for music. `AndroidMediaHandler` maps `play/pause/stop/skip*/seek/
   setShuffleMode/setRepeatMode/click` to commands; headset `click` is `PlayPause`.
+- **Loading:** while `state.loading`, `_publish` sends `playing: true`, `ready`, **speed 0** and the
+  fixed position (the session stays `STATE_PLAYING`, so the button is Pause and works; the system
+  counts position by speed, so the clock stands still); sound sends speed 1 and the true position.
+  Never `buffering` (Android 13+ would draw a spinner without an action instead of Pause). The 0 is
+  set only in `_publish`, by the constructor flag `stillClockWhileLoading` that
+  `media_controls_provider.dart` sets on Android; iOS keeps speed 1 (rate 0 turns the button into
+  Play). `seeked` goes through the same method and keeps the 0. `MediaControlsState.speed` is not
+  touched (it feeds the MPRIS `Rate`). A phone maker's own player may ignore speed 0 and run the clock.
 - `AndroidMediaControls.update` publishes the `MediaItem` and a `PlaybackState` (previous, play or
   pause, next; the seek action; `idle` until started). Identical updates publish nothing.
 - **Audio focus:** `activate()` = `setActive(true)`, before every transition to playing (denied: stay

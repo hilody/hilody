@@ -93,6 +93,13 @@ class PausedSourceBusy extends PlaybackPaused {
   final void Function() retry;
 }
 
+/// The source named [sourceName] has not answered for a while; the wait goes
+/// on. Told once per load, for online tracks only, and with no action.
+class SourceSlow extends PlaybackNotice {
+  const SourceSlow(this.sourceName);
+  final String sourceName;
+}
+
 /// Previous at the first entry.
 class FirstTrack extends PlaybackNotice {
   const FirstTrack();

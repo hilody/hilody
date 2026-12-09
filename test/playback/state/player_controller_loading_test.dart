@@ -3,6 +3,7 @@ import 'package:kanaru/src/playback/data/queue_repository.dart';
 import 'package:kanaru/src/playback/domain/audio_engine.dart';
 import 'package:kanaru/src/playback/domain/play_intent.dart';
 import 'package:kanaru/src/playback/domain/playback_loading.dart';
+import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/playback/domain/playback_views.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 
@@ -461,6 +462,122 @@ void main() {
       expect(positions.last.duration, const Duration(seconds: 210));
       expect(positions.last.seekable, isTrue);
       expect(positions.last.seekDuration, const Duration(seconds: 210));
+    });
+  });
+
+  group('slow source notice', () {
+    late List<PlaybackNotice> notices;
+
+    Future<void> makeWithNotices({int tracks = 0, int remote = 2}) async {
+      await make(tracks: tracks, remote: remote);
+      notices = [];
+      h.c.notices.listen(notices.add);
+    }
+
+    List<SourceSlow> slow() => notices.whereType<SourceSlow>().toList();
+
+    test('nothing before the slow clock, one when it runs', () async {
+      await makeWithNotices();
+      h.engine.holdSound = true;
+      await h.play();
+      await pump();
+      await fire(_show);
+      expect(slow(), isEmpty);
+      await fire(_slow);
+      expect(slow(), hasLength(1));
+      expect(slow().single.sourceName, 'Zing');
+      // Loading goes on.
+      expect(now().kind, isNot(LoadingKind.none));
+    });
+
+    test('once per load: opening to stalled starts no second clock', () async {
+      await makeWithNotices();
+      h.engine.holdSound = true;
+      await h.play();
+      await pump();
+      await fire(_slow);
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 200)));
+      await pump();
+      expect(now().kind, LoadingKind.stalled);
+      expect(
+        h.loadingTicker.made.where((t) => t.length == _slow),
+        hasLength(1),
+      );
+      expect(slow(), hasLength(1));
+    });
+
+    test('a stalled open file tells it too', () async {
+      await makeWithNotices();
+      await openShown();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 200)));
+      await pump();
+      expect(now().kind, LoadingKind.stalled);
+      await fire(_slow);
+      expect(slow(), hasLength(1));
+    });
+
+    test('sound before the clock: nothing', () async {
+      await makeWithNotices();
+      h.engine.holdSound = true;
+      await h.play();
+      await pump();
+      await sound(true);
+      h.loadingTicker.fireCancelled();
+      await pump();
+      expect(slow(), isEmpty);
+    });
+
+    test('a pause before the clock: nothing', () async {
+      await makeWithNotices();
+      h.engine.holdSound = true;
+      await h.play();
+      await pump();
+      await fire(_show);
+      await h.c.pause();
+      await pump();
+      h.loadingTicker.fireCancelled();
+      await pump();
+      expect(slow(), isEmpty);
+    });
+
+    test('a local song never tells', () async {
+      await makeWithNotices(tracks: 2, remote: 0);
+      h.engine.holdSound = true;
+      await h.play();
+      await pump();
+      await fire(_slow);
+      expect(slow(), isEmpty);
+    });
+
+    test('Next at 8 s: the new song has its own clock', () async {
+      await makeWithNotices();
+      h.engine.holdSound = true;
+      await h.play();
+      await pump();
+      await fire(_show);
+      await h.c.next();
+      await pump();
+      final live = h.loadingTicker.made
+          .where((t) => t.length == _slow && !t.cancelled)
+          .toList();
+      expect(live, hasLength(1));
+      expect(slow(), isEmpty);
+      await fire(_slow);
+      expect(slow(), hasLength(1));
+    });
+
+    test('Play after a pause is a new load with a new clock', () async {
+      await makeWithNotices();
+      h.engine.holdSound = true;
+      await h.play();
+      await pump();
+      await fire(_slow);
+      await h.c.pause();
+      await pump();
+      await h.c.play();
+      await pump();
+      await fire(_slow);
+      expect(slow(), hasLength(2));
     });
   });
 }

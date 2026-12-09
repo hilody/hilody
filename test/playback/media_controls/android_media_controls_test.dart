@@ -42,6 +42,8 @@ const _item = MediaControlsItem(
 MediaControlsState state({
   bool playing = true,
   bool started = true,
+  bool loading = false,
+  bool canSeek = true,
   Duration position = Duration.zero,
 }) => MediaControlsState(
   playing: playing,
@@ -50,8 +52,9 @@ MediaControlsState state({
   canPlay: true,
   canNext: true,
   canPrevious: true,
-  canSeek: true,
+  canSeek: canSeek,
   position: position,
+  loading: loading,
 );
 
 void main() {
@@ -216,6 +219,65 @@ void main() {
       await controls.update(_item, state());
       controls.seeked(const Duration(seconds: 50));
       expect(handler.playbackState.value.updatePosition, const Duration(seconds: 50));
+    });
+  });
+
+  group('loading', () {
+    late AndroidMediaControls still;
+    late AndroidMediaHandler stillHandler;
+
+    setUp(() {
+      stillHandler = AndroidMediaHandler();
+      still = AndroidMediaControls(
+        stillHandler,
+        FakeSession(),
+        stillClockWhileLoading: true,
+      );
+    });
+    tearDown(() => still.dispose());
+
+    test('loading: playing, ready, speed 0, Pause, fixed position', () async {
+      await still.update(_item, state(loading: true, position: const Duration(seconds: 7)));
+      final s = stillHandler.playbackState.value;
+      expect(s.playing, isTrue);
+      expect(s.processingState, AudioProcessingState.ready);
+      expect(s.processingState, isNot(AudioProcessingState.buffering));
+      expect(s.speed, 0);
+      expect(s.updatePosition, const Duration(seconds: 7));
+      expect(s.controls, contains(MediaControl.pause));
+      expect(s.controls, isNot(contains(MediaControl.play)));
+    });
+
+    test('sound: speed 1 and the true position', () async {
+      await still.update(_item, state(loading: true, position: const Duration(seconds: 7)));
+      await still.update(_item, state(position: const Duration(seconds: 9)));
+      final s = stillHandler.playbackState.value;
+      expect(s.speed, 1);
+      expect(s.playing, isTrue);
+      expect(s.updatePosition, const Duration(seconds: 9));
+    });
+
+    test('a seek during loading keeps the 0', () async {
+      await still.update(_item, state(loading: true));
+      still.seeked(const Duration(seconds: 3));
+      final s = stillHandler.playbackState.value;
+      expect(s.speed, 0);
+      expect(s.updatePosition, const Duration(seconds: 3));
+    });
+
+    test('the seek action is left out while the state cannot seek', () async {
+      await still.update(_item, state(loading: true, canSeek: false));
+      expect(stillHandler.playbackState.value.systemActions, isEmpty);
+      await still.update(_item, state(loading: true));
+      expect(stillHandler.playbackState.value.systemActions, {MediaAction.seek});
+    });
+
+    test('without the flag (iOS) the speed stays 1', () async {
+      await controls.update(_item, state(loading: true));
+      final s = handler.playbackState.value;
+      expect(s.speed, 1);
+      expect(s.playing, isTrue);
+      expect(s.processingState, AudioProcessingState.ready);
     });
   });
 

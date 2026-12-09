@@ -343,6 +343,14 @@
       }
     }
   },
+  "playbackNoticeSourceSlow": "{source} trả lời chậm, vẫn đang tải…",
+  "@playbackNoticeSourceSlow": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "playbackNoticeSkippedRemoved": "Bỏ qua “{title}”: plugin đã gỡ",
   "@playbackNoticeSkippedRemoved": {
     "placeholders": {

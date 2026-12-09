@@ -81,9 +81,15 @@ extension _Loading on PlayerController {
     );
   }
 
-  /// The wait for [entryId] lasted [_loadingSlowAfter]; the notice for a slow
-  /// source hangs here.
-  void _onSlowLoading(int entryId) {}
+  /// The wait for [entryId] lasted [_loadingSlowAfter]: a remote entry that
+  /// still has no sound tells once that its source is slow. Loading goes on.
+  void _onSlowLoading(int entryId) {
+    final token = _loaded;
+    if (token == null || token.entryId != entryId) return;
+    final info = _remoteUri[token];
+    if (info == null || _loading.value.kind == LoadingKind.none) return;
+    _notice(SourceSlow(info.sourceName));
+  }
 
   /// Silence is over (or was never wanted): no clock runs, state is none.
   void _endLoading() {

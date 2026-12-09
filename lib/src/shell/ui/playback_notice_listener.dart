@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../playback/domain/playable.dart';
+import '../../playback/domain/playback_loading.dart';
 import '../../playback/domain/playback_notice.dart';
 import '../../playback/domain/repeat_mode.dart';
 import '../../playback/state/playback_providers.dart';
@@ -60,8 +61,16 @@ class PlaybackNoticeListenerState
     // The controller's own stream, not a provider: a provider drops an
     // update equal to the last one, and notices such as "end of the queue"
     // are equal every time.
-    _subscription = ref.read(playerControllerProvider).notices.listen((notice) {
+    final controller = ref.read(playerControllerProvider);
+    _subscription = controller.notices.listen((notice) {
       if (!mounted) return;
+      if (notice is SourceSlow &&
+          !slowNoticeStillUseful(
+            lifecycle: WidgetsBinding.instance.lifecycleState,
+            loading: controller.loadingNow,
+          )) {
+        return;
+      }
       showPlaybackNotice(context, notice);
     });
   }
@@ -74,6 +83,21 @@ class PlaybackNoticeListenerState
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// Whether the slow-source notice is still worth showing. It tells of a
+/// passing state, so it is dropped (never kept for later) when the app is
+/// hidden (a window without focus is still visible) or when the load it is
+/// about is over. A null [lifecycle] (no engine binding yet) counts as shown.
+bool slowNoticeStillUseful({
+  required AppLifecycleState? lifecycle,
+  required PlaybackLoading loading,
+}) {
+  final hidden =
+      lifecycle == AppLifecycleState.hidden ||
+      lifecycle == AppLifecycleState.paused ||
+      lifecycle == AppLifecycleState.detached;
+  return !hidden && loading.kind != LoadingKind.none;
 }
 
 /// Shows [notice] as a snack bar: its words, and its action when it has one.
@@ -223,6 +247,7 @@ String noticeText(
   PausedSourceBusy(:final sourceName) => l10n.playbackNoticePausedBusy(
     sourceName,
   ),
+  SourceSlow(:final sourceName) => l10n.playbackNoticeSourceSlow(sourceName),
 };
 
 String _failedText(AppLocalizations l10n, TrackFailed n) {

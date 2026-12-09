@@ -236,6 +236,58 @@ void main() {
   }, skip: skip);
 
   test(
+    'one Seeked when a load starts and one when it ends, none else',
+    () async {
+      await boot();
+      addTearDown(shutdown);
+      var seeked = 0;
+      final b = DBusSignalStream(
+        peer,
+        sender: busName,
+        interface: mprisPlayerInterface,
+        name: 'Seeked',
+        path: DBusObjectPath(mprisObjectPath),
+      ).listen((_) => seeked++);
+      addTearDown(b.cancel);
+      await matchInPlace();
+      const loadingState = MediaControlsState(
+        playing: true,
+        stopped: false,
+        started: true,
+        canPlay: true,
+        canNext: true,
+        canPrevious: true,
+        canSeek: true,
+        loading: true,
+      );
+
+      await controls.update(_item, _playing);
+      // A change of track without a published load says nothing.
+      await controls.update(
+        const MediaControlsItem(id: '10', title: 'Other'),
+        _playing,
+      );
+      // reuse-ok: test-real-sleep: negative-past-interval: outlasts the coalesce window (40 ms override here); a Seeked would have been sent
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(seeked, 0);
+
+      await controls.update(_item, loadingState);
+      await until(() => seeked == 1);
+      // The status and the rate do not move while loading.
+      final during = await all();
+      expect(during['PlaybackStatus'], const DBusString('Playing'));
+      expect(during['Rate'], const DBusDouble(1));
+
+      await controls.update(_item, _playing);
+      await until(() => seeked == 2);
+      // reuse-ok: test-real-sleep: negative-past-interval: outlasts the coalesce window (40 ms override here); no third Seeked may follow
+      await Future<void>.delayed(const Duration(milliseconds: 150));
+      expect(seeked, 2);
+    },
+    skip: skip,
+  );
+
+  test(
     'a connect that finishes after the timeout gives the name back',
     () async {
       final late = MprisMediaControls(

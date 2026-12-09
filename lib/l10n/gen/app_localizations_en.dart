@@ -972,6 +972,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeSourceSlow(String source) {
+    return '$source is slow to answer, still loading…';
+  }
+
+  @override
   String playbackNoticeSkippedRemoved(String title) {
     return 'Skipped “$title”: its plugin was removed';
   }

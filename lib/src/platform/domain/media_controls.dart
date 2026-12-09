@@ -54,6 +54,7 @@ class MediaControlsState {
     this.repeat = MediaRepeat.none,
     this.volume = 1,
     this.speed = 1,
+    this.loading = false,
   });
 
   /// Audio is playing.
@@ -77,6 +78,11 @@ class MediaControlsState {
   final double volume;
   final double speed;
 
+  /// The user wants sound and none is coming yet (a plugin's source is slow).
+  /// [playing] stays true: the controls keep showing Pause, so a tap stops the
+  /// load. A platform that can stand its clock still does so.
+  final bool loading;
+
   MediaControlsState copyWith({Duration? position}) => MediaControlsState(
     playing: playing,
     stopped: stopped,
@@ -90,6 +96,7 @@ class MediaControlsState {
     repeat: repeat,
     volume: volume,
     speed: speed,
+    loading: loading,
   );
 
   @override
@@ -105,7 +112,8 @@ class MediaControlsState {
       other.shuffle == shuffle &&
       other.repeat == repeat &&
       other.volume == volume &&
-      other.speed == speed;
+      other.speed == speed &&
+      other.loading == loading;
 
   @override
   int get hashCode => Object.hash(
@@ -120,6 +128,7 @@ class MediaControlsState {
     repeat,
     volume,
     speed,
+    loading,
   );
 }
 

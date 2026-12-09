@@ -41,7 +41,11 @@ Future<void> _initAndroid() async {
   );
   final session = await AudioSession.instance;
   await session.configure(const AudioSessionConfiguration.music());
-  _android = AndroidMediaControls(handler, PluginAudioSessionPort(session));
+  _android = AndroidMediaControls(
+    handler,
+    PluginAudioSessionPort(session),
+    stillClockWhileLoading: Platform.isAndroid,
+  );
 }
 
 /// The system media controls: MPRIS on Linux, `audio_service` on Android and

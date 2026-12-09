@@ -343,6 +343,14 @@
       }
     }
   },
+  "playbackNoticeSourceSlow": "{source} is slow to answer, still loading…",
+  "@playbackNoticeSourceSlow": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "playbackNoticeSkippedRemoved": "Skipped “{title}”: its plugin was removed",
   "@playbackNoticeSkippedRemoved": {
     "placeholders": {

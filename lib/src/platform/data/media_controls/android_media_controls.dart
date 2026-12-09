@@ -22,13 +22,22 @@ final _log = Logger('android.media_controls');
 /// that ends hands the music back; a pause the user made before or during the
 /// interruption is never undone. Unplugging headphones pauses.
 class AndroidMediaControls implements MediaControls {
-  AndroidMediaControls(this._handler, this._session) {
+  AndroidMediaControls(
+    this._handler,
+    this._session, {
+    this.stillClockWhileLoading = false,
+  }) {
     _subs.add(_session.interruptions.listen(_onInterruption));
     _subs.add(_session.becomingNoisy.listen((_) => _post(const Pause())));
   }
 
   final AndroidMediaHandler _handler;
   final AudioSessionPort _session;
+
+  /// While the state says `loading`, publish speed 0 (Android: the session
+  /// stays "playing" so the button stays Pause, and the clock stands still).
+  /// Off on iOS: rate 0 would turn the button into Play.
+  final bool stillClockWhileLoading;
   final _subs = <StreamSubscription<Object?>>[];
 
   MediaControlsItem? _item;
@@ -88,6 +97,7 @@ class AndroidMediaControls implements MediaControls {
 
   void _publish(MediaControlsState state, {Duration? position}) {
     final at = position ?? _position;
+    final still = stillClockWhileLoading && state.loading;
     _handler.playbackState.add(
       PlaybackState(
         controls: [
@@ -95,7 +105,7 @@ class AndroidMediaControls implements MediaControls {
           if (state.playing) MediaControl.pause else MediaControl.play,
           MediaControl.skipToNext,
         ],
-        systemActions: const {MediaAction.seek},
+        systemActions: {if (state.canSeek) MediaAction.seek},
         androidCompactActionIndices: const [0, 1, 2],
         processingState: state.started && _item != null
             ? AudioProcessingState.ready
@@ -103,7 +113,7 @@ class AndroidMediaControls implements MediaControls {
         playing: state.playing,
         updatePosition: at,
         bufferedPosition: at,
-        speed: state.speed,
+        speed: still ? 0 : state.speed,
         shuffleMode: state.shuffle
             ? AudioServiceShuffleMode.all
             : AudioServiceShuffleMode.none,

@@ -5,12 +5,14 @@ import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/l10n/gen/app_localizations_vi.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';
+import 'package:kanaru/src/playback/domain/playback_loading.dart';
 import 'package:kanaru/src/playback/domain/playback_notice.dart';
 import 'package:kanaru/src/playback/domain/repeat_mode.dart';
 import 'package:kanaru/src/shell/ui/playback_notice_listener.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
+import '../playback/support/fake_remote_playback.dart';
 import '../playback/support/ui_host.dart';
 import '../support/async_settle.dart';
 
@@ -81,6 +83,97 @@ void main() {
     expect(noticeText(en, removed), contains('plugin was removed'));
     expect(noticeText(en, lockedMany), contains('2 more'));
     expect(noticeText(en, locked), "Skipped “Shape of You”: can't play");
+  });
+
+  test('the slow-source notice has words in both languages, no action', () {
+    const slow = SourceSlow('Zing');
+    expect(
+      noticeText(AppLocalizationsEn(), slow),
+      'Zing is slow to answer, still loading…',
+    );
+    expect(
+      noticeText(AppLocalizationsVi(), slow),
+      'Zing trả lời chậm, vẫn đang tải…',
+    );
+    expect(noticeAction(slow), isNull);
+  });
+
+  group('slow-source notice gate', () {
+    const opening = PlaybackLoading(entryId: 1, kind: LoadingKind.opening);
+    test('shown while the load goes on, also in a window without focus', () {
+      for (final life in [
+        null,
+        AppLifecycleState.resumed,
+        AppLifecycleState.inactive,
+      ]) {
+        expect(
+          slowNoticeStillUseful(lifecycle: life, loading: opening),
+          isTrue,
+        );
+      }
+    });
+
+    test('dropped when the app is hidden or paused', () {
+      for (final life in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.detached,
+      ]) {
+        expect(
+          slowNoticeStillUseful(lifecycle: life, loading: opening),
+          isFalse,
+        );
+      }
+    });
+
+    test('dropped when the load is over', () {
+      expect(
+        slowNoticeStillUseful(
+          lifecycle: AppLifecycleState.resumed,
+          loading: PlaybackLoading.none,
+        ),
+        isFalse,
+      );
+    });
+  });
+
+  group('slow-source notice on screen', () {
+    const slow = Duration(seconds: 10);
+    const text = 'Zing is slow to answer, still loading…';
+
+    Future<UiHost> start(WidgetTester tester) async {
+      final host = await pumpWithPlayer(
+        tester,
+        const PlaybackNoticeListener(child: Text('page')),
+        play: false,
+        remoteTracks: 2,
+        remote: FakeRemotePlayback(),
+      );
+      host.h.engine.holdSound = true;
+      await host.run(tester, host.h.play);
+      return host;
+    }
+
+    testWidgets('shown once at 10 s of silence', (tester) async {
+      final host = await start(tester);
+      await host.run(tester, () async => host.h.loadingTicker.fireFor(slow));
+      await settleIo(tester);
+      expect(find.text(text), findsOneWidget);
+      expect(find.byType(SnackBarAction), findsNothing);
+    });
+
+    testWidgets('app hidden at 10 s: none then, none on return', (
+      tester,
+    ) async {
+      final host = await start(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await host.run(tester, () async => host.h.loadingTicker.fireFor(slow));
+      await settleIo(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await settleIo(tester);
+      expect(find.text(text), findsNothing);
+    });
   });
 
   testWidgets('a notice becomes a snack bar while a track is current', (

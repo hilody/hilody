@@ -1488,6 +1488,12 @@ abstract class AppLocalizations {
   /// **'{source} is not answering: paused at this track.'**
   String playbackNoticePausedBusy(String source);
 
+  /// No description provided for @playbackNoticeSourceSlow.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} is slow to answer, still loading…'**
+  String playbackNoticeSourceSlow(String source);
+
   /// No description provided for @playbackNoticeSkippedRemoved.
   ///
   /// In en, this message translates to:
