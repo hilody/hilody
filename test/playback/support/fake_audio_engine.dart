@@ -43,6 +43,20 @@ class FakeAudioEngine implements AudioEngine {
   final _events = StreamController<EngineEvent>.broadcast();
   final _position = StreamController<Duration>.broadcast();
   final _playing = StreamController<bool>.broadcast();
+  final _sounding = StreamController<bool>.broadcast();
+  bool _isSounding = false;
+
+  /// While true, playing makes no sound (a stream that has not given its
+  /// first byte); a test ends it with [setSounding] or by clearing the flag
+  /// and calling `play` again.
+  bool holdSound = false;
+
+  /// Reports sound by hand, the way mpv's `core-idle` flips. Emits on change.
+  void setSounding(bool v) {
+    if (v == _isSounding) return;
+    _isSounding = v;
+    if (!_sounding.isClosed) _sounding.add(v);
+  }
 
   void emit(EngineEvent e) => _events.add(e);
   void tickPosition(Duration d) => _position.add(d);
@@ -61,6 +75,7 @@ class FakeAudioEngine implements AudioEngine {
     if (next?.remote ?? false) remoteNexts++;
     lastStart = start;
     lastLoadPlay = play;
+    setSounding(false);
     await guardLoad(
       current: current,
       emit: _events.add,
@@ -71,6 +86,7 @@ class FakeAudioEngine implements AudioEngine {
         if (error != null) throw error;
       },
     );
+    if (play && !holdSound && loadError == null) setSounding(true);
     if (failEveryRemoteLoad && current.remote) {
       emit(EngineFailed(current.token, 'open failed', code: failCode));
       if (next != null) {
@@ -126,18 +142,25 @@ class FakeAudioEngine implements AudioEngine {
   }
 
   @override
-  Future<void> play() async => commands.add('play');
+  Future<void> play() async {
+    commands.add('play');
+    if (!holdSound) setSounding(true);
+  }
 
   @override
   Future<void> pause() async {
     commands.add('pause');
+    setSounding(false);
     await pauseGate;
     final error = pauseError;
     if (error != null) throw error;
   }
 
   @override
-  Future<void> stop() async => commands.add('stop');
+  Future<void> stop() async {
+    commands.add('stop');
+    setSounding(false);
+  }
 
   @override
   Future<void> seek(Duration position) async {
@@ -161,8 +184,12 @@ class FakeAudioEngine implements AudioEngine {
   Stream<bool> get playing => _playing.stream;
 
   @override
+  Stream<bool> get sounding => _sounding.stream;
+
+  @override
   Future<void> dispose() async {
     disposed = true;
+    await _sounding.close();
     await _events.close();
     await _position.close();
     await _playing.close();

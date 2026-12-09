@@ -130,6 +130,8 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   final _tracker = MpvPlaylistTracker();
   final _events = StreamController<EngineEvent>.broadcast();
   final _playing = StreamController<bool>.broadcast();
+  final _sounding = StreamController<bool>.broadcast();
+  bool? _lastSounding;
   final _subs = <StreamSubscription<Object?>>[];
   // reuse-ok: serial-chain: engine command chain, kept apart from SerialChain
   Future<void> _chain = Future.value();
@@ -151,6 +153,17 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     'idle-active',
     'eof-reached',
   ];
+
+  /// mpv's `core-idle` is "no sound now" (paused, opening, starved). It has
+  /// its own listener: the command chain may be busy with a slow load.
+  static const _coreIdle = 'core-idle';
+
+  void _onCoreIdle(String value) {
+    final now = value != 'yes';
+    if (_disposed || now == _lastSounding) return;
+    _lastSounding = now;
+    if (!_sounding.isClosed) _sounding.add(now);
+  }
 
   Future<T?> _run<T>(Future<T> Function() task) {
     final c = Completer<T?>();
@@ -188,6 +201,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
         for (final p in _observed) {
           await native.observeProperty(p, (_) async => _poke());
         }
+        await native.observeProperty(_coreIdle, (v) async => _onCoreIdle(v));
       }
       final player = _player;
       if (player != null) {
@@ -616,6 +630,9 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
   Stream<bool> get playing => _playing.stream;
 
   @override
+  Stream<bool> get sounding => _sounding.stream;
+
+  @override
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
@@ -636,7 +653,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     // unobserveProperty waits for the player's init: skip it when init never
     // completed.
     if (native != null && _initDone) {
-      for (final p in _observed) {
+      for (final p in [..._observed, _coreIdle]) {
         try {
           await bounded(native.unobserveProperty(p));
         } on Object {
@@ -652,5 +669,6 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     if (player != null) await bounded(player.dispose());
     await _events.close();
     await _playing.close();
+    await _sounding.close();
   }
 }

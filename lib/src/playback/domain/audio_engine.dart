@@ -128,5 +128,11 @@ abstract interface class AudioEngine {
   /// Informational: the controller's intent decides play and pause.
   Stream<bool> get playing;
 
+  /// True while the engine makes sound now (mpv: `core-idle` is false), false
+  /// while it is paused, still opening, or starved for data. Emits on change
+  /// only. Apart from the command chain, so a listener never waits behind a
+  /// slow load.
+  Stream<bool> get sounding;
+
   Future<void> dispose();
 }
