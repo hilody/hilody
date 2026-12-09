@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:kanaru_ui/src/widgets/setup/dashed_outline.dart';
+
 import '../support/host.dart';
 
 /// A host that keeps the list, as a screen would.
@@ -181,5 +183,27 @@ void main() {
     // Hint and input share the 14 sp body size (the test font is wider than
     // the real one, so line fit is checked on the phone).
     expect(hintText.style?.fontSize, field.style?.fontSize);
+  });
+
+  testWidgets('values, open suggestions and the dashed ring share one chip '
+      'shape', (tester) async {
+    await pump(tester, const _Harness());
+    final value = find.widgetWithText(KChip, ';');
+    final open = find.widgetWithText(KChip, '+ ␣with␣');
+    expect(tester.getSize(value).height, 40);
+    expect(tester.getSize(open).height, 40);
+    final ring = tester.widget<CustomPaint>(
+      find.ancestor(of: open, matching: find.byType(CustomPaint)).first,
+    );
+    // The ring is drawn with the chip's r12, not a pill.
+    expect(ring.foregroundPainter.toString(), contains('_DashedPainter'));
+    expect(
+      tester
+          .widget<DashedOutline>(
+            find.ancestor(of: open, matching: find.byType(DashedOutline)),
+          )
+          .radius,
+      12,
+    );
   });
 }

@@ -1,34 +1,65 @@
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-BorderRadius? _radius(ButtonStyle? style) {
-  final shape = style?.shape?.resolve(const {});
-  return (shape as RoundedRectangleBorder?)?.borderRadius as BorderRadius?;
-}
+import 'support/host.dart';
+
+Finder _drawn(Finder button) =>
+    find.descendant(of: button, matching: find.byType(Material)).first;
+
+Widget _buttons() => Column(
+  children: [
+    FilledButton(onPressed: () {}, child: const Text('a')),
+    TextButton(onPressed: () {}, child: const Text('b')),
+    OutlinedButton(onPressed: () {}, child: const Text('c')),
+    ElevatedButton(onPressed: () {}, child: const Text('d')),
+  ],
+);
 
 void main() {
-  for (final (platform, radius) in [
-    (TargetPlatform.android, KRadius.sm),
-    (TargetPlatform.iOS, KRadius.sm),
-    (TargetPlatform.linux, KRadius.xs),
-    (TargetPlatform.macOS, KRadius.xs),
-    (TargetPlatform.windows, KRadius.xs),
+  // The shell (the width) decides, whatever the platform is.
+  for (final (width, height, radius, platform) in [
+    (400.0, 40.0, KRadius.sm, TargetPlatform.android),
+    (1300.0, 32.0, KRadius.xs, TargetPlatform.linux),
+    (1300.0, 32.0, KRadius.xs, TargetPlatform.android),
+    (400.0, 40.0, KRadius.sm, TargetPlatform.linux),
   ]) {
-    test(
-      '$platform: filled, text, outlined and elevated buttons get $radius',
-      () {
-        final t = buildKanaruTheme(
-          brightness: Brightness.light,
-          platform: platform,
-        );
-        expect(_radius(t.filledButtonTheme.style), radius);
-        expect(_radius(t.textButtonTheme.style), radius);
-        expect(_radius(t.outlinedButtonTheme.style), radius);
-        expect(_radius(t.elevatedButtonTheme.style), radius);
-      },
-    );
+    testWidgets('${width}dp on $platform: Material buttons are $height tall, '
+        'corners $radius', (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        useWindow(tester, Size(width, 800));
+        await tester.pumpWidget(host(_buttons()));
+        for (final type in [
+          FilledButton,
+          TextButton,
+          OutlinedButton,
+          ElevatedButton,
+        ]) {
+          final drawn = _drawn(find.byType(type));
+          expect(tester.getSize(drawn).height, height, reason: '$type');
+          final shape = tester.widget<Material>(drawn).shape;
+          expect((shape as RoundedRectangleBorder).borderRadius, radius);
+        }
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
   }
+
+  testWidgets('crossing the breakpoint switches the buttons at once', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(host(_buttons()));
+    expect(tester.getSize(_drawn(find.byType(FilledButton))).height, 40);
+    useWindow(tester, const Size(1300, 800));
+    await tester.pumpWidget(host(_buttons()));
+    await tester.pump();
+    expect(tester.getSize(_drawn(find.byType(FilledButton))).height, 32);
+  });
 
   test('icon and segmented buttons keep their own shape', () {
     final t = buildKanaruTheme(brightness: Brightness.light);

@@ -6,8 +6,8 @@ import '../tokens/k_space.dart';
 /// Chips on one line that never wraps: centred while they fit (at the start
 /// edge with [alignStart]), a sideways
 /// scroll when the parent is narrower, with the edges fading where more chips
-/// are hidden. Gap 8 on touch shells, 6 on desktop. Chips are [KChip]s
-/// (usually `dense`). Needs a bounded width (a Column with stretch, a sized
+/// are hidden. Gap 8 on touch shells, 6 on desktop. Chips are [KChip]s.
+/// Needs a bounded width (a Column with stretch, a sized
 /// box); under an unbounded parent it asserts.
 class KChipLine extends StatefulWidget {
   const KChipLine({

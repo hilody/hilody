@@ -1,7 +1,5 @@
 import 'package:material_color_utilities/material_color_utilities.dart'
     show Cam16, Hct;
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_shape.dart';
@@ -12,34 +10,13 @@ const Color kanaruSeed = Color(0xFFFFB4A2);
 
 final _noAnimation = ButtonStyle(animationDuration: Duration.zero);
 
-/// Button style of the app: no animation, and the corners of a text chip
-/// (12 on touch platforms, 8 on desktop platforms, where buttons are lower).
-ButtonStyle _buttonStyle(bool touch) => ButtonStyle(
-  animationDuration: Duration.zero,
-  shape: WidgetStatePropertyAll(
-    RoundedRectangleBorder(borderRadius: touch ? KRadius.sm : KRadius.xs),
-  ),
-);
-
-/// Whether [platform] has a touch screen as its main input.
-bool _isTouchPlatform(TargetPlatform platform) => switch (platform) {
-  TargetPlatform.android ||
-  TargetPlatform.iOS ||
-  TargetPlatform.fuchsia => true,
-  _ => false,
-};
-
 /// Soft Material 3 theme. Font assets are declared or loaded by the app; the
 /// theme only names the [fontFamily].
 ThemeData buildKanaruTheme({
   required Brightness brightness,
   Color seed = kanaruSeed,
   String fontFamily = 'Nunito',
-  TargetPlatform? platform,
 }) {
-  final buttons = _buttonStyle(
-    _isTouchPlatform(platform ?? defaultTargetPlatform),
-  );
   final scheme = _withDistinctError(
     ColorScheme.fromSeed(
       seedColor: seed,
@@ -50,7 +27,6 @@ ThemeData buildKanaruTheme({
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    platform: platform,
     fontFamily: fontFamily,
     chipTheme: const ChipThemeData(
       shape: StadiumBorder(),
@@ -81,10 +57,10 @@ ThemeData buildKanaruTheme({
     // for 200 ms (one animated theme per button, on the frame that re-themes
     // the app). Colours switch at once instead.
     iconButtonTheme: IconButtonThemeData(style: _noAnimation),
-    filledButtonTheme: FilledButtonThemeData(style: buttons),
-    textButtonTheme: TextButtonThemeData(style: buttons),
-    outlinedButtonTheme: OutlinedButtonThemeData(style: buttons),
-    elevatedButtonTheme: ElevatedButtonThemeData(style: buttons),
+    filledButtonTheme: FilledButtonThemeData(style: _noAnimation),
+    textButtonTheme: TextButtonThemeData(style: _noAnimation),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: _noAnimation),
+    elevatedButtonTheme: ElevatedButtonThemeData(style: _noAnimation),
     segmentedButtonTheme: SegmentedButtonThemeData(style: _noAnimation),
     // Groups are separated by space, not by lines.
     dividerTheme: const DividerThemeData(space: 0, thickness: 0),

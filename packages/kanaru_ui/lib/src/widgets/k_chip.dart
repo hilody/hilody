@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
+import '../layout/k_button_metrics.dart';
 import '../tokens/k_font.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
@@ -34,7 +35,7 @@ class KChip extends StatelessWidget {
        _interactive = true,
        _tag = false,
        _token = false,
-       _pill = false;
+       _field = false;
 
   /// A chip that stands in for a dropdown field (the source filter of the
   /// lyrics picker): 48 dp tall on touch shells, 40 on desktop, stadium.
@@ -54,11 +55,10 @@ class KChip extends StatelessWidget {
        _interactive = true,
        _tag = false,
        _token = false,
-       _pill = true;
+       _field = true;
 
   /// A pill that is a value, not a choice: no button, no selected state, no
-  /// ink. [trailing] (a remove button) sits at the end with less padding. Keeps
-  /// the 48 / 40 stadium look.
+  /// ink. [trailing] (a remove button) sits at the end with less padding.
   /// Use it for chips that only show something, or hold their own action.
   const KChip.static({super.key, required this.label, this.trailing})
     : icon = null,
@@ -73,7 +73,7 @@ class KChip extends StatelessWidget {
       _interactive = false,
       _tag = false,
       _token = false,
-      _pill = true;
+      _field = false;
 
   /// A small label that only shows a value (the kind and the author on a
   /// plugin row): 20 dp tall, `labelSmall`, radius 6, label centred, no ink,
@@ -98,7 +98,7 @@ class KChip extends StatelessWidget {
        _interactive = false,
        _tag = true,
        _token = false,
-       _pill = false;
+       _field = false;
 
   /// A small insertable code token (a prompt variable such as `{title}`):
   /// outlined (1 dp `outlineVariant`, no fill), radius 8, 28 dp visible
@@ -121,7 +121,7 @@ class KChip extends StatelessWidget {
        _interactive = true,
        _tag = false,
        _token = true,
-       _pill = false;
+       _field = false;
 
   final Widget label;
   final Widget? icon;
@@ -156,10 +156,7 @@ class KChip extends StatelessWidget {
   final bool _interactive;
   final bool _tag;
   final bool _token;
-  final bool _pill;
-
-  static const double _desktopHeight = 32;
-  static const double _touchHeight = 40;
+  final bool _field;
 
   @override
   Widget build(BuildContext context) {
@@ -167,9 +164,10 @@ class KChip extends StatelessWidget {
     if (_tag) return _buildTag(context, scheme);
     if (_token) return _buildToken(context, scheme);
     final touch = FormFactor.of(context) == FormFactor.mobile;
-    final minHeight = _pill
+    final shell = FormFactor.of(context);
+    final minHeight = _field
         ? (touch ? KLayout.minTarget : KLayout.minTargetDesktop)
-        : (touch ? _touchHeight : _desktopHeight);
+        : KButtonMetrics.height(shell);
     final tinted = selected && tintWhenSelected;
     final fg = tinted ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
     final content = ConstrainedBox(
@@ -200,7 +198,7 @@ class KChip extends StatelessWidget {
         ),
       ),
     );
-    final radius = _pill ? KRadius.full : (touch ? KRadius.sm : KRadius.xs);
+    final radius = _field ? KRadius.full : KButtonMetrics.radius(shell);
     final ringed = outlined && !tinted;
     final pill = Material(
       color: ringed
