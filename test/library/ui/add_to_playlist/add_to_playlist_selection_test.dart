@@ -130,8 +130,32 @@ void main() {
     expect(_selected(tester), env.tracks);
   });
 
-  testWidgets('a selection changed while the picker was open is not '
-      'cleared', (tester) async {
+  testWidgets('a song added to the selection while the picker was open keeps '
+      'it', (tester) async {
+    final env = await FlowEnv.open(tester);
+    await env.playlist(tester, 'A');
+    final selection = await _start(
+      tester,
+      env,
+      AddToPlaylistRequest(
+        tracks: env.tracks.sublist(0, 2),
+        sourceLabel: '',
+        fromSelection: true,
+      ),
+    );
+    expect(_selected(tester), env.tracks);
+    selection.toggle(env.tracks[1]);
+    selection.toggle(env.tracks[1]);
+
+    await tick(tester, 'A');
+    await pressAdd(tester);
+    await pumpFlowUntil(tester, () => env.ended);
+
+    expect(_selected(tester), isNotEmpty);
+  });
+
+  testWidgets('a song that left the selection meanwhile (a scan dropped it) '
+      'does not keep the rest', (tester) async {
     final env = await FlowEnv.open(tester);
     await env.playlist(tester, 'A');
     final selection = await _start(tester, env, _selection(env));
@@ -141,6 +165,6 @@ void main() {
     await pressAdd(tester);
     await pumpFlowUntil(tester, () => env.ended);
 
-    expect(_selected(tester), [env.tracks[0], env.tracks[2]]);
+    expect(_selected(tester), isEmpty);
   });
 }

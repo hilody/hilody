@@ -1,13 +1,11 @@
 import 'dart:async';
 
-import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../media/domain/track_id.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/browse/song_list_providers.dart';
@@ -164,10 +162,12 @@ Future<void> _flow(
   }
 }
 
-/// Clears the selection when it is still exactly the songs of [request]; one
-/// the user changed while the picker was open is not theirs to drop here.
+/// Clears the selection when every song still in it belongs to [request]: a
+/// song that left the library meanwhile is gone from the selection, so it
+/// does not count. A song the user added to the selection while the picker
+/// was open is not part of what was added, and keeps it.
 void _endSelection(ProviderContainer container, AddToPlaylistRequest request) {
   final current = container.read(librarySelectionProvider).ids;
-  if (!const ListEquality<TrackId>().equals(current, request.tracks)) return;
+  if (!request.tracks.toSet().containsAll(current)) return;
   container.read(librarySelectionProvider.notifier).clear();
 }
