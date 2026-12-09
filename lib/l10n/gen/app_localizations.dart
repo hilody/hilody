@@ -752,6 +752,12 @@ abstract class AppLocalizations {
   /// **'Add at least one music folder'**
   String get scanSetupNextDisabled;
 
+  /// No description provided for @scanSetupNextBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishing…'**
+  String get scanSetupNextBusy;
+
   /// No description provided for @scanSetupLoadFailed.
   ///
   /// In en, this message translates to:

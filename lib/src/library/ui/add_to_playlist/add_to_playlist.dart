@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/playlists/playlist_models.dart';
+import '../../state/browse/selection_providers.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../../state/playlists/playlist_providers.dart';
 import 'add_to_playlist_confirm.dart';
@@ -153,4 +154,20 @@ Future<void> _flow(
     newNames: outcome.newNames,
   );
   showAppSnackBarOn(messenger, addToPlaylistMessage(l10n, summary));
+  // Songs were added: the selection has done its job. Nothing added (all
+  // already there, or every target gone) keeps it, so the user can pick
+  // another playlist.
+  if (request.fromSelection && !summary.failed && !summary.nothingNew) {
+    _endSelection(container, request);
+  }
+}
+
+/// Clears the selection when every song still in it belongs to [request]: a
+/// song that left the library meanwhile is gone from the selection, so it
+/// does not count. A song the user added to the selection while the picker
+/// was open is not part of what was added, and keeps it.
+void _endSelection(ProviderContainer container, AddToPlaylistRequest request) {
+  final current = container.read(librarySelectionProvider).ids;
+  if (!request.tracks.toSet().containsAll(current)) return;
+  container.read(librarySelectionProvider.notifier).clear();
 }

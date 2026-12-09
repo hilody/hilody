@@ -403,6 +403,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get scanSetupNextDisabled => 'Thêm ít nhất một thư mục nhạc';
 
   @override
+  String get scanSetupNextBusy => 'Đang hoàn tất…';
+
+  @override
   String get scanSetupLoadFailed => 'Không tải được mục này.';
 
   @override

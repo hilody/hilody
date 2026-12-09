@@ -57,7 +57,7 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('Add puts the songs in selection order; the selection stays', (
+  testWidgets('Add puts the songs in selection order and ends the selection', (
     tester,
   ) async {
     final h = await pumpSelection(tester);
@@ -86,8 +86,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(await _held(tester, h, 'Mix'), [for (final t in order) t.value]);
-    expect(h.selected.ids, order);
-    expect(find.byType(KSelectionPanel), findsOneWidget);
+    expect(h.selected.ids, isEmpty);
+    expect(find.byType(KSelectionPanel), findsNothing);
     await unmountApp(tester);
   });
 }
