@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/app_harness.dart';
 import '../support/bottom_bar_finders.dart';
+import '../support/timed_finger.dart';
 
 const _songs = '/library/songs';
 const _album = '/library/albums/x';
@@ -34,39 +35,8 @@ final _phones = TargetPlatformVariant({
 
 Finder get _ground => find.byKey(KDetailPage.groundKey);
 
-/// A finger that moves in timed steps (the release then has a velocity).
-class _Finger {
-  _Finger(this.tester, this.gesture, this.x, this.y);
-
-  final WidgetTester tester;
-  final TestGesture gesture;
-  double x;
-  final double y;
-  var _clock = 0;
-
-  static Future<_Finger> down(
-    WidgetTester tester,
-    double x, {
-    double y = 400,
-  }) async => _Finger(tester, await tester.startGesture(Offset(x, y)), x, y);
-
-  Future<void> move(double dx, {int steps = 10, int ms = 100}) async {
-    for (var i = 0; i < steps; i++) {
-      _clock += ms;
-      x += dx / steps;
-      await gesture.moveTo(
-        Offset(x, y),
-        timeStamp: Duration(milliseconds: _clock),
-      );
-      await tester.pump(Duration(milliseconds: ms));
-    }
-  }
-
-  Future<void> up() => gesture.up(timeStamp: Duration(milliseconds: _clock));
-}
-
 Future<void> _quickSwipe(WidgetTester tester, {double from = 30}) async {
-  final f = await _Finger.down(tester, from);
+  final f = await TimedFinger.down(tester, from);
   await f.move(300, steps: 6, ms: 16);
   await f.up();
   await tester.pumpAndSettle();
@@ -132,7 +102,7 @@ void main() {
   ) async {
     final (_, router) = await _open(tester);
     await _push(tester, router, _album);
-    final f = await _Finger.down(tester, 30);
+    final f = await TimedFinger.down(tester, 30);
     await f.move(260);
     // A second finger taps the Playlists tab of the dock.
     final tab = await tester.startGesture(
@@ -166,7 +136,7 @@ void main() {
       nowPlaying: const NowPlaying(entryId: 1, trackId: TrackId(9)),
     );
     await _push(tester, router, _album);
-    final f = await _Finger.down(tester, 30);
+    final f = await TimedFinger.down(tester, 30);
     await f.move(260);
     unawaited(router.push<void>(nowPlayingPath));
     await _run(tester);
@@ -190,7 +160,7 @@ void main() {
       final (_, router) = await _open(tester);
       await _push(tester, router, editor);
       final navigator = Navigator.of(tester.element(_ground));
-      final f = await _Finger.down(tester, 30);
+      final f = await TimedFinger.down(tester, 30);
       await f.move(260);
       await f.up();
       var last = tester.getTopLeft(_ground).dx;
@@ -236,7 +206,7 @@ void main() {
     }
 
     Future<void> dragOnStrip(WidgetTester tester) async {
-      final f = await _Finger.down(tester, 30, y: 200);
+      final f = await TimedFinger.down(tester, 30, y: 200);
       await f.move(500, steps: 6, ms: 16);
       await f.up();
       await tester.pumpAndSettle();

@@ -35,6 +35,8 @@ class SongInfoHero extends StatelessWidget {
     final side = sideOf(context);
     final artists = d == null
         ? info.artist
+        : d.artists.isEmpty
+        ? d.artistText
         : d.artists.map((a) => a.name).join(', ');
     final line = [
       if (artists != null && artists.isNotEmpty)
@@ -101,7 +103,9 @@ class SongInfoHero extends StatelessWidget {
 
   static List<String> _chips(SongDetails d, AppLocalizations l10n) {
     final quality = [
-      if (d.bitDepth != null) l10n.libraryInfoBitDepthValue(d.bitDepth!),
+      // A stream has no bit depth to tell.
+      if (d.bitDepth != null && d.remote == null)
+        l10n.libraryInfoBitDepthValue(d.bitDepth!),
       if (d.sampleRate != null)
         l10n.libraryInfoSampleRateValue(
           formatKhz(d.sampleRate!, l10n.localeName),

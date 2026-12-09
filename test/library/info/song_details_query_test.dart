@@ -202,6 +202,81 @@ void main() {
     expect(d.missingSince, isNull);
   });
 
+  test(
+    'an online song without artist rows keeps the stored artist text',
+    () async {
+      final plugin = await addSource(db, kind: SourceKind.plugin, root: 'inst');
+      final id = await addTrack(
+        db,
+        plugin,
+        locator: 'a.b/c.mp3',
+        status: TrackStatus.remote,
+      );
+      await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+        const TracksCompanion(artist: Value('The Weeknd; Daft Punk')),
+      );
+      final d = (await read(id))!;
+      expect(d.artists, isEmpty);
+      expect(d.artistText, 'The Weeknd; Daft Punk');
+    },
+  );
+
+  test('an online song knows its plugin, account and stored links', () async {
+    final plugin = await addSource(db, kind: SourceKind.plugin, root: 'inst');
+    await db.customStatement('UPDATE sources SET account = ? WHERE id = ?', [
+      'install:5',
+      plugin,
+    ]);
+    final id = await addTrack(
+      db,
+      plugin,
+      locator: 'song-9',
+      status: TrackStatus.remote,
+    );
+    await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(
+        webUrl: Value('https://music.audius.co/x'),
+        coverUrl: Value('https://cdn.audius.co/c.jpg'),
+      ),
+    );
+    final remote = (await read(id))!.remote!;
+    expect(remote.sourceId, plugin);
+    expect(remote.installId, 'inst');
+    expect(remote.account, 'install:5');
+    expect(remote.locator, 'song-9');
+    expect(remote.webUrl, 'https://music.audius.co/x');
+    expect(remote.coverUrl, 'https://cdn.audius.co/c.jpg');
+  });
+
+  test(
+    'a repository install has no account; a local song has no origin',
+    () async {
+      final plugin = await addSource(db, kind: SourceKind.plugin, root: 'inst');
+      final online = await addTrack(
+        db,
+        plugin,
+        locator: 'song-9',
+        status: TrackStatus.remote,
+      );
+      final remote = (await read(online))!.remote!;
+      expect(remote.account, isNull);
+      expect(remote.webUrl, isNull);
+      final local = await addTrack(db, source, locator: 'a.mp3');
+      expect((await read(local))!.remote, isNull);
+    },
+  );
+
+  test('artist rows win, a song without any artist has no text', () async {
+    final tagged = await addTrack(db, source, locator: 'a.mp3');
+    await artists(tagged, ['Amy']);
+    await (db.update(db.tracks)..where((t) => t.id.equals(tagged))).write(
+      const TracksCompanion(artist: Value('Amy')),
+    );
+    expect((await read(tagged))!.artistText, isNull);
+    final bare = await addTrack(db, source, locator: 'b.mp3');
+    expect((await read(bare))!.artistText, isNull);
+  });
+
   test('no play_stats row gives zero counts and null dates', () async {
     final d = (await read(await addTrack(db, source, locator: 'a.mp3')))!;
     expect((d.playCount, d.skipCount), (0, 0));

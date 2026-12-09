@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/domain/info/song_details.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,6 +67,38 @@ void main() {
         await tester.pump(const Duration(seconds: 5));
       });
     }
+  });
+
+  group('artist text', () {
+    testWidgets('a song without artist rows shows the stored text', (
+      tester,
+    ) async {
+      await pumpInfo(
+        tester,
+        initial: bareDetails(
+          status: SongFileStatus.remote,
+          artistText: 'The Weeknd',
+        ),
+      );
+      expect(find.text('The Weeknd · Blue'), findsOneWidget);
+      expect(find.text('The Weeknd'), findsOneWidget);
+      expect(find.text('Unknown artist'), findsNothing);
+      expect(find.text('Artist'), findsOneWidget);
+    });
+
+    testWidgets('artist rows win over the text', (tester) async {
+      await pumpInfo(tester, initial: fullDetails(id: 7));
+      expect(link('Phan Mạnh Quỳnh'), findsOneWidget);
+      expect(find.textContaining('Unknown artist'), findsNothing);
+    });
+
+    testWidgets('a local song without any artist stays unknown', (
+      tester,
+    ) async {
+      await pumpInfo(tester, initial: bareDetails());
+      expect(find.textContaining('Unknown artist'), findsOneWidget);
+      expect(find.text('Artist'), findsNothing);
+    });
   });
 
   group('links', () {
