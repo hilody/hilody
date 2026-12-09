@@ -43,6 +43,9 @@ class FakeHomeStore implements HomeStore {
   bool hasTracksValue = true;
   int? newest;
   ({int first, int last})? bounds;
+
+  /// Days a song was added; `addedDays` answers those of the asked window.
+  List<DateTime> addedOn = [];
   Set<int> goneTracks = {};
   Set<String> goneKeys = {};
 
@@ -92,8 +95,14 @@ class FakeHomeStore implements HomeStore {
       _answer('bounds', () => bounds);
 
   @override
-  Future<Set<DateTime>> addedDays(int start, int end) =>
-      _answer('days', () => <DateTime>{});
+  Future<Set<DateTime>> addedDays(int start, int end) => _answer(
+    'days $start $end',
+    () => {
+      for (final d in addedOn)
+        if (d.millisecondsSinceEpoch >= start && d.millisecondsSinceEpoch < end)
+          DateTime(d.year, d.month, d.day),
+    },
+  );
 
   @override
   Future<int?> newestAddedAt() => _answer('newest', () => newest);

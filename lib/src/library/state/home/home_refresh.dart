@@ -137,3 +137,19 @@ class HomeRefresh extends Notifier<int> {
     if (ref.mounted) state = state + 1;
   }
 }
+
+/// Runs [read] as a tracked Home read of [name] (see [HomeRefresh.track]). A
+/// failure is logged by type only (no SQL, no titles) and rethrown, so the
+/// provider that called keeps its previous value and nothing retries.
+Future<T> trackedHomeRead<T>(
+  Ref ref,
+  String name,
+  Future<T> Function() read,
+) async {
+  try {
+    return await ref.read(homeRefreshProvider.notifier).track(read());
+  } on Object catch (e) {
+    _log.warning('Reading the $name shelf failed: ${e.runtimeType}');
+    rethrow;
+  }
+}

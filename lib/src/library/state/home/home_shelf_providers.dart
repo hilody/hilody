@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:logging/logging.dart';
 
 import '../../../media/domain/track_info.dart';
 import '../../domain/browse/browse_items.dart';
@@ -9,8 +6,6 @@ import '../../domain/home/home_limits.dart';
 import '../../domain/home/home_windows.dart';
 import 'home_refresh.dart';
 import 'home_store_provider.dart';
-
-final _log = Logger('library.home');
 
 /// What the "Mới thêm" chips hold for the session: the choice the user made
 /// (null = none yet, the default applies) and the last custom range, which
@@ -41,23 +36,11 @@ class HomeAddedChoiceNotifier extends Notifier<HomeAddedSelection> {
   }
 }
 
-/// Runs [read] as a tracked Home read. A failure is logged by type only (no
-/// SQL, no titles) and rethrown: the provider keeps its previous rows and
-/// nothing retries.
-Future<T> _tracked<T>(Ref ref, String shelf, Future<T> Function() read) async {
-  try {
-    return await ref.read(homeRefreshProvider.notifier).track(read());
-  } on Object catch (e) {
-    _log.warning('Reading the $shelf shelf failed: ${e.runtimeType}');
-    rethrow;
-  }
-}
-
 /// Whether the library holds any song (the page's empty state).
 final homeHasTracksProvider = FutureProvider.autoDispose<bool>((ref) {
   ref.watch(homeRefreshProvider);
   final store = ref.read(homeStoreProvider);
-  return _tracked(ref, 'library', store.hasTracks);
+  return trackedHomeRead(ref, 'library', store.hasTracks);
 }, retry: (_, _) => null);
 
 /// The choice in force: the user's, else the smallest preset that holds the
@@ -71,7 +54,7 @@ final effectiveAddedChoiceProvider =
       ref.watch(homeRefreshProvider);
       final store = ref.read(homeStoreProvider);
       final now = ref.read(homeClockProvider)();
-      final newest = await _tracked(ref, 'added', store.newestAddedAt);
+      final newest = await trackedHomeRead(ref, 'added', store.newestAddedAt);
       return HomeAddedPreset(defaultAddedWindow(newest, now));
     }, retry: (_, _) => null);
 
@@ -79,7 +62,7 @@ final effectiveAddedChoiceProvider =
 final homeRecentProvider = FutureProvider.autoDispose<List<TrackInfo>>((ref) {
   ref.watch(homeRefreshProvider);
   final store = ref.read(homeStoreProvider);
-  return _tracked(ref, 'recent', () async {
+  return trackedHomeRead(ref, 'recent', () async {
     final ids = await store.recentTrackIds(homeShelfLimit);
     return store.trackInfos(ids);
   });
@@ -93,7 +76,7 @@ final homeAddedProvider = FutureProvider.autoDispose<List<TrackInfo>>((
   ref.watch(homeRefreshProvider);
   final store = ref.read(homeStoreProvider);
   final bounds = addedChoiceBounds(choice, ref.read(homeClockProvider)());
-  return _tracked(ref, 'added', () async {
+  return trackedHomeRead(ref, 'added', () async {
     final ids = await store.addedTrackIds(
       since: bounds.since,
       until: bounds.until,
@@ -108,7 +91,7 @@ final homeMemoriesProvider = FutureProvider.autoDispose<List<TrackInfo>>((ref) {
   ref.watch(homeRefreshProvider);
   final store = ref.read(homeStoreProvider);
   final window = memoriesWindow(ref.read(homeClockProvider)());
-  return _tracked(ref, 'memories', () async {
+  return trackedHomeRead(ref, 'memories', () async {
     final ids = await store.memoryTrackIds(
       window.start,
       window.end,
@@ -124,7 +107,7 @@ final homeAlbumsProvider = FutureProvider.autoDispose<List<AlbumSummary>>((
 ) {
   ref.watch(homeRefreshProvider);
   final store = ref.read(homeStoreProvider);
-  return _tracked(ref, 'albums', () async {
+  return trackedHomeRead(ref, 'albums', () async {
     final keys = await store.recentAlbumKeys(homeShelfLimit);
     return store.albumSummaries(keys);
   });
@@ -136,7 +119,7 @@ final homeArtistsProvider = FutureProvider.autoDispose<List<ArtistSummary>>((
 ) {
   ref.watch(homeRefreshProvider);
   final store = ref.read(homeStoreProvider);
-  return _tracked(ref, 'artists', () async {
+  return trackedHomeRead(ref, 'artists', () async {
     final keys = await store.recentArtistKeys(homeShelfLimit);
     return store.artistSummaries(keys);
   });
