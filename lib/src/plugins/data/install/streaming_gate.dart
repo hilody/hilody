@@ -6,27 +6,27 @@ import '../store/plugin_rows.dart';
 import 'plugin_activity.dart';
 import 'sweep_and_restore.dart';
 
-/// The Free one-music-source rule applied to the installed plugins.
-/// [unlocked] answers whether the Pro feature `plugins.multi-streaming` is
-/// granted; it is called at every check.
+/// The Free music-source rule (`freeStreamingLimit` sources) applied to the
+/// installed plugins. [unlocked] answers whether the Pro feature
+/// `plugins.multi-streaming` is granted; it is called at every check.
 class StreamingGate {
   StreamingGate({
     required this._rows,
     required this._files,
     required this._unlocked,
-    this._preferred = _noPreference,
+    this._recent = _noRecent,
     this._activity,
   });
 
-  static String? _noPreference() => null;
+  static List<String> _noRecent() => const [];
 
   final PluginRows _rows;
   final PluginFiles _files;
   final bool Function() _unlocked;
 
-  /// The streaming plugin used last (see `streamingSlotHolder`); read at every
-  /// check.
-  final String? Function() _preferred;
+  /// The streaming plugins used last, newest first (see
+  /// `streamingSlotHolders`); read at every check.
+  final List<String> Function() _recent;
 
   /// Told what each check found on disk, so the screens' missing folders
   /// follow what the player's gate saw (see
@@ -34,7 +34,7 @@ class StreamingGate {
   /// on it.
   final PluginActivity? _activity;
 
-  /// The streaming plugins that do not hold the slot (none with Pro).
+  /// The streaming plugins that hold no slot (none with Pro).
   Future<Set<String>> lockedIds() async {
     if (_unlocked()) return const {};
     final (live, missing) = await _streamingState();
@@ -42,14 +42,14 @@ class StreamingGate {
       unlocked: false,
       liveStreamingIds: live,
       missingIds: missing,
-      preferred: _preferred(),
+      recent: _recent(),
     );
   }
 
   /// Whether the streaming plugin [installId] may be written: with Pro, or
-  /// when it is the slot holder (`streamingSlotHolder`) or no streaming
-  /// plugin exists. Applied to every write of a streaming package: install,
-  /// update, repair, restore. For the screens too (install button, store row).
+  /// when it is a slot holder (`streamingSlotHolders`) or a slot is free.
+  /// Applied to every write of a streaming package: install, update, repair,
+  /// restore. For the screens too (install button, store row).
   Future<bool> streamingInstallAllowed(String installId) async {
     if (_unlocked()) return true;
     final (live, missing) = await _streamingState();
@@ -58,7 +58,7 @@ class StreamingGate {
       installId: installId,
       liveStreamingIds: live,
       missingIds: missing,
-      preferred: _preferred(),
+      recent: _recent(),
     );
   }
 

@@ -51,6 +51,14 @@ class PluginStorageStore {
     return (json: row?.storageJson ?? '', rev: row?.storageRev ?? 0);
   }
 
+  /// The stored map text of [installId] ('' without a data row), again after
+  /// every change of it and only then.
+  Stream<String> watchJson(String installId) =>
+      (_db.select(_db.pluginData)..where((t) => t.installId.equals(installId)))
+          .watchSingleOrNull()
+          .map((row) => row?.storageJson ?? '')
+          .distinct();
+
   /// Bytes of the stored map of [installId] (see [storageSizeBytes]).
   Future<int> sizeBytes(String installId) async =>
       storageSizeBytes((await read(installId)).json);

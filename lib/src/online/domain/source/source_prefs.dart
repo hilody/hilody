@@ -2,8 +2,8 @@ import 'package:collection/collection.dart';
 
 /// What the user did with the online sources: when each source was last in
 /// use and which ones are pinned. The source picked last is not here: it is
-/// the plugins setting `plugins.streamingSlot`, which also holds the Free
-/// slot. Pure Dart.
+/// the plugins setting `plugins.streamingSlot`, which also orders the Free
+/// slots. Pure Dart.
 class OnlineSourcePrefs {
   const OnlineSourcePrefs({this.usedAtMs = const {}, this.pins = const []});
 

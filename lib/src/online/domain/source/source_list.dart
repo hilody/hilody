@@ -65,21 +65,22 @@ class OnlineSourcesView {
 
 /// Builds the ordered list. [entries] are oldest install first; locking is the
 /// app-wide Free rule over the same ids, so the sheet agrees with the store.
-/// [preferred] is the source used last (the plugins setting): it holds the Free
-/// slot when listed with its folder, and is current when listed and not locked.
+/// [recent] are the sources used last, newest first (the plugins setting): the
+/// first ones listed with their folder hold the Free slots, and the first one
+/// that is listed and not locked is current.
 OnlineSourcesView buildSourceList({
   required List<SourceEntry> entries,
   required Set<String> missing,
   required bool unlocked,
   required OnlineSourcePrefs prefs,
-  String? preferred,
+  List<String> recent = const [],
 }) {
   final ids = [for (final e in entries) e.installId];
   final locked = lockedStreamingIds(
     unlocked: unlocked,
     liveStreamingIds: ids,
     missingIds: missing,
-    preferred: preferred,
+    recent: recent,
   );
   final index = {for (var i = 0; i < ids.length; i++) ids[i]: i};
   // Pins count only with Pro.
@@ -95,10 +96,11 @@ OnlineSourcesView buildSourceList({
   }
 
   String? currentId;
-  if (preferred != null &&
-      index.containsKey(preferred) &&
-      !locked.contains(preferred)) {
-    currentId = preferred;
+  final recentOpen = recent.where(
+    (id) => index.containsKey(id) && !locked.contains(id),
+  );
+  if (recentOpen.isNotEmpty) {
+    currentId = recentOpen.first;
   } else {
     final candidates = [
       for (final id in ids)

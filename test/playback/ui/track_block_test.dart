@@ -43,7 +43,7 @@ void main() {
       )!;
       expect(block.line, 'ZingMP3');
       expect(block.broken, isFalse);
-      expect(block.message, vi.onlineSourcesFreeLine);
+      expect(block.message, 'Bản Free dùng 2 nguồn nhạc. Pro không giới hạn.');
     });
 
     test('English words the same states', () {

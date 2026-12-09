@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/text/text_fold.dart';
+import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/state/plugin_actions_provider.dart';
 import '../../domain/source/source_list.dart';
 import '../../state/source/online_sources_provider.dart';
@@ -205,7 +206,7 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
   Widget _freeLine(AppLocalizations l10n) => Padding(
     padding: const EdgeInsets.fromLTRB(KSpace.x4, KSpace.x3, KSpace.x4, 0),
     child: Text(
-      l10n.onlineSourcesFreeLine,
+      l10n.onlineSourcesFreeLine(freeStreamingLimit),
       style: Theme.of(context).textTheme.bodySmall
           ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),

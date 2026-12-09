@@ -253,17 +253,21 @@ void main() {
           ),
         );
 
-    test('a file: the second streaming plugin needs Pro', () async {
-      expect(await installStreaming('One'), isA<Installed>());
-      expect(
-        failureOf(await installStreaming('Two')),
-        InstallFailure.proRequired,
-      );
-      h.unlocked = true;
-      expect(await installStreaming('Two'), isA<Installed>());
-    });
+    test(
+      'a file: two streaming plugins install, the third needs Pro',
+      () async {
+        expect(await installStreaming('One'), isA<Installed>());
+        expect(await installStreaming('Two'), isA<Installed>());
+        expect(
+          failureOf(await installStreaming('Three')),
+          InstallFailure.proRequired,
+        );
+        h.unlocked = true;
+        expect(await installStreaming('Three'), isA<Installed>());
+      },
+    );
 
-    test('a repository: locked refuses, granted allows', () async {
+    test('a repository: the third is refused, granted allows', () async {
       Map<String, Object?> entry(String name) => {
         'type': 'streaming',
         'name': name,
@@ -277,53 +281,82 @@ void main() {
       final repo = await h.addRepo({
         'a': entry('A'),
         'b': entry('B'),
+        'c': entry('C'),
       }, zip: zip);
       await h.installFromRepo(repo, 'a');
+      await h.installFromRepo(repo, 'b');
       expect(
-        failureOf(await install(await h.prepareRepo(repo, 'b'))),
+        failureOf(await install(await h.prepareRepo(repo, 'c'))),
         InstallFailure.proRequired,
       );
       expect(
         await h.actions.gate.streamingInstallAllowed(
-          repoInstallId('https://repo.example.com/plugins.json', 'b'),
+          repoInstallId('https://repo.example.com/plugins.json', 'c'),
         ),
         isFalse,
       );
       h.unlocked = true;
-      expect(await install(await h.prepareRepo(repo, 'b')), isA<Installed>());
+      expect(await install(await h.prepareRepo(repo, 'c')), isA<Installed>());
     });
 
     test(
-      'the preferred streaming plugin holds the slot after a lapse',
+      'the two last-used streaming plugins hold the slots after a lapse',
       () async {
         h.unlocked = true;
         await installStreaming('One');
         await installStreaming('Two');
+        await installStreaming('Three');
         final ids = [for (final row in await h.rows.live()) row.installId];
         h.unlocked = false;
-        expect(await h.actions.gate.lockedIds(), {ids[1]});
-        h.preferred = ids[1];
+        expect(await h.actions.gate.lockedIds(), {ids[2]});
+        h.recent = [ids[2], ids[1]];
         expect(await h.actions.gate.lockedIds(), {ids[0]});
+        expect(await h.actions.gate.streamingInstallAllowed(ids[2]), isTrue);
         expect(await h.actions.gate.streamingInstallAllowed(ids[1]), isTrue);
         expect(await h.actions.gate.streamingInstallAllowed(ids[0]), isFalse);
-        h.preferred = 'gone';
+        h.recent = ['gone', ids[2]];
         expect(await h.actions.gate.lockedIds(), {ids[1]});
+        h.recent = [ids[2], ids[2], ids[1]];
+        expect(await h.actions.gate.lockedIds(), {ids[0]});
       },
     );
 
-    test('updating the one streaming plugin is never blocked', () async {
+    test(
+      'updating either of the two streaming plugins is never blocked',
+      () async {
+        await installStreaming('One');
+        await installStreaming('Two');
+        for (final name in ['One', 'Two']) {
+          final result = await installStreaming(name, 2);
+          expect((result as Installed).outcome, InstallOutcome.updated);
+        }
+      },
+    );
+
+    test('updating a plugin past the limit is refused', () async {
+      h.unlocked = true;
       await installStreaming('One');
-      final result = await installStreaming('One', 2);
-      expect((result as Installed).outcome, InstallOutcome.updated);
+      await installStreaming('Two');
+      await installStreaming('Three');
+      h.unlocked = false;
+      expect(
+        failureOf(await installStreaming('Three', 2)),
+        InstallFailure.proRequired,
+      );
+      expect(
+        (await installStreaming('Two', 2) as Installed).outcome,
+        InstallOutcome.updated,
+      );
     });
 
-    test('a link: the second streaming plugin needs Pro', () async {
+    test('a link: the third streaming plugin needs Pro', () async {
       await installStreaming('One');
-      h.zips['https://x.example.com/two.zip'] = validZip(
-        manifest: streaming('Two'),
+      await installStreaming('Two');
+      h.zips['https://x.example.com/three.zip'] = validZip(
+        manifest: streaming('Three'),
         extra: {'src/stream.js': 'x'},
       );
-      final held = await h.prepareLink('https://x.example.com/two.zip');
+      final held = await h.prepareLink('https://x.example.com/three.zip');
       expect(failureOf(await install(held)), InstallFailure.proRequired);
     });
   });

@@ -28,6 +28,9 @@ enum InfoRowId {
   size,
   modified,
   added,
+  plugin,
+  webLink,
+  locator,
   favorite,
   rating,
   plays,
@@ -37,29 +40,50 @@ enum InfoRowId {
 }
 
 /// What a row's value is: plain text, links to library pages, the file path
-/// with its buttons, or the favorite button.
-enum InfoRowKind { text, links, path, favorite }
+/// with its buttons, the favorite button, text with some linked stretches
+/// (an online song's artists), the plugin of an online song, or its web link
+/// with its buttons.
+enum InfoRowKind { text, links, path, favorite, pieces, source, webLink }
 
-/// One underlined link of a row: [text], the library page it opens and the
-/// spoken name.
+/// One underlined link of a row: [text], the page it opens and the spoken
+/// name.
 class InfoLink {
-  const InfoLink(this.text, this.location, this.semanticLabel);
+  const InfoLink(this.text, this.location, this.semanticLabel, {this.extra});
 
   final String text;
 
-  /// A `LibraryLocations` path.
+  /// A router path: a `LibraryLocations` path or a page of a plugin.
   final String location;
   final String semanticLabel;
+
+  /// The name an online page is opened with; null for a library page.
+  final String? extra;
 
   @override
   bool operator ==(Object other) =>
       other is InfoLink &&
       other.text == text &&
       other.location == location &&
-      other.semanticLabel == semanticLabel;
+      other.semanticLabel == semanticLabel &&
+      other.extra == extra;
 
   @override
-  int get hashCode => Object.hash(text, location, semanticLabel);
+  int get hashCode => Object.hash(text, location, semanticLabel, extra);
+}
+
+/// A stretch of a text row: plain, or a [link] when it has a page.
+class InfoPiece {
+  const InfoPiece(this.text, {this.link});
+
+  final String text;
+  final InfoLink? link;
+
+  @override
+  bool operator ==(Object other) =>
+      other is InfoPiece && other.text == text && other.link == link;
+
+  @override
+  int get hashCode => Object.hash(text, link);
 }
 
 /// One label + value line, described without widgets.
@@ -71,12 +95,16 @@ class InfoRowSpec {
     this.value,
     this.copyText,
     this.links = const [],
+    this.pieces = const [],
+    this.installId,
+    this.openLabel,
     this.badge,
     this.soon = false,
     this.empty = false,
     this.missing = false,
     this.canReveal = false,
     this.muted = false,
+    this.gone = false,
   });
 
   final InfoRowId id;
@@ -90,6 +118,16 @@ class InfoRowSpec {
   /// "2018-03 · 8 years ago").
   final String? copyText;
   final List<InfoLink> links;
+
+  /// The text of a [InfoRowKind.pieces] row in order; the plain stretches
+  /// between the links stay in the line.
+  final List<InfoPiece> pieces;
+
+  /// The plugin install of a [InfoRowKind.source] row (its icon).
+  final String? installId;
+
+  /// Name of the open button of a [InfoRowKind.webLink] row.
+  final String? openLabel;
 
   /// Small label after the links ("tự nhận").
   final String? badge;
@@ -109,6 +147,9 @@ class InfoRowSpec {
 
   /// A value that is a note, not data ("Chưa nghe lần nào"): quiet text.
   final bool muted;
+
+  /// A [InfoRowKind.source] row whose plugin was removed: no link, a warning.
+  final bool gone;
 }
 
 /// A titled card of rows.

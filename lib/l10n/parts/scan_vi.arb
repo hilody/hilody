@@ -240,5 +240,9 @@
     }
   },
   "scanHomeNoTracks": "Không tìm thấy bài nào",
-  "scanHomeChangeFolders": "Đổi thư mục"
+  "scanHomeChangeFolders": "Đổi thư mục",
+  "scanHomeNoTracksDetail": "Thêm thư mục khác hoặc bỏ bớt thư mục loại trừ",
+  "scanHomeFailed": "Không quét được thư viện",
+  "scanHomeFailedDetail": "Không đọc được thư mục nhạc. Kiểm tra quyền truy cập rồi thử lại.",
+  "scanHomeRetry": "Thử lại"
 }

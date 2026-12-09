@@ -38,6 +38,7 @@ import 'test_app_paths.dart';
 /// - [windowCloseGuard]: replaces the no-op guard (default), e.g. a recorder.
 /// - [firstRunRequired]: replaces the `firstRunRequiredProvider` override
 ///   (default: false), e.g. one driven by a test notifier.
+/// - [nowPlaying]: what the player publishes (default: nothing playing).
 /// - [overrides]: added to the defaults. A container refuses two overrides of
 ///   one provider, so they must not repeat a provider pinned above.
 ///
@@ -56,6 +57,7 @@ Future<ProviderContainer> pumpKanaruApp(
   WindowCloseGuard? windowCloseGuard,
   Override? firstRunRequired,
   bool settle = true,
+  NowPlaying nowPlaying = NowPlaying.none,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, height);
@@ -89,7 +91,7 @@ Future<ProviderContainer> pumpKanaruApp(
       playbackCommandsProvider.overrideWithValue(
         playback ?? FakePlaybackCommands(),
       ),
-      nowPlayingProvider.overrideWith((ref) => Stream.value(NowPlaying.none)),
+      nowPlayingProvider.overrideWith((ref) => Stream.value(nowPlaying)),
       firstRunRequired ?? firstRunRequiredProvider.overrideWithValue(false),
       ...overrides,
     ],

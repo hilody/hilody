@@ -13,6 +13,7 @@ List<InfoRowSpec> audioRows(AppLocalizations l10n, SongDetails d) {
   final rate = d.sampleRate;
   final depth = d.bitDepth;
   final channels = d.channels;
+  final online = d.remote != null;
   return [
     textRow(
       InfoRowId.duration,
@@ -34,17 +35,20 @@ List<InfoRowSpec> audioRows(AppLocalizations l10n, SongDetails d) {
           ? null
           : l10n.libraryInfoSampleRateValue(formatKhz(rate, locale)),
     ),
-    textRow(
-      InfoRowId.bitDepth,
-      l10n.libraryInfoBitDepth,
-      depth == null ? null : l10n.libraryInfoBitDepthValue(depth),
-    ),
+    // A stream has no bit depth and no ReplayGain: no row, empty or not.
+    if (!online)
+      textRow(
+        InfoRowId.bitDepth,
+        l10n.libraryInfoBitDepth,
+        depth == null ? null : l10n.libraryInfoBitDepthValue(depth),
+      ),
     textRow(
       InfoRowId.channels,
       l10n.libraryInfoChannels,
       channels == null || channels <= 0 ? null : channelsText(l10n, channels),
     ),
-    InfoRowSpec(InfoRowId.replayGain, l10n.libraryInfoReplayGain, soon: true),
+    if (!online)
+      InfoRowSpec(InfoRowId.replayGain, l10n.libraryInfoReplayGain, soon: true),
   ];
 }
 

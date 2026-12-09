@@ -84,7 +84,7 @@ void main() {
   });
 
   test(
-    'two streaming installs racing for the slot: exactly one wins',
+    'two streaming installs racing for the last slot: exactly one wins',
     () async {
       final h = InstallHarness();
       addTearDown(h.dispose);
@@ -95,24 +95,30 @@ void main() {
         },
         'script': streamingManifest()['script'],
       };
-      final a = await h.prepareFile(
+      // One slot is taken first; Two and Three race for the last one.
+      final one = await h.prepareFile(
         validZip(manifest: streaming('One'), extra: {'src/stream.js': 'x'}),
         'one.zip',
       );
+      expect(await h.actions.installer.install(one.token), isA<Installed>());
       final b = await h.prepareFile(
         validZip(manifest: streaming('Two'), extra: {'src/stream.js': 'x'}),
         'two.zip',
       );
+      final c = await h.prepareFile(
+        validZip(manifest: streaming('Three'), extra: {'src/stream.js': 'x'}),
+        'three.zip',
+      );
 
       final results = await Future.wait([
-        h.actions.installer.install(a.token),
         h.actions.installer.install(b.token),
+        h.actions.installer.install(c.token),
       ]);
 
       expect(results.whereType<Installed>().length, 1);
       final refused = results.whereType<InstallRefused>().single;
       expect(refused.failure, InstallFailure.proRequired);
-      expect((await h.rows.live()).length, 1);
+      expect((await h.rows.live()).length, 2);
     },
   );
 

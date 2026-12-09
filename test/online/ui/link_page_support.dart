@@ -46,6 +46,7 @@ Future<(OnlineHarness, FakeLink, FakePlay)> openLink(
   LinkOpenState state, {
   String location = '',
   double width = 412,
+  double textScale = 1,
 }) async {
   final play = FakePlay();
   late FakeLink link;
@@ -53,6 +54,7 @@ Future<(OnlineHarness, FakeLink, FakePlay)> openLink(
     tester,
     location: location.isEmpty ? linkLocation : location,
     width: width,
+    textScale: textScale,
     overrides: <Override>[
       ...resultsOverrides(play),
       linkOpenProvider.overrideWith2((key) => link = FakeLink(key, state)),

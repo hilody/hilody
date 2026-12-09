@@ -342,7 +342,7 @@ void main() {
       expect(find.text('Reinstall'), findsNothing);
     });
 
-    testWidgets('a second music source on Free says it needs Pro', (
+    testWidgets('a music source past the Free limit says it needs Pro', (
       tester,
     ) async {
       await _pump(tester, pageData(alerts: {PluginAlert.proRequired}));

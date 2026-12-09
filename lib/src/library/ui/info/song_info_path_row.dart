@@ -2,6 +2,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import 'song_info_button_row.dart';
 import 'song_info_row_actions.dart';
 import 'song_info_spec.dart';
 
@@ -54,19 +55,13 @@ class SongInfoPathRow extends StatelessWidget {
           gone ? null : actions.reveal,
         ),
     ];
-    return KInfoRow(
+    return songInfoButtonRow(
+      context,
       label: spec.label,
-      trailing: desktop
-          ? Row(mainAxisSize: MainAxisSize.min, children: buttons)
-          : null,
-      valueWidget: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          desktop
-              ? SelectableText(path, style: style)
-              : Text(path, style: style),
-          if (gone)
-            Padding(
+      buttons: buttons,
+      value: songInfoLongValue(context, path, base: style),
+      note: gone
+          ? Padding(
               padding: const EdgeInsets.only(top: KSpace.x1),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -87,14 +82,8 @@ class SongInfoPathRow extends StatelessWidget {
                   ),
                 ],
               ),
-            ),
-          if (!desktop)
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Row(mainAxisSize: MainAxisSize.min, children: buttons),
-            ),
-        ],
-      ),
+            )
+          : null,
     );
   }
 }

@@ -34,7 +34,7 @@ class PluginUpdates {
 final updatesProvider = Provider<AsyncValue<PluginUpdates>>((ref) {
   final catalogs = ref.watch(pluginServicesProvider).catalogs;
   final unlocked = ref.watch(pluginStreamingUnlockedProvider);
-  final preferred = ref.watch(streamingSlotPreferenceProvider);
+  final recent = ref.watch(streamingSlotPreferenceProvider);
   final missing =
       ref.watch(pluginActivityProvider).value?.missing.keys.toSet() ??
       const <String>{};
@@ -51,7 +51,7 @@ final updatesProvider = Provider<AsyncValue<PluginUpdates>>((ref) {
             if (row.pluginKind == PluginKind.streaming) row.installId,
         ],
         missingIds: missing,
-        preferred: preferred,
+        recent: recent,
       );
       final updates = findUpdates(
         live: live,

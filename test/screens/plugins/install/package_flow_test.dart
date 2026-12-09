@@ -264,25 +264,28 @@ void main() {
         expect(find.text('Install Demo?'), findsOneWidget);
       });
 
-      testWidgets('a second streaming plugin is locked behind the Pro band', (
-        tester,
-      ) async {
-        final ops = FakeInstallOps()..blocked = true;
-        await pumpFlowHost(
-          tester,
-          ops: ops,
-          size: size,
-          onTap: (c) => _open(c, ops),
-        );
-        expect(find.text('Needs Hilody Pro'), findsOneWidget);
-        expect(
-          find.textContaining('The Free edition installs only one'),
-          findsOneWidget,
-        );
-        await tester.tap(find.text('Install'));
-        await tester.pumpAndSettle();
-        expect(ops.installed, isEmpty);
-      });
+      testWidgets(
+        'a streaming plugin past the Free limit is locked behind the Pro band',
+        (tester) async {
+          final ops = FakeInstallOps()..blocked = true;
+          await pumpFlowHost(
+            tester,
+            ops: ops,
+            size: size,
+            onTap: (c) => _open(c, ops),
+          );
+          expect(find.text('Needs Hilody Pro'), findsOneWidget);
+          expect(
+            find.textContaining(
+              'The Free edition installs 2 music source plugins.',
+            ),
+            findsOneWidget,
+          );
+          await tester.tap(find.text('Install'));
+          await tester.pumpAndSettle();
+          expect(ops.installed, isEmpty);
+        },
+      );
 
       testWidgets('a failed write shows the band and Retry checks again', (
         tester,

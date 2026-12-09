@@ -40,7 +40,7 @@ typedef StartRowLoader = Future<List<StartRow>> Function(List<TrackId> ids);
 /// What the guard knows about the plugin sources once it is really loaded:
 /// the plugin rows ([sources], for removed ones) and the install ids the
 /// player's own gate locks ([locked]: Pro state, folders on disk, last-used
-/// source). A lock never comes from [sources].
+/// sources). A lock never comes from [sources].
 class StartSources {
   const StartSources({required this.sources, required this.locked});
 

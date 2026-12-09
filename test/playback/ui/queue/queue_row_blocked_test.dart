@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/l10n/gen/app_localizations_en.dart';
 import 'package:kanaru/src/media/domain/remote_sources.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
@@ -136,7 +135,7 @@ void main() {
       await tester.tap(find.text('Uptown Funk'));
       await tester.pump();
       expect(
-        find.text(AppLocalizationsEn().onlineSourcesFreeLine),
+        find.text('The Free version uses 2 music sources. Pro has no limit.'),
         findsOneWidget,
       );
       expect(player.played, isEmpty);

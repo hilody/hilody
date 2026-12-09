@@ -1,0 +1,30 @@
+{
+  "homeShelfRecent": "Recently played",
+  "homeShelfAdded": "Recently added",
+  "homeShelfMemories": "Memories",
+  "homeShelfAlbums": "Recent albums",
+  "homeShelfArtists": "Recent artists",
+  "homeWindowDays": "{n, plural, =1{1 day} other{{n} days}}",
+  "@homeWindowDays": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWindowAll": "All",
+  "homeWindowGroup": "Time range",
+  "homeWindowCustom": "Custom…",
+  "homeAddedDayMark": "Songs were added",
+  "homeAddedEmpty": "No songs were added in this range.",
+  "homeMemoriesEmpty": "You did not listen to anything around this day last year.",
+  "homeAlbumsEmpty": "No albums from the library listened to yet.",
+  "homeArtistsEmpty": "No artists from the library listened to yet.",
+  "homeNoPlaysTitle": "Listen to a few songs to fill Home",
+  "homeNoPlaysBody": "Songs, albums and artists you listen to will show up here.",
+  "homePermissionTitle": "Hilody can no longer read your music",
+  "homePermissionBody": "It cannot scan or play songs on the device. Turn the Music and audio permission back on.",
+  "homePermissionLater": "Not now",
+  "homePermissionGrant": "Allow",
+  "homePermissionOpenSettings": "Open app settings"
+}

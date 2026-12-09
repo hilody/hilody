@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/ui/states/results_skeleton.dart';
+import 'package:kanaru/src/online/ui/states/shelf_skeleton_row.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,7 +16,7 @@ void main() {
     expect(find.byType(ResultsSkeleton), findsOneWidget);
   });
 
-  testWidgets('rows are as tall as real rows; shelf tiles are 140', (
+  testWidgets('rows are as tall as real rows; shelf tiles are equal', (
     tester,
   ) async {
     await openResults(tester, const SearchLoading());
@@ -35,14 +36,21 @@ void main() {
       tester.getTopLeft(cards.at(1)).dy - tester.getTopLeft(cards.at(0)).dy,
       extent,
     );
-    final tiles = find.byKey(ResultsSkeleton.tileKey);
-    expect(tiles, findsWidgets);
-    for (final tile in tiles.evaluate()) {
-      expect(
-        tester.getSize(find.byElementPredicate((e) => e == tile)).width,
-        140,
-      );
+    // The width and gap are checked against loaded cards in
+    // shelf_skeleton_test.dart; here the five tiles are equal and evenly spaced.
+    final tiles = find.byKey(ShelfSkeletonRow.tileKey);
+    expect(tiles, findsAtLeastNWidgets(3));
+    final width = tester.getSize(tiles.first).width;
+    final step =
+        tester.getTopLeft(tiles.at(1)).dx - tester.getTopLeft(tiles.first).dx;
+    for (var i = 0; i < 3; i++) {
+      expect(tester.getSize(tiles.at(i)).width, width);
     }
+    expect(step, greaterThan(width));
+    expect(
+      tester.getTopLeft(tiles.at(2)).dx - tester.getTopLeft(tiles.at(1)).dx,
+      step,
+    );
   });
 
   for (final (name, width, gutter) in [

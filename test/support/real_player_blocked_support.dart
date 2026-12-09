@@ -94,7 +94,7 @@ List<Override> removedPluginOverrides() => [
   // The gate's answer without the plugin services: nothing else is locked.
   startLockedIdsProvider.overrideWithValue(() async => <String>{}),
   pluginStreamingUnlockedProvider.overrideWithValue(false),
-  streamingSlotPreferenceProvider.overrideWithValue(null),
+  streamingSlotPreferenceProvider.overrideWithValue(const <String>[]),
 ];
 
 /// What a screen rig takes as its play commands (they expect a fake) while the

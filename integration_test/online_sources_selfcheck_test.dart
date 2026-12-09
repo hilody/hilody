@@ -75,7 +75,9 @@ Future<OnlineHarness> _pump(
     rootBody: (_) => const OnlinePage(),
     installed: Stream.value([for (final s in sources) _row(s)]),
     unlocked: unlocked,
-    store: {_slotKey: ?current?.id},
+    store: {
+      if (current != null) _slotKey: [current.id],
+    },
     settings: settings,
     overrides: [
       for (final s in sources)
@@ -136,7 +138,7 @@ bool _sourcesButtonFocused(WidgetTester tester) =>
     tester.widget<KIconButton>(_sourcesButton).focusNode!.hasFocus;
 
 String? _slot(OnlineHarness h) =>
-    h.container.read(streamingSlotPreferenceProvider);
+    h.container.read(streamingSlotPreferenceProvider).firstOrNull;
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();

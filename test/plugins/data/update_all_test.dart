@@ -133,6 +133,7 @@ void main() {
     final repo2 = await h.addRepo(
       {
         'holder': {...yt, 'version': 1},
+        'second': {...yt, 'version': 1},
         'other': {...yt, 'version': 1},
       },
       zip: zip,
@@ -146,6 +147,11 @@ void main() {
     );
     await h.installFromRepo(
       repo2,
+      'second',
+      repoUrl: 'https://repo2.example.com/plugins.json',
+    );
+    await h.installFromRepo(
+      repo2,
       'other',
       repoUrl: 'https://repo2.example.com/plugins.json',
     );
@@ -153,6 +159,7 @@ void main() {
     final newer = {...yt, 'version': 2};
     await h.setCatalog(repo2, {
       'holder': newer,
+      'second': newer,
       'other': newer,
     }, url: 'https://repo2.example.com/plugins.json');
     final calls = h.fetcher.calls.length;
@@ -163,6 +170,7 @@ void main() {
       for (final c in h.fetcher.calls.skip(calls)) c.uri.toString(),
     ];
     expect(urls, contains(_zipOf('holder')));
+    expect(urls, contains(_zipOf('second')));
     expect(urls, isNot(contains(_zipOf('other'))));
   });
 

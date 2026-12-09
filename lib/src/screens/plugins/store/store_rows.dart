@@ -3,6 +3,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/state/store_filter.dart';
 import '../../../plugins/state/store_view_models.dart';
 import '../../../plugins/state/updates_provider.dart';
@@ -78,8 +79,8 @@ class InstalledRow extends StatelessWidget {
   }
 }
 
-/// A row of the Chưa cài block with its [Cài] button. A second streaming
-/// plugin under the Free rule opens nothing: it says why in one line.
+/// A row of the Chưa cài block with its [Cài] button. A streaming
+/// plugin past the Free limit opens nothing: it says why in one line.
 class AvailableRow extends StatelessWidget {
   const AvailableRow({super.key, required this.row, required this.actions});
 
@@ -92,7 +93,10 @@ class AvailableRow extends StatelessWidget {
     final blocked = row.state == StoreItemState.locked;
     final install = actions.onInstall;
     final VoidCallback? run = blocked
-        ? () => showAppSnackBar(context, l10n.pluginsFreeStreamingLimit)
+        ? () => showAppSnackBar(
+            context,
+            l10n.pluginsFreeStreamingLimit(freeStreamingLimit),
+          )
         : install == null
         ? null
         : () => install(context, row);

@@ -117,17 +117,18 @@ void main() {
     }
 
     expect(await install('One'), isA<Installed>());
-    final locked = await install('Two');
+    expect(await install('Two'), isA<Installed>());
+    final locked = await install('Three');
     expect((locked as InstallRefused).failure, InstallFailure.proRequired);
 
     license.set(LicenseStatus.granted);
     await pumpEventQueue();
-    expect(await install('Two'), isA<Installed>());
+    expect(await install('Three'), isA<Installed>());
 
     license.set(LicenseStatus.locked);
     await pumpEventQueue();
-    final third = await install('Three');
-    expect((third as InstallRefused).failure, InstallFailure.proRequired);
+    final fourth = await install('Four');
+    expect((fourth as InstallRefused).failure, InstallFailure.proRequired);
   });
 }
 

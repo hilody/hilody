@@ -58,7 +58,7 @@ class StoreSections {
 final storeItemsProvider = Provider<AsyncValue<List<StoreItem>>>((ref) {
   final catalogs = ref.watch(pluginServicesProvider).catalogs;
   final unlocked = ref.watch(pluginStreamingUnlockedProvider);
-  final preferred = ref.watch(streamingSlotPreferenceProvider);
+  final recent = ref.watch(streamingSlotPreferenceProvider);
   final missing =
       ref.watch(pluginActivityProvider).value?.missing.keys.toSet() ??
       const <String>{};
@@ -71,7 +71,7 @@ final storeItemsProvider = Provider<AsyncValue<List<StoreItem>>>((ref) {
       catalogs,
       unlocked,
       missing,
-      preferred: preferred,
+      recent: recent,
     ),
   );
 });
@@ -83,7 +83,7 @@ List<StoreItem> buildStoreItems(
   CatalogCache catalogs,
   bool unlocked,
   Set<String> missingIds, {
-  String? preferred,
+  List<String> recent = const [],
 }) {
   final byId = {for (final row in live) row.installId: row};
   final streaming = [
@@ -94,7 +94,7 @@ List<StoreItem> buildStoreItems(
     unlocked: unlocked,
     liveStreamingIds: streaming,
     missingIds: missingIds,
-    preferred: preferred,
+    recent: recent,
   );
   return [
     for (final repo in repos)
@@ -120,6 +120,7 @@ List<StoreItem> buildStoreItems(
                       installId: id,
                       liveStreamingIds: streaming,
                       missingIds: missingIds,
+                      recent: recent,
                     )
               ? StoreItemState.locked
               : StoreItemState.notInstalled;

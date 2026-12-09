@@ -88,7 +88,14 @@
     }
   },
   "pluginsAlertLabel": "Có lỗi",
-  "pluginsFreeStreamingLimit": "Bản Free chỉ cài được một plugin nguồn nhạc. Gỡ plugin hiện có để cài plugin này.",
+  "pluginsFreeStreamingLimit": "Bản Free cài được {limit} plugin nguồn nhạc. Gỡ một plugin để cài plugin này.",
+  "@pluginsFreeStreamingLimit": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsKindLyrics": "Lời bài",
   "pluginsKindTranslate": "Dịch",
   "pluginsKindStreaming": "Nguồn nhạc",
