@@ -195,7 +195,7 @@ Search-only slice (plan U0a, 2026-11-28). The Trực tuyến tab is live (see Ro
 | `/online/search/:installId` (`?q=` pre-fills the box) | `OnlineInputPage`: field, recent searches, suggestions |
 | `/online/search/:installId/results?q=` | `OnlineResultsPage`: header, `ResultsBody` |
 
-Both pages are plain `KDetailPage`s (opaque ground that reaches into the strips and moves with the page, so the page below never shows through the transition; the app's own slide on every platform, the page below stays still, and the edge swipe back every sub-page has, see "Edge swipe back" in system-architecture-playback.md). A results link with a blank query or one over 2000 code points leaves the page after the frame. `OnlineSourceGate` gives each page the plugin's display name; a plugin that is gone, or locked by the Free rule (`onlineSourceLockedProvider`, false while the list or the activity is unknown), sends the user to `/online` once. `OnlineSearchRoot` (`ui/online_root/`) is the body of a root page whose source declares no `home` (search-only or genre-only): the recent searches under a title row "Tìm gần đây" that holds "Xoá tất cả", or the needs-config strip while a required setting is empty.
+Both pages are plain `KDetailPage`s (opaque ground that reaches into the strips and moves with the page, so the page below never shows through the transition; the app's own slide on every platform, the page below stays still, and the edge swipe back every sub-page has, see "Edge swipe back" in system-architecture-playback.md). A results link with a blank query or one over 2000 code points leaves the page after the frame. `OnlineSourceGate` gives each page the plugin's display name; a plugin that is gone, or locked by the Free rule (`onlineSourceLockedProvider`, false while the list or the activity is unknown), makes the page leave once: `OnlineSourceGate` shows `OnlineLeaveAfterFrame` (`search/online_leave.dart`). The leave rule is one function, `leaveOnlinePage` (also the back buttons of the search pages): the page pops itself off its own navigator, never through the app router (`GoRouter.pop` pops whatever is on top of the app), and goes to `/online` only when nothing is below it. The automatic leave waits until `onlinePageCanLeave` holds: the page is shown (`TickerMode`, so not in a hidden tab and not under another page) and is the current route of its navigator and of every navigator around it (no dialog, sheet, menu or page above the shell), with no back gesture running; it checks again after each frame, so a closing dialog, a tab shown again, or the page above it leaving all end the wait. A pushed online page (from Library, Yêu thích, Lịch sử) lives in the branch navigator of the tab it was opened from, so leaving returns to that tab's page; inside the Trực tuyến tab the page below is its root. `OnlineSearchRoot` (`ui/online_root/`) is the body of a root page whose source declares no `home` (search-only or genre-only): the recent searches under a title row "Tìm gần đây" that holds "Xoá tất cả", or the needs-config strip while a required setting is empty.
 
 **Root page** (`ui/online_root/`, live: `OnlinePage` at `/online` returns `OnlineSourceRoot`). `OnlineSourceRoot` watches `onlineSourcesProvider`:
 
@@ -269,6 +269,30 @@ Self-check: `integration_test/online_source_page_selfcheck_test.dart` (scripted 
 **Not built yet** (later PRs): `more.script` of a search (only `more.filter` is read). Device self-checks: `integration_test/online_search_selfcheck_test.dart` (search pages), `integration_test/online_source_page_selfcheck_test.dart` (source page), `integration_test/online_sources_selfcheck_test.dart` (tab, sources sheet, Free / Pro / lapsed, keys, screenshots).
 
 **Trang có more.** A section whose plugin gave `more: {script, input}` (`PageSection.moreCall`, read only on browse pages) opens the paged page instead of Xem tất cả: the opener (`sectionOpener`) pushes `OnlineLocations.root/source/<id>/paged?sc=<script>&in=<input>&t=<title>[&g=1][&ar=<artist id>]` (`moreLocation`, pattern `pagedPattern`, named `paged` so it does not read as the opposite of Xem tất cả's `more`). `g=1` is the grid hint (`isCardGrid(drawn.cards)`, picks the skeleton), `ar` the artist whose page opened it (its song menu then does not link back to that artist), `ok` / `on` the kind and name of the album, playlist or artist page that opened it (names the queue of its songs). The pure `moreRouteOf` (`state/paged/more_route.dart`) accepts only: `sc` a script name (`isScriptName`) that is **not** a fixed script (`fixedStreamingScripts`: `genre`, `stream`, `search`, ... never run from a link) and becomes a `DeclaredScript`; `in` at most `maxTokenBytes` (missing = empty); `t` 1 to 100 characters after trimming; `g` only `1`; `ar` through `idProblem`; `ok` / `on` (owner kind album, playlist or artist, name 1 to 300 characters after trimming, no control characters) are optional and a bad or half pair is only dropped. Anything else leaves after the frame (`OnlineLeaveAfterFrame`). Whether the install declares the script is checked when the page loads (`pagedScriptKey`): a dropped script gives `PagedPageFailed.noScript()`, drawn as the "dữ liệu lạ" band with the update check and **no Thử lại** (`DetailFailedView.onRetry == null`). The plugin's input sits in the URL like a genre's; history is in memory only, **never log `state.uri`**. `OnlineMorePage` uses `onlinePagedPageProvider(PagedKey)` and the states body `PagedPageBody` shared with the genre page: header = section title (back only on a first-load failure), skeleton = `PagedListSkeleton` (bar line and 8 rows, or 6 grey tiles by `g`), flat answer = play bar "N+ bài" / "N bài" with rows or, for cards only, a grid, `NearEndListener` paging, `FlatTabFooter` ("Đang tải thêm…", failure band, "Hết danh sách"), empty = "Trang này chưa có nội dung.". An answer with sections (not a flat list) is drawn unpaged and has no `›`. Refresh on this page only: pull-to-refresh and F5 / Ctrl+R (`RefreshKeys`) call `controller.refresh()`; a failure shows the tab's refresh band. The route carries the call, not a section index, so a refresh of the owner page changes nothing on it. Plays use `PagedListKey(PagedKey, ownArtist:)` through `playPagedAt` (shared with the genre and Xem tất cả pages).
+
+## Song facts (`OnlineSongEntry`)
+
+`ui/menus/online_song_entry_impl.dart` implements the library port for the song
+info (and later the song menu): `onlineSongFactsProvider(OnlineSongKey)`
+watches `remoteSourcesProvider` (selected to the song's state; plain texts and
+no link until it is known, since its first read is `unknown`),
+`onlineCapabilitiesProvider` (artist and album pages), `storedCardRefsProvider`
+(`data/tracks/card_refs_watch.dart`: the ids in `extra_tags`, live) and, while
+the source is not removed, `liveLinkRuleProvider` (plugin row, settings and
+storage, live; `linkRuleOf` is the one place that lists the secrets). Pure
+`state/song_info/compose_song_links.dart` builds the answer; it runs no plugin
+and makes no request.
+
+- Pages: only while the source is `available` and the plugin has the page. An
+  artist links where its stored name stands in `tracks.artist` as a whole name
+  (`domain/tracks/artist_spans.dart`: separators `,` `;` brackets and joiner
+  words; in order, each stretch used once; no fit means the whole text plain).
+  The album links only through its ref, with the stored album name.
+- Web link, always `persistableCoverUrl`: the source live (same install and
+  account, locked included) judges it with today's hosts and settings; removed
+  (or another install with the same id) judges it with the link's own host as the
+  only allowed host and no settings, never the hosts of the package that now
+  has the id. Refused, absent or a failed read gives null.
 
 ## Fixtures
 

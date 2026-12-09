@@ -5,6 +5,7 @@ import '../../../plugins/data/store/plugin_rows.dart';
 import '../../../plugins/data/store/plugin_storage_store.dart';
 import '../../../plugins/domain/logs/log_redaction.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
+import '../../../plugins/domain/package/plugin_manifest.dart';
 
 /// What `persistableCoverUrl` needs to judge a link of one plugin.
 class LinkRule {
@@ -37,15 +38,24 @@ class LinkRuleInputs {
     if (manifest == null) return null;
     final data = await _config.read(installId);
     final storage = await _storage.read(installId);
-    return LinkRule(
-      manifestHosts: manifest.hosts.toSet(),
-      configValues: [
-        ...userEnteredStrings(manifest.config, data.values),
-        ..._storageStrings(storage.json),
-      ],
-    );
+    return linkRuleOf(manifest, data.values, storage.json);
   }
 }
+
+/// The rule inputs of a plugin from its [manifest], the stored settings
+/// ([config]) and the stored storage map text ([storageJson]). The one place
+/// that decides what counts as a secret, for a one-time read and a watch.
+LinkRule linkRuleOf(
+  PluginManifest manifest,
+  Map<String, Object?> config,
+  String storageJson,
+) => LinkRule(
+  manifestHosts: manifest.hosts.toSet(),
+  configValues: [
+    ...userEnteredStrings(manifest.config, config),
+    ..._storageStrings(storageJson),
+  ],
+);
 
 /// The string values of a stored storage map (top-level keys left out);
 /// nothing for text that is empty or not a JSON object.

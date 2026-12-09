@@ -7,6 +7,7 @@ import '../../../media/domain/track_id.dart';
 import '../../state/favorites_providers.dart';
 import 'song_info_path_row.dart';
 import 'song_info_row_actions.dart';
+import 'song_info_source_rows.dart';
 import 'song_info_spec.dart';
 
 /// One [InfoRowSpec] drawn as a `KInfoRow`.
@@ -34,6 +35,12 @@ class SongInfoRow extends ConsumerWidget {
         return _favorite(context, ref, l10n);
       case InfoRowKind.path:
         return SongInfoPathRow(spec: spec, actions: actions);
+      case InfoRowKind.source:
+        return SongInfoSourceRow(spec: spec, actions: actions);
+      case InfoRowKind.webLink:
+        return SongInfoWebLinkRow(spec: spec, actions: actions);
+      case InfoRowKind.pieces:
+        return KInfoRow(label: spec.label, valueWidget: _pieces(context));
       case InfoRowKind.links:
         if (spec.links.isEmpty) {
           return KInfoRow(label: spec.label, unknownText: unknown);
@@ -59,6 +66,31 @@ class SongInfoRow extends ConsumerWidget {
           onCopied: actions.copied,
         );
     }
+  }
+
+  /// Text with some stretches linked; the plain stretches between them stay
+  /// in the same line. A stretch of only separators is not read out.
+  Widget _pieces(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(fontWeight: FontWeight.w500);
+    final word = RegExp(r'[\p{L}\p{N}]', unicode: true);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final p in spec.pieces)
+          if (p.link case final link?)
+            KTextLink(
+              text: p.text,
+              semanticLabel: link.semanticLabel,
+              overflow: KTextLinkOverflow.wrap,
+              onTap: () => actions.openLink(link),
+            )
+          else if (p.text.contains(word))
+            Text(p.text, style: style)
+          else
+            ExcludeSemantics(child: Text(p.text, style: style)),
+      ],
+    );
   }
 
   Widget _links(BuildContext context) {

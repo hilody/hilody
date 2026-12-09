@@ -4,10 +4,17 @@ import '../browse/library_labels.dart';
 import '../library_locations.dart';
 import 'song_info_formats.dart';
 import 'song_info_row_helpers.dart';
+import 'song_info_source_specs.dart';
 import 'song_info_spec.dart';
 
 /// Rows of the Tags group.
-List<InfoRowSpec> tagRows(AppLocalizations l10n, SongDetails d, DateTime now) {
+List<InfoRowSpec> tagRows(
+  AppLocalizations l10n,
+  SongDetails d,
+  DateTime now, [
+  SongInfoOnline online = const SongInfoOnline(),
+]) {
+  final isOnline = d.remote != null;
   final year =
       d.releaseDate != null && (d.year == null || d.releaseDate!.year == d.year)
       ? d.releaseDate!.year
@@ -40,22 +47,31 @@ List<InfoRowSpec> tagRows(AppLocalizations l10n, SongDetails d, DateTime now) {
   final album = infoText(d.album);
   return [
     textRow(InfoRowId.title, l10n.libraryInfoTitle, d.title),
-    linksRow(InfoRowId.artists, l10n.libraryInfoArtist, [
-      for (final a in d.artists)
-        InfoLink(
-          a.name,
-          LibraryLocations.artist(a.key),
-          l10n.libraryInfoGoArtist(a.name),
-        ),
-    ]),
-    linksRow(InfoRowId.album, l10n.libraryInfoAlbum, [
-      if (album != null && d.albumKey != null)
-        InfoLink(
-          album,
-          LibraryLocations.album(d.albumKey!),
-          l10n.libraryInfoGoAlbum(album),
-        ),
-    ]),
+    if (isOnline)
+      onlineArtistsRow(l10n, d, online.links)
+    else if (d.artists.isEmpty && infoText(d.artistText) != null)
+      textRow(InfoRowId.artists, l10n.libraryInfoArtist, d.artistText)
+    else
+      linksRow(InfoRowId.artists, l10n.libraryInfoArtist, [
+        for (final a in d.artists)
+          InfoLink(
+            a.name,
+            LibraryLocations.artist(a.key),
+            l10n.libraryInfoGoArtist(a.name),
+          ),
+      ]),
+    // An online song's album opens the plugin's page, never a library one.
+    if (isOnline)
+      onlineAlbumRow(l10n, d, online.links)
+    else
+      linksRow(InfoRowId.album, l10n.libraryInfoAlbum, [
+        if (album != null && d.albumKey != null)
+          InfoLink(
+            album,
+            LibraryLocations.album(d.albumKey!),
+            l10n.libraryInfoGoAlbum(album),
+          ),
+      ]),
     linksRow(InfoRowId.albumArtist, l10n.libraryInfoAlbumArtist, [
       if (albumArtist != null && d.albumArtistKey != null)
         InfoLink(
