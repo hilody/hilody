@@ -65,11 +65,21 @@ class _HomePageState extends ConsumerState<HomePage> {
         Expanded(
           child: CustomScrollView(
             slivers: [
-              SliverPadding(
-                padding: EdgeInsets.symmetric(horizontal: gutter),
-                sliver: const SliverToBoxAdapter(child: HomeStatusSlot()),
+              // One box for the card and the shelves: a card that hides itself
+              // leaves a zero-height sliver, which the framework treats as not
+              // visible (its widgets drop out of semantics and finders).
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: gutter),
+                      child: const HomeStatusSlot(),
+                    ),
+                    const HomeBody(),
+                  ],
+                ),
               ),
-              const SliverToBoxAdapter(child: HomeBody()),
               const SelectionInsetSliver(),
             ],
           ),

@@ -25,7 +25,6 @@ import '../../../support/fake_scan_commands.dart';
 import '../../../support/memory_settings_store.dart';
 
 /// A [MediaPermissions] whose answers a test sets and counts.
-// reuse-ok: test-fake: scenario double for the permission card
 class FakeMediaPermissions implements MediaPermissions {
   FakeMediaPermissions([MediaPermissionState? state])
     : state = state ?? const MediaPermissionState.notApplicable();
