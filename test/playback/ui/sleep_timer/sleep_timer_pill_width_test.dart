@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The pill's label in the bundled Nunito at 100 % text: every value the sleep
 /// timer reserves for the end of the queue shows whole, and the clock values
-/// and "Hàng đợi" / "Queue" keep the width they had.
+/// and the words ("Bài", "Track", "Album") keep the width they had.
 void main() {
   setUpAll(() async {
     final loader = FontLoader('Nunito');
@@ -60,8 +60,9 @@ void main() {
     '1234 bài',
     '1234 tracks',
     '999 tracks',
-    'Hàng đợi',
-    'Queue',
+    'Bài',
+    'Track',
+    'Album',
     '00:00:00',
   ]) {
     testWidgets('"$label" is not cut', (tester) async {
@@ -71,7 +72,7 @@ void main() {
   }
 
   testWidgets('a value that fitted before keeps its width', (tester) async {
-    for (final label in ['Hàng đợi', 'Queue', '0:00:00']) {
+    for (final label in ['Bài', 'Track', 'Album', '0:00:00']) {
       final (box, natural) = await measure(tester, label, [label]);
       expect(box, closeTo(natural, 0.5), reason: label);
     }

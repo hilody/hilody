@@ -54,10 +54,19 @@ void main() {
 
     await host.run(tester, () => host.h.c.enqueue([host.h.tracks[0]]));
     expect(_tile(tester), '6 tracks');
+  });
 
+  testWidgets('shuffle off puts the loaded song back at its own place, and the '
+      'count follows', (tester) async {
+    final host = await _pump(tester);
+    await _startQueue(tester, host);
     await host.run(tester, () => host.h.c.setShuffle(true));
-    expect(_tile(tester), '6 tracks');
-    expect(_pill(tester), '6 tracks');
+    await host.run(tester, host.h.c.next);
+    await host.run(tester, host.h.c.next);
+    expect(_tile(tester), '4 tracks');
+    await host.run(tester, () => host.h.c.setShuffle(false));
+    expect(_tile(tester), '2 tracks');
+    expect(_pill(tester), _tile(tester));
   });
 
   testWidgets('the last song reads "1 track"', (tester) async {

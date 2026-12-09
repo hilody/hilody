@@ -280,23 +280,24 @@ void main() {
       expect(host.pops.pops, 1);
     });
 
-    testWidgets('desktop: focus never lands on the disabled "Đổi…"', (
-      tester,
-    ) async {
-      await pumpSleepModal(
-        tester,
-        size: _desktop,
-        play: false,
-        initial: runningEndOf(SleepTimerMode.endOfTrack),
-      );
-      await openSleepModal(tester);
-      expect(changeEnabled(tester), isFalse);
-      expect(focusedWithin(tester, change()), isFalse);
-      expect(
-        focusedWithin(tester, holding(KModalButton, 'Tắt hẹn giờ')),
-        isTrue,
-      );
-    });
+    testWidgets(
+      'desktop: with "Đổi…" disabled, focus starts on "Tắt hẹn giờ"',
+      (tester) async {
+        await pumpSleepModal(
+          tester,
+          size: _desktop,
+          play: false,
+          initial: runningEndOf(SleepTimerMode.endOfTrack),
+        );
+        await openSleepModal(tester);
+        expect(changeEnabled(tester), isFalse);
+        expect(focusedWithin(tester, change()), isFalse);
+        expect(
+          focusedWithin(tester, holding(KModalButton, 'Tắt hẹn giờ')),
+          isTrue,
+        );
+      },
+    );
 
     testWidgets('a song starting while it is open enables "Đổi…"', (
       tester,

@@ -632,7 +632,8 @@ void _iconSegmentTests() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      expect(chosen, isNotNull);
+      // Tab lands on the first segment ('system'); the arrow moves to the next.
+      expect(chosen, 'light');
     });
 
     testWidgets('reduced motion: the tint moves at once', (tester) async {
