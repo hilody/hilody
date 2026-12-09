@@ -159,8 +159,9 @@ Future<void> expectGone(
   expect(tester.takeException(), isNull);
 }
 
-/// Scenario of A, B and C: the finger holds the top page, the plugin goes,
-/// the finger ends as [release] says.
+/// Opens one online page (two with [pages] = 2) over Favorites, holds the
+/// top one with a finger, takes its plugin away ([gone]), lets the finger end
+/// as [release] says and checks that every page left to Favorites.
 Future<void> heldScenario(
   WidgetTester tester, {
   required bool wide,

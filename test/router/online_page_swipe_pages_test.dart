@@ -53,8 +53,10 @@ void main() {
       await runScheduled(tester);
       await expectGone(tester, rig, navigator);
       await unmountApp(tester);
-    });
+    }, variant: phones);
+  });
 
+  group('phone: the plugin goes during the settle-out', () {
     testWidgets('removed during the settle-out of a completed release', (
       tester,
     ) async {
@@ -69,7 +71,7 @@ void main() {
       await runScheduled(tester);
       await expectGone(tester, rig, navigator);
       await unmountApp(tester);
-    });
+    }, variant: phones);
   });
 
   for (final wide in [false, true]) {
@@ -137,13 +139,31 @@ void main() {
 
     // The rule today, from the page's own arrow (the page closes by itself,
     // as a swipe closes it): Favorites without the page, then one Back to the
-    // start, and Forward does not bring the page back.
+    // start. Forward is checked twice below: the first goes to Favorites, the
+    // second reopens the page (NavHistory keeps the forward entry after a pop).
     final rule = ['/playlists/favorites []', '/ []'];
+
+    // Forward with the plugin installed: Favorites, then the page opens again.
+    final reopens = [
+      '/playlists/favorites []',
+      '/playlists/favorites [$artistPath]',
+    ];
+
+    // Known limit: with the source removed, the second Forward spends its
+    // press on the page of that source, which opens and leaves again at once,
+    // so the place does not change (Forward can stop at a removed source).
+    final stopsAtRemoved = [
+      '/playlists/favorites []',
+      '/playlists/favorites []',
+    ];
 
     Future<void> expectRule(
       WidgetTester tester,
-      Future<void> Function(OverTabsRig) leave,
-    ) async {
+      Future<void> Function(OverTabsRig) leave, {
+      List<String>? forward,
+      bool removedAfter = false,
+    }) async {
+      forward ??= reopens;
       final rig = await pumpOverTabs(tester, wide: true);
       await rig.go(favoritesPath);
       await rig.pushArtist();
@@ -154,10 +174,14 @@ void main() {
       final seen = await backToStart(tester, rig);
       expect(seen, rule, reason: 'Back after the page left');
       expect(canGoBack(tester), isFalse);
-      await tester.tap(byIconButton('Forward').first);
-      await tester.pumpAndSettle();
-      expect(place(rig), rule.first, reason: 'Forward: no page restored');
-      expect(rig.hiddenArtistPages, findsNothing);
+      if (removedAfter) await rig.setInstalled(false);
+      final seenForward = <String>[];
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(byIconButton('Forward').first);
+        await tester.pumpAndSettle();
+        seenForward.add(place(rig));
+      }
+      expect(seenForward, forward, reason: 'Forward twice');
       await unmountApp(tester);
     }
 
@@ -168,7 +192,7 @@ void main() {
       });
     }, variant: phones);
 
-    testWidgets('the page swiped away: Back and Forward give the same', (
+    testWidgets('the page swiped away: Back and Forward match the arrow', (
       tester,
     ) async {
       await expectRule(tester, (rig) async {
@@ -184,11 +208,38 @@ void main() {
         await rig.setInstalledNoSettle(false);
         await endSwipe(finger, width, Release.complete);
         await runScheduled(tester);
-      });
+      }, forward: stopsAtRemoved);
     }, variant: phones);
 
     testWidgets('Back pressed with the page open: the same', (tester) async {
       await expectRule(tester, (rig) => rig.back());
     }, variant: phones);
+
+    for (final (name, leave) in [
+      (
+        'arrow',
+        (OverTabsRig rig, WidgetTester t) async {
+          rig.router.pop();
+          await t.pumpAndSettle();
+        },
+      ),
+      (
+        'swipe',
+        (OverTabsRig rig, WidgetTester t) async {
+          final (finger, width) = await holdPage(t);
+          await endSwipe(finger, width, Release.complete);
+          await runScheduled(t);
+        },
+      ),
+    ]) {
+      testWidgets('removed after the $name: Forward twice', (tester) async {
+        await expectRule(
+          tester,
+          (rig) => leave(rig, tester),
+          removedAfter: true,
+          forward: stopsAtRemoved,
+        );
+      }, variant: phones);
+    }
   });
 }
