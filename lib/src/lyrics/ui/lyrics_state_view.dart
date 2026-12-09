@@ -99,9 +99,9 @@ class LyricsStateView extends StatelessWidget {
         message: l10n.lyricsInstrumentalMessage,
         action: onFindOnline == null
             ? null
-            : FilledButton.tonal(
+            : KErrorAction(
+                label: l10n.lyricsInstrumentalFindOnline,
                 onPressed: onFindOnline,
-                child: Text(l10n.lyricsInstrumentalFindOnline),
               ),
       ),
       // The glyph names the error; KIcons has no error / clock names of its
@@ -135,21 +135,17 @@ class LyricsStateView extends StatelessWidget {
             : l10n.lyricsOffMessageMobile,
         action: onOpenChoice == null
             ? null
-            : FilledButton.tonal(
+            : KErrorAction(
+                label: l10n.lyricsOffOpenChoice,
                 onPressed: onOpenChoice,
-                child: Text(l10n.lyricsOffOpenChoice),
               ),
       ),
     };
   }
 
-  /// A tonal button with an icon, or nothing without a callback.
+  /// The tonal button with an icon, or nothing without a callback.
   Widget? _button(VoidCallback? onPressed, String label, {IconData? icon}) =>
       onPressed == null
       ? null
-      : FilledButton.tonalIcon(
-          onPressed: onPressed,
-          icon: icon == null ? null : Icon(icon),
-          label: Text(label),
-        );
+      : KErrorAction(label: label, icon: icon, onPressed: onPressed);
 }

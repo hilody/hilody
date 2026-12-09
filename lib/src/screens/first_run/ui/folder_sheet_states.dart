@@ -143,10 +143,10 @@ class FolderSheetNoMusic extends StatelessWidget {
       children: [
         FolderSheetBody(l10n.scanSetupNoMusicBody),
         if (onRescan != null)
-          FilledButton.tonalIcon(
+          KErrorAction(
+            label: l10n.scanSetupRescan,
+            icon: KIcons.rescan,
             onPressed: onRescan,
-            icon: const Icon(KIcons.rescan),
-            label: Text(l10n.scanSetupRescan),
           ),
       ],
     );
@@ -171,10 +171,10 @@ class FolderSheetStillNoMusic extends StatelessWidget {
           style: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
-        TextButton.icon(
+        KErrorAction(
+          label: l10n.scanSetupRescan,
+          icon: KIcons.rescan,
           onPressed: onRescan,
-          icon: const Icon(KIcons.rescan),
-          label: Text(l10n.scanSetupRescan),
         ),
       ],
     );
@@ -228,10 +228,7 @@ class FolderSheetFailed extends StatelessWidget {
       title: Text(title),
       children: [
         FolderSheetBody(l10n.scanSetupFolderListFailedBody),
-        FilledButton.tonal(
-          onPressed: onRetry,
-          child: Text(l10n.scanSetupRetry),
-        ),
+        KErrorAction(label: l10n.scanSetupRetry, onPressed: onRetry),
       ],
     );
   }

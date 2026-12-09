@@ -106,10 +106,7 @@ class _PluginPageState extends ConsumerState<PluginPage> {
           announce: true,
           icon: KIcons.warning,
           message: l10n.pluginsPageLoadFailed,
-          action: FilledButton.tonal(
-            onPressed: _retry,
-            child: Text(l10n.pluginsRetry),
-          ),
+          action: KErrorAction(label: l10n.pluginsRetry, onPressed: _retry),
         ),
       ];
     }
@@ -120,9 +117,9 @@ class _PluginPageState extends ConsumerState<PluginPage> {
           announce: true,
           icon: KIcons.extension,
           message: l10n.pluginsPageGone,
-          action: FilledButton.tonal(
+          action: KErrorAction(
+            label: l10n.pluginsPageToStore,
             onPressed: () => context.go(PluginPaths.store),
-            child: Text(l10n.pluginsPageToStore),
           ),
         ),
       ];

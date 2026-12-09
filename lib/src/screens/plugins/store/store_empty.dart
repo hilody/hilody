@@ -107,10 +107,7 @@ class NoMatchNotice extends StatelessWidget {
                 ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           if (onClear != null)
-            FilledButton.tonal(
-              onPressed: onClear,
-              child: Text(l10n.pluginsClearFilters),
-            ),
+            KErrorAction(label: l10n.pluginsClearFilters, onPressed: onClear),
         ],
       ),
     );

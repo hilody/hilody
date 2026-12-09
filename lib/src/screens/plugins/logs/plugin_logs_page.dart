@@ -80,9 +80,9 @@ class _PluginLogsPageState extends ConsumerState<PluginLogsPage> {
             announce: true,
             icon: KIcons.warning,
             message: l10n.pluginsLogsLoadFailed,
-            action: FilledButton.tonal(
+            action: KErrorAction(
+              label: l10n.pluginsRetry,
               onPressed: () => ref.invalidate(pluginLogEntriesProvider(_query)),
-              child: Text(l10n.pluginsRetry),
             ),
           )
         else if (entries.hasValue)
