@@ -5,6 +5,7 @@ import '../../tokens/k_layout.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
+import '../k_icon_button_scope.dart';
 
 /// Tabs of a [KSubTabBar] that show an icon each: the selected tab adds its
 /// label and sits under a primary underline, the others stay icon only (their
@@ -145,39 +146,41 @@ class _Tab extends StatelessWidget {
     child: Tooltip(
       message: label,
       excludeFromSemantics: true,
-      child: InkWell(
-        borderRadius: KRadius.sm,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: duration,
-          curve: Curves.ease,
-          width: width,
-          height: KLayout.minTarget,
-          child: ClipRect(
-            child: OverflowBox(
-              alignment: Alignment.centerLeft,
-              minWidth: 0,
-              maxWidth: double.infinity,
-              child: Padding(
-                padding: const EdgeInsets.only(left: KSpace.x4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: KIconSize.sm, color: color),
-                    Padding(
-                      padding: const EdgeInsets.only(left: KIconTabRow._gap),
-                      child: AnimatedOpacity(
-                        duration: duration,
-                        opacity: selected ? 1 : 0,
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          softWrap: false,
-                          style: style.copyWith(color: color),
+      child: KIconButtonScope(
+        child: InkWell(
+          borderRadius: KRadius.sm,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Curves.ease,
+            width: width,
+            height: KLayout.minTarget,
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.centerLeft,
+                minWidth: 0,
+                maxWidth: double.infinity,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: KSpace.x4),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: KIconSize.sm, color: color),
+                      Padding(
+                        padding: const EdgeInsets.only(left: KIconTabRow._gap),
+                        child: AnimatedOpacity(
+                          duration: duration,
+                          opacity: selected ? 1 : 0,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: style.copyWith(color: color),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

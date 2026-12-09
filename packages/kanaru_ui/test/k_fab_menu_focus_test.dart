@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -51,6 +53,61 @@ void main() {
       context!.findAncestorWidgetOfExactType<FabMenuButton>(),
       isNotNull,
       reason: 'the button of the menu holds focus',
+    );
+  });
+
+  testWidgets('an item that opens a dialog and then pushes a page leaves '
+      'focus off the hidden menu button', (tester) async {
+    useWindow(tester, const Size(1300, 800));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildKanaruTheme(brightness: Brightness.light),
+        home: Builder(
+          builder: (home) => Scaffold(
+            body: KFabMenu(
+              openTooltip: 'Create',
+              closeTooltip: 'Close',
+              items: [
+                KFabMenuItem(
+                  icon: KIcons.add,
+                  label: 'New',
+                  onPressed: () async {
+                    await showKDialog<void>(
+                      home,
+                      builder: (_) =>
+                          const AlertDialog(content: Text('dialog')),
+                    );
+                    if (!home.mounted) return;
+                    // The new page has nothing to autofocus.
+                    unawaited(
+                      Navigator.of(home).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              const Scaffold(body: Text('new page')),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Create'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New'));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('new page'), findsOneWidget);
+    final context = FocusManager.instance.primaryFocus?.context;
+    expect(
+      context?.findAncestorWidgetOfExactType<FabMenuButton>(),
+      isNull,
+      reason: 'the covered page keeps no focus',
     );
   });
 }

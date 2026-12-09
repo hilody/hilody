@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
 import '../../tokens/k_layout.dart';
+import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_focus_ring.dart';
 import '../k_gap.dart';
@@ -92,12 +93,15 @@ class SetupRowSlot extends InheritedWidget {
   final bool first;
   final bool last;
 
+  static SetupRowSlot? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<SetupRowSlot>();
+
   /// Corner radius of the ring: [KRadius.lg] less the 2 dp the ring is drawn
   /// inside the row, at the card's edges only.
   static BorderRadius ringRadius(BuildContext context) {
-    final slot = context.dependOnInheritedWidgetOfExactType<SetupRowSlot>();
+    final slot = maybeOf(context);
     if (slot == null) return BorderRadius.zero;
-    const corner = Radius.circular(18);
+    final corner = Radius.circular(KRadius.lg.topLeft.x + ringInsetDp);
     return BorderRadius.vertical(
       top: slot.first ? corner : Radius.zero,
       bottom: slot.last ? corner : Radius.zero,
@@ -107,7 +111,11 @@ class SetupRowSlot extends InheritedWidget {
   /// How far inside the row the ring is drawn (negative = inside): in a card
   /// only, where its edges clip.
   static double ringInset(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<SetupRowSlot>() == null ? 0 : -2;
+      context.getInheritedWidgetOfExactType<SetupRowSlot>() == null
+      ? 0
+      : ringInsetDp;
+
+  static const double ringInsetDp = -2;
 
   @override
   bool updateShouldNotify(SetupRowSlot oldWidget) =>

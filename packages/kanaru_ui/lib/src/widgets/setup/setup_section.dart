@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
+import 'k_dependent_rows.dart';
 import 'setup_row_frame.dart' show SetupRowSlot;
 import '../k_help_icon.dart';
 import 'setup_section_pulse.dart';
@@ -154,6 +155,25 @@ class SetupSection extends StatelessWidget {
   }
 }
 
+/// [children] each in a [SetupRowSlot]: first / last follow what is shown, so
+/// a [KDependentRows] that is hidden does not count, and its keys carry over
+/// so keyed rows keep their state when siblings come and go.
+List<Widget> _slotted(List<Widget> children) {
+  final shown = [
+    for (final c in children)
+      if (!(c is KDependentRows && !c.visible)) c,
+  ];
+  return [
+    for (final c in children)
+      SetupRowSlot(
+        key: c.key == null ? null : ValueKey(c.key),
+        first: identical(c, shown.firstOrNull),
+        last: identical(c, shown.lastOrNull),
+        child: c,
+      ),
+  ];
+}
+
 /// The tonal rounded card of a setup page holding [children] (rows): the card
 /// of a [SetupSection], also used alone for a group of rows without a title.
 class SetupCard extends StatelessWidget {
@@ -169,14 +189,7 @@ class SetupCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < children.length; i++)
-            SetupRowSlot(
-              first: i == 0,
-              last: i == children.length - 1,
-              child: children[i],
-            ),
-        ],
+        children: _slotted(children),
       ),
     );
   }

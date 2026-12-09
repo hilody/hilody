@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../tokens/k_motion.dart';
+import 'setup_row_frame.dart' show SetupRowSlot;
 
 /// Rows that only make sense while their parent row is on (a setting that
 /// depends on another one). While [visible] is false the rows are gone: not
@@ -54,6 +55,36 @@ class _KDependentRowsState extends State<KDependentRows>
     super.dispose();
   }
 
+  /// In a setup card at its edge, the column's own first and last rows are the
+  /// card's: the rows in between are not, whatever the slot of the whole.
+  Widget _slotted(BuildContext context) {
+    final column = widget.child;
+    final slot = SetupRowSlot.maybeOf(context);
+    if (slot == null || column is! Column) return column;
+    final n = column.children.length;
+    return Column(
+      key: column.key,
+      mainAxisAlignment: column.mainAxisAlignment,
+      mainAxisSize: column.mainAxisSize,
+      crossAxisAlignment: column.crossAxisAlignment,
+      textDirection: column.textDirection,
+      verticalDirection: column.verticalDirection,
+      textBaseline: column.textBaseline,
+      spacing: column.spacing,
+      children: [
+        for (var i = 0; i < n; i++)
+          SetupRowSlot(
+            key: column.children[i].key == null
+                ? null
+                : ValueKey(column.children[i].key),
+            first: slot.first && i == 0,
+            last: slot.last && i == n - 1,
+            child: column.children[i],
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Fully closed: nothing is built.
@@ -70,7 +101,7 @@ class _KDependentRowsState extends State<KDependentRows>
             sizeFactor: _curved,
             // Anchored to the top: rows grow downward from the parent row.
             alignment: AlignmentDirectional.topStart,
-            child: FadeTransition(opacity: _curved, child: widget.child),
+            child: FadeTransition(opacity: _curved, child: _slotted(context)),
           ),
         ),
       ),

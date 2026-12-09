@@ -4,6 +4,7 @@ import '../../tokens/k_layout.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
+import '../k_icon_button_scope.dart';
 import 'k_icon_tab_row.dart';
 
 /// Row of text tabs that scrolls sideways, with a primary underline under the
@@ -114,47 +115,50 @@ class _KSubTabBarState extends State<KSubTabBar> {
                     button: true,
                     selected: i == widget.selectedIndex,
                     inMutuallyExclusiveGroup: true,
-                    child: InkWell(
-                      borderRadius: KRadius.sm,
-                      onTap: () => widget.onSelected(i),
-                      child: SizedBox(
-                        height: KLayout.minTarget,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: KSpace.x4,
-                          ),
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: Center(
-                                  child: Text(
-                                    widget.labels[i],
-                                    maxLines: 1,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.copyWith(
-                                          fontWeight: i == widget.selectedIndex
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
-                                          color: i == widget.selectedIndex
-                                              ? scheme.primary
-                                              : scheme.onSurfaceVariant,
-                                        ),
+                    child: KIconButtonScope(
+                      child: InkWell(
+                        borderRadius: KRadius.sm,
+                        onTap: () => widget.onSelected(i),
+                        child: SizedBox(
+                          height: KLayout.minTarget,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: KSpace.x4,
+                            ),
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: Center(
+                                    child: Text(
+                                      widget.labels[i],
+                                      maxLines: 1,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall
+                                          ?.copyWith(
+                                            fontWeight:
+                                                i == widget.selectedIndex
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: i == widget.selectedIndex
+                                                ? scheme.primary
+                                                : scheme.onSurfaceVariant,
+                                          ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              AnimatedContainer(
-                                duration: KMotion.fast,
-                                height: 3,
-                                decoration: BoxDecoration(
-                                  color: i == widget.selectedIndex
-                                      ? scheme.primary
-                                      : const Color(0x00000000),
-                                  borderRadius: KRadius.full,
+                                AnimatedContainer(
+                                  duration: KMotion.fast,
+                                  height: 3,
+                                  decoration: BoxDecoration(
+                                    color: i == widget.selectedIndex
+                                        ? scheme.primary
+                                        : const Color(0x00000000),
+                                    borderRadius: KRadius.full,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),

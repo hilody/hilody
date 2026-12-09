@@ -240,6 +240,15 @@ class _KFabMenuState extends State<KFabMenu>
   void _focusButtonAfterFrame() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _open) return;
+      // Only while the menu's own route is the one on top (the item may have
+      // pushed a page over it) and focus has gone nowhere else.
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      final primary = FocusManager.instance.primaryFocus;
+      final nowhere =
+          primary == null ||
+          primary is FocusScopeNode ||
+          primary.context?.mounted != true;
+      if (!nowhere) return;
       _fabFocus.traversalDescendants
           .where((n) => n.canRequestFocus)
           .firstOrNull

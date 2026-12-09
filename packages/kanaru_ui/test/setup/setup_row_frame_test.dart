@@ -3,7 +3,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/src/widgets/setup/setup_row_frame.dart';
 import 'package:flutter/services.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show SetupCard;
+import 'package:kanaru_ui/kanaru_ui.dart' show KDependentRows, SetupCard;
 import 'package:kanaru_ui/src/widgets/k_focus_ring.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -173,4 +173,78 @@ void main() {
     expect(ring.radius, BorderRadius.zero);
     expect(ring.inset, 0);
   });
+
+  Widget cardWithDependent({required bool on}) => host(
+    SetupCard(
+      children: [
+        SetupRowFrame(title: const Text('parent'), onTap: () {}),
+        KDependentRows(
+          visible: on,
+          child: Column(
+            children: [
+              SetupRowFrame(title: const Text('dep1'), onTap: () {}),
+              SetupRowFrame(title: const Text('dep2'), onTap: () {}),
+            ],
+          ),
+        ),
+      ],
+    ),
+    reduceMotion: true,
+  );
+
+  KFocusRing ringOf(WidgetTester tester, String t) => tester.widget<KFocusRing>(
+    find.ancestor(of: find.text(t), matching: find.byType(KFocusRing)),
+  );
+
+  testWidgets('dependent rows on: only the last of them closes the card', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(cardWithDependent(on: true));
+    expect(ringOf(tester, 'parent').radius.bottomLeft, Radius.zero);
+    expect(ringOf(tester, 'dep1').radius.bottomLeft, Radius.zero);
+    expect(ringOf(tester, 'dep1').radius.topLeft, Radius.zero);
+    expect(ringOf(tester, 'dep2').radius.bottomLeft.x, greaterThan(0));
+  });
+
+  testWidgets('dependent rows off: the parent row closes the card', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(cardWithDependent(on: false));
+    expect(ringOf(tester, 'parent').radius.bottomLeft.x, greaterThan(0));
+    expect(ringOf(tester, 'parent').radius.topLeft.x, greaterThan(0));
+  });
+
+  testWidgets('keyed rows keep their state when a sibling is removed', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    Widget card(List<String> ids) => host(
+      SetupCard(
+        children: [
+          for (final id in ids) _Stateful(key: ValueKey(id), label: id),
+        ],
+      ),
+    );
+    await tester.pumpWidget(card(['a', 'b', 'c']));
+    final before = tester.state<_StatefulState>(
+      find.byKey(const ValueKey('c')),
+    );
+    await tester.pumpWidget(card(['a', 'c']));
+    final after = tester.state<_StatefulState>(find.byKey(const ValueKey('c')));
+    expect(identical(before, after), isTrue);
+  });
+}
+
+class _Stateful extends StatefulWidget {
+  const _Stateful({super.key, required this.label});
+  final String label;
+  @override
+  State<_Stateful> createState() => _StatefulState();
+}
+
+class _StatefulState extends State<_Stateful> {
+  @override
+  Widget build(BuildContext context) => Text(widget.label);
 }
