@@ -20,6 +20,7 @@ import 'desktop_history_input.dart';
 import 'desktop_playback_keys.dart';
 import 'desktop_now_playing_overlay.dart';
 import 'desktop_sidebar.dart';
+import 'desktop_snack_bar_theme.dart';
 import 'desktop_song_info_key.dart';
 import 'nav_groups.dart';
 import 'desktop_top_bar.dart';
@@ -321,55 +322,59 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     final covered = ref.watch(nowPlayingPanelProvider.select((s) => s.covered));
     final panelOpen = ref.watch(rightPanelProvider) != RightPanelKind.closed;
     _closeOnNavigation(location);
-    return Scaffold(
-      body: DesktopHistoryInput(
-        history: widget.history,
-        focusNode: _historyNode,
-        interceptBack: _closeNowPlaying,
-        onKey: _onFocusedKey,
-        child: LayoutBuilder(
-          builder: (context, box) => Column(
-            children: [
-              DesktopTopBar(
-                history: widget.history,
-                // The left part under 1000 dp is a rail whatever the toggle
-                // says, so the toggle is dimmed instead of flipping silently.
-                onToggleSidebar:
-                    box.maxWidth - (panelOpen ? rightPanelWidth : 0) <
-                        desktopFullSidebarMinWidth
-                    ? null
-                    : () => setState(() => _expanded = !_expanded),
-                onHome: () => context.go('/'),
-              ),
-              Expanded(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          // Offstage keeps the region's state and stops
-                          // painting it while Now Playing covers it.
-                          Offstage(
-                            offstage: covered,
-                            // Offstage hides and blocks the pointer; this also
-                            // takes the region out of Tab traversal.
-                            child: ExcludeFocus(
-                              excluding: covered,
-                              child: _leftRegion(l10n, shell, location),
-                            ),
-                          ),
-                          // Covers the region above, player bar's place
-                          // included; never the right panel.
-                          const DesktopNowPlayingOverlay(),
-                        ],
-                      ),
-                    ),
-                    const _RightPanelGate(),
-                  ],
+    return DesktopSnackBarTheme(
+      sidebarExpanded: _expanded,
+      fullSidebarMinWidth: desktopFullSidebarMinWidth,
+      child: Scaffold(
+        body: DesktopHistoryInput(
+          history: widget.history,
+          focusNode: _historyNode,
+          interceptBack: _closeNowPlaying,
+          onKey: _onFocusedKey,
+          child: LayoutBuilder(
+            builder: (context, box) => Column(
+              children: [
+                DesktopTopBar(
+                  history: widget.history,
+                  // The left part under 1000 dp is a rail whatever the toggle
+                  // says, so the toggle is dimmed instead of flipping silently.
+                  onToggleSidebar:
+                      box.maxWidth - (panelOpen ? rightPanelWidth : 0) <
+                          desktopFullSidebarMinWidth
+                      ? null
+                      : () => setState(() => _expanded = !_expanded),
+                  onHome: () => context.go('/'),
                 ),
-              ),
-            ],
+                Expanded(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            // Offstage keeps the region's state and stops
+                            // painting it while Now Playing covers it.
+                            Offstage(
+                              offstage: covered,
+                              // Offstage hides and blocks the pointer; this also
+                              // takes the region out of Tab traversal.
+                              child: ExcludeFocus(
+                                excluding: covered,
+                                child: _leftRegion(l10n, shell, location),
+                              ),
+                            ),
+                            // Covers the region above, player bar's place
+                            // included; never the right panel.
+                            const DesktopNowPlayingOverlay(),
+                          ],
+                        ),
+                      ),
+                      const _RightPanelGate(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
