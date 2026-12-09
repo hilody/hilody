@@ -58,6 +58,14 @@ class SeekFocusTracker {
   /// A tap is about to request focus for the bar.
   void pointerFocuses() => _pointer = true;
 
+  /// A key moved the bar (any arrow, Home, End): its ring shows again.
+  void keyboardDrove() {
+    if (_pointer) {
+      _pointer = false;
+      _onChanged();
+    }
+  }
+
   /// A key reached the bar. Returns -1 for a Left press or repeat, 1 for
   /// Right, null otherwise. Only these arrows hand the bar to the keyboard
   /// (its ring shows): other keys that pass through a focused bar (volume,
@@ -69,10 +77,7 @@ class SeekFocusTracker {
       _ => null,
     };
     if (direction == null) return null;
-    if (_pointer) {
-      _pointer = false;
-      _onChanged();
-    }
+    keyboardDrove();
     return event is KeyUpEvent ? null : direction;
   }
 }
