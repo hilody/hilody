@@ -340,26 +340,34 @@ class AddToPlaylistsResult {
 
 /// A request to open the "add to playlist" picker for [tracks]; [sourceLabel]
 /// names where they come from; [excludePlaylistUid] hides the playlist the
-/// tracks are being taken from.
+/// tracks are being taken from. [fromSelection] marks [tracks] as the user's
+/// multi-select selection: once they are added the selection is done with.
 class AddToPlaylistRequest {
   AddToPlaylistRequest({
     required List<TrackId> tracks,
     required this.sourceLabel,
     this.excludePlaylistUid,
+    this.fromSelection = false,
   }) : tracks = List.unmodifiable(tracks);
 
   final List<TrackId> tracks;
   final String sourceLabel;
   final String? excludePlaylistUid;
+  final bool fromSelection;
 
   @override
   bool operator ==(Object other) =>
       other is AddToPlaylistRequest &&
       other.sourceLabel == sourceLabel &&
       other.excludePlaylistUid == excludePlaylistUid &&
+      other.fromSelection == fromSelection &&
       const ListEquality<TrackId>().equals(other.tracks, tracks);
 
   @override
-  int get hashCode =>
-      Object.hash(sourceLabel, excludePlaylistUid, Object.hashAll(tracks));
+  int get hashCode => Object.hash(
+    sourceLabel,
+    excludePlaylistUid,
+    fromSelection,
+    Object.hashAll(tracks),
+  );
 }
