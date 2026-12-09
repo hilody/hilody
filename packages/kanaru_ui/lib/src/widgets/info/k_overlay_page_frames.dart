@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
+import '../../tokens/k_layout.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_icon_button.dart';
@@ -78,7 +79,7 @@ class KOverlayPageFrame extends StatelessWidget {
             SizedBox(
               height: 56,
               child: _headerRow(headerNode, [
-                const SizedBox(width: KSpace.x2),
+                const SizedBox(width: KLayout.mobileHeaderEdge),
                 KIconButton(
                   tooltip: backTooltip,
                   icon: KIcons.back,
@@ -87,7 +88,7 @@ class KOverlayPageFrame extends StatelessWidget {
                 const SizedBox(width: KSpace.x2),
                 Expanded(child: _title(theme, title, subtitle: subtitle)),
                 ...actions,
-                const SizedBox(width: KSpace.x2),
+                const SizedBox(width: KLayout.mobileHeaderEdge),
               ]),
             ),
             Expanded(child: body),

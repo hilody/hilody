@@ -144,9 +144,9 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog> {
                   ),
                   Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: TextButton(
+                    child: KErrorAction(
+                      label: l10n.historyClearRetry,
                       onPressed: () => unawaited(_load()),
-                      child: Text(l10n.historyClearRetry),
                     ),
                   ),
                 ],

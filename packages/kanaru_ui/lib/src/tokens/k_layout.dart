@@ -73,6 +73,11 @@ abstract final class KLayout {
   /// touch, 40 with a mouse. Icon buttons are exempt: they are the icon plus
   /// their own padding (`KIconButton`), and header heights stay on this value.
   static const double minTarget = 48;
+
+  /// Distance from the screen edge to the box of the outer button in the
+  /// header of a mobile full-screen page. With the 8 dp padding of a
+  /// `KIconButton` the icon starts 24 from the edge, left and right alike.
+  static const double mobileHeaderEdge = 16;
   static const double minTargetDesktop = 40;
 }
 

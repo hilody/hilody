@@ -71,7 +71,7 @@ class SongRowFailed extends StatelessWidget {
                     style: TextStyle(color: scheme.error),
                   ),
                 ),
-                TextButton(onPressed: onRetry, child: Text(l10n.libraryRetry)),
+                KErrorAction(label: l10n.libraryRetry, onPressed: onRetry),
               ],
             ),
           ),

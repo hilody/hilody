@@ -64,12 +64,7 @@ class DetailFailedView extends StatelessWidget {
           child: KEmpty(
             icon: onlineServerDownIcon,
             title: l10n.onlineDetailGone(name, sourceName),
-            actions: [
-              FilledButton.tonal(
-                onPressed: retry,
-                child: Text(l10n.onlineRetry),
-              ),
-            ],
+            actions: [KErrorAction(label: l10n.onlineRetry, onPressed: retry)],
           ),
         ),
       );

@@ -238,7 +238,7 @@ void main() {
     });
   });
 
-  testWidgets('chips: the unselected one is outlined, the chosen one tinted', (
+  testWidgets('chips: the chosen one is tinted, no outline on either', (
     tester,
   ) async {
     final env = await pumpSheet(
@@ -249,7 +249,7 @@ void main() {
     await env.open(tester);
     final chips = tester.widgetList<KChip>(find.byType(KChip)).toList();
     expect(chips.map((c) => c.selected), [true, false]);
-    expect(chips.every((c) => c.outlined), isTrue);
+    expect(chips.any((c) => c.outlined), isFalse);
   });
 
   group('filter', () {

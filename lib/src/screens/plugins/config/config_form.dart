@@ -36,13 +36,13 @@ class ConfigForm extends ConsumerWidget {
         error: (error, stack) => [
           SetupRowFrame(
             title: Text(l10n.pluginsCfgReadFailed),
-            trailing: TextButton(
+            trailing: KErrorAction(
+              label: l10n.pluginsRetry,
               // The form reads the row and the stored config: either can fail.
               onPressed: () {
                 ref.invalidate(installedPluginsProvider);
                 ref.invalidate(pluginConfigProvider(installId));
               },
-              child: Text(l10n.pluginsRetry),
             ),
           ),
         ],

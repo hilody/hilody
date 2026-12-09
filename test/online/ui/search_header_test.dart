@@ -12,17 +12,17 @@ void main() {
   Finder field() => find.byType(EditableText);
   EditableText editable(WidgetTester t) => t.widget<EditableText>(field());
 
-  testWidgets('mobile: field text starts at the mockup x of 51', (
+  testWidgets('mobile: field text starts at the mockup x of 59', (
     tester,
   ) async {
     await pumpOnline(tester, width: 412);
     await tester.enterText(field(), 'x');
     await tester.pump();
     final left = tester.getTopLeft(find.byType(EditableText)).dx;
-    expect(left, closeTo(51, 1));
-    // Back glyph: 20 px, 16 from the screen edge.
+    expect(left, closeTo(59, 1));
+    // Back glyph: 20 px, 24 from the screen edge.
     final glyph = tester.getRect(find.byIcon(KIcons.back));
-    expect(glyph.left, closeTo(16, 0.5));
+    expect(glyph.left, closeTo(24, 0.5));
     expect(glyph.width, 20);
   });
 

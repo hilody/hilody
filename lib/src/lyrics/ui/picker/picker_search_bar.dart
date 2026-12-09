@@ -75,7 +75,7 @@ class _PickerSearchBarState extends ConsumerState<PickerSearchBar> {
           .setText,
       onSubmitted: _submit,
     );
-    final chip = KChip(
+    final chip = KChip.field(
       onRaised: true,
       semanticLabel: label,
       onTap: () => showSearchSourcesSheet(context, widget.trackId),

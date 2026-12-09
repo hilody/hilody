@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart' show KRowNumberStyleScope;
+import 'package:kanaru_ui/kanaru_ui.dart'
+    show KButtonStyleScope, KRowNumberStyleScope;
 import 'package:logging/logging.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
@@ -172,9 +173,12 @@ class _KanaruAppState extends ConsumerState<KanaruApp>
               textScaler: _CappedTextScaler(media.textScaler, textFactor),
               disableAnimations: media.disableAnimations || !motion,
             ),
-            child: SetupHandoffGuard(
-              child: AppNumberStyleScope(
-                child: child ?? const SizedBox.shrink(),
+            // Button corners and height follow the shell, decided once here.
+            child: KButtonStyleScope(
+              child: SetupHandoffGuard(
+                child: AppNumberStyleScope(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
           ),

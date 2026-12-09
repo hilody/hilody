@@ -33,9 +33,7 @@ class TabFailureView extends StatelessWidget {
         icon: onlineServerDownIcon,
         title: l10n.onlineTabFailedTitle(tabTitle),
         message: message,
-        actions: [
-          FilledButton.tonal(onPressed: onRetry, child: Text(l10n.onlineRetry)),
-        ],
+        actions: [KErrorAction(label: l10n.onlineRetry, onPressed: onRetry)],
       ),
     );
   }

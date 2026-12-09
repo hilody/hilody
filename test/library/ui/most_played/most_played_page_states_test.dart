@@ -387,7 +387,10 @@ void main() {
                 .withCustom(DateTime(2026, 11, 1), DateTime(2026, 11, 5)),
           );
       await tester.pumpAndSettle();
-      final rect = tester.getRect(custom);
+      // The chosen chip now says its dates.
+      final rect = tester.getRect(
+        find.widgetWithText(KChip, '01/11 – 05/11/2026'),
+      );
       expect(rect.left, greaterThanOrEqualTo(0));
       expect(rect.right, lessThanOrEqualTo(360));
     });

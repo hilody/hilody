@@ -37,7 +37,6 @@ class SleepTimerPresetChips extends StatelessWidget {
             excludeFromSemantics: true,
             child: KChip(
               semanticLabel: tooltip(p),
-              dense: true,
               selected: p == selected,
               label: Text(label(p)),
               onTap: () => onSelected(p),

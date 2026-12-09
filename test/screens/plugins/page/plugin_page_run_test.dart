@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show TextButton;
+import 'package:kanaru_ui/kanaru_ui.dart' show KErrorAction;
 import 'package:intl/intl.dart';
 import 'package:kanaru/src/plugins/data/run/plugin_pauses.dart';
 import 'package:kanaru/src/plugins/state/alerts_provider.dart';
@@ -117,7 +117,7 @@ void main() {
         findsOneWidget,
       );
       // The band's [Log] button; the Data block has a row of the same name.
-      await tester.tap(find.widgetWithText(TextButton, 'Log'));
+      await tester.tap(find.widgetWithText(KErrorAction, 'Log'));
       await tester.pumpAndSettle();
       expect(
         find.textContaining('Every time the plugin fails'),

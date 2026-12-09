@@ -35,9 +35,7 @@ class OnlineFailureView extends StatelessWidget {
         message: source == null
             ? l10n.onlineOfflineMessage
             : l10n.onlineServerDownMessage,
-        actions: [
-          FilledButton.tonal(onPressed: onRetry, child: Text(l10n.onlineRetry)),
-        ],
+        actions: [KErrorAction(label: l10n.onlineRetry, onPressed: onRetry)],
       ),
     );
   }

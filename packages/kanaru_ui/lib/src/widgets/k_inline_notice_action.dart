@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
+import 'k_error_action.dart';
 
 /// One text (or prominent) action of a `KInlineNotice`, with the semantics of
 /// a button whose label stays the action's own name. Used by the notice only;
@@ -19,6 +20,7 @@ class KInlineNoticeAction extends StatelessWidget {
     this.busyLabel,
     this.semanticsLabel,
     this.enabled = true,
+    this.error = false,
   });
 
   final String label;
@@ -41,6 +43,10 @@ class KInlineNoticeAction extends StatelessWidget {
   /// False while the action is locked (a countdown); announced as disabled.
   final bool enabled;
 
+  /// The notice is an error one: the first action is the tonal
+  /// [KErrorAction] (on a tinted strip, [foreground] at 12 % as its fill).
+  final bool error;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -56,7 +62,14 @@ class KInlineNoticeAction extends StatelessWidget {
           )
         : Text(label);
     final onPressed = isBusy ? null : onTap;
-    final Widget button = isProminent
+    final Widget button = primary && error
+        ? KErrorAction(
+            label: label,
+            onPressed: onTap,
+            busy: busy,
+            foreground: filled ? foreground : null,
+          )
+        : isProminent
         ? FilledButton(
             onPressed: onPressed,
             style: FilledButton.styleFrom(

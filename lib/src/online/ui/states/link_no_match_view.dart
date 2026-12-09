@@ -17,10 +17,10 @@ class LinkNoMatchView extends StatelessWidget {
       icon: KIcons.linkOff,
       title: l10n.onlineLinkNoMatch,
       message: l10n.onlineLinkNoMatchHint,
-      action: FilledButton.tonalIcon(
+      action: KErrorAction(
+        label: l10n.onlineFindInStore,
+        icon: KIcons.add,
         onPressed: () => context.push<void>(onlineStreamingStoreLocation),
-        icon: Icon(KIcons.add),
-        label: Text(l10n.onlineFindInStore),
       ),
     );
   }

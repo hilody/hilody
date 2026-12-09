@@ -85,6 +85,7 @@ Future<_Setup> _pump(
               ChatHistoryHeader(
                 style: null,
                 onClose: size.width >= 1200 ? () {} : null,
+                fullScreenPage: size.width < 1200,
               ),
               const Expanded(child: ChatHistoryPage()),
             ],
@@ -330,6 +331,20 @@ void main() {
       expect(byIconButton('New conversation'), findsOneWidget);
       // The tooltip is not the spoken label.
       expect(find.bySemanticsLabel('New conversation'), findsOneWidget);
+    });
+
+    testWidgets('phone page: the Back icon is 24 from the edge', (
+      tester,
+    ) async {
+      await _pump(tester, conversations: const []);
+      expect(tester.getRect(find.byIcon(KIcons.back)).left, 24);
+    });
+
+    testWidgets('desktop panel: the Back icon keeps 16 from the edge', (
+      tester,
+    ) async {
+      await _pump(tester, conversations: const [], size: const Size(1400, 900));
+      expect(tester.getRect(find.byIcon(KIcons.back)).left, 16);
     });
 
     testWidgets('New conversation names its shortcut on desktop, before ✕', (

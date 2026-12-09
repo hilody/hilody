@@ -126,7 +126,6 @@ class SongInfoRow extends ConsumerWidget {
       valueWidget: Align(
         alignment: AlignmentDirectional.centerStart,
         child: KChip(
-          dense: true,
           selected: on,
           // The pill stays plain; only the heart turns `primary` when liked.
           tintWhenSelected: false,

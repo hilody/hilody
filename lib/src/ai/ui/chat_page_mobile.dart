@@ -37,6 +37,7 @@ class ChatPageMobile extends ConsumerWidget {
             children: [
               if (historyOpen)
                 ChatHistoryHeader(
+                  fullScreenPage: true,
                   style: Theme.of(context).textTheme.titleLarge
                       ?.copyWith(fontWeight: FontWeight.w700),
                 )
@@ -44,7 +45,9 @@ class ChatPageMobile extends ConsumerWidget {
                 SizedBox(
                   height: KLayout.minTarget + KSpace.x2,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KLayout.mobileHeaderEdge,
+                    ),
                     child: Row(
                       children: [
                         KIconButton(

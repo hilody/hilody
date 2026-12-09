@@ -141,13 +141,11 @@ class _SheetBodyState extends ConsumerState<_SheetBody> {
           KChip(
             label: Text(l10n.onlineSourcesChipMusic),
             selected: _chip == _Chip.music,
-            outlined: true,
             onTap: () => setState(() => _chip = _Chip.music),
           ),
           KChip(
             label: Text(l10n.onlineSourcesChipCloud),
             selected: _chip == _Chip.cloud,
-            outlined: true,
             onTap: () => setState(() => _chip = _Chip.cloud),
           ),
         ],

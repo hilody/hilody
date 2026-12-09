@@ -443,11 +443,11 @@ void main() {
       final page = tester.getRect(find.byType(ChatPageMobile));
       expect(
         tester.getRect(find.byIcon(KIcons.collapse).first).left,
-        page.left + 16,
+        page.left + 24,
       );
       expect(
         tester.getRect(find.byIcon(KIcons.moreVert).first).right,
-        page.right - 16,
+        page.right - 24,
       );
       expect(byIconButton('Chat options'), findsOneWidget);
       await tester.tap(byIconButton('Close chat'));

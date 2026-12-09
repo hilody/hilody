@@ -205,7 +205,6 @@ class _RunningChip extends ConsumerWidget {
     final texts = SleepTimerTexts.of(context);
     final state = ref.watch(sleepTimerProvider);
     return KChip(
-      dense: true,
       icon: const Icon(KIcons.sleepTimerActive),
       label: Text(
         texts.l10n.sleepTimerRunningWith(texts.pillLabel(state)),

@@ -113,10 +113,10 @@ void main() {
       'Tất cả',
       'Tuỳ chọn…',
     ]);
-    expect(
-      tester.widgetList<KChip>(find.byType(KChip)).every((c) => c.dense),
-      isTrue,
-    );
+    // Every chip is the one text chip size (40 on the touch shell).
+    for (final c in find.byType(KChip).evaluate()) {
+      expect(tester.getSize(find.byWidget(c.widget)).height, 40);
+    }
   });
 
   testWidgets('the group has its label and the chosen chip is selected', (

@@ -131,7 +131,6 @@ class _MultiSelectEditorState extends State<MultiSelectEditor>
   Widget _chip(ConfigOption option, bool full) {
     final on = _chosen.contains(option.value);
     final chip = KChip(
-      dense: true,
       label: Text(option.title),
       selected: on,
       enabled: on || !full,

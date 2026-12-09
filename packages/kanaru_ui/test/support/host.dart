@@ -25,7 +25,7 @@ Widget host(
           disableAnimations: reduceMotion,
           boldText: boldText,
         ),
-        child: Scaffold(body: child),
+        child: KButtonStyleScope(child: Scaffold(body: child)),
       ),
     ),
   );

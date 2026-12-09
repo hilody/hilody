@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
+import '../layout/k_button_metrics.dart';
 import '../tokens/k_font.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
@@ -15,8 +16,8 @@ import 'k_gap.dart';
 /// `outlined`.
 enum KTagTone { neutral, highlight, muted, problem }
 
-/// Tonal pill. 48 dp tall on touch shells, 40 on desktop; [dense] makes it
-/// 40 r12 on touch shells and 32 on desktop (a chip row that must fit).
+/// The one text chip: 40 dp tall with 12 dp corners on touch shells, 32 dp
+/// with 8 dp corners on desktop. [KChip.field] is the only other size.
 class KChip extends StatelessWidget {
   const KChip({
     super.key,
@@ -25,7 +26,6 @@ class KChip extends StatelessWidget {
     this.selected = false,
     this.enabled = true,
     this.onTap,
-    this.dense = false,
     this.semanticLabel,
     this.onRaised = false,
     this.tintWhenSelected = true,
@@ -34,7 +34,28 @@ class KChip extends StatelessWidget {
        tone = KTagTone.neutral,
        _interactive = true,
        _tag = false,
-       _token = false;
+       _token = false,
+       _field = false;
+
+  /// A chip that stands in for a dropdown field (the source filter of the
+  /// lyrics picker): 48 dp tall on touch shells, 40 on desktop, stadium.
+  const KChip.field({
+    super.key,
+    required this.label,
+    this.onTap,
+    this.semanticLabel,
+    this.onRaised = false,
+  }) : icon = null,
+       selected = false,
+       enabled = true,
+       trailing = null,
+       outlined = false,
+       tintWhenSelected = true,
+       tone = KTagTone.neutral,
+       _interactive = true,
+       _tag = false,
+       _token = false,
+       _field = true;
 
   /// A pill that is a value, not a choice: no button, no selected state, no
   /// ink. [trailing] (a remove button) sits at the end with less padding.
@@ -44,7 +65,6 @@ class KChip extends StatelessWidget {
       selected = false,
       enabled = true,
       onTap = null,
-      dense = false,
       semanticLabel = null,
       onRaised = false,
       outlined = false,
@@ -52,7 +72,8 @@ class KChip extends StatelessWidget {
       tone = KTagTone.neutral,
       _interactive = false,
       _tag = false,
-      _token = false;
+      _token = false,
+      _field = false;
 
   /// A small label that only shows a value (the kind and the author on a
   /// plugin row): 20 dp tall, `labelSmall`, radius 6, label centred, no ink,
@@ -70,14 +91,14 @@ class KChip extends StatelessWidget {
     this.enabled = true,
   }) : selected = false,
        onTap = null,
-       dense = true,
        semanticLabel = null,
        onRaised = false,
        trailing = null,
        tintWhenSelected = true,
        _interactive = false,
        _tag = true,
-       _token = false;
+       _token = false,
+       _field = false;
 
   /// A small insertable code token (a prompt variable such as `{title}`):
   /// outlined (1 dp `outlineVariant`, no fill), radius 8, 28 dp visible
@@ -92,7 +113,6 @@ class KChip extends StatelessWidget {
     this.semanticLabel,
   }) : icon = null,
        selected = false,
-       dense = true,
        onRaised = false,
        trailing = null,
        outlined = true,
@@ -100,7 +120,8 @@ class KChip extends StatelessWidget {
        tone = KTagTone.neutral,
        _interactive = true,
        _tag = false,
-       _token = true;
+       _token = true,
+       _field = false;
 
   final Widget label;
   final Widget? icon;
@@ -109,9 +130,6 @@ class KChip extends StatelessWidget {
   /// A disabled chip is dimmed and ignores taps.
   final bool enabled;
   final VoidCallback? onTap;
-
-  /// Compact height (see the class doc) with 12 dp corners on touch shells.
-  final bool dense;
 
   /// Spoken name instead of the visible label ("Thêm 10 phút" for "+10 ph").
   /// Keep a tooltip visual only (`excludeFromSemantics`).
@@ -138,9 +156,7 @@ class KChip extends StatelessWidget {
   final bool _interactive;
   final bool _tag;
   final bool _token;
-
-  static const double _denseDesktopHeight = 32;
-  static const double _denseTouchHeight = 40;
+  final bool _field;
 
   @override
   Widget build(BuildContext context) {
@@ -148,9 +164,10 @@ class KChip extends StatelessWidget {
     if (_tag) return _buildTag(context, scheme);
     if (_token) return _buildToken(context, scheme);
     final touch = FormFactor.of(context) == FormFactor.mobile;
-    final minHeight = dense
-        ? (touch ? _denseTouchHeight : _denseDesktopHeight)
-        : (touch ? KLayout.minTarget : KLayout.minTargetDesktop);
+    final shell = FormFactor.of(context);
+    final minHeight = _field
+        ? (touch ? KLayout.minTarget : KLayout.minTargetDesktop)
+        : KButtonMetrics.height(shell);
     final tinted = selected && tintWhenSelected;
     final fg = tinted ? scheme.onSecondaryContainer : scheme.onSurfaceVariant;
     final content = ConstrainedBox(
@@ -181,7 +198,7 @@ class KChip extends StatelessWidget {
         ),
       ),
     );
-    final radius = dense && touch ? KRadius.sm : KRadius.full;
+    final radius = _field ? KRadius.full : KButtonMetrics.radius(shell);
     final ringed = outlined && !tinted;
     final pill = Material(
       color: ringed

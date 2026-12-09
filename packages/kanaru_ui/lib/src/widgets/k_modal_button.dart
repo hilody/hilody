@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
+import '../layout/k_button_metrics.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_motion.dart';
-import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'k_press_surface.dart';
 
@@ -28,9 +28,9 @@ enum KModalEmphasis {
   destructive,
 }
 
-/// Footer / control button of a modal (sheet or dialog): a 48 dp stadium on
-/// touch shells, 40 on desktop; the running screen's − / + and pause buttons
-/// are the same size.
+/// Footer / control button of a modal (sheet or dialog): 48 dp tall with 12 dp
+/// corners on touch shells, 40 dp with 8 dp on desktop; the running screen's
+/// − / + and pause buttons are the same size.
 ///
 /// One widget whatever the emphasis, so a pause <-> resume swap only changes
 /// [emphasis], [label] and [icon]: the element, its [focusNode] and the
@@ -64,7 +64,7 @@ class KModalButton extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final enabled = onPressed != null;
-    const radius = KRadius.full;
+    final radius = KButtonMetrics.radius(FormFactor.of(context));
     final minHeight = desktop ? 40.0 : KLayout.minTarget;
     final dim = scheme.onSurface.withValues(alpha: 0.38);
     final (Color? fill, Color fg, Color? line) = switch (emphasis) {

@@ -993,4 +993,121 @@ void main() {
       expect(boldRuns(tester, 'Neon'), ['Neon']);
     });
   });
+
+  group('action look by tone', () {
+    Color? fill(WidgetTester tester) => tester
+        .widget<Material>(
+          find
+              .descendant(
+                of: find.byType(KErrorAction),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .color;
+
+    for (final tone in [
+      KInlineNoticeTone.error,
+      KInlineNoticeTone.errorFilled,
+    ]) {
+      testWidgets('$tone: the action is the tonal error button', (
+        tester,
+      ) async {
+        var taps = 0;
+        await tester.pumpWidget(
+          host(_notice(tone: tone, action: 'Thử lại', onAction: () => taps++)),
+        );
+        expect(find.byType(KErrorAction), findsOneWidget);
+        expect(find.byType(TextButton), findsNothing);
+        await tester.tap(find.text('Thử lại'));
+        expect(taps, 1);
+      });
+    }
+
+    testWidgets('error: fill is secondaryContainer', (tester) async {
+      await tester.pumpWidget(
+        host(
+          _notice(
+            tone: KInlineNoticeTone.error,
+            action: 'Thử lại',
+            onAction: () {},
+          ),
+        ),
+      );
+      final scheme = Theme.of(tester.element(find.text('Thử lại'))).colorScheme;
+      expect(fill(tester), scheme.secondaryContainer);
+    });
+
+    testWidgets('errorFilled: fill is the band text colour at 12 %', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          _notice(
+            tone: KInlineNoticeTone.errorFilled,
+            action: 'Thử lại',
+            onAction: () {},
+          ),
+        ),
+      );
+      final scheme = Theme.of(tester.element(find.text('Thử lại'))).colorScheme;
+      expect(fill(tester), scheme.onErrorContainer.withValues(alpha: 0.12));
+    });
+
+    testWidgets('busy error action: spinner, locked, same semantics', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      var taps = 0;
+      await tester.pumpWidget(
+        host(
+          KInlineNotice(
+            icon: KIcons.info,
+            message: 'x',
+            tone: KInlineNoticeTone.error,
+            actionLabel: 'Thử lại',
+            onAction: () => taps++,
+            actionBusy: true,
+            actionBusyLabel: 'Đang thử lại',
+          ),
+        ),
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.tap(find.byType(KErrorAction), warnIfMissed: false);
+      expect(taps, 0);
+      expect(find.bySemanticsLabel('Đang thử lại'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('other tones keep the text action', (tester) async {
+      await tester.pumpWidget(
+        host(
+          _notice(
+            tone: KInlineNoticeTone.primaryFilled,
+            action: 'Bật',
+            onAction: () {},
+          ),
+        ),
+      );
+      expect(find.byType(TextButton), findsOneWidget);
+      expect(find.byType(KErrorAction), findsNothing);
+    });
+
+    testWidgets('a long message at 200 % text still lays out with it', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(320, 640));
+      await tester.pumpWidget(
+        host(
+          _notice(
+            tone: KInlineNoticeTone.error,
+            action: 'Thử lại',
+            onAction: () {},
+          ),
+          textScale: 2,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

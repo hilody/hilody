@@ -144,7 +144,6 @@ class _QuickAdds extends StatelessWidget {
             excludeFromSemantics: true,
             child: KChip(
               key: ValueKey(m),
-              dense: true,
               semanticLabel: m == 60
                   ? l10n.sleepTimerAddHour
                   : l10n.sleepTimerAddMinutes(m),

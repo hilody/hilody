@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru/src/library/domain/history/history_clear_scope.dart';
 import 'package:kanaru/src/library/state/history/local_day_provider.dart';
 import 'package:kanaru/src/library/ui/history/history_clear_dialog.dart';
@@ -71,8 +72,9 @@ Future<FakeClearRecorder> _open(
 Finder _in(String text) =>
     find.descendant(of: find.byType(AlertDialog), matching: find.text(text));
 
+// The confirm button; the tonal retry of a failed count is a FilledButton too.
 Finder get _clear => find.descendant(
-  of: find.byType(AlertDialog),
+  of: find.byType(KDestructiveButton),
   matching: find.byType(FilledButton),
 );
 Finder get _cancel => find.widgetWithText(TextButton, 'Huỷ');

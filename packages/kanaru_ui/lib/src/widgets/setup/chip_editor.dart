@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
+import '../../layout/form_factor.dart';
+import '../../layout/k_button_metrics.dart';
 import '../../tokens/k_font.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
@@ -130,6 +132,8 @@ class _KChipEditorState extends State<KChipEditor> {
             for (final s in open)
               DashedOutline(
                 color: scheme.outline,
+                // The ring follows the chip's own corners.
+                radius: KButtonMetrics.radius(FormFactor.of(context)).topLeft.x,
                 child: KChip(
                   label: Text(
                     '+ ${widget.display(s)}',

@@ -69,21 +69,21 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the title is centred on the screen and the icons start 16 '
+  testWidgets('the title is centred on the screen and the icons start 24 '
       'from its edges', (tester) async {
     await _open(tester);
     expect(tester.getCenter(find.text('1/6')).dx, closeTo(195, 0.5));
     final header = tester.getRect(find.byType(NowPlayingHeader));
     final close = tester.getRect(byIconButton('Minimise'));
     final more = tester.getRect(byIconButton('More'));
-    expect(close.left, header.left + 8);
+    expect(close.left, header.left + 16);
     expect(close.width, 40);
-    expect(more.right, header.right - 8);
+    expect(more.right, header.right - 16);
     expect(more.width, 40);
     final closeIcon = tester.getRect(find.byIcon(KIcons.collapse));
     final moreIcon = tester.getRect(find.byIcon(KIcons.moreVert));
-    expect(closeIcon.left, closeTo(header.left + 16, 0.01));
-    expect(moreIcon.right, closeTo(header.right - 16, 0.01));
+    expect(closeIcon.left, closeTo(header.left + 24, 0.01));
+    expect(moreIcon.right, closeTo(header.right - 24, 0.01));
     // The title area (the drag handle) takes everything between them.
     final handle = tester.getRect(
       find
