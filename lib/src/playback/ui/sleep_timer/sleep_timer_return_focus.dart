@@ -31,10 +31,14 @@ class SleepReturnFocus extends FocusNode {
   /// The primary node is about to be disposed: never touch it again.
   void releasePrimary() => _primary = null;
 
-  /// A node still in the focus tree. A node whose widget left the tree keeps
-  /// its old `context` but has no parent any more.
+  /// A node that can take focus now: in the focus tree and not disabled. A
+  /// node whose widget left the tree keeps its old `context` but has no parent
+  /// any more; a row that went disabled stays in the tree but refuses focus.
   static bool _attached(FocusNode? node) =>
-      node != null && node.context != null && node.parent != null;
+      node != null &&
+      node.context != null &&
+      node.parent != null &&
+      node.canRequestFocus;
 
   FocusNode? get _target {
     if (_attached(_primary)) return _primary;

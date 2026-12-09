@@ -30,7 +30,9 @@ class SleepTimerRunningView extends ConsumerWidget {
 
   /// "Tắt hẹn giờ": cancels the timer and closes the modal.
   final VoidCallback onOff;
-  final VoidCallback onChange;
+
+  /// "Đổi…". Null = disabled: nothing is loaded, so there is nothing to set.
+  final VoidCallback? onChange;
 
   /// The state to show instead of the live one: the modal is closing, and
   /// the screen keeps its content while the route animates out.

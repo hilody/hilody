@@ -215,10 +215,12 @@ Future<SleepModalHost> pumpSleepModal(
   bool repeatsOne = false,
   Stream<AlbumRun?>? albumRuns,
   SleepTimerState? initial,
+  bool play = true,
 }) async {
   final ui = await pumpWithPlayer(
     tester,
     const SizedBox(),
+    play: play,
     size: size,
     overrides: [
       sleepTimerProvider.overrideWith(FakeSleepTimer.new),
