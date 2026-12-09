@@ -149,6 +149,7 @@ List<Override> sleepEstimates({
   bool noAlbum = false,
   bool repeatsOne = false,
   Stream<AlbumRun?>? albumRuns,
+  int queueTracks = 7,
 }) => [
   currentTrackLeftProvider.overrideWithValue(168),
   currentTrackPlayedProvider.overrideWithValue((played: 12, total: 180)),
@@ -169,7 +170,7 @@ List<Override> sleepEstimates({
   ),
   albumLeftProvider.overrideWithValue(const Duration(minutes: 14)),
   queueLeftProvider.overrideWithValue((
-    tracks: 7,
+    tracks: queueTracks,
     time: const Duration(minutes: 29),
   )),
 ];

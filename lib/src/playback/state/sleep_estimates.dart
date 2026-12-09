@@ -13,6 +13,7 @@ import 'player_ready.dart';
 import 'queue_row_infos.dart';
 import 'queue_totals_provider.dart';
 import 'queue_view_provider.dart';
+import 'sleep_timer_provider.dart';
 
 final _log = Logger('SleepEstimates');
 
@@ -218,6 +219,38 @@ final queueLeftProvider = Provider.autoDispose<QueueLeft?>((ref) {
   return (
     tracks: tracks,
     time: left == null || rest == null ? null : Duration(seconds: left) + rest,
+  );
+});
+
+/// What the short value of a running end-of-queue timer shows: songs left
+/// ([left], null when unknown or repeat one is on: the timer then has no
+/// count) and the queue's length ([total], which sizes the reserved width so
+/// it does not shrink as songs pass).
+typedef QueueEndShort = ({int? left, int total});
+
+/// The figures behind the short value of an end-of-queue timer ("7 bài"), or
+/// null while another kind runs or none does. [left] is the dialog's own
+/// number ([queueLeftProvider]). Only an end-of-queue timer listens to the
+/// queue, and only a change of these two numbers rebuilds a listener: the
+/// per-second time inside [queueLeftProvider] is dropped by the selects.
+final queueEndShortProvider = Provider.autoDispose<QueueEndShort?>((ref) {
+  final waits = ref.watch(
+    sleepTimerProvider.select((s) => s.mode == SleepTimerMode.endOfQueue),
+  );
+  if (!waits) return null;
+  final queue = ref.watch(
+    queueViewProvider.select((v) {
+      final view = v.value;
+      return view == null
+          ? null
+          : (total: view.length, repeatsOne: view.repeat == RepeatMode.one);
+    }),
+  );
+  final left = ref.watch(queueLeftProvider.select((q) => q?.tracks));
+  final total = queue?.total ?? left ?? 0;
+  return (
+    left: queue?.repeatsOne ?? false ? null : left,
+    total: total < (left ?? 0) ? left! : total,
   );
 });
 

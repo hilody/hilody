@@ -4535,10 +4535,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get sleepTimerPillAlbum => 'Album';
 
   @override
-  String get sleepTimerPillQueue => 'Hàng đợi';
+  String get sleepTimerTileQueue => 'Cuối hàng';
 
   @override
-  String get sleepTimerTileQueue => 'Cuối hàng';
+  String sleepTimerKindLeft(String kind, String left) {
+    return '$kind, $left';
+  }
 
   @override
   String get sleepTimerEntryEndTrack => 'hết bài này';

@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/playback/domain/sleep_timer_state.dart';
 import 'package:kanaru/src/playback/ui/sleep_timer/sleep_timer_number_field.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -279,6 +280,19 @@ void main() {
     await tapVisible(tester, find.text('Đổi…'));
     await tapVisible(tester, find.text('Bắt đầu'));
     expect(host.timer.calls, ['startMinutes:24']);
+  });
+
+  testWidgets('the chip of a running end-of-queue timer shows the songs left', (
+    tester,
+  ) async {
+    await pumpSleepModal(
+      tester,
+      initial: runningEndOf(SleepTimerMode.endOfQueue),
+    );
+    await openSleepModal(tester);
+    await tapVisible(tester, find.text('Đổi…'));
+    await tapVisible(tester, find.text('Tuỳ chỉnh…'));
+    expect(find.text('Đang chạy · 7 bài'), findsOneWidget);
   });
 
   group('desktop', () {

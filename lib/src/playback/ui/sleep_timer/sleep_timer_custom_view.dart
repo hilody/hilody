@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../state/sleep_estimates.dart';
 import '../../state/sleep_timer_provider.dart';
 import 'sleep_timer_clock_builder.dart';
 import 'sleep_timer_draft.dart';
@@ -204,11 +205,12 @@ class _RunningChip extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final texts = SleepTimerTexts.of(context);
     final state = ref.watch(sleepTimerProvider);
+    final queue = ref.watch(queueEndShortProvider);
     return KChip(
       dense: true,
       icon: const Icon(KIcons.sleepTimerActive),
       label: Text(
-        texts.l10n.sleepTimerRunningWith(texts.pillLabel(state)),
+        texts.l10n.sleepTimerRunningWith(texts.pillLabel(state, queue: queue)),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

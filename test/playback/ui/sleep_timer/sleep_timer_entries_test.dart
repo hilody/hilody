@@ -138,9 +138,9 @@ void main() {
       (
         'end of queue',
         runningEndOf(SleepTimerMode.endOfQueue),
-        'Queue',
-        'Sleep timer: Pause at the end of the queue',
-        'Sleep timer: end of the queue',
+        '7 tracks',
+        'Sleep timer: Pause at the end of the queue, 7 tracks left',
+        'Sleep timer: end of the queue, 7 tracks left',
         false,
       ),
     ]) {
@@ -168,17 +168,17 @@ void main() {
       final host = await _pump(tester);
       host.timer.set(runningMinutes());
       await tester.pump();
-      expect(tester.widget<KPill>(_pill).widestLabel, '00:00');
+      expect(tester.widget<KPill>(_pill).reservedLabels, ['00:00']);
       host.timer.set(
         runningMinutes(remaining: const Duration(hours: 1, minutes: 5)),
       );
       await tester.pump();
-      expect(tester.widget<KPill>(_pill).widestLabel, '0:00:00');
+      expect(tester.widget<KPill>(_pill).reservedLabels, ['0:00:00']);
       // 720 minutes read "12:00:00": two-digit hours need the wider box.
       host.timer.set(runningMinutes(remaining: const Duration(hours: 12)));
       await tester.pump();
       expect(tester.widget<KPill>(_pill).label, '12:00:00');
-      expect(tester.widget<KPill>(_pill).widestLabel, '00:00:00');
+      expect(tester.widget<KPill>(_pill).reservedLabels, ['00:00:00']);
     });
 
     testWidgets('a tick changes the label; the rest of the screen is idle', (
@@ -366,7 +366,7 @@ void main() {
       ('tracks', runningTracks(), '3 tracks'),
       ('end of track', runningEndOf(SleepTimerMode.endOfTrack), 'Track'),
       ('end of album', runningEndOf(SleepTimerMode.endOfAlbum), 'Album'),
-      ('end of queue', runningEndOf(SleepTimerMode.endOfQueue), 'Queue end'),
+      ('end of queue', runningEndOf(SleepTimerMode.endOfQueue), '7 tracks'),
     ]) {
       testWidgets('$name: the same dot icon, and "$label"', (tester) async {
         final host = await _pump(tester, tile: true);

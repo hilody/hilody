@@ -6874,17 +6874,17 @@ abstract class AppLocalizations {
   /// **'Album'**
   String get sleepTimerPillAlbum;
 
-  /// No description provided for @sleepTimerPillQueue.
-  ///
-  /// In en, this message translates to:
-  /// **'Queue'**
-  String get sleepTimerPillQueue;
-
   /// No description provided for @sleepTimerTileQueue.
   ///
   /// In en, this message translates to:
   /// **'Queue end'**
   String get sleepTimerTileQueue;
+
+  /// No description provided for @sleepTimerKindLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind}, {left}'**
+  String sleepTimerKindLeft(String kind, String left);
 
   /// No description provided for @sleepTimerEntryEndTrack.
   ///

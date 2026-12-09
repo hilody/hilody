@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../foundation/format/time_of_day_text.dart';
@@ -104,47 +105,57 @@ class SleepTimerTexts {
     _ => l10n.sleepTimerEndOfQueue,
   };
 
-  /// What the pill or ring label shows: "23:41", "3 bài", "Bài" / "Album" /
-  /// "Hàng đợi".
-  String pillLabel(SleepTimerState s) => switch (s.mode) {
-    SleepTimerMode.minutes => formatClock(s.remaining, roundUp: true),
-    SleepTimerMode.tracks => l10n.sleepTimerTracksCount(s.tracksLeft),
-    SleepTimerMode.endOfTrack => l10n.sleepTimerPillTrack,
-    SleepTimerMode.endOfAlbum => l10n.sleepTimerPillAlbum,
-    SleepTimerMode.endOfQueue => l10n.sleepTimerPillQueue,
-    null => '',
-  };
+  /// The end of the queue without a count (unknown, or repeat one is on):
+  /// "Cuối hàng".
+  String get queueEndFallback => l10n.sleepTimerTileQueue;
 
-  /// The widest text [pillLabel] takes while this timer run lasts, so what
-  /// shows it keeps its width as the value counts down ("0:00:00" for a
-  /// timer of an hour or more).
-  String widestPillLabel(SleepTimerState s) {
+  /// What the pill, tile or chip shows: "23:41", "3 bài", "Bài" / "Album", and
+  /// for the end of the queue the songs left ("7 bài", the "after N songs"
+  /// text) or [queueEndFallback]. [queue] is [queueEndShortProvider].
+  String pillLabel(SleepTimerState s, {QueueEndShort? queue}) =>
+      switch (s.mode) {
+        SleepTimerMode.minutes => formatClock(s.remaining, roundUp: true),
+        SleepTimerMode.tracks => l10n.sleepTimerTracksCount(s.tracksLeft),
+        SleepTimerMode.endOfTrack => l10n.sleepTimerPillTrack,
+        SleepTimerMode.endOfAlbum => l10n.sleepTimerPillAlbum,
+        SleepTimerMode.endOfQueue =>
+          queue?.left == null
+              ? queueEndFallback
+              : l10n.sleepTimerTracksCount(queue!.left!),
+        null => '',
+      };
+
+  /// Every text [pillLabel] can take while this timer run lasts, so what
+  /// shows it reserves room for the widest and keeps its width as the value
+  /// counts down ("0:00:00" for a timer of an hour or more). For the end of
+  /// the queue: the count with as many digits as the whole queue
+  /// ([queueTotal], so it does not shrink as songs pass; digits are tabular,
+  /// so all 9s are as wide as any number of that length) and
+  /// [queueEndFallback], which repeat one switched on mid-run brings in.
+  ReservedTexts reserved(SleepTimerState s, {int? queueTotal}) {
     switch (s.mode) {
       case SleepTimerMode.minutes:
         final longest = s.setLength > s.remaining ? s.setLength : s.remaining;
-        if (longest >= const Duration(hours: 10)) return '00:00:00';
-        return longest >= const Duration(hours: 1) ? '0:00:00' : '00:00';
+        if (longest >= const Duration(hours: 10)) {
+          return const ReservedTexts(['00:00:00']);
+        }
+        return ReservedTexts([
+          longest >= const Duration(hours: 1) ? '0:00:00' : '00:00',
+        ]);
       case SleepTimerMode.tracks:
-        return l10n.sleepTimerTracksCount(
-          math.max(s.tracksAtStart, s.tracksLeft),
-        );
+        return ReservedTexts([
+          l10n.sleepTimerTracksCount(math.max(s.tracksAtStart, s.tracksLeft)),
+        ]);
+      case SleepTimerMode.endOfQueue:
+        final digits = math.max(queueTotal ?? 0, 1).toString().length;
+        return ReservedTexts([
+          l10n.sleepTimerTracksCount(int.parse('9' * math.min(digits, 9))),
+          queueEndFallback,
+        ]);
       default:
-        return pillLabel(s);
+        return ReservedTexts([pillLabel(s)]);
     }
   }
-
-  /// The caption of the Now Playing tile: [pillLabel], except that the end of
-  /// the queue reads "Cuối hàng", because the queue tile beside it is already
-  /// named "Hàng đợi".
-  String tileCaption(SleepTimerState s) => s.mode == SleepTimerMode.endOfQueue
-      ? l10n.sleepTimerTileQueue
-      : pillLabel(s);
-
-  /// The widest text [tileCaption] takes while this timer run lasts.
-  String widestTileCaption(SleepTimerState s) =>
-      s.mode == SleepTimerMode.endOfQueue
-      ? l10n.sleepTimerTileQueue
-      : widestPillLabel(s);
 
   /// Status of a running timer: "Ngủ sau 23:41" (seconds), or with
   /// [minutePrecision] "Ngủ sau 24 phút" (the node the screen reader reads).
@@ -165,32 +176,52 @@ class SleepTimerTexts {
     };
   }
 
-  String _entryPart(SleepTimerState s, bool minutePrecision) =>
-      switch (s.mode) {
-        SleepTimerMode.minutes => l10n.sleepTimerLeftTime(
-          minutePrecision
-              ? durationWords(_ceilMinutes(s.remaining))
-              : formatClock(s.remaining, roundUp: true),
-        ),
-        SleepTimerMode.tracks => l10n.sleepTimerLeftTracks(s.tracksLeft),
-        SleepTimerMode.endOfTrack => l10n.sleepTimerEntryEndTrack,
-        SleepTimerMode.endOfAlbum => l10n.sleepTimerEntryEndAlbum,
-        SleepTimerMode.endOfQueue => l10n.sleepTimerEntryEndQueue,
-        null => '',
-      };
+  /// "hết hàng đợi, còn 7 bài": the kind stays named, the count is added when
+  /// known.
+  String _withQueueLeft(String kind, QueueEndShort? queue) =>
+      queue?.left == null
+      ? kind
+      : l10n.sleepTimerKindLeft(kind, leftTracks(queue!.left!));
+
+  String _entryPart(
+    SleepTimerState s,
+    bool minutePrecision, [
+    QueueEndShort? queue,
+  ]) => switch (s.mode) {
+    SleepTimerMode.minutes => l10n.sleepTimerLeftTime(
+      minutePrecision
+          ? durationWords(_ceilMinutes(s.remaining))
+          : formatClock(s.remaining, roundUp: true),
+    ),
+    SleepTimerMode.tracks => l10n.sleepTimerLeftTracks(s.tracksLeft),
+    SleepTimerMode.endOfTrack => l10n.sleepTimerEntryEndTrack,
+    SleepTimerMode.endOfAlbum => l10n.sleepTimerEntryEndAlbum,
+    SleepTimerMode.endOfQueue => _withQueueLeft(
+      l10n.sleepTimerEntryEndQueue,
+      queue,
+    ),
+    null => '',
+  };
 
   /// Tooltip / label of an entry button: "Hẹn giờ ngủ" while off, else
   /// "Hẹn giờ ngủ: còn 23:41" (with [minutePrecision] "còn 24 phút"), plus
   /// "(tạm dừng đếm)" while the count is held.
-  String entryLabel(SleepTimerState s, {bool minutePrecision = false}) {
+  String entryLabel(
+    SleepTimerState s, {
+    bool minutePrecision = false,
+    QueueEndShort? queue,
+  }) {
     if (!s.active) return l10n.playbackSleepTimer;
-    final text = l10n.sleepTimerEntryRunning(_entryPart(s, minutePrecision));
+    final text = l10n.sleepTimerEntryRunning(
+      _entryPart(s, minutePrecision, queue),
+    );
     return s.countingPaused ? '$text ${l10n.sleepTimerHeldSuffix}' : text;
   }
 
   /// Desktop tooltip of a running timer: "Hẹn giờ ngủ: Ngủ sau 23:41".
-  String entryStatusTooltip(SleepTimerState s) => s.active
-      ? l10n.sleepTimerEntryRunning(statusText(s))
+  String entryStatusTooltip(SleepTimerState s, {QueueEndShort? queue}) =>
+      s.active
+      ? l10n.sleepTimerEntryRunning(_withQueueLeft(statusText(s), queue))
       : l10n.playbackSleepTimer;
 
   /// Label of the ⋮ item: "Hẹn giờ ngủ · còn 23:41".
@@ -198,4 +229,19 @@ class SleepTimerTexts {
       s.active
       ? l10n.sleepTimerMenuRunning(_entryPart(s, minutePrecision))
       : l10n.playbackSleepTimer;
+}
+
+/// The texts a running timer's short value reserves room for. It has value
+/// equality, so a `select` returning it rebuilds only when the texts change.
+class ReservedTexts {
+  const ReservedTexts(this.texts);
+
+  final List<String> texts;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReservedTexts && listEquals(other.texts, texts);
+
+  @override
+  int get hashCode => Object.hashAll(texts);
 }

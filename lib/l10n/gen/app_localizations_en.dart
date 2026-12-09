@@ -4944,10 +4944,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sleepTimerPillAlbum => 'Album';
 
   @override
-  String get sleepTimerPillQueue => 'Queue';
+  String get sleepTimerTileQueue => 'Queue end';
 
   @override
-  String get sleepTimerTileQueue => 'Queue end';
+  String sleepTimerKindLeft(String kind, String left) {
+    return '$kind, $left';
+  }
 
   @override
   String get sleepTimerEntryEndTrack => 'end of this track';
