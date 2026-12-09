@@ -2,6 +2,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/domain/install/held_package.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/package/plugin_manifest.dart';
@@ -44,7 +45,7 @@ class PackageBody extends StatelessWidget {
             icon: KIcons.permission,
             tone: KInlineNoticeTone.errorFilled,
             title: l10n.pluginsPkgProTitle,
-            message: l10n.pluginsFreeStreamingLimit,
+            message: l10n.pluginsFreeStreamingLimit(freeStreamingLimit),
           ),
         if (c.phase == PackagePhase.loading)
           InstallProgress(progress: c.progress, kind: c.subject.kind),

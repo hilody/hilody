@@ -76,7 +76,9 @@ Future<PageRig> openSourcePage(
     settings: store,
     history: history,
     configMissing: configMissing,
-    store: const {'plugins.streamingSlot': sourceId},
+    store: const {
+      'plugins.streamingSlot': [sourceId],
+    },
     rows: OnlineTestRows(scripts),
     overrides: [
       pluginRunnerProvider.overrideWithValue(runner),

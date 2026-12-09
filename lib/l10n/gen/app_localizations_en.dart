@@ -7370,8 +7370,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pluginsAlertLabel => 'Has a problem';
 
   @override
-  String get pluginsFreeStreamingLimit =>
-      'The Free edition installs only one music source plugin. Remove the current one to install this.';
+  String pluginsFreeStreamingLimit(int limit) {
+    return 'The Free edition installs $limit music source plugins. Remove one to install this.';
+  }
 
   @override
   String get pluginsKindLyrics => 'Lyrics';
@@ -11252,8 +11253,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineSourcesLockedHint => 'Needs Hilody Pro';
 
   @override
-  String get onlineSourcesFreeLine =>
-      'The Free version uses one music source. Pro uses several.';
+  String onlineSourcesFreeLine(int limit) {
+    return 'The Free version uses $limit music sources. Pro has no limit.';
+  }
 
   @override
   String get onlineSourcesEmpty => 'No music sources yet.';

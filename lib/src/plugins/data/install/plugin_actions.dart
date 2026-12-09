@@ -21,7 +21,7 @@ import 'update_all.dart';
 import 'updater.dart';
 import 'write_queue.dart';
 
-String? _noPreferredSource() => null;
+List<String> _noRecentSources() => const [];
 
 /// Every action of the plugin store the screens call, wired to one queue.
 class PluginActions {
@@ -39,13 +39,13 @@ class PluginActions {
     required bool Function() streamingUnlocked,
     required Future<List<RestoreCandidate>> startupRestore,
     required Future<List<RestoreCandidate>?> Function() findMissing,
-    String? Function() streamingPreferred = _noPreferredSource,
+    List<String> Function() streamingRecent = _noRecentSources,
   }) {
     gate = StreamingGate(
       rows: rows,
       files: files,
       unlocked: streamingUnlocked,
-      preferred: streamingPreferred,
+      recent: streamingRecent,
       activity: activity,
     );
     activity.awaitStartupScan(startupRestore);

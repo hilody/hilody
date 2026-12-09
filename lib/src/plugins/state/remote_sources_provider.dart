@@ -61,7 +61,7 @@ final remoteSourcesProvider = Provider<RemoteSources>((ref) {
   final activity = ref.watch(pluginActivityProvider).value;
   if (rows == null) return RemoteSources.unknown;
   final unlocked = ref.watch(pluginStreamingUnlockedProvider);
-  final preferred = ref.watch(streamingSlotPreferenceProvider);
+  final recent = ref.watch(streamingSlotPreferenceProvider);
   final locked = activity == null
       ? const <String>{}
       : lockedStreamingIds(
@@ -71,7 +71,7 @@ final remoteSourcesProvider = Provider<RemoteSources>((ref) {
               if (row.isLive) row.installId,
           ],
           missingIds: activity.missing.keys.toSet(),
-          preferred: preferred,
+          recent: recent,
         );
   return RemoteSources({
     for (final row in rows)

@@ -1,69 +1,81 @@
-/// The Free one-music-source rule: without Pro only one streaming plugin may
-/// work. One function decides who holds that slot, for the install gate, the
-/// alerts and the store list alike.
+/// How many streaming plugins may work without Pro. The only place that holds
+/// the number; texts take it as a parameter.
+const freeStreamingLimit = 2;
+
+/// The Free music-source rule: without Pro only [freeStreamingLimit]
+/// streaming plugins may work. One function decides who holds those slots, for
+/// the install gate, the alerts, the store list and the sources list alike.
 ///
-/// The holder is the oldest live streaming plugin whose package folder is
-/// there ([liveStreamingIds] are oldest first, [missingIds] the ones whose
-/// folder is gone); when none has a folder, the oldest live streaming plugin.
-/// A plugin restored later never displaces a working one, unless it is the
-/// last-used ([preferred]) source.
-///
-/// [preferred] is the streaming plugin the user used last: when it is live and
-/// its folder is there it holds the slot instead; otherwise (null, removed,
-/// folder gone) the oldest-first rule above decides.
-String? streamingSlotHolder(
+/// Slots go, in this order, to
+///  1. [recent]: the sources the user used last, newest first, when live and
+///     their package folder is there;
+///  2. the other live plugins whose folder is there, oldest first
+///     ([liveStreamingIds] are oldest first);
+///  3. the live plugins whose folder is gone ([missingIds]), oldest first.
+/// A plugin whose folder is gone still takes a slot, so removing and
+/// restoring files cannot get round the limit. Ids repeated in either input
+/// count once; ids in [recent] that are not live are ignored.
+Set<String> streamingSlotHolders(
   Iterable<String> liveStreamingIds,
   Set<String> missingIds, {
-  String? preferred,
+  List<String> recent = const [],
 }) {
-  if (preferred != null &&
-      !missingIds.contains(preferred) &&
-      liveStreamingIds.contains(preferred)) {
-    return preferred;
+  final live = liveStreamingIds.toSet();
+  final holders = <String>{};
+  bool take(String id) {
+    if (holders.length < freeStreamingLimit) holders.add(id);
+    return holders.length < freeStreamingLimit;
   }
-  String? oldest;
-  for (final id in liveStreamingIds) {
-    oldest ??= id;
-    if (!missingIds.contains(id)) return id;
+
+  for (final id in recent) {
+    if (live.contains(id) && !missingIds.contains(id) && !take(id)) {
+      return holders;
+    }
   }
-  return oldest;
+  for (final id in live) {
+    if (!missingIds.contains(id) && !take(id)) return holders;
+  }
+  for (final id in live) {
+    if (!take(id)) return holders;
+  }
+  return holders;
 }
 
 /// The streaming plugins in [liveStreamingIds] that may not work now: all but
-/// the slot holder, none with Pro.
+/// the slot holders, none with Pro.
 Set<String> lockedStreamingIds({
   required bool unlocked,
   required Iterable<String> liveStreamingIds,
   Set<String> missingIds = const {},
-  String? preferred,
+  List<String> recent = const [],
 }) {
   if (unlocked) return const {};
-  final holder = streamingSlotHolder(
+  final holders = streamingSlotHolders(
     liveStreamingIds,
     missingIds,
-    preferred: preferred,
+    recent: recent,
   );
   return {
     for (final id in liveStreamingIds)
-      if (id != holder) id,
+      if (!holders.contains(id)) id,
   };
 }
 
 /// Whether the streaming plugin [installId] may be written (installed,
-/// updated, repaired, restored): always with Pro, else only when it holds the
-/// slot or nobody does. The holder's own update or repair is never blocked.
+/// updated, repaired, restored): always with Pro, else only when it holds a
+/// slot or a slot is free. A holder's own update or repair is never blocked.
 bool streamingInstallAllowed({
   required bool unlocked,
   required String installId,
   required Iterable<String> liveStreamingIds,
   Set<String> missingIds = const {},
-  String? preferred,
+  List<String> recent = const [],
 }) {
   if (unlocked) return true;
-  final holder = streamingSlotHolder(
+  final holders = streamingSlotHolders(
     liveStreamingIds,
     missingIds,
-    preferred: preferred,
+    recent: recent,
   );
-  return holder == null || holder == installId;
+  return holders.contains(installId) || holders.length < freeStreamingLimit;
 }

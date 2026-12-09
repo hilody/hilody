@@ -13,7 +13,7 @@ import '../../support/icon_button_finders.dart';
 import '../../support/kanaru_ui_finders.dart';
 import 'sources_sheet_support.dart';
 
-const freeLine = 'Bản Free dùng một nguồn nhạc. Pro dùng nhiều nguồn.';
+const freeLine = 'Bản Free dùng 2 nguồn nhạc. Pro không giới hạn.';
 
 const audius = TestSource('id-audius', 'Audius');
 const youtube = TestSource('id-youtube', 'YouTube');
@@ -104,7 +104,7 @@ void main() {
           preferred: youtube.id,
         );
         await env.open(tester);
-        expect(find.text('Pro'), findsNWidgets(3));
+        expect(find.text('Pro'), findsNWidgets(2));
         expect(byIconButton('Ghim lên đầu'), findsNothing);
         expect(find.text(freeLine), findsOneWidget);
 
@@ -128,15 +128,27 @@ void main() {
     ) async {
       final env = await pumpSheet(
         tester,
-        sources: [audius, youtube],
+        sources: [audius, youtube, soundcloud],
         preferred: youtube.id,
       );
       await env.open(tester);
-      await tester.tap(byIconButton('Cài đặt Audius'));
+      // Holders are YouTube (recent) and Audius (oldest): SoundCloud is locked.
+      expect(find.text('Pro'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.ancestor(
+            of: find.text('SoundCloud'),
+            matching: find.byType(SelectionRow),
+          ),
+          matching: find.text('Pro'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(byIconButton('Cài đặt SoundCloud'));
       await tester.pumpAndSettle();
       expect(
         env.locationWithQuery,
-        '/settings/plugins/p/id-audius?section=config',
+        '/settings/plugins/p/id-soundcloud?section=config',
       );
       expect(env.results, [SourcesSheetResult.navigated]);
     });
@@ -162,6 +174,7 @@ void main() {
         tester,
         sources: [
           audius,
+          youtube,
           const TestSource('id-zing', 'ZingMP3', missingField: 'Cookie phiên'),
         ],
         preferred: audius.id,
@@ -425,13 +438,13 @@ void main() {
     testWidgets('a license change locks and unlocks rows', (tester) async {
       final env = await pumpSheet(
         tester,
-        sources: [audius, youtube],
+        sources: [audius, youtube, soundcloud],
         unlocked: true,
         preferred: audius.id,
       );
       await env.open(tester);
       expect(find.text('Pro'), findsNothing);
-      expect(byIconButton('Ghim lên đầu'), findsNWidgets(2));
+      expect(byIconButton('Ghim lên đầu'), findsNWidgets(3));
       await env.setUnlocked(tester, false);
       expect(find.text('Pro'), findsOneWidget);
       expect(byIconButton('Ghim lên đầu'), findsNothing);

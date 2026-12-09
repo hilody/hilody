@@ -89,7 +89,7 @@ final startGuardWaitProvider = Provider<Duration>(
 );
 
 /// The install ids the player's own gate locks now (Pro state, folders on
-/// disk, last-used source): what the start guard asks. A provider so a screen
+/// disk, last-used sources): what the start guard asks. A provider so a screen
 /// test can answer it without the plugin services behind it.
 final startLockedIdsProvider = Provider<Future<Set<String>> Function()>(
   (ref) =>

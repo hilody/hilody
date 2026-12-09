@@ -41,11 +41,12 @@ class _Free implements LicenseService {
 }
 
 /// The proxy asks the real Free gate (through `onlineStreamingLocksProvider`),
-/// so the last-used source holds the slot without any proxy code.
+/// so the last-used sources hold the slots without any proxy code.
 void main() {
   late ProviderContainer container;
   late String a;
   late String b;
+  late String c;
 
   setUp(() async {
     final db = openTestDb();
@@ -88,24 +89,30 @@ void main() {
     // reuse-ok: test-real-sleep: setup: installed_at is a millisecond clock of the real database rows: the second install must be strictly newer
     await Future<void>.delayed(const Duration(milliseconds: 5));
     b = await install('newer');
+    // reuse-ok: test-real-sleep: setup: installed_at is a millisecond clock of the real database rows: the third install must be strictly newer
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    c = await install('newest');
   });
 
   Future<Set<String>> locked() =>
       container.read(onlineStreamingLocksProvider)();
 
   test(
-    'without a preference the oldest streaming install is allowed',
+    'without a preference the two oldest streaming installs are allowed',
     () async {
-      expect(await locked(), {b});
+      expect(await locked(), {c});
     },
   );
 
-  test('the last-used install holds the slot: A locked, B allowed', () async {
-    await container
-        .read(streamingSlotPreferenceNotifierProvider.notifier)
-        .set(b);
-    expect(container.read(streamingSlotPreferenceProvider), b);
+  test('the two last-used installs hold the slots', () async {
+    final notifier = container.read(
+      streamingSlotPreferenceNotifierProvider.notifier,
+    );
+    await notifier.set([c, b]);
+    expect(container.read(streamingSlotPreferenceProvider), [c, b]);
     expect(await locked(), {a});
+    await notifier.set([c]);
+    expect(await locked(), {b});
   });
 
   test(
@@ -121,13 +128,13 @@ void main() {
       );
       await container
           .read(streamingSlotPreferenceNotifierProvider.notifier)
-          .set(a);
+          .set([c, a]);
       expect(await gate.locked(a), GateAnswer.free);
       expect(await gate.locked(b), GateAnswer.locked);
 
       await container
           .read(streamingSlotPreferenceNotifierProvider.notifier)
-          .set(b);
+          .set([c, b]);
       // Inside the window the old answer may still stand: not a contract.
       clock.advance(limits.gateReuse + const Duration(milliseconds: 1));
       expect(await gate.locked(b), GateAnswer.free);
@@ -144,7 +151,12 @@ void main() {
       lockedIds: container.read(onlineStreamingLocksProvider),
     );
     addTearDown(port.close);
-    // Without a preference B is the locked install (see the first test).
+    // Without a preference the third install is the locked one; here B is
+    // locked because the two last-used installs are A and C.
+    await container.read(streamingSlotPreferenceNotifierProvider.notifier).set([
+      c,
+      a,
+    ]);
     final playable = await port.urlFor(
       RemoteTrackRef(
         sourceId: 1,

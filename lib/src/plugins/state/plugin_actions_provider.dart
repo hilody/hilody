@@ -10,12 +10,13 @@ import 'plugin_services_provider.dart';
 import 'plugin_store_providers.dart';
 import 'streaming_slot_preference.dart';
 
-/// The Pro feature that lifts the Free one-music-source rule.
+/// The Pro feature that lifts the Free music-source limit.
 const multiStreamingFeature = ProFeature('plugins.multi-streaming');
 
-/// Whether more than one streaming plugin may work, for the screens. It
-/// follows the license's `changes` through `proFeatureStatusProvider`, so a
-/// purchase or an expiry while the app runs updates the screens.
+/// Whether more than the Free limit of streaming plugins may work, for the
+/// screens. It follows the license's `changes` through
+/// `proFeatureStatusProvider`, so a purchase or an expiry while the app runs
+/// updates the screens.
 final pluginStreamingUnlockedProvider = Provider<bool>(
   (ref) =>
       ref.watch(proFeatureStatusProvider(multiStreamingFeature)) ==
@@ -42,7 +43,7 @@ final pluginActionsProvider = Provider<PluginActions>((ref) {
     streamingUnlocked: () =>
         ref.read(proFeatureStatusProvider(multiStreamingFeature)) ==
         LicenseStatus.granted,
-    streamingPreferred: () => ref.read(streamingSlotPreferenceProvider),
+    streamingRecent: () => ref.read(streamingSlotPreferenceProvider),
     startupRestore: services.startupRestore,
     findMissing: services.findMissingPackages,
   );

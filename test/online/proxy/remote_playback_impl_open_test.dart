@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/playback/domain/playable.dart';
 import 'package:kanaru/src/playback/domain/remote_playback.dart';
+import 'package:kanaru/src/plugins/domain/install/free_rule.dart';
 
+import '../../playback/support/manual_open_clock.dart';
 import 'support/impl_rig.dart';
 import 'support/sniff_bytes.dart';
 
@@ -24,6 +26,38 @@ void main() {
     final (partial, tail) = await rig.get(u, range: 'bytes=9000-');
     expect(partial, 206);
     expect(tail, body.sublist(9000));
+  });
+
+  test('the second Free source opens, the third is refused', () async {
+    // The gate answers what the Free rule says for the installs, as the
+    // app's gate does: the world's install is the second or the third one.
+    final u = await rig.url();
+    rig.w.locked = lockedStreamingIds(
+      unlocked: false,
+      liveStreamingIds: ['plugin-first', rig.w.installId],
+    );
+    expect(rig.w.locked, isEmpty);
+    final options = await rig.open(u);
+    expect(options?.format, 'mp3');
+    final (status, bytes) = await rig.get(u);
+    expect(status, 200);
+    expect(bytes, body);
+
+    final other = await rig.url(locator: 'song-2');
+    rig.w.locked = lockedStreamingIds(
+      unlocked: false,
+      liveStreamingIds: ['plugin-first', 'plugin-second', rig.w.installId],
+    );
+    expect(rig.w.locked, {rig.w.installId});
+    // The gate keeps an answer for its reuse window.
+    (rig.w.clock as ManualOpenClock).advance(
+      implLimits.gateReuse + const Duration(seconds: 1),
+    );
+    expect(await rig.open(other), isNull);
+    expect(
+      (await rig.port.failureOf(other))?.kind,
+      RemoteFailureKind.proLocked,
+    );
   });
 
   test('a reinstall refuses the old URL and hands out a new one', () async {

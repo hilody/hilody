@@ -99,7 +99,7 @@ void main() {
     expect(u.needsReview.length, 1);
   });
 
-  test('a streaming plugin without the slot is no update', () async {
+  test('a streaming plugin without a slot is no update', () async {
     final entry = {
       'type': 'streaming',
       'version': 2,
@@ -108,9 +108,10 @@ void main() {
     await setUpRepo([
       {'slug': 'a', ...entry},
       {'slug': 'b', ...entry},
+      {'slug': 'c', ...entry},
     ]);
     await h.started();
-    for (final s in ['a', 'b']) {
+    for (final s in ['a', 'b', 'c']) {
       await h.container
           .read(pluginRowsProvider)
           .installOrRevive(
@@ -125,12 +126,12 @@ void main() {
 
     final u = await updates();
 
-    expect([for (final x in u.silent) x.entry.slug], ['a']);
-    expect(u.count, 1);
+    expect([for (final x in u.silent) x.entry.slug], ['a', 'b']);
+    expect(u.count, 2);
   });
 
   test(
-    'a streaming plugin without the slot follows the last-used source',
+    'a streaming plugin without a slot follows the last-used sources',
     () async {
       final entry = {
         'type': 'streaming',
@@ -140,9 +141,10 @@ void main() {
       await setUpRepo([
         {'slug': 'a', ...entry},
         {'slug': 'b', ...entry},
+        {'slug': 'c', ...entry},
       ]);
       await h.started();
-      for (final s in ['a', 'b']) {
+      for (final s in ['a', 'b', 'c']) {
         await h.container
             .read(pluginRowsProvider)
             .installOrRevive(
@@ -155,11 +157,16 @@ void main() {
             );
       }
 
-      await h.settings.write('plugins.streamingSlot', repoInstallId(_url, 'b'));
+      await h.settings.write('plugins.streamingSlot', [
+        repoInstallId(_url, 'c'),
+        repoInstallId(_url, 'b'),
+      ]);
       final u = await updates();
 
-      expect([for (final x in u.silent) x.entry.slug], ['b']);
-      expect(u.count, 1);
+      expect([
+        for (final x in u.silent) x.entry.slug,
+      ], unorderedEquals(['b', 'c']));
+      expect(u.count, 2);
     },
   );
 

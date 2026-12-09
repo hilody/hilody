@@ -121,7 +121,7 @@ class InstallHarness {
       catalogs: catalogs,
       runGate: runGate,
       streamingUnlocked: () => unlocked,
-      streamingPreferred: () => preferred,
+      streamingRecent: () => recent,
       startupRestore: restore.future,
       findMissing: () =>
           queue.run(sweeper.findMissing, onError: (_, _) => null),
@@ -130,8 +130,9 @@ class InstallHarness {
 
   bool unlocked;
 
-  /// The streaming plugin used last, read by the gate at every check.
-  String? preferred;
+  /// The streaming plugins used last, newest first, read by the gate at every
+  /// check.
+  List<String> recent = const [];
   var now = 1000;
   final zips = <String, Uint8List>{};
   Uint8List pickedBytes = validZip();

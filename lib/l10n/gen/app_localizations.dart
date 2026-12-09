@@ -10440,8 +10440,8 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsFreeStreamingLimit.
   ///
   /// In en, this message translates to:
-  /// **'The Free edition installs only one music source plugin. Remove the current one to install this.'**
-  String get pluginsFreeStreamingLimit;
+  /// **'The Free edition installs {limit} music source plugins. Remove one to install this.'**
+  String pluginsFreeStreamingLimit(int limit);
 
   /// No description provided for @pluginsKindLyrics.
   ///
@@ -16056,8 +16056,8 @@ abstract class AppLocalizations {
   /// No description provided for @onlineSourcesFreeLine.
   ///
   /// In en, this message translates to:
-  /// **'The Free version uses one music source. Pro uses several.'**
-  String get onlineSourcesFreeLine;
+  /// **'The Free version uses {limit} music sources. Pro has no limit.'**
+  String onlineSourcesFreeLine(int limit);
 
   /// No description provided for @onlineSourcesEmpty.
   ///

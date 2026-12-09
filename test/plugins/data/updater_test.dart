@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/plugins/domain/install/install_result.dart';
 
+import '../domain/plugin_test_support.dart';
+import '../fixtures/zip_builders.dart';
 import 'install_test_support.dart';
 import 'services_test_support.dart';
 
@@ -33,6 +37,55 @@ void main() {
     expect((await h.rows.liveById(id))!.version, 4);
     expect(h.actions.activity.snapshot.updating, isEmpty);
   });
+
+  test(
+    'a streaming plugin past the Free limit is not updated from its repository',
+    () async {
+      const url = 'https://repo2.example.com/plugins.json';
+      final metadata = streamingManifest()['metadata']! as Map<String, Object?>;
+      final entry = {
+        'type': 'streaming',
+        'hosts': metadata['hosts'],
+        'version': 1,
+      };
+      Uint8List zipAt(int version) => validZip(
+        manifest: {
+          ...streamingManifest(),
+          'metadata': {...metadata, 'version': version},
+        },
+        extra: {'src/stream.js': 'x'},
+      );
+      final repo = await h.addRepo(
+        {'one': entry, 'two': entry, 'three': entry},
+        zip: zipAt(1),
+        url: url,
+      );
+      h.unlocked = true;
+      final ids = [
+        for (final slug in ['one', 'two', 'three'])
+          await h.installFromRepo(repo, slug, repoUrl: url),
+      ];
+      h.unlocked = false;
+      await h.setCatalog(repo, {
+        for (final slug in ['one', 'two', 'three'])
+          slug: {...entry, 'version': 2},
+      }, url: url);
+      for (final slug in ['one', 'two', 'three']) {
+        h.zips['https://cdn.example.com/$slug/plugin.zip'] = zipAt(2);
+      }
+
+      expect(
+        failureOf(await h.actions.updater.update(ids[2])),
+        InstallFailure.proRequired,
+      );
+      expect((await h.rows.liveById(ids[2]))!.version, 1);
+      for (final id in ids.take(2)) {
+        final result = await h.actions.updater.update(id);
+        expect((result as Installed).outcome, InstallOutcome.updated);
+        expect((await h.rows.liveById(id))!.version, 2);
+      }
+    },
+  );
 
   test('no newer version and a gone entry', () async {
     final (repo, id) = await installedV3();

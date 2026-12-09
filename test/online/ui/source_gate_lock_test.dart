@@ -4,17 +4,23 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../screens/plugins/support/page_fixtures.dart';
 import 'online_ui_support.dart';
 
-/// Free, two sources, the other one holds the slot: [sourceId] is locked.
+/// Free, three sources, the other two were used last: [sourceId] is locked.
 Future<OnlineHarness> _pumpLocked(
   WidgetTester tester, {
   bool activityKnown = true,
 }) => pumpOnline(
   tester,
-  store: {'plugins.streamingSlot': 'id-other'},
+  store: {
+    'plugins.streamingSlot': ['id-other', 'id-other2'],
+  },
   unlocked: false,
   installed: Stream.value([
     audiusInstalled(),
     pageRow(name: 'Other', kind: 'streaming').copyWith(installId: 'id-other'),
+    pageRow(
+      name: 'Other 2',
+      kind: 'streaming',
+    ).copyWith(installId: 'id-other2'),
   ]),
   activity: activityKnown ? null : const Stream.empty(),
 );
