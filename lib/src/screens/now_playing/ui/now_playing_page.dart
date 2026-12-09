@@ -104,11 +104,15 @@ class _NowPlayingPageState extends ConsumerState<NowPlayingPage> {
       _leaveAfterFrame();
       return const SizedBox.shrink();
     }
-    return MobileNowPlaying(
-      onClose: _close,
-      flight: _flight,
-      onQueue: () => showQueueSheet(context, from: _flight),
-      onOpenLyrics: _openLyrics,
+    // Esc closes it as ⌄ does: a window under 1200 dp can have a keyboard.
+    return KModalEscScope(
+      onDismiss: _close,
+      child: MobileNowPlaying(
+        onClose: _close,
+        flight: _flight,
+        onQueue: () => showQueueSheet(context, from: _flight),
+        onOpenLyrics: _openLyrics,
+      ),
     );
   }
 }
