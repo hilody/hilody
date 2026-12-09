@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
+import 'setup_row_frame.dart' show SetupRowSlot;
 import '../k_help_icon.dart';
 import 'setup_section_pulse.dart';
 
@@ -168,7 +169,14 @@ class SetupCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: children,
+        children: [
+          for (var i = 0; i < children.length; i++)
+            SetupRowSlot(
+              first: i == 0,
+              last: i == children.length - 1,
+              child: children[i],
+            ),
+        ],
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/src/widgets/setup/setup_row_frame.dart';
 import 'package:flutter/services.dart';
+import 'package:kanaru_ui/kanaru_ui.dart' show SetupCard;
 import 'package:kanaru_ui/src/widgets/k_focus_ring.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -128,5 +129,48 @@ void main() {
       );
       handle.dispose();
     });
+  });
+
+  testWidgets('in a card the ring of the top and bottom rows follows the '
+      "card's rounded corners and sits inside the row", (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        SetupCard(
+          children: [
+            for (final t in ['top', 'middle', 'bottom'])
+              SetupRowFrame(title: Text(t), onTap: () {}),
+          ],
+        ),
+      ),
+    );
+    final rings = <String, KFocusRing>{};
+    for (final t in ['top', 'middle', 'bottom']) {
+      rings[t] = tester.widget<KFocusRing>(
+        find.ancestor(of: find.text(t), matching: find.byType(KFocusRing)),
+      );
+    }
+    expect(rings['top']!.radius.topLeft.x, greaterThan(0));
+    expect(rings['top']!.radius.bottomLeft, Radius.zero);
+    expect(rings['middle']!.radius, BorderRadius.zero);
+    expect(rings['bottom']!.radius.bottomRight.x, greaterThan(0));
+    expect(rings['bottom']!.radius.topLeft, Radius.zero);
+    for (final r in rings.values) {
+      expect(r.inset, lessThan(0), reason: 'drawn inside the card edge');
+    }
+  });
+
+  testWidgets('a row outside a card keeps its square ring on the edge', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(SetupRowFrame(title: const Text('alone'), onTap: () {})),
+    );
+    final ring = tester.widget<KFocusRing>(
+      find.ancestor(of: find.text('alone'), matching: find.byType(KFocusRing)),
+    );
+    expect(ring.radius, BorderRadius.zero);
+    expect(ring.inset, 0);
   });
 }

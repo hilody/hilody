@@ -78,6 +78,42 @@ class SetupRowFrame extends StatefulWidget {
   State<SetupRowFrame> createState() => _SetupRowFrameState();
 }
 
+/// Where a row sits in its [SetupCard], so a row at the card's top or bottom
+/// edge draws its keyboard ring with the card's rounded corner instead of a
+/// square one the card's clip would cut.
+class SetupRowSlot extends InheritedWidget {
+  const SetupRowSlot({
+    super.key,
+    required this.first,
+    required this.last,
+    required super.child,
+  });
+
+  final bool first;
+  final bool last;
+
+  /// Corner radius of the ring: [KRadius.lg] less the 2 dp the ring is drawn
+  /// inside the row, at the card's edges only.
+  static BorderRadius ringRadius(BuildContext context) {
+    final slot = context.dependOnInheritedWidgetOfExactType<SetupRowSlot>();
+    if (slot == null) return BorderRadius.zero;
+    const corner = Radius.circular(18);
+    return BorderRadius.vertical(
+      top: slot.first ? corner : Radius.zero,
+      bottom: slot.last ? corner : Radius.zero,
+    );
+  }
+
+  /// How far inside the row the ring is drawn (negative = inside): in a card
+  /// only, where its edges clip.
+  static double ringInset(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<SetupRowSlot>() == null ? 0 : -2;
+
+  @override
+  bool updateShouldNotify(SetupRowSlot oldWidget) =>
+      first != oldWidget.first || last != oldWidget.last;
+}
+
 class _SetupRowFrameState extends State<SetupRowFrame> {
   bool _focused = false;
 
@@ -176,7 +212,8 @@ class _SetupRowFrameState extends State<SetupRowFrame> {
               onFocusChange: (v) => setState(() => _focused = v),
               child: KFocusRing(
                 focused: _focused,
-                radius: BorderRadius.zero,
+                radius: SetupRowSlot.ringRadius(context),
+                inset: SetupRowSlot.ringInset(context),
                 child: content,
               ),
             ),
