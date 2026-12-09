@@ -106,6 +106,8 @@ extension _Events on PlayerController {
     _handedSkip = null;
     _loadedOk = false;
     _duration = null;
+    _heldDurationMs = _handedDurationMs;
+    _handedDurationMs = null;
     _atEnd = false;
     _position = Duration.zero;
     _startAt = Duration.zero;

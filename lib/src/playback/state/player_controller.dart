@@ -24,6 +24,7 @@ import '../domain/playback_focus.dart';
 import '../domain/track_title_lookup.dart';
 import '../domain/playback_notice.dart';
 import '../domain/playback_settings.dart';
+import '../domain/playback_loading.dart';
 import '../domain/playback_views.dart';
 import '../domain/sleep_stop_policy.dart';
 import '../domain/queue_logic.dart' hide remove, move, undo, enqueue;
@@ -36,6 +37,7 @@ import 'session_restore.dart';
 
 part 'player_controller_cut.dart';
 part 'player_controller_events.dart';
+part 'player_controller_loading.dart';
 part 'player_controller_reconcile.dart';
 part 'player_controller_remote.dart';
 part 'player_controller_session.dart';
@@ -83,8 +85,13 @@ class PlayerController implements PlaybackCommands {
     /// progress is measured on; tests drive both by hand.
     Timer Function(Duration, void Function())? stallTicker,
     int Function()? monotonicMs,
+
+    /// Makes the one-shot timers of the loading state (0.5 s, 10 s); tests
+    /// fire them by hand.
+    Timer Function(Duration, void Function())? loadingTimer,
   }) : _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
        _oneShot = oneShot ?? Timer.new,
+       _loadingTimer = loadingTimer ?? Timer.new,
        _stallTicker = stallTicker ?? ((d, f) => Timer.periodic(d, (_) => f())),
        _mono = monotonicMs ?? _stopwatchMs(),
        _periodic = periodic ?? ((d, f) => Timer.periodic(d, (_) => f())),
@@ -127,6 +134,20 @@ class PlayerController implements PlaybackCommands {
   final Timer Function(Duration, void Function()) _oneShot;
   final Timer Function(Duration, void Function()) _stallTicker;
   final int Function() _mono;
+  final Timer Function(Duration, void Function()) _loadingTimer;
+
+  // Loading state (see player_controller_loading.dart). [_sounding] is the
+  // engine's sound; [_ldSerial] changes when a silence ends, so a late timer
+  // of an older one does nothing.
+  bool _sounding = false;
+  bool _ldActive = false;
+  bool _ldShown = false;
+  bool _ldGrace = false;
+  int? _ldEntry;
+  int? _ldSoundedFor;
+  int _ldSerial = 0;
+  Timer? _ldShowTimer;
+  Timer? _ldSlowTimer;
 
   // Stall check state (see player_controller_stall.dart).
   Timer? _stallTimer;
@@ -237,8 +258,12 @@ class PlayerController implements PlaybackCommands {
   bool _cutChecking = false;
   ({String installId, int count})? _cutsInRow;
 
-  /// Duration of a remote current that is not opened (restore, paused browse).
+  /// Length the source gave for the current entry while its file is not open
+  /// (restore, paused browse, a load under way).
   int? _heldDurationMs;
+
+  /// Length of the entry handed over as next, for when it becomes current.
+  int? _handedDurationMs;
 
   /// Entries skipped on the way to the handed-over next, announced when the
   /// engine really gets there.
@@ -253,6 +278,7 @@ class PlayerController implements PlaybackCommands {
   final _view = ReplayStream<QueueView>(const QueueView());
   final _pos = ReplayStream<PlaybackPosition>(PlaybackPosition.none);
   final _transport = ReplayStream<TransportView>(const TransportView());
+  final _loading = ReplayStream<PlaybackLoading>(PlaybackLoading.none);
   final _seekCtrl = StreamController<Duration>.broadcast();
   final _noticeCtrl = StreamController<PlaybackNotice>.broadcast();
   final _replacedCtrl = StreamController<ReplacedQueue>.broadcast();
@@ -281,6 +307,10 @@ class PlayerController implements PlaybackCommands {
   Stream<NowPlaying> get nowPlaying => _now.stream;
   Stream<QueueView> get queueView => _view.stream;
   Stream<PlaybackPosition> get position => _pos.stream;
+
+  /// Whether the user waits for sound, and for how long (see
+  /// [PlaybackLoading]).
+  Stream<PlaybackLoading> get loading => _loading.stream;
   Stream<PlaybackNotice> get notices => _noticeCtrl.stream;
 
   /// The old queue each time a non-empty queue was cleared or replaced by
@@ -464,6 +494,7 @@ class PlayerController implements PlaybackCommands {
   }
 
   void _publish() {
+    _updateLoading();
     // Playback stopped or ran out: a count has nothing left to loop.
     if (_stoppedOrEnded) _dropRepeatTimes();
     final cur = _queue.currentItem;
@@ -493,13 +524,7 @@ class PlayerController implements PlaybackCommands {
         stopped: _stoppedOrEnded,
       ),
     );
-    _pos.add(
-      PlaybackPosition(
-        entryId: cur?.entryId,
-        position: _position,
-        duration: _loadedOk ? _duration : _heldDuration,
-      ),
-    );
+    _pos.add(_positionView());
     _transport.add(TransportView(intent: _intent, volume: _volume));
     _saver.observe(
       entryId: cur?.entryId,
@@ -610,6 +635,8 @@ class PlayerController implements PlaybackCommands {
     _furthest = Duration.zero;
     _loadedOk = false;
     _heldDurationMs = null;
+    // A jump or retry starts a new wait: no grace from earlier sound.
+    _ldSoundedFor = null;
     _resetProgress();
   }
 
@@ -1157,6 +1184,7 @@ class PlayerController implements PlaybackCommands {
     _listens.observe(null);
     _cancelRamp();
     _stopStallWatch();
+    _endLoading();
     await _chain.close();
     for (final s in _subs) {
       await s.cancel();
@@ -1167,6 +1195,7 @@ class PlayerController implements PlaybackCommands {
     await _view.close();
     await _pos.close();
     await _transport.close();
+    await _loading.close();
     await _seekCtrl.close();
     await _noticeCtrl.close();
     await _replacedCtrl.close();

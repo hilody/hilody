@@ -13,6 +13,7 @@ import '../data/start_guard.dart';
 import '../domain/now_playing.dart';
 import '../domain/playback_commands.dart';
 import '../domain/playback_focus.dart';
+import '../domain/playback_loading.dart';
 import 'audio_engine_provider.dart';
 import 'listen_recorder_provider.dart';
 import 'player_controller.dart';
@@ -165,6 +166,12 @@ final playbackCommandsProvider = Provider<PlaybackCommands>(
 /// providers below so a play/pause or track change rebuilds only what changed.
 final nowPlayingProvider = StreamProvider<NowPlaying>(
   (ref) => ref.watch(playerControllerProvider).nowPlaying,
+);
+
+/// Whether the player waits for sound, and whether to show it (0.5 s of
+/// silence passed). Changes rarely; ticks live in the position provider.
+final playbackLoadingProvider = StreamProvider<PlaybackLoading>(
+  (ref) => ref.watch(playerControllerProvider).loading,
 );
 
 /// Rebuilds only the tiles whose answer changes. Families never auto-dispose

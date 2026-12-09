@@ -10,6 +10,7 @@ class PlaybackPosition {
     required this.entryId,
     required this.position,
     this.duration,
+    this.seekable = true,
   });
 
   static const none = PlaybackPosition(entryId: null, position: Duration.zero);
@@ -18,15 +19,23 @@ class PlaybackPosition {
   final Duration position;
   final Duration? duration;
 
+  /// False while the file is not open: a seek has nothing to act on.
+  final bool seekable;
+
+  /// The length the seek bars draw: null while not [seekable], so they stay
+  /// empty and locked.
+  Duration? get seekDuration => seekable ? duration : null;
+
   @override
   bool operator ==(Object other) =>
       other is PlaybackPosition &&
       other.entryId == entryId &&
       other.position == position &&
-      other.duration == duration;
+      other.duration == duration &&
+      other.seekable == seekable;
 
   @override
-  int get hashCode => Object.hash(entryId, position, duration);
+  int get hashCode => Object.hash(entryId, position, duration, seekable);
 }
 
 /// The queue as the UI lists it (play order). Equal while the list object and

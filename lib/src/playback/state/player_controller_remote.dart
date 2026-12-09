@@ -107,8 +107,9 @@ extension _Remote on PlayerController {
   /// A remote current is opened only when the user wants playback and its
   /// install is not paused. True = the reconcile stops here (nothing opens).
   Future<bool> _holdRemote(Playable? playable, int entryId) async {
+    // Until the file opens the published length is the source's own.
     if (playable is! RemoteStream) {
-      _heldDurationMs = null;
+      _heldDurationMs = _lengthOf(playable);
       return false;
     }
     final block = _blockFor(playable.installId);
@@ -122,7 +123,7 @@ extension _Remote on PlayerController {
       if (_loaded != null) await _halt();
       return true;
     }
-    _heldDurationMs = null;
+    _heldDurationMs = playable.durationMs;
     return false;
   }
 
