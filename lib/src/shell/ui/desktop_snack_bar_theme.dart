@@ -5,6 +5,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../library/state/browse/selection_providers.dart';
+import '../../library/ui/selection/selection_inset.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../screens/now_playing/state/desktop_view.dart';
@@ -47,8 +48,10 @@ EdgeInsets desktopSnackBarInsets({
 /// Playing (which hides the sidebar, page and player bar) they stand over its
 /// lyrics pane, clear of the track column and its transport buttons.
 ///
-/// Only the SnackBar data is captured by the sheets and dialogs opened from a
-/// page, so they keep following the app theme.
+/// A route that captures inherited themes (a dialog or overlay page opened
+/// with a page's context) takes this SnackBar theme with it, so a toast of its
+/// own messenger would use the shell's insets; open such routes from the root
+/// navigator's context.
 class DesktopSnackBarTheme extends ConsumerWidget {
   const DesktopSnackBarTheme({
     super.key,
@@ -82,38 +85,24 @@ class DesktopSnackBarTheme extends ConsumerWidget {
     } else {
       final wide = sidebarExpanded && window - right >= fullSidebarMinWidth;
       final hasTrack = ref.watch(hasCurrentTrackProvider);
+      final scaler = MediaQuery.textScalerOf(context);
+      final selectionInset = ref.watch(
+        librarySelectionProvider.select(
+          (s) => selectionPanelInset(context, s, scaler),
+        ),
+      );
       insets = desktopSnackBarInsets(
         windowWidth: window,
         left: wide ? DesktopSidebar.fullWidth : DesktopSidebar.railWidth,
         right: right,
         bottom:
             (hasTrack ? PlayerBar.height : 0) +
-            desktopSnackBarGap +
-            _selectionBarHeight(context, ref),
+            math.max(desktopSnackBarGap, selectionInset),
       );
     }
     return SnackBarTheme(
       data: SnackBarTheme.of(context).copyWith(insetPadding: insets),
       child: child,
     );
-  }
-
-  /// Room the selection bar takes above the page bottom, plus a gap; 0 while
-  /// nothing is selected.
-  double _selectionBarHeight(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(hasSelectionProvider)) return 0;
-    final expanded = ref.watch(
-      librarySelectionProvider.select((s) => s.expanded),
-    );
-    final count = ref.watch(
-      librarySelectionProvider.select((s) => s.ids.length),
-    );
-    final extent = KMediaCard.extentOf(MediaQuery.textScalerOf(context));
-    return KSelectionPanel.heightFor(
-          context,
-          expanded: expanded,
-          bodyHeight: count * extent,
-        ) +
-        KSpace.x2;
   }
 }
