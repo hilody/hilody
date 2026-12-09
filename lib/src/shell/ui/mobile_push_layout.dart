@@ -35,6 +35,9 @@ class MobilePushLayout extends ConsumerStatefulWidget {
 
 class _MobilePushLayoutState extends ConsumerState<MobilePushLayout>
     with SingleTickerProviderStateMixin {
+  /// One policy for the sidebar's traversal group (it keeps arrow-key history).
+  final _sidebarTraversal = ReadingOrderTraversalPolicy();
+
   // Unbounded: the gentle spring does not overshoot, but the bouncy ones
   // would, and the helper's contract asks for it.
   late final AnimationController _controller = AnimationController.unbounded(
@@ -100,7 +103,7 @@ class _MobilePushLayoutState extends ConsumerState<MobilePushLayout>
                       // group node, whose rect spans the window, which turns
                       // Tab into left-edge order.
                       child: FocusTraversalGroup(
-                        policy: ReadingOrderTraversalPolicy(),
+                        policy: _sidebarTraversal,
                         child: widget.sidebar,
                       ),
                     ),
