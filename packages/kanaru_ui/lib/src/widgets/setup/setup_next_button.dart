@@ -111,7 +111,7 @@ class _BusyRingState extends State<_BusyRing>
 
   late final AnimationController _turn = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1000),
+    duration: KMotion.busyTurn,
   );
 
   @override
