@@ -13,11 +13,12 @@ Future<({List<String> events})> _pump(
   WidgetTester tester,
   HomeSeeAllState<int, int> state, {
   double height = 600,
+  List<String>? events,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(400, height);
   addTearDown(tester.view.reset);
-  final events = <String>[];
+  final log = events ?? <String>[];
   await tester.pumpWidget(
     ProviderScope(
       child: MaterialApp(
@@ -31,8 +32,8 @@ Future<({List<String> events})> _pump(
         home: Scaffold(
           body: HomeSeeAllBody<int, int>(
             state: state,
-            onRetry: () => events.add('retry'),
-            onLoadNext: () => events.add('next'),
+            onRetry: () => log.add('retry'),
+            onLoadNext: () => log.add('next'),
             emptyIcon: KIcons.songs,
             emptyText: 'Nothing here',
             rows: (context, rows) => [
@@ -53,7 +54,7 @@ Future<({List<String> events})> _pump(
     ),
   );
   await tester.pump();
-  return (events: events);
+  return (events: log);
 }
 
 HomeSeeAllState<int, int> _state({
@@ -139,6 +140,20 @@ void main() {
       await tester.drag(list, const Offset(0, -1200));
       await tester.pump();
       expect(p.events, contains('next'));
+    });
+
+    testWidgets('a page that landed with its rows gone asks again', (
+      tester,
+    ) async {
+      // Page 2 was read but every row had vanished: `loaded` did not move,
+      // nothing scrolls, so no notification would come by itself.
+      final p = await _pump(
+        tester,
+        _state(keys: 100, loaded: 3, loading: true),
+      );
+      expect(p.events, isEmpty);
+      await _pump(tester, _state(keys: 100, loaded: 3), events: p.events);
+      expect(p.events, ['next']);
     });
 
     testWidgets('not while a page is loading', (tester) async {

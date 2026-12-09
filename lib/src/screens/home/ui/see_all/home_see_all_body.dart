@@ -13,7 +13,7 @@ import '../../../../library/ui/selection/selection_inset.dart';
 /// The caller draws the rows ([rows], slivers) and the empty text; this widget
 /// owns the states around them, so the four pages read alike. A failure after
 /// the first page keeps the rows and adds a notice with a retry under them.
-class HomeSeeAllBody<K, T> extends StatelessWidget {
+class HomeSeeAllBody<K, T> extends StatefulWidget {
   const HomeSeeAllBody({
     super.key,
     required this.state,
@@ -36,16 +36,47 @@ class HomeSeeAllBody<K, T> extends StatelessWidget {
   /// The loaded rows as slivers, in the page's gutter.
   final List<Widget> Function(BuildContext context, List<T> rows) rows;
 
+  @override
+  State<HomeSeeAllBody<K, T>> createState() => _HomeSeeAllBodyState<K, T>();
+}
+
+class _HomeSeeAllBodyState<K, T> extends State<HomeSeeAllBody<K, T>> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(HomeSeeAllBody<K, T> old) {
+    super.didUpdateWidget(old);
+    // A page can land without moving the end of the list (its rows were all
+    // gone): no scroll or metrics notification follows, so look again here.
+    if (old.state != widget.state) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scroll.hasClients) _ask(_scroll.position);
+      });
+    }
+  }
+
   bool _wantsMore(ScrollMetrics m) =>
       m.axis == Axis.vertical &&
-      state.ready &&
-      !state.loading &&
-      !state.failed &&
-      state.hasMore &&
+      widget.state.ready &&
+      !widget.state.loading &&
+      !widget.state.failed &&
+      widget.state.hasMore &&
       m.extentAfter < m.viewportDimension;
+
+  void _ask(ScrollMetrics m) {
+    if (_wantsMore(m)) widget.onLoadNext();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final state = widget.state;
+    final onRetry = widget.onRetry;
     final l10n = AppLocalizations.of(context);
     if (!state.ready) {
       // First read running: nothing, so a short read never flashes a spinner.
@@ -72,7 +103,11 @@ class HomeSeeAllBody<K, T> extends StatelessWidget {
       );
     }
     if (state.keys.isEmpty) {
-      return KEmpty(aboveDock: true, icon: emptyIcon, message: emptyText);
+      return KEmpty(
+        aboveDock: true,
+        icon: widget.emptyIcon,
+        message: widget.emptyText,
+      );
     }
     // Metrics notifications cover a page that is short on a tall window (no
     // scrolling happens, yet the second page is wanted); scroll ones the rest.
@@ -83,12 +118,13 @@ class HomeSeeAllBody<K, T> extends StatelessWidget {
             : n is ScrollNotification
             ? n.metrics
             : null;
-        if (metrics != null && _wantsMore(metrics)) onLoadNext();
+        if (metrics != null) _ask(metrics);
         return false;
       },
       child: CustomScrollView(
+        controller: _scroll,
         slivers: [
-          ...rows(context, state.rows),
+          ...widget.rows(context, state.rows),
           if (state.failed)
             SliverToBoxAdapter(
               child: Padding(
