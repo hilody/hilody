@@ -87,9 +87,18 @@ class HlsBodyPump extends BodyStream {
     if (_gone) return false;
     switch (read) {
       case SegmentCut(:final failure):
-        if (failure != null) cut(failure);
+        if (failure != null) {
+          if (failure.code == codeUnreachable) {
+            p.noteUnreachable();
+          } else {
+            p.noteSetback();
+          }
+          cut(failure);
+        }
         return false;
       case SegmentOk(:final bytes):
+        // A kept segment came from nowhere: only an upstream one feeds.
+        if (!cached) p.noteFed();
         final timing = _timing?..ready(k, kind: kind, cached: cached);
         _timing = null; // only the first slot of a body is timed
         if (k + 1 < _flat.layout.segmentCount) {

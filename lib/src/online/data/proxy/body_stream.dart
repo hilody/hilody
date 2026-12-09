@@ -37,7 +37,9 @@ abstract class BodyStream with BodyPace {
     required int from,
     required this.end,
     this.onClosed,
-  }) : _pos = from {
+  }) : _from = from,
+       _pos = from {
+    p.bodyStarted(from);
     deadline = SilenceDeadline(this);
     src = PumpSource(
       hub,
@@ -94,6 +96,7 @@ abstract class BodyStream with BodyPace {
   late final void Function() _untrack;
   late final Timer _guard;
 
+  final int _from;
   int _pos;
 
   /// The next byte offset to send.
@@ -117,6 +120,13 @@ abstract class BodyStream with BodyPace {
   void emit(Uint8List piece) {
     _out.add(piece);
     _pos += piece.length;
+    // A body that started at or before an older cut and went past it: the
+    // song went on, so that cut is no longer the end of it.
+    final cutAt = p.cutAt;
+    if (cutAt != null && _from <= cutAt && _pos > cutAt) {
+      p.cutAt = null;
+      hub.memory.clearCut(p.url, p.seq);
+    }
   }
 
   /// Ends the work. Owner-initiated, so a read error that follows is ignored.
@@ -163,7 +173,10 @@ abstract class BodyStream with BodyPace {
   /// ends the body short.
   void cut(RemoteFailure failure, {bool record = true}) {
     if (_stopped) return;
-    if (record) hub.memory.record(p.url, failure, seq: p.seq);
+    if (record) {
+      hub.memory.record(p.url, failure, seq: p.seq);
+      p.cutAt = _pos;
+    }
     _announce(failure);
     stop();
     endShort();

@@ -36,6 +36,9 @@ class _LatePort implements RemotePlayback {
   Future<RemoteFailure?> failureOf(Uri uri) => target.failureOf(uri);
 
   @override
+  RemoteFailure? startLost(Uri uri) => target.startLost(uri);
+
+  @override
   void prepare(Uri uri) => target.prepare(uri);
 }
 

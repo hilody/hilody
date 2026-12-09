@@ -108,6 +108,11 @@ class PumpRecover {
 
   Future<bool> _after(Setback s) async {
     if (gone()) return false;
+    if (s.failure.code == codeUnreachable) {
+      p.noteUnreachable();
+    } else {
+      p.noteSetback();
+    }
     if (s.spent) {
       final last = _lastTransient;
       return last != null ? fail(last, dead: false) : fail(s.failure);

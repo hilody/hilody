@@ -65,6 +65,20 @@ class Playthroughs {
   int nextSeq() => _seq++; // a new open episode number
   Playthrough? lookup(String url) => _live[url];
 
+  /// "This song got nothing and cannot reach the network": offline, from
+  /// memory, or null. Reads the live playthrough only, never the failure
+  /// memory, so an old failure cannot answer for a reopened song.
+  RemoteFailure? startLost(String url) {
+    final p = _live[url];
+    if (p == null || !p.startLost) return null;
+    return plainFailure(
+      RemoteFailureKind.offline,
+      p.installId,
+      installs.nameOf(p.installId) ?? '',
+      codeUnreachable,
+    );
+  }
+
   Future<RemoteOpenOptions?> open(Uri uri, Future<void> abandoned) async {
     final call = OpenCall(_seq++, abandoned, clock, limits);
     try {

@@ -456,5 +456,8 @@ class _SeamPort implements RemotePlayback {
   Future<RemoteFailure?> failureOf(Uri uri) async => _failures[uri.toString()];
 
   @override
+  RemoteFailure? startLost(Uri uri) => null;
+
+  @override
   void prepare(Uri uri) {}
 }

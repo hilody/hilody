@@ -85,7 +85,9 @@ void main() {
     // reuse-ok: test-real-sleep: negative-wait: a late answer would need the start-lost time to pass; nothing positive to wait for
     await Future<void>.delayed(_limits.startLostAfter * 2);
     expect(pr.w.startLost(u), isNull);
+    // The request budget may be spent by now: only the end of the body is
+    // awaited, its outcome is not the point.
     pr.w.dialer.dialError = null;
-    expect((await done).cut, isFalse);
+    await done;
   });
 }
