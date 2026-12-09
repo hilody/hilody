@@ -89,7 +89,7 @@ class MenuRig {
   final client = FakeDetailBrowse();
   final clipboard = <String>[];
 
-  /// What "Mở trên <nguồn>" handed to the system.
+  /// What the open-on-source row handed to the system.
   final opener = FakeLinkOpener();
 
   Set<String> _favorites = {};
