@@ -6,6 +6,7 @@ import '../tokens/k_motion.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'k_focus_ring.dart';
+import 'k_label_value_bar.dart';
 
 /// One row of a sidebar (desktop sidebar / rail, mobile push sidebar).
 ///
@@ -180,36 +181,34 @@ class _KNavRowState extends State<KNavRow> {
                                     ),
                                     // One line when label and value fit, the
                                     // value under the label when they do not.
-                                    child: OverflowBar(
-                                      alignment: MainAxisAlignment.spaceBetween,
-                                      // Least gap between label and value; none
-                                      // is added when the value goes below.
+                                    // Same baseline on one line (OverflowBar
+                                    // centred the boxes, 2 dp apart).
+                                    child: KLabelValueBar(
+                                      // Least gap between label and value;
+                                      // none when the value goes below.
                                       spacing: KSpace.x2,
-                                      overflowAlignment:
-                                          OverflowBarAlignment.start,
-                                      children: [
-                                        Text(
-                                          widget.label,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: textTheme.labelLarge?.copyWith(
-                                            color: labelColor,
-                                            fontWeight: selected
-                                                ? FontWeight.w600
-                                                : null,
-                                          ),
+                                      label: Text(
+                                        widget.label,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: textTheme.labelLarge?.copyWith(
+                                          color: labelColor,
+                                          fontWeight: selected
+                                              ? FontWeight.w600
+                                              : null,
                                         ),
-                                        if (value != null)
-                                          Text(
-                                            value,
-                                            style: textTheme.bodySmall?.copyWith(
-                                              color: valueColor,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
+                                      ),
+                                      value: value == null
+                                          ? null
+                                          : Text(
+                                              value,
+                                              style: textTheme.bodySmall?.copyWith(
+                                                color: valueColor,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures(),
+                                                ],
+                                              ),
                                             ),
-                                          ),
-                                      ],
                                     ),
                                   ),
                                 ),
