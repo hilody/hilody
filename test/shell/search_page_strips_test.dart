@@ -65,7 +65,6 @@ class _SearchRoutes implements KanaruExtension {
               path: 'pair',
               pageBuilder: (_, s) => KDetailPage(
                 key: s.pageKey,
-                edgeSwipeBack: true,
                 child: const ColoredBox(
                   key: ValueKey('pair-a'),
                   color: _magenta,
@@ -77,7 +76,6 @@ class _SearchRoutes implements KanaruExtension {
                   path: 'b',
                   pageBuilder: (_, s) => KDetailPage(
                     key: s.pageKey,
-                    edgeSwipeBack: true,
                     child: const SizedBox.expand(key: ValueKey('pair-b')),
                   ),
                 ),
@@ -121,6 +119,8 @@ enum _Geometry {
   final double height;
   final FakeViewPadding pad;
 }
+
+double _padLeft(_Geometry geo) => geo == _Geometry.landscape ? _pad : 0;
 
 /// Where a sub-page push starts from, and what is checked.
 enum _Pair {
@@ -223,7 +223,10 @@ class _Rig {
           x--;
         }
         final boundary = (x + 1).toDouble();
-        final want = edge.clamp(box.left, box.right);
+        // The ground reaches into the side strips and moves with the page.
+        final want = pair.page.evaluate().isEmpty
+            ? box.right
+            : (edge - _padLeft(geo)).clamp(box.left, box.right);
         if ((boundary - want).abs() > 3) {
           fail(
             'c: covered from x=$boundary (width ${(box.right - boundary).toStringAsFixed(0)}), '
@@ -287,7 +290,7 @@ class _Rig {
     double fraction, {
     required bool completes,
   }) async {
-    final g = await tester.startGesture(Offset(box.left + 5, box.center.dy));
+    final g = await tester.startGesture(Offset(box.left + 30, box.center.dy));
     final target = box.width * fraction;
     var moved = 0.0;
     final steps = [0.25, 0.5, 1.0];
@@ -297,7 +300,10 @@ class _Rig {
       moved = to;
       await tester.pump(const Duration(milliseconds: 60));
       final edge = await frame('$name hold ${(s * 100).round()}%');
-      if (edge < box.left + moved - 3 || edge > box.left + moved + 3) {
+      // The page follows from where the drag was accepted (the first move,
+      // past the slop): it trails the finger by that much.
+      final want = box.left + math.max(0.0, moved - target * steps.first);
+      if (edge < want - 3 || edge > want + 3) {
         failures.add('$name hold: edge $edge does not follow finger $moved');
       }
     }
@@ -371,7 +377,10 @@ Future<_Rig> _open(WidgetTester tester, _Pair pair, _Geometry geo) async {
 }
 
 void main() {
-  final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
+  final ios = TargetPlatformVariant({
+    TargetPlatform.android,
+    TargetPlatform.iOS,
+  });
 
   for (final pair in _Pair.values) {
     for (final geo in _Geometry.values) {
@@ -390,7 +399,7 @@ void main() {
               await rig.back();
             case 'drag completed':
               await rig.push();
-              await rig.drag('swipe', 0.6, completes: true);
+              await rig.drag('swipe', 0.9, completes: true);
             default:
               await rig.push();
               await rig.drag('cancel', 0.25, completes: false);

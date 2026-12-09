@@ -17,6 +17,7 @@ import '../../playback/ui/mini_player.dart';
 import '../../screens/now_playing/now_playing_path.dart';
 import '../../screens/now_playing/ui/mobile/queue_sheet.dart';
 import '../state/mobile_sidebar_state.dart';
+import 'back_swipe_gate.dart';
 import 'chat_host_shell.dart';
 import 'stable_back_listener.dart';
 import 'dock_geometry.dart' show dockGap, dockHasBar;
@@ -288,7 +289,14 @@ class MobileShell extends ConsumerWidget {
                 body: ClipRect(
                   child: KPageBleed(
                     insets: MediaQuery.paddingOf(context).copyWith(bottom: 0),
-                    child: SafeArea(bottom: false, child: navigationShell),
+                    child: KBackSwipeHost(
+                      canSwipe: () => mobileAllowsSwipeBack(
+                        ref,
+                        GoRouter.of(context),
+                        panelMounted: !inSettings,
+                      ),
+                      child: SafeArea(bottom: false, child: navigationShell),
+                    ),
                   ),
                 ),
                 // Null in Settings, and wide with no song, selection or bar: an
