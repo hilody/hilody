@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/library/data/scan/scan_pipeline_types.dart';
 import 'package:kanaru/src/library/domain/scan_status.dart';
+import 'package:kanaru/src/library/state/home/home_store_provider.dart';
 import 'package:kanaru/src/library/state/scan/scan_controller.dart';
 import 'package:kanaru/src/library/state/scan/scan_startup.dart';
 import 'package:kanaru/src/library/state/scan_providers.dart';
@@ -13,7 +14,10 @@ import 'package:kanaru/src/screens/settings/ui/root/settings_root_page.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../library/home/state/fake_home_store.dart';
 import '../support/app_harness.dart';
+import '../support/fake_scan_commands.dart';
+import 'home/support/home_host.dart';
 
 void main() {
   group('startup work', () {
@@ -66,6 +70,7 @@ void main() {
       );
       final container = ProviderContainer(
         overrides: [
+          homeStoreProvider.overrideWithValue(FakeHomeStore()),
           libraryScanCommandsProvider.overrideWith((ref) {
             ref.onDispose(controller.dispose);
             return controller;
@@ -108,18 +113,84 @@ void main() {
       );
     });
 
-    testWidgets('is absent while idle, listing, or after a failure', (
-      tester,
-    ) async {
+    testWidgets('is absent while idle or listing', (tester) async {
       for (final status in <ScanStatus>[
         const ScanIdle(),
         const ScanRunning(phase: ScanPhase.listing, done: 0, total: 0),
-        const ScanFailed('permission'),
       ]) {
         await pumpKanaruApp(tester, scan: status);
         expect(find.byType(ProgressNoticeCard), findsNothing);
         await tester.pumpWidget(const SizedBox());
       }
+    });
+
+    testWidgets('a failure shows the failed card with Try again', (
+      tester,
+    ) async {
+      final scanner = FakeScanCommands();
+      await pumpKanaruApp(
+        tester,
+        scan: const ScanFailed('permission'),
+        scanner: scanner,
+      );
+      expect(find.text('Could not scan the library'), findsOneWidget);
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(scanner.rescans, 1);
+    });
+  });
+
+  group('day check', () {
+    testWidgets(
+      'runs on mount: a day that already turned re-reads the shelves',
+      (tester) async {
+        final control = await pumpHome(tester, store: FakeHomeStore());
+        final steady = control.store.reads;
+        await endHome(tester, control);
+
+        var asked = 0;
+        final host = await pumpHome(
+          tester,
+          store: FakeHomeStore(),
+          clock: () => DateTime(2026, 12, 9 + (asked++ == 0 ? 0 : 1), 12),
+        );
+        expect(host.store.reads, greaterThan(steady));
+        await endHome(tester, host);
+      },
+    );
+
+    testWidgets('runs when the app comes back to the front', (tester) async {
+      var day = 9;
+      final host = await pumpHome(
+        tester,
+        store: FakeHomeStore(),
+        clock: () => DateTime(2026, 12, day, 12),
+      );
+      final before = host.store.reads;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(host.store.reads, before, reason: 'same day: nothing to read');
+      day = 10;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(host.store.reads, greaterThan(before));
+      await endHome(tester, host);
+    });
+
+    testWidgets('the lifecycle listener goes away with the page', (
+      tester,
+    ) async {
+      final host = await pumpHome(tester, store: FakeHomeStore());
+      await tester.pumpWidget(const SizedBox());
+      // A resume after the page is gone must not touch the disposed state.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      host.container.dispose();
+      await tester.pump(const Duration(seconds: 1));
     });
   });
 

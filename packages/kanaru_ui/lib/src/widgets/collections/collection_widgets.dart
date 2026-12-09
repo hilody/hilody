@@ -16,6 +16,7 @@ export 'k_mini_media_row.dart';
 export 'k_row_number_style.dart';
 export 'k_see_all_title.dart';
 export 'k_shelf.dart';
+export 'k_shelf_skeleton.dart';
 export 'k_shelf_block.dart';
 export 'k_sort_dialog.dart';
 export 'k_sort_popover.dart';

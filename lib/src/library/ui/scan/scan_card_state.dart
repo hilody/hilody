@@ -11,7 +11,7 @@ sealed class ScanCardState {
   const ScanCardState();
 }
 
-/// Nothing to show (idle, listing, failed, stale, or nothing new).
+/// Nothing to show (idle, listing, stale, or nothing new).
 final class ScanCardHidden extends ScanCardState {
   const ScanCardHidden();
 }
@@ -28,6 +28,12 @@ final class ScanCardProgress extends ScanCardState {
   final int done;
   final int total;
   final double progress;
+}
+
+/// A scan the user asked for (Try again) that has no total yet: the scanning
+/// card without a number and with an indeterminate bar.
+final class ScanCardStarting extends ScanCardState {
+  const ScanCardStarting();
 }
 
 /// A fresh scan that added tracks.
@@ -51,6 +57,12 @@ final class ScanCardNoTracks extends ScanCardState {
   const ScanCardNoTracks({required this.finished});
 
   final ScanFinished finished;
+}
+
+/// The last scan failed. The card stays until a scan succeeds (a later status
+/// replaces it), however long ago it failed.
+final class ScanCardFailed extends ScanCardState {
+  const ScanCardFailed();
 }
 
 /// Maps a status to the card. [announceEmpty] says the finished scan was asked
@@ -88,6 +100,8 @@ ScanCardState scanCardStateOf(
         );
       }
       return const ScanCardHidden();
+    case ScanFailed():
+      return const ScanCardFailed();
     default:
       return const ScanCardHidden();
   }

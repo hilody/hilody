@@ -864,9 +864,9 @@ dialog or MediaStore sheet from `LocalAudioCatalog.folderChoice`.
 
 ## Home scan card
 
-`ScanProgressCard` (`lib/src/library/ui/scan/scan_progress_card.dart`) is the first
-child of Home's page, above the empty-state message (`HomePage`,
-`lib/src/screens/ui/home_page.dart`). It watches only `scanStatusProvider`; the
+`ScanProgressCard` (`lib/src/library/ui/scan/scan_progress_card.dart`) sits in the
+status slot of Home's page, above the shelves (`HomeStatusSlot`, see "Home status slot"
+below; `HomePage`, `lib/src/screens/ui/home_page.dart`). It watches only `scanStatusProvider`; the
 mapping from status to card is the pure function `scanCardStateOf`
 (`scan_card_state.dart`). It uses `ProgressNoticeCard` from `kanaru_ui`.
 
@@ -874,11 +874,12 @@ mapping from status to card is the pure function `scanCardStateOf`
 |---|---|
 | `ScanRunning` in `tags` or `covers` with `total > 0` | Sync icon, "Scanning the library", "Reading tags and covers · done / total songs", progress bar |
 | `ScanRunning` in `listing`, or any phase with `total == 0` | none |
-| `ScanFinished`, `at` under 10 s old, `tracks == 0`, scan was requested | "No songs found", text only (no button), no bar |
+| `ScanFinished`, `at` under 10 s old, `tracks == 0`, scan was requested | Folder-off icon, "No songs found", "Add another folder or remove some exclusions", [Change folders] (opens Settings, Library, folders), no bar |
 | `ScanFinished`, `tracks == 0`, startup scan | none |
 | `ScanFinished`, `at` under 10 s old, `added > 0` | Check icon, "Added N songs", "A albums · B artists", no bar |
 | `ScanFinished` with `added == 0`, or older than 10 s | none |
-| `ScanIdle`, `ScanFailed`, stream loading or error | none |
+| `ScanFailed` | `ProgressNoticeCard` error tone (error-coloured icon), "Could not scan the library", "Could not read the music folders. Check access and try again.", [Try again] (`rescan()`). No freshness limit and no hide timer: it stays until a later status replaces it |
+| `ScanIdle`, stream loading or error | none |
 
 - The bar follows the two phases as one: `tags` fills 0 to 1/2 and `covers` 1/2 to 1,
   so it never goes back. Totals grow as each folder adds its own, so with several
@@ -895,9 +896,6 @@ mapping from status to card is the pure function `scanCardStateOf`
   startup scan of a library with no songs stays quiet, so it is not repeated at every
   launch.
 - Counts use the locale's grouping (`2,418` in English, `2.418` in Vietnamese).
-- The finished-empty card has no "change folders" button until a Settings page for
-  library folders exists.
-- A failed scan shows nothing on Home. This is a known gap, see "Known couplings".
 - The icon does not spin: `ProgressNoticeCard` takes a plain icon.
 
 `HomePage` also starts the scanner's startup work: after its first frame it calls
@@ -907,6 +905,38 @@ mapping from status to card is the pure function `scanCardStateOf`
 implements `ScanStartupWork`, so a scripted implementation of the commands starts
 nothing (no timers in widget tests). On the mobile shell Settings is the
 last row of the sidebar and, below 600 dp wide, the last button of the bottom bar.
+
+## Home status slot and shelves
+
+The page (`HomePage`) is a fixed `PageHeader` over one scrolling column at the full
+width of the content area, like the library lists (no `KPage` 720 cap). Mobile shelves
+bleed to the screen edges with the gutter inside the row; the page ends in
+`SelectionInsetSliver` so it scrolls clear of the floating dock.
+
+- **Status slot** (`screens/home/ui/home_status_slot.dart`): one card, either the
+  missing-permission card or `ScanProgressCard`. The permission card
+  (`home_permission_card.dart`, `ProgressNoticeCard` in the `alert` tone: `errorContainer`,
+  actions under the text) shows on Android while `MediaPermissionState.audioBlocked` and
+  the user has not pressed "Not now" this session (`homePermissionLaterProvider`, never
+  saved). [Allow] runs `mediaPermissionStateProvider.request()`; when audio is
+  `permanentlyDenied` the button is [Open app settings]. The slot re-reads the permission
+  on every app resume (`AppLifecycleListener`, disposed with the slot); a change from
+  blocked to granted runs `rescan()` once. Shelves are not hidden by the card.
+- **Body** (`home_body.dart`), by what the reads say: nothing while the library check or
+  the Nghe gần đây read is pending (or the library check failed with no value); no library
+  song and nothing played: the empty state; songs but nothing played: Mới thêm and a
+  `KHintCard`; otherwise the five shelves in fixed order (a listener who only streams gets
+  all five). A failed Nghe gần đây read with no earlier value counts as "played".
+- **Shelves** (`home_shelves.dart` over `home_shelf.dart` and `KShelf`): card width
+  `KLayout.shelfCard` (128 mobile, 150 desktop), row height = width + the card's
+  `KGridCard.footerExtent`. First read: six placeholder tiles (round for artists); empty:
+  one line; a failed re-read keeps the old rows; a failed first read leaves a blank row of
+  the same height. Song cards are `SongGridCard(selectable: false)` and a tap plays the
+  shelf's ids from that card with `PlayContext(PlayContextKind.home, ref: shelfId)`.
+  Titles and `›` push `HistoryLocations.history` (Nghe gần đây) or the `HomeLocations`
+  pages (Mới thêm opens on the chip in force).
+- `HomePage` calls `homeRefreshProvider.notifier.checkDay()` after its first frame and on
+  every resume.
 
 ## Settings keys
 
@@ -1038,9 +1068,9 @@ to the old one stops matching; restoring the separators restores it).
   sheet and card (user), and one run per app launch on the first-run card when Android
   shows no music (automatic). Neither adds a Home action or a startup scan; a run that
   ends after setup asks for a library rescan (`mediaIndexRefreshProvider`).
-- **A failed scan is invisible.** `ScanFailed` is published, but Home and the library
-  pages draw nothing for it, so a user who revokes the audio permission sees the
-  library stop updating without a message.
+- **A failed scan shows on Home only.** `ScanFailed` is drawn by the Home scan card
+  (with Try again); the library pages draw nothing for it. A user who revokes the audio
+  permission on Android also gets the permission card, which takes the card's place.
 - **Two error columns**: `scan_error` is the tag pass only, `cover_error` the cover
   pass only, so neither overwrites or clears the other's error.
 - **Startup work shares the controller's loop.** Garbage collection and the custom

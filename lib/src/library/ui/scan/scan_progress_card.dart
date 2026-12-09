@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -11,10 +12,12 @@ import '../../state/scan_providers.dart';
 import '../library_settings_links.dart';
 import 'scan_card_state.dart';
 
+final _log = Logger('library.scan_card');
+
 /// The library scan card at the top of Home: progress while tags and covers
 /// are read, then a short summary that hides itself. Shows nothing while the
-/// status is loading, failed to load, idle, listing or stale. A scan that
-/// failed is not shown here (no design for it yet).
+/// status is loading, failed to load, idle, listing or stale. A failed scan
+/// shows its own card with "Try again" and stays until a scan succeeds.
 class ScanProgressCard extends ConsumerStatefulWidget {
   const ScanProgressCard({super.key, this.now = DateTime.now});
 
@@ -30,6 +33,11 @@ class _ScanProgressCardState extends ConsumerState<ScanProgressCard> {
 
   /// The announcement the timer was started for, and the one already hidden.
   ScanFinished? _timed, _hidden;
+
+  /// The user pressed Try again and the status has not caught up: the card
+  /// shows the scanning state meanwhile, until the next status that is not a
+  /// running scan without a total.
+  bool _retrying = false;
 
   @override
   void initState() {
@@ -55,6 +63,15 @@ class _ScanProgressCardState extends ConsumerState<ScanProgressCard> {
 
   /// Starts the hide timer once per announcement.
   void _track(ScanStatus? status) {
+    if (_retrying) {
+      // Every status after the tap ends the wait, except a running scan that
+      // has no total yet (listing).
+      final waiting = status is ScanRunning && status.total == 0;
+      if (!waiting) {
+        _retrying = false;
+        if (mounted) setState(() {});
+      }
+    }
     final now = widget.now();
     final finished = finishedOf(
       scanCardStateOf(status, now, announceEmpty: _announceEmpty()),
@@ -73,16 +90,24 @@ class _ScanProgressCardState extends ConsumerState<ScanProgressCard> {
   @override
   Widget build(BuildContext context) {
     final status = ref.watch(scanStatusProvider).value;
-    final state = scanCardStateOf(
+    var state = scanCardStateOf(
       status,
       widget.now(),
       announceEmpty: _announceEmpty(),
     );
+    if (_retrying && (state is ScanCardHidden || state is ScanCardFailed)) {
+      state = const ScanCardStarting();
+    }
     final l10n = AppLocalizations.of(context);
     final Widget card;
     switch (state) {
       case ScanCardHidden():
         return const SizedBox.shrink();
+      case ScanCardStarting():
+        card = ProgressNoticeCard(
+          icon: KIcons.rescan,
+          title: Text(l10n.scanHomeScanning),
+        );
       case ScanCardProgress(:final done, :final total, :final progress):
         card = ProgressNoticeCard(
           icon: KIcons.rescan,
@@ -108,11 +133,37 @@ class _ScanProgressCardState extends ConsumerState<ScanProgressCard> {
         card = ProgressNoticeCard(
           icon: KIcons.folderOff,
           title: Text(l10n.scanHomeNoTracks),
+          subtitle: Text(l10n.scanHomeNoTracksDetail),
           showBar: false,
-          action: TextButton(
-            onPressed: () => openLibrarySettings(context, folders: true),
-            child: Text(l10n.scanHomeChangeFolders),
-          ),
+          actions: [
+            TextButton(
+              onPressed: () => openLibrarySettings(context, folders: true),
+              child: Text(l10n.scanHomeChangeFolders),
+            ),
+          ],
+        );
+      case ScanCardFailed():
+        card = ProgressNoticeCard(
+          icon: KIcons.errorCircle,
+          tone: ProgressNoticeTone.error,
+          title: Text(l10n.scanHomeFailed),
+          subtitle: Text(l10n.scanHomeFailedDetail),
+          showBar: false,
+          actions: [
+            TextButton(
+              onPressed: () {
+                setState(() => _retrying = true);
+                unawaited(
+                  ref.read(libraryScanCommandsProvider).rescan().catchError((
+                    Object e,
+                  ) {
+                    _log.warning('rescan failed: ${e.runtimeType}');
+                  }),
+                );
+              },
+              child: Text(l10n.scanHomeRetry),
+            ),
+          ],
         );
     }
     return Padding(
