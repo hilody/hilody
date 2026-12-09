@@ -29,6 +29,7 @@ int foreignPushedCount(
   var lowest = -1;
   for (var i = matches.length - 1; i >= 0; i--) {
     final m = matches[i];
+    // reuse-ok: router-top-location: walks every pushed page of the inner shell
     if (m is! ImperativeRouteMatch) break;
     final path = m.matches.uri.path;
     if (!current.containsLocation(path) &&
