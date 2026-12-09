@@ -134,24 +134,29 @@ void main() {
       'it', (tester) async {
     final env = await FlowEnv.open(tester);
     await env.playlist(tester, 'A');
-    final selection = await _start(
-      tester,
-      env,
-      AddToPlaylistRequest(
-        tracks: env.tracks.sublist(0, 2),
-        sourceLabel: '',
-        fromSelection: true,
-      ),
+    final request = AddToPlaylistRequest(
+      tracks: env.tracks.sublist(0, 2),
+      sourceLabel: '',
+      fromSelection: true,
     );
+    await env.start(tester, request: request);
+    final selection = ProviderScope.containerOf(
+      tester.element(find.byType(Scaffold)),
+    ).read(librarySelectionProvider.notifier)..addRange(request.tracks);
+    expect(_selected(tester), request.tracks);
+    // A third song is selected while the picker is open.
+    selection.toggle(env.tracks[2]);
     expect(_selected(tester), env.tracks);
-    selection.toggle(env.tracks[1]);
-    selection.toggle(env.tracks[1]);
 
     await tick(tester, 'A');
     await pressAdd(tester);
     await pumpFlowUntil(tester, () => env.ended);
 
-    expect(_selected(tester), isNotEmpty);
+    expect(
+      _selected(tester),
+      env.tracks,
+      reason: 'a song outside the add keeps the selection',
+    );
   });
 
   testWidgets('a song that left the selection meanwhile (a scan dropped it) '
