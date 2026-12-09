@@ -27,6 +27,7 @@ class NavItem {
     this.comingSoon = false,
     this.onSelect,
     this.isRootPath,
+    this.childPrefix,
   }) : mobileOrder = mobileOrder ?? order;
 
   final String id;
@@ -83,6 +84,12 @@ class NavItem {
   /// tab goes to the tab path, which redirects back, and Back does nothing.
   final bool Function(String path)? isRootPath;
 
+  /// Location prefix of pages that belong to this tab although they are not
+  /// below [path]: Home is `/`, so a page under `/` would otherwise match
+  /// every tab; its see-all pages live at `/home/...` and set this to
+  /// `/home`. Null for every other tab.
+  final String? childPrefix;
+
   /// Whether [path] (a location path, no query) is a root page of this tab:
   /// the place where Back leaves the tab instead of going to a previous page.
   bool atRoot(String path) =>
@@ -97,7 +104,9 @@ class NavItem {
   bool containsLocation(String location) =>
       location == path ||
       (path != '/' &&
-          location.startsWith(path.endsWith('/') ? path : '$path/'));
+          location.startsWith(path.endsWith('/') ? path : '$path/')) ||
+      (childPrefix != null &&
+          (location == childPrefix || location.startsWith('$childPrefix/')));
 }
 
 /// Block on the Settings page.

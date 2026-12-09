@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:table_calendar/table_calendar.dart' hide isSameDay;
 
-import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../domain/history/history_days.dart';
 import 'history_calendar_style.dart';
 
@@ -17,6 +16,7 @@ class HistoryRangeCalendar extends StatelessWidget {
     required this.start,
     required this.end,
     required this.playDays,
+    required this.dotLabel,
     required this.onDayTap,
     required this.onPageChanged,
   });
@@ -31,6 +31,9 @@ class HistoryRangeCalendar extends StatelessWidget {
 
   /// Each local day with plays.
   final Set<DateTime> playDays;
+
+  /// What a screen reader hears for a day in [playDays].
+  final String dotLabel;
   final ValueChanged<DateTime> onDayTap;
   final ValueChanged<DateTime> onPageChanged;
 
@@ -79,9 +82,7 @@ class HistoryRangeCalendar extends StatelessWidget {
             button: true,
             enabled: !disabled,
             selected: _isEdge(local),
-            label: hasPlays
-                ? AppLocalizations.of(context).historyRangeDayHasListens
-                : null,
+            label: hasPlays ? dotLabel : null,
             child: const SizedBox.shrink(),
           );
         },

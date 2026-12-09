@@ -6,10 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../domain/history/history_days.dart';
 import '../../../domain/history/history_ranges.dart';
-import '../../../state/history/history_providers.dart';
 import '../../../state/history/local_day_provider.dart';
 import 'history_range_calendar.dart';
 import 'history_range_dialog_header.dart';
+import 'history_range_source.dart';
 
 final _log = Logger('library.history');
 
@@ -24,18 +24,23 @@ typedef HistoryDayRange = ({DateTime start, DateTime end});
 /// be picked; [initial] is selected at first (cut to those days) and today is
 /// outlined. Returns the first and last day (local midnights), or null when
 /// the dialog was dismissed or there is no play to pick a day from.
+///
+/// [source] says where the first and last day, the marked days and their
+/// screen-reader text come from; the default is plays ([playsRangeSource]).
 Future<HistoryDayRange?> showHistoryRangeDialog(
   BuildContext context, {
   HistoryDayRange? initial,
+  HistoryRangeSource? source,
 }) async {
+  final from = source ?? playsRangeSource;
   final container = ProviderScope.containerOf(context, listen: false);
   final ({int first, int last})? played;
   // The provider is auto-disposed: keep it alive while the read is in flight.
-  final sub = container.listen(historyBoundsProvider, (_, _) {});
+  final sub = container.listen(from.bounds, (_, _) {});
   try {
-    played = await container.read(historyBoundsProvider.future);
+    played = await container.read(from.bounds.future);
   } on Object catch (e) {
-    _log.warning('Reading the first and last play failed: ${e.runtimeType}');
+    _log.warning('Reading the first and last day failed: ${e.runtimeType}');
     if (context.mounted) {
       showAppSnackBar(context, AppLocalizations.of(context).libraryLoadFailed);
     }
@@ -57,6 +62,7 @@ Future<HistoryDayRange?> showHistoryRangeDialog(
         child: HistoryRangePicker(
           bounds: bounds,
           today: today,
+          source: from,
           initial: _cut(initial, bounds),
         ),
       ),
@@ -95,11 +101,13 @@ class HistoryRangePicker extends ConsumerStatefulWidget {
     super.key,
     required this.bounds,
     required this.today,
+    required this.source,
     this.initial,
   });
 
   final ({DateTime first, DateTime last}) bounds;
   final DateTime today;
+  final HistoryRangeSource source;
   final HistoryDayRange? initial;
 
   @override
@@ -111,7 +119,7 @@ class _HistoryRangePickerState extends ConsumerState<HistoryRangePicker> {
   DateTime? _end;
   late DateTime _focused;
 
-  /// Days with plays of every grid window read so far, by window start: the
+  /// Marked days of every grid window read so far, by window start: the
   /// grid of a month shows days of its neighbours, and a window that reads
   /// again replaces its own days only.
   final _marks = <int, Set<DateTime>>{};
@@ -166,14 +174,15 @@ class _HistoryRangePickerState extends ConsumerState<HistoryRangePicker> {
       MaterialLocalizations.of(context).firstDayOfWeekIndex,
     );
     // A failed read leaves the grid without dots; the dialog stays usable.
-    ref.listen(playDaysProvider(window), (_, next) {
+    final marked = widget.source.days(window);
+    ref.listen(marked, (_, next) {
       if (next is AsyncError) {
         _log.warning(
-          'Reading the days with plays failed: ${next.error.runtimeType}',
+          'Reading the marked days failed: ${next.error.runtimeType}',
         );
       }
     });
-    final days = ref.watch(playDaysProvider(window)).value;
+    final days = ref.watch(marked).value;
     if (days != null) _marks[window.start] = days;
     final canGoBack = month.isAfter(
       DateTime(bounds.first.year, bounds.first.month),
@@ -205,6 +214,7 @@ class _HistoryRangePickerState extends ConsumerState<HistoryRangePicker> {
               start: _start,
               end: _end,
               playDays: {for (final set in _marks.values) ...set},
+              dotLabel: widget.source.dotLabel(AppLocalizations.of(context)),
               onDayTap: _tap,
               onPageChanged: _focus,
             ),

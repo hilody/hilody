@@ -2224,6 +2224,110 @@ imports `data/` or `database/`: it watches `mostPlayedRangeProvider`,
 - Strings: the `history` arb part, keys `historyMostPlayed*` and
   `historyRange*`.
 
+## Home reads
+
+The data and state under the Home page (`library/{domain,data,state}/home/`,
+no widgets): five shelves of at most 20 (`homeShelfLimit`) and four see-all
+lists of at most 100 (`homeSeeAllCap`, one constant for the id list, the count
+in the header and what play / shuffle start), read in pages of 50
+(`homeSeeAllPage`). `HomeStore` (domain) is implemented by `HomeRepository`
+(`home_sql.dart`, `home_reads.dart`); no OFFSET anywhere.
+
+- **Two predicates** (`home_sql.dart`). *Library* = `visibleTrackWhere`: Mới
+  thêm, the newest-added probe, `hasTracks` and everything of Album / Nghệ sĩ
+  gần đây. *Played* = library or `status = 'remote'`, in outer brackets because
+  it follows `AND`: Nghe gần đây and Kí ức. No query knows the state of a
+  plugin: a song of a locked or removed plugin stays, and its card shows the
+  state (`trackBlockOf`). Removed (tombstoned) and skipped plays never count; a
+  song with only skipped plays has `last_played_at` NULL and is absent.
+- **Reads.** Recent: `play_stats` walked by `play_stats_last`, `CROSS JOIN
+  tracks` so the track is a rowid probe. Memories: `play_log` by
+  `play_log_played_at` in `[start, end)`, grouped by track, plays desc then
+  last play desc then id; the played predicate sits inside the limited read, so
+  a gone song never shortens the list. Added: `tracks_added_at` named with
+  `INDEXED BY` (without `sqlite_stat1` the planner picks `tracks_status` and
+  sorts every present row; a dropped index is a hard error the plan test
+  catches), `added_at DESC, id DESC`, bounds `[since, until)`. Albums and
+  artists: one window of the newest `homeRecencyCap` (5000) played songs, joined
+  to library tracks (`track_artists` for artists), grouped by key; an online
+  play moves nothing, and a song past the window is not looked at. Card numbers
+  come from `albumSummariesFor` and `artistCardsFor` (`album_artist_queries`,
+  key lists through `json_each`). Albums use the Albums page SQL. Artist cards
+  read only what the card shows (name, song count, photo; `ArtistSummary`
+  album count and duration stay 0): songs are counted through the
+  `tracks_visible` index and the photo rule is the Artists page's, so the
+  numbers match it, while the album count and duration reads (every song of the
+  artist again, twice) are left out; they cost 80 ms of 120 for an artist who
+  owns thousands of songs.
+  Rows of any status come from `loadTrackInfos`; order is kept and a gone row
+  is dropped.
+- **Windows** (`home_windows.dart`, pure). `memoriesWindow(now)` is
+  `[day-3, day+4)` of last year (29/2 is 28/2). `HomeAddedWindow` is 1d / 3d /
+  7d / 30d / all (same wall-clock time N calendar days back); `defaultAddedWindow`
+  is the smallest one holding the newest addition (none, or older than 30 days:
+  all). `HomeAddedChoice` is a preset or a `HomeAddedRange` of local days; the
+  slug is the preset's or `YYYYMMDD-YYYYMMDD` (malformed or reversed = none), a
+  range reads `[midnight of the first day, midnight after the last)`.
+- **Custom range.** The chips' "Tuỳ chọn…" opens the Most played range dialog
+  with a `HistoryRangeSource` (bounds, marked days, screen-reader text): plays
+  by default, the days songs were added for Home (`homeAddedRangeSource`).
+  Marked days are one `EXISTS` probe per day of the 42-day grid on
+  `tracks_added_at`, never a read of all rows (a first scan adds the whole
+  library on one day).
+- **Refresh and ownership** (`HomeRefresh`, `homeRefreshProvider`, an int every
+  read watches). One rule for everything that reads:
+  - A read is one tracked unit: `track(() => ...)` wraps the whole read of a
+    shelf or of a see-all list (keys and rows together), never half of it.
+    Reads that run together are a *batch*.
+  - The answer comes before the next bump: a batch end is handled from a zero
+    timer, after the caller used its answer, so a bump never discards the read
+    that just finished.
+  - Bumps wait for the batch. Plays (folded over 250 ms by `watchPlayLog`;
+    checkpoints are updates and are ignored) and a new local day bump at once
+    when idle, else once after the batch. A change of `tracks`: the first bump
+    at once when idle; later ones wait for no running batch and a cooldown that
+    starts when the batch *ends* and lasts as long as the batch took (1 to 5 s).
+    A read slower than the minimum therefore still gets shown while a scan
+    keeps writing.
+  - A read that runs past 30 s stops counting and fails with a
+    `TimeoutException` (logged by type); its shelf or see-all list keeps its
+    rows and reads again at the next bump, so one stuck read cannot freeze
+    Home.
+  - The day is checked by the page (`checkDay`, on mount and on resume); no
+    timer waits for midnight; everything is cancelled on dispose.
+- **Shelf providers** are `FutureProvider.autoDispose`s with `retry` off: a
+  failed read logs the error type only, keeps the previous rows and asks once.
+  The added shelf returns its rows with the choice they were read for
+  (`HomeAddedRows`), so a page can tell old rows from a failed chip change. The
+  chip choice (`addedWindowChoiceProvider`) is session state, not
+  auto-disposed, and remembers the last custom range after a preset replaced it.
+- **See-all lists** (`HomeSeeAllList`) have one owner: a single loop runs the
+  first read, a refresh or a page, one at a time. `loadNext()`, `retry()` and a
+  bump only record what is wanted (more rows, a refresh). A refresh reads the
+  key list and `max(shown, asked for)` rows as one read and replaces keys and
+  rows together, so the list is never a mix of two versions, a shorter list is
+  simply shorter, and a page asked for during a refresh is part of it. A list
+  that was read keeps what it shows (also when empty) until the answer arrives,
+  and a failed refresh keeps it. A failed list is repaired by the next
+  refresh (success clears `failed`; another failure leaves it failed) as well
+  as by `retry()`. A request for more rows is recorded before the state that
+  answers the previous one is published, so a listener that scrolls on arrival
+  is served. A key whose row is gone is dropped from the
+  keys too; a failed page shows `failed` and `retry()` asks again. The count in
+  the header is the length of the key list (at most 100).
+- Cost: `home_query_plan_test.dart` checks every statement's plan with and
+  without `ANALYZE`; `home_read_cost_test.dart` bounds each shelf read by a
+  baseline that does the same kind of work (the rows of 20 songs; for albums
+  and artists, which always look through the 5000-song window, a plain read of
+  that window joined to its tracks plus the rows), fastest of 7 interleaved
+  rounds; `home_bench_test.dart` (`HOME_BENCH=1`, local) is the 100k-song
+  benchmark in three shapes: mixed, an online listener (3000 own songs, 15
+  artists) and an uneven library (a few artists own thousands of songs).
+- Shared bits that ship with it: `PlayContextKind.home`, `NavItem.childPrefix`
+  (Home is `/`, its see-all pages live under `/home` and keep it selected),
+  `KChipLine.alignStart`, `KGridCard` `dimmed` / `broken`, `SongGridCard`
+  `selectable`, `HomeLocations`, `AddedWindowChips`, and the `home` arb part.
+
 ## Design pitfalls answered
 
 - Wide providers rebuilt every tile on each change: per-tile families are

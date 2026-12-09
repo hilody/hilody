@@ -83,6 +83,9 @@ String? savedQueueSourceLine(AppLocalizations l10n, SavedQueueInfo info) {
     PlayContextKind.mostPlayed => l10n.savedQueueFromList(
       named ?? l10n.libraryNavMostPlayed,
     ),
+    // The label is the shelf title; a row without it reads like a plain queue.
+    PlayContextKind.home =>
+      named == null ? null : l10n.savedQueueFromList(named),
   };
 }
 
