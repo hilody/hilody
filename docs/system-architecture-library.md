@@ -273,8 +273,10 @@ state `library/state/playlists/`. A repository on the existing `playlists` and
   pairs with an older cover. `ItemCover` (public, in `browse/item_covers.dart`;
   `thumb:` picks the small file) is the one widget for a custom or automatic
   cover. `playlistDisplayName(l10n, summary)` gives Favorites its localized name.
-- **`DetailFrame(actions:, showBack:)`** (`detail/detail_header.dart`):
+- **`DetailFrame(actions:, showBack:, shellActions:)`** (`detail/detail_header.dart`):
   `actions` go to the page header before the scope's trailing buttons;
+  `shellActions: false` hides the scope's trailing buttons (✦, the plugin mark,
+  search): every online page passes it, so the header is `[←]` only;
   `showBack: false` drops the `[←]`, which makes it a root header, so the scope's
   `leading` and `rootTrailing` show (nothing on the desktop shell; ☰ and the Search
   button on the mobile one), so pass it on desktop only (Favorites is a sidebar item there).
@@ -314,7 +316,24 @@ state `library/state/playlists/`. A repository on the existing `playlists` and
   `sleepTimer`, `translate`, `visualEffects`. The song menu's groups are Go to ·
   Lyrics source · actions (playlist, heart, edit, select, Ask AI) · Advanced; on a
   playlist page the order is Go to · the page's playlist rows · Lyrics source ·
-  actions · Advanced. A playlist menu builder throws
+  actions · Advanced. The menu of an online song (`online_song_menu_spec.dart`,
+  built by `buildSongMenu` for `TrackAvailability.remote`; nothing of it is in
+  the local builder) has: heart · Add to playlist · Select · Lyrics source ·
+  Go to artist / album (`OnlineSongLinks` places; `MenuAction.go(location,
+  extra: name)`; several artists are chips, only those with a page) · Copy link
+  · Open on <source> (`web_link_rows.dart`, shared with the online tab). Its
+  facts (`OnlineMenuFacts`: source state, name, links) are read once by
+  `loadOnlineMenuFacts` before the menu opens: state and name from
+  `remoteSourcesProvider` (waits up to 3 s when it is still `unknown`), links
+  from `OnlineSongEntry.readLinks` (one-time read of the same rule as the
+  watched `linksOf`); a port that is missing, fails or takes over 3 s drops
+  the last two groups and the menu still opens. Go to is left out for a
+  removed or locked source, a song without a stored id and a plugin without
+  the page; the link rows stay for a removed plugin that has a usable link.
+  The Play next / Add to queue footer is only for an available source. The
+  queue row menu dims Play this / Play next for a removed or locked source.
+  `withSongPageRows` puts a page's playlist group right after the Go to group
+  (after the first group when there is none). A playlist menu builder throws
   `ItemGoneException('playlist <uid>')` when `loadPlaylist` returns null: the
   `libraryNotFoundMessage` toast, no menu.
 - **`SongTile`** (`songs/song_tile.dart`, with `song_tile_edit.dart`,
@@ -1069,7 +1088,7 @@ both shells. The builders are pure functions of loaded data (no
 | File | Role |
 |---|---|
 | `menu_origin.dart` | `MenuOrigin`: `list`, `album(key)`, `artist(key)`, `genre(key)`, `language(code)`, `folder(sourceId, key)`, `playlist(uid)`, `own`. `MenuOrigin.ofScope(scope)` gives the origin of the songs of a list. It travels page -> tile -> builder |
-| `song_menu_header.dart` | `songMenuHeader`: the head of every song menu (library row, plugin row, online card). Local: "artists · album". Remote: artist (or "Không rõ nghệ sĩ") + note "<source> · m:ss", or "Plugin đã gỡ · <source>" (`libraryMenuPluginGone`); the source name is `TrackLinks.sourceName` (`sources.name`, read by `trackLinks`), remote is decided by `TrackAvailability.remote`; "gone" is `TrackLinks.pluginGone`, read by `trackLinks` from the `plugins` table (install removed, or replaced by a new file / link install), because the `sources` row and `TrackInfo.remote` survive a removal |
+| `song_menu_header.dart` | `songMenuHeader`: the head of every song menu (library row, plugin row, online card). Local: "artists · album". Remote: artist (or "Không rõ nghệ sĩ") + note "<source> · m:ss", or "Plugin đã gỡ · <source>" (`libraryMenuPluginGone`) when the `pluginGone` parameter is set; the caller passes it from the source state (`remoteSourcesProvider`, `TrackSourceState.removed`), the name from `RemoteSources.nameOf` (kept after a removal; `TrackLinks.sourceName`, `sources.name`, only when the rows are not known). Remote is decided by `TrackAvailability.remote` |
 | `menu_model.dart` | `MenuSpec` (header, groups, `advanced` groups, named `pages`, `queueIds`, `origin`), `MenuItemSpec` (id, icon, title, subtitle, `hint`, `action` or `page` or `chips`, `trailing`, `enabled`, `soon`, `danger`, `pro`), `MenuHeader` (`art`, `autoCovers`, `note`, `action`), `MenuEnv` (l10n, `canReveal`, folder paths, Trash wording); re-exports `menu_actions.dart` |
 | `menu_actions.dart` | `MenuAction` (`go`, `favorite`, `exclude`, `copy`, `reveal`, `select`, `play`, `run`) and its cases |
 | `link_rows.dart` | The "Go to ..." rules in one place (below) |

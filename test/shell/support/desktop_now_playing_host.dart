@@ -10,6 +10,7 @@ import 'package:kanaru/src/extension/state/extension_providers.dart';
 import 'package:kanaru/src/library/domain/scan_status.dart';
 import 'package:kanaru/src/library/state/scan_providers.dart';
 import 'package:kanaru/src/platform/state/settings_providers.dart';
+import 'package:kanaru/src/playback/domain/remote_playback.dart';
 import 'package:kanaru/src/playback/state/playback_providers.dart';
 import 'package:kanaru/src/playback/state/player_ready.dart';
 import 'package:kanaru/src/shell/state/nav_history.dart';
@@ -66,11 +67,19 @@ Future<DesktopHost> pumpDesktopShell(
 
   /// Extra pages inside the shell (album and artist pages, for example).
   List<RouteBase> routes = const [],
+
+  /// Plugin rows queued in front of the harness tracks (see [Harness.create]).
+  int remoteTracks = 0,
+
+  /// The port that plays plugin rows; null = remote rows cannot play.
+  RemotePlayback? remote,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
-  final h = (await tester.runAsync(() => Harness.create()))!;
+  final h = (await tester.runAsync(
+    () => Harness.create(remoteTracks: remoteTracks, remote: remote),
+  ))!;
   for (final e in savedSettings.entries) {
     await tester.runAsync(() => h.settings.write(e.key, e.value));
   }
