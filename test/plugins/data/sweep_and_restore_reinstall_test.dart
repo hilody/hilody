@@ -91,7 +91,7 @@ void main() {
       expect(await h.files.exists((await h.rows.liveById(id))!), isFalse);
     });
 
-    test('Free rule: the second streaming plugin stays locked', () async {
+    test('Free rule: the third streaming plugin stays locked', () async {
       final zip = validZip(
         manifest: streamingManifest(),
         extra: {'src/stream.js': 'x'},
@@ -101,28 +101,35 @@ void main() {
         'version': 1,
         'hosts': ['www.youtube.com', '*.googlevideo.com'],
       };
-      final repo = await h.addRepo({'a': entry(), 'b': entry()}, zip: zip);
+      final repo = await h.addRepo({
+        'a': entry(),
+        'b': entry(),
+        'c': entry(),
+      }, zip: zip);
       h.unlocked = true;
       final a = await h.installFromRepo(repo, 'a');
       final b = await h.installFromRepo(repo, 'b');
+      final c = await h.installFromRepo(repo, 'c');
       await loseFolder(a);
       await loseFolder(b);
+      await loseFolder(c);
 
       h.unlocked = false;
       final locked = await h.actions.restorer.restoreMissing();
       expect(resultOf(locked, a), isA<Installed>());
+      expect(resultOf(locked, b), isA<Installed>());
       expect(
-        (resultOf(locked, b) as InstallRefused).failure,
+        (resultOf(locked, c) as InstallRefused).failure,
         InstallFailure.proRequired,
       );
 
       h.unlocked = true;
       final granted = await h.actions.restorer.restoreMissing();
-      expect(resultOf(granted, b), isA<Installed>());
+      expect(resultOf(granted, c), isA<Installed>());
     });
 
     test(
-      'a refused second streaming plugin stays locked on every path',
+      'a refused third streaming plugin stays locked on every path',
       () async {
         Map<String, Object?> streaming(String name, int v) => {
           'metadata': {
@@ -145,13 +152,16 @@ void main() {
         h.unlocked = true;
         expect(await installFile('One', 1), isA<Installed>());
         expect(await installFile('Two', 1), isA<Installed>());
+        expect(await installFile('Three', 1), isA<Installed>());
         final one = fileInstallId('One', null);
         final two = fileInstallId('Two', null);
+        final three = fileInstallId('Three', null);
         await loseFolder(one);
         await loseFolder(two);
+        await loseFolder(three);
         h.unlocked = false;
 
-        // Both are missing: the oldest may come back, the other may not.
+        // All are missing: the two oldest may come back, the other may not.
         Future<InstallResult> pick(String name, int v, String id) {
           h.pickedBytes = validZip(
             manifest: streaming(name, v),
@@ -161,17 +171,19 @@ void main() {
         }
 
         expect(await pick('One', 1, one), isA<Installed>());
+        expect(await pick('Two', 1, two), isA<Installed>());
         expect(
-          (await pick('Two', 1, two) as InstallRefused).failure,
+          (await pick('Three', 1, three) as InstallRefused).failure,
           InstallFailure.proRequired,
         );
         // A newer version of the locked one is refused too.
         expect(
-          (await installFile('Two', 2) as InstallRefused).failure,
+          (await installFile('Three', 2) as InstallRefused).failure,
           InstallFailure.proRequired,
         );
-        // The working one still updates.
+        // The working ones still update.
         expect(await installFile('One', 2), isA<Installed>());
+        expect(await installFile('Two', 2), isA<Installed>());
       },
     );
 
@@ -187,25 +199,31 @@ void main() {
           'version': 1,
           'hosts': ['www.youtube.com', '*.googlevideo.com'],
         };
-        final repo = await h.addRepo({'a': entry(), 'b': entry()}, zip: zip);
+        final repo = await h.addRepo({
+          'a': entry(),
+          'b': entry(),
+          'c': entry(),
+        }, zip: zip);
         h.unlocked = true;
         final a = await h.installFromRepo(repo, 'a');
         final b = await h.installFromRepo(repo, 'b');
-        await loseFolder(b);
+        final c = await h.installFromRepo(repo, 'c');
+        await loseFolder(c);
         h.unlocked = false;
 
         final outcomes = await h.actions.restorer.restoreMissing();
         expect(
-          (resultOf(outcomes, b) as InstallRefused).failure,
+          (resultOf(outcomes, c) as InstallRefused).failure,
           InstallFailure.proRequired,
         );
         expect(
-          ((await h.actions.repairer.repair(b)) as InstallRefused).failure,
+          ((await h.actions.repairer.repair(c)) as InstallRefused).failure,
           InstallFailure.proRequired,
         );
-        expect(await h.files.exists((await h.rows.liveById(b))!), isFalse);
-        // The holder is untouched.
+        expect(await h.files.exists((await h.rows.liveById(c))!), isFalse);
+        // The holders are untouched.
         expect(await h.files.exists((await h.rows.liveById(a))!), isTrue);
+        expect(await h.files.exists((await h.rows.liveById(b))!), isTrue);
       },
     );
 

@@ -19,6 +19,7 @@ import 'remote_sources_support.dart';
 
 final _a = testInstallId(1);
 final _b = testInstallId(2);
+final _c = testInstallId(3);
 
 /// One-time reads: no listener on [remoteSourcesProvider] anywhere.
 void main() {
@@ -56,18 +57,21 @@ void main() {
     expect(read().stateOf(song), TrackSourceState.available);
   });
 
-  test('the slot holder loses its folder and a real scan finds it', () async {
+  test('a slot holder loses its folder and a real scan finds it', () async {
     final a = await w.install(_a);
     final b = await w.install(_b, source: secondRepoSource);
+    final c = await w.install(_c, source: linkSource);
     await firstRead();
     expect(read().stateOf(w.songOf(a)), TrackSourceState.available);
-    expect(read().stateOf(w.songOf(b)), TrackSourceState.locked);
+    expect(read().stateOf(w.songOf(b)), TrackSourceState.available);
+    expect(read().stateOf(w.songOf(c)), TrackSourceState.locked);
 
     await w.loseFolder(_a);
     expect(await w.scan(), {_a});
     await settle();
     expect(read().stateOf(w.songOf(a)), TrackSourceState.locked);
     expect(read().stateOf(w.songOf(b)), TrackSourceState.available);
+    expect(read().stateOf(w.songOf(c)), TrackSourceState.available);
   });
 
   test('a removal after the last listener closed', () async {
@@ -91,7 +95,7 @@ void main() {
       overrides: [
         streamingPluginRowsProvider.overrideWith((ref) => rows.stream),
         pluginStreamingUnlockedProvider.overrideWithValue(false),
-        streamingSlotPreferenceProvider.overrideWithValue(null),
+        streamingSlotPreferenceProvider.overrideWithValue(const <String>[]),
         pluginActivityProvider.overrideWith((ref) => const Stream.empty()),
       ],
     );
@@ -108,6 +112,7 @@ void main() {
   test('a folder already known missing never locks the wrong source', () async {
     final a = await w.install(_a);
     final b = await w.install(_b, source: secondRepoSource);
+    final c = await w.install(_c, source: linkSource);
     await w.loseFolder(_a);
     expect(await w.scan(), {_a});
 
@@ -123,11 +128,13 @@ void main() {
     );
     expect(notifications, isNotEmpty);
     for (final n in notifications) {
-      expect(
-        n.stateOf(w.songOf(b)),
-        TrackSourceState.available,
-        reason: 'the working source is never reported locked',
-      );
+      for (final working in [b, c]) {
+        expect(
+          n.stateOf(w.songOf(working)),
+          TrackSourceState.available,
+          reason: 'a working source is never reported locked',
+        );
+      }
     }
   });
 
@@ -163,10 +170,10 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         streamingPluginRowsProvider.overrideWith(
-          (ref) => Stream.value([row(_a, 1), row(_b, 2)]),
+          (ref) => Stream.value([row(_a, 1), row(_b, 2), row(_c, 3)]),
         ),
         pluginStreamingUnlockedProvider.overrideWithValue(false),
-        streamingSlotPreferenceProvider.overrideWithValue(null),
+        streamingSlotPreferenceProvider.overrideWithValue(const <String>[]),
         pluginActivityProvider.overrideWith((ref) => activity.stream),
       ],
     );
@@ -179,7 +186,8 @@ void main() {
     final seen = <RemoteSources>[];
     container.listen(remoteSourcesProvider, (_, n) => seen.add(n));
     await until(() => seen.isNotEmpty, what: 'the rows');
-    // Rows are in, the folder scan has not answered: b is not locked yet.
+    // Rows are in, the folder scan has not answered: c is not locked yet.
+    expect(seen.single.stateOf(song(_c)), TrackSourceState.available);
     expect(seen.single.stateOf(song(_b)), TrackSourceState.available);
     expect(seen.single.stateOf(song(_a)), TrackSourceState.available);
 
@@ -188,5 +196,6 @@ void main() {
     await until(() => seen.length == 2, what: 'the activity');
     expect(seen.last.stateOf(song(_a)), TrackSourceState.locked);
     expect(seen.last.stateOf(song(_b)), TrackSourceState.available);
+    expect(seen.last.stateOf(song(_c)), TrackSourceState.available);
   });
 }

@@ -26,7 +26,7 @@ AsyncValue<OnlineSourcesView> buildSourcesView(
   final missing =
       get(pluginActivityProvider).value?.missing.keys.toSet() ??
       const <String>{};
-  final preferred = get(streamingSlotPreferenceProvider);
+  final recent = get(streamingSlotPreferenceProvider);
   final rows = get(pluginRowsProvider);
   if (installed.hasError) {
     return asyncFailure(installed.error!, installed.stackTrace!, 'sources');
@@ -53,7 +53,7 @@ AsyncValue<OnlineSourcesView> buildSourcesView(
       missing: missing,
       unlocked: unlocked,
       prefs: prefs,
-      preferred: preferred,
+      recent: recent,
     ),
   );
 }

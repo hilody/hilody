@@ -1,5 +1,6 @@
-import 'package:flutter/widgets.dart' show Size;
+import 'package:flutter/widgets.dart' show Locale, Size;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/l10n/gen/app_localizations.dart';
 import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
 import 'package:kanaru/src/plugins/state/alerts_provider.dart';
 import 'package:kanaru/src/plugins/state/store_filter.dart';
@@ -42,6 +43,14 @@ double _top(WidgetTester tester, String text) =>
     tester.getTopLeft(find.text(text)).dy;
 
 void main() {
+  test('the Free limit sentence in Vietnamese, with the number', () {
+    expect(
+      lookupAppLocalizations(const Locale('vi')).pluginsFreeStreamingLimit(2),
+      'Bản Free cài được 2 plugin nguồn nhạc. '
+      'Gỡ một plugin để cài plugin này.',
+    );
+  });
+
   for (final (name, size) in [
     ('narrow', const Size(400, 1000)),
     ('wide', _wide),
@@ -167,40 +176,41 @@ void main() {
     ]);
   });
 
-  testWidgets('a second streaming plugin says why instead of installing', (
-    tester,
-  ) async {
-    var installs = 0;
-    await pumpPlugins(
-      tester,
-      StoreFixture(
-        items: [
-          itemOf(
-            'two',
-            StoreItemState.locked,
-            name: 'Second',
-            kind: PluginKind.streaming,
+  testWidgets(
+    'a streaming plugin past the Free limit says why instead of installing',
+    (tester) async {
+      var installs = 0;
+      await pumpPlugins(
+        tester,
+        StoreFixture(
+          items: [
+            itemOf(
+              'two',
+              StoreItemState.locked,
+              name: 'Second',
+              kind: PluginKind.streaming,
+            ),
+          ],
+          repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 1)],
+        ),
+        overrides: [
+          storeActionsProvider.overrideWithValue(
+            StoreActions(onInstall: (_, _) => installs++),
           ),
         ],
-        repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 1)],
-      ),
-      overrides: [
-        storeActionsProvider.overrideWithValue(
-          StoreActions(onInstall: (_, _) => installs++),
+      );
+      await tester.tap(byIconButton('Install Second'));
+      await tester.pump();
+      expect(
+        find.text(
+          'The Free edition installs 2 music source plugins. '
+          'Remove one to install this.',
         ),
-      ],
-    );
-    await tester.tap(byIconButton('Install Second'));
-    await tester.pump();
-    expect(
-      find.text(
-        'The Free edition installs only one music source plugin. '
-        'Remove the current one to install this.',
-      ),
-      findsOneWidget,
-    );
-    expect(installs, 0);
-  });
+        findsOneWidget,
+      );
+      expect(installs, 0);
+    },
+  );
 
   testWidgets('an alerted plugin shows only the dot, no status text', (
     tester,

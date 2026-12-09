@@ -48,7 +48,7 @@ class PackageController extends ChangeNotifier {
   InstallFailure? writeFailure;
   PackageNotice? notice;
 
-  /// Free rule: a second streaming plugin from a file or link.
+  /// Free rule: a streaming plugin past the limit, from a file or link.
   bool proBlocked = false;
 
   /// Set once: the screen pops with it.

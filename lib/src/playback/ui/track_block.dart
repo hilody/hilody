@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/remote_sources.dart';
 import '../../media/domain/track_info.dart';
+import '../../plugins/domain/install/free_rule.dart';
 import '../../plugins/state/remote_sources_provider.dart';
 
 /// What a row knows about the source of one online song: whether it can play
@@ -73,7 +74,7 @@ TrackBlock? trackBlockOf(
       // Only the source: a Pro text on every row would nag. A tap names Pro.
       line: name ?? l10n.libraryRowCannotPlay,
       broken: false,
-      message: l10n.onlineSourcesFreeLine,
+      message: l10n.onlineSourcesFreeLine(freeStreamingLimit),
     ),
   };
 }

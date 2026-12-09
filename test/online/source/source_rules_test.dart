@@ -12,13 +12,13 @@ OnlineSourcesView _build(
   OnlineSourcePrefs prefs = const OnlineSourcePrefs(),
   bool unlocked = true,
   Set<String> missing = const {},
-  String? preferred,
+  List<String> recent = const [],
 }) => buildSourceList(
   entries: [for (final i in ids) _e(i)],
   missing: missing,
   unlocked: unlocked,
   prefs: prefs,
-  preferred: preferred,
+  recent: recent,
 );
 
 List<String> _order(OnlineSourcesView v) => [
@@ -32,7 +32,7 @@ void main() {
       () {
         final v = _build(
           ['a', 'b', 'c', 'd', 'e'],
-          preferred: 'd',
+          recent: ['d'],
           prefs: OnlineSourcePrefs(
             usedAtMs: {'b': 10, 'c': 20, 'e': 5},
             pins: const ['e'],
@@ -54,51 +54,77 @@ void main() {
         unlocked: false,
         prefs: OnlineSourcePrefs(usedAtMs: {'c': 9}),
       );
-      expect(v.rows.map((r) => r.locked), [false, true, true]);
+      expect(v.rows.map((r) => r.locked), [false, true, false]);
       expect(_order(v), ['a', 'c', 'b']);
     });
 
-    test('lock set is the Free rule: oldest with a folder holds the slot', () {
-      final v = _build(['a', 'b'], unlocked: false, missing: {'a'});
+    test('lock set is the Free rule: the oldest two with a folder hold', () {
+      final v = _build(['a', 'b', 'c'], unlocked: false, missing: {'a'});
       expect(v.lockedIds, {'a'});
       expect(v.currentId, 'b');
+    });
+
+    test('a current source without its folder stays current under Free', () {
+      final v = _build(
+        ['a', 'b'],
+        unlocked: false,
+        missing: {'a'},
+        recent: ['a', 'b'],
+      );
+      expect(v.lockedIds, isEmpty);
+      expect(v.currentId, 'a');
+      expect(v.rows.firstWhere((r) => r.installId == 'a').broken, isTrue);
+    });
+
+    test('two sources are never locked under Free', () {
+      final v = _build(['a', 'b'], unlocked: false);
+      expect(v.lockedIds, isEmpty);
+      expect(v.rows.map((r) => r.locked), [false, false]);
     });
   });
 
-  group('last-used source holds the Free slot', () {
-    test('preferred with a folder holds the slot, the oldest is locked', () {
-      final v = _build(['a', 'b'], unlocked: false, preferred: 'b');
-      expect(v.lockedIds, {'a'});
+  group('last-used sources hold the Free slots', () {
+    test('a recent source with a folder holds a slot, the third is locked', () {
+      final v = _build(['a', 'b', 'c'], unlocked: false, recent: ['b']);
+      expect(v.lockedIds, {'c'});
       expect(v.currentId, 'b');
+      final two = _build(['a', 'b', 'c'], unlocked: false, recent: ['c', 'b']);
+      expect(two.lockedIds, {'a'});
+      expect(two.currentId, 'c');
     });
 
-    test('lapse keeps the last picked source working', () {
-      final pro = _build(['a', 'b', 'c'], preferred: 'c');
-      expect(pro.currentId, 'c');
-      final lapsed = _build(['a', 'b', 'c'], unlocked: false, preferred: 'c');
-      expect(lapsed.currentId, 'c');
-      expect(lapsed.lockedIds, {'a', 'b'});
+    test('lapse keeps the two last used sources working', () {
+      const ids = ['a', 'b', 'c', 'd', 'e'];
+      final pro = _build(ids, recent: ['e', 'd']);
+      expect(pro.currentId, 'e');
+      expect(pro.lockedIds, isEmpty);
+      final lapsed = _build(ids, unlocked: false, recent: ['e', 'd']);
+      expect(lapsed.currentId, 'e');
+      expect(lapsed.lockedIds, {'a', 'b', 'c'});
+      final back = _build(ids, recent: ['e', 'd']);
+      expect(back.lockedIds, isEmpty);
     });
 
-    test('preferred without a folder or not installed: oldest holds', () {
+    test('a recent source without a folder or not installed gives way', () {
       expect(
         _build(
-          ['a', 'b'],
+          ['a', 'b', 'c'],
           unlocked: false,
           missing: {'b'},
-          preferred: 'b',
+          recent: ['b'],
         ).lockedIds,
         {'b'},
       );
-      expect(_build(['a', 'b'], unlocked: false, preferred: 'gone').lockedIds, {
-        'b',
-      });
+      expect(
+        _build(['a', 'b', 'c'], unlocked: false, recent: ['gone']).lockedIds,
+        {'c'},
+      );
     });
   });
 
   group('current', () {
     test('stored current is used when listed and unlocked', () {
-      expect(_build(['a', 'b'], preferred: 'b').currentId, 'b');
+      expect(_build(['a', 'b'], recent: ['b']).currentId, 'b');
     });
 
     test(
@@ -106,7 +132,7 @@ void main() {
       () {
         final v = _build(
           ['a', 'b', 'c'],
-          preferred: 'gone',
+          recent: ['gone'],
           prefs: OnlineSourcePrefs(usedAtMs: {'b': 1, 'c': 2}),
         );
         expect(v.currentId, 'c');
@@ -121,10 +147,15 @@ void main() {
       expect(v.currentId, 'b');
     });
 
-    test('under Free the preferred source is the slot holder and current', () {
-      final v = _build(['a', 'b'], unlocked: false, preferred: 'b');
+    test('under Free the most recent source is a holder and current', () {
+      final v = _build(['a', 'b', 'c'], unlocked: false, recent: ['b']);
       expect(v.currentId, 'b');
       expect(v.rows.first.isCurrent, isTrue);
+    });
+
+    test('current is the first recent id that is listed and not locked', () {
+      final v = _build(['a', 'b', 'c'], recent: ['gone', 'b', 'a']);
+      expect(v.currentId, 'b');
     });
 
     test('no sources gives no current', () {

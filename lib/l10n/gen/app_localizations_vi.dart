@@ -6815,8 +6815,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsAlertLabel => 'Có lỗi';
 
   @override
-  String get pluginsFreeStreamingLimit =>
-      'Bản Free chỉ cài được một plugin nguồn nhạc. Gỡ plugin hiện có để cài plugin này.';
+  String pluginsFreeStreamingLimit(int limit) {
+    return 'Bản Free cài được $limit plugin nguồn nhạc. Gỡ một plugin để cài plugin này.';
+  }
 
   @override
   String get pluginsKindLyrics => 'Lời bài';
@@ -10413,8 +10414,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineSourcesLockedHint => 'Cần Hilody Pro';
 
   @override
-  String get onlineSourcesFreeLine =>
-      'Bản Free dùng một nguồn nhạc. Pro dùng nhiều nguồn.';
+  String onlineSourcesFreeLine(int limit) {
+    return 'Bản Free dùng $limit nguồn nhạc. Pro không giới hạn.';
+  }
 
   @override
   String get onlineSourcesEmpty => 'Chưa có nguồn nhạc nào.';

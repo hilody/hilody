@@ -5073,7 +5073,14 @@
     }
   },
   "pluginsAlertLabel": "Có lỗi",
-  "pluginsFreeStreamingLimit": "Bản Free chỉ cài được một plugin nguồn nhạc. Gỡ plugin hiện có để cài plugin này.",
+  "pluginsFreeStreamingLimit": "Bản Free cài được {limit} plugin nguồn nhạc. Gỡ một plugin để cài plugin này.",
+  "@pluginsFreeStreamingLimit": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "pluginsKindLyrics": "Lời bài",
   "pluginsKindTranslate": "Dịch",
   "pluginsKindStreaming": "Nguồn nhạc",
@@ -8548,7 +8555,14 @@
   "onlineSourcesPin": "Ghim lên đầu",
   "onlineSourcesUnpin": "Bỏ ghim",
   "onlineSourcesLockedHint": "Cần Hilody Pro",
-  "onlineSourcesFreeLine": "Bản Free dùng một nguồn nhạc. Pro dùng nhiều nguồn.",
+  "onlineSourcesFreeLine": "Bản Free dùng {limit} nguồn nhạc. Pro không giới hạn.",
+  "@onlineSourcesFreeLine": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
   "onlineSourcesEmpty": "Chưa có nguồn nhạc nào.",
   "onlineSourcesNoMatch": "Không có nguồn nào khớp “{query}”.",
   "@onlineSourcesNoMatch": {

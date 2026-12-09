@@ -218,51 +218,64 @@ void main() {
         source: const PluginSource.link('https://example.com/third.zip'),
       );
       final ids = [a, b, c];
+      Future<Set<String>> gateLocked() =>
+          w.container.read(onlineStreamingLocksProvider)();
 
       await expectGate('free, no preference', ids);
-      expect(await w.container.read(onlineStreamingLocksProvider)(), {
-        b,
+      expect(await gateLocked(), {
         c,
-      }, reason: 'the oldest holds the slot: the case is not vacuous');
+      }, reason: 'the oldest two hold the slots: the case is not vacuous');
 
       await w.container
           .read(streamingSlotPreferenceNotifierProvider.notifier)
-          .set(c);
-      await expectGate('c preferred', ids);
-      expect(await w.container.read(onlineStreamingLocksProvider)(), {a, b});
+          .set([c]);
+      await expectGate('c used last', ids);
+      expect(await gateLocked(), {b});
+
+      await w.container
+          .read(streamingSlotPreferenceNotifierProvider.notifier)
+          .set([c, b]);
+      await expectGate('c then b used last', ids);
+      expect(await gateLocked(), {a});
 
       w.license.set(LicenseStatus.granted);
       await expectGate('pro', ids);
-      expect(await w.container.read(onlineStreamingLocksProvider)(), isEmpty);
+      expect(await gateLocked(), isEmpty);
 
       w.license.set(LicenseStatus.locked);
       await w.container
           .read(streamingSlotPreferenceNotifierProvider.notifier)
-          .set(null);
+          .set(const []);
       await expectGate('free again', ids);
 
-      // The preferred plugin loses its folder: the slot goes to the oldest
-      // plugin whose folder is there. The rule reads it from a real scan.
+      // A recent plugin loses its folder: the slot goes to the oldest plugin
+      // whose folder is there. The rule reads it from a real scan.
       await w.container
           .read(streamingSlotPreferenceNotifierProvider.notifier)
-          .set(c);
+          .set([c]);
       await w.loseFolder(c);
       expect(await w.scan(), {c}, reason: 'the scan finds the lost folder');
-      await expectGate('preferred folder missing', ids);
-      expect(await w.container.read(onlineStreamingLocksProvider)(), {b, c});
+      await expectGate('recent folder missing', ids);
+      expect(await gateLocked(), {c});
 
       await w.remove(a);
       await expectGate('oldest removed', ids);
+      expect(await gateLocked(), isEmpty);
     });
 
     test('a plugin installed again is newer than one that stayed', () async {
       await start();
       await w.install(a);
       await w.install(b, source: secondRepoSource);
+      await w.install(
+        c,
+        source: const PluginSource.link('https://example.com/third.zip'),
+      );
       await w.remove(a);
       await w.install(a);
-      // `a` has the smaller id but the newer install: `b` holds the slot.
-      await expectGate('a installed again', [a, b]);
+      // `a` has the smaller id but the newer install: `b` and `c` hold the
+      // slots, and `a` is the third.
+      await expectGate('a installed again', [a, b, c]);
       expect(await w.container.read(onlineStreamingLocksProvider)(), {a});
     });
 
@@ -270,9 +283,14 @@ void main() {
       await start();
       await w.install(a);
       await w.install(b, source: secondRepoSource);
-      await expectGate('two plugins', [a, b]);
+      await w.install(
+        c,
+        source: const PluginSource.link('https://example.com/third.zip'),
+      );
+      await expectGate('three plugins', [a, b, c]);
+      expect(await w.container.read(onlineStreamingLocksProvider)(), {c});
       await w.remove(a);
-      await expectGate('first removed', [a, b]);
+      await expectGate('first removed', [a, b, c]);
       expect(await w.container.read(onlineStreamingLocksProvider)(), isEmpty);
     });
   });

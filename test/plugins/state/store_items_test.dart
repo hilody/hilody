@@ -153,24 +153,26 @@ void main() {
     expect((await sections()).isEmpty, isTrue);
   });
 
-  test('a second streaming entry is locked without Pro, not with it', () async {
+  test('a third streaming entry is locked without Pro, not with it', () async {
     h = StateHarness();
     Map<String, Object?> entry(String slug) => {
       'slug': slug,
       'type': 'streaming',
       'hosts': ['www.youtube.com'],
     };
-    await addRepo([entry('a'), entry('b')]);
+    await addRepo([entry('a'), entry('b'), entry('c')]);
     await install('a', kind: 'streaming');
+    await install('b', kind: 'streaming');
 
     final locked = (await sections()).notInstalled.single;
-    expect(locked.entry.slug, 'b');
+    expect(locked.entry.slug, 'c');
     expect(locked.state, StoreItemState.locked);
     await h.dispose();
 
     h = StateHarness(unlocked: true);
-    await addRepo([entry('a'), entry('b')]);
+    await addRepo([entry('a'), entry('b'), entry('c')]);
     await install('a', kind: 'streaming');
+    await install('b', kind: 'streaming');
     expect(
       (await sections()).notInstalled.single.state,
       StoreItemState.notInstalled,
@@ -187,18 +189,64 @@ void main() {
         'version': 2,
         'hosts': ['www.youtube.com'],
       };
-      await addRepo([entry('a'), entry('b')]);
+      await addRepo([entry('a'), entry('b'), entry('c')]);
       await install('a', kind: 'streaming');
       await install('b', kind: 'streaming');
+      await install('c', kind: 'streaming');
 
       final s = await sections();
 
-      expect(slugs(s.updates), ['a']);
-      expect(slugs(s.installed), ['b']);
+      expect(slugs(s.updates), ['a', 'b']);
+      expect(slugs(s.installed), ['c']);
     },
   );
 
-  test('the last-used streaming plugin is not locked, the oldest is', () async {
+  test('the two last-used streaming plugins are not locked', () async {
+    h = StateHarness();
+    Map<String, Object?> entry(String slug) => {
+      'slug': slug,
+      'type': 'streaming',
+      'version': 2,
+      'hosts': ['www.youtube.com'],
+    };
+    await addRepo([entry('a'), entry('b'), entry('c'), entry('d')]);
+    await install('a', kind: 'streaming');
+    await install('b', kind: 'streaming');
+    await install('c', kind: 'streaming');
+    await h.settings.write('plugins.streamingSlot', [
+      repoInstallId(_url, 'c'),
+      repoInstallId(_url, 'b'),
+    ]);
+
+    final s = await sections();
+
+    // The locked one is no update; the holders are. `d` is not installed and
+    // the rule locks it, since both slots are taken.
+    expect(slugs(s.updates), unorderedEquals(['b', 'c']));
+    expect(slugs(s.installed), ['a']);
+    expect(s.notInstalled.single.state, StoreItemState.locked);
+  });
+
+  test(
+    'with one streaming plugin installed a second may be installed',
+    () async {
+      h = StateHarness();
+      Map<String, Object?> entry(String slug) => {
+        'slug': slug,
+        'type': 'streaming',
+        'version': 2,
+        'hosts': ['www.youtube.com'],
+      };
+      await addRepo([entry('a'), entry('b')]);
+      await install('a', kind: 'streaming');
+
+      final s = await sections();
+
+      expect(s.notInstalled.single.state, StoreItemState.notInstalled);
+    },
+  );
+
+  test('the recent list also decides which entry the store locks', () async {
     h = StateHarness();
     Map<String, Object?> entry(String slug) => {
       'slug': slug,
@@ -209,14 +257,10 @@ void main() {
     await addRepo([entry('a'), entry('b'), entry('c')]);
     await install('a', kind: 'streaming');
     await install('b', kind: 'streaming');
-    await h.settings.write('plugins.streamingSlot', repoInstallId(_url, 'b'));
+    await h.settings.write('plugins.streamingSlot', [repoInstallId(_url, 'a')]);
 
     final s = await sections();
 
-    // The locked one is no update; the holder is. `c` is not installed and
-    // the rule locks it as before.
-    expect(slugs(s.updates), ['b']);
-    expect(slugs(s.installed), ['a']);
     expect(s.notInstalled.single.state, StoreItemState.locked);
   });
 

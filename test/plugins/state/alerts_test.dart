@@ -97,87 +97,87 @@ void main() {
     expect((await alerts()).of(id), {PluginAlert.broken});
   });
 
-  test('a second streaming plugin needs Pro, not with it', () async {
+  Future<List<String>> installStreams(int n) async => [
+    for (var i = 0; i < n; i++)
+      await install(
+        'p$i',
+        manifest: streamingManifest(),
+        extra: {'src/stream.js': 'x'},
+      ),
+  ];
+
+  test('a third streaming plugin needs Pro, not with it', () async {
     for (final unlocked in [false, true]) {
       h = StateHarness(unlocked: unlocked);
-      final first = await install(
-        'a',
-        manifest: streamingManifest(),
-        extra: {'src/stream.js': 'x'},
-      );
-      final second = await install(
-        'b',
-        manifest: streamingManifest(),
-        extra: {'src/stream.js': 'x'},
-      );
+      final ids = await installStreams(3);
       final result = await alerts();
-      expect(result.of(first), isEmpty);
-      expect(result.of(second), unlocked ? isEmpty : {PluginAlert.proRequired});
+      expect(result.of(ids[0]), isEmpty);
+      expect(result.of(ids[1]), isEmpty);
+      expect(result.of(ids[2]), unlocked ? isEmpty : {PluginAlert.proRequired});
       await h.dispose();
     }
     h = StateHarness();
   });
 
-  test('the last-used streaming plugin keeps the slot without Pro', () async {
+  test(
+    'the two last-used streaming plugins keep the slots without Pro',
+    () async {
+      h = StateHarness();
+      final ids = await installStreams(3);
+      await h.settings.write('plugins.streamingSlot', [ids[2], ids[1]]);
+      final result = await alerts();
+      expect(result.of(ids[0]), {PluginAlert.proRequired});
+      expect(result.of(ids[1]), isEmpty);
+      expect(result.of(ids[2]), isEmpty);
+    },
+  );
+
+  test('the older single-id preference still reads', () async {
     h = StateHarness();
-    final first = await install(
-      'a',
-      manifest: streamingManifest(),
-      extra: {'src/stream.js': 'x'},
-    );
-    final second = await install(
-      'b',
-      manifest: streamingManifest(),
-      extra: {'src/stream.js': 'x'},
-    );
-    await h.settings.write('plugins.streamingSlot', second);
+    final ids = await installStreams(3);
+    await h.settings.write('plugins.streamingSlot', ids[2]);
     final result = await alerts();
-    expect(result.of(first), {PluginAlert.proRequired});
-    expect(result.of(second), isEmpty);
+    expect(result.of(ids[0]), isEmpty);
+    expect(result.of(ids[1]), {PluginAlert.proRequired});
+    expect(result.of(ids[2]), isEmpty);
   });
 
-  test('a bad stored preference reads as none: the oldest holds', () async {
+  test('a bad stored preference reads as none: the oldest hold', () async {
+    for (final bad in <Object>[
+      1,
+      [1],
+      ['x', null],
+    ]) {
+      h = StateHarness();
+      final ids = await installStreams(3);
+      await h.settings.write('plugins.streamingSlot', bad);
+      final result = await alerts();
+      expect(result.of(ids[0]), isEmpty, reason: '$bad');
+      expect(result.of(ids[1]), isEmpty, reason: '$bad');
+      expect(result.of(ids[2]), {PluginAlert.proRequired}, reason: '$bad');
+      await h.dispose();
+    }
     h = StateHarness();
-    final first = await install(
-      'a',
-      manifest: streamingManifest(),
-      extra: {'src/stream.js': 'x'},
-    );
-    final second = await install(
-      'b',
-      manifest: streamingManifest(),
-      extra: {'src/stream.js': 'x'},
-    );
-    await h.settings.write('plugins.streamingSlot', 1);
-    final result = await alerts();
-    expect(result.of(first), isEmpty);
-    expect(result.of(second), {PluginAlert.proRequired});
   });
 
   test(
-    'the oldest streaming plugin is offline: the working one keeps the slot',
+    'the oldest streaming plugin is offline: working ones keep the slots',
     () async {
       h = StateHarness();
-      final older = await install(
-        'a',
-        manifest: streamingManifest(),
-        extra: {'src/stream.js': 'x'},
-      );
-      final younger = await install(
-        'b',
-        manifest: streamingManifest(),
-        extra: {'src/stream.js': 'x'},
-      );
-      final row = (await h.container.read(pluginRowsProvider).liveById(older))!;
+      final ids = await installStreams(3);
+      final row = (await h.container
+          .read(pluginRowsProvider)
+          .liveById(ids[0]))!;
       h.container.read(pluginActionsProvider).activity.setMissing([
         RestoreCandidate(row, RestoreAction.download),
       ]);
 
       final result = await alerts();
 
-      // The younger one works, so the older one is the one that waits.
-      expect(result.of(younger), isEmpty);
-      expect(result.of(older), {
+      // The two others work, so the oldest one is the one that waits.
+      expect(result.of(ids[1]), isEmpty);
+      expect(result.of(ids[2]), isEmpty);
+      expect(result.of(ids[0]), {
         PluginAlert.packageMissing,
         PluginAlert.proRequired,
       });

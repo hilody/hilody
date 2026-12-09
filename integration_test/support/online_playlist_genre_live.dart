@@ -39,7 +39,9 @@ Future<void> _liveSource(
   bool genre = false,
 }) async {
   final installId = await installPlugin(c, slug);
-  await c.read(streamingSlotPreferenceNotifierProvider.notifier).set(installId);
+  await c.read(streamingSlotPreferenceNotifierProvider.notifier).set([
+    installId,
+  ]);
   final router = c.read(routerProvider);
   router.go('/online');
   await pumpFor(tester, 3000);

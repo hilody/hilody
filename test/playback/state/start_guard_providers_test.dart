@@ -290,7 +290,7 @@ void main() {
           rows: w.container.read(pluginRowsProvider),
           files: w.container.read(pluginFilesProvider),
           unlocked: () => false,
-          preferred: () => w.container.read(streamingSlotPreferenceProvider),
+          recent: () => w.container.read(streamingSlotPreferenceProvider),
         ).lockedIds();
         await w.settle();
         expect(rowsLocked(), staleRows, reason: 'the rows are still stale');

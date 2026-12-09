@@ -14,7 +14,7 @@ import '../plugin_paths.dart';
 import 'repair_flow.dart';
 
 /// The one red band under the update band, with one button. What it says,
-/// first match wins: a second music source on Free ("Cần Hilody Pro"), the
+/// first match wins: a music source past the Free limit ("Cần Hilody Pro"), the
 /// package folder missing or unreadable ([Cài lại], or the sentence alone for
 /// a file install), a required setting with no value ([Mở cấu hình]).
 class PluginErrorBand extends ConsumerStatefulWidget {

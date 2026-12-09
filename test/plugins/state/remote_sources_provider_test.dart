@@ -68,6 +68,7 @@ class _Statements extends QueryInterceptor {
 
 final _a = testInstallId(1);
 final _b = testInstallId(2);
+final _c = testInstallId(3);
 
 void main() {
   late SourceWorld w;
@@ -149,55 +150,72 @@ void main() {
     expect(now().stateOf(w.songOf(row)), TrackSourceState.available);
   });
 
-  test('Free: the second plugin is locked; Pro lost and back', () async {
+  test('Free: the third plugin is locked; Pro lost and back', () async {
     await start();
     final a = await w.install(_a);
     final b = await w.install(_b, source: secondRepoSource);
+    final c = await w.install(_c, source: linkSource);
     await waitFor(
-      (s) => s.stateOf(w.songOf(b)) == TrackSourceState.locked,
-      'the newer plugin to be locked',
+      (s) => s.stateOf(w.songOf(c)) == TrackSourceState.locked,
+      'the newest plugin to be locked',
     );
     expect(now().stateOf(w.songOf(a)), TrackSourceState.available);
+    expect(now().stateOf(w.songOf(b)), TrackSourceState.available);
 
     w.license.set(LicenseStatus.granted);
     await waitFor(
-      (s) => s.stateOf(w.songOf(b)) == TrackSourceState.available,
+      (s) => s.stateOf(w.songOf(c)) == TrackSourceState.available,
       'Pro to unlock it',
     );
 
     w.license.set(LicenseStatus.locked);
     await waitFor(
-      (s) => s.stateOf(w.songOf(b)) == TrackSourceState.locked,
+      (s) => s.stateOf(w.songOf(c)) == TrackSourceState.locked,
       'the lock to come back',
     );
     expect(now().stateOf(w.songOf(a)), TrackSourceState.available);
+    expect(now().stateOf(w.songOf(b)), TrackSourceState.available);
   });
 
-  test('the last-used source holds the Free slot', () async {
+  test('two plugins under Free are both available', () async {
     await start();
     final a = await w.install(_a);
     final b = await w.install(_b, source: secondRepoSource);
     await waitFor(
-      (s) => s.stateOf(w.songOf(b)) == TrackSourceState.locked,
-      'the newer plugin to be locked',
+      (s) => s.stateOf(w.songOf(b)) == TrackSourceState.available,
+      'the second plugin',
+    );
+    expect(now().stateOf(w.songOf(a)), TrackSourceState.available);
+  });
+
+  test('the two last-used sources hold the Free slots', () async {
+    await start();
+    final a = await w.install(_a);
+    final b = await w.install(_b, source: secondRepoSource);
+    final c = await w.install(_c, source: linkSource);
+    await waitFor(
+      (s) => s.stateOf(w.songOf(c)) == TrackSourceState.locked,
+      'the newest plugin to be locked',
     );
     await w.container
         .read(streamingSlotPreferenceNotifierProvider.notifier)
-        .set(_b);
+        .set([_c, _b]);
     await waitFor(
       (s) => s.stateOf(w.songOf(a)) == TrackSourceState.locked,
-      'the preferred plugin to take the slot',
+      'the last-used plugins to take the slots',
     );
     expect(now().stateOf(w.songOf(b)), TrackSourceState.available);
+    expect(now().stateOf(w.songOf(c)), TrackSourceState.available);
   });
 
   test('a plugin with a missing folder gives the slot away', () async {
     await start();
     final a = await w.install(_a);
     final b = await w.install(_b, source: secondRepoSource);
+    final c = await w.install(_c, source: linkSource);
     await waitFor(
-      (s) => s.stateOf(w.songOf(b)) == TrackSourceState.locked,
-      'the newer plugin to be locked',
+      (s) => s.stateOf(w.songOf(c)) == TrackSourceState.locked,
+      'the newest plugin to be locked',
     );
     await w.loseFolder(_a);
     expect(await w.scan(), {_a}, reason: 'the scan finds the lost folder');
@@ -206,19 +224,21 @@ void main() {
       'the plugin without a folder to be locked',
     );
     expect(now().stateOf(w.songOf(b)), TrackSourceState.available);
+    expect(now().stateOf(w.songOf(c)), TrackSourceState.available);
   });
 
   test('removed wins over locked', () async {
     await start();
     await w.install(_a);
-    final b = await w.install(_b, source: secondRepoSource);
+    await w.install(_b, source: secondRepoSource);
+    final c = await w.install(_c, source: linkSource);
     await waitFor(
-      (s) => s.stateOf(w.songOf(b)) == TrackSourceState.locked,
-      'the newer plugin to be locked',
+      (s) => s.stateOf(w.songOf(c)) == TrackSourceState.locked,
+      'the newest plugin to be locked',
     );
-    await w.remove(_b);
+    await w.remove(_c);
     await waitFor(
-      (s) => s.stateOf(w.songOf(b)) == TrackSourceState.removed,
+      (s) => s.stateOf(w.songOf(c)) == TrackSourceState.removed,
       'the removal to win',
     );
   });
@@ -371,7 +391,7 @@ void main() {
             return c.stream;
           }),
           pluginStreamingUnlockedProvider.overrideWithValue(true),
-          streamingSlotPreferenceProvider.overrideWithValue(null),
+          streamingSlotPreferenceProvider.overrideWithValue(const <String>[]),
           pluginActivityProvider.overrideWith(
             (ref) => Stream.value(const PluginActivitySnapshot()),
           ),
