@@ -1,7 +1,7 @@
 import 'dart:async' show scheduleMicrotask;
 
 import 'package:flutter/services.dart'
-    show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
+    show KeyDownEvent, KeyEvent, KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import 'k_esc_claim.dart';
@@ -58,10 +58,13 @@ class _KModalEscScopeState extends State<KModalEscScope> {
   /// Runs before the `Shortcuts` below: an Esc that something above this
   /// route already claimed is theirs, and is not turned into a dismissal.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent ||
-        event.logicalKey != LogicalKeyboardKey.escape) {
+    if (event.logicalKey != LogicalKeyboardKey.escape) {
       return KeyEventResult.ignored;
     }
+    // A held Esc repeats: only the press itself closes, or the route under
+    // this one (focus lands there when this closes) would close on a repeat.
+    if (event is KeyRepeatEvent) return KeyEventResult.handled;
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (KEscClaim.isTaken(event)) return KeyEventResult.handled;
     _pressed = event;
     // The innermost *enabled* dismiss action from the focused widget runs. A
@@ -83,8 +86,13 @@ class _KModalEscScopeState extends State<KModalEscScope> {
       final widget = element.widget;
       if (widget is Actions) {
         final action = widget.actions[DismissIntent];
-        if (action != null && action.isEnabled(intent)) {
-          Actions.of(element).invokeAction(action, intent, element);
+        // The focused context goes to both calls, as the SDK does, and the
+        // default dispatcher avoids a dependency outside build.
+        final enabled = action is ContextAction<Intent>
+            ? action.isEnabled(intent, from)
+            : action?.isEnabled(intent) ?? false;
+        if (action != null && enabled) {
+          const ActionDispatcher().invokeAction(action, intent, from);
           invoked = true;
           return false;
         }
@@ -111,7 +119,8 @@ class _KModalEscScopeState extends State<KModalEscScope> {
   @override
   Widget build(BuildContext context) => Shortcuts(
     shortcuts: const {
-      SingleActivator(LogicalKeyboardKey.escape): DismissIntent(),
+      SingleActivator(LogicalKeyboardKey.escape, includeRepeats: false):
+          DismissIntent(),
     },
     child: Actions(
       actions: {
