@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kanaru/src/platform/data/link_opener_android.dart';
+import 'package:kanaru/src/platform/data/link_opener_channel.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -8,7 +8,7 @@ void main() {
   final link = Uri.parse('https://audius.co/ed-sheeran/shape-of-you');
   const channel = MethodChannel('kanaru/links');
   late List<MethodCall> calls;
-  late AndroidLinkOpener opener;
+  late ChannelLinkOpener opener;
 
   void answer(Future<Object?> Function(MethodCall call) handler) {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -20,7 +20,7 @@ void main() {
 
   setUp(() {
     calls = [];
-    opener = AndroidLinkOpener();
+    opener = ChannelLinkOpener();
   });
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger

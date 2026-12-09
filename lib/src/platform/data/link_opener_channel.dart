@@ -2,11 +2,12 @@ import 'package:flutter/services.dart';
 
 import '../domain/link_opener.dart';
 
-/// Android: `ACTION_VIEW` through the `kanaru/links` channel. The native
-/// side checks the link again; any failure answers false. The link is never
-/// logged (platform exception texts can hold it).
-class AndroidLinkOpener implements LinkOpener {
-  AndroidLinkOpener({MethodChannel? channel})
+/// Android and iOS: the `kanaru/links` channel. The native side
+/// (`LinkChannel.kt`: `ACTION_VIEW`; `LinkChannel.swift`:
+/// `UIApplication.open`) checks the link again; any failure answers false.
+/// The link is never logged (platform exception texts can hold it).
+class ChannelLinkOpener implements LinkOpener {
+  ChannelLinkOpener({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('kanaru/links');
 
   final MethodChannel _channel;
