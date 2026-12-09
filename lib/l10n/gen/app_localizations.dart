@@ -6556,6 +6556,12 @@ abstract class AppLocalizations {
   /// **'Repeating one track · stops after this one'**
   String get sleepTimerRepeatOneStops;
 
+  /// No description provided for @sleepTimerRepeatingOne.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeating one track'**
+  String get sleepTimerRepeatingOne;
+
   /// No description provided for @sleepTimerLeftTracksCapped.
   ///
   /// In en, this message translates to:

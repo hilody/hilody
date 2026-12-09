@@ -222,6 +222,15 @@ final queueLeftProvider = Provider.autoDispose<QueueLeft?>((ref) {
   );
 });
 
+/// Repeat one is on. The end of the queue is then not a countdown: the timer
+/// stops only when the last entry ends, and under repeat one that entry never
+/// ends, so no count or time is shown.
+final queueRepeatsOneProvider = Provider.autoDispose<bool>(
+  (ref) => ref.watch(
+    queueViewProvider.select((v) => v.value?.repeat == RepeatMode.one),
+  ),
+);
+
 /// What the short value of a running end-of-queue timer shows: songs left
 /// ([left], null when unknown or repeat one is on: the timer then has no
 /// count) and the queue's length ([total], which sizes the reserved width so

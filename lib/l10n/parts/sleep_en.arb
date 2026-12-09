@@ -67,6 +67,7 @@
     }
   },
   "sleepTimerRepeatOneStops": "Repeating one track · stops after this one",
+  "sleepTimerRepeatingOne": "Repeating one track",
   "sleepTimerLeftTracksCapped": "{count}+ tracks left",
   "@sleepTimerLeftTracksCapped": {
     "placeholders": {

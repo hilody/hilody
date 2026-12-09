@@ -177,10 +177,12 @@ class _RunningClock extends ConsumerWidget {
         word = l10n.sleepTimerWordAlbum;
       default:
         final queue = ref.watch(queueLeftProvider);
-        left = queue?.time;
+        final repeatsOne = ref.watch(queueRepeatsOneProvider);
+        // Repeat one: no countdown to show, so the bar stays full.
+        left = repeatsOne ? null : queue?.time;
         leftText = queue == null
             ? null
-            : texts.leftTracks(queue.tracks, time: queue.time);
+            : texts.queueRunLine(queue, repeatsOne: repeatsOne);
         word = l10n.sleepTimerWordQueue;
     }
     final startedAt = s.startedAt;

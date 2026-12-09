@@ -3102,6 +3102,7 @@
     }
   },
   "sleepTimerRepeatOneStops": "Đang lặp một bài · dừng sau bài này",
+  "sleepTimerRepeatingOne": "Đang lặp một bài",
   "sleepTimerLeftTracksCapped": "còn {count}+ bài",
   "@sleepTimerLeftTracksCapped": {
     "placeholders": {

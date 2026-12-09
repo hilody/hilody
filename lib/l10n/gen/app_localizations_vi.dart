@@ -4334,6 +4334,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get sleepTimerRepeatOneStops => 'Đang lặp một bài · dừng sau bài này';
 
   @override
+  String get sleepTimerRepeatingOne => 'Đang lặp một bài';
+
+  @override
   String sleepTimerLeftTracksCapped(int count) {
     return 'còn $count+ bài';
   }

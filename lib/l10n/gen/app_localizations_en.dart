@@ -4701,6 +4701,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Repeating one track · stops after this one';
 
   @override
+  String get sleepTimerRepeatingOne => 'Repeating one track';
+
+  @override
   String sleepTimerLeftTracksCapped(int count) {
     return '$count+ tracks left';
   }

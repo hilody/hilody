@@ -81,6 +81,17 @@ void main() {
     expect(t.leftTracks(100, capped: true), 'còn 100+ bài');
   });
 
+  testWidgets('end-of-queue line: counts, or repeat one without any', (
+    tester,
+  ) async {
+    const queue = (tracks: 7, time: Duration(minutes: 29));
+    final t = await texts(tester);
+    expect(t.queueRunLine(queue, repeatsOne: false), 'còn 7 bài · 29 phút');
+    expect(t.queueRunLine(queue, repeatsOne: true), 'Đang lặp một bài');
+    final en = await texts(tester, locale: 'en');
+    expect(en.queueRunLine(queue, repeatsOne: true), 'Repeating one track');
+  });
+
   testWidgets('status counts seconds, the reader text counts minutes', (
     tester,
   ) async {
