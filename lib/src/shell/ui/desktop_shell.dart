@@ -22,6 +22,7 @@ import 'desktop_now_playing_overlay.dart';
 import 'desktop_sidebar.dart';
 import 'desktop_snack_bar_theme.dart';
 import 'desktop_song_info_key.dart';
+import 'leave_branch.dart';
 import 'nav_groups.dart';
 import 'desktop_top_bar.dart';
 import 'player_bar.dart';
@@ -83,9 +84,23 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     if (branch < 0) return;
     // Another tab keeps the sub-page it last showed; re-selecting the open tab
     // goes to its root. The footer item (Settings) always opens its root.
-    shell.goBranch(
-      branch,
-      initialLocation: item.footer || branch == shell.currentIndex,
+    final branches = [
+      for (final i in widget.items)
+        if (i.isBranch) i,
+    ];
+    final from = shell.currentIndex;
+    final initial = item.footer || branch == from;
+    void switchBranch() {
+      if (mounted) shell.goBranch(branch, initialLocation: initial);
+    }
+
+    // Settings pages pushed into the tab being left are dropped first.
+    leaveBranch(
+      context,
+      GoRouter.of(context),
+      from < branches.length ? branches[from] : null,
+      widget.items,
+      switchBranch,
     );
   }
 

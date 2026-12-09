@@ -21,6 +21,7 @@ import 'back_swipe_gate.dart';
 import 'chat_host_shell.dart';
 import 'stable_back_listener.dart';
 import 'dock_geometry.dart' show dockGap, dockHasBar;
+import 'leave_branch.dart';
 import 'mobile_dock.dart';
 import 'mobile_push_layout.dart';
 import 'mobile_sidebar.dart';
@@ -62,6 +63,29 @@ class MobileShell extends ConsumerWidget {
   /// Mini player: long press. Null opens the queue sheet.
   final VoidCallback? onOpenQueue;
 
+  /// Switches to [branch] after dropping the Settings pages pushed into the
+  /// tab being left (see [leaveBranch]).
+  void _goBranch(
+    BuildContext context,
+    int branch, {
+    bool initialLocation = false,
+  }) {
+    final from = navigationShell.currentIndex;
+    void switchBranch() {
+      if (context.mounted) {
+        navigationShell.goBranch(branch, initialLocation: initialLocation);
+      }
+    }
+
+    leaveBranch(
+      context,
+      GoRouter.of(context),
+      from < items.length ? items[from] : null,
+      items,
+      switchBranch,
+    );
+  }
+
   void _select(
     BuildContext context,
     WidgetRef ref,
@@ -83,7 +107,7 @@ class MobileShell extends ConsumerWidget {
       context.go(item.path);
     } else {
       final branch = items.indexOf(item);
-      if (branch >= 0) navigationShell.goBranch(branch, initialLocation: true);
+      if (branch >= 0) _goBranch(context, branch, initialLocation: true);
     }
   }
 
@@ -237,10 +261,7 @@ class MobileShell extends ConsumerWidget {
                   tooltip: l10n.tooltipBack,
                   onPressed: () => homeBranch < 0
                       ? context.go('/')
-                      : navigationShell.goBranch(
-                          homeBranch,
-                          initialLocation: true,
-                        ),
+                      : _goBranch(context, homeBranch, initialLocation: true),
                 )
               : const _MenuButton(),
           trailing: [
@@ -262,7 +283,7 @@ class MobileShell extends ConsumerWidget {
               KIconButton(
                 icon: items[searchBranch].icon,
                 tooltip: items[searchBranch].label(context),
-                onPressed: () => navigationShell.goBranch(searchBranch),
+                onPressed: () => _goBranch(context, searchBranch),
               ),
           ],
           child: MobilePushLayout(
@@ -335,7 +356,8 @@ class MobileShell extends ConsumerWidget {
                                       location,
                                     );
                                   } else {
-                                    navigationShell.goBranch(
+                                    _goBranch(
+                                      context,
                                       tabs[tab],
                                       initialLocation: tab == selected,
                                     );

@@ -130,6 +130,8 @@ Two shells, chosen only in `lib/src/shell/ui/app_shell.dart` by form factor
 from `packages/kanaru_ui`. Pages are shell-agnostic and use `KPage` /
 `PageHeader`.
 
+**Leaving a tab.** The nav (sidebar, bottom bar, Search button) switches tabs through `leaveBranch` (`shell/ui/leave_branch.dart`): the Settings pages (footer nav items) another tab pushed into the current branch, and every page pushed above the lowest of them, are popped first, then the switch runs after the next frame (go_router saves a branch location from the widget on rebuild). Pages of the tab's own branch and pages of other regular tabs pushed into it (a library page opened from Home) stay. A page with an `onExit` (the prompt editor) answers first, a dialog included; when it stays ("Keep editing") the switch is cancelled. The newest nav tap wins over an older one still waiting. On desktop the drop counts as a pop in `NavHistory`, and the switch then cuts its forward entry, so Back from the new tab goes to the tab that was left, not to the dropped page.
+
 ## Toolchain and CI
 
 `flake.nix` pins the toolchain. `.github/workflows/ci.yml` runs, on every push and
@@ -137,3 +139,4 @@ pull request, parallel jobs: `Static checks` (`tool/check static`), six `App tes
 shards (`tool/check app-tests I/6`, files split round-robin), `kanaru_ui tests`
 (`tool/check ui-tests`) and `Rust`, plus a `Gate` job that is green only when all of
 them succeeded. `tool/check` with no argument runs the Dart parts in one command.
+
