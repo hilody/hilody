@@ -69,6 +69,10 @@ void main() {
       ],
     );
     seen = [];
+    sub = w.container.listen(
+      Provider((_) => const OnlineSongLinks()),
+      (_, _) {},
+    );
   });
 
   tearDown(() async {
@@ -473,6 +477,18 @@ void main() {
       expect(once, now());
       expect(once.album!.place, isNull);
       expect(once.artists.every((p) => p.place == null), isTrue);
+    });
+
+    test('cold: nothing watched before, the pages are still there', () async {
+      final id = await addSong(await install(_a), extra: refs());
+      // As the app has it: the source state runs from the player's start, the
+      // plugin list has never been read by a page.
+      w.container.read(remoteSourcesProvider);
+      await w.container.read(streamingPluginRowsProvider.future);
+      final once = await readOnce(id);
+      expect(once.artists.first.place, isNotNull);
+      expect(once.album!.place, isNotNull);
+      expect(once.webLink, _web);
     });
   });
 }

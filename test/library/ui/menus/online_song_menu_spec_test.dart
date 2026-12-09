@@ -240,26 +240,18 @@ void main() {
       title: 'Remove',
     );
 
-    test('a playlist row comes right after Go to', () {
-      final spec = withSongPageRows(
-        _menu(_facts(TrackSourceState.available, _full)),
-        playlistGroup: [remove],
-      );
-      expect(_ids(spec).map((g) => g.first).toList(), [
-        MenuItemId.favorite,
-        MenuItemId.lyrics,
-        MenuItemId.goArtist,
-        MenuItemId.playlistRemove,
-        MenuItemId.copyLink,
-      ]);
-    });
-
-    test('without Go to, they follow the first group', () {
-      final spec = withSongPageRows(
-        _menu(_facts(TrackSourceState.removed, _oldRow)),
-        playlistGroup: [remove],
-      );
-      expect(_ids(spec)[1], [MenuItemId.playlistRemove]);
+    test('a page row has one slot, right after the first group, always', () {
+      for (final facts in [
+        _facts(TrackSourceState.available, _full),
+        _facts(TrackSourceState.removed, _plainLink),
+        _facts(TrackSourceState.locked, _full),
+        _facts(TrackSourceState.available, _oldRow),
+        _facts(TrackSourceState.available, null),
+      ]) {
+        final spec = withSongPageRows(_menu(facts), playlistGroup: [remove]);
+        expect(_ids(spec)[0], _first);
+        expect(_ids(spec)[1], [MenuItemId.playlistRemove]);
+      }
     });
 
     test('the Now Playing choices leave Select and the footer out', () {

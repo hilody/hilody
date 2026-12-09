@@ -210,13 +210,6 @@ MenuItemSpec? _goAlbum(SongMenuData data, MenuOrigin origin, MenuEnv env) {
   );
 }
 
-const _goToIds = {
-  MenuItemId.goAlbum,
-  MenuItemId.goArtist,
-  MenuItemId.goAlbumArtist,
-  MenuItemId.goFolder,
-};
-
 /// Rows a caller adds around the song menu's lyrics row, in the same group:
 /// [before] above it, [after] below it.
 typedef SongMenuAroundLyrics = ({
@@ -281,15 +274,9 @@ MenuSpec withSongPageRows(
     ]);
   }
   if (playlistGroup.isNotEmpty) {
-    // After the "Go to" group; a menu without one (an online song whose pages
-    // cannot be opened) takes it after the first group.
-    final goTo = groups.indexWhere(
-      (g) => g.any((i) => _goToIds.contains(i.id)),
-    );
-    groups.insert(
-      goTo >= 0 ? goTo + 1 : (groups.isEmpty ? 0 : 1),
-      playlistGroup,
-    );
+    // Always after the first group: "Go to" in a local menu, the heart group
+    // in an online one, whatever groups follow.
+    groups.insert(groups.isEmpty ? 0 : 1, playlistGroup);
   }
   if (around != null && !placed) {
     groups.insert(groups.isEmpty ? 0 : 1, [...around.before, ...around.after]);

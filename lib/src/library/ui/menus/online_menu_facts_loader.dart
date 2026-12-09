@@ -30,7 +30,14 @@ Future<OnlineMenuFacts?> loadOnlineMenuFacts(
 ) async {
   final remote = info.remote;
   if (remote == null) return null;
-  final sources = await _knownSources(container);
+  // One budget for the whole load: the source rows, then the port.
+  final end = DateTime.now().add(_wait);
+  Duration left() {
+    final d = end.difference(DateTime.now());
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  final sources = await _knownSources(container, left());
   final entry = container.read(onlineSongEntryProvider);
   OnlineSongLinks? links;
   if (entry != null) {
@@ -45,7 +52,7 @@ Future<OnlineMenuFacts?> loadOnlineMenuFacts(
               albumName: info.album,
             ),
           )
-          .timeout(_wait);
+          .timeout(left());
     } on Object catch (e) {
       // The type only: a message may hold a link.
       _log.warning('reading the links of a song failed: ${e.runtimeType}');
@@ -64,7 +71,10 @@ Future<OnlineMenuFacts?> loadOnlineMenuFacts(
 /// The source state once the rows have arrived. Started with the player, so
 /// it is normally known at once; a menu opened before that waits briefly and
 /// then goes on with the unknown state (every song available).
-Future<RemoteSources> _knownSources(ProviderContainer container) async {
+Future<RemoteSources> _knownSources(
+  ProviderContainer container,
+  Duration limit,
+) async {
   final now = container.read(remoteSourcesProvider);
   if (now != RemoteSources.unknown) return now;
   final done = Completer<RemoteSources>();
@@ -73,11 +83,18 @@ Future<RemoteSources> _knownSources(ProviderContainer container) async {
       done.complete(next);
     }
   });
+  // The rows failed before their first value: nothing will arrive, go on.
+  final rows = container.listen(streamingPluginRowsProvider, (_, next) {
+    if (next.hasError && !next.hasValue && !done.isCompleted) {
+      done.complete(RemoteSources.unknown);
+    }
+  }, fireImmediately: true);
   try {
-    return await done.future.timeout(_wait);
+    return await done.future.timeout(limit);
   } on TimeoutException {
     return RemoteSources.unknown;
   } finally {
     sub.close();
+    rows.close();
   }
 }

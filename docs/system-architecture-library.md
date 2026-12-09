@@ -324,7 +324,7 @@ state `library/state/playlists/`. A repository on the existing `playlists` and
   · Open on <source> (`web_link_rows.dart`, shared with the online tab). Its
   facts (`OnlineMenuFacts`: source state, name, links) are read once by
   `loadOnlineMenuFacts` before the menu opens: state and name from
-  `remoteSourcesProvider` (waits up to 3 s when it is still `unknown`), links
+  `remoteSourcesProvider` (waits when it is still `unknown`), links
   from `OnlineSongEntry.readLinks` (one-time read of the same rule as the
   watched `linksOf`); a port that is missing, fails or takes over 3 s drops
   the last two groups and the menu still opens. Go to is left out for a
@@ -332,8 +332,10 @@ state `library/state/playlists/`. A repository on the existing `playlists` and
   the page; the link rows stay for a removed plugin that has a usable link.
   The Play next / Add to queue footer is only for an available source. The
   queue row menu dims Play this / Play next for a removed or locked source.
-  `withSongPageRows` puts a page's playlist group right after the Go to group
-  (after the first group when there is none). A playlist menu builder throws
+  `withSongPageRows` puts a page's playlist group right after the first group (Go to
+  in a local menu, the heart group in an online one), whatever groups follow.
+  One 3 s budget covers the whole facts load (source rows, then the port); rows that
+  fail before their first value end the wait at once. A playlist menu builder throws
   `ItemGoneException('playlist <uid>')` when `loadPlaylist` returns null: the
   `libraryNotFoundMessage` toast, no menu.
 - **`SongTile`** (`songs/song_tile.dart`, with `song_tile_edit.dart`,

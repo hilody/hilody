@@ -7,6 +7,9 @@ import 'package:kanaru/src/media/domain/remote_sources.dart';
 import 'package:kanaru/src/media/domain/remote_track_info.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/media/domain/track_info.dart';
+import 'package:kanaru/src/plugins/data/install/plugin_activity.dart';
+import 'package:kanaru/src/plugins/data/store/plugin_row_types.dart';
+import 'package:kanaru/src/plugins/state/plugin_actions_provider.dart';
 import 'package:kanaru/src/plugins/state/remote_sources_provider.dart';
 
 import 'menu_fixtures.dart';
@@ -131,4 +134,27 @@ void main() {
     );
     expect(facts, isNull);
   });
+
+  test(
+    'rows that fail before their first value end the wait at once',
+    () async {
+      final c = ProviderContainer(
+        overrides: [
+          streamingPluginRowsProvider.overrideWith(
+            (ref) => Stream<List<StreamingPluginRow>>.error(StateError('db')),
+          ),
+          pluginActivityProvider.overrideWith(
+            (ref) => Stream.value(const PluginActivitySnapshot()),
+          ),
+          onlineSongEntryProvider.overrideWithValue(null),
+        ],
+      );
+      addTearDown(c.dispose);
+      final clock = Stopwatch()..start();
+      final facts = await loadOnlineMenuFacts(c, _info, trackLinks());
+      expect(clock.elapsed, lessThan(const Duration(seconds: 1)));
+      expect(facts!.links, isNull);
+      expect(facts.state, TrackSourceState.available);
+    },
+  );
 }

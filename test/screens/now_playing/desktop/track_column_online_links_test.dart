@@ -134,6 +134,8 @@ void main() {
     await _tap(tester, 'The Weeknd & Daft Punk');
     expect(_location(host), '/online/artists/a1');
     expect(find.text('online artist a1 The Weeknd'), findsOneWidget);
+    await tester.pump();
+    expect(host.container.read(nowPlayingPanelProvider).open, isFalse);
   });
 
   testWidgets('several artist pages: the picker offers each name', (
