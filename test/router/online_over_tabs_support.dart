@@ -201,6 +201,12 @@ class OverTabsRig {
     await tester.pumpAndSettle();
   }
 
+  /// Like [setLocked], one frame only (see [setInstalledNoSettle]).
+  Future<void> setLockedNoSettle(bool locked) async {
+    container.read(_testLocked.notifier).set(locked);
+    await tester.pump();
+  }
+
   /// Back as the user does it: the system Back on the phone, the top bar's
   /// Back button on the desktop.
   Future<void> back() async {
