@@ -189,6 +189,23 @@ void main() {
       expect(find.text('This is the first track'), findsOneWidget);
     });
 
+    testWidgets('a bar still queued behind another never shows once the load '
+        'is over', (tester) async {
+      final host = await start(tester);
+      await host.run(tester, host.h.c.previous);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('This is the first track'), findsOneWidget);
+      await host.run(tester, () async => host.h.loadingTicker.fireFor(slow));
+      await tester.pump();
+      // The slow bar waits while the first one leaves; the sound comes now.
+      host.h.engine.setSounding(true);
+      await host.run(tester, () async {});
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.text(text), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('app hidden at 10 s: none then, none on return', (
       tester,
     ) async {

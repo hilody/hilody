@@ -90,12 +90,23 @@ void main() {
       await handler.setRepeatMode(AudioServiceRepeatMode.none);
       await pumpEventQueue();
       expect(seen.map((c) => c.runtimeType), [
-        Play, Pause, Stop, Next, Previous, SetShuffle, SetShuffle, SetRepeat, SetRepeat, SetRepeat,
+        Play,
+        Pause,
+        Stop,
+        Next,
+        Previous,
+        SetShuffle,
+        SetShuffle,
+        SetRepeat,
+        SetRepeat,
+        SetRepeat,
       ]);
       expect((seen[5] as SetShuffle).on, isTrue);
       expect((seen[6] as SetShuffle).on, isFalse);
-      expect([for (final c in seen.skip(7)) (c as SetRepeat).repeat],
-          [MediaRepeat.track, MediaRepeat.playlist, MediaRepeat.none]);
+      expect(
+        [for (final c in seen.skip(7)) (c as SetRepeat).repeat],
+        [MediaRepeat.track, MediaRepeat.playlist, MediaRepeat.none],
+      );
     });
 
     test('headset buttons: media toggles, next and previous', () async {
@@ -131,7 +142,9 @@ void main() {
     });
 
     test('only the last held command is kept', () async {
-      final b = CommandBuffer()..add(const Play())..add(const Next());
+      final b = CommandBuffer()
+        ..add(const Play())
+        ..add(const Next());
       final got = <MediaCommand>[];
       b.stream.listen(got.add);
       await pumpEventQueue();
@@ -161,26 +174,33 @@ void main() {
       await b.close();
     });
 
-    test('after the listener is there, commands flow straight through', () async {
-      final b = CommandBuffer();
-      final got = <MediaCommand>[];
-      b.stream.listen(got.add);
-      b.add(const Stop());
-      await pumpEventQueue();
-      expect(got.single, isA<Stop>());
-      await b.close();
-    });
+    test(
+      'after the listener is there, commands flow straight through',
+      () async {
+        final b = CommandBuffer();
+        final got = <MediaCommand>[];
+        b.stream.listen(got.add);
+        b.add(const Stop());
+        await pumpEventQueue();
+        expect(got.single, isA<Stop>());
+        await b.close();
+      },
+    );
   });
 
   group('published state', () {
     test('item and controls', () async {
       await controls.update(_item, state(position: const Duration(seconds: 4)));
       final item = handler.mediaItem.value!;
-      expect((item.id, item.title, item.artist, item.album, item.duration),
-          ('5', 'Song', 'A, B', 'Album', const Duration(seconds: 90)));
+      expect(
+        (item.id, item.title, item.artist, item.album, item.duration),
+        ('5', 'Song', 'A, B', 'Album', const Duration(seconds: 90)),
+      );
       final s = handler.playbackState.value;
       expect(s.controls.map((c) => c.action), [
-        MediaAction.skipToPrevious, MediaAction.pause, MediaAction.skipToNext,
+        MediaAction.skipToPrevious,
+        MediaAction.pause,
+        MediaAction.skipToNext,
       ]);
       expect(s.systemActions, {MediaAction.seek});
       expect(s.playing, isTrue);
@@ -195,12 +215,18 @@ void main() {
 
     test('not started stays idle: no notification at launch', () async {
       await controls.update(_item, state(playing: false, started: false));
-      expect(handler.playbackState.value.processingState, AudioProcessingState.idle);
+      expect(
+        handler.playbackState.value.processingState,
+        AudioProcessingState.idle,
+      );
     });
 
     test('no item stays idle even when started', () async {
       await controls.update(null, state());
-      expect(handler.playbackState.value.processingState, AudioProcessingState.idle);
+      expect(
+        handler.playbackState.value.processingState,
+        AudioProcessingState.idle,
+      );
       expect(handler.mediaItem.value, isNull);
     });
 
@@ -218,7 +244,10 @@ void main() {
     test('seeked publishes the new position', () async {
       await controls.update(_item, state());
       controls.seeked(const Duration(seconds: 50));
-      expect(handler.playbackState.value.updatePosition, const Duration(seconds: 50));
+      expect(
+        handler.playbackState.value.updatePosition,
+        const Duration(seconds: 50),
+      );
     });
   });
 
@@ -237,7 +266,10 @@ void main() {
     tearDown(() => still.dispose());
 
     test('loading: playing, ready, speed 0, Pause, fixed position', () async {
-      await still.update(_item, state(loading: true, position: const Duration(seconds: 7)));
+      await still.update(
+        _item,
+        state(loading: true, position: const Duration(seconds: 7)),
+      );
       final s = stillHandler.playbackState.value;
       expect(s.playing, isTrue);
       expect(s.processingState, AudioProcessingState.ready);
@@ -249,7 +281,10 @@ void main() {
     });
 
     test('sound: speed 1 and the true position', () async {
-      await still.update(_item, state(loading: true, position: const Duration(seconds: 7)));
+      await still.update(
+        _item,
+        state(loading: true, position: const Duration(seconds: 7)),
+      );
       await still.update(_item, state(position: const Duration(seconds: 9)));
       final s = stillHandler.playbackState.value;
       expect(s.speed, 1);
@@ -269,7 +304,9 @@ void main() {
       await still.update(_item, state(loading: true, canSeek: false));
       expect(stillHandler.playbackState.value.systemActions, isEmpty);
       await still.update(_item, state(loading: true));
-      expect(stillHandler.playbackState.value.systemActions, {MediaAction.seek});
+      expect(stillHandler.playbackState.value.systemActions, {
+        MediaAction.seek,
+      });
     });
 
     test('without the flag (iOS) the speed stays 1', () async {
@@ -300,10 +337,12 @@ void main() {
       expect(session.calls, [false]);
     });
 
-    AudioInterruptionEvent begin([AudioInterruptionType t = AudioInterruptionType.pause]) =>
-        AudioInterruptionEvent(true, t);
-    AudioInterruptionEvent end([AudioInterruptionType t = AudioInterruptionType.pause]) =>
-        AudioInterruptionEvent(false, t);
+    AudioInterruptionEvent begin([
+      AudioInterruptionType t = AudioInterruptionType.pause,
+    ]) => AudioInterruptionEvent(true, t);
+    AudioInterruptionEvent end([
+      AudioInterruptionType t = AudioInterruptionType.pause,
+    ]) => AudioInterruptionEvent(false, t);
 
     test('an interruption pauses; its end resumes our own pause', () async {
       await controls.update(_item, state());
@@ -316,17 +355,20 @@ void main() {
       expect(seen.map((c) => c.runtimeType), [Pause, Play]);
     });
 
-    test('an interruption during a shown load pauses; its end resumes', () async {
-      await controls.update(_item, state(loading: true, canSeek: false));
-      session.interruption.add(begin());
-      await pumpEventQueue();
-      expect(seen.single, isA<Pause>());
-      // The player turns the intent to paused; the load is over.
-      await controls.update(_item, state(playing: false));
-      session.interruption.add(end());
-      await pumpEventQueue();
-      expect(seen.map((c) => c.runtimeType), [Pause, Play]);
-    });
+    test(
+      'an interruption during a shown load pauses; its end resumes',
+      () async {
+        await controls.update(_item, state(loading: true, canSeek: false));
+        session.interruption.add(begin());
+        await pumpEventQueue();
+        expect(seen.single, isA<Pause>());
+        // The player turns the intent to paused; the load is over.
+        await controls.update(_item, state(playing: false));
+        session.interruption.add(end());
+        await pumpEventQueue();
+        expect(seen.map((c) => c.runtimeType), [Pause, Play]);
+      },
+    );
 
     test('an end after a user pause does nothing', () async {
       await controls.update(_item, state(playing: false));
@@ -352,16 +394,19 @@ void main() {
       expect(seen, isEmpty);
     });
 
-    test('a cancelled pending resume is not sent when the interruption ends', () async {
-      await controls.update(_item, state());
-      session.interruption.add(begin());
-      await pumpEventQueue();
-      await controls.update(_item, state(playing: false));
-      controls.cancelPendingResume();
-      session.interruption.add(end());
-      await pumpEventQueue();
-      expect(seen.map((c) => c.runtimeType), [Pause]);
-    });
+    test(
+      'a cancelled pending resume is not sent when the interruption ends',
+      () async {
+        await controls.update(_item, state());
+        session.interruption.add(begin());
+        await pumpEventQueue();
+        await controls.update(_item, state(playing: false));
+        controls.cancelPendingResume();
+        session.interruption.add(end());
+        await pumpEventQueue();
+        expect(seen.map((c) => c.runtimeType), [Pause]);
+      },
+    );
 
     test('cancelling with no interruption pending does nothing', () async {
       await controls.update(_item, state());

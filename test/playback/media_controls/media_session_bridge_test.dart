@@ -174,9 +174,8 @@ void main() {
       h.engine.holdSound = true;
       await h.play();
       await settleAll();
-      // The 0.5 s clock is not due: the bridge's own window passed.
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      await settleAll();
+      // The 0.5 s clock is not due: the bridge flushed what it held.
+      expect(controls.updates, isNotEmpty);
       h.engine.setSounding(true);
       await settleAll();
       expect(controls.updates, isNotEmpty);

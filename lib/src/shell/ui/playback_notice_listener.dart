@@ -48,8 +48,9 @@ class PlaybackNoticeListenerState
   StreamSubscription<PlaybackNotice>? _subscription;
   StreamSubscription<PlaybackLoading>? _loadingSub;
 
-  /// The slow-source bar on screen, until it closes or the load ends.
-  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _slowBar;
+  /// The slow-source bar, from the moment it is queued until it closes or the
+  /// load ends.
+  _SlowBar? _slowBar;
 
   @override
   void initState() {
@@ -88,14 +89,24 @@ class PlaybackNoticeListenerState
   }
 
   void _showSlow(SourceSlow notice) {
-    final bar = showAppSnackBarOn(
+    late final _SlowBar slow;
+    final controller = showAppSnackBarOn(
       ScaffoldMessenger.of(context),
       noticeText(AppLocalizations.of(context), notice),
+      // Built only when the bar reaches the screen: another bar may still be
+      // leaving, and a queued bar cannot be closed by itself.
+      wrapContent: (text) => Builder(
+        builder: (_) {
+          slow.reachedScreen();
+          return text;
+        },
+      ),
     );
-    _slowBar = bar;
+    slow = _SlowBar(controller);
+    _slowBar = slow;
     unawaited(
-      bar.closed.then((_) {
-        if (identical(_slowBar, bar)) _slowBar = null;
+      controller.closed.then((_) {
+        if (identical(_slowBar, slow)) _slowBar = null;
       }),
     );
   }
@@ -103,8 +114,7 @@ class PlaybackNoticeListenerState
   void _closeSlow() {
     final bar = _slowBar;
     _slowBar = null;
-    // Only this bar: closing hides whichever bar is current.
-    if (bar != null && mounted) bar.close();
+    if (bar != null && mounted) bar.end();
   }
 
   @override
@@ -298,4 +308,36 @@ String _failedText(AppLocalizations l10n, TrackFailed n) {
       l10n.playbackNoticeFailedCode(n.title, code),
     _ => l10n.playbackNoticeFailed(n.title),
   };
+}
+
+/// The slow-source bar and whether it is on screen yet. A load that ends
+/// while the bar still waits behind another one closes it as it arrives.
+class _SlowBar {
+  _SlowBar(this._controller) {
+    unawaited(_controller.closed.then((_) => _gone = true));
+  }
+
+  final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _controller;
+  bool _onScreen = false;
+  bool _ended = false;
+  bool _gone = false;
+
+  /// The bar is built: it is the one on screen now.
+  void reachedScreen() {
+    _onScreen = true;
+    if (_ended) _close();
+  }
+
+  /// The load it tells about is over.
+  void end() {
+    _ended = true;
+    if (_onScreen) _close();
+  }
+
+  /// Closing is only valid for the bar on screen, and not while building.
+  void _close() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_gone) _controller.close();
+    });
+  }
 }

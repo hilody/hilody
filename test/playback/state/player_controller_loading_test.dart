@@ -303,29 +303,49 @@ void main() {
       expect(h.c.queueState.current, 50);
     });
 
-    test('a promote does not hand its length to another entry', () async {
-      await make(remote: 3);
+    test('phone order then silence past 0.5 s shows the new entry', () async {
+      await make();
       await h.play();
       await pump();
       h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 200)));
       await pump();
-      final old = h.loadedToken;
-      // The engine moves to the next entry with a hand-over the player did
-      // not make: the length it handed belongs to nothing here.
-      h.engine.emit(
-        EngineAdvanced(
-          EngineToken(
-            entryId: entry(1),
-            generation: old.generation,
-            handoff: old.handoff + 50,
-          ),
-        ),
-      );
+      await sound(false);
+      h.engine.emit(EngineAdvanced(nextToken()));
       await pump();
-      expect(h.c.queueState.current, 1);
-      expect(positions.last.entryId, entry(1));
-      expect(positions.last.duration, isNull);
+      expect(seen.last, _is(LoadingKind.none));
+      await fire(_show);
+      expect(now(), _is(LoadingKind.opening, shown: true));
+      expect(now().entryId, entry(1));
     });
+
+    test(
+      'a promote shows the entry\'s own row length, not the old file\'s',
+      () async {
+        await make(remote: 3, remoteDurationMs: 180000);
+        await h.play();
+        await pump();
+        h.engine.emit(
+          EngineLoaded(h.loadedToken, const Duration(seconds: 200)),
+        );
+        await pump();
+        final old = h.loadedToken;
+        // The engine moves to the next entry with a hand-over the player did
+        // not make: the length it handed belongs to nothing here.
+        h.engine.emit(
+          EngineAdvanced(
+            EngineToken(
+              entryId: entry(1),
+              generation: old.generation,
+              handoff: old.handoff + 50,
+            ),
+          ),
+        );
+        await pump();
+        expect(h.c.queueState.current, 1);
+        expect(positions.last.entryId, entry(1));
+        expect(positions.last.duration, const Duration(seconds: 180));
+      },
+    );
 
     test(
       'paused open file, then Play: nothing shows for a local song',

@@ -178,8 +178,8 @@ void main() {
       },
     );
 
-    test('in a stall the engine length stays when the row has none', () async {
-      await make(ms: null);
+    test('in a stall the engine length wins over the row length', () async {
+      await make(ms: 180000);
       await playingAt(const Duration(seconds: 100));
       await stallShown();
       await h.c.pause();
