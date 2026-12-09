@@ -10,7 +10,8 @@ import '../../tokens/k_space.dart';
 ///
 /// When [visible] turns true it scales in (no scale with reduced motion);
 /// while not visible it takes no taps and is not in the semantics tree.
-/// `onPressed: null` while visible dims it and shows [disabledTooltip].
+/// `onPressed: null` while visible dims it and shows [disabledTooltip]; [busy]
+/// swaps the arrow for a progress ring instead.
 class SetupNextButton extends StatelessWidget {
   const SetupNextButton({
     super.key,
@@ -18,6 +19,8 @@ class SetupNextButton extends StatelessWidget {
     required this.visible,
     required this.semanticLabel,
     this.disabledTooltip,
+    this.busy = false,
+    this.busyLabel,
   });
 
   final VoidCallback? onPressed;
@@ -25,38 +28,54 @@ class SetupNextButton extends StatelessWidget {
   final String semanticLabel;
   final String? disabledTooltip;
 
+  /// Setup is being finished: the arrow gives way to a progress ring and the
+  /// button takes no tap. Keeps its full colour (it is working, not off).
+  final bool busy;
+
+  /// What a screen reader says while [busy]; falls back to [semanticLabel].
+  final String? busyLabel;
+
   static const double _size = KSpace.x10;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final enabled = onPressed != null;
+    final enabled = onPressed != null && !busy;
     Widget button = Semantics(
       button: true,
       enabled: enabled,
-      label: semanticLabel,
+      liveRegion: busy,
+      label: busy ? (busyLabel ?? semanticLabel) : semanticLabel,
       excludeSemantics: true,
-      onTap: onPressed,
+      onTap: enabled ? onPressed : null,
       child: Material(
         color: scheme.primary,
         elevation: enabled ? 3 : 0,
         shape: KShape.of(KRadius.lg),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: onPressed,
+          onTap: enabled ? onPressed : null,
           child: SizedBox.square(
             dimension: _size,
-            child: Icon(
-              KIcons.arrowForward,
-              size: KIconSize.lg,
-              color: scheme.onPrimary,
-            ),
+            child: busy
+                ? Padding(
+                    padding: const EdgeInsets.all(KSpace.x5),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: scheme.onPrimary,
+                    ),
+                  )
+                : Icon(
+                    KIcons.arrowForward,
+                    size: KIconSize.lg,
+                    color: scheme.onPrimary,
+                  ),
           ),
         ),
       ),
     );
-    if (!enabled) {
+    if (!enabled && !busy) {
       button = Opacity(opacity: 0.38, child: button);
       final tip = disabledTooltip;
       if (tip != null) button = Tooltip(message: tip, child: button);

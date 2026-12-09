@@ -198,6 +198,7 @@
   "scanSetupWriteFailed": "Could not save that change. Try again.",
   "scanSetupNext": "Continue",
   "scanSetupNextDisabled": "Add at least one music folder",
+  "scanSetupNextBusy": "Finishing…",
   "scanSetupLoadFailed": "Could not load this section.",
   "scanSetupRetry": "Try again",
   "scanVolumeInternal": "Internal storage",

@@ -113,6 +113,49 @@ void main() {
     expect(h.scanner.rescans, 1);
   });
 
+  testWidgets('while finishing the arrow is a progress ring that takes no '
+      'second tap', (tester) async {
+    final catalog = FakeCatalog()..suggestion = '/home/u/Music';
+    final h = await pumpFirstRun(tester, catalog: catalog);
+    final gate = Completer<void>();
+    h.scanner.gate = gate;
+    await tester.tap(find.byType(SetupNextButton));
+    await tester.pump();
+    final button = find.byType(SetupNextButton);
+    expect(tester.widget<SetupNextButton>(button).busy, isTrue);
+    expect(
+      find.descendant(
+        of: button,
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byIcon(KIcons.arrowForward), findsNothing);
+    expect(find.bySemanticsLabel('Finishing…'), findsOneWidget);
+    await tester.tap(button);
+    await tester.pump();
+    expect(h.scanner.rescans, 1);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<SetupNextButton>(button).busy, isFalse);
+  });
+
+  testWidgets('a failed finish gives the arrow back and says so', (
+    tester,
+  ) async {
+    final catalog = FakeCatalog()..suggestion = '/home/u/Music';
+    final h = await pumpFirstRun(tester, catalog: catalog);
+    h.scanner.failure = StateError('disk full');
+    await tester.tap(find.byType(SetupNextButton));
+    await tester.pumpAndSettle();
+    final button = tester.widget<SetupNextButton>(find.byType(SetupNextButton));
+    expect(button.busy, isFalse);
+    expect(button.onPressed, isNotNull);
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.byIcon(KIcons.arrowForward), findsOneWidget);
+  });
+
   testWidgets('a nested folder is refused with a message naming it', (
     tester,
   ) async {

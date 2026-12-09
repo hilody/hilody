@@ -46,6 +46,38 @@ void main() {
     });
   }
 
+  testWidgets('busy: a progress ring, no arrow, no tap, spoken as working', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    var taps = 0;
+    await tester.pumpWidget(
+      host(
+        Center(
+          child: SetupNextButton(
+            visible: true,
+            onPressed: () => taps++,
+            semanticLabel: 'Continue',
+            busy: true,
+            busyLabel: 'Finishing',
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byIcon(KIcons.arrowForward), findsNothing);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Finishing')),
+      isSemantics(isButton: true, isEnabled: false),
+    );
+    expect(find.bySemanticsLabel('Continue'), findsNothing);
+    // Not dimmed like a disabled arrow: it is working.
+    expect(find.byType(Opacity), findsNothing);
+    await tester.tap(find.byType(SetupNextButton));
+    expect(taps, 0);
+  });
+
   testWidgets('taps call back when enabled', (tester) async {
     useWindow(tester, const Size(400, 800));
     var taps = 0;

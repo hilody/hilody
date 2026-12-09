@@ -198,6 +198,7 @@
   "scanSetupWriteFailed": "Không lưu được thay đổi này. Thử lại.",
   "scanSetupNext": "Tiếp tục",
   "scanSetupNextDisabled": "Thêm ít nhất một thư mục nhạc",
+  "scanSetupNextBusy": "Đang hoàn tất…",
   "scanSetupLoadFailed": "Không tải được mục này.",
   "scanSetupRetry": "Thử lại",
   "scanVolumeInternal": "Bộ nhớ trong",

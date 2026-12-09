@@ -422,6 +422,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanSetupNextDisabled => 'Add at least one music folder';
 
   @override
+  String get scanSetupNextBusy => 'Finishing…';
+
+  @override
   String get scanSetupLoadFailed => 'Could not load this section.';
 
   @override
