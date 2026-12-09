@@ -1,0 +1,257 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/library/domain/home/home_limits.dart';
+import 'package:kanaru/src/library/domain/home/home_windows.dart';
+import 'package:kanaru/src/library/state/home/home_see_all_list.dart';
+import 'package:kanaru/src/library/state/home/home_store_provider.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/media/domain/track_info.dart';
+
+import 'fake_home_store.dart';
+
+void main() {
+  late FakeHomeStore store;
+  late ProviderContainer container;
+  final now = DateTime(2026, 12, 9, 12);
+
+  setUp(() {
+    store = FakeHomeStore();
+    container = ProviderContainer(
+      overrides: [
+        homeStoreProvider.overrideWithValue(store),
+        homeClockProvider.overrideWithValue(() => now),
+      ],
+    );
+  });
+  tearDown(() async {
+    container.dispose();
+    await store.close();
+  });
+
+  final choice = const HomeAddedPreset(HomeAddedWindow.all);
+
+  HomeSeeAllState<TrackId, TrackInfo> read() =>
+      container.read(homeSeeAllAddedProvider(choice));
+
+  /// Opens the list and waits until its first read is over.
+  Future<void> open() async {
+    final sub = container.listen(homeSeeAllAddedProvider(choice), (_, _) {});
+    addTearDown(sub.close);
+    await _until(() => !read().loading);
+  }
+
+  test('starts loading, then holds the count and the first page', () async {
+    store.added = FakeHomeStore.ids(1, 130);
+    final sub = container.listen(homeSeeAllAddedProvider(choice), (_, _) {});
+    addTearDown(sub.close);
+    expect(read().loading, isTrue);
+    expect(read().keys, isEmpty);
+    await _until(() => !read().loading);
+    // The id list is capped at 100 by the read, the rows come 50 at a time.
+    expect(store.calls.first, endsWith(' $homeSeeAllCap'));
+    store.added = store.added.take(homeSeeAllCap).toList();
+    expect(read().keys.length, 100);
+    expect(read().rows.length, homeSeeAllPage);
+    expect(read().hasMore, isTrue);
+    expect(store.calls.where((c) => c.startsWith('infos')), ['infos 50']);
+  });
+
+  test('the count is exactly min(count, 100): a short list is short', () async {
+    store.added = FakeHomeStore.ids(1, 7);
+    await open();
+    expect(read().keys.length, 7);
+    expect(read().rows.length, 7);
+    expect(read().hasMore, isFalse);
+  });
+
+  test('an empty list is empty, not loading', () async {
+    await open();
+    expect(read().keys, isEmpty);
+    expect(read().loading, isFalse);
+    expect(read().failed, isFalse);
+  });
+
+  test('loadNext reads the second page; a third read never happens', () async {
+    store.added = FakeHomeStore.ids(1, homeSeeAllCap);
+    await open();
+    await container.read(homeSeeAllAddedProvider(choice).notifier).loadNext();
+    expect(read().rows.length, 100);
+    expect(read().hasMore, isFalse);
+    final calls = store.calls.length;
+    await container.read(homeSeeAllAddedProvider(choice).notifier).loadNext();
+    expect(store.calls.length, calls);
+    expect(store.calls.where((c) => c.startsWith('infos')).length, 2);
+  });
+
+  test('loadNext while a read runs does nothing', () async {
+    store.added = FakeHomeStore.ids(1, 100);
+    await open();
+    final gate = store.hold = Completer<void>();
+    final notifier = container.read(homeSeeAllAddedProvider(choice).notifier);
+    final first = notifier.loadNext();
+    await notifier.loadNext();
+    gate.complete();
+    await first;
+    expect(store.calls.where((c) => c.startsWith('infos')).length, 2);
+    expect(read().rows.length, 100);
+  });
+
+  test(
+    'a failed page shows failed, keeps the rows, retry asks again',
+    () async {
+      store.added = FakeHomeStore.ids(1, 100);
+      await open();
+      final notifier = container.read(homeSeeAllAddedProvider(choice).notifier);
+      store.failWith = StateError('Secret title boom');
+      await notifier.loadNext();
+      expect(read().failed, isTrue);
+      expect(read().loading, isFalse);
+      expect(read().rows.length, homeSeeAllPage);
+      // While failed, scrolling does not hammer the store.
+      final calls = store.calls.length;
+      await notifier.loadNext();
+      expect(store.calls.length, calls);
+      store.failWith = null;
+      await notifier.retry();
+      expect(read().failed, isFalse);
+      expect(read().rows.length, 100);
+    },
+  );
+
+  test('a failed first read can be retried', () async {
+    store.added = FakeHomeStore.ids(1, 10);
+    store.failWith = StateError('x');
+    await open();
+    expect(read().failed, isTrue);
+    expect(read().keys, isEmpty);
+    store.failWith = null;
+    await container.read(homeSeeAllAddedProvider(choice).notifier).retry();
+    expect(read().rows.length, 10);
+    expect(read().failed, isFalse);
+  });
+
+  test(
+    'a refresh re-reads the ids and the loaded pages and swaps them',
+    () async {
+      store.added = FakeHomeStore.ids(1, 100);
+      await open();
+      await container.read(homeSeeAllAddedProvider(choice).notifier).loadNext();
+      expect(read().rows.length, 100);
+      // New songs arrive in front; both pages are read again.
+      store.added = FakeHomeStore.ids(1000, 100);
+      final before = store.calls.length;
+      store.plays.add(null);
+      await _until(() => read().rows.first.id.value == 1000);
+      expect(read().rows.length, 100);
+      expect(read().keys.first, const TrackId(1000));
+      expect(store.calls.skip(before).where((c) => c.startsWith('infos')), [
+        'infos 100',
+      ]);
+    },
+  );
+
+  test('the old rows stay while a refresh is reading', () async {
+    store.added = FakeHomeStore.ids(1, 10);
+    await open();
+    final gate = store.hold = Completer<void>();
+    store.added = FakeHomeStore.ids(500, 10);
+    store.plays.add(null);
+    await pumpEventQueue();
+    expect(read().rows.first.id.value, 1);
+    gate.complete();
+    await _until(() => read().rows.first.id.value == 500);
+  });
+
+  test('a failed refresh keeps what is shown', () async {
+    store.added = FakeHomeStore.ids(1, 10);
+    await open();
+    store.failWith = StateError('x');
+    store.plays.add(null);
+    await pumpEventQueue(times: 20);
+    expect(read().rows.length, 10);
+    expect(read().failed, isFalse);
+  });
+
+  test('a page that a refresh overtook is dropped, the refresh wins', () async {
+    store.added = FakeHomeStore.ids(1, 100);
+    await open();
+    final gate = store.hold = Completer<void>();
+    final notifier = container.read(homeSeeAllAddedProvider(choice).notifier);
+    // The second page is on its way with the old data...
+    final page = notifier.loadNext();
+    await pumpEventQueue();
+    // ...when the library changes: the refresh waits for the read to end.
+    store.added = FakeHomeStore.ids(700, 100);
+    store.plays.add(null);
+    gate.complete();
+    await page;
+    await _until(() => read().keys.first.value == 700 && !read().loading);
+    expect(read().rows.length, homeSeeAllPage);
+    expect(read().rows.first.id.value, 700);
+    expect(
+      read().rows.any((r) => r.id.value >= 51 && r.id.value <= 100),
+      isFalse,
+      reason: 'rows of the old page must not mix into the new list',
+    );
+    expect(read().hasMore, isTrue);
+  });
+
+  test('a row gone between the reads is dropped from rows and keys', () async {
+    store.added = FakeHomeStore.ids(1, 100);
+    store.goneTracks = {3, 4};
+    await open();
+    expect(read().rows.length, homeSeeAllPage - 2);
+    expect(read().keys.length, 98);
+    expect(read().keys.contains(const TrackId(3)), isFalse);
+    expect(read().hasMore, isTrue);
+    store.goneTracks = {60};
+    await container.read(homeSeeAllAddedProvider(choice).notifier).loadNext();
+    expect(read().rows.length, 97);
+    expect(read().keys.length, 97);
+    expect(read().hasMore, isFalse);
+  });
+
+  group('the other three lists', () {
+    test('memories are capped and paged like the added list', () async {
+      store.memories = FakeHomeStore.ids(1, 120);
+      final sub = container.listen(homeSeeAllMemoriesProvider, (_, _) {});
+      addTearDown(sub.close);
+      await _until(() => !container.read(homeSeeAllMemoriesProvider).loading);
+      expect(
+        store.calls.first,
+        endsWith(' $homeSeeAllCap'),
+        reason: 'the read asks for the cap, not for more',
+      );
+      expect(container.read(homeSeeAllMemoriesProvider).rows.length, 50);
+    });
+
+    test('albums and artists read keys, then cards', () async {
+      store.albumKeys = [for (var i = 0; i < 60; i++) 'al$i'];
+      store.artistKeys = ['ar1', 'ar2'];
+      final a = container.listen(homeSeeAllAlbumsProvider, (_, _) {});
+      final b = container.listen(homeSeeAllArtistsProvider, (_, _) {});
+      addTearDown(a.close);
+      addTearDown(b.close);
+      await _until(
+        () =>
+            !container.read(homeSeeAllAlbumsProvider).loading &&
+            !container.read(homeSeeAllArtistsProvider).loading,
+      );
+      final albums = container.read(homeSeeAllAlbumsProvider);
+      expect(albums.keys.length, 60);
+      expect(albums.rows.length, 50);
+      expect(container.read(homeSeeAllArtistsProvider).rows.length, 2);
+    });
+  });
+}
+
+/// Waits (real time) until [done], failing after two seconds.
+Future<void> _until(bool Function() done) async {
+  final end = DateTime.now().add(const Duration(seconds: 2));
+  while (!done()) {
+    if (DateTime.now().isAfter(end)) fail('condition not reached');
+    await pumpEventQueue();
+  }
+}
