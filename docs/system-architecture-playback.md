@@ -741,6 +741,7 @@ Figures for the timer UI; they change no engine behaviour.
 `playback/ui/sleep_timer/`; `showSleepTimer(context, returnFocus:)` (`sleep_timer_modal.dart`) opens one modal on the root
 navigator (bottom sheet on phones, dialog from 600 px): tiles, custom and running screens. It opens on the running screen
 while a timer runs. Focus goes back to `returnFocus` when it closes.
+  Under repeat one the end-of-queue line (running view and tile) reads "Đang lặp một bài" with no count and a full bar, or "Đang lặp một bài · dừng sau bài này" with the bar counting down the song when it is the last entry (`queueStopsAfterThis`, `queueBarTime`), because `EndOfQueuePolicy` stops there whatever repeat says.
 
 - **Entries** (`sleep_timer_entries.dart`, each watches small `select`s, so only the entries rebuild per second):
   `SleepTimerDesktopEntry` (player bar, desktop Now Playing header: the icon while off, a `KPill` while running, one

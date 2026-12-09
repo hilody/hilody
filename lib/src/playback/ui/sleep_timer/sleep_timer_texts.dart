@@ -96,14 +96,16 @@ class SleepTimerTexts {
       : leftTracks(run.tracks, time: time, capped: run.capped);
 
   /// The end-of-queue line: the track count (and time), or under repeat one
-  /// "Đang lặp một bài" without a count: the timer does not stop after this
-  /// song unless it is the last entry, so "dừng sau bài này" would be false.
+  /// "Đang lặp một bài" without a count; on the last entry the timer does stop
+  /// after this song, so it says "· dừng sau bài này" ([queueStopsAfterThis]).
   String queueRunLine(
     ({int tracks, Duration? time}) queue, {
     required bool repeatsOne,
-  }) => repeatsOne
-      ? l10n.sleepTimerRepeatingOne
-      : leftTracks(queue.tracks, time: queue.time);
+  }) => !repeatsOne
+      ? leftTracks(queue.tracks, time: queue.time)
+      : queueStopsAfterThis(queue, repeatsOne: repeatsOne)
+      ? l10n.sleepTimerRepeatOneStops
+      : l10n.sleepTimerRepeatingOne;
 
   // ---- running state ----
 

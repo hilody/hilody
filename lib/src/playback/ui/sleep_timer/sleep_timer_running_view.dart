@@ -178,8 +178,9 @@ class _RunningClock extends ConsumerWidget {
       default:
         final queue = ref.watch(queueLeftProvider);
         final repeatsOne = ref.watch(queueRepeatsOneProvider);
-        // Repeat one: no countdown to show, so the bar stays full.
-        left = repeatsOne ? null : queue?.time;
+        left = queue == null
+            ? null
+            : queueBarTime(queue, repeatsOne: repeatsOne);
         leftText = queue == null
             ? null
             : texts.queueRunLine(queue, repeatsOne: repeatsOne);

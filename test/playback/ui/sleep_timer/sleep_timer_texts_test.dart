@@ -90,6 +90,12 @@ void main() {
     expect(t.queueRunLine(queue, repeatsOne: true), 'Đang lặp một bài');
     final en = await texts(tester, locale: 'en');
     expect(en.queueRunLine(queue, repeatsOne: true), 'Repeating one track');
+    const last = (tracks: 1, time: Duration(minutes: 3));
+    expect(
+      t.queueRunLine(last, repeatsOne: true),
+      'Đang lặp một bài · dừng sau bài này',
+    );
+    expect(t.queueRunLine(last, repeatsOne: false), 'còn 1 bài · 3 phút');
   });
 
   testWidgets('status counts seconds, the reader text counts minutes', (

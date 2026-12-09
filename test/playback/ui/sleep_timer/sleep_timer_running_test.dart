@@ -351,6 +351,44 @@ void main() {
         expect(find.text('Đang lặp một bài · dừng sau bài này'), findsNothing);
       });
 
+      double barFraction(WidgetTester tester) =>
+          tester.widget<KClockProgress>(find.byType(KClockProgress)).fraction;
+
+      testWidgets('not the last song: the bar stays full', (tester) async {
+        await pumpSleepModal(
+          tester,
+          initial: runningEndOf(SleepTimerMode.endOfQueue),
+          queueRepeatsOne: _repeatOne,
+        );
+        await openSleepModal(tester);
+        final container = ProviderScope.containerOf(tester.element(modalOpen));
+        expect(barFraction(tester), lessThan(1));
+        container.read(_repeatOne.notifier).state = true;
+        await tester.pump();
+        expect(barFraction(tester), 1);
+      });
+
+      testWidgets('the last song: stops after it, the bar counts down', (
+        tester,
+      ) async {
+        await pumpSleepModal(
+          tester,
+          initial: runningEndOf(SleepTimerMode.endOfQueue),
+          queueRepeatsOne: _repeatOne,
+          queueTracks: 1,
+        );
+        await openSleepModal(tester);
+        final container = ProviderScope.containerOf(tester.element(modalOpen));
+        container.read(_repeatOne.notifier).state = true;
+        await tester.pump();
+        expect(
+          find.text('Đang lặp một bài · dừng sau bài này'),
+          findsOneWidget,
+        );
+        expect(find.text(line), findsNothing);
+        expect(barFraction(tester), lessThan(1));
+      });
+
       testWidgets('follows repeat on and off while open', (tester) async {
         await pumpSleepModal(
           tester,

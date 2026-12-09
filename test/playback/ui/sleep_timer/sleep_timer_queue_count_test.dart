@@ -90,6 +90,26 @@ void main() {
     expect(_tile(tester), '6 tracks');
   });
 
+  testWidgets('the real repeat-one provider follows the queue, and the bar '
+      'time is held back only before the last song', (tester) async {
+    final host = await _pump(tester);
+    await _startQueue(tester, host);
+    expect(host.container.read(queueRepeatsOneProvider), isFalse);
+    await host.run(tester, () => host.h.c.setRepeat(RepeatMode.one));
+    expect(host.container.read(queueRepeatsOneProvider), isTrue);
+    final first = host.container.read(queueLeftProvider)!;
+    expect(first.tracks, 6);
+    expect(queueBarTime(first, repeatsOne: true), isNull);
+    for (var i = 0; i < 5; i++) {
+      await host.run(tester, host.h.c.next);
+    }
+    final last = host.container.read(queueLeftProvider)!;
+    expect(last.tracks, 1);
+    expect(queueBarTime(last, repeatsOne: true), last.time);
+    await host.run(tester, () => host.h.c.setRepeat(RepeatMode.off));
+    expect(host.container.read(queueRepeatsOneProvider), isFalse);
+  });
+
   testWidgets('no count known: the end-of-queue word', (tester) async {
     final host = await _pump(tester, play: false);
     _timer(host).set(runningEndOf(SleepTimerMode.endOfQueue));

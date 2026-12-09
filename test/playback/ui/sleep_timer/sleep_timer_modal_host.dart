@@ -220,6 +220,7 @@ Future<SleepModalHost> pumpSleepModal(
   bool repeatsOne = false,
   Stream<AlbumRun?>? albumRuns,
   ProviderListenable<bool>? queueRepeatsOne,
+  int queueTracks = 7,
   SleepTimerState? initial,
   bool play = true,
 }) async {
@@ -235,6 +236,7 @@ Future<SleepModalHost> pumpSleepModal(
         repeatsOne: repeatsOne,
         albumRuns: albumRuns,
         queueRepeatsOne: queueRepeatsOne,
+        queueTracks: queueTracks,
       ),
     ],
   );

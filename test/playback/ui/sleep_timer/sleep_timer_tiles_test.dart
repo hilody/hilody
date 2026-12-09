@@ -82,6 +82,17 @@ void main() {
   });
 
   group('end of queue under repeat one', () {
+    testWidgets('the last song: the row says it stops after this song', (
+      tester,
+    ) async {
+      await pumpSleepModal(tester, queueRepeatsOne: _repeatOne, queueTracks: 1);
+      await openSleepModal(tester);
+      final container = ProviderScope.containerOf(tester.element(modalOpen));
+      container.read(_repeatOne.notifier).state = true;
+      await tester.pump();
+      expect(find.text('Đang lặp một bài · dừng sau bài này'), findsOneWidget);
+    });
+
     testWidgets('the row says repeating, no count or time, and follows live', (
       tester,
     ) async {
