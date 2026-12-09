@@ -16395,6 +16395,12 @@ abstract class AppLocalizations {
   /// **'Go to artist: {name}'**
   String onlineGoToArtist(String name);
 
+  /// No description provided for @onlineGoToAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to album: {name}'**
+  String onlineGoToAlbum(String name);
+
   /// No description provided for @onlineStartRadio.
   ///
   /// In en, this message translates to:

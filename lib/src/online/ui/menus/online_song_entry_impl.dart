@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
+import '../../../database/state/database_providers.dart';
 import '../../../library/ui/menus/online_song_entry.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../../data/tracks/card_refs.dart';
+import '../../data/tracks/card_refs_watch.dart';
+import '../../state/actions/online_copy_link.dart' show linkRuleInputsProvider;
 import '../../state/online_data_providers.dart';
 import '../../state/song_info/compose_song_links.dart';
 import '../../state/song_info/song_info_inputs.dart';
@@ -52,4 +55,37 @@ class OnlineSongEntryImpl implements OnlineSongEntry {
   @override
   ProviderListenable<OnlineSongLinks> linksOf(OnlineSongKey song) =>
       onlineSongFactsProvider(song);
+
+  @override
+  Future<OnlineSongLinks> readLinks(
+    ProviderContainer container,
+    OnlineSongKey song,
+  ) async {
+    final remote = song.remote;
+    final sources = container.read(remoteSourcesProvider);
+    // The same state as the watched facts: nothing is linked before the rows
+    // have arrived.
+    if (sources == RemoteSources.unknown) return OnlineSongLinks.plain(song);
+    final state = sources.stateOf(remote);
+    final capabilities = container.read(
+      onlineCapabilitiesProvider(remote.installId),
+    );
+    final refs = await watchCardRefs(
+      container.read(appDatabaseProvider),
+      song.id,
+    ).first;
+    final rule = state == TrackSourceState.removed
+        ? null
+        : await container.read(linkRuleInputsProvider).read(remote.installId);
+    return composeSongLinks(
+      song: song,
+      state: state,
+      hasArtistPage: capabilities?.artist ?? false,
+      hasAlbumPage: capabilities?.album ?? false,
+      refs: refs,
+      liveRule: rule,
+      artistLocation: OnlineLocations.artist,
+      albumLocation: OnlineLocations.album,
+    );
+  }
 }

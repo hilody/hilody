@@ -367,6 +367,14 @@
       }
     }
   },
+  "onlineGoToAlbum": "Go to album: {name}",
+  "@onlineGoToAlbum": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "onlineStartRadio": "Start radio from this song",
   "onlineStartRadioHint": "Songs like this one on {source}",
   "@onlineStartRadioHint": {

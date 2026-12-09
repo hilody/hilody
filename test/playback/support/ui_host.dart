@@ -68,11 +68,16 @@ Future<UiHost> pumpWithPlayer(
 
   /// Extra routes: the app then runs on a `GoRouter` whose `/` shows [child].
   List<RouteBase>? routes,
+
+  /// Plugin rows queued in front of the harness tracks (see [Harness.create]).
+  int remoteTracks = 0,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
-  final h = (await tester.runAsync(() => Harness.create()))!;
+  final h = (await tester.runAsync(
+    () => Harness.create(remoteTracks: remoteTracks),
+  ))!;
   final container = ProviderContainer(
     overrides: [
       playerControllerProvider.overrideWithValue(h.c),

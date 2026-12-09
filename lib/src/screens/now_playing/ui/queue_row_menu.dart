@@ -9,10 +9,12 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/state/browse/selection_providers.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/open_menu.dart';
+import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../playback/domain/queue_state.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/ui/queue/queue_remove_action.dart';
+import '../../../plugins/state/remote_sources_provider.dart';
 import '../state/queue_selection.dart';
 import 'queue_host.dart';
 
@@ -57,6 +59,11 @@ void openQueueRowMenu(
         await act();
       };
 
+  // A song whose source is removed or locked cannot start: playing it or
+  // playing it next would only skip it.
+  final playable =
+      container.read(remoteSourcesProvider).stateOf(info.remote) ==
+      TrackSourceState.available;
   final selected = container.read(isSelectedProvider(item.trackId));
   unawaited(
     openSongMenu(
@@ -70,6 +77,7 @@ void openQueueRowMenu(
           MenuItemId.playThis,
           icon: KIcons.play,
           title: l10n.playbackRowPlay,
+          enabled: playable,
           action: MenuAction.run(
             guarded(() async => controller.playEntry(item.entryId)),
           ),
@@ -78,6 +86,7 @@ void openQueueRowMenu(
           MenuItemId.playNext,
           icon: KIcons.playlistPlay,
           title: l10n.playbackRowPlayNext,
+          enabled: playable,
           action: MenuAction.run((_) async {
             try {
               await controller.playNext([item.trackId]);

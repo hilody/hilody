@@ -128,7 +128,6 @@ void main() {
         expect(l, isNotNull);
         expect(l!.artists, isEmpty);
         expect(l.filePath, isNull);
-        expect(l.pluginGone, isFalse);
       },
     );
 
@@ -181,18 +180,17 @@ void main() {
         );
       }
 
-      test('a live repository install is not gone', () async {
+      test('a live repository install keeps the source name', () async {
         final id = await remoteOf(
           installId: 'audius',
           origin: 'repo',
           installedAt: 5,
         );
         final l = (await trackLinks(db, TrackId(id)))!;
-        expect(l.pluginGone, isFalse);
         expect(l.sourceName, 'Audius');
       });
 
-      test('a removed install is gone and keeps the source name', () async {
+      test('a removed install keeps the source name', () async {
         final id = await remoteOf(
           installId: 'audius',
           origin: 'repo',
@@ -200,28 +198,7 @@ void main() {
           removedAt: 9,
         );
         final l = (await trackLinks(db, TrackId(id)))!;
-        expect(l.pluginGone, isTrue);
         expect(l.sourceName, 'Audius');
-      });
-
-      test('a file install is gone once it was installed again', () async {
-        final id = await remoteOf(
-          installId: 'audius',
-          origin: 'file',
-          installedAt: 20,
-          account: 'install:5',
-        );
-        expect((await trackLinks(db, TrackId(id)))!.pluginGone, isTrue);
-      });
-
-      test('a file install is live for its own account', () async {
-        final id = await remoteOf(
-          installId: 'audius',
-          origin: 'file',
-          installedAt: 5,
-          account: 'install:5',
-        );
-        expect((await trackLinks(db, TrackId(id)))!.pluginGone, isFalse);
       });
     });
   });

@@ -40,6 +40,8 @@ enum MenuItemId {
   copyPath,
   exclude,
   link,
+  copyLink,
+  openOnSource,
   info,
   playlistMoveUp,
   playlistMoveDown,

@@ -77,7 +77,6 @@ TrackLinks trackLinks({
   String? album = 'Blue',
   String folder = 'Blue',
   String? sourceName,
-  bool pluginGone = false,
 }) => TrackLinks(
   albumKey: album == null ? null : albumKeyOf(album, 'Miles'),
   albumTitle: album,
@@ -86,7 +85,6 @@ TrackLinks trackLinks({
   folder: folderRef(folder, songs: 5),
   filePath: '/home/u/Music/Blue/1.flac',
   sourceName: sourceName,
-  pluginGone: pluginGone,
 );
 
 List<TrackId> trackIds(int count) => [

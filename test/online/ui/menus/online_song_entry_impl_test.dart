@@ -429,4 +429,50 @@ void main() {
         .switchPackage(_a, draftOf(package));
     await waitFor((l) => l.webLink == _web, 'the new hosts');
   });
+
+  group('a one-time read gives what the watched facts give', () {
+    Future<OnlineSongLinks> readOnce(TrackId id) async {
+      final d = (await watchSongDetails(w.db, id).first)!;
+      return const OnlineSongEntryImpl().readLinks(
+        w.container,
+        OnlineSongKey(
+          id: id,
+          remote: d.remote!,
+          artistText: d.artistText,
+          albumName: d.album,
+        ),
+      );
+    }
+
+    test('an available source: pages and link', () async {
+      final id = await addSong(await install(_a), extra: refs());
+      await watch(id);
+      await waitFor(full, 'the pages and the link');
+      expect(await readOnce(id), now());
+    });
+
+    test('a removed plugin: plain names, the stored link', () async {
+      final id = await addSong(await install(_a), extra: refs());
+      await watch(id);
+      await waitFor(full, 'the pages');
+      await w.remove(_a);
+      await waitFor((l) => l.album!.place == null, 'the removal');
+      final once = await readOnce(id);
+      expect(once, now());
+      expect(once.webLink, _web);
+    });
+
+    test('a plugin without artist and album pages links no name', () async {
+      final id = await addSong(
+        await install(_a, script: _noPages),
+        extra: refs(),
+      );
+      await watch(id);
+      await waitFor((l) => l.webLink != null, 'the state');
+      final once = await readOnce(id);
+      expect(once, now());
+      expect(once.album!.place, isNull);
+      expect(once.artists.every((p) => p.place == null), isTrue);
+    });
+  });
 }

@@ -11497,6 +11497,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String onlineGoToAlbum(String name) {
+    return 'Go to album: $name';
+  }
+
+  @override
   String get onlineStartRadio => 'Start radio from this song';
 
   @override
