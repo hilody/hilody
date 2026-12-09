@@ -1,6 +1,7 @@
 import 'package:collection/collection.dart';
 
 import '../../../media/domain/library_keys.dart';
+import '../../../media/domain/remote_track_info.dart';
 import '../../../media/domain/track_id.dart';
 import '../browse/menu_targets.dart';
 import 'release_date.dart';
@@ -21,6 +22,7 @@ class SongDetails {
     required this.folder,
     this.coverKey,
     this.artists = const [],
+    this.artistText,
     this.album,
     this.albumKey,
     this.albumArtist,
@@ -48,6 +50,7 @@ class SongDetails {
     this.bitDepth,
     this.channels,
     this.path,
+    this.remote,
     this.sourceName,
     this.sourceRoot,
     this.sizeBytes,
@@ -66,6 +69,11 @@ class SongDetails {
   final String? coverKey;
 
   final List<ArtistRef> artists;
+
+  /// `tracks.artist` when the song has no `track_artists` rows (an online song
+  /// has none: its artists that have an id are stored in the track's extra
+  /// tags); null otherwise.
+  final String? artistText;
 
   final String? album;
   final AlbumKey? albumKey;
@@ -107,6 +115,10 @@ class SongDetails {
   /// mounted local root.
   final String? path;
 
+  /// Where an online song came from and the links the plugin gave (as
+  /// stored); null for a local song and for a plugin row without a source.
+  final RemoteTrackInfo? remote;
+
   /// For navigation only: `songCount` is not counted and stays 0.
   final FolderRef folder;
   final String? sourceName;
@@ -131,6 +143,7 @@ class SongDetails {
     title,
     coverKey,
     artists,
+    artistText,
     album,
     albumKey,
     albumArtist,
@@ -158,6 +171,7 @@ class SongDetails {
     bitDepth,
     channels,
     path,
+    remote,
     folder,
     sourceName,
     sourceRoot,

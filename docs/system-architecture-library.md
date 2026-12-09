@@ -1182,11 +1182,54 @@ what the menu showed.
   Description and the Codec). The Codec row shows only when its family differs
   from the format's (`codecDiffersFromFormat`, a table in `song_info_formats.dart`).
   The release date is the full date only when its year equals `tracks.year`.
+  `SongDetails.artistText` is `tracks.artist`, read only when the song has no
+  `track_artists` rows (an online song has none: the artists that have an id
+  are in `track_details.extra_tags` under `online`); the hero and the Artist row show it as plain text then. It is part of
+  the hand-written equality, or an open page would not follow a change.
+- Online songs: `SongDetails.remote` (`RemoteTrackInfo?`: plugin install id,
+  `sources.account`, locator, the stored cover and web links; from `s.root`,
+  `s.account`, `s.kind`; null for a local song) is in the equality too. The
+  online facts come through the port `ui/menus/online_song_entry.dart`
+  (`OnlineSongEntry`, `onlineSongEntryProvider`, default null): for an
+  `OnlineSongKey` (id, `remote`, artist text, album name) the family
+  `onlineSongLinksProvider` gives `OnlineSongLinks`: the artist text as ordered
+  pieces `{text, place?}`, the album `{name, place?}` and the usable web link
+  or null; `OnlinePlace` is the router location plus the name the opened page
+  gets. It is a watched provider, never a one-time read: a page watches it, so
+  plugin removal, lock, update, reinstall and changed ids reach it. Without the
+  port the texts are plain and there is no link. `library` does not import
+  `online`; the implementation is in the online module.
 - `song_info_view.dart` draws the states (loading bars, gone message, read
   error, groups) with `KInfoGroup` / `KInfoRow` / `KTextLink`; `song_info_rows.dart`
   and `song_info_path_row.dart` map a row spec to a `KInfoRow`;
-  `song_info_hero.dart`, `song_info_notice.dart` (missing file > tag read
-  error > few tags, at most one), `song_info_actions.dart` (eye and ⋮).
+  `song_info_hero.dart`, `song_info_notice.dart` (removed plugin of an online
+  song > missing file > tag read error > few tags, at most one),
+  `song_info_actions.dart` (eye and ⋮).
+- Online songs in the view (`details.remote != null`; a local song is
+  untouched). `_watchOnline` watches `remoteSourcesProvider` (state, name,
+  `returnsOnReinstall`) and `onlineSongLinksProvider` and hands a
+  `SongInfoOnline` to the spec builders (`song_info_source_specs.dart`):
+  - Artist: pieces in order (`InfoRowKind.pieces`): a stretch with a place is
+    a `KTextLink`, the text between stays plain in the same line; nothing
+    linked is one plain, copyable text. Album: a link to the plugin's page or
+    plain text, never a library album page. The hero line stays text.
+  - A link carries an optional `extra` (the name) through `InfoLink`,
+    `SongInfoResult.open`, `GoAction` and `openLibraryPage` (a push); library
+    pages pass none. Closing the info and the menu first is unchanged.
+  - The group Source replaces File: Plugin (`KSourceAvatar` 20 +
+    `pluginIconProvider`, the name links to `pluginPageLocation`; removed: grey
+    tile, plain name, "Plugin removed" in `error`), Link (only with a usable
+    `webLink`: wrapping text, copy and "Open on {plugin}" through
+    `linkOpenerProvider`, laid out like the path row by `songInfoButtonRow`;
+    works for a removed plugin), Track ID (`locator`), Added.
+  - Audio has no bit depth and no ReplayGain row for a stream, also with the
+    eye on (they are not counted as empty fields either).
+  - The notice for a removed plugin ("Plugin X removed", what stays, and the
+    reinstall sentence only when `returnsOnReinstall`) beats the few-tags
+    notice. A locked source has no text here: `trackBlockOf` stays the one
+    place for that.
+  - Nothing here autofocuses: only the keyboard-opened page focuses its first
+    header button (`viaKeyboard`), so a mouse or touch open shows no ring.
 - `ExtensionRegistry.songDetailSections` (`SongDetailSection {id, order,
   build(context, trackId)}`): drawn right after the Tags group; empty until the
   lyrics module registers its section.

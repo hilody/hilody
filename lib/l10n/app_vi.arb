@@ -1340,6 +1340,45 @@
   "libraryInfoMore": "Tùy chọn khác",
   "libraryInfoClose": "Đóng",
   "libraryInfoLoadFailed": "Không đọc được thông tin bài",
+  "libraryInfoGroupSource": "Nguồn",
+  "libraryInfoSourcePlugin": "Plugin",
+  "libraryInfoSourceLink": "Liên kết",
+  "libraryInfoSourceCode": "Mã bài",
+  "libraryInfoGoPlugin": "Mở trang plugin {name}",
+  "@libraryInfoGoPlugin": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoOpenOn": "Mở trên {source}",
+  "@libraryInfoOpenOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoOpenLinkFailed": "Không mở được link",
+  "libraryInfoSourceGoneTitle": "Plugin {source} đã gỡ",
+  "@libraryInfoSourceGoneTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoSourceGoneBody": "Bài vẫn trong playlist, Yêu thích và Lịch sử với thông tin đã lưu.",
+  "libraryInfoSourceGoneReinstall": "Cài lại {source} để phát bài này.",
+  "@libraryInfoSourceGoneReinstall": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoSourceGoneReinstallBare": "Cài lại plugin để phát bài này.",
   "libraryPanelLabel": "Các bài đã chọn",
   "libraryPanelClear": "Bỏ chọn tất cả",
   "libraryPanelPlayAll": "Phát tất cả bài đã chọn",

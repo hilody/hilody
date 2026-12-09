@@ -2988,6 +2988,72 @@ abstract class AppLocalizations {
   /// **'Could not read the song info'**
   String get libraryInfoLoadFailed;
 
+  /// No description provided for @libraryInfoGroupSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get libraryInfoGroupSource;
+
+  /// No description provided for @libraryInfoSourcePlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin'**
+  String get libraryInfoSourcePlugin;
+
+  /// No description provided for @libraryInfoSourceLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get libraryInfoSourceLink;
+
+  /// No description provided for @libraryInfoSourceCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Track ID'**
+  String get libraryInfoSourceCode;
+
+  /// No description provided for @libraryInfoGoPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Open plugin page {name}'**
+  String libraryInfoGoPlugin(String name);
+
+  /// No description provided for @libraryInfoOpenOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Open on {source}'**
+  String libraryInfoOpenOn(String source);
+
+  /// No description provided for @libraryInfoOpenLinkFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the link'**
+  String get libraryInfoOpenLinkFailed;
+
+  /// No description provided for @libraryInfoSourceGoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin {source} removed'**
+  String libraryInfoSourceGoneTitle(String source);
+
+  /// No description provided for @libraryInfoSourceGoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The song stays in your playlists, Favorites and History with the saved info.'**
+  String get libraryInfoSourceGoneBody;
+
+  /// No description provided for @libraryInfoSourceGoneReinstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Install {source} again to play this song.'**
+  String libraryInfoSourceGoneReinstall(String source);
+
+  /// No description provided for @libraryInfoSourceGoneReinstallBare.
+  ///
+  /// In en, this message translates to:
+  /// **'Install the plugin again to play this song.'**
+  String get libraryInfoSourceGoneReinstallBare;
+
   /// No description provided for @libraryPanelLabel.
   ///
   /// In en, this message translates to:

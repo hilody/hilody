@@ -28,6 +28,7 @@ import 'src/foundation/app_logger.dart';
 import 'src/library/data/scan/ios_music_folder.dart';
 import 'src/library/library_extension.dart';
 import 'src/library/ui/menus/ask_ai_entry.dart';
+import 'src/library/ui/menus/online_song_entry.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
 import 'src/lyrics/data/native_local_lyrics_reader.dart';
 import 'src/lyrics/lyrics_extension.dart';
@@ -39,6 +40,7 @@ import 'src/media/state/remote_cover_colors_provider.dart';
 import 'src/online/online_extension.dart';
 import 'src/online/state/online_cover_providers.dart';
 import 'src/online/state/online_playback_providers.dart';
+import 'src/online/ui/menus/online_song_entry_impl.dart';
 import 'src/platform/data/app_paths_factory.dart';
 import 'src/platform/data/edge_to_edge.dart';
 import 'src/platform/data/file_device_id.dart';
@@ -201,6 +203,7 @@ Future<void> runKanaru({
         extensionRegistryProvider.overrideWithValue(started.registry),
         localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
         songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+        onlineSongEntryProvider.overrideWithValue(const OnlineSongEntryImpl()),
         translationAppLanguageOverride,
         chatHostOverride,
         askAiEntryOverride,

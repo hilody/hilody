@@ -19,13 +19,17 @@ import 'song_info_view.dart';
 sealed class SongInfoResult {
   const SongInfoResult();
 
-  const factory SongInfoResult.open(String location) = SongInfoOpen;
+  const factory SongInfoResult.open(String location, {String? extra}) =
+      SongInfoOpen;
 }
 
 class SongInfoOpen extends SongInfoResult {
-  const SongInfoOpen(this.location);
+  const SongInfoOpen(this.location, {this.extra});
 
   final String location;
+
+  /// The name the opened page is given; null for a library page.
+  final String? extra;
 }
 
 /// The info route last opened. While it is active a second swipe or tap
@@ -82,11 +86,11 @@ Future<void> showSongInfo(
 
   // A link or "go to folder": the menu under the info (if any) goes first,
   // then the info closes with the location.
-  void openLocation(String location) {
+  void openLocation(String location, {String? extra}) {
     final route = infoRoute;
     if (route == null || !route.isActive) return;
     if (menuBelow) navigator.removeRouteBelow(route);
-    navigator.pop(SongInfoResult.open(location));
+    navigator.pop(SongInfoResult.open(location, extra: extra));
   }
 
   final closed = showKOverlayPage<SongInfoResult>(
@@ -122,5 +126,5 @@ Future<void> showSongInfo(
     container,
     root,
     beforeNavigate: beforeNavigate,
-  ).run(MenuAction.go(result.location));
+  ).run(MenuAction.go(result.location, extra: result.extra));
 }

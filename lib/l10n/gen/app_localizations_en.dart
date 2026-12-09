@@ -2054,6 +2054,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryInfoLoadFailed => 'Could not read the song info';
 
   @override
+  String get libraryInfoGroupSource => 'Source';
+
+  @override
+  String get libraryInfoSourcePlugin => 'Plugin';
+
+  @override
+  String get libraryInfoSourceLink => 'Link';
+
+  @override
+  String get libraryInfoSourceCode => 'Track ID';
+
+  @override
+  String libraryInfoGoPlugin(String name) {
+    return 'Open plugin page $name';
+  }
+
+  @override
+  String libraryInfoOpenOn(String source) {
+    return 'Open on $source';
+  }
+
+  @override
+  String get libraryInfoOpenLinkFailed => 'Could not open the link';
+
+  @override
+  String libraryInfoSourceGoneTitle(String source) {
+    return 'Plugin $source removed';
+  }
+
+  @override
+  String get libraryInfoSourceGoneBody =>
+      'The song stays in your playlists, Favorites and History with the saved info.';
+
+  @override
+  String libraryInfoSourceGoneReinstall(String source) {
+    return 'Install $source again to play this song.';
+  }
+
+  @override
+  String get libraryInfoSourceGoneReinstallBare =>
+      'Install the plugin again to play this song.';
+
+  @override
   String get libraryPanelLabel => 'Selected songs';
 
   @override

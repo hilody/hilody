@@ -1340,6 +1340,45 @@
   "libraryInfoMore": "More options",
   "libraryInfoClose": "Close",
   "libraryInfoLoadFailed": "Could not read the song info",
+  "libraryInfoGroupSource": "Source",
+  "libraryInfoSourcePlugin": "Plugin",
+  "libraryInfoSourceLink": "Link",
+  "libraryInfoSourceCode": "Track ID",
+  "libraryInfoGoPlugin": "Open plugin page {name}",
+  "@libraryInfoGoPlugin": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoOpenOn": "Open on {source}",
+  "@libraryInfoOpenOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoOpenLinkFailed": "Could not open the link",
+  "libraryInfoSourceGoneTitle": "Plugin {source} removed",
+  "@libraryInfoSourceGoneTitle": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoSourceGoneBody": "The song stays in your playlists, Favorites and History with the saved info.",
+  "libraryInfoSourceGoneReinstall": "Install {source} again to play this song.",
+  "@libraryInfoSourceGoneReinstall": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoSourceGoneReinstallBare": "Install the plugin again to play this song.",
   "libraryPanelLabel": "Selected songs",
   "libraryPanelClear": "Clear selection",
   "libraryPanelPlayAll": "Play all selected",
