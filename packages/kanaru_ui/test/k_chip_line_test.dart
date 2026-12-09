@@ -25,6 +25,28 @@ void main() {
     expect((a.left + c.right) / 2, closeTo(200, 0.5));
   });
 
+  testWidgets('alignStart puts chips that fit at the start edge', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 400));
+    await tester.pumpWidget(
+      host(
+        KChipLine(
+          alignStart: true,
+          children: [
+            for (var i = 0; i < 3; i++)
+              KChip(dense: true, label: Text('+${i + 1} ph'), onTap: () {}),
+          ],
+        ),
+      ),
+    );
+    final a = tester.getRect(find.byType(KChip).at(0));
+    final b = tester.getRect(find.byType(KChip).at(1));
+    expect(a.left, 0);
+    expect(b.left - a.right, 8);
+    expect(find.byType(ShaderMask), findsNothing);
+  });
+
   testWidgets('too many chips scroll sideways, none wraps', (tester) async {
     useWindow(tester, const Size(200, 400));
     await tester.pumpWidget(host(_line(6)));

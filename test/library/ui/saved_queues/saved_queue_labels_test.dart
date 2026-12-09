@@ -167,6 +167,11 @@ void main() {
       expect(line('history'), 'Từ Lịch sử');
     });
 
+    test('a Home shelf reads From its title; without one it is plain', () {
+      expect(line('home', label: 'Nghe gần đây'), 'Từ Nghe gần đây');
+      expect(line('home'), isNull);
+    });
+
     test('no line: no source, a plain queue, an unknown kind, no name', () {
       expect(line(null), isNull);
       expect(line('queue'), isNull);

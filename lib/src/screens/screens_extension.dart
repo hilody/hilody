@@ -32,6 +32,7 @@ class ScreensExtension implements KanaruExtension {
           selectedIcon: KIcons.homeSelected,
           label: (c) => AppLocalizations.of(c).navHome,
           order: 10,
+          childPrefix: '/home',
         ),
       )
       ..addNavItem(
