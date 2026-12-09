@@ -79,9 +79,9 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage> {
   }
 
   /// Opens the create dialog; the FAB menu closes first.
-  void _newPlaylist() {
+  Future<void> _newPlaylist() {
     _fab.close();
-    unawaited(showCreatePlaylistDialog(context));
+    return showCreatePlaylistDialog(context);
   }
 
   void _importM3u() => unawaited(importM3u(context));

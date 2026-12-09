@@ -1,3 +1,5 @@
+import 'dart:async' show FutureOr, unawaited;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +13,10 @@ import 'k_fab_menu_parts.dart';
 
 /// One pill of a [KFabMenu]. A null [onPressed] or `enabled: false` dims it
 /// and makes it inert. [trailing] is for a badge such as `ProBadge`.
+///
+/// [onPressed] may return the future of what it opened (a dialog): when that
+/// completes, focus goes back to the menu's button, whichever way the item was
+/// chosen.
 class KFabMenuItem {
   const KFabMenuItem({
     required this.icon,
@@ -22,7 +28,7 @@ class KFabMenuItem {
 
   final IconData icon;
   final String label;
-  final VoidCallback? onPressed;
+  final FutureOr<void> Function()? onPressed;
   final bool enabled;
   final Widget? trailing;
 }
@@ -223,7 +229,22 @@ class _KFabMenuState extends State<KFabMenu>
 
   void _choose(KFabMenuItem item) {
     _controller.close();
-    item.onPressed?.call();
+    final opened = item.onPressed?.call();
+    if (opened is Future<void>) {
+      unawaited(opened.whenComplete(_focusButtonAfterFrame));
+    }
+  }
+
+  /// Focus on the button once the closed menu's pills are gone: the opener of
+  /// what the item showed gets focus back, as for a keyboard user.
+  void _focusButtonAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _open) return;
+      _fabFocus.traversalDescendants
+          .where((n) => n.canRequestFocus)
+          .firstOrNull
+          ?.requestFocus();
+    });
   }
 
   @override
