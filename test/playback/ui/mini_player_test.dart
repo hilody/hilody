@@ -400,6 +400,68 @@ void main() {
     expect(events, ['open']);
   });
 
+  testWidgets('keyboard focus on the card draws the primary ring and no grey '
+      'fill; a click does not', (tester) async {
+    await pumpWithPlayer(tester, _player([]));
+    final ring = find
+        .descendant(
+          of: find.byType(MiniPlayer),
+          matching: find.byType(KFocusRing),
+        )
+        .first;
+    expect(tester.widget<KFocusRing>(ring).visible, isFalse);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final shown = tester.widget<KFocusRing>(ring);
+    expect(shown.visible, isTrue);
+    expect(shown.inset, KPressable.ringInset);
+    final ink = tester.widget<InkWell>(
+      find.descendant(
+        of: find.byType(MiniPlayer),
+        matching: find.byType(InkWell),
+      ),
+    );
+    expect(ink.focusColor, Colors.transparent);
+
+    // A click on the card: the ring goes.
+    await tester.tapAt(
+      tester.getTopLeft(find.byType(MiniPlayer)) + const Offset(40, 20),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(tester.widget<KFocusRing>(ring).visible, isFalse);
+  });
+
+  testWidgets('focus on the seek band takes the ring off the card', (
+    tester,
+  ) async {
+    final host = await pumpWithPlayer(tester, _player([]));
+    host.h.engine.emit(
+      EngineLoaded(host.h.loadedToken, const Duration(minutes: 3)),
+    );
+    await tester.pump();
+    final ring = find
+        .descendant(
+          of: find.byType(MiniPlayer),
+          matching: find.byType(KFocusRing),
+        )
+        .first;
+    for (var i = 0; i < 8; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump(const Duration(milliseconds: 50));
+      final onBand =
+          FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<MiniSeekBand>() !=
+          null;
+      if (onBand) {
+        expect(tester.widget<KFocusRing>(ring).visible, isFalse);
+        return;
+      }
+    }
+    fail('Tab never reached the seek band');
+  });
+
   testWidgets(
     'long press 500 ms opens the queue with a haptic, not Now Playing',
     (tester) async {

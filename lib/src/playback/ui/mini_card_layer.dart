@@ -160,6 +160,7 @@ class _MiniCardLayerState extends ConsumerState<MiniCardLayer> {
         onPointerUp: _onEnd,
         onPointerCancel: _onEnd,
         child: KPressable(
+          focusRing: true,
           radius: widget.radius,
           onTap: () {
             if (!_longPressed) widget.onTap();

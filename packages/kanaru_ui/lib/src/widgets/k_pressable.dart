@@ -3,9 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_motion.dart';
 import '../tokens/k_shape.dart';
+import 'k_focus_ring.dart';
+import 'media/seek_focus_tracker.dart';
 
 /// Tappable surface: slight scale and tonal overlay while pressed, haptic on
 /// long press, focusable (Enter and Space activate it).
+///
+/// With [focusRing] the surface shows the 2 px `primary` keyboard ring, 2 px
+/// clear of it, in place of the grey focus fill, and only while this surface
+/// itself holds focus by the keyboard (not a child of it, not after a click).
 class KPressable extends StatefulWidget {
   const KPressable({
     super.key,
@@ -13,12 +19,17 @@ class KPressable extends StatefulWidget {
     this.onTap,
     this.onLongPress,
     this.radius,
+    this.focusRing = false,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final BorderRadius? radius;
+  final bool focusRing;
+
+  /// Gap between the surface and its keyboard ring, ring width included.
+  static const double ringInset = 4;
 
   @override
   State<KPressable> createState() => _KPressableState();
@@ -26,19 +37,51 @@ class KPressable extends StatefulWidget {
 
 class _KPressableState extends State<KPressable> {
   bool _pressed = false;
+  final FocusNode _node = FocusNode(debugLabel: 'KPressable');
+  bool _wasPrimary = false;
+  late final SeekFocusTracker _tracker = SeekFocusTracker(_rebuild);
+
+  void _rebuild() {
+    if (mounted && widget.focusRing) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _node.addListener(_onFocus);
+  }
+
+  /// The ring follows this node alone: a child (the seek band) that takes
+  /// focus has its own ring and the surface gives its own up.
+  void _onFocus() {
+    final primary = _node.hasPrimaryFocus;
+    if (primary == _wasPrimary) return;
+    _wasPrimary = primary;
+    _tracker.focusChanged(primary);
+  }
+
+  @override
+  void dispose() {
+    _node.removeListener(_onFocus);
+    _node.dispose();
+    _tracker.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final radius = widget.radius ?? KRadius.md;
     final animate = !MediaQuery.disableAnimationsOf(context);
     final longPress = widget.onLongPress;
-    return AnimatedScale(
+    final surface = AnimatedScale(
       scale: _pressed && animate ? 0.97 : 1,
       duration: KMotion.fast,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
+          focusNode: _node,
           borderRadius: radius,
+          focusColor: widget.focusRing ? Colors.transparent : null,
           onTap: widget.onTap,
           onLongPress: longPress == null
               ? null
@@ -49,6 +92,36 @@ class _KPressableState extends State<KPressable> {
           onHighlightChanged: (v) => setState(() => _pressed = v),
           child: widget.child,
         ),
+      ),
+    );
+    if (!widget.focusRing) return surface;
+    const gap = KPressable.ringInset;
+    return KFocusRing(
+      focused: _tracker.keyboardFocus(dragging: false),
+      radius: BorderRadius.only(
+        topLeft: Radius.elliptical(
+          radius.topLeft.x + gap,
+          radius.topLeft.y + gap,
+        ),
+        topRight: Radius.elliptical(
+          radius.topRight.x + gap,
+          radius.topRight.y + gap,
+        ),
+        bottomLeft: Radius.elliptical(
+          radius.bottomLeft.x + gap,
+          radius.bottomLeft.y + gap,
+        ),
+        bottomRight: Radius.elliptical(
+          radius.bottomRight.x + gap,
+          radius.bottomRight.y + gap,
+        ),
+      ),
+      inset: gap,
+      child: Listener(
+        onPointerDown: (_) => _tracker
+          ..pointerDown()
+          ..pointerFocuses(),
+        child: surface,
       ),
     );
   }
