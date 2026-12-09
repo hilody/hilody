@@ -322,6 +322,9 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
     required bool play,
     Duration start = Duration.zero,
   }) {
+    // A new load starts from "unknown": the controller forgets the sound too,
+    // so the first value after it must not be filtered as a repeat.
+    _lastSounding = null;
     if (current.remote) {
       return _loadRemote(current, next: next, play: play, start: start);
     }
@@ -525,6 +528,7 @@ class MediaKitEngine implements AudioEngine, MpvConsole {
 
   @override
   Future<void> stop() {
+    _lastSounding = null;
     _abandonRemote();
     return _run(() async {
       _wantPlay = false;

@@ -162,6 +162,33 @@ void main() {
       expect(find.byType(SnackBarAction), findsNothing);
     });
 
+    testWidgets('hidden when the sound comes; other bars stay', (tester) async {
+      final host = await start(tester);
+      await host.run(tester, () async => host.h.loadingTicker.fireFor(slow));
+      await settleIo(tester);
+      expect(find.text(text), findsOneWidget);
+      host.h.engine.setSounding(true);
+      await host.run(tester, () async {});
+      await settleIo(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsNothing);
+    });
+
+    testWidgets('a bar of another notice is not closed with the load', (
+      tester,
+    ) async {
+      final host = await start(tester);
+      await host.run(tester, () async => host.h.loadingTicker.fireFor(slow));
+      await settleIo(tester);
+      await host.run(tester, host.h.c.previous);
+      await settleIo(tester);
+      expect(find.text('This is the first track'), findsOneWidget);
+      host.h.engine.setSounding(true);
+      await host.run(tester, () async {});
+      await settleIo(tester);
+      expect(find.text('This is the first track'), findsOneWidget);
+    });
+
     testWidgets('app hidden at 10 s: none then, none on return', (
       tester,
     ) async {

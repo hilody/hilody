@@ -178,6 +178,34 @@ void main() {
       },
     );
 
+    test('in a stall the engine length stays when the row has none', () async {
+      await make(ms: null);
+      await playingAt(const Duration(seconds: 100));
+      await stallShown();
+      await h.c.pause();
+      await pump();
+      expect(count('stop'), 1);
+      expect(positions.last.duration, _s200);
+    });
+
+    test(
+      'a pause inside the idle window of a gapless change is an ordinary pause',
+      () async {
+        await make();
+        await playingAt(const Duration(seconds: 100));
+        final next = h.engine.nexts.where((n) => n != null).last!.token;
+        await sound(false);
+        h.engine.emit(EngineAdvanced(next));
+        await pump();
+        expect(now().kind, LoadingKind.none);
+        await h.c.pause();
+        await pump();
+        expect(count('stop'), 0);
+        expect(h.c.intent, PlayIntent.paused);
+        expect(h.c.queueState.current, 1);
+      },
+    );
+
     test('burst: Pause + Play is one load and no stop', () async {
       await make();
       await openShown();

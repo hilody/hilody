@@ -101,14 +101,17 @@ extension _Events on PlayerController {
       _writeSetting(repeatCountSetting, _repeatTimes);
     }
     _queue = _queue.withCurrent(index, _queue.playNextRunIds);
+    final handedLength = token == _handedNext ? _handedDurationMs : null;
     _loaded = token;
     _stopLoadOf = null;
     _listenAs = null;
+    // A silence that follows the old entry's music keeps its grace.
+    _ldSoundedFor = token.entryId;
     _handedNext = null;
     _handedSkip = null;
     _loadedOk = false;
     _duration = null;
-    _heldDurationMs = _handedDurationMs;
+    _heldDurationMs = handedLength;
     _handedDurationMs = null;
     _atEnd = false;
     _position = Duration.zero;

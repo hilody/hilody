@@ -46,6 +46,10 @@ class PlaybackNoticeListener extends ConsumerStatefulWidget {
 class PlaybackNoticeListenerState
     extends ConsumerState<PlaybackNoticeListener> {
   StreamSubscription<PlaybackNotice>? _subscription;
+  StreamSubscription<PlaybackLoading>? _loadingSub;
+
+  /// The slow-source bar on screen, until it closes or the load ends.
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _slowBar;
 
   @override
   void initState() {
@@ -71,13 +75,42 @@ class PlaybackNoticeListenerState
           )) {
         return;
       }
+      if (notice is SourceSlow) {
+        _showSlow(notice);
+        return;
+      }
       showPlaybackNotice(context, notice);
     });
+    // The wait it tells about is over (sound came, pause, stop): hide it.
+    _loadingSub = controller.loading.listen((l) {
+      if (l.kind == LoadingKind.none) _closeSlow();
+    });
+  }
+
+  void _showSlow(SourceSlow notice) {
+    final bar = showAppSnackBarOn(
+      ScaffoldMessenger.of(context),
+      noticeText(AppLocalizations.of(context), notice),
+    );
+    _slowBar = bar;
+    unawaited(
+      bar.closed.then((_) {
+        if (identical(_slowBar, bar)) _slowBar = null;
+      }),
+    );
+  }
+
+  void _closeSlow() {
+    final bar = _slowBar;
+    _slowBar = null;
+    // Only this bar: closing hides whichever bar is current.
+    if (bar != null && mounted) bar.close();
   }
 
   @override
   void dispose() {
     unawaited(_subscription?.cancel());
+    unawaited(_loadingSub?.cancel());
     super.dispose();
   }
 

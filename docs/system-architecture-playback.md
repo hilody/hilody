@@ -676,7 +676,10 @@ The player says whether the user waits for sound, as one value with one clock.
   open: `opening`; open and silent: `stalled`; sound: `none` at once. A jump to something not loaded
   shows `opening` from the first moment, but `shown` waits 0.5 s. Silence that grows out of music or a
   paused open file (data ran out, gapless change, repeat one, Play on an open file) publishes `none` for
-  the first 0.5 s, so the 30 to 400 ms gaps of a gapless change never show. Next / Previous inside one
+  the first 0.5 s, so the 30 to 400 ms gaps of a gapless change never show. The engine's move to the
+  next entry (`_promote`) keeps that grace whatever its order with `core-idle` (on the phone: idle yes,
+  the move 100 to 120 ms later, sound 145 to 270 ms after the yes; `_ldSoundedFor` is set by the
+  promote). Next / Previous inside one
   silence keep `shown` and the silence clock; the 10 s clock starts over. Pause, Stop, sleep stop, focus
   loss, a failure (a pause with notice) and the queue end give `none` at once.
 - **Timers:** two one-shot timers, 0.5 s (`shown`) and 10 s (`_onSlowLoading`, the slow-source
@@ -685,11 +688,13 @@ The player says whether the user waits for sound, as one value with one clock.
 - **Slow-source notice:** when the 10 s clock runs and the same load still has no sound (opening or
   stalled), `_onSlowLoading` emits `SourceSlow(sourceName)` once, for an entry whose loaded token is a
   `RemoteStream` only (a local song, a pause, sound or a new load before the clock: nothing). Loading
-  goes on. A new load (Next, Play after a pause, Retry) starts its own 10 s; opening turning into
-  stalled does not. No action, normal 4 s bar, text from `playbackNoticeSourceSlow` (the name comes
+  goes on. One notice per load (the loaded token): a new load (Next, Previous, Play after a pause, Retry,
+  pause then Play) may tell again; opening turning into stalled, or a second long silence of the same
+  load, does not. No action, normal 4 s bar, text from `playbackNoticeSourceSlow` (the name comes
   from the data). `PlaybackNoticeListener` drops it (`slowNoticeStillUseful`, never queued for later)
   when the app is `hidden`, `paused` or `detached` (a window without focus still shows it) or when
-  `PlayerController.loadingNow` is `none` by the time it would be drawn. The ends stay: opening
+  `PlayerController.loadingNow` is `none` by the time it would be drawn; a bar already on screen is closed
+  when the loading goes `none` (sound, pause, stop), other bars are left alone. The ends stay: opening
   41 s and a stall 50 s, both `PausedSourceBusy` with Retry.
 - **Pause while loading:** a pause body (`_pauseBody`, `playPause`; `sleepPause` goes through the first)
   notes the load token in `_stopLoadOf` when the current entry is remote and its loading is published
@@ -698,7 +703,7 @@ The player says whether the user waits for sound, as one value with one clock.
   _stopLoadOf`: it bumps `_generation` first (as `_pauseAt` does, so a late `EngineFailed` of the old
   load is dropped, not taken for a bad track), empties the engine through `_halt(releaseFocus: false)`
   (the focus stays, so a pause for a phone call still resumes), sets `_forceReload` and keeps position
-  and row length. Play loads again from there. Play, Next / Previous, any jump, a promote and a new load
+  and length (the engine's when the file was open, else the row's). Play loads again from there. Play, Next / Previous, any jump, a promote and a new load
   clear `_stopLoadOf`. A local file, a load not made yet and the first 0.5 s of a stall pause as usual
   (the sleep timer's rest at the start is unchanged).
 - **Listen over that stop:** `_listenAs` keeps the old token and length of an open listen, so
@@ -1046,8 +1051,8 @@ signalled.
   an entry that is no longer current). A request that came before the controller existed is held by the
   platform's command buffer (Android) and arrives after the attach.
 - **Loading:** the bridge also follows `loading`; `MediaControlsState.loading` (part of equality) is
-  true while the published kind is not `none`, so the 150 ms window swallows the short loads of local
-  songs. `playing` stays the intent (the button stays Pause, a tap stops the load). `canSeek` is false
+  true only while the published loading is `shown` (0.5 s of silence, the moment the ring appears), so a
+  short load never reaches the system controls, whatever the 150 ms window does. `playing` stays the intent (the button stays Pause, a tap stops the load). `canSeek` is false
   while `opening` (the player refuses the seek; Android leaves `seek` out of `systemActions`) and true
   while `stalled`.
 - Focus: `activate()` asks the controls with a 2 s timeout (timeout = denied); `deactivate()` on stop.
@@ -1081,8 +1086,8 @@ signalled.
   in `PropertiesChanged`. `Seeked` goes out after pending properties.
 - Loading: `PlaybackStatus` stays `Playing` (MPRIS has no loading status, Paused would show Play) and
   `Rate` stays 1 (0 is not allowed). One `Seeked(position)` goes out when a published load starts and
-  one when it ends, so clients that count on their own are put right; none at a gapless change (its
-  silence is not published).
+  one when it ends (both follow `shown`), so clients that count on their own are put right; none at a
+  gapless change (its silence is not published).
 - `start()` never throws: the connect is bounded to 3 s, a client that cannot be built or a missing bus
   leave the controls idle. A connection that finishes after the timeout releases its name and closes. The first failed send marks the bus as lost. Dispose bounds each step to 1 s
   and is never awaited on the exit path.

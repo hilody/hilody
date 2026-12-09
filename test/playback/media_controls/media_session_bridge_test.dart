@@ -169,6 +169,30 @@ void main() {
       expect(controls.updates.every((u) => u.$2.loading), isFalse);
     });
 
+    test('a local load held for 300 ms is not published', () async {
+      await make();
+      h.engine.holdSound = true;
+      await h.play();
+      await settleAll();
+      // The 0.5 s clock is not due: the bridge's own window passed.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await settleAll();
+      h.engine.setSounding(true);
+      await settleAll();
+      expect(controls.updates, isNotEmpty);
+      expect(controls.updates.every((u) => !u.$2.loading), isTrue);
+    });
+
+    test('canSeek follows opening before the ring shows', () async {
+      await make(remoteTracks: 2);
+      h.engine.holdSound = true;
+      await h.play();
+      await settleAll();
+      final s = controls.updates.last.$2;
+      expect(s.loading, isFalse);
+      expect(s.canSeek, isFalse);
+    });
+
     test('canSeek is false while opening and true while stalled', () async {
       await openRemote();
       expect(controls.updates.last.$2.canSeek, isFalse);

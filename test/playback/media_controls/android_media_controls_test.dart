@@ -316,6 +316,18 @@ void main() {
       expect(seen.map((c) => c.runtimeType), [Pause, Play]);
     });
 
+    test('an interruption during a shown load pauses; its end resumes', () async {
+      await controls.update(_item, state(loading: true, canSeek: false));
+      session.interruption.add(begin());
+      await pumpEventQueue();
+      expect(seen.single, isA<Pause>());
+      // The player turns the intent to paused; the load is over.
+      await controls.update(_item, state(playing: false));
+      session.interruption.add(end());
+      await pumpEventQueue();
+      expect(seen.map((c) => c.runtimeType), [Pause, Play]);
+    });
+
     test('an end after a user pause does nothing', () async {
       await controls.update(_item, state(playing: false));
       session.interruption.add(begin());

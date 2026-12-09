@@ -42,8 +42,10 @@ extension _Loading on PlayerController {
       _startLoadingClocks(entry);
     } else if (_ldEntry != entry) {
       // Next / Previous / a skipped failure inside one silence: the silence
-      // clock goes on, the slow clock starts over, `shown` stays.
-      _ldGrace = false;
+      // clock goes on, the slow clock starts over, `shown` stays. A promote
+      // (the engine moved on by itself) keeps the grace: its silence grew
+      // out of music.
+      _ldGrace = _ldGrace && _ldSoundedFor == entry;
       _ldEntry = entry;
       _armSlowClock();
     }
@@ -87,7 +89,13 @@ extension _Loading on PlayerController {
     final token = _loaded;
     if (token == null || token.entryId != entryId) return;
     final info = _remoteUri[token];
-    if (info == null || _loading.value.kind == LoadingKind.none) return;
+    if (info == null ||
+        _loading.value.kind == LoadingKind.none ||
+        identical(_slowToldFor, token)) {
+      return;
+    }
+    // One notice per load: a second long silence of the same load is quiet.
+    _slowToldFor = token;
     _notice(SourceSlow(info.sourceName));
   }
 
@@ -167,7 +175,7 @@ extension _Loading on PlayerController {
     }
     _generation++;
     _forceReload = true;
-    _heldDurationMs = _lengthOf(playable);
+    _heldDurationMs = _duration?.inMilliseconds ?? _lengthOf(playable);
     await _halt(releaseFocus: false);
     return true;
   }

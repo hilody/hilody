@@ -145,6 +145,7 @@ class PlayerController implements PlaybackCommands {
   bool _ldGrace = false;
   int? _ldEntry;
   int? _ldSoundedFor;
+  EngineToken? _slowToldFor;
   int _ldSerial = 0;
   Timer? _ldShowTimer;
   Timer? _ldSlowTimer;

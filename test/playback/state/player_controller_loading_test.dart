@@ -282,6 +282,51 @@ void main() {
       },
     );
 
+    test('gapless change in the phone order (idle first, then the move) stays none', () async {
+      await playing(tracks: 60);
+      seen.clear();
+      positions.clear();
+      for (var i = 0; i < 50; i++) {
+        final next = nextToken();
+        await sound(false);
+        // Silence of 145 ms and 270 ms: the move comes 100-120 ms in.
+        h.engine.emit(EngineAdvanced(next));
+        await pump();
+        if (i.isOdd) {
+          h.engine.emit(EngineLoaded(next, const Duration(seconds: 200)));
+          await pump();
+        }
+        await sound(true);
+      }
+      expect(seen.where((l) => l.kind != LoadingKind.none), isEmpty);
+      expect(positions.where((p) => !p.seekable), isEmpty);
+      expect(h.c.queueState.current, 50);
+    });
+
+    test('a promote does not hand its length to another entry', () async {
+      await make(remote: 3);
+      await h.play();
+      await pump();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 200)));
+      await pump();
+      final old = h.loadedToken;
+      // The engine moves to the next entry with a hand-over the player did
+      // not make: the length it handed belongs to nothing here.
+      h.engine.emit(
+        EngineAdvanced(
+          EngineToken(
+            entryId: entry(1),
+            generation: old.generation,
+            handoff: old.handoff + 50,
+          ),
+        ),
+      );
+      await pump();
+      expect(h.c.queueState.current, 1);
+      expect(positions.last.entryId, entry(1));
+      expect(positions.last.duration, isNull);
+    });
+
     test(
       'paused open file, then Play: nothing shows for a local song',
       () async {
@@ -564,6 +609,32 @@ void main() {
       expect(slow(), isEmpty);
       await fire(_slow);
       expect(slow(), hasLength(1));
+    });
+
+    test('a second long silence of the same load is quiet', () async {
+      await makeWithNotices();
+      await openShown();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 200)));
+      await pump();
+      await fire(_slow);
+      expect(slow(), hasLength(1));
+      await sound(true);
+      await sound(false);
+      await fire(_show);
+      await fire(_slow);
+      expect(slow(), hasLength(1));
+    });
+
+    test('Next and Retry-style reloads tell again', () async {
+      await makeWithNotices(remote: 3);
+      h.engine.holdSound = true;
+      await h.play();
+      await pump();
+      await fire(_slow);
+      await h.c.next();
+      await pump();
+      await fire(_slow);
+      expect(slow(), hasLength(2));
     });
 
     test('Play after a pause is a new load with a new clock', () async {

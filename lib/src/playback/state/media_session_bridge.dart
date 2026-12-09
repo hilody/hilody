@@ -95,6 +95,7 @@ class MediaSessionBridge implements PlaybackFocus {
   Duration? _duration;
   Duration _position = Duration.zero;
   LoadingKind _loadingKind = LoadingKind.none;
+  bool _loadingShown = false;
 
   // The track facts of the current entry, reloaded when the entry changes.
   int? _infoEntry;
@@ -143,8 +144,9 @@ class MediaSessionBridge implements PlaybackFocus {
       )
       ..add(
         controller.loading.listen((l) {
-          if (l.kind == _loadingKind) return;
+          if (l.kind == _loadingKind && l.shown == _loadingShown) return;
           _loadingKind = l.kind;
+          _loadingShown = l.shown;
           _schedule();
         }),
       )
@@ -251,7 +253,9 @@ class MediaSessionBridge implements PlaybackFocus {
       shuffle: _queue.shuffled,
       repeat: _shownRepeat,
       volume: _transport.volume / 100,
-      loading: hasTrack && _loadingKind != LoadingKind.none,
+      // Only once the ring shows (0.5 s of silence): a short load never
+      // reaches the system controls.
+      loading: hasTrack && _loadingKind != LoadingKind.none && _loadingShown,
     );
   }
 
