@@ -1,24 +1,34 @@
 import '../../../foundation/text/text_fold.dart';
+import 'section_keys.dart';
 
 final _chunk = RegExp(r'\d+|\D+');
 final _leadingZeros = RegExp(r'^0+');
 
 /// A name prepared for natural ordering: folded and split once, so sorting a
 /// long list compares ready keys instead of folding both names on every
-/// comparison. Orders the way a person reads: digit runs by value ("2" before
+/// comparison. Names outside a-z (the `#` group) come first as one block.
+/// Then it orders the way a person reads: digit runs by value ("2" before
 /// "10"), text without case or diacritics, and only then the raw strings so
 /// the order is total. Digit runs of any length are compared without parsing.
 class NaturalKey implements Comparable<NaturalKey> {
-  NaturalKey(this.raw)
-    : _chunks = [
-        for (final m in _chunk.allMatches(foldDiacritics(raw))) _Chunk(m[0]!),
-      ];
+  NaturalKey(String raw) : this._(raw, foldDiacritics(raw));
+
+  NaturalKey._(this.raw, this.folded)
+    : rank = sectionRankOf(folded),
+      _chunks = [for (final m in _chunk.allMatches(folded)) _Chunk(m[0]!)];
 
   final String raw;
+
+  /// [raw] folded (no trim): the string the order and [rank] come from.
+  final String folded;
+
+  /// `#` group rank of [folded] (see [sectionRankOf]); compared first.
+  final int rank;
   final List<_Chunk> _chunks;
 
   @override
   int compareTo(NaturalKey other) {
+    if (rank != other.rank) return rank.compareTo(other.rank);
     final a = _chunks, b = other._chunks;
     final n = a.length < b.length ? a.length : b.length;
     for (var i = 0; i < n; i++) {

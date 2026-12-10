@@ -75,6 +75,45 @@ void main() {
     expect(await ids(all, desc(SortCriterion.title)), [a, b, c, d]);
   });
 
+  test(
+    'names outside a-z form one block before a-z, last when reversed',
+    () async {
+      final apple = await add('a.flac', title: 'Apple');
+      final brace = await add('b.flac', title: '{x}');
+      final year = await add('c.flac', title: '1999');
+      final kana = await add('d.flac', title: '夜に駆ける');
+      final intro = await add('e.flac', title: '(Intro)');
+      final zed = await add('f.flac', title: 'Zed');
+      // Inside the # block: code point order, as before.
+      expect(await ids(all, asc(SortCriterion.title)), [
+        intro,
+        year,
+        brace,
+        kana,
+        apple,
+        zed,
+      ]);
+      expect(await ids(all, desc(SortCriterion.title)), [
+        zed,
+        apple,
+        kana,
+        brace,
+        year,
+        intro,
+      ]);
+    },
+  );
+
+  test('artist and album: # block first, NULL last both ways', () async {
+    final latin = await add('a.flac', artists: ['Abe'], album: 'Abbey');
+    final kana = await add('b.flac', artists: ['米津玄師'], album: '夜');
+    final none = await add('c.flac');
+    expect(await ids(all, asc(SortCriterion.artist)), [kana, latin, none]);
+    expect(await ids(all, desc(SortCriterion.artist)), [latin, kana, none]);
+    expect(await ids(all, asc(SortCriterion.album)), [kana, latin, none]);
+    expect(await ids(all, desc(SortCriterion.album)), [latin, kana, none]);
+  });
+
   group('nullable keys sort NULL last in both directions', () {
     for (final entry in {
       SortCriterion.year: (int i) =>

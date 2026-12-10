@@ -45,4 +45,19 @@ void main() {
       }
     }
   });
+
+  test('names outside a-z come first as one block', () {
+    expect(sorted(['Apple', '夜', '1999', '(x)', 'zed', '{y}']), [
+      '(x)',
+      '1999',
+      '{y}',
+      '夜',
+      'Apple',
+      'zed',
+    ]);
+    final k = NaturalKey('Ärger');
+    expect(k.folded, 'arger');
+    expect(k.rank, 1);
+    expect(NaturalKey(' lead').rank, 0);
+  });
 }

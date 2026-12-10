@@ -11,6 +11,7 @@ import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/code_point_compare.dart';
 import '../../domain/browse/language_names.dart';
 import '../../domain/browse/list_sort.dart';
+import '../../domain/browse/section_keys.dart';
 import '../../domain/browse/sort_arrange.dart';
 import '../../domain/browse/sort_order.dart';
 import 'song_list_providers.dart';
@@ -104,6 +105,7 @@ final albumListProvider = Provider.autoDispose
                       a.artist == null ? null : sortKeyOf(a.artist!),
                       b.artist == null ? null : sortKeyOf(b.artist!),
                       spec.descending,
+                      compare: compareSortForms,
                     ),
                     SortCriterion.year => _cmpNullable(
                       a.year,
@@ -238,18 +240,23 @@ extension AsyncKeepValue<T> on AsyncValue<T> {
   }
 }
 
-int _cmpNullable<V extends Comparable<Object>>(V? a, V? b, bool desc) {
+int _cmpNullable<V extends Comparable<Object>>(
+  V? a,
+  V? b,
+  bool desc, {
+  int Function(V a, V b)? compare,
+}) {
   if (a == null && b == null) return 0;
   if (a == null) return 1;
   if (b == null) return -1;
-  final c = a.compareTo(b);
+  final c = compare != null ? compare(a, b) : a.compareTo(b);
   return desc ? -c : c;
 }
 
-/// Code point order (as the SQL `ORDER BY` of the album list has it), with
-/// the group key as tie-break.
+/// `#` group first, then code point order (as the SQL `ORDER BY` of the album
+/// list has it), with the group key as tie-break.
 int _byName(String a, String b, String tieA, String tieB) {
-  final c = compareCodePoints(a, b);
+  final c = compareSortForms(a, b);
   return c != 0 ? c : compareCodePoints(tieA, tieB);
 }
 
