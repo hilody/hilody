@@ -141,8 +141,8 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
       expect(
-        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).playing,
-        isTrue,
+        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).mark,
+        KPlayMark.playing,
       );
     });
 
@@ -158,8 +158,8 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
       expect(
-        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).playing,
-        isFalse,
+        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).mark,
+        KPlayMark.paused,
       );
     });
   });

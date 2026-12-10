@@ -282,7 +282,7 @@ void main() {
       await pump(tester, playing: true, ranked: true);
       final card = _cards(tester).single;
       expect(card.current, isTrue);
-      expect(card.paused, isFalse);
+      expect(card.playMark, KPlayMark.playing);
       expect(card.currentLabel, _en.libraryNowPlaying);
     });
 
@@ -290,7 +290,7 @@ void main() {
       await pump(tester, playing: false, ranked: true);
       final card = _cards(tester).single;
       expect(card.current, isTrue);
-      expect(card.paused, isTrue);
+      expect(card.playMark, KPlayMark.paused);
     });
 
     testWidgets('a row that is not current is never paused', (tester) async {
@@ -301,7 +301,7 @@ void main() {
       );
       final card = _cards(tester).single;
       expect(card.current, isFalse);
-      expect(card.paused, isFalse);
+      expect(card.playMark, KPlayMark.playing);
     });
   });
 }

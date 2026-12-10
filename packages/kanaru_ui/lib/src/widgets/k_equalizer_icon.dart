@@ -3,18 +3,20 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
+import 'media/k_play_mark.dart';
 
-/// Animated equalizer bars while [playing]; a static play glyph when paused.
-/// With reduced motion the bars are drawn still.
+/// The mark of the current track: animated equalizer bars for
+/// [KPlayMark.playing], three low still bars for [KPlayMark.loading], the play
+/// glyph for [KPlayMark.paused]. With reduced motion the bars are drawn still.
 class KEqualizerIcon extends StatefulWidget {
   const KEqualizerIcon({
     super.key,
-    required this.playing,
+    required this.mark,
     this.size = 20,
     this.color,
   });
 
-  final bool playing;
+  final KPlayMark mark;
   final double size;
   final Color? color;
 
@@ -42,7 +44,9 @@ class _KEqualizerIconState extends State<KEqualizerIcon>
   }
 
   void _sync() {
-    final animate = widget.playing && !MediaQuery.disableAnimationsOf(context);
+    final animate =
+        widget.mark == KPlayMark.playing &&
+        !MediaQuery.disableAnimationsOf(context);
     if (animate && !_controller.isAnimating) {
       _controller.repeat();
     } else if (!animate && _controller.isAnimating) {
@@ -59,23 +63,30 @@ class _KEqualizerIconState extends State<KEqualizerIcon>
   @override
   Widget build(BuildContext context) {
     final color = widget.color ?? Theme.of(context).colorScheme.primary;
-    if (!widget.playing) {
+    if (widget.mark == KPlayMark.paused) {
       return Icon(KIcons.play, size: widget.size, color: color);
     }
+    final still = widget.mark == KPlayMark.loading;
     return RepaintBoundary(
       child: CustomPaint(
         size: Size.square(widget.size),
-        painter: _BarsPainter(_controller, color),
+        painter: _BarsPainter(_controller, color, still: still),
       ),
     );
   }
 }
 
 class _BarsPainter extends CustomPainter {
-  _BarsPainter(this.animation, this.color) : super(repaint: animation);
+  _BarsPainter(this.animation, this.color, {required this.still})
+    : super(repaint: still ? null : animation);
 
   final Animation<double> animation;
   final Color color;
+
+  /// Three low bars of one height (the loading mark).
+  final bool still;
+
+  static const _stillHeight = 0.45;
 
   static const _phases = [0.0, 0.33, 0.66];
 
@@ -85,7 +96,9 @@ class _BarsPainter extends CustomPainter {
     final barWidth = size.width / 5;
     for (var i = 0; i < _phases.length; i++) {
       final t = math.sin((animation.value + _phases[i]) * 2 * math.pi);
-      final h = size.height * (0.55 + 0.4 * t) * 0.9;
+      final h = still
+          ? size.height * _stillHeight
+          : size.height * (0.55 + 0.4 * t) * 0.9;
       final left = barWidth * (i * 2 + 0.5);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -98,5 +111,6 @@ class _BarsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BarsPainter old) => old.color != color;
+  bool shouldRepaint(_BarsPainter old) =>
+      old.color != color || old.still != still;
 }

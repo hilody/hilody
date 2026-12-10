@@ -11,6 +11,7 @@ import '../../../media/domain/track_id.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../media/domain/track_lines.dart';
 import '../../../playback/state/playback_providers.dart';
+import '../../../playback/ui/play_mark_for.dart';
 import '../../../playback/ui/track_block.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../domain/playlists/playlist_ids.dart';
@@ -282,7 +283,7 @@ class SongTile extends ConsumerWidget {
               position: rank ?? (showNumber ? info.trackNo ?? 0 : null),
               ranked: rank != null,
               positionMax: numberMax,
-              paused: current && !ref.watch(isPlayingProvider),
+              playMark: playMarkFor(ref, current: current),
               leading: SongTileCover(
                 info: info,
                 current: current,
@@ -308,7 +309,12 @@ class SongTile extends ConsumerWidget {
                   ? LibraryMoreButton(onPressed: menu)
                   : null,
               current: current,
-              currentLabel: l10n.libraryNowPlaying,
+              currentLabel: currentRowLabel(
+                ref,
+                current: current,
+                playingLabel: l10n.libraryNowPlaying,
+                loadingLabel: l10n.playbackRowLoading,
+              ),
               selected: selected,
               selecting: selecting,
               missing: unavailable,

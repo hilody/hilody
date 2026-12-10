@@ -65,11 +65,11 @@ void main() {
   ) async {
     await tester.pumpWidget(_cover(current: true));
     var icon = tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon));
-    expect(icon.playing, isTrue);
+    expect(icon.mark, KPlayMark.playing);
     expect(icon.color, Colors.white);
     await tester.pumpWidget(_cover(current: true, playing: false));
     icon = tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon));
-    expect(icon.playing, isFalse);
+    expect(icon.mark, KPlayMark.paused);
     expect(icon.color, Colors.white);
   });
 }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../state/playback_providers.dart';
+import 'play_mark_for.dart';
 import '../state/track_info_providers.dart';
 import 'playback_time_label.dart';
 import 'track_format_lines.dart';
@@ -30,10 +31,16 @@ class PlaybackTimeRow extends ConsumerWidget {
                   : (i.format, i.bitDepth, i.sampleRate, i.bitrate);
             }),
           );
-    final lines = fields == null
+    final l10n = AppLocalizations.of(context);
+    // While the loading shape shows, the details line says so instead of the
+    // format; the times keep their room.
+    final loading = ref.watch(loadingShownProvider);
+    final lines = loading
+        ? [l10n.playbackLoadingText]
+        : fields == null
         ? const <String>[]
         : trackFormatLines(
-            AppLocalizations.of(context),
+            l10n,
             format: fields.$1,
             bitDepth: fields.$2,
             sampleRate: fields.$3,

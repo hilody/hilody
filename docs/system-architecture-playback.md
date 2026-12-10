@@ -706,6 +706,20 @@ The player says whether the user waits for sound, as one value with one clock.
   and length (the engine's when the file was open, else the row's). Play loads again from there. Play, Next / Previous, any jump, a promote and a new load
   clear `_stopLoadOf`. A local file, a load not made yet and the first 0.5 s of a stall pause as usual
   (the sleep timer's rest at the start is unchanged).
+- **UI:** the screens only pass state, `kanaru_ui` draws it.
+  - `playback/ui/play_pause_button.dart` binds `isPlayingProvider` and `loadingShownProvider` (`shown`) to
+    `KPlayButton` (`loading` morphs the disc, label "Pause, loading", a tap still calls `playPause`). Every
+    play button of the app is this widget.
+  - `playback/ui/play_mark_for.dart`: `playMarkFor(ref, current:)` gives the row's `KPlayMark`; `loading`
+    (three still bars) from the first silence (`isWaitingForSoundProvider`, kind not `none`), before `shown`.
+    `currentRowLabel` swaps the row's spoken "now playing" for "loading" once `shown`. Only the current row
+    watches either; other rows return without subscribing.
+  - `playback_time_row.dart` shows "Loading…" in place of the format line while `shown`;
+    `playback_time_label.dart` shows `–:––` for an unknown total.
+  - `playback_waveform_seek_bar.dart` feeds its styles `playing && !isWaitingForSoundProvider`, so moving styles
+    and skins stand still while waiting (seekability is the controller's, not this).
+  - `shell/ui/playback_loading_announcer.dart` (driven by `PlaybackNoticeListener`) announces "Loading {title}"
+    once when `shown` turns true, again for another entry while shown, never when sound comes.
 - **Listen over that stop:** `_listenAs` keeps the old token and length of an open listen, so
   `_observeListen` reports under it, paused while the engine is empty or reopening, until the entry
   leaves (jump, promote, stop, queue end) or a failure pauses at it (Retry splits the listen as before).

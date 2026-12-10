@@ -156,7 +156,7 @@ void main() {
         matching: find.byType(KEqualizerIcon),
       );
       expect(bars, findsOneWidget, reason: name);
-      expect(tester.widget<KEqualizerIcon>(bars).playing, isTrue);
+      expect(tester.widget<KEqualizerIcon>(bars).mark, KPlayMark.playing);
       final playing = tester.getRect(
         find.ancestor(
           of: find.descendant(of: card, matching: find.text('Too Late')),

@@ -21,6 +21,8 @@ export 'k_queue_strip.dart';
 export 'k_repeat_icon.dart';
 export 'k_shared_flight.dart';
 export 'k_scaled_band.dart';
+export 'k_play_button.dart' show KPlayButton;
+export 'k_play_mark.dart';
 export 'k_seek_bar.dart';
 export 'k_flat_styled_seek_bar.dart';
 export 'k_squiggle_seek_bar.dart';

@@ -67,7 +67,7 @@ Future<void> queueStates(RowsRig r) async {
     await r.waitForPlaying(true);
     await r.waitForMark(r.ov(find.byType(KEqualizerIcon)), playing: true);
     await r.settle();
-    expect(mark().playing, isTrue, reason: 'bars while playing');
+    expect(mark().mark, KPlayMark.playing, reason: 'bars while playing');
     expect(mark().color, Colors.white, reason: 'the mark is white');
     expect(r.ov(find.byType(KEqualizerIcon)), findsOneWidget);
     expect(
@@ -84,7 +84,7 @@ Future<void> queueStates(RowsRig r) async {
     await r.waitForPlaying(false);
     await r.waitForMark(r.ov(find.byType(KEqualizerIcon)), playing: false);
     await r.settle();
-    expect(mark().playing, isFalse, reason: 'play glyph while paused');
+    expect(mark().mark, KPlayMark.paused, reason: 'play glyph while paused');
     expect(mark().color, Colors.white);
     await r.shot('queue-paused');
     await player.play();

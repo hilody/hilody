@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../playback/state/playback_providers.dart';
+import '../../../playback/ui/play_mark_for.dart';
 import '../../../playback/ui/track_row_cover.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_list_key.dart' show OnlineListKey;
@@ -62,6 +63,12 @@ class OnlineCardTile extends ConsumerWidget {
         ? ref.watch(playedIdsProvider(listKey).select((m) => m[card.id]))
         : null;
     final playing = id != null && ref.watch(isCurrentTrackProvider(id));
+    final nowLabel = currentRowLabel(
+      ref,
+      current: playing,
+      playingLabel: l10n.libraryNowPlaying,
+      loadingLabel: l10n.playbackRowLoading,
+    );
     final lines = onlineCardLines(
       l10n,
       card,
@@ -78,7 +85,7 @@ class OnlineCardTile extends ConsumerWidget {
         listKey: listKey,
         onPlay: onPlay,
         builder: (context, onTap, onMenu) =>
-            _card(l10n, lines, playing, onTap, onMenu),
+            _card(l10n, lines, playing, nowLabel, onTap, onMenu),
       ),
     );
   }
@@ -87,6 +94,7 @@ class OnlineCardTile extends ConsumerWidget {
     AppLocalizations l10n,
     ({String line2, String? line3}) lines,
     bool playing,
+    String nowLabel,
     VoidCallback? onTap,
     VoidCallback? onMenu,
   ) {
@@ -104,7 +112,7 @@ class OnlineCardTile extends ConsumerWidget {
         subtitle: lines.line2,
         detail: onlineCardDetail(card),
         current: playing,
-        currentLabel: l10n.libraryNowPlaying,
+        currentLabel: nowLabel,
         coverBadge: OnlineFavoriteButton(
           installId: listKey.installId,
           card: card,

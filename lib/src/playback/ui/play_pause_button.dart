@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../state/playback_providers.dart';
+import 'play_mark_for.dart';
 
-/// Play/pause toggle bound to the player. It rebuilds only when `playing`
-/// flips and reads the controller on tap, never while building.
+/// Play/pause toggle bound to the player: a thin binding of [KPlayButton]. It
+/// rebuilds only when `playing` or the loading `shown` flag flips and reads
+/// the controller on tap, never while building. A tap while loading pauses.
 class PlayPauseButton extends ConsumerWidget {
   const PlayPauseButton({
     super.key,
@@ -28,28 +30,19 @@ class PlayPauseButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final playing = ref.watch(isPlayingProvider);
-    final icon = Icon(playing ? KIcons.pause : KIcons.play);
-    void toggle() => ref.read(playerControllerProvider).playPause();
-    final tooltip = playing ? l10n.playbackPause : l10n.playbackPlay;
-    if (!filled) {
-      return KIconButton(
-        icon: playing ? KIcons.pause : KIcons.play,
-        size: iconSize ?? KIconSize.md,
-        tooltip: tooltip,
-        onPressed: toggle,
-      );
-    }
-    // The filled button keeps the Material disc, sized locally.
-    return KIconButton.yieldSpace(
-      child: IconButton.filled(
-        icon: icon,
-        iconSize: iconSize,
-        style: size == null
-            ? null
-            : IconButton.styleFrom(fixedSize: Size.square(size!)),
-        tooltip: tooltip,
-        onPressed: toggle,
-      ),
+    final loading = ref.watch(loadingShownProvider);
+    return KPlayButton(
+      playing: playing,
+      loading: loading,
+      filled: filled,
+      iconSize: iconSize,
+      size: size,
+      tooltip: loading
+          ? l10n.playbackPauseLoading
+          : playing
+          ? l10n.playbackPause
+          : l10n.playbackPlay,
+      onPressed: () => ref.read(playerControllerProvider).playPause(),
     );
   }
 }

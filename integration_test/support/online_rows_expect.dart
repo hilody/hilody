@@ -118,12 +118,17 @@ Future<void> expectPlayingLook(
   final tester = rig.tester;
   await waitUntil(tester, () {
     final marks = barsIn(tester, card).toList();
-    return marks.length == 1 && marks.single.playing == playing;
+    return marks.length == 1 &&
+        (marks.single.mark == KPlayMark.playing) == playing;
   }, 'the mark of "$title" to be ${playing ? 'playing' : 'paused'}');
   expect(_current(tester, card), isTrue, reason: '"$title" is current');
   final widget = tester.widget(card);
   if (widget is KMediaCard) {
-    expect(widget.paused, !playing, reason: '"$title": paused');
+    expect(
+      widget.playMark == KPlayMark.paused,
+      !playing,
+      reason: '"$title": paused',
+    );
     expect(widget.currentLabel, rig.l10n.libraryNowPlaying);
   }
   expect(

@@ -3,6 +3,17 @@
   "playbackNavQueue": "Queue",
   "playbackPlay": "Play",
   "playbackPause": "Pause",
+  "playbackPauseLoading": "Pause, loading",
+  "playbackLoadingText": "Loading…",
+  "playbackRowLoading": "loading",
+  "playbackAnnounceLoading": "Loading {title}",
+  "@playbackAnnounceLoading": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "playbackNext": "Next",
   "playbackPrevious": "Previous",
   "playbackShuffle": "Shuffle",

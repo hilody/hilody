@@ -13,6 +13,7 @@ import '../domain/seek_style_draw.dart';
 import '../domain/waveform.dart';
 import '../state/playback_position_provider.dart';
 import '../state/playback_providers.dart';
+import 'play_mark_for.dart';
 import '../state/playback_scrub_provider.dart';
 import '../state/seek_bar_style_provider.dart';
 import '../state/seek_skin_providers.dart';
@@ -147,7 +148,9 @@ class _PlaybackWaveformSeekBarState
       scheme: scheme,
       decoded: mainSkin,
     );
-    final playing = ref.watch(isPlayingProvider);
+    // Moving styles and skins stand still while the player waits for sound.
+    final playing =
+        ref.watch(isPlayingProvider) && !ref.watch(isWaitingForSoundProvider);
     // Not watched when no waveform is needed, so the decoder never starts for
     // a flat bar or a squiggle that does not follow the music.
     final loaded = main.needsWaveform ? ref.watch(waveformProvider) : null;

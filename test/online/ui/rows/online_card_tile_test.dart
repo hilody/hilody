@@ -256,8 +256,8 @@ void main() {
       expect(card.current, isTrue);
       expect(card.currentLabel, _en.libraryNowPlaying);
       expect(
-        tester.widget<KPlayingOverlay>(find.byType(KPlayingOverlay)).playing,
-        isTrue,
+        tester.widget<KPlayingOverlay>(find.byType(KPlayingOverlay)).mark,
+        KPlayMark.playing,
       );
     });
 
@@ -265,8 +265,8 @@ void main() {
       await pumpPlaying(tester, playing: false);
       expect(_grid(tester).current, isTrue);
       expect(
-        tester.widget<KPlayingOverlay>(find.byType(KPlayingOverlay)).playing,
-        isFalse,
+        tester.widget<KPlayingOverlay>(find.byType(KPlayingOverlay)).mark,
+        KPlayMark.paused,
       );
     });
 

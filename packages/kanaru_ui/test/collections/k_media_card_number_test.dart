@@ -34,7 +34,7 @@ Widget _row({
       ranked: ranked,
       positionMax: positionMax,
       current: current,
-      paused: paused,
+      playMark: paused ? KPlayMark.paused : KPlayMark.playing,
       selected: selected,
       selecting: selecting,
       missing: missing,
@@ -235,16 +235,16 @@ void main() {
       await tester.pumpWidget(host(_row(style: column, current: true)));
       expect(find.text('3'), findsNothing);
       expect(
-        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).playing,
-        isTrue,
+        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).mark,
+        KPlayMark.playing,
       );
       await tester.pumpWidget(
         host(_row(style: column, current: true, paused: true)),
       );
       await tester.pumpAndSettle();
       expect(
-        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).playing,
-        isFalse,
+        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).mark,
+        KPlayMark.paused,
       );
     });
 

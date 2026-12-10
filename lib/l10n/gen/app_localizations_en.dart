@@ -535,6 +535,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackPause => 'Pause';
 
   @override
+  String get playbackPauseLoading => 'Pause, loading';
+
+  @override
+  String get playbackLoadingText => 'Loading…';
+
+  @override
+  String get playbackRowLoading => 'loading';
+
+  @override
+  String playbackAnnounceLoading(String title) {
+    return 'Loading $title';
+  }
+
+  @override
   String get playbackNext => 'Next';
 
   @override

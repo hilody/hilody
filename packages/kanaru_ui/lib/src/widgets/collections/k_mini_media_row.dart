@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/k_row_colors.dart';
 import '../k_cover.dart';
 import '../k_equalizer_icon.dart';
+import '../media/k_play_mark.dart';
 import '../media/k_cover_number_badge.dart';
 import '../media/k_playing_overlay.dart';
 import 'k_row_number_style.dart';
@@ -80,7 +81,11 @@ class KMiniMediaRow extends StatelessWidget {
       style: style,
     );
 
-    final bars = KEqualizerIcon(playing: true, size: barsSize, color: ink);
+    final bars = KEqualizerIcon(
+      mark: KPlayMark.playing,
+      size: barsSize,
+      color: ink,
+    );
     final Widget lead;
     if (column) {
       lead = SizedBox(
@@ -115,7 +120,7 @@ class KMiniMediaRow extends StatelessWidget {
                   ),
                   child: Center(
                     child: KEqualizerIcon(
-                      playing: true,
+                      mark: KPlayMark.playing,
                       size: barsSize,
                       color: Colors.white,
                     ),

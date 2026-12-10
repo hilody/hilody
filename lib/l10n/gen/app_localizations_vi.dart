@@ -498,6 +498,20 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackPause => 'Tạm dừng';
 
   @override
+  String get playbackPauseLoading => 'Tạm dừng, đang tải';
+
+  @override
+  String get playbackLoadingText => 'Đang tải…';
+
+  @override
+  String get playbackRowLoading => 'đang tải';
+
+  @override
+  String playbackAnnounceLoading(String title) {
+    return 'Đang tải $title';
+  }
+
+  @override
   String get playbackNext => 'Bài tiếp';
 
   @override

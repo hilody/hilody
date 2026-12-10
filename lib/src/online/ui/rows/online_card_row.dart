@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../../playback/state/playback_providers.dart';
+import '../../../playback/ui/play_mark_for.dart';
 import '../../../playback/ui/track_row_cover.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/search/online_play.dart';
@@ -77,8 +78,6 @@ class OnlineCardRow extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final id = ref.watch(playedIdsProvider(listKey).select((m) => m[card.id]));
     final playing = id != null && ref.watch(isCurrentTrackProvider(id));
-    // Only the current row listens to play / pause.
-    final paused = playing && !ref.watch(isPlayingProvider);
     final duration = card.duration;
     final track = card.kind == OnlineCardKind.track;
     final lines = onlineCardLines(
@@ -104,7 +103,7 @@ class OnlineCardRow extends ConsumerWidget {
       position: track ? rank ?? number : null,
       ranked: track && rank != null,
       positionMax: positionMax,
-      paused: paused,
+      playMark: playMarkFor(ref, current: playing),
       circleLeading: card.kind == OnlineCardKind.artist,
       top: duration == null ? null : Text(formatClock(duration)),
       bottom: track
@@ -112,7 +111,12 @@ class OnlineCardRow extends ConsumerWidget {
           : null,
       trailing: track ? onlineSongMoreButton(context, card, listKey) : null,
       current: playing,
-      currentLabel: l10n.libraryNowPlaying,
+      currentLabel: currentRowLabel(
+        ref,
+        current: playing,
+        playingLabel: l10n.libraryNowPlaying,
+        loadingLabel: l10n.playbackRowLoading,
+      ),
       onTap: onTap,
     );
   }

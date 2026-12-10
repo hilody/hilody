@@ -53,8 +53,16 @@ Color resolveKIconButtonColor({
   required double pressed,
   bool focused = false,
   KIconEmphasis emphasis = KIconEmphasis.normal,
+  bool busy = false,
 }) {
   if (!enabled) return scheme.onSurface.withValues(alpha: 0.38);
+  // A busy shape in `primary` sits under the glyph: it reads in `onPrimary`
+  // in every state.
+  if (busy) {
+    return scheme.onPrimary.withValues(
+      alpha: scheme.onPrimary.a * (1 - 0.5 * pressed),
+    );
+  }
   final accent = emphasis == KIconEmphasis.primary;
   final critical = emphasis == KIconEmphasis.critical;
   final base = selected
