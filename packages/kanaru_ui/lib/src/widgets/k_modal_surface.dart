@@ -6,6 +6,7 @@ import '../tokens/k_motion.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'k_row_edges.dart';
+import 'k_sheet_grip.dart';
 
 /// 45 % black: the barrier of the desktop dialogs that tint the window and the
 /// scrim painted by the overlay page frames.
@@ -52,8 +53,9 @@ Future<T?> kShowDialogCard<T>(
   );
 }
 
-/// The one bottom sheet of kanaru_ui: scroll controlled, safe area, drag
-/// handle, top large squircle, rows full bleed ([KRowEdges.fullBleed]).
+/// The one bottom sheet of kanaru_ui: scroll controlled, safe area, grip
+/// ([KSheetGrip], counted inside [maxHeight]), top large squircle, rows full
+/// bleed ([KRowEdges.fullBleed]).
 ///
 /// The content may use at most [maxHeight], less while the keyboard is up
 /// (the box shrinks with the keyboard; with no text field it changes nothing),
@@ -82,7 +84,6 @@ Future<T?> kShowBottomSheet<T>(
     useRootNavigator: useRootNavigator,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
     enableDrag: draggable,
     barrierColor: scrimAlpha == null
         ? null
@@ -109,7 +110,14 @@ Future<T?> kShowBottomSheet<T>(
           edges: KRowEdges.fullBleed,
           child: Padding(
             padding: EdgeInsets.only(bottom: system + bottomGap),
-            child: _withoutBottomInset(context, builder),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                KSheetGrip(dismissible: draggable),
+                Flexible(child: _withoutBottomInset(context, builder)),
+              ],
+            ),
           ),
         );
       }
@@ -127,7 +135,17 @@ Future<T?> kShowBottomSheet<T>(
               maxHeight: available,
               minHeight: fixedHeight ? available : 0,
             ),
-            child: _withoutBottomInset(context, builder),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                KSheetGrip(dismissible: draggable),
+                Flexible(
+                  fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
+                  child: _withoutBottomInset(context, builder),
+                ),
+              ],
+            ),
           ),
         ),
       );

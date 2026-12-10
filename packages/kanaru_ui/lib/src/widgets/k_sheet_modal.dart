@@ -8,6 +8,7 @@ import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'k_modal_esc_scope.dart';
 import 'k_row_edges.dart';
+import 'k_sheet_grip.dart';
 
 /// Scrim of the modal dialog (desktop and tablets).
 const double _dialogScrim = 0.45;
@@ -114,7 +115,6 @@ Future<T?> showKModalSheet<T>(
     useRootNavigator: useRootNavigator,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
     enableDrag: draggable,
     backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
     barrierColor: Theme.of(context).colorScheme.scrim
@@ -155,7 +155,17 @@ Future<T?> showKModalSheet<T>(
                     maxHeight: available,
                     minHeight: fixedHeight ? available : 0,
                   ),
-                  child: SingleChildScrollView(child: builder(context)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      KSheetGrip(dismissible: draggable),
+                      Flexible(
+                        fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
+                        child: SingleChildScrollView(child: builder(context)),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
