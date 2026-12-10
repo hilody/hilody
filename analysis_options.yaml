@@ -18,6 +18,9 @@ analyzer:
     - "**/*.g.dart"
     - "**/*.drift.dart"
     - ios/**
+    # Lane worktrees link the umbrella plans and .claude folders; not app code.
+    - plans/**
+    - .claude/**
   errors:
     avoid_dynamic_calls: error
 

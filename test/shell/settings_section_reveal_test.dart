@@ -126,10 +126,10 @@ void main() {
     // but the user never asked for this arrival.
     await _go(tester, c, folders);
     await _arrive(tester);
-    await tester.pumpAndSettle();
     expect(_top(c), librarySettingsLocation);
     expect(_Page.capture(tester).scrolled, 0);
     expect(_Page.capture(tester).pulsing, isFalse);
+    await tester.pumpAndSettle();
 
     // A dependency change on the page (the app language) does not replay the
     // dropped reveal either.
@@ -138,9 +138,9 @@ void main() {
         .read(appLanguageProvider.notifier)
         .set(lang == AppLanguage.vi ? AppLanguage.en : AppLanguage.vi);
     await _arrive(tester);
-    await tester.pumpAndSettle();
     expect(_Page.capture(tester).scrolled, 0);
     expect(_Page.capture(tester).pulsing, isFalse);
+    await tester.pumpAndSettle();
 
     // Coming back by a link that differs from the dropped one reveals.
     await _go(tester, c, '/');
