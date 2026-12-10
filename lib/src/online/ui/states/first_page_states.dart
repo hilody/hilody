@@ -24,14 +24,31 @@ bool showsResultsHeading(OnlineSearchView view, {bool chipChosen = false}) =>
       },
     };
 
-/// One whole-body sliver centred above a floating dock.
-Widget fillSliver(BuildContext context, Widget child) => SliverFillRemaining(
-  hasScrollBody: true,
-  child: Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
-    child: child,
-  ),
-);
+/// One whole-body sliver centred above a floating dock. It is as tall as the
+/// room left under the slivers before it (never more, so the page does not
+/// scroll by the heading's height) and grows when [child] is taller. Built on
+/// the viewport and the preceding extent (so it must be the last sliver of the
+/// scroll view: its minimum height assumes nothing follows), not on intrinsics, because the views
+/// hold layout builders.
+Widget fillSliver(BuildContext context, Widget child) {
+  final dock = MediaQuery.paddingOf(context).bottom;
+  return SliverLayoutBuilder(
+    builder: (context, constraints) {
+      final room =
+          constraints.viewportMainAxisExtent -
+          constraints.precedingScrollExtent;
+      return SliverToBoxAdapter(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: room < 0 ? 0 : room),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: dock),
+            child: Center(child: child),
+          ),
+        ),
+      );
+    },
+  );
+}
 
 /// The slivers below the heading for a first page that has no rows: the
 /// skeleton, the empty answer or a failure. Rows come from the results body.
