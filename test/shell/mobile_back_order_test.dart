@@ -2,10 +2,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru/kanaru.dart';
+import 'package:kanaru/src/media/domain/track_id.dart';
+import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/library/state/browse/selection_providers.dart';
 import 'package:kanaru/src/shell/state/mobile_sidebar_state.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../database/support/test_db.dart';
 import '../support/app_harness.dart';
 import '../support/nav_fixture.dart';
 
@@ -219,6 +223,61 @@ void main() {
     expect(await _back(tester), isTrue);
     expect(c.read(mobileSidebarOpenProvider), isFalse);
     expect(calls.last, isFalse);
+  });
+
+  testWidgets('an expanded selection panel at Home claims Back: the platform '
+      'is told, one Back collapses the panel and the app stays open', (
+    tester,
+  ) async {
+    final calls = <bool>[];
+    final exits = <int>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+          calls.add(call.arguments as bool);
+        } else if (call.method == 'SystemNavigator.pop') {
+          exits.add(exits.length);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    final c = await pumpKanaruApp(
+      tester,
+      extensions: [const NavFixture()],
+      width: 400,
+    );
+    final db = c.read(appDatabaseProvider);
+    final track = await tester.runAsync(() async {
+      final source = await addSource(db);
+      return TrackId(await addTrack(db, source, locator: 'a.flac'));
+    });
+    final selection = c.read(librarySelectionProvider.notifier);
+    selection.toggle(track!);
+    await tester.pumpAndSettle();
+    // Collapsed panel at Home: Back is left to the system.
+    expect(calls.where((v) => v), isEmpty);
+
+    selection.setExpanded(true);
+    await tester.pumpAndSettle();
+    expect(calls.last, isTrue);
+
+    expect(await _back(tester), isTrue);
+    expect(c.read(librarySelectionProvider).expanded, isFalse);
+    expect(c.read(librarySelectionProvider).ids, [track]);
+    expect(exits, isEmpty);
+    expect(calls.last, isFalse);
+
+    selection.clear();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
   });
 
   group('tab whose root only redirects to a list page', () {
