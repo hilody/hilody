@@ -42,7 +42,7 @@ import 'package:kanaru/src/shell/ui/desktop_shell.dart';
 import 'package:kanaru/src/shell/ui/mobile_shell.dart';
 import 'package:kanaru/src/shell/ui/player_bar.dart';
 import 'package:flutter/widgets.dart' show Scrollable;
-import 'package:kanaru_ui/kanaru_ui.dart' show KEqualizerIcon;
+import 'package:kanaru_ui/kanaru_ui.dart' show KEqualizerIcon, KPlayMark;
 import 'package:material_ui/material_ui.dart' show Brightness;
 
 import '../test/support/icon_button_finders.dart';
@@ -352,7 +352,7 @@ Future<void> _run(WidgetTester tester) async {
             matching: find.byType(KEqualizerIcon),
           )
           .evaluate()
-          .map((e) => (e.widget as KEqualizerIcon).playing)
+          .map((e) => (e.widget as KEqualizerIcon).mark == KPlayMark.playing)
           .toList();
       final pauseBtn = find
           .descendant(of: barNow, matching: byAnyIconButton(l10n.playbackPause))

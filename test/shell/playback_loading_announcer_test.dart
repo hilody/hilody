@@ -6,6 +6,7 @@ import 'package:kanaru/src/shell/ui/playback_notice_listener.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../playback/support/fake_remote_playback.dart';
+import '../support/async_settle.dart';
 import '../playback/support/ui_host.dart';
 
 PlaybackLoading _state(int entry, {bool shown = true}) =>
@@ -66,6 +67,19 @@ void main() {
       expect(said, isEmpty);
     });
 
+    test('opening to stalled for the same entry still speaks once', () async {
+      announcer.onLoading(_state(1));
+      announcer.onLoading(
+        const PlaybackLoading(
+          entryId: 1,
+          kind: LoadingKind.stalled,
+          shown: true,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(said, ['Shape of You']);
+    });
+
     test('no word without a title', () async {
       title = null;
       await feed(_state(1));
@@ -114,10 +128,7 @@ void main() {
     );
     expect(host.h.c.loadingNow.shown, true);
     // The title comes from the database, in real time.
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 100)),
-    );
-    await tester.pump();
+    await pumpUntil(tester, () => spoken.isNotEmpty, what: 'the announcement');
     expect(spoken.length, 1);
     expect(spoken.single, startsWith('Loading '));
 
@@ -126,5 +137,25 @@ void main() {
     expect(spoken.length, 1, reason: 'nothing when the sound comes');
     // Nothing left running (the title read has a timeout).
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('the shell going away during the title read throws nothing', (
+    tester,
+  ) async {
+    final host = await pumpWithPlayer(
+      tester,
+      const PlaybackNoticeListener(child: Text('page')),
+      play: false,
+      remoteTracks: 2,
+      remote: FakeRemotePlayback(),
+    );
+    host.h.engine.holdSound = true;
+    await host.run(tester, host.h.play);
+    host.h.loadingTicker.fireFor(const Duration(milliseconds: 500));
+    // The shell leaves before the title read has answered.
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(pumpEventQueue);
+    await tester.pump(const Duration(seconds: 3));
+    expect(tester.takeException(), isNull);
   });
 }

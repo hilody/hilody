@@ -182,7 +182,8 @@ class RowsRig {
       app.pumpUntil(
         () {
           final marks = tester.widgetList<KEqualizerIcon>(icons).toList();
-          return marks.length == 1 && marks.single.playing == playing;
+          return marks.length == 1 &&
+              (marks.single.mark == KPlayMark.playing) == playing;
         },
         what: 'the playing mark to be ${playing ? 'playing' : 'paused'}',
         timeout: const Duration(seconds: 20),

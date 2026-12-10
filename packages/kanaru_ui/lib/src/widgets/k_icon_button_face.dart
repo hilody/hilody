@@ -16,6 +16,7 @@ class KIconButtonFace extends StatelessWidget {
     this.ring,
     this.circle = false,
     this.fill,
+    this.busy = false,
   });
 
   final IconData? icon;
@@ -32,6 +33,10 @@ class KIconButtonFace extends StatelessWidget {
   /// glyph box; [fill] is its press layer.
   final bool circle;
   final Color? fill;
+
+  /// A round ring outside a busy shape a third larger than the glyph; the
+  /// layout size stays that of the plain box.
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -55,6 +60,30 @@ class KIconButtonFace extends StatelessWidget {
           dimension: circleTarget,
           child: Center(child: glyph),
         ),
+      );
+    }
+    if (busy) {
+      const gap = 3.0;
+      final out = size / 6 + gap;
+      return Stack(
+        clipBehavior: Clip.none,
+        children: [
+          glyph,
+          Positioned(
+            left: -out,
+            top: -out,
+            right: -out,
+            bottom: -out,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: border,
+                ),
+              ),
+            ),
+          ),
+        ],
       );
     }
     return DecoratedBox(

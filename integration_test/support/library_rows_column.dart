@@ -87,12 +87,16 @@ Future<void> columnStates(RowsRig r) async {
     KEqualizerIcon mark() =>
         r.tester.widget<KEqualizerIcon>(r.ov(find.byType(KEqualizerIcon)));
     await r.waitForMark(r.ov(find.byType(KEqualizerIcon)), playing: true);
-    expect(mark().playing, isTrue, reason: 'bars in the column while playing');
+    expect(
+      mark().mark,
+      KPlayMark.playing,
+      reason: 'bars in the column while playing',
+    );
     await player.pause();
     await r.waitForPlaying(false);
     await r.waitForMark(r.ov(find.byType(KEqualizerIcon)), playing: false);
     await r.settle();
-    expect(mark().playing, isFalse, reason: 'play glyph while paused');
+    expect(mark().mark, KPlayMark.paused, reason: 'play glyph while paused');
     await r.shot('column-paused');
     await player.play();
     await r.waitForPlaying(true);

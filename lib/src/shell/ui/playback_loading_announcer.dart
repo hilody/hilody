@@ -37,7 +37,9 @@ class PlaybackLoadingAnnouncer {
   Future<void> _announce(PlaybackLoading loading) async {
     final text = await title();
     // The wait ended, or another entry took over, while the title was read.
-    if (text == null || _latest != loading) return;
+    if (text == null || !_latest.shown || _latest.entryId != loading.entryId) {
+      return;
+    }
     say(text);
   }
 }
@@ -52,6 +54,9 @@ Future<String?> currentTrackTitle(WidgetRef ref) async {
   // The player's own stream replays its latest value; the provider may not
   // have one yet when nothing on screen watches it.
   final now = await ref.read(playerControllerProvider).nowPlaying.first;
+  // The listener may have gone while the stream answered: `listenManual`
+  // on a disposed ref throws.
+  if (!ref.context.mounted) return null;
   final id = now.trackId;
   if (id == null) return null;
   final done = Completer<String?>();

@@ -164,8 +164,8 @@ Future<PickerLook> expectPicker(
     );
     expect(bars, findsOneWidget, reason: '${style.name}: one playing mark');
     expect(
-      r.tester.widget<KEqualizerIcon>(bars).playing,
-      isTrue,
+      r.tester.widget<KEqualizerIcon>(bars).mark,
+      KPlayMark.playing,
       reason: '${style.name}: bars although nothing plays',
     );
     // The card draws its own style, and only the "Too Late" row plays.

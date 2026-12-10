@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../icons/k_icons.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_motion.dart';
+import '../../tokens/k_space.dart';
 import '../k_icon_button.dart';
 
 part 'k_play_loading_shape.dart';
@@ -16,10 +17,12 @@ part 'k_play_loading_shape.dart';
 /// a third larger than its icon in place of the icon.
 ///
 /// Looks: plain (a [KIconButton], the default) or [filled] (the Material
-/// disc, optionally [size] square). The shape is drawn over the button: it
-/// has no size of its own, takes no taps and never leaves the box of the
-/// disc. Its ticker runs only while loading and on screen. With reduced
-/// motion one shape stands still and the icon stays.
+/// disc, optionally [size] square). The shape is drawn under the icon and
+/// has no layout size of its own; it takes no taps. In the filled look it
+/// stays inside the disc box. In the plain look it is a third larger than
+/// the icon, at most as wide as the button, and so may be taller than the
+/// button's box. Its ticker runs only while loading and on screen. With
+/// reduced motion one shape stands still and the icon stays on top of it.
 class KPlayButton extends StatefulWidget {
   const KPlayButton({
     super.key,
@@ -61,6 +64,10 @@ class _KPlayButtonState extends State<KPlayButton>
   /// Gap between the shape and the keyboard focus ring.
   static const double _ringGap = 3;
 
+  // Keeps the glyph (and the icon fade) alive when the button swaps its
+  // focus ring layout as the shape comes and goes.
+  final GlobalKey _plainGlyphKey = GlobalKey();
+
   final _ShapeClock _clock = _ShapeClock();
   late final Ticker _ticker = createTicker(_onTick);
   _Phase _phase = _Phase.idle;
@@ -70,7 +77,15 @@ class _KPlayButtonState extends State<KPlayButton>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final was = _still;
     _still = MediaQuery.disableAnimationsOf(context);
+    if (was != _still && _phase == _Phase.loading) {
+      // Reduced motion changed during a load: snap to the still shape, or
+      // start the morph again.
+      _clock.reset(still: _still);
+      if (_ticker.isActive) _ticker.stop();
+      if (!_still) _ticker.start();
+    }
     _reconcile();
   }
 
@@ -102,7 +117,10 @@ class _KPlayButtonState extends State<KPlayButton>
   }
 
   void _leave() {
-    final from = _still ? _circle : _nearestShape(_clock.elapsed);
+    // The plain look has no disc to settle into: the shape just goes.
+    final from = _still || !widget.filled
+        ? _circle
+        : _nearestShape(_clock.elapsed);
     if (from == _circle) {
       _phase = _Phase.idle;
       _ticker.stop();
@@ -124,7 +142,18 @@ class _KPlayButtonState extends State<KPlayButton>
   }
 
   @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_onHighlightMode);
+  }
+
+  void _onHighlightMode(FocusHighlightMode _) {
+    if (mounted && widget.filled) setState(() {});
+  }
+
+  @override
   void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_onHighlightMode);
     _ticker.dispose();
     _clock.dispose();
     super.dispose();
@@ -137,23 +166,23 @@ class _KPlayButtonState extends State<KPlayButton>
     final hideIcon = widget.loading && !_still;
     final icon = AnimatedOpacity(
       opacity: hideIcon ? 0 : 1,
-      // Fades out when the shape starts; back at once when it ends.
-      duration: widget.loading ? KMotion.normal : Duration.zero,
+      // Fades out when the shape starts; back at once when it ends, and
+      // never fades with reduced motion.
+      duration: widget.loading && !_still ? KMotion.normal : Duration.zero,
       child: Icon(widget.playing ? KIcons.pause : KIcons.play),
     );
     final label = widget.semanticLabel ?? widget.tooltip;
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      onFocusChange: (focused) => setState(() => _focused = focused),
-      child: widget.filled
-          ? _filled(icon, label, shown)
-          : _plain(icon, label, shown, scheme),
-    );
+    return widget.filled
+        ? Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onFocusChange: (focused) => setState(() => _focused = focused),
+            child: _filled(icon, label, shown, scheme),
+          )
+        : _plain(icon, label, shown, scheme);
   }
 
-  Widget _filled(Widget icon, String label, bool shown) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget _filled(Widget icon, String label, bool shown, ColorScheme scheme) {
     final size = widget.size;
     final disc = IconButton.filled(
       icon: icon,
@@ -168,60 +197,66 @@ class _KPlayButtonState extends State<KPlayButton>
       tooltip: widget.tooltip,
       onPressed: widget.onPressed,
     );
+    final ring =
+        _focused &&
+        shown &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     return KIconButton.yieldSpace(
-      child: Semantics(
-        container: true,
-        button: true,
-        label: label,
-        onTap: widget.onPressed,
-        excludeSemantics: true,
-        child: Stack(
-          fit: StackFit.passthrough,
-          clipBehavior: Clip.none,
-          children: [
-            disc,
-            if (shown) Positioned.fill(child: _overlay(scheme.primary, scheme)),
-          ],
+      // The label joins the button's own node: it stays focusable, focused
+      // and enabled.
+      child: MergeSemantics(
+        child: Semantics(
+          label: label,
+          child: Stack(
+            fit: StackFit.passthrough,
+            clipBehavior: Clip.none,
+            children: [
+              if (shown) Positioned.fill(child: _overlay(scheme, ring: ring)),
+              disc,
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _plain(Widget icon, String label, bool shown, ColorScheme scheme) {
+    final s = widget.iconSize ?? KIconSize.md;
+    // A third larger than the icon, but never wider than the button.
+    final diameter = math.min(s * 4 / 3, s + 2 * KSpace.x2);
+    final grow = (diameter - s) / 2;
     return KIconButton(
       tooltip: widget.tooltip,
       semanticLabel: label,
       onPressed: widget.onPressed,
-      size: widget.iconSize ?? KIconSize.md,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          // The shape is a third larger than the icon, centred on it.
-          final grow = box.biggest.shortestSide / 6;
-          return Stack(
-            fit: StackFit.passthrough,
-            clipBehavior: Clip.none,
-            children: [
-              icon,
-              if (shown)
-                Positioned(
-                  left: -grow,
-                  top: -grow,
-                  right: -grow,
-                  bottom: -grow,
-                  child: _overlay(scheme.primary, scheme),
-                ),
-            ],
-          );
-        },
+      size: s,
+      // Only while the shape shows: idle focus looks as it always did.
+      busy: shown,
+      // The icon sits on the primary shape while it shows.
+      color: shown ? scheme.onPrimary : null,
+      child: SizedBox.square(
+        key: _plainGlyphKey,
+        dimension: s,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            if (shown)
+              Positioned(
+                left: -grow,
+                top: -grow,
+                right: -grow,
+                bottom: -grow,
+                child: _overlay(scheme),
+              ),
+            Center(child: icon),
+          ],
+        ),
       ),
     );
   }
 
-  /// The shape, plus the focus ring while the keyboard has focus.
-  Widget _overlay(Color color, ColorScheme scheme) {
-    final ring =
-        _focused &&
-        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+  /// The shape, plus (filled look) the keyboard focus ring outside it.
+  Widget _overlay(ColorScheme scheme, {bool ring = false}) {
     return ExcludeSemantics(
       child: IgnorePointer(
         child: Stack(
@@ -232,7 +267,7 @@ class _KPlayButtonState extends State<KPlayButton>
                 child: CustomPaint(
                   painter: _PlayLoadingShapePainter(
                     clock: _clock,
-                    color: color,
+                    color: scheme.primary,
                   ),
                 ),
               ),

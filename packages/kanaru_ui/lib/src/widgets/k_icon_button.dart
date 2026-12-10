@@ -54,6 +54,7 @@ class KIconButton extends StatefulWidget {
     this.badgeCount,
     this.badgeDot = false,
     this.badgeSemanticLabel,
+    this.busy = false,
   }) : assert(
          (icon == null) != (child == null),
          'give exactly one of icon and child',
@@ -136,6 +137,12 @@ class KIconButton extends StatefulWidget {
   /// Said after the label while a badge (count or dot) shows ("3 đang bật"
   /// gives "Lọc, 3 đang bật"); the caller localises it.
   final String? badgeSemanticLabel;
+
+  /// The glyph may be replaced by a busy shape a third larger (the play
+  /// button while a track loads). The keyboard focus ring is then a round
+  /// 2 px `onSurface` ring outside that shape, and the layout is the same
+  /// with or without the shape.
+  final bool busy;
 
   @override
   State<KIconButton> createState() => _KIconButtonState();
@@ -265,7 +272,10 @@ class _KIconButtonState extends State<KIconButton>
                         : widget.icon,
                     size: widget.size,
                     color: color,
-                    ring: _ring ? scheme.primary : null,
+                    ring: _ring
+                        ? (widget.busy ? scheme.onSurface : scheme.primary)
+                        : null,
+                    busy: widget.busy,
                     child: widget.child,
                   ),
                 ),

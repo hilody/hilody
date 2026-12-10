@@ -1,3 +1,5 @@
+import 'package:flutter/rendering.dart' show RenderAnimatedOpacity;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:kanaru_ui/src/widgets/media/k_play_button.dart'
@@ -94,10 +96,10 @@ void main() {
           ),
         ),
       );
-      final node = tester.getSemantics(
-        find.bySemanticsLabel('Tạm dừng, đang tải'),
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Tạm dừng, đang tải')),
+        isSemantics(label: 'Tạm dừng, đang tải', isButton: true),
       );
-      expect(node.flagsCollection.isButton, isTrue);
       handle.dispose();
     });
 
@@ -158,6 +160,199 @@ void main() {
       expect(tester.getSize(find.byType(KPlayButton)), normal);
     });
   }
+
+  group('layout under any parent', () {
+    final parents = <String, Widget Function(Widget)>{
+      'row': (b) =>
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [b]),
+      'column row row': (b) => Column(
+        children: [
+          Row(
+            children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [b]),
+            ],
+          ),
+        ],
+      ),
+      'center': (b) => Center(child: b),
+    };
+    for (final filled in [false, true]) {
+      for (final e in parents.entries) {
+        testWidgets('${filled ? 'filled' : 'plain'} in ${e.key}', (
+          tester,
+        ) async {
+          Widget build(bool loading) => host(
+            e.value(
+              KPlayButton(
+                playing: true,
+                loading: loading,
+                filled: filled,
+                size: filled ? 48 : null,
+                iconSize: 24,
+                tooltip: 'Tạm dừng',
+                onPressed: () {},
+              ),
+            ),
+          );
+          await tester.pumpWidget(build(false));
+          final idle = tester.getSize(find.byType(KPlayButton));
+          await tester.pumpWidget(build(true));
+          await tester.pump(const Duration(milliseconds: 300));
+          expect(tester.takeException(), isNull);
+          expect(tester.getSize(find.byType(KPlayButton)), idle);
+          final shape = tester.getSize(
+            find
+                .descendant(
+                  of: find.byType(KPlayButton),
+                  matching: find.byType(CustomPaint),
+                )
+                .first,
+          );
+          // Plain: 4/3 of the 24 icon; filled: the disc.
+          expect(shape, filled ? const Size(48, 48) : const Size(32, 32));
+        });
+      }
+    }
+  });
+
+  for (final filled in [false, true]) {
+    final look = filled ? 'filled' : 'plain';
+    bool shapeUnderIcon(WidgetTester tester) {
+      final all = tester.allWidgets.toList();
+      final paint = all.indexWhere(
+        (w) => w is CustomPaint && w.painter != null,
+      );
+      final icon = all.lastIndexWhere((w) => w is Icon);
+      return paint >= 0 && paint < icon;
+    }
+
+    double rendered(WidgetTester tester) => tester
+        .renderObject<RenderAnimatedOpacity>(
+          find.descendant(
+            of: find.byType(KPlayButton),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity
+        .value;
+
+    testWidgets('$look: reduced motion, the icon shows over the shape', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(_button(filled: filled, loading: true), reduceMotion: true),
+      );
+      await tester.pump();
+      expect(shapeUnderIcon(tester), isTrue);
+      expect(rendered(tester), 1);
+    });
+
+    testWidgets('$look: icon whole in the frame loading ends', (tester) async {
+      await tester.pumpWidget(host(_button(filled: filled, loading: true)));
+      await tester.pump(const Duration(seconds: 1));
+      expect(rendered(tester), 0);
+      await tester.pumpWidget(host(_button(filled: filled)));
+      expect(rendered(tester), 1);
+      // The filled disc settles under the whole icon; the plain look has no
+      // disc and drops the shape.
+      if (filled) expect(shapeUnderIcon(tester), isTrue);
+    });
+
+    testWidgets('$look: reduced motion flip during a load', (tester) async {
+      await tester.pumpWidget(host(_button(filled: filled, loading: true)));
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(rendered(tester), 0);
+      await tester.pumpWidget(
+        host(_button(filled: filled, loading: true), reduceMotion: true),
+      );
+      await tester.pump();
+      expect(rendered(tester), 1, reason: 'no fade under reduced motion');
+      await tester.pump();
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      await tester.pumpWidget(host(_button(filled: filled, loading: true)));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.binding.hasScheduledFrame, isTrue);
+    });
+
+    testWidgets('$look: stays a focusable, enabled button with its label', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        host(_button(filled: filled, semanticLabel: 'Tạm dừng, đang tải')),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Tạm dừng, đang tải')),
+        isSemantics(
+          label: 'Tạm dừng, đang tải',
+          isButton: true,
+          isFocusable: true,
+          isEnabled: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+          hasEnabledState: true,
+        ),
+      );
+      handle.dispose();
+    });
+  }
+
+  for (final loading in [false, true]) {
+    testWidgets('plain: keyboard focus ring, loading $loading', (tester) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      await tester.pumpWidget(host(_button(loading: loading)));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final scheme = buildKanaruTheme(brightness: Brightness.light).colorScheme;
+      final rings = find
+          .descendant(
+            of: find.byType(KPlayButton),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is DecoratedBox &&
+                  w.decoration is BoxDecoration &&
+                  (w.decoration as BoxDecoration).border != null &&
+                  (w.decoration as BoxDecoration).border!.top.color.a > 0,
+            ),
+          )
+          .evaluate()
+          .map((e) => (e.widget as DecoratedBox).decoration as BoxDecoration)
+          .toList();
+      expect(rings, hasLength(1));
+      if (loading) {
+        expect(rings.single.shape, BoxShape.circle);
+        expect(rings.single.border!.top.color, scheme.onSurface);
+      } else {
+        expect(rings.single.shape, BoxShape.rectangle);
+        expect(rings.single.border!.top.color, scheme.primary);
+      }
+    });
+  }
+
+  testWidgets('plain: the icon still fades when the ring layout swaps', (
+    tester,
+  ) async {
+    await tester.pumpWidget(host(_button()));
+    await tester.pumpWidget(host(_button(loading: true)));
+    await tester.pump(const Duration(milliseconds: 100));
+    double rendered() => tester
+        .renderObject<RenderAnimatedOpacity>(
+          find.descendant(
+            of: find.byType(KPlayButton),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity
+        .value;
+    expect(rendered(), allOf(greaterThan(0), lessThan(1)));
+    await tester.pump(KMotion.normal);
+    expect(rendered(), 0);
+  });
 
   testWidgets('loading runs frames, and stops after the settle', (
     tester,
