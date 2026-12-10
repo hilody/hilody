@@ -113,14 +113,17 @@ class ReorderableToggleList<T> extends StatelessWidget {
   /// The drag handle, then the item's own [ReorderableToggleItem.leading].
   Widget _leading(int index, ReorderableToggleItem<T> item) {
     // A tap on the handle must not reach the row, which would flip the
-    // switch; only a drag does something here.
+    // switch; only a drag does something here. The no-op tap and the tooltip
+    // stay out of semantics so the handle is one node (the label below).
     final handle = GestureDetector(
       behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
       onTap: () {},
       child: ReorderableDragStartListener(
         index: index,
         child: Tooltip(
           message: dragLabel,
+          excludeFromSemantics: true,
           child: Semantics(
             container: true,
             label: dragLabel,

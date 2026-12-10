@@ -149,7 +149,6 @@ class _OnlineSearchHeaderState extends State<OnlineSearchHeader> {
                 KIconButton(
                   icon: KIcons.back,
                   tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  size: KIconSize.sm,
                   onPressed: widget.onBack,
                 ),
                 Expanded(child: field),

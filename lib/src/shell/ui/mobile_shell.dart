@@ -233,6 +233,11 @@ class MobileShell extends ConsumerWidget {
         tabs.isNotEmpty &&
         dockHasBar(media.size.width, media.padding.left, media.padding.right);
     final dockIsEmpty = !(showSelection || showMini || showBar);
+    // An expanded selection panel answers Back by collapsing (its own
+    // listener); the shell claims Back too so predictive back reaches it.
+    final panelExpanded =
+        showSelection &&
+        ref.watch(librarySelectionProvider.select((s) => s.expanded));
     final shellTakesBack =
         chatReturnAt(ref.watch(chatReturnProvider), location) ||
         _leavesTab(homeBranch, location);
@@ -242,11 +247,13 @@ class MobileShell extends ConsumerWidget {
     // that; the listener below answers first on a normal Back, so the action
     // never runs twice.
     return PopScope(
-      canPop: !(shellTakesBack || sidebarOpen),
+      canPop: !(shellTakesBack || sidebarOpen || panelExpanded),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (sidebarOpen) {
           ref.read(mobileSidebarOpenProvider.notifier).close();
+        } else if (panelExpanded) {
+          ref.read(librarySelectionProvider.notifier).setExpanded(false);
         } else {
           _onBack(context, ref);
         }

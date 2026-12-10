@@ -48,6 +48,20 @@ void main() {
   TextField input(WidgetTester tester) =>
       tester.widget<TextField>(find.byType(TextField));
 
+  testWidgets('the code row is vertically centred in the 48 high box', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(360, 640));
+    await tester.pumpWidget(host(field(const Color(0xFF7B2CBF))));
+    final box = find.byWidgetPredicate(
+      (w) => w is DecoratedBox && w.decoration is ShapeDecoration,
+    );
+    final boxRect = tester.getRect(box);
+    expect(boxRect.height, 48);
+    final inputCentre = tester.getCenter(find.byType(TextField)).dy;
+    expect(inputCentre, closeTo(boxRect.center.dy, 0.5));
+  });
+
   testWidgets('the whole code fits at 200 % text on a 360 wide phone', (
     tester,
   ) async {

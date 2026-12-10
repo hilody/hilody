@@ -4,6 +4,7 @@ import 'package:kanaru/src/online/domain/failure/online_failure.dart';
 import 'package:kanaru/src/online/state/browse/tab_state.dart' show TabFailed;
 import 'package:kanaru/src/online/state/search/online_search_state.dart';
 import 'package:kanaru/src/online/ui/online_root/online_search_root.dart';
+import 'package:kanaru/src/online/ui/states/online_failure_view.dart';
 
 import 'online_ui_support.dart';
 import 'results_page_support.dart';
@@ -96,5 +97,35 @@ void main() {
     );
     await _dockUp(tester);
     expect(_extent(tester), 0);
+  });
+
+  testWidgets('a failed results page under its heading does not scroll', (
+    tester,
+  ) async {
+    await openResults(
+      tester,
+      const SearchFailed(OnlineFailure(OnlineFailureKind.server)),
+    );
+    expect(find.textContaining('Kết quả cho'), findsOneWidget);
+    await _dockUp(tester);
+    expect(_extent(tester), 0);
+  });
+
+  testWidgets('a failure taller than the room scrolls and is not clipped', (
+    tester,
+  ) async {
+    await openResults(
+      tester,
+      const SearchFailed(OnlineFailure(OnlineFailureKind.server)),
+      textScale: 2,
+    );
+    tester.view.physicalSize = const Size(412, 320);
+    await _dockUp(tester);
+    expect(_extent(tester), greaterThan(0));
+    final scrollable = find.byType(Scrollable).first;
+    await tester.drag(scrollable, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    final body = tester.getRect(find.byType(OnlineFailureView));
+    expect(body.bottom, lessThanOrEqualTo(320 - _dock + 0.5));
   });
 }
