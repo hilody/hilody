@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 /// Duration groups of a song list, by whole minutes (`<3`, `3-4`, `4-5`,
 /// `5+`).
 enum DurationBand { under3, from3, from4, from5 }
@@ -201,19 +203,11 @@ class ListSections {
   bool operator ==(Object other) =>
       other is ListSections &&
       other.total == total &&
-      _sameRuns(other.runs, runs);
+      const ListEquality<SectionRun>().equals(other.runs, runs);
 
   @override
   int get hashCode => Object.hash(total, Object.hashAll(runs));
 
   @override
   String toString() => 'ListSections($total, $runs)';
-}
-
-bool _sameRuns(List<SectionRun> a, List<SectionRun> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }
