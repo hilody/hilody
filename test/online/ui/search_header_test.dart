@@ -12,18 +12,19 @@ void main() {
   Finder field() => find.byType(EditableText);
   EditableText editable(WidgetTester t) => t.widget<EditableText>(field());
 
-  testWidgets('mobile: field text starts at the mockup x of 59', (
+  testWidgets('mobile: field text starts at the mockup x of 63', (
     tester,
   ) async {
     await pumpOnline(tester, width: 412);
     await tester.enterText(field(), 'x');
     await tester.pump();
     final left = tester.getTopLeft(find.byType(EditableText)).dx;
-    expect(left, closeTo(59, 1));
-    // Back glyph: 20 px, 24 from the screen edge.
+    expect(left, closeTo(63, 1));
+    // Back glyph: the default 24 px (as other mobile headers), 24 from the
+    // screen edge.
     final glyph = tester.getRect(find.byIcon(KIcons.back));
     expect(glyph.left, closeTo(24, 0.5));
-    expect(glyph.width, 20);
+    expect(glyph.width, 24);
   });
 
   testWidgets('mobile: rows start 8 px under the header divider', (
