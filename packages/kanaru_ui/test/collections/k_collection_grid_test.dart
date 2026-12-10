@@ -104,4 +104,56 @@ void main() {
     // inner 368, 2 columns, tile width 178: 178 + 40 + 12 spacing.
     expect(y2 - y0, closeTo(178 + 40 + 12, 0.01));
   });
+  group('reports its geometry to a fast-scroll target', () {
+    Widget gridWith(KFastScrollTargetController target, ScrollController c) =>
+        CustomScrollView(
+          controller: c,
+          slivers: [
+            const SliverToBoxAdapter(child: SizedBox(height: 100)),
+            KFastScrollTarget(
+              controller: target,
+              sliver: KCollectionGrid(
+                itemCount: 60,
+                mobileMinTileWidth: 150,
+                desktopMinTileWidth: 160,
+                footerExtent: 40,
+                fastScrollTarget: target,
+                itemBuilder: (context, i) => Text('tile $i'),
+              ),
+            ),
+          ],
+        );
+
+    testWidgets('columns and step follow the width', (tester) async {
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      final target = KFastScrollTargetController();
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(host(gridWith(target, scroll)));
+      expect(target.columns, 2);
+      expect(target.itemCount, 60);
+      expect(target.start, 100);
+      // inner 368, 2 columns: tile 178 + footer 40 + spacing 12.
+      expect(target.step, closeTo(178 + 40 + 12, 0.01));
+      final max = scroll.position.maxScrollExtent;
+      // Item 10 is on row 5.
+      expect([target].offsetOf(10, max), closeTo(100 + 5 * target.step, 0.01));
+      expect([target].indexAt(100 + 5 * target.step, max), 10);
+
+      useWindow(tester, const Size(700, 800));
+      await tester.pumpWidget(host(gridWith(target, scroll)));
+      expect(target.columns, 4);
+      final wide = scroll.position.maxScrollExtent;
+      expect([target].offsetOf(10, wide), closeTo(100 + 2 * target.step, 0.01));
+      expect([target].indexAt(100 + 2 * target.step, wide), 8);
+    });
+
+    testWidgets('a plain grid reports nothing and is unchanged', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(host(_grid()));
+      expect(_columns(tester), 2);
+    });
+  });
 }
