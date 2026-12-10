@@ -973,6 +973,61 @@ values (see [system-architecture-library-scan.md](./system-architecture-library-
   emits nothing.
 - Settings: see "Settings keys".
 
+## List sections
+
+`lib/src/library/domain/browse/{list_sections,section_keys}.dart`,
+`lib/src/library/data/browse/song_sections_query.dart`,
+`lib/src/library/state/browse/{section_providers,song_list_providers}.dart`.
+The "which group starts where" data a fast scroller needs; no UI and no text
+(the labels are the UI's l10n).
+
+- `SectionKey` (sealed, pure Dart): letter `A`-`Z`, `other` (`#`), `missing`
+  (`?`), year, month, duration band, play band, count band (songs per
+  artist / folder `100+ 50-99 10-49 2-9 1`; albums per artist `10+ 5-9 2-4 1 0`),
+  disc. Band edges are one constant each in `list_sections.dart`. Value
+  equality.
+- **One place computes a key:** `section_keys.dart` (`letterSectionOf`,
+  `keyOfBucket` for a song query bucket, `yearSectionOf`, `monthSectionOf`,
+  `durationSectionOf`, `playsSectionOf`, `songCountSectionOf`,
+  `albumCountSectionOf`, `discSectionOf` for in-memory items). A letter key
+  always comes from the exact string the list compares by (`title_sort`,
+  `sortKeyOf(name)`, `NaturalKey.folded`; for playlist entries the raw text
+  through `naturalKeyOf`), so it uses the same `#` rule (`sectionRankOf`) as
+  the order.
+- `ListSections { runs, total }`, `SectionRun(key, firstIndex, count)`:
+  runs tile `0..total` in row order. `fromBuckets` merges neighbours with the
+  same key; a key that returns later keeps its own run (no assert; the bubble
+  stays right). `ofItems(sorted, keyOf)` is one pass over a list that is
+  already sorted. `ListSections.none` is for a hand-arranged order.
+- **Song lists:** `songSectionsQuery` is a `GROUP BY` of the first criterion's
+  bucket (`substr(sort text, 1, 1)`, year, minutes, `added_at / 900000`, play
+  count, disc) with a count. It adds no per-row column to the id query. Its
+  `WHERE` is `songListWhere` (the id query's own builder) and its
+  `ORDER BY` is `songOrderTerm(criterion, desc, grouped: true)`, the id query's
+  term over `MIN(column)`: groups follow the rows whatever the term is (also
+  when the `#` rank is changed). `added_at` is bucketed in 15-minute blocks
+  because history days are local-time Dart (`history_sql`) and every zone is a
+  multiple of 15 minutes off UTC, so a block lies in one local month;
+  `keyOfBucket(..., localMonthOf:)` maps a block to its month (tests inject
+  zones).
+- **Ids and groups in one transaction:** `songListData` reads `songIds` and
+  `songSections` inside `db.transaction`, so `sections.total == ids.length`
+  by construction and a scan write cannot fall between the two reads.
+  `songListDataProvider` is the throttled stream (same tables and refresh
+  interval as before); `songIdsProvider` keeps its name and type and is
+  derived from it, re-emitting only when the ids change, so a page that wants
+  both runs the id query once.
+- **In-memory lists:** `albumSectionsProvider`, `artistSectionsProvider`,
+  `genreSectionsProvider` derive from the sorted list providers (no query);
+  `sectionsOfFlatFolders`, `sectionsOfSubfolders` and
+  `sectionsOfPlaylistEntries` are plain functions of the list a page already
+  holds (those lists live in `ui/`, where state cannot reach). The playlist
+  one takes the entries as shown (sorted, filtered, missing ones included).
+- Cost, 100k songs, `sections_bench_test.dart` (`SECTIONS_BENCH=1`, prints
+  only): the group query costs about as much as the id query itself (a scan of
+  the visible rows); `added_at` is the worst bucket when songs were added at
+  many distinct 15-minute blocks.
+
 ## Folder tree
 
 `lib/src/library/domain/browse/folder_tree.dart`,

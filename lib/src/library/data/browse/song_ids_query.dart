@@ -45,8 +45,7 @@ Future<List<TrackId>> songIds(
   SortOrder sort,
   String filter,
 ) {
-  final where = scopedVisibleWhere(scope);
-  _filter(where, filter);
+  final where = songListWhere(scope, filter);
   final joinPlays = sort.contains(SortCriterion.playCount);
   return (
     sql:
@@ -77,6 +76,15 @@ Future<int> songCount(AppDatabase db, SongScope scope) async {
       )
       .getSingle();
   return row.read<int>('n');
+}
+
+/// The `WHERE` of a song list on `tracks t`: visible tracks of [scope]
+/// narrowed by [filter]. Shared by the id query and the section query, so
+/// both always read the same rows.
+SqlWhere songListWhere(SongScope scope, String filter) {
+  final where = scopedVisibleWhere(scope);
+  _filter(where, filter);
+  return where;
 }
 
 final _blank = RegExp(r'\s+');
@@ -112,19 +120,29 @@ String _orderBy(SortOrder sort) {
   return [...terms, if (!titled) 't.title_sort', 't.id'].join(', ');
 }
 
-String _term(SortCriterion criterion, bool d) {
+String _term(SortCriterion criterion, bool d) => songOrderTerm(criterion, d);
+
+/// The `ORDER BY` term of one song criterion. With [grouped] every column is
+/// wrapped in `MIN(..)` for a `GROUP BY` of the criterion's bucket (a bucket
+/// is monotone in its column, so the groups come out in row order) and a
+/// track number orders by its disc alone. The one place that knows the
+/// order of a criterion: rows and groups never drift apart.
+String songOrderTerm(SortCriterion criterion, bool d, {bool grouped = false}) {
+  String c(String col) => grouped ? 'MIN($col)' : col;
+  final dir = d ? ' DESC' : '';
   return switch (criterion) {
     SortCriterion.title =>
-      '${sectionRankSql('t.title_sort')}${d ? ' DESC' : ''}, '
-          't.title_sort${d ? ' DESC' : ''}',
-    SortCriterion.artist => _nameNullsLast('t.artist_search', d),
-    SortCriterion.album => _nameNullsLast('t.album_search', d),
-    SortCriterion.year => _nullsLast('t.year', d),
-    SortCriterion.dateAdded => 't.added_at${d ? ' DESC' : ''}',
-    SortCriterion.playCount => 'coalesce(ps.play_count, 0)${d ? ' DESC' : ''}',
-    SortCriterion.duration => _nullsLast('t.duration_ms', d),
+      '${sectionRankSql(c('t.title_sort'))}$dir, ${c('t.title_sort')}$dir',
+    SortCriterion.artist => _nameNullsLast(c('t.artist_search'), d),
+    SortCriterion.album => _nameNullsLast(c('t.album_search'), d),
+    SortCriterion.year => _nullsLast(c('t.year'), d),
+    SortCriterion.dateAdded => '${c('t.added_at')}$dir',
+    SortCriterion.playCount => '${c('coalesce(ps.play_count, 0)')}$dir',
+    SortCriterion.duration => _nullsLast(c('t.duration_ms'), d),
     SortCriterion.trackNumber =>
-      '${_nullsLast('t.disc_no', d)}, ${_nullsLast('t.track_no', d)}',
+      grouped
+          ? _nullsLast(c('t.disc_no'), d)
+          : '${_nullsLast('t.disc_no', d)}, ${_nullsLast('t.track_no', d)}',
     SortCriterion.trackCount ||
     SortCriterion.albumCount ||
     SortCriterion.name ||
