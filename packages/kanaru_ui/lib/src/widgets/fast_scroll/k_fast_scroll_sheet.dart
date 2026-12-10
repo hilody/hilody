@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../tokens/k_space.dart';
 import '../k_sheet.dart';
 import '../picker_frame.dart';
+import '../../layout/large_text.dart';
 import 'k_fast_scroll_sections.dart';
 import 'k_fast_scroll_tile.dart';
 
@@ -77,13 +78,19 @@ class _JumpBody extends StatelessWidget {
     final theme = Theme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
     final alphabet = sections.alphabet;
-    final large = scaler.scale(14) / 14 > 1.3;
-    // Tile height follows the text so 200 % text never clips a label.
+    final large = isLargeText(context);
+    // Tile height follows the styles the tile draws, so large text never
+    // clips a label (a label may take two lines from 200 %).
+    double line(TextStyle? style) =>
+        scaler.scale((style?.fontSize ?? 14) * (style?.height ?? 1.3));
+    final text = theme.textTheme;
     final tileHeight = alphabet
-        ? math.max(KSpace.x9, scaler.scale(18 * 1.4) + KSpace.x6)
+        ? math.max(KSpace.x9, line(text.titleMedium) + KSpace.x6)
         : math.max(
             KSpace.x10 - KSpace.x2,
-            scaler.scale(14 * 1.4 * (large ? 2 : 1) + 12 * 1.4) + KSpace.x4,
+            line(text.bodyMedium) * (large ? 2 : 1) +
+                line(text.bodySmall) +
+                KSpace.x4,
           );
     final tiles = _tiles();
     return Padding(

@@ -1,11 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../tokens/k_space.dart';
-import 'k_fast_scroll_bubble.dart';
+import '../../tokens/k_motion.dart';
 
 /// The desktop scrollbar: always there while the list scrolls, 6 dp wide and
 /// 10 dp under the pointer, thumb at least 40 dp. A [RawScrollbar], so thumb
@@ -18,7 +16,9 @@ class KFastScrollBar extends RawScrollbar {
     required super.child,
     required this.onDrag,
     required this.color,
+    required this.hoverColor,
     required this.heldColor,
+    required EdgeInsets super.padding,
   }) : super(
          thumbVisibility: true,
          trackVisibility: true,
@@ -35,7 +35,25 @@ class KFastScrollBar extends RawScrollbar {
 
   final ValueChanged<bool> onDrag;
   final Color color;
+  final Color hoverColor;
   final Color heldColor;
+
+  /// Top and length of the thumb on a track of [track] dp for a list at
+  /// [pixels] of [max] with a [viewport] on screen. One formula for the bar,
+  /// its bubble and the track click.
+  static ({double top, double length}) thumbSpan({
+    required double pixels,
+    required double max,
+    required double viewport,
+    required double track,
+  }) {
+    final length = math.min(
+      track,
+      math.max(minThumb, track * viewport / (viewport + max)),
+    );
+    final f = max <= 0 ? 0.0 : (pixels / max).clamp(0.0, 1.0);
+    return (top: f * (track - length), length: length);
+  }
 
   @override
   KFastScrollBarState createState() => KFastScrollBarState();
@@ -55,7 +73,11 @@ class KFastScrollBarState extends RawScrollbarState<KFastScrollBar> {
   void updateScrollbarPainter() {
     super.updateScrollbarPainter();
     scrollbarPainter
-      ..color = _held ? widget.heldColor : widget.color
+      ..color = _held
+          ? widget.heldColor
+          : _hover
+          ? widget.hoverColor
+          : widget.color
       ..trackColor = const Color(0x00000000)
       ..trackBorderColor = const Color(0x00000000)
       ..thickness = currentThickness;
@@ -81,6 +103,42 @@ class KFastScrollBarState extends RawScrollbarState<KFastScrollBar> {
     _set(held: false);
   }
 
+  /// A click on the track turns exactly one page (viewport height); Flutter's
+  /// own step is 0.8 of it. Its animation starts first and is replaced here.
+  @override
+  void handleTrackTapDown(TapDownDetails details) {
+    final p = widget.controller!.position;
+    final track = p.viewportDimension - (widget.padding?.vertical ?? 0);
+    final span = KFastScrollBar.thumbSpan(
+      pixels: p.pixels,
+      max: p.maxScrollExtent,
+      viewport: p.viewportDimension,
+      track: track,
+    );
+    final below =
+        details.localPosition.dy -
+            (widget.padding?.resolve(TextDirection.ltr).top ?? 0) >
+        span.top;
+    final from = p.pixels;
+    super.handleTrackTapDown(details);
+    p.moveTo(
+      (from + (below ? 1 : -1) * p.viewportDimension).clamp(
+        0.0,
+        p.maxScrollExtent,
+      ),
+      duration: KMotion.fast,
+      curve: Curves.easeInOut,
+    );
+  }
+
+  // Flutter's drag-cancel path never calls handleThumbPressEnd.
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerUp: (_) => _set(held: false),
+    onPointerCancel: (_) => _set(held: false),
+    child: super.build(context),
+  );
+
   @override
   void handleHover(PointerHoverEvent event) {
     super.handleHover(event);
@@ -94,55 +152,4 @@ class KFastScrollBarState extends RawScrollbarState<KFastScrollBar> {
     super.handleHoverExit(event);
     _set(hover: false);
   }
-}
-
-/// The group bubble beside the desktop thumb, while [dragging]. Fills its
-/// parent (a stack), follows the thumb's middle and sits [KSpace.x6] left of
-/// the right edge.
-class KFastScrollBarBubble extends StatelessWidget {
-  const KFastScrollBarBubble({
-    super.key,
-    required this.repaint,
-    required this.dragging,
-    required this.metrics,
-    required this.label,
-  });
-
-  final Listenable repaint;
-  final ValueListenable<bool> dragging;
-
-  /// Pixels, max extent and viewport height now; null before layout.
-  final ({double pixels, double max, double viewport})? Function() metrics;
-  final String? Function() label;
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([repaint, dragging]),
-    builder: (context, _) {
-      final m = metrics();
-      final text = label();
-      if (!dragging.value || m == null || m.max <= 0 || text == null) {
-        return const SizedBox.shrink();
-      }
-      final length = math.max(
-        KFastScrollBar.minThumb,
-        m.viewport * m.viewport / (m.viewport + m.max),
-      );
-      final middle =
-          (m.pixels / m.max).clamp(0.0, 1.0) * (m.viewport - length) +
-          length / 2;
-      return Stack(
-        children: [
-          Positioned(
-            right: KSpace.x6,
-            top: middle,
-            child: FractionalTranslation(
-              translation: const Offset(0, -0.5),
-              child: KFastScrollBubble(label: text),
-            ),
-          ),
-        ],
-      );
-    },
-  );
 }

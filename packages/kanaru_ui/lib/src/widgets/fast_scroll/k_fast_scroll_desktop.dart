@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'k_fast_scroll_bar.dart';
+import 'k_fast_scroll_bar_bubble.dart';
+import 'k_fast_scroll_guard.dart';
 import 'k_fast_scroll_keys.dart';
 import 'k_fast_scroll_nav.dart';
 import 'k_fast_scroll_row_focus.dart';
+import 'k_fast_scroll_slider.dart';
 import 'k_fast_scroll_tip.dart';
 
 /// The desktop shell of a [KFastScroller]: the slim bar with its bubble, the
@@ -27,23 +30,24 @@ class KFastScrollDesktop extends StatefulWidget {
 }
 
 class _KFastScrollDesktopState extends State<KFastScrollDesktop> {
-  // Holds focus on the list when the target row is not built; not a Tab stop.
+  // Holds focus when the target row is not built; not a Tab stop.
   final _node = FocusNode(debugLabel: 'KFastScroller', skipTraversal: true);
   final _rows = KFastScrollRows();
   final _dragging = ValueNotifier(false);
-  final _tip = ValueNotifier<String?>(null);
+  final _tip = ValueNotifier<({String text, String prefix})?>(null);
   final _ring = ValueNotifier<int?>(null);
   late final KFastScrollKeys _keys;
 
-  bool _routeCurrent = true;
-  bool _tickerOn = true;
+  bool _pageOn = true;
   FocusScopeNode? _scope;
 
   @override
   void initState() {
     super.initState();
+    _node.addListener(_onFocus);
     _keys = KFastScrollKeys(
       canAct: _canAct,
+      homeEndOk: () => kFastScrollHomeEndOk(_node),
       ignored: () => widget.nav.config.typeAheadIgnored,
       search: () => widget.nav.config.onTypeAhead,
       onFound: _found,
@@ -53,8 +57,15 @@ class _KFastScrollDesktopState extends State<KFastScrollDesktop> {
     );
   }
 
+  /// The ring stands for list focus only: a dialog that takes it away must not
+  /// get a stale ring back when it closes.
+  void _onFocus() {
+    if (!_node.hasPrimaryFocus) _ring.value = null;
+  }
+
   @override
   void dispose() {
+    _node.removeListener(_onFocus);
     _keys.dispose();
     _rows.dispose();
     _node.dispose();
@@ -64,28 +75,12 @@ class _KFastScrollDesktopState extends State<KFastScrollDesktop> {
     super.dispose();
   }
 
-  /// The page is on top and showing, and the focus is not in a text field or
-  /// in a dialog / sheet (a scope that does not contain this page).
-  bool _canAct() {
-    if (!mounted || !_routeCurrent || !_tickerOn) return false;
-    final focus = FocusManager.instance.primaryFocus;
-    if (focus == null) return true;
-    final ctx = focus.context;
-    if (ctx != null &&
-        (ctx.widget is EditableText ||
-            ctx.findAncestorWidgetOfExactType<EditableText>() != null)) {
-      return false;
-    }
-    final scope = focus.nearestScope;
-    final mine = _scope;
-    return mine == null ||
-        scope == null ||
-        scope == mine ||
-        _inside(mine, scope);
-  }
-
-  bool _inside(FocusScopeNode mine, FocusScopeNode other) =>
-      mine.ancestors.contains(other);
+  /// The page is on top and showing, and focus is where typing means the list.
+  bool _canAct() =>
+      mounted &&
+      _pageOn &&
+      kFastScrollOnScreen(context) &&
+      kFastScrollFocusAllows(_scope);
 
   void _toEnd({required bool top}) {
     final p = widget.nav.position;
@@ -104,7 +99,9 @@ class _KFastScrollDesktopState extends State<KFastScrollDesktop> {
 
   void _showTip(String? prefix, bool found) {
     final tip = widget.nav.config.typeAheadTip;
-    _tip.value = prefix == null || tip == null ? null : tip(prefix, found);
+    _tip.value = prefix == null || tip == null
+        ? null
+        : (text: tip(prefix, found), prefix: prefix);
   }
 
   ({double pixels, double max, double viewport})? _metrics() {
@@ -119,13 +116,15 @@ class _KFastScrollDesktopState extends State<KFastScrollDesktop> {
 
   @override
   Widget build(BuildContext context) {
-    _routeCurrent = ModalRoute.of(context)?.isCurrent ?? true;
-    _tickerOn = TickerMode.valuesOf(context).enabled;
+    _pageOn =
+        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        TickerMode.valuesOf(context).enabled;
     _scope = FocusScope.of(context);
     final scheme = Theme.of(context).colorScheme;
     final config = widget.nav.config;
-    // Page keys act on the primary scroll controller when focus is on the list
-    // node (outside the scroll view): give them this list's controller.
+    final media = MediaQuery.paddingOf(context);
+    final padding = EdgeInsets.only(top: media.top, bottom: media.bottom);
+    // Page keys need this list's controller while focus is on the list node.
     return PrimaryScrollController(
       controller: config.controller,
       automaticallyInheritForPlatforms: const {},
@@ -140,7 +139,9 @@ class _KFastScrollDesktopState extends State<KFastScrollDesktop> {
               KFastScrollBar(
                 controller: config.controller,
                 onDrag: (held) => _dragging.value = held,
+                padding: padding,
                 color: scheme.onSurfaceVariant.withValues(alpha: 0.45),
+                hoverColor: scheme.onSurfaceVariant.withValues(alpha: 0.7),
                 heldColor: scheme.primary,
                 child: widget.child,
               ),
@@ -165,13 +166,28 @@ class _KFastScrollDesktopState extends State<KFastScrollDesktop> {
                   dragging: _dragging,
                   metrics: _metrics,
                   label: () => widget.nav.labelAt(0),
+                  padding: padding,
+                ),
+              ),
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: KFastScrollBar.hoverThickness,
+                child: KFastScrollTrackSlider(
+                  repaint: widget.tick,
+                  scrollable: () => (_metrics()?.max ?? 0) > 0,
+                  label: config.semanticLabel,
+                  labelAt: widget.nav.labelAt,
+                  onStep: widget.nav.step,
                 ),
               ),
               Positioned.fill(
                 child: ValueListenableBuilder(
                   valueListenable: _tip,
                   builder: (context, text, _) => KFastScrollTip(
-                    text: text,
+                    text: text?.text,
+                    prefix: text?.prefix ?? '',
                     inset: config.typeAheadTipInset,
                   ),
                 ),

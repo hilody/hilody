@@ -179,6 +179,27 @@ void main() {
     expect(builds, first);
   });
 
+  test('indexAt undoes the leading padding offsetOf adds', () {
+    final t = KFastScrollTargetController(itemCount: 100)
+      ..start = 100
+      ..step = 64
+      ..leading = 40;
+    for (final i in [0, 7, 99]) {
+      expect([t].indexAt([t].offsetOf(i, 1e9)!, 1e9), i);
+    }
+  });
+
+  test('a target not laid out yet still counts its items', () {
+    final first = KFastScrollTargetController(itemCount: 10);
+    final second = KFastScrollTargetController(itemCount: 100)
+      ..start = 0
+      ..step = 64;
+    expect([first, second].itemTotal, 110);
+    expect([first, second].offsetOf(5, 1e9), isNull);
+    expect([first, second].offsetOf(10, 1e9), 0);
+    expect([first, second].indexAt(64 * 3, 1e9), 13);
+  });
+
   testWidgets('nothing is known before the list has rows', (tester) async {
     final target = KFastScrollTargetController();
     expect([target].offsetOf(0, 100), isNull);

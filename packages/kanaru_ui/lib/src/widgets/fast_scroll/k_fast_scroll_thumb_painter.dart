@@ -73,16 +73,13 @@ class KFastScrollThumbPainter extends CustomPainter {
       Paint()..color = color.withValues(alpha: color.a * shown),
     );
     if (held <= 0) return;
+    // The drag handle: 2 columns x 3 rows of dots.
     final grip = Paint()
-      ..color = gripColor.withValues(alpha: gripColor.a * held * shown)
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    for (final dy in const [-4.0, 0.0, 4.0]) {
-      canvas.drawLine(
-        Offset(box.center.dx - 5, box.center.dy + dy),
-        Offset(box.center.dx + 5, box.center.dy + dy),
-        grip,
-      );
+      ..color = gripColor.withValues(alpha: gripColor.a * held * shown);
+    for (final dx in const [-3.5, 3.5]) {
+      for (final dy in const [-5.0, 0.0, 5.0]) {
+        canvas.drawCircle(box.center + Offset(dx, dy), 1.5, grip);
+      }
     }
   }
 

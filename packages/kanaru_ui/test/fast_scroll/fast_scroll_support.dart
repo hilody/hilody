@@ -203,3 +203,34 @@ openDesktop(
   await tester.pump();
   return (scroll: scroll, target: target, taps: taps);
 }
+
+/// A list at offset 5000 whose scroller can be switched on and off.
+Future<({ScrollController scroll, ValueNotifier<bool> enabled})> openToggle(
+  WidgetTester tester, {
+  required Size window,
+}) async {
+  useWindow(tester, window);
+  final scroll = ScrollController();
+  final enabled = ValueNotifier(true);
+  final target = KFastScrollTargetController();
+  addTearDown(() {
+    scroll.dispose();
+    enabled.dispose();
+  });
+  await tester.pumpWidget(
+    scaledHost(
+      ValueListenableBuilder(
+        valueListenable: enabled,
+        builder: (context, on, _) => fastPage(
+          scroll: scroll,
+          target: target,
+          sections: groupsOf(1000),
+          enabled: on,
+        ),
+      ),
+    ),
+  );
+  scroll.jumpTo(5000);
+  await tester.pump();
+  return (scroll: scroll, enabled: enabled);
+}

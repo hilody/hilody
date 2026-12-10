@@ -285,6 +285,90 @@ void main() {
     });
   });
 
+  group('hidden or taken over', () {
+    testWidgets('a page under Offstage ignores typing and End', (tester) async {
+      final r = _recorder();
+      await openDesktop(
+        tester,
+        onTypeAhead: r.search,
+        wrap: (page) => Offstage(child: ExcludeFocus(child: page)),
+      );
+      await _type(tester, 's');
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pump();
+      expect(r.calls, isEmpty);
+    });
+
+    testWidgets('a dialog that opens while the search runs keeps focus', (
+      tester,
+    ) async {
+      final slow = Completer<int?>();
+      final h = await openDesktop(tester, onTypeAhead: (_) => slow.future);
+      await _type(tester, 's');
+      final context = tester.element(find.byType(KFastScroller));
+      unawaited(
+        showGeneralDialog<void>(
+          context: context,
+          barrierDismissible: true,
+          barrierLabel: 'close',
+          pageBuilder: (_, _, _) => const Center(child: Text('Sure?')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      slow.complete(500);
+      await tester.pump();
+      expect(h.scroll.offset, 0, reason: 'the late answer did not jump');
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        isNot('KFastScroller'),
+      );
+    });
+
+    testWidgets('a failing search is reported and typing goes on', (
+      tester,
+    ) async {
+      final errors = <FlutterErrorDetails>[];
+      final old = FlutterError.onError;
+      FlutterError.onError = errors.add;
+      addTearDown(() => FlutterError.onError = old);
+      await openDesktop(
+        tester,
+        onTypeAhead: (p) async => p == 's' ? throw StateError('db') : 10,
+      );
+      await _type(tester, 's');
+      expect(errors, hasLength(1));
+      expect(errors.single.exception, isA<StateError>());
+      await tester.pump(KMotion.typeAheadReset);
+      await _type(tester, 'a');
+      expect(errors, hasLength(1));
+      await tester.pump(KMotion.typeAheadReset);
+    });
+
+    testWidgets(
+      'Home and End stay with a widget that has focus and uses them',
+      (tester) async {
+        final h = await openDesktop(
+          tester,
+          wrap: (page) => Column(
+            children: [
+              Focus(
+                autofocus: true,
+                onKeyEvent: (_, _) => KeyEventResult.ignored,
+                child: const SizedBox(height: 10),
+              ),
+              Expanded(child: page),
+            ],
+          ),
+        );
+        h.scroll.jumpTo(5000);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.end);
+        await tester.pump();
+        expect(h.scroll.offset, 5000);
+      },
+    );
+  });
+
   testWidgets('of two scrollers on screen the later one answers', (
     tester,
   ) async {

@@ -5,6 +5,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../support/finders.dart';
 import '../support/host.dart';
+import '../support/scaled_host.dart';
 import 'fast_scroll_support.dart';
 
 const _label = 'Fast scroll';
@@ -260,5 +261,93 @@ void main() {
     await g.up();
     await tester.pump(const Duration(seconds: 2));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('disabling and enabling keeps the scroll position', (
+    tester,
+  ) async {
+    final h = await openToggle(tester, window: fastWindow);
+    expect(h.scroll.offset, 5000);
+    h.enabled.value = false;
+    await tester.pump();
+    expect(h.scroll.offset, 5000);
+    h.enabled.value = true;
+    await tester.pump();
+    expect(h.scroll.offset, 5000);
+    await settleFast(tester);
+  });
+
+  testWidgets('a thumb that goes away under a finger lets go of the hold', (
+    tester,
+  ) async {
+    useWindow(tester, fastWindow);
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    final target = KFastScrollTargetController();
+    final rows = ValueNotifier(1000);
+    addTearDown(rows.dispose);
+    await tester.pumpWidget(
+      scaledHost(
+        ValueListenableBuilder(
+          valueListenable: rows,
+          builder: (context, n, _) => fastPage(
+            scroll: scroll,
+            target: target,
+            rows: n,
+            sections: groupsOf(n),
+          ),
+        ),
+      ),
+    );
+    scroll.jumpTo(5000);
+    await tester.pump();
+    final g = await tester.startGesture(
+      tester.getCenter(byFastScrollSlider(_label)),
+    );
+    await g.moveBy(const Offset(0, 10));
+    await g.moveBy(const Offset(0, 10));
+    await tester.pump();
+    expect(byFastScrollBubble(), findsOneWidget);
+    rows.value = 20; // a scan or filter shortens the list under the finger
+    await tester.pump();
+    await tester.pump();
+    rows.value = 1000;
+    scroll.jumpTo(5000);
+    await tester.pump();
+    await tester.pump();
+    expect(byFastScrollBubble(), findsNothing, reason: 'no finger is down');
+    await g.up();
+    await settleFast(tester);
+  });
+
+  testWidgets('the sheet jumps to the group it showed, not a moved index', (
+    tester,
+  ) async {
+    useWindow(tester, fastWindow);
+    final scroll = ScrollController();
+    addTearDown(scroll.dispose);
+    final target = KFastScrollTargetController();
+    final sections = ValueNotifier(groupsOf(1000, per: 200));
+    addTearDown(sections.dispose);
+    await tester.pumpWidget(
+      scaledHost(
+        ValueListenableBuilder(
+          valueListenable: sections,
+          builder: (context, s, _) =>
+              fastPage(scroll: scroll, target: target, sections: s),
+        ),
+      ),
+    );
+    scroll.jumpTo(5000);
+    await tester.pump();
+    await tester.tapAt(tester.getCenter(byFastScrollSlider(_label)));
+    await tester.pumpAndSettle();
+    sections.value = groupsOf(1000, per: 100); // a scan moved the groups
+    await tester.pump();
+    await tester.tap(find.text('G3'));
+    await tester.pumpAndSettle();
+    final max = scroll.position.maxScrollExtent;
+    expect(scroll.offset, [target].offsetOf(600, max));
+    await settleFast(tester);
   });
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
@@ -72,6 +73,9 @@ class _KFastScrollerState extends State<KFastScroller> {
       minScreens: widget.minScreens,
     ),
   );
+  // Keeps the scroll view (and its position) alive when `enabled` flips or the
+  // shell changes: the same element is moved, not rebuilt.
+  final _childKey = GlobalKey(debugLabel: 'KFastScroller child');
   Timer? _hide;
   bool _holding = false;
   bool _desktop = false;
@@ -96,9 +100,22 @@ class _KFastScrollerState extends State<KFastScroller> {
       _ => (-1, null),
     };
     if (depth != 0 || axis != Axis.vertical) return false;
-    _tick.value++;
+    _bump();
     if (n is ScrollUpdateNotification && !_desktop) _reveal();
     return false;
+  }
+
+  /// Tells the listeners the scroll state changed. A list that shrinks under
+  /// the thumb notifies during layout, where a rebuild may not be scheduled.
+  void _bump() {
+    if (SchedulerBinding.instance.schedulerPhase !=
+        SchedulerPhase.persistentCallbacks) {
+      _tick.value++;
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _tick.value++;
+    });
   }
 
   /// Shows the thumb; it hides after the quiet time unless a finger is on it.
@@ -126,8 +143,10 @@ class _KFastScrollerState extends State<KFastScroller> {
       texts: texts,
     );
     if (!mounted || picked == null) return;
-    final first = _nav.jumpToSection(picked);
-    if (first == null) return;
+    // The row of the group as it was when the sheet showed it; groups may
+    // have changed while it was open.
+    final first = s.sections[picked].firstIndex;
+    if (!_nav.jumpToIndex(first)) return;
     setState(() {
       _flashIndex = first;
       _flashNonce++;
@@ -136,9 +155,12 @@ class _KFastScrollerState extends State<KFastScroller> {
 
   @override
   Widget build(BuildContext context) {
-    final scrolling = ScrollConfiguration(
-      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-      child: widget.child,
+    final scrolling = KeyedSubtree(
+      key: _childKey,
+      child: ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: widget.child,
+      ),
     );
     if (!widget.enabled) return scrolling;
     _desktop = FormFactor.of(context) == FormFactor.desktop;

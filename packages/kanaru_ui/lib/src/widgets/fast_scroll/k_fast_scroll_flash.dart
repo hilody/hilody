@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../theme/k_row_colors.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
@@ -60,7 +61,10 @@ class _KFastScrollFlashState extends State<KFastScrollFlash>
           rect: widget.rect,
           rounded: widget.rounded,
           still: instant,
-          color: Theme.of(context).colorScheme.primary,
+          color: KRowColors.selected(
+            Theme.of(context).colorScheme,
+            Theme.of(context).brightness,
+          ),
         ),
       ),
     );
@@ -77,7 +81,9 @@ class _FlashPainter extends CustomPainter {
     required this.color,
   }) : super(repaint: Listenable.merge([anim, repaint]));
 
-  static const double _alpha = 0.24;
+  /// Peak opacity: the selected-row colour, kept see-through so the text of
+  /// the row under it stays readable while it fades.
+  static const double _alpha = 0.6;
 
   final Animation<double> anim;
   final ({double top, double height})? Function() rect;

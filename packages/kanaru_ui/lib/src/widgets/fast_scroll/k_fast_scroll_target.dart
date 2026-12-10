@@ -55,7 +55,7 @@ class KFastScrollTargetController {
 /// global index counts the items of the targets before it.
 extension KFastScrollTargets on List<KFastScrollTargetController> {
   /// Items over every target that has rows.
-  int get itemTotal => fold(0, (n, t) => n + (t.ready ? t.itemCount : 0));
+  int get itemTotal => fold(0, (n, t) => n + t.itemCount);
 
   /// Scroll offset that puts the row of global item [index] right under the
   /// pinned headers, clamped to `[0, maxScrollExtent]`. Null: no rows yet.
@@ -73,9 +73,12 @@ extension KFastScrollTargets on List<KFastScrollTargetController> {
     var before = 0;
     int? found;
     for (final t in this) {
-      if (!t.ready) continue;
+      if (!t.ready) {
+        before += t.itemCount; // keeps later global indexes right
+        continue;
+      }
       if (found == null || p + t.pinnedExtent >= t.start) {
-        final y = p + t.pinnedExtent - t.start;
+        final y = p + t.pinnedExtent - t.start - t.leading;
         // Nearest row: a half scrolled out row counts as gone.
         final row = ((y / t.step) + 0.5).floor().clamp(0, t.rowCount - 1);
         found = before + row * t.columns;
@@ -99,8 +102,14 @@ extension KFastScrollTargets on List<KFastScrollTargetController> {
     var before = 0;
     KFastScrollTargetController? last;
     for (final t in this) {
-      if (!t.ready) continue;
-      if (index < before + t.itemCount) return (t, math.max(0, index - before));
+      if (index < before + t.itemCount) {
+        // Rows of a target that has not been laid out yet have no place.
+        return t.ready ? (t, math.max(0, index - before)) : null;
+      }
+      if (!t.ready) {
+        before += t.itemCount;
+        continue;
+      }
       last = t;
       before += t.itemCount;
     }

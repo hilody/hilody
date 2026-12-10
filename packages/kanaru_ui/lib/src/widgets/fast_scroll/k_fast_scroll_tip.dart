@@ -7,9 +7,17 @@ import '../../tokens/k_space.dart';
 /// Fills its parent (a stack); sits above the bottom padding and [inset] (a
 /// floating selection panel).
 class KFastScrollTip extends StatelessWidget {
-  const KFastScrollTip({super.key, required this.text, required this.inset});
+  const KFastScrollTip({
+    super.key,
+    required this.text,
+    required this.prefix,
+    required this.inset,
+  });
 
   final String? text;
+
+  /// What was typed; its last occurrence in [text] is set bold.
+  final String prefix;
   final double inset;
 
   @override
@@ -32,23 +40,41 @@ class KFastScrollTip extends StatelessWidget {
             child: DecoratedBox(
               decoration: ShapeDecoration(
                 color: scheme.inverseSurface,
-                shape: KShape.of(KRadius.sm),
+                shape: KShape.of(KRadius.xs),
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: KSpace.x4,
                   vertical: KSpace.x2,
                 ),
-                child: Text(
-                  t,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: scheme.onInverseSurface),
+                child: Text.rich(
+                  _spans(Theme.of(context).textTheme, scheme, t),
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+
+  TextSpan _spans(TextTheme text, ColorScheme scheme, String t) {
+    final base = text.bodyMedium?.copyWith(color: scheme.onInverseSurface);
+    final at = prefix.isEmpty ? -1 : t.lastIndexOf(prefix);
+    if (at < 0) return TextSpan(text: t, style: base);
+    return TextSpan(
+      style: base,
+      children: [
+        TextSpan(text: t.substring(0, at)),
+        TextSpan(
+          text: prefix,
+          style: text.bodyLarge?.copyWith(
+            color: scheme.onInverseSurface,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        TextSpan(text: t.substring(at + prefix.length)),
+      ],
     );
   }
 }

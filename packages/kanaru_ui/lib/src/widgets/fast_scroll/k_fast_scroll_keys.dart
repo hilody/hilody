@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../../tokens/k_motion.dart';
@@ -9,12 +10,16 @@ import '../../tokens/k_motion.dart';
 /// scroller, so typing works without clicking the list (a click on a song
 /// plays it). Of several scrollers on screen, the last one created answers.
 ///
-/// A key is taken (the handler returns true) only when it was used: a typed
-/// character that is not a shortcut, Home, End. Space, arrows, Page keys and
-/// anything with Ctrl, Alt or Meta go on to their owners.
+/// Every handler on [HardwareKeyboard] and then the focus tree see each key;
+/// returning true only tells the engine the key was handled. So the scroller
+/// acts only on what it owns: a typed character that is not a shortcut, and
+/// Home / End when focus is on the list or nowhere in particular ([homeEndOk]),
+/// never when a widget that uses them (a tab bar) has focus. Space, arrows, Page
+/// keys and anything with Ctrl, Alt or Meta are left alone.
 class KFastScrollKeys {
   KFastScrollKeys({
     required this.canAct,
+    required this.homeEndOk,
     required this.ignored,
     required this.search,
     required this.onFound,
@@ -30,6 +35,9 @@ class KFastScrollKeys {
 
   /// Route current, page visible, focus not in a text field or a dialog.
   final bool Function() canAct;
+
+  /// Focus is where Home / End mean "the list".
+  final bool Function() homeEndOk;
 
   /// Characters left alone (compared in lower case).
   final Set<String> Function() ignored;
@@ -62,7 +70,7 @@ class KFastScrollKeys {
     if (kb.isControlPressed || kb.isAltPressed || kb.isMetaPressed) {
       return false;
     }
-    if (!kb.isShiftPressed) {
+    if (!kb.isShiftPressed && homeEndOk()) {
       if (event.logicalKey == LogicalKeyboardKey.home) {
         onHome();
         return true;
@@ -88,17 +96,24 @@ class KFastScrollKeys {
     _buffer += ch;
     final prefix = _buffer;
     final generation = ++_generation;
+    // No reset while the answer is pending: a slow search must not be dropped.
     _reset?.cancel();
-    _reset = Timer(KMotion.typeAheadReset, _clear);
     int? index;
     try {
       index = await find(prefix);
-    } catch (_) {
-      // A failed search reads as "nothing found"; typing goes on.
-      index = null;
+    } catch (e, s) {
+      // A failed search reads as "nothing found" and typing goes on, but the
+      // error is reported, not lost.
+      FlutterError.reportError(
+        FlutterErrorDetails(exception: e, stack: s, library: 'kanaru_ui'),
+      );
     }
-    // A newer key, the reset or dispose made this answer stale.
+    // A newer key or dispose made this answer stale.
     if (_disposed || generation != _generation) return;
+    // The page lost the keyboard meanwhile (a dialog, Search, a text field):
+    // do not jump or take focus from it.
+    if (!canAct()) return _clear();
+    _reset = Timer(KMotion.typeAheadReset, _clear);
     if (index != null) onFound(index);
     onTip(prefix, index != null);
   }

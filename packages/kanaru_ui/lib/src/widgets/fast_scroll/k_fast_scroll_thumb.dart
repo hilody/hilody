@@ -7,6 +7,7 @@ import '../../layout/k_page_bleed.dart';
 import '../../tokens/k_space.dart';
 import 'k_fast_scroll_bubble.dart';
 import 'k_fast_scroll_thumb_gesture.dart';
+import 'k_fast_scroll_slider.dart';
 import 'k_fast_scroll_thumb_face.dart';
 import 'k_fast_scroll_thumb_painter.dart';
 
@@ -65,9 +66,9 @@ class _KFastScrollThumbState extends State<KFastScrollThumb> {
     _held,
     _dragging,
   ]);
-  double _startPixels = 0;
+  double _y = 0; // top of the thumb now
+  double _downY = 0; // where it was when the finger landed
   double _travel = 1;
-  double _max = 1;
 
   ScrollPosition? get _position => widget.controller.positions.length == 1
       ? widget.controller.position
@@ -87,11 +88,25 @@ class _KFastScrollThumbState extends State<KFastScrollThumb> {
     if (!dragged && !cancelled) widget.onTap();
   }
 
+  /// The thumb is gone (the list got short, the scroller was disabled) while
+  /// a finger was on it: its recogniser dies without telling, so end the
+  /// hold here, after the frame.
+  Widget _gone() {
+    if (_held.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _held.value) _end(dragged: true, cancelled: true);
+      });
+    }
+    return const SizedBox.shrink();
+  }
+
+  /// The finger sets the thumb's place (not a distance from where the list
+  /// was), so the thumb stays under it when the list length changes mid-drag.
   void _drag(double dy) {
     final p = _position;
     if (p == null || _travel <= 0) return;
-    final target = (_startPixels + dy / _travel * _max).clamp(0.0, _max);
-    widget.controller.jumpTo(target);
+    final f = ((_downY + dy) / _travel).clamp(0.0, 1.0);
+    widget.controller.jumpTo(f * p.maxScrollExtent);
   }
 
   Map<Type, GestureRecognizerFactory> get _gestures => {
@@ -100,7 +115,7 @@ class _KFastScrollThumbState extends State<KFastScrollThumb> {
           KFastScrollThumbRecognizer.new,
           (r) => r
             ..onDown = () {
-              _startPixels = _position?.pixels ?? 0;
+              _downY = _y;
               _held.value = true;
               widget.onHold(true);
             }
@@ -127,17 +142,14 @@ class _KFastScrollThumbState extends State<KFastScrollThumb> {
         listenable: _merged,
         builder: (context, _) {
           final p = _position;
-          if (p == null || !p.hasContentDimensions) {
-            return const SizedBox.shrink();
-          }
+          if (p == null || !p.hasContentDimensions) return _gone();
           final max = p.maxScrollExtent;
           if (max <= 0 || max < (widget.minScreens - 1) * p.viewportDimension) {
-            return const SizedBox.shrink();
+            return _gone();
           }
           const hit = KFastScrollThumbMetrics.hitHeight;
-          _max = max;
           _travel = math.max(0, box.maxHeight - bottom - hit);
-          final y = _travel * (p.pixels / max).clamp(0.0, 1.0);
+          final y = _y = _travel * (p.pixels / max).clamp(0.0, 1.0);
           final shown = widget.shown.value;
           final label = widget.labelAt(0);
           return Stack(
@@ -147,22 +159,11 @@ class _KFastScrollThumbState extends State<KFastScrollThumb> {
                 top: y,
                 width: KFastScrollThumbMetrics.hitWidth,
                 height: hit,
-                child: Semantics(
-                  container: true,
-                  slider: true,
+                child: KFastScrollSlider(
                   label: widget.semanticLabel,
-                  value: label,
-                  // Value and both neighbours go together; at an end the
-                  // neighbour is the group itself.
-                  increasedValue: label == null
-                      ? null
-                      : widget.labelAt(1) ?? label,
-                  decreasedValue: label == null
-                      ? null
-                      : widget.labelAt(-1) ?? label,
-                  onIncrease: label == null ? null : () => widget.onStep(1),
-                  onDecrease: label == null ? null : () => widget.onStep(-1),
-                  onDidGainAccessibilityFocus: widget.onReveal,
+                  labelAt: widget.labelAt,
+                  onStep: widget.onStep,
+                  onReveal: widget.onReveal,
                   child: IgnorePointer(
                     ignoring: !shown,
                     child: RawGestureDetector(
@@ -180,9 +181,10 @@ class _KFastScrollThumbState extends State<KFastScrollThumb> {
                 Positioned(
                   right: shift + KFastScrollThumbMetrics.hitWidth + KSpace.x2,
                   top: y + hit / 2,
-                  // Centred on the thumb whatever the drop's height.
+                  // The drop's bottom, its sharp corner, sits at the thumb's
+                  // middle whatever its height.
                   child: FractionalTranslation(
-                    translation: const Offset(0, -0.5),
+                    translation: const Offset(0, -1),
                     child: ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
                       child: KFastScrollBubble(label: label),
