@@ -222,10 +222,6 @@ final queueLeftProvider = Provider.autoDispose<QueueLeft?>((ref) {
   );
 });
 
-/// Repeat one is on. The end-of-queue timer stops only when the last entry
-/// ends, so under repeat one it is no countdown while an earlier entry plays
-/// (that entry never ends); on the last entry it stops after this play. See
-/// [queueStopsAfterThis] and [queueBarTime].
 /// Repeat one on the last entry (or the only one): the timer stops after this
 /// play, so the dialog says so and counts this song down.
 bool queueStopsAfterThis(QueueLeft queue, {required bool repeatsOne}) =>
@@ -238,6 +234,10 @@ Duration? queueBarTime(QueueLeft queue, {required bool repeatsOne}) =>
     ? null
     : queue.time;
 
+/// Repeat one is on. The end-of-queue timer stops only when the last entry
+/// ends, so under repeat one it is no countdown while an earlier entry plays
+/// (that entry never ends); on the last entry it stops after this play. See
+/// [queueStopsAfterThis] and [queueBarTime].
 final queueRepeatsOneProvider = Provider.autoDispose<bool>(
   (ref) => ref.watch(
     queueViewProvider.select((v) => v.value?.repeat == RepeatMode.one),

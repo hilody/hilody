@@ -191,7 +191,11 @@ class PluginFiles {
         return null;
       }
       return await file.readAsBytes();
-    } on FileSystemException {
+    } on FileSystemException catch (e) {
+      // Kind only: logs carry no paths or ids.
+      _log.fine(
+        'Plugin asset not read: ${e.osError?.errorCode ?? e.runtimeType}',
+      );
       return null;
     }
   }

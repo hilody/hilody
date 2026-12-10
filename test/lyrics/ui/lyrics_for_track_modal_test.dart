@@ -109,7 +109,8 @@ Future<_Setup> _open(
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
-  Widget openerPage(BuildContext context) => Scaffold(
+  Widget openerPage(BuildContext context, String route) => Scaffold(
+    key: ValueKey('page $route'),
     body: Center(
       child: TextButton(
         onPressed: () => showLyricsForTrack(
@@ -123,8 +124,11 @@ Future<_Setup> _open(
   );
   final router = GoRouter(
     routes: [
-      GoRoute(path: '/', builder: (context, _) => openerPage(context)),
-      GoRoute(path: '/below', builder: (context, _) => openerPage(context)),
+      GoRoute(path: '/', builder: (context, _) => openerPage(context, '/')),
+      GoRoute(
+        path: '/below',
+        builder: (context, _) => openerPage(context, '/below'),
+      ),
       GoRoute(
         path: lyricsSettingsLocation,
         builder: (_, _) => const Scaffold(body: Text('settings page')),
@@ -335,7 +339,11 @@ void main() {
     navigator.pop();
     WidgetsBinding.instance.addPostFrameCallback((_) => navigator.pop());
     await tester.pumpAndSettle();
-    expect(find.text('open'), findsOneWidget, reason: 'page below stays');
+    expect(
+      find.byKey(const ValueKey('page /below')),
+      findsOneWidget,
+      reason: 'page below stays',
+    );
     expect(setup.location, '/below');
   });
 

@@ -109,8 +109,15 @@ void main() {
   });
 
   test('geometry and colors match the scalable SVG icon', () {
+    // Walk up from this test file (not the cwd) to the repo root.
+    var root = File.fromUri(Platform.script).parent;
+    while (!Directory('${root.path}/packaging').existsSync()) {
+      final up = root.parent;
+      if (up.path == root.path) fail('repo root with packaging/ not found');
+      root = up;
+    }
     final svg = File(
-      '../../packaging/linux/icons/hicolor/scalable/apps/'
+      '${root.path}/packaging/linux/icons/hicolor/scalable/apps/'
       'io.github.hilody.hilody.svg',
     ).readAsStringSync();
     for (final literal in [

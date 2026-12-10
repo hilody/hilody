@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -64,8 +66,6 @@ Future<_Rig> _pump(WidgetTester tester) async {
   await tester.pumpAndSettle();
   return _Rig(nav.currentState!, probe);
 }
-
-void unawaited(Future<void> f) {}
 
 void main() {
   testWidgets('closes once whatever asks first', (tester) async {
