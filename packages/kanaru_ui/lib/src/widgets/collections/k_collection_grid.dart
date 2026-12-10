@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
 import '../../tokens/k_space.dart';
+import '../fast_scroll/k_fast_scroll_target.dart';
 
 /// Sliver grid whose column count follows the width: as many columns as fit
 /// tiles of at least [mobileMinTileWidth] (mobile shell) or
@@ -25,6 +26,7 @@ class KCollectionGrid extends StatelessWidget {
     this.desktopMinTileWidth,
     this.maxTileWidth,
     this.onLayout,
+    this.fastScrollTarget,
     this.tileAspect = 1,
     this.footerExtent = 0,
     this.spacing = KSpace.x3,
@@ -46,6 +48,10 @@ class KCollectionGrid extends StatelessWidget {
   /// Called after each layout with the first and last index built (cache
   /// extent included), for grids that load their items a page at a time.
   final void Function(int first, int last)? onLayout;
+
+  /// Told the column count and row step after each layout, for a
+  /// `KFastScroller` over this grid. Null: nothing is reported.
+  final KFastScrollTargetController? fastScrollTarget;
   final double tileAspect;
   final double footerExtent;
   final double spacing;
@@ -80,6 +86,13 @@ class KCollectionGrid extends StatelessWidget {
                 spacing,
               );
         final tileWidth = (inner - spacing * (columns - 1)) / columns;
+        final mainAxisExtent = tileWidth * tileAspect + footerExtent;
+        fastScrollTarget?.report(
+          columns: columns,
+          step: mainAxisExtent + spacing,
+          leading: padding.top,
+          itemCount: itemCount,
+        );
         return SliverPadding(
           padding: padding,
           sliver: SliverGrid(
@@ -88,7 +101,7 @@ class KCollectionGrid extends StatelessWidget {
               crossAxisCount: columns,
               mainAxisSpacing: spacing,
               crossAxisSpacing: spacing,
-              mainAxisExtent: tileWidth * tileAspect + footerExtent,
+              mainAxisExtent: mainAxisExtent,
             ),
           ),
         );

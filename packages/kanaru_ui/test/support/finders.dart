@@ -2,6 +2,9 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
+import 'package:kanaru_ui/src/widgets/fast_scroll/k_fast_scroll_bubble.dart';
+import 'package:kanaru_ui/src/widgets/fast_scroll/k_fast_scroll_flash.dart';
+import 'package:kanaru_ui/src/widgets/fast_scroll/k_fast_scroll_row_focus.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Finds a [KIconButton] by its tooltip text. `find.byTooltip` cannot: the
@@ -113,3 +116,27 @@ SemanticsFinder byEnabledState(String label, {required bool enabled}) =>
 /// bottom (rows remain below). Each is in the tree only while its fade is on.
 Finder get cappedTopFade => find.byKey(KCappedList.topFadeKey);
 Finder get cappedBottomFade => find.byKey(KCappedList.bottomFadeKey);
+
+/// The slider node of a [KFastScroller] thumb, found by its spoken label. In
+/// the tree even while the thumb is hidden.
+Finder byFastScrollSlider(String label) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Semantics &&
+      widget.properties.slider == true &&
+      widget.properties.label == label,
+  description: 'fast scroll slider "$label"',
+);
+
+/// The group bubble beside the thumb ([label] null: any); in the tree only
+/// while the thumb is dragged.
+Finder byFastScrollBubble([String? label]) => find.byWidgetPredicate(
+  (widget) =>
+      widget is KFastScrollBubble && (label == null || widget.label == label),
+  description: 'fast scroll bubble ${label ?? ''}',
+);
+
+/// The tint of the row a jump landed on; in the tree only while it shows.
+Finder get byFastScrollFlash => find.byType(KFastScrollFlash);
+
+/// The ring on a row that has keyboard focus by proxy; in the tree only then.
+Finder get byFastScrollRing => find.byType(KFastScrollRing);

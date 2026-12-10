@@ -58,6 +58,8 @@ enforced by the gate. This file covers the rest.
   use `SelectionRow` (text row: `KCheckMark` at the start; icon row: tint only, plain tick on the right when `multi` or `alikeOptions`) / `showSelectionPicker` (no radios); a choice needing
   confirmation goes through `confirm:`, never pop-then-ask. `kanaru_ui` has no
   music types; app covers wrap `KCover`.
+- Long lists get fast scrolling from `KFastScroller` (`kanaru_ui`); no
+  `Scrollbar(` / `RawScrollbar(` outside `packages/kanaru_ui`.
 - Errors: expected failures are values (`Result`, sealed `Ok`/`Err` in
   `foundation/result.dart`); unexpected ones propagate and are logged with
   `package:logging`. No silent catches.

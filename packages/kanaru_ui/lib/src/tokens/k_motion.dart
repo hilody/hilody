@@ -53,6 +53,12 @@ abstract final class KMotion {
   /// fades in and out over [fast].
   static const Duration flash = Duration(milliseconds: 600);
 
+  /// Quiet time after the last scroll before the fast-scroll thumb hides.
+  static const Duration fastScrollHideDelay = Duration(milliseconds: 1500);
+
+  /// Pause in typing after which the type-ahead prefix starts over.
+  static const Duration typeAheadReset = Duration(seconds: 1);
+
   /// `KCheckMark` off -> on: disc pops in, tick draws, one pulse ring.
   static const Duration checkOn = Duration(milliseconds: 480);
 
