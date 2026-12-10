@@ -167,11 +167,22 @@ void _ringOnScreen() {
     'within 0.12 of $want',
   );
 
+  /// Sets the highlight strategy for one test and puts `automatic` back.
+  void useHighlight(FocusHighlightStrategy strategy) {
+    FocusManager.instance.highlightStrategy = strategy;
+    addTearDown(
+      () => FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.automatic,
+    );
+  }
+
   testWidgets('Tab to play, Space opens the track: the ring is on screen', (
     tester,
   ) async {
+    useHighlight(FocusHighlightStrategy.alwaysTraditional);
     final host = await pausedOnQueue(tester);
     final before = await ringPixel(tester);
+    expect(before, isNot(near(onSurfaceOf(tester))));
     await tabToPlay(tester);
     // Idle and focused: the filled disc's own focus look, no ring.
     expect(await ringPixel(tester), before);
@@ -190,6 +201,7 @@ void _ringOnScreen() {
   testWidgets('a load that starts while play is focused shows the ring', (
     tester,
   ) async {
+    useHighlight(FocusHighlightStrategy.alwaysTraditional);
     final host = await pausedOnQueue(tester);
     await tabToPlay(tester);
     // The next song opens from elsewhere (a row, a media key).
@@ -201,8 +213,10 @@ void _ringOnScreen() {
   });
 
   testWidgets('a mouse click on play shows no ring', (tester) async {
+    useHighlight(FocusHighlightStrategy.automatic);
     final host = await pausedOnQueue(tester);
     final before = await ringPixel(tester);
+    expect(before, isNot(near(onSurfaceOf(tester))));
     await tester.runAsync(() async {
       await tester.tap(find.byType(KPlayButton), kind: PointerDeviceKind.mouse);
       await host.h.settle();
