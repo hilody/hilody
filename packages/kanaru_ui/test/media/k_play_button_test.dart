@@ -354,6 +354,36 @@ void main() {
     expect(rendered(), 0);
   });
 
+  testWidgets('plain: the shape is 32 for a 24 and for a 32 icon', (
+    tester,
+  ) async {
+    for (final icon in [24.0, 32.0]) {
+      await tester.pumpWidget(
+        host(
+          Center(
+            child: KPlayButton(
+              playing: true,
+              loading: true,
+              iconSize: icon,
+              tooltip: 'Tạm dừng',
+              onPressed: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final shape = tester.getSize(
+        find
+            .descendant(
+              of: find.byType(KPlayButton),
+              matching: find.byType(CustomPaint),
+            )
+            .first,
+      );
+      expect(shape, const Size(32, 32), reason: 'icon $icon');
+    }
+  });
+
   testWidgets('loading runs frames, and stops after the settle', (
     tester,
   ) async {

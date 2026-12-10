@@ -1,6 +1,26 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
+import '../tokens/k_icon_size.dart';
 import '../tokens/k_shape.dart';
+import '../tokens/k_space.dart';
+
+/// Diameter of the busy shape that replaces a glyph: a fixed
+/// [KIconSize.lg], but never wider than the button (glyph plus horizontal
+/// [padding]).
+double busyShapeDiameter(
+  double size, [
+  EdgeInsetsGeometry padding = const EdgeInsets.symmetric(
+    horizontal: KSpace.x2,
+  ),
+]) => math.min(
+  KIconSize.lg,
+  size + padding.resolve(TextDirection.ltr).horizontal,
+);
+
+/// Gap between a busy shape and its focus ring.
+const double busyRingGap = 3;
 
 /// What a `KIconButton` draws: the glyph under a focus ring box. The box is
 /// always in the tree; [ring] only sets its border colour (transparent when
@@ -17,6 +37,7 @@ class KIconButtonFace extends StatelessWidget {
     this.circle = false,
     this.fill,
     this.busy = false,
+    this.busyShape = 0,
   });
 
   final IconData? icon;
@@ -34,9 +55,12 @@ class KIconButtonFace extends StatelessWidget {
   final bool circle;
   final Color? fill;
 
-  /// A round ring outside a busy shape a third larger than the glyph; the
+  /// A round ring outside a busy shape ([busyShapeDiameter]); the
   /// layout size stays that of the plain box.
   final bool busy;
+
+  /// Diameter of the busy shape ([busyShapeDiameter]).
+  final double busyShape;
 
   @override
   Widget build(BuildContext context) {
@@ -63,8 +87,7 @@ class KIconButtonFace extends StatelessWidget {
       );
     }
     if (busy) {
-      const gap = 3.0;
-      final out = size / 6 + gap;
+      final out = (busyShape + 2 * busyRingGap - size) / 2;
       return Stack(
         clipBehavior: Clip.none,
         children: [

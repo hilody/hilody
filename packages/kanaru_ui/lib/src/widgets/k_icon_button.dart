@@ -138,7 +138,7 @@ class KIconButton extends StatefulWidget {
   /// gives "Lọc, 3 đang bật"); the caller localises it.
   final String? badgeSemanticLabel;
 
-  /// The glyph may be replaced by a busy shape a third larger (the play
+  /// The glyph may be replaced by a busy shape of 32 dp (the play
   /// button while a track loads). The keyboard focus ring is then a round
   /// 2 px `onSurface` ring outside that shape, and the layout is the same
   /// with or without the shape.
@@ -214,6 +214,7 @@ class _KIconButtonState extends State<KIconButton>
       pressed: _pulse.value,
       focused: _ring,
       emphasis: widget.emphasis,
+      busy: widget.busy,
     );
     final hasBadge = (widget.badgeCount ?? 0) > 0 || widget.badgeDot;
     final base = widget.semanticLabel ?? widget.tooltip;
@@ -276,6 +277,7 @@ class _KIconButtonState extends State<KIconButton>
                         ? (widget.busy ? scheme.onSurface : scheme.primary)
                         : null,
                     busy: widget.busy,
+                    busyShape: busyShapeDiameter(widget.size, widget.padding),
                     child: widget.child,
                   ),
                 ),

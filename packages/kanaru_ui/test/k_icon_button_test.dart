@@ -914,4 +914,64 @@ void main() {
       expect(tester.getSize(find.text('9+')).width, greaterThan(small.width));
     });
   });
+
+  group('busy', () {
+    Widget busyButton({required bool busy}) => Center(
+      child: KIconButton(
+        icon: Icons.add,
+        tooltip: 'Add',
+        busy: busy,
+        autofocus: true,
+        onPressed: () {},
+      ),
+    );
+
+    testWidgets('the layout size does not change', (tester) async {
+      await tester.pumpWidget(host(busyButton(busy: false)));
+      final idle = tester.getSize(find.byType(KIconButton));
+      await tester.pumpWidget(host(busyButton(busy: true)));
+      expect(tester.getSize(find.byType(KIconButton)), idle);
+    });
+
+    testWidgets('one round onSurface ring when focused', (tester) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      await tester.pumpWidget(host(busyButton(busy: true)));
+      await tester.pump();
+      final onSurface = scheme(tester).onSurface;
+      final rings = find
+          .descendant(
+            of: find.byType(KIconButton),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is DecoratedBox &&
+                  w.decoration is BoxDecoration &&
+                  (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+                  (w.decoration as BoxDecoration).border?.top.color ==
+                      onSurface,
+            ),
+          )
+          .evaluate();
+      expect(rings, hasLength(1));
+      final box = tester.getRect(find.byType(KIconButton));
+      final ring = tester.getRect(find.byWidget(rings.single.widget));
+      // 32 dp shape plus a 3 dp gap each side.
+      expect(ring.width, 32 + 2 * 3);
+      expect(ring.center, box.center);
+    });
+
+    testWidgets('hover keeps the glyph onPrimary', (tester) async {
+      await tester.pumpWidget(host(busyButton(busy: true)));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(KIconButton)));
+      await tester.pump();
+      expect(glyphColor(tester), scheme(tester).onPrimary);
+    });
+  });
 }

@@ -6,22 +6,21 @@ import 'package:material_ui/material_ui.dart';
 import '../../icons/k_icons.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_motion.dart';
-import '../../tokens/k_space.dart';
 import '../k_icon_button.dart';
+import '../k_icon_button_face.dart' show busyShapeDiameter;
 
 part 'k_play_loading_shape.dart';
 
 /// Play / pause button. While [loading] (the player's "shown" state: the delay
 /// is counted by the caller) the disc itself changes shape, blank inside and
 /// without an icon. A button without a disc (the mini player) shows a shape
-/// a third larger than its icon in place of the icon.
+/// a fixed 32 dp in place of the icon.
 ///
 /// Looks: plain (a [KIconButton], the default) or [filled] (the Material
 /// disc, optionally [size] square). The shape is drawn under the icon and
 /// has no layout size of its own; it takes no taps. In the filled look it
-/// stays inside the disc box. In the plain look it is a third larger than
-/// the icon, at most as wide as the button, and so may be taller than the
-/// button's box. Its ticker runs only while loading and on screen. With
+/// stays inside the disc box. In the plain look it is a fixed 32 dp, at most as wide as
+/// the button, so it may be taller than the button's box. Its ticker runs only while loading and on screen. With
 /// reduced motion one shape stands still and the icon stays on top of it.
 class KPlayButton extends StatefulWidget {
   const KPlayButton({
@@ -222,8 +221,7 @@ class _KPlayButtonState extends State<KPlayButton>
 
   Widget _plain(Widget icon, String label, bool shown, ColorScheme scheme) {
     final s = widget.iconSize ?? KIconSize.md;
-    // A third larger than the icon, but never wider than the button.
-    final diameter = math.min(s * 4 / 3, s + 2 * KSpace.x2);
+    final diameter = busyShapeDiameter(s);
     final grow = (diameter - s) / 2;
     return KIconButton(
       tooltip: widget.tooltip,
@@ -232,8 +230,6 @@ class _KPlayButtonState extends State<KPlayButton>
       size: s,
       // Only while the shape shows: idle focus looks as it always did.
       busy: shown,
-      // The icon sits on the primary shape while it shows.
-      color: shown ? scheme.onPrimary : null,
       child: SizedBox.square(
         key: _plainGlyphKey,
         dimension: s,
