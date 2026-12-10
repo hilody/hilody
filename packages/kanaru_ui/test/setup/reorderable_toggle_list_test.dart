@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -24,6 +26,12 @@ Widget _list(
   ),
 );
 
+/// The visible hover tooltips of the handles (not in semantics: the handle's
+/// own label is the spoken name).
+final _dragTooltips = find.byWidgetPredicate(
+  (w) => w is Tooltip && w.message == 'Drag to reorder',
+);
+
 void main() {
   for (final (name, brightness, scale) in hostVariants) {
     testWidgets('renders handles and switches ($name)', (tester) async {
@@ -40,6 +48,25 @@ void main() {
       expect(find.byType(KSwitch), findsNWidgets(3));
     });
   }
+
+  testWidgets('each handle is one semantics node without a tap action', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(host(_list({'songs', 'albums'})));
+    // Every node that names the handle, by label or tooltip.
+    final named = find.semantics.byPredicate((node) {
+      final data = node.getSemanticsData();
+      return data.label == 'Drag to reorder' ||
+          data.tooltip == 'Drag to reorder';
+    });
+    expect(named, findsNWidgets(3));
+    for (final node in named.evaluate()) {
+      expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isFalse);
+    }
+    handle.dispose();
+  });
 
   testWidgets('toggling a row reports its value', (tester) async {
     useWindow(tester, const Size(400, 800));
@@ -89,10 +116,10 @@ void main() {
     expect(moves, [(0, 1)]);
   });
 
-  testWidgets('the handle has a tooltip and a spoken label', (tester) async {
+  testWidgets('the handle has a hover tooltip', (tester) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(host(_list({'songs'})));
-    expect(find.byTooltip('Drag to reorder'), findsNWidgets(3));
+    expect(_dragTooltips, findsNWidgets(3));
   });
 
   testWidgets('a tap on the handle does not toggle the row', (tester) async {
@@ -147,7 +174,7 @@ void main() {
         tester.getSemantics(find.byType(KSwitch)),
         isSemantics(hasToggledState: true, isToggled: true, hasTapAction: true),
       );
-      expect(find.byTooltip('Drag to reorder'), findsOneWidget);
+      expect(_dragTooltips, findsOneWidget);
     });
 
     testWidgets('keepOneOn false lets the only row go off', (tester) async {
