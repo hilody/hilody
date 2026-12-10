@@ -46,6 +46,12 @@ List<Override> _sources(List<LyricsSource> installed, {bool loaded = true}) => [
   ),
 ];
 
+/// The drag handles (their hover tooltip; the handle's spoken name is its
+/// own semantics label).
+final _dragHandles = find.byWidgetPredicate(
+  (w) => w is Tooltip && w.message == 'Drag to reorder',
+);
+
 Future<SettingsHarness> _open(
   WidgetTester tester,
   List<LyricsSource> installed, {
@@ -234,7 +240,7 @@ void main() {
       _src(2, name: 'Beta'),
       _src(3, name: 'Gamma'),
     ]);
-    final handle = find.byTooltip('Drag to reorder').at(1);
+    final handle = _dragHandles.at(1);
     final gesture = await tester.startGesture(tester.getCenter(handle));
     await tester.pump(const Duration(milliseconds: 100));
     await gesture.moveBy(const Offset(0, 150));
@@ -476,7 +482,7 @@ void main() {
         _src(1, name: 'LRCLIB'),
         _src(2, name: 'Other'),
       ]);
-      final handle = find.byTooltip('Drag to reorder').first;
+      final handle = _dragHandles.first;
       final gesture = await tester.startGesture(tester.getCenter(handle));
       await tester.pump(const Duration(milliseconds: 100));
       await gesture.moveBy(const Offset(0, 60));
@@ -496,7 +502,7 @@ void main() {
         _src(1, name: 'LRCLIB'),
         _src(2, name: 'Other'),
       ]);
-      final handle = find.byTooltip('Drag to reorder').at(1);
+      final handle = _dragHandles.at(1);
       final gesture = await tester.startGesture(tester.getCenter(handle));
       await tester.pump(const Duration(milliseconds: 100));
       await gesture.moveBy(const Offset(0, -60));
