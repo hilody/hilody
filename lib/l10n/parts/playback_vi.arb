@@ -3,6 +3,17 @@
   "playbackNavQueue": "Hàng đợi",
   "playbackPlay": "Phát",
   "playbackPause": "Tạm dừng",
+  "playbackPauseLoading": "Tạm dừng, đang tải",
+  "playbackLoadingText": "Đang tải…",
+  "playbackRowLoading": "đang tải",
+  "playbackAnnounceLoading": "Đang tải {title}",
+  "@playbackAnnounceLoading": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "playbackNext": "Bài tiếp",
   "playbackPrevious": "Bài trước",
   "playbackShuffle": "Trộn bài",

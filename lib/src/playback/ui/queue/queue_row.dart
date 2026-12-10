@@ -12,6 +12,7 @@ import '../../../media/domain/track_lines.dart';
 import '../../domain/queue_state.dart';
 import '../../state/playback_providers.dart';
 import '../../state/queue_row_infos.dart';
+import '../play_mark_for.dart';
 import '../track_block.dart';
 import '../track_cover.dart';
 import '../track_row_cover.dart';
@@ -171,7 +172,12 @@ class _QueueRowState extends ConsumerState<QueueRow> {
               ),
             ),
       current: role == QueueRowRole.current,
-      currentLabel: l10n.playbackNowPlaying,
+      currentLabel: currentRowLabel(
+        ref,
+        current: role == QueueRowRole.current,
+        playingLabel: l10n.playbackNowPlaying,
+        loadingLabel: l10n.playbackRowLoading,
+      ),
       // A locked row is simply dimmed, like one already played.
       dimmed: role == QueueRowRole.played || block != null,
       selected: selected,

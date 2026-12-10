@@ -884,6 +884,30 @@ abstract class AppLocalizations {
   /// **'Pause'**
   String get playbackPause;
 
+  /// No description provided for @playbackPauseLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause, loading'**
+  String get playbackPauseLoading;
+
+  /// No description provided for @playbackLoadingText.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get playbackLoadingText;
+
+  /// No description provided for @playbackRowLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'loading'**
+  String get playbackRowLoading;
+
+  /// No description provided for @playbackAnnounceLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading {title}'**
+  String playbackAnnounceLoading(String title);
+
   /// No description provided for @playbackNext.
   ///
   /// In en, this message translates to:

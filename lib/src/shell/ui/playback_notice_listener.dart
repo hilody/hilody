@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -14,6 +15,7 @@ import '../../playback/domain/repeat_mode.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../screens/plugins/plugin_paths.dart';
 import '../../foundation/format/duration_clock.dart';
+import 'playback_loading_announcer.dart';
 import 'repeat_notice_toast.dart';
 
 final _log = Logger('PlaybackNotice');
@@ -85,7 +87,32 @@ class PlaybackNoticeListenerState
     // The wait it tells about is over (sound came, pause, stop): hide it.
     _loadingSub = controller.loading.listen((l) {
       if (l.kind == LoadingKind.none) _closeSlow();
+      _announcer.onLoading(l);
     });
+  }
+
+  /// Speaks "Loading {title}" for the load that is shown (see
+  /// [PlaybackLoadingAnnouncer]). Built on first use from the shell's view.
+  late final PlaybackLoadingAnnouncer _announcer = _makeAnnouncer();
+
+  PlaybackLoadingAnnouncer _makeAnnouncer() {
+    final view = View.of(context);
+    final direction = Directionality.of(context);
+    return PlaybackLoadingAnnouncer(
+      title: () => currentTrackTitle(ref),
+      say: (title) {
+        if (!mounted) return;
+        final text = AppLocalizations.of(context)
+            .playbackAnnounceLoading(title);
+        unawaited(
+          SemanticsService.sendAnnouncement(view, text, direction).catchError((
+            Object e,
+          ) {
+            _log.fine('announce failed: ${e.runtimeType}');
+          }),
+        );
+      },
+    );
   }
 
   void _showSlow(SourceSlow notice) {
