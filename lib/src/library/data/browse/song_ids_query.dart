@@ -7,6 +7,7 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../domain/browse/sort_order.dart';
 import 'scope_sql.dart';
+import 'section_rank_sql.dart';
 
 /// Ids of the visible tracks of [scope], ordered by [sort], narrowed by the
 /// text [filter] (every whitespace-separated token, accents ignored, must
@@ -96,6 +97,13 @@ void _filter(SqlWhere w, String filter) {
 String _nullsLast(String col, bool desc) =>
     '($col IS NULL), $col${desc ? ' DESC' : ''}';
 
+/// Name column: NULLs last, then the `#` group rank, then the text. Z to A
+/// reverses rank and text, so `#` ends up last.
+String _nameNullsLast(String col, bool desc) {
+  final dir = desc ? ' DESC' : '';
+  return '($col IS NULL), ${sectionRankSql(col)}$dir, $col$dir';
+}
+
 String _orderBy(SortOrder sort) {
   final terms = [
     for (final spec in sort.specs) _term(spec.criterion, spec.descending),
@@ -106,9 +114,11 @@ String _orderBy(SortOrder sort) {
 
 String _term(SortCriterion criterion, bool d) {
   return switch (criterion) {
-    SortCriterion.title => 't.title_sort${d ? ' DESC' : ''}',
-    SortCriterion.artist => _nullsLast('t.artist_search', d),
-    SortCriterion.album => _nullsLast('t.album_search', d),
+    SortCriterion.title =>
+      '${sectionRankSql('t.title_sort')}${d ? ' DESC' : ''}, '
+          't.title_sort${d ? ' DESC' : ''}',
+    SortCriterion.artist => _nameNullsLast('t.artist_search', d),
+    SortCriterion.album => _nameNullsLast('t.album_search', d),
     SortCriterion.year => _nullsLast('t.year', d),
     SortCriterion.dateAdded => 't.added_at${d ? ' DESC' : ''}',
     SortCriterion.playCount => 'coalesce(ps.play_count, 0)${d ? ' DESC' : ''}',

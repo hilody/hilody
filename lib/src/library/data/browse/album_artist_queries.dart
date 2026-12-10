@@ -6,6 +6,7 @@ import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/song_scope.dart';
 import '../playlists/playlist_sql.dart' show jsonEach, jsonList;
 import 'scope_sql.dart';
+import 'section_rank_sql.dart';
 
 /// Albums of visible tracks that have an album tag, ordered by the stored
 /// album sort key (then key), so a title sort needs no folding.
@@ -137,9 +138,10 @@ List<List<String>> _albumPairs(List<String> keys) => [
       [jsonList(onlyPairs)],
     );
   }
+  final name = '${sectionRankSql('MIN(t.album_search)')}, MIN(t.album_search)';
   final order = newestFirst
-      ? '(MAX(t.year) IS NULL), MAX(t.year) DESC, MIN(t.album_search)'
-      : 'MIN(t.album_search)';
+      ? '(MAX(t.year) IS NULL), MAX(t.year) DESC, $name'
+      : name;
   return (
     sql:
         'SELECT t.album_artist_key AS artist_key, '

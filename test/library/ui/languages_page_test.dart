@@ -117,9 +117,11 @@ void main() {
       await tester.pump();
       expect(_rows(tester).last, 'Unknown');
     }
+    // Last order set was Z→A: the `#` block (日本語) sorts last, before
+    // "unknown".
     expect(_rows(tester), [
-      '日本語 · Japanese',
       'Tiếng Việt · Vietnamese',
+      '日本語 · Japanese',
       'Unknown',
     ]);
     await unmountApp(tester);

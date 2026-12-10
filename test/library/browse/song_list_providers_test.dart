@@ -417,8 +417,8 @@ void main() {
     });
 
     test('genres sort by code point, not UTF-16 unit', () async {
-      // U+FF2A (fullwidth J) is below U+1F3B5 as a code point, above it as
-      // a UTF-16 unit (surrogate 0xD83C).
+      // Both names are in the # group. U+E000 is below U+1F3B5 as a code
+      // point, above it as a UTF-16 unit (surrogate 0xD83C).
       await addLibraryTrack(
         db,
         source: src,
@@ -429,16 +429,101 @@ void main() {
         db,
         source: src,
         locator: '2.flac',
-        genre: '\uFF2A-Pop',
+        genre: '\uE000-Pop',
       );
       final genres = collect(genreSummariesProvider);
       await until(() => genres.isNotEmpty && genres.last.length == 2);
       final byName = (sort: SortOrder.by(SortCriterion.title), filter: '');
       expect(
         c.read(genreListProvider(byName)).requireValue.map((g) => g.name),
-        ['\uFF2A-Pop', '\u{1F3B5} Lo-fi'],
+        ['\uE000-Pop', '\u{1F3B5} Lo-fi'],
       );
     });
+
+    test('artists and genres put the # block first A-Z, last Z-A', () async {
+      var i = 0;
+      for (final (artist, genre) in [
+        ('Abe', 'Pop'),
+        ('\u7c73\u6d25\u7384\u5e2b', '{x}'),
+        ('1975', 'Rock'),
+      ]) {
+        await addLibraryTrack(
+          db,
+          source: src,
+          locator: '${i++}.flac',
+          artists: [artist],
+          genre: genre,
+        );
+      }
+      final artists = collect(artistSummariesProvider);
+      final genres = collect(genreSummariesProvider);
+      await until(
+        () =>
+            artists.isNotEmpty &&
+            artists.last.length == 3 &&
+            genres.isNotEmpty &&
+            genres.last.length == 3,
+      );
+      List<String> artistNames(bool desc) => c
+          .read(
+            artistListProvider((
+              sort: SortOrder.by(SortCriterion.title, descending: desc),
+              filter: '',
+            )),
+          )
+          .requireValue
+          .map((a) => a.name)
+          .toList();
+      List<String> genreNames(bool desc) => c
+          .read(
+            genreListProvider((
+              sort: SortOrder.by(SortCriterion.title, descending: desc),
+              filter: '',
+            )),
+          )
+          .requireValue
+          .map((g) => g.name)
+          .toList();
+      expect(artistNames(false), ['1975', '\u7c73\u6d25\u7384\u5e2b', 'Abe']);
+      expect(artistNames(true), ['Abe', '\u7c73\u6d25\u7384\u5e2b', '1975']);
+      expect(genreNames(false), ['{x}', 'Pop', 'Rock']);
+      expect(genreNames(true), ['Rock', 'Pop', '{x}']);
+    });
+
+    test(
+      'albums by artist: # block first A-Z, last Z-A, no artist last',
+      () async {
+        var i = 0;
+        for (final (album, artist) in [
+          ('A1', 'Abe'),
+          ('A2', '\u7c73\u6d25\u7384\u5e2b'),
+          ('A3', '1975'),
+          ('A4', null),
+        ]) {
+          await addLibraryTrack(
+            db,
+            source: src,
+            locator: '${i++}.flac',
+            album: album,
+            artists: artist == null ? const [] : [artist],
+          );
+        }
+        final seen = collect(albumSummariesProvider);
+        await until(() => seen.isNotEmpty && seen.last.length == 4);
+        List<String> titles(bool desc) => c
+            .read(
+              albumListProvider((
+                sort: SortOrder.by(SortCriterion.artist, descending: desc),
+                filter: '',
+              )),
+            )
+            .requireValue
+            .map((a) => a.title)
+            .toList();
+        expect(titles(false), ['A3', 'A2', 'A1', 'A4']);
+        expect(titles(true), ['A1', 'A2', 'A3', 'A4']);
+      },
+    );
 
     test('artists and genres', () async {
       await addLibraryTrack(
