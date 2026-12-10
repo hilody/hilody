@@ -187,6 +187,7 @@ class _KHexColorFieldState extends State<KHexColorField> {
               padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (stacked) ...[const SizedBox(height: KSpace.x2), label],
@@ -231,6 +232,7 @@ class _KHexColorFieldState extends State<KHexColorField> {
                       ),
                     ],
                   ),
+                  if (stacked) const SizedBox(height: KSpace.x2),
                 ],
               ),
             ),
