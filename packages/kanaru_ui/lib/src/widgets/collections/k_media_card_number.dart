@@ -7,6 +7,7 @@ import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
 import '../k_check_mark.dart';
 import '../k_equalizer_icon.dart';
+import '../media/k_play_mark.dart';
 import '../media/k_cover_number_badge.dart';
 import 'k_row_number_style.dart';
 
@@ -110,7 +111,7 @@ class KMediaCardNumberColumn extends StatelessWidget {
     required this.height,
     required this.ranked,
     required this.current,
-    required this.paused,
+    required this.mark,
     required this.selecting,
     required this.selected,
     required this.hidden,
@@ -126,7 +127,7 @@ class KMediaCardNumberColumn extends StatelessWidget {
   final double height;
   final bool ranked;
   final bool current;
-  final bool paused;
+  final KPlayMark mark;
   final bool selecting;
   final bool selected;
 
@@ -156,7 +157,7 @@ class KMediaCardNumberColumn extends StatelessWidget {
     } else if (current) {
       child = KEqualizerIcon(
         key: const ValueKey('playing'),
-        playing: !paused,
+        mark: mark,
         size: KIconSize.sm,
         color: ink,
       );

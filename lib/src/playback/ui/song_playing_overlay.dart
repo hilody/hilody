@@ -13,6 +13,8 @@ class SongPlayingOverlay extends ConsumerWidget {
   final BorderRadius radius;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      KPlayingOverlay(playing: ref.watch(isPlayingProvider), radius: radius);
+  Widget build(BuildContext context, WidgetRef ref) => KPlayingOverlay(
+    mark: ref.watch(isPlayingProvider) ? KPlayMark.playing : KPlayMark.paused,
+    radius: radius,
+  );
 }

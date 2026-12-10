@@ -282,7 +282,9 @@ class SongTile extends ConsumerWidget {
               position: rank ?? (showNumber ? info.trackNo ?? 0 : null),
               ranked: rank != null,
               positionMax: numberMax,
-              paused: current && !ref.watch(isPlayingProvider),
+              playMark: current && !ref.watch(isPlayingProvider)
+                  ? KPlayMark.paused
+                  : KPlayMark.playing,
               leading: SongTileCover(
                 info: info,
                 current: current,

@@ -10,6 +10,7 @@ import '../../tokens/k_space.dart';
 import '../k_cover.dart';
 import '../k_gap.dart';
 import '../k_icon_button.dart';
+import '../media/k_play_mark.dart';
 import 'k_end_hit_extension.dart';
 import 'k_media_card_frame.dart';
 import 'k_media_card_number.dart';
@@ -64,7 +65,7 @@ class KMediaCard extends StatefulWidget {
     this.position,
     this.ranked = false,
     this.positionMax,
-    this.paused = false,
+    this.playMark = KPlayMark.playing,
     this.circleLeading = false,
     this.top,
     this.bottom,
@@ -126,9 +127,9 @@ class KMediaCard extends StatefulWidget {
   /// lines up (defaults to [position]).
   final int? positionMax;
 
-  /// The [current] row's playback is paused: the number column shows the play
-  /// glyph in place of the bars.
-  final bool paused;
+  /// What the number column shows for the [current] row: dancing bars, still
+  /// low bars while it loads, or the play glyph while it is paused.
+  final KPlayMark playMark;
 
   /// Key of the cover badge (tests and callers find it by this).
   static const Key numberBadgeKey = ValueKey('media-card-number-badge');
@@ -369,7 +370,7 @@ class _KMediaCardState extends State<KMediaCard> {
               height: rowHeight,
               ranked: widget.ranked,
               current: widget.current,
-              paused: widget.paused,
+              mark: widget.playMark,
               selecting: widget.coverMark && widget.selecting,
               selected: widget.coverMark && widget.selected,
               hidden: markOutsideDim,

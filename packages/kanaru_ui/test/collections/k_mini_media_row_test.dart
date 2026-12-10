@@ -285,7 +285,7 @@ void main() {
                   width: 40,
                   height: 40,
                   child: KPlayingOverlay(
-                    playing: true,
+                    mark: KPlayMark.playing,
                     radius: BorderRadius.all(Radius.circular(6)),
                   ),
                 ),

@@ -104,7 +104,7 @@ class OnlineCardRow extends ConsumerWidget {
       position: track ? rank ?? number : null,
       ranked: track && rank != null,
       positionMax: positionMax,
-      paused: paused,
+      playMark: paused ? KPlayMark.paused : KPlayMark.playing,
       circleLeading: card.kind == OnlineCardKind.artist,
       top: duration == null ? null : Text(formatClock(duration)),
       bottom: track

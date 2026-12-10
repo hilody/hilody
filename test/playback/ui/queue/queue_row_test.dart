@@ -237,7 +237,7 @@ void main() {
       );
       expect(find.byType(KEqualizerIcon), findsOneWidget);
       final mark = tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon));
-      expect(mark.playing, isTrue);
+      expect(mark.mark, KPlayMark.playing);
       // The mark is the shared playing overlay: white on the scrim.
       expect(mark.color, Colors.white);
       final soft = scheme.onPrimaryContainer.withValues(
@@ -265,8 +265,8 @@ void main() {
     testWidgets('a paused current row shows the paused mark', (tester) async {
       await pump(tester, playing: false);
       expect(
-        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).playing,
-        isFalse,
+        tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).mark,
+        KPlayMark.paused,
       );
     });
 
