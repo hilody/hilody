@@ -43,6 +43,10 @@ class TrackWindow {
   List<TrackId> _ids = const [];
   Set<TrackId> _idSet = const {};
 
+  /// `TrackId -> index` of [_ids], built on the first [indexOf] after each
+  /// [setIds] (null until then).
+  Map<TrackId, int>? _indexById;
+
   /// Insertion order = least recently used first.
   final LinkedHashMap<TrackId, TrackInfo> _rows = LinkedHashMap();
 
@@ -79,6 +83,7 @@ class TrackWindow {
     _generation++;
     _ids = ids;
     _idSet = ids.toSet();
+    _indexById = null;
     _stale
       ..clear()
       ..addAll(_rows.keys);
@@ -86,6 +91,16 @@ class TrackWindow {
     _failed.clear();
     error = null;
     _pump();
+  }
+
+  /// Index of [id] in the current id list, or -1 when it is not listed. The
+  /// first call after a [setIds] builds the map once (O(n)); later calls are
+  /// O(1).
+  int indexOf(TrackId id) {
+    final map = _indexById ??= {
+      for (var i = _ids.length - 1; i >= 0; i--) _ids[i]: i,
+    };
+    return map[id] ?? -1;
   }
 
   /// The row of `ids[i]`, or null while it is not read (or has no row).

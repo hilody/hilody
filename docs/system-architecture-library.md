@@ -1019,7 +1019,7 @@ The "which group starts where" data a fast scroller needs; no UI and no text
   both runs the id query once.
 - **In-memory lists:** `albumSectionsProvider`, `artistSectionsProvider`,
   `genreSectionsProvider` derive from the sorted list providers (no query);
-  `sectionsOfFlatFolders`, `sectionsOfSubfolders` and
+  `sectionsOfFlatFolders`, `sectionsOfSubfolders` (the folder page uses `sectionsOfLevelRows`, which keeps merged chains) and
   `sectionsOfPlaylistEntries` are plain functions of the list a page already
   holds (those lists live in `ui/`, where state cannot reach). The playlist
   one takes the entries as shown (sorted, filtered, missing ones included).
@@ -1027,6 +1027,58 @@ The "which group starts where" data a fast scroller needs; no UI and no text
   only): the group query costs about as much as the id query itself (a scan of
   the visible rows); `added_at` is the worst bucket when songs were added at
   many distinct 15-minute blocks.
+
+### Fast scroller on the Library tabs
+
+`lib/src/library/ui/browse/{library_fast_scroll,section_labels,fast_scroll_wiring}.dart`,
+`lib/src/library/state/browse/type_ahead_providers.dart`,
+`lib/src/library/data/browse/song_type_ahead_query.dart`,
+`lib/src/library/ui/folders/folder_sections.dart`.
+Songs, Albums, Artists, Genres and Folders (list and grid, flat folder list,
+tree level, an opened flat folder) wrap their scroll view in `KFastScroller`.
+Languages, Playlists, History, the queue, search and Online do not (spec); the
+detail pages are the next change.
+
+- **One wrapper:** `LibraryFastScroll` owns the `ScrollController` and one
+  `KFastScrollTargetController` per list sliver (disposed with the page),
+  hands both to the page's `builder`, and builds the `KFastScroller`: the
+  semantic label, the jump sheet words (`fastScrollSheetTexts`: "Sorted by
+  <first criterion> · N <unit>", count line per `LibraryUnit`), the type-ahead
+  hint (`typeAheadTip` / `typeAheadWhat`), `typeAheadIgnored` (`M`, `[`, `]`
+  belong to the audio shortcuts) and `typeAheadTipInset` (the selection panel
+  inset, desktop only, same `selectionPanelInset` as `SelectionInsetSliver`).
+  Ctrl+F stays Search; the shell is untouched.
+- **Section labels in one place:** `section_labels.dart` turns every
+  `SectionKey` into text and joins the `ListSections` of all targets into
+  `KFastScrollSections` (runs of one label that touch merge, a label that
+  comes back keeps its own cell). The wrapper memoizes the labelled result per
+  identical `ListSections` list and locale, so a rebuild does not walk the
+  groups again.
+- **Rows:** list rows go through `fastScrollRowsSliver` (target +
+  `KFastScrollRowFocus` per row), grids through `fastScrollGrid`
+  (`KCollectionGrid.fastScrollTarget`); `SongSlivers` takes the target itself.
+  The focus ring / flash of a grid covers the row band, as `KFastScroller`
+  draws it (the mockup shows no grid-specific one). The default Material
+  scrollbar is off inside `KFastScroller`.
+- **Groups:** songs read `songListDataProvider` (ids and groups in one
+  transaction). Albums, artists, genres use `*SectionsProvider`. Folders: the
+  flat list and tree level are memoized next to their rows
+  (`flatSectionsProvider`, `levelRowsProvider` = rows + groups, both
+  autoDispose families keyed like `flatRowsProvider`); never computed in a
+  build. A sort with no groups (hand-arranged order) gives `ListSections.none`
+  and the scroller shows no bubble and opens no sheet.
+- **Tree level:** `SongList(lead: SongListLead)` puts the sub-folder rows and
+  the songs in one scroll view with two targets (sub-folders first); groups
+  are the sub-folders' then the songs'; the sheet counts "items".
+- **Type-ahead (desktop):** songs: `songTypeAheadProvider` runs
+  `songTypeAhead` (first track whose sort column starts with the typed text,
+  `LIMIT 1`, same filter and order as the list), the id becomes a row through
+  `TrackWindow.indexOf` (map built once per id list). Collections:
+  `collectionTypeAhead` scans the sorted in-memory list by
+  `sortKeyOf(name)` (album sorted by artist: the artist; folders and
+  playlists: `naturalKeyOf(name).folded`). In a tree level a sub-folder name
+  is tried before the songs, and the songs' row index is offset by the
+  sub-folder count.
 
 ## Folder tree
 

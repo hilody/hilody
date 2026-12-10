@@ -4,10 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/text/text_fold.dart';
+import '../../domain/browse/folder_tree.dart';
+import '../../domain/browse/list_sections.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../domain/library_tabs.dart';
 import '../../state/browse/list_prefs_providers.dart';
+import '../../domain/browse/natural_compare.dart';
+import '../browse/fast_scroll_wiring.dart';
+import '../browse/library_fast_scroll.dart';
 import '../browse/library_list_frame.dart';
 import '../browse/library_list_scaffold.dart';
 import '../collections/collection_parts.dart';
@@ -18,6 +23,7 @@ import 'folders_view_switch.dart';
 import 'folder_locations.dart';
 import '../selection/selection_inset.dart';
 import 'folder_place.dart';
+import 'folder_sections.dart';
 import 'folder_slivers.dart';
 import 'folder_tile.dart';
 
@@ -111,26 +117,46 @@ class _FoldersBody extends ConsumerWidget {
           slivers: [rootsSliver(context, ref, shown, open), _bottom],
         );
       case FlatListPlace():
-        final rows = ref.watch(
-          flatRowsProvider((
+        final rowsKey = (
+          place: placeKey,
+          sort: input.sort,
+          filter: input.filter,
+        );
+        final rows = ref.watch(flatRowsProvider(rowsKey)) ?? const [];
+        return LibraryFastScroll(
+          targetCount: 1,
+          sections: [ref.watch(flatSectionsProvider(rowsKey))],
+          sort: input.sort.primary.criterion,
+          total: rows.length,
+          unit: LibraryUnit.folders,
+          songs: false,
+          onTypeAhead: collectionTypeAhead<FlatFolder>(
+            () => rows,
+            (f) => naturalKeyOf(f.name).folded,
+          ),
+          builder: (context, scroll, targets) => CustomScrollView(
+            controller: scroll,
+            slivers: [
+              flatFoldersSliver(
+                context,
+                ref,
+                rows,
+                open,
+                target: targets.single,
+              ),
+              _bottom,
+            ],
+          ),
+        );
+      case LevelPlace():
+        final level = ref.watch(
+          levelRowsProvider((
             place: placeKey,
             sort: input.sort,
             filter: input.filter,
           )),
         );
-        return CustomScrollView(
-          slivers: [
-            flatFoldersSliver(context, ref, rows ?? const [], open),
-            _bottom,
-          ],
-        );
-      case LevelPlace():
-        final rows = levelRows(
-          place.node,
-          compact: placeKey.compact,
-          sort: input.sort,
-          filter: input.filter,
-        );
+        final rows = level?.rows ?? const <FolderRowItem>[];
         final scope = SongScope.folder(
           place.root.folder.sourceId,
           place.node.key,
@@ -143,17 +169,33 @@ class _FoldersBody extends ConsumerWidget {
           sort: folderSongSort,
           filter: input.filter,
           playContext: levelPlayContext(place),
-          leadingSlivers: [
-            levelFoldersSliver(context, ref, place, rows, open),
-            if (place.node.directSongs > 0)
-              SliverToBoxAdapter(
-                child: FolderSongsHeader(
-                  scope: scope,
-                  filter: input.filter,
-                  direct: false,
-                ),
+          lead: SongListLead(
+            count: rows.length,
+            sections: level?.sections ?? ListSections.none,
+            // A name typed finds a sub-folder before any song.
+            onTypeAhead: collectionTypeAhead<FolderRowItem>(
+              () => rows,
+              (r) => naturalKeyOf(r.label).folded,
+            ),
+            slivers: (target) => [
+              levelFoldersSliver(
+                context,
+                ref,
+                place,
+                rows,
+                open,
+                target: target,
               ),
-          ],
+              if (place.node.directSongs > 0)
+                SliverToBoxAdapter(
+                  child: FolderSongsHeader(
+                    scope: scope,
+                    filter: input.filter,
+                    direct: false,
+                  ),
+                ),
+            ],
+          ),
         );
       case FlatOpenPlace(:final root, :final node):
         final scope = SongScope.folder(

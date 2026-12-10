@@ -771,5 +771,130 @@
         "type": "String"
       }
     }
+  },
+  "libraryGroupDurationBelow": "< {min} min",
+  "@libraryGroupDurationBelow": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupDurationBetween": "{from}–{to} min",
+  "@libraryGroupDurationBetween": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupDurationFrom": "≥ {min} min",
+  "@libraryGroupDurationFrom": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupPlaysAtLeast": "{n}+ plays",
+  "@libraryGroupPlaysAtLeast": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupPlaysRange": "{from}–{to} plays",
+  "@libraryGroupPlaysRange": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupPlaysNone": "Never played",
+  "libraryGroupCountAtLeast": "{n}+",
+  "@libraryGroupCountAtLeast": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupCountRange": "{from}–{to}",
+  "@libraryGroupCountRange": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupNoAlbum": "No album",
+  "libraryGroupDisc": "Disc {n}",
+  "@libraryGroupDisc": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryJumpTitle": "Jump to",
+  "libraryJumpSubtitle": "Sorted by {sort} · {count} {unit}",
+  "@libraryJumpSubtitle": {
+    "placeholders": {
+      "sort": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryFastScrollLabel": "Fast scroll",
+  "libraryTypeAheadFound": "Jump to {what}: {prefix}",
+  "@libraryTypeAheadFound": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "prefix": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryTypeAheadNone": "No {what} starting with {prefix}",
+  "@libraryTypeAheadNone": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "prefix": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryTypeAheadSongTitle": "song title",
+  "libraryUnitItems": "items",
+  "libraryItemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@libraryItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
   }
 }

@@ -4,10 +4,14 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/list_view_prefs.dart';
 import '../../domain/library_tabs.dart';
 import '../../state/browse/collection_providers.dart';
+import '../../state/browse/section_providers.dart';
+import '../browse/fast_scroll_wiring.dart';
+import '../browse/library_fast_scroll.dart';
 import '../browse/library_list_frame.dart';
 import '../browse/library_list_scaffold.dart';
 import 'artist_tile.dart';
@@ -72,38 +76,47 @@ class _ArtistsBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gutter = libraryGutter(context);
     final scaler = MediaQuery.textScalerOf(context);
+    final sections = ref.watch(artistSectionsProvider(_key(input)));
     return collectionBody(
       context,
       ref.watch(artistListProvider(_key(input))),
       (artists) {
         final grid = input.view == CollectionView.grid;
-        return CustomScrollView(
-          slivers: [
-            if (grid)
-              KCollectionGrid(
-                itemCount: artists.length,
-                mobileMinTileWidth: 100,
-                desktopMinTileWidth: 160,
-                footerExtent: KGridCard.footerExtent(scaler),
-                padding: EdgeInsets.symmetric(horizontal: gutter),
-                itemBuilder: (context, i) => ArtistCard(artist: artists[i]),
-              )
-            else
-              SliverPadding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: libraryRowGutter(context),
+        return LibraryFastScroll(
+          key: ValueKey(input.view),
+          targetCount: 1,
+          sections: [sections],
+          sort: input.sort.primary.criterion,
+          total: artists.length,
+          unit: LibraryUnit.artists,
+          songs: false,
+          onTypeAhead: collectionTypeAhead<ArtistSummary>(
+            () => artists,
+            (a) => sortKeyOf(a.name),
+          ),
+          builder: (context, scroll, targets) => CustomScrollView(
+            controller: scroll,
+            slivers: [
+              if (grid)
+                fastScrollGrid(
+                  target: targets.single,
+                  itemCount: artists.length,
+                  mobileMinTileWidth: 100,
+                  desktopMinTileWidth: 160,
+                  footerExtent: KGridCard.footerExtent(scaler),
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  itemBuilder: (context, i) => ArtistCard(artist: artists[i]),
+                )
+              else
+                fastScrollRowsSliver(
+                  context,
+                  target: targets.single,
+                  count: artists.length,
+                  builder: (context, i) => ArtistTile(artist: artists[i]),
                 ),
-                sliver: SliverFixedExtentList(
-                  itemExtent: KMediaCard.extentOf(scaler),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, i) => ArtistTile(artist: artists[i]),
-                    childCount: artists.length,
-                    addAutomaticKeepAlives: false,
-                  ),
-                ),
-              ),
-            const SelectionInsetSliver(),
-          ],
+              const SelectionInsetSliver(),
+            ],
+          ),
         );
       },
       skeletonRows: input.view == CollectionView.list,

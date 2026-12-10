@@ -8,6 +8,7 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/sort_order.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../state/browse/song_list_providers.dart';
+import '../browse/library_fast_scroll.dart';
 import '../browse/library_list_scaffold.dart';
 import '../menus/open_menu.dart';
 import 'folder_locations.dart';
@@ -23,22 +24,33 @@ typedef FolderNavigator = void Function(FolderLocation to);
 final folderSongSort = SortOrder.by(SortCriterion.title);
 
 /// Rows of folders (and music folders) as a fixed-extent sliver with the
-/// row gutter.
+/// row gutter; [target] makes it a list the fast scroller covers.
 Widget folderRowsSliver(
   BuildContext context, {
   required int count,
   required IndexedWidgetBuilder builder,
-}) => SliverPadding(
-  padding: EdgeInsets.symmetric(horizontal: libraryRowGutter(context)),
-  sliver: SliverFixedExtentList(
-    itemExtent: KMediaCard.extentOf(MediaQuery.textScalerOf(context)),
-    delegate: SliverChildBuilderDelegate(
-      builder,
-      childCount: count,
-      addAutomaticKeepAlives: false,
+  KFastScrollTargetController? target,
+}) {
+  if (target != null) {
+    return fastScrollRowsSliver(
+      context,
+      target: target,
+      count: count,
+      builder: builder,
+    );
+  }
+  return SliverPadding(
+    padding: EdgeInsets.symmetric(horizontal: libraryRowGutter(context)),
+    sliver: SliverFixedExtentList(
+      itemExtent: KMediaCard.extentOf(MediaQuery.textScalerOf(context)),
+      delegate: SliverChildBuilderDelegate(
+        builder,
+        childCount: count,
+        addAutomaticKeepAlives: false,
+      ),
     ),
-  ),
-);
+  );
+}
 
 /// The sub-folder rows of a level; a tap opens the folder (the end of a
 /// merged chain) in place of this level.
@@ -47,11 +59,13 @@ Widget levelFoldersSliver(
   WidgetRef ref,
   LevelPlace place,
   List<FolderRowItem> rows,
-  FolderNavigator open,
-) {
+  FolderNavigator open, {
+  KFastScrollTargetController? target,
+}) {
   final l10n = AppLocalizations.of(context);
   return folderRowsSliver(
     context,
+    target: target,
     count: rows.length,
     builder: (context, i) {
       final row = rows[i];
@@ -133,12 +147,14 @@ Widget flatFoldersSliver(
   BuildContext context,
   WidgetRef ref,
   List<FlatFolder> folders,
-  FolderNavigator open,
-) {
+  FolderNavigator open, {
+  KFastScrollTargetController? target,
+}) {
   final l10n = AppLocalizations.of(context);
   final mobile = FormFactor.of(context) == FormFactor.mobile;
   return folderRowsSliver(
     context,
+    target: target,
     count: folders.length,
     builder: (context, i) {
       final folder = folders[i];

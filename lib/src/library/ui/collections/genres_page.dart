@@ -8,6 +8,9 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/list_view_prefs.dart';
 import '../../domain/library_tabs.dart';
 import '../../state/browse/collection_providers.dart';
+import '../../state/browse/section_providers.dart';
+import '../browse/fast_scroll_wiring.dart';
+import '../browse/library_fast_scroll.dart';
 import '../browse/library_list_frame.dart';
 import '../browse/library_list_scaffold.dart';
 import '../browse/library_navigation.dart';
@@ -76,41 +79,51 @@ class _GenresBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final gutter = libraryGutter(context);
     final scaler = MediaQuery.textScalerOf(context);
+    final sections = ref.watch(genreSectionsProvider(_key(input)));
     return collectionBody(
       context,
       ref.watch(genreListProvider(_key(input))),
       (genres) {
-        return CustomScrollView(
-          slivers: [
-            if (input.view == CollectionView.grid)
-              KCollectionGrid(
-                itemCount: genres.length,
-                mobileMinTileWidth: 150,
-                desktopMinTileWidth: 200,
-                tileAspect: 0,
-                footerExtent: KColorTile.extentOf(
-                  scaler,
-                  Theme.of(context).textTheme,
-                ),
-                padding: EdgeInsets.symmetric(horizontal: gutter),
-                itemBuilder: (context, i) => _GenreCard(genre: genres[i]),
-              )
-            else
-              SliverPadding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: libraryRowGutter(context),
-                ),
-                sliver: SliverFixedExtentList(
-                  itemExtent: KMediaCard.extentOf(scaler),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, i) => GenreTile(genre: genres[i]),
-                    childCount: genres.length,
-                    addAutomaticKeepAlives: false,
+        final grid = input.view == CollectionView.grid;
+        return LibraryFastScroll(
+          key: ValueKey(input.view),
+          targetCount: 1,
+          sections: [sections],
+          sort: input.sort.primary.criterion,
+          total: genres.length,
+          unit: LibraryUnit.genres,
+          songs: false,
+          onTypeAhead: collectionTypeAhead<GenreSummary>(
+            () => genres,
+            (g) => sortKeyOf(g.name),
+          ),
+          builder: (context, scroll, targets) => CustomScrollView(
+            controller: scroll,
+            slivers: [
+              if (grid)
+                fastScrollGrid(
+                  target: targets.single,
+                  itemCount: genres.length,
+                  mobileMinTileWidth: 150,
+                  desktopMinTileWidth: 200,
+                  tileAspect: 0,
+                  footerExtent: KColorTile.extentOf(
+                    scaler,
+                    Theme.of(context).textTheme,
                   ),
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  itemBuilder: (context, i) => _GenreCard(genre: genres[i]),
+                )
+              else
+                fastScrollRowsSliver(
+                  context,
+                  target: targets.single,
+                  count: genres.length,
+                  builder: (context, i) => GenreTile(genre: genres[i]),
                 ),
-              ),
-            const SelectionInsetSliver(),
-          ],
+              const SelectionInsetSliver(),
+            ],
+          ),
         );
       },
       skeletonRows: input.view == CollectionView.list,

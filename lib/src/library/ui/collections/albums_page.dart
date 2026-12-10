@@ -1,13 +1,16 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/list_view_prefs.dart';
 import '../../domain/library_tabs.dart';
 import '../../state/browse/collection_providers.dart';
+import '../../state/browse/section_providers.dart';
+import '../browse/fast_scroll_wiring.dart';
+import '../browse/library_fast_scroll.dart';
 import '../browse/library_list_frame.dart';
 import '../browse/library_list_scaffold.dart';
 import 'album_tile.dart';
@@ -71,35 +74,45 @@ class _AlbumsBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final gutter = libraryGutter(context);
-    final scaler = MediaQuery.textScalerOf(context);
+    final sections = ref.watch(albumSectionsProvider(_key(input)));
+    final byArtist = input.sort.primary.criterion == SortCriterion.artist;
     return collectionBody(
       context,
       ref.watch(albumListProvider(_key(input))),
       (albums) {
         final grid = input.view == CollectionView.grid;
-        return CustomScrollView(
-          slivers: [
-            if (grid)
-              AlbumGrid(
-                albums: albums,
-                padding: EdgeInsets.symmetric(horizontal: gutter),
-              )
-            else
-              SliverPadding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: libraryRowGutter(context),
+        return LibraryFastScroll(
+          key: ValueKey(input.view),
+          targetCount: 1,
+          sections: [sections],
+          sort: input.sort.primary.criterion,
+          total: albums.length,
+          unit: LibraryUnit.albums,
+          songs: false,
+          onTypeAhead: collectionTypeAhead<AlbumSummary>(
+            () => albums,
+            // The column the list is sorted by: the artist, else the title.
+            (a) => sortKeyOf(byArtist ? (a.artist ?? '') : a.title),
+          ),
+          builder: (context, scroll, targets) => CustomScrollView(
+            controller: scroll,
+            slivers: [
+              if (grid)
+                AlbumGrid(
+                  albums: albums,
+                  padding: EdgeInsets.symmetric(horizontal: gutter),
+                  fastScrollTarget: targets.single,
+                )
+              else
+                fastScrollRowsSliver(
+                  context,
+                  target: targets.single,
+                  count: albums.length,
+                  builder: (context, i) => AlbumTile(album: albums[i]),
                 ),
-                sliver: SliverFixedExtentList(
-                  itemExtent: KMediaCard.extentOf(scaler),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, i) => AlbumTile(album: albums[i]),
-                    childCount: albums.length,
-                    addAutomaticKeepAlives: false,
-                  ),
-                ),
-              ),
-            const SelectionInsetSliver(),
-          ],
+              const SelectionInsetSliver(),
+            ],
+          ),
         );
       },
       skeletonRows: input.view == CollectionView.list,

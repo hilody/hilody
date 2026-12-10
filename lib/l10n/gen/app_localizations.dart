@@ -3234,6 +3234,114 @@ abstract class AppLocalizations {
   /// **'Source: {source}'**
   String libraryRowSourceNote(String source);
 
+  /// No description provided for @libraryGroupDurationBelow.
+  ///
+  /// In en, this message translates to:
+  /// **'< {min} min'**
+  String libraryGroupDurationBelow(int min);
+
+  /// No description provided for @libraryGroupDurationBetween.
+  ///
+  /// In en, this message translates to:
+  /// **'{from}–{to} min'**
+  String libraryGroupDurationBetween(int from, int to);
+
+  /// No description provided for @libraryGroupDurationFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'≥ {min} min'**
+  String libraryGroupDurationFrom(int min);
+
+  /// No description provided for @libraryGroupPlaysAtLeast.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}+ plays'**
+  String libraryGroupPlaysAtLeast(int n);
+
+  /// No description provided for @libraryGroupPlaysRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{from}–{to} plays'**
+  String libraryGroupPlaysRange(int from, int to);
+
+  /// No description provided for @libraryGroupPlaysNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Never played'**
+  String get libraryGroupPlaysNone;
+
+  /// No description provided for @libraryGroupCountAtLeast.
+  ///
+  /// In en, this message translates to:
+  /// **'{n}+'**
+  String libraryGroupCountAtLeast(int n);
+
+  /// No description provided for @libraryGroupCountRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{from}–{to}'**
+  String libraryGroupCountRange(int from, int to);
+
+  /// No description provided for @libraryGroupNoAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'No album'**
+  String get libraryGroupNoAlbum;
+
+  /// No description provided for @libraryGroupDisc.
+  ///
+  /// In en, this message translates to:
+  /// **'Disc {n}'**
+  String libraryGroupDisc(int n);
+
+  /// No description provided for @libraryJumpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to'**
+  String get libraryJumpTitle;
+
+  /// No description provided for @libraryJumpSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sorted by {sort} · {count} {unit}'**
+  String libraryJumpSubtitle(String sort, int count, String unit);
+
+  /// No description provided for @libraryFastScrollLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast scroll'**
+  String get libraryFastScrollLabel;
+
+  /// No description provided for @libraryTypeAheadFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to {what}: {prefix}'**
+  String libraryTypeAheadFound(String what, String prefix);
+
+  /// No description provided for @libraryTypeAheadNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No {what} starting with {prefix}'**
+  String libraryTypeAheadNone(String what, String prefix);
+
+  /// No description provided for @libraryTypeAheadSongTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'song title'**
+  String get libraryTypeAheadSongTitle;
+
+  /// No description provided for @libraryUnitItems.
+  ///
+  /// In en, this message translates to:
+  /// **'items'**
+  String get libraryUnitItems;
+
+  /// No description provided for @libraryItemCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
+  String libraryItemCount(int count);
+
   /// No description provided for @playlistFavoritesName.
   ///
   /// In en, this message translates to:
