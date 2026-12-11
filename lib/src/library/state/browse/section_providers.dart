@@ -91,11 +91,6 @@ ListSections sectionsOfFlatFolders(List<FlatFolder> rows, SortOrder sort) =>
       _ => ListSections.none,
     };
 
-/// Groups of the subfolders of one folder of the tree, in the name order the
-/// tree gives them.
-ListSections sectionsOfSubfolders(List<FolderNode> folders) =>
-    ListSections.ofItems(folders, (f) => _naturalNameKey(f.name));
-
 /// Groups of the playlist entries a page shows (already sorted by [sort] and
 /// filtered, missing songs included). Text keys come from the entry's raw
 /// text, as `sortPlaylistEntries` compares it; the playlist's own order has

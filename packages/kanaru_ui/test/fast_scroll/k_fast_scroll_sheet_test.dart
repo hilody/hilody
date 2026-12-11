@@ -110,7 +110,7 @@ void main() {
       final max = h.scroll.position.maxScrollExtent;
       expect(h.scroll.offset, [h.target].offsetOf(600, max));
       expect(byFastScrollFlash, findsOneWidget);
-      await tester.pump(KMotion.flash);
+      await tester.pump(KMotion.jumpFlash);
       expect(byFastScrollFlash, findsNothing, reason: 'flashes once');
       await settleFast(tester);
     },
@@ -129,7 +129,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(byFastScrollFlash, findsOneWidget);
-    await tester.pump(KMotion.flash);
+    await tester.pump(KMotion.jumpFlash);
     expect(byFastScrollFlash, findsNothing);
     await settleFast(tester);
   });

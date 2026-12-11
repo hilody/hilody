@@ -178,17 +178,15 @@ class _KFastScrollThumbState extends State<KFastScrollThumb> {
                 ),
               ),
               if (_dragging.value && label != null)
-                Positioned(
-                  right: shift + KFastScrollThumbMetrics.hitWidth + KSpace.x2,
-                  top: y + hit / 2,
+                Positioned.fill(
                   // The drop's bottom, its sharp corner, sits at the thumb's
-                  // middle whatever its height.
-                  child: FractionalTranslation(
-                    translation: const Offset(0, -1),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
-                      child: KFastScrollBubble(label: label),
-                    ),
+                  // middle; kept inside the list so it never hides under the
+                  // toolbar.
+                  child: KFastScrollBubbleSpot(
+                    right: shift + KFastScrollThumbMetrics.hitWidth + KSpace.x2,
+                    anchorY: y + hit / 2,
+                    maxWidth: box.maxWidth * 0.6,
+                    label: label,
                   ),
                 ),
             ],

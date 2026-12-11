@@ -172,6 +172,7 @@ class _FoldersBody extends ConsumerWidget {
           lead: SongListLead(
             count: rows.length,
             sections: level?.sections ?? ListSections.none,
+            sort: input.sort.primary.criterion,
             // A name typed finds a sub-folder before any song.
             onTypeAhead: collectionTypeAhead<FolderRowItem>(
               () => rows,

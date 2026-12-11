@@ -261,27 +261,6 @@ void main() {
         SectionKey.count(CountBand.songs1),
       ]);
     });
-
-    test('subfolders of one folder by name', () {
-      final tree = buildFolderTrees(
-        [root()],
-        [
-          for (final n in ['b', 'a', '9', 'Ê'])
-            (sourceId: 1, locator: '$n/x.flac', coverKey: null),
-        ],
-      ).single.node;
-      final s = sectionsOfSubfolders(tree.children);
-      expect(perRow(s), [
-        for (final f in tree.children)
-          letterSectionOf(naturalKeyOf(f.name).folded),
-      ]);
-      expect(distinctKeys(s), [
-        SectionKey.other,
-        SectionKey.letter('A'),
-        SectionKey.letter('B'),
-        SectionKey.letter('E'),
-      ]);
-    });
   });
 
   group('playlist entries', () {

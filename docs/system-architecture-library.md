@@ -1040,7 +1040,8 @@ Languages, Playlists, History, the queue, search and Online do not (spec); the
 detail pages are the next change.
 
 - **One wrapper:** `LibraryFastScroll` owns the `ScrollController` and one
-  `KFastScrollTargetController` per list sliver (disposed with the page),
+  `KFastScrollTargetController` per list sliver (plain objects held by the
+  state, nothing to dispose; only the `ScrollController` is disposed),
   hands both to the page's `builder`, and builds the `KFastScroller`: the
   semantic label, the jump sheet words (`fastScrollSheetTexts`: "Sorted by
   <first criterion> · N <unit>", count line per `LibraryUnit`), the type-ahead
@@ -1075,8 +1076,8 @@ detail pages are the next change.
   `LIMIT 1`, same filter and order as the list), the id becomes a row through
   `TrackWindow.indexOf` (map built once per id list). Collections:
   `collectionTypeAhead` scans the sorted in-memory list by
-  `sortKeyOf(name)` (album sorted by artist: the artist; folders and
-  playlists: `naturalKeyOf(name).folded`). In a tree level a sub-folder name
+  `sortKeyOf(name)` (album sorted by artist: the artist; folders:
+  `naturalKeyOf(name).folded`; playlists are not wired yet). In a tree level a sub-folder name
   is tried before the songs, and the songs' row index is offset by the
   sub-folder count.
 

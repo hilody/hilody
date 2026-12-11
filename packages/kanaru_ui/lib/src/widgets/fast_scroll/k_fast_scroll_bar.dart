@@ -26,12 +26,18 @@ class KFastScrollBar extends RawScrollbar {
          minThumbLength: minThumb,
          radius: const Radius.circular(restThickness / 2),
          interactive: true,
+         crossAxisMargin: restInset,
          fadeDuration: Duration.zero,
        );
 
   static const double restThickness = 6;
   static const double hoverThickness = 10;
   static const double minThumb = 40;
+
+  /// Gap between the thumb's outer edge and the window edge: the thumb sits
+  /// centred in a 14 dp strip 2 dp from the edge, so 6 dp thin, 4 dp thick.
+  static const double restInset = 6;
+  static const double hoverInset = 4;
 
   final ValueChanged<bool> onDrag;
   final Color color;
@@ -69,6 +75,11 @@ class KFastScrollBarState extends RawScrollbarState<KFastScrollBar> {
       ? KFastScrollBar.hoverThickness
       : KFastScrollBar.restThickness;
 
+  /// Gap to the window edge now (6 dp, 4 dp under the pointer or while held).
+  @visibleForTesting
+  double get currentInset =>
+      _hover || _held ? KFastScrollBar.hoverInset : KFastScrollBar.restInset;
+
   @override
   void updateScrollbarPainter() {
     super.updateScrollbarPainter();
@@ -80,7 +91,8 @@ class KFastScrollBarState extends RawScrollbarState<KFastScrollBar> {
           : widget.color
       ..trackColor = const Color(0x00000000)
       ..trackBorderColor = const Color(0x00000000)
-      ..thickness = currentThickness;
+      ..thickness = currentThickness
+      ..crossAxisMargin = currentInset;
   }
 
   void _set({bool? hover, bool? held}) {

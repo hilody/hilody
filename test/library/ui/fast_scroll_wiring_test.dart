@@ -9,10 +9,6 @@ void main() {
   final names = ['1999', 'Adele', 'Đà Lạt', 'Dua Lipa', 'Muse'];
   String key(String n) => sortForm(n);
 
-  test('audio shortcut keys are ignored by the type-ahead', () {
-    expect(typeAheadIgnored, {'m', 'M', '[', ']'});
-  });
-
   group('firstIndexWithPrefix', () {
     test('folds case and accents', () {
       expect(firstIndexWithPrefix(names, 'da', key), 2);

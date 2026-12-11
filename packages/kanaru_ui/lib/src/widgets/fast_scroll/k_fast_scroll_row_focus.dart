@@ -22,8 +22,9 @@ class KFastScrollRows {
   }
 
   /// Waits (at most [maxFrames] frames) for row [index] to be built, then
-  /// focuses its first focusable descendant and calls [done] with true. When
-  /// the row never appears or holds nothing focusable, [done] gets false.
+  /// focuses the row's own focus node (the outermost focusable below it, not
+  /// a button inside the row) and calls [done] with true. When the row never
+  /// appears or holds nothing focusable, [done] gets false.
   /// A newer call or [dispose] cancels this one silently.
   void reach(int index, void Function(bool focusedRow) done) {
     final token = ++_token;
@@ -32,8 +33,13 @@ class KFastScrollRows {
       if (_disposed || token != _token) return;
       final row = _nodes[index];
       if (row != null) {
-        final target = row.traversalDescendants
+        // Flutter lists a node's descendants children first, so the first
+        // entry is a button inside the row; take the outermost instead.
+        final focusable = row.traversalDescendants
             .where((n) => n.canRequestFocus && !n.skipTraversal)
+            .toList();
+        final target = focusable
+            .where((n) => !n.ancestors.any(focusable.contains))
             .firstOrNull;
         target?.requestFocus();
         done(target != null);

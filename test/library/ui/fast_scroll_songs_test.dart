@@ -1,10 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kanaru/src/database/state/database_providers.dart';
+import 'package:kanaru/src/library/data/browse/song_sections_query.dart';
 import 'package:kanaru/src/library/domain/browse/list_sort.dart';
 import 'package:kanaru/src/library/domain/browse/list_view_prefs.dart';
 import 'package:kanaru/src/library/domain/browse/sort_order.dart';
 import 'package:kanaru/src/library/state/browse/list_prefs_providers.dart';
+import 'package:kanaru/src/library/domain/browse/song_scope.dart';
 import 'package:kanaru/src/library/state/browse/selection_providers.dart';
+import 'package:kanaru/src/library/state/favorites_providers.dart';
+import 'package:kanaru/src/library/state/browse/song_list_providers.dart';
+import 'package:kanaru/src/library/state/browse/type_ahead_providers.dart';
 import 'package:kanaru/src/media/domain/track_id.dart';
 import 'package:kanaru/src/library/ui/songs/song_tile.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -24,6 +33,7 @@ Future<LibraryHarness> _pump(
   double width = _desktop,
   int bobs = 20,
   Widget Function(Widget page)? header,
+  List<Override> overrides = const [],
 }) async {
   final h = await pumpLibrary(
     tester,
@@ -31,6 +41,7 @@ Future<LibraryHarness> _pump(
     width: width,
     height: width > 1000 ? 800 : 844,
     header: header,
+    overrides: overrides,
   );
   Future<void> add(String title, int year) => addLibraryTrack(
     h.db,
@@ -148,12 +159,138 @@ void main() {
       await _settleTip(tester);
     });
 
+    testWidgets('the jump focuses the row itself, not a button in it', (
+      tester,
+    ) async {
+      final h = await _pump(tester);
+      await _type(tester, 'b', LogicalKeyboardKey.keyB);
+      await tester.pump();
+      await tester.pump();
+      final node = FocusManager.instance.primaryFocus!;
+      // The row's own node: the heart inside it is not the focused widget.
+      expect(node.debugLabel, 'KMediaCard');
+      final id = node.context!
+          .findAncestorWidgetOfExactType<SongTile>()!
+          .info
+          .id;
+      expect(h.container.read(isFavoriteProvider(id)), isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(
+        h.container.read(isFavoriteProvider(id)),
+        isFalse,
+        reason: 'Enter acts on the row, it does not press the heart',
+      );
+      await _settleTip(tester);
+      await unmountApp(tester);
+    });
+
     testWidgets('a name nobody has says so and stays put', (tester) async {
       await _pump(tester);
       await _type(tester, 'q', LogicalKeyboardKey.keyQ);
       expect(_scroller(tester).controller.offset, 0);
       expect(find.text('No name starting with q'), findsOneWidget);
       await _settleTip(tester);
+    });
+
+    testWidgets('an answer that arrives after a sort change does not jump', (
+      tester,
+    ) async {
+      final answer = Completer<TrackId?>();
+      // The year order never finishes loading: the list keeps the title
+      // order while the sort chip already says year.
+      final yearLoading = StreamController<SongListData>();
+      addTearDown(yearLoading.close);
+      final h = await _pump(
+        tester,
+        overrides: [
+          songTypeAheadProvider.overrideWithValue(
+            (key, prefix) => answer.future,
+          ),
+          songListDataProvider.overrideWith(
+            (ref, key) => key.sort.primary.criterion == SortCriterion.year
+                ? yearLoading.stream
+                : Stream.fromFuture(
+                    songListData(
+                      ref.watch(appDatabaseProvider),
+                      key.scope,
+                      key.sort,
+                      key.filter,
+                    ),
+                  ),
+          ),
+        ],
+      );
+      final byTitle = (
+        scope: const SongScope.all(),
+        sort: SortOrder.by(SortCriterion.title),
+        filter: '',
+      );
+      final ids = await h.container.read(songIdsProvider(byTitle).future);
+      // The sort has just changed: the rows still show the old order and
+      // the new ids are not loaded when the key is typed and answered.
+      await h.container
+          .read(libraryListViewsProvider.notifier)
+          .setSort(BrowseList.songs, SortOrder.by(SortCriterion.year));
+      await tester.pump();
+      await _type(tester, 'z', LogicalKeyboardKey.keyZ);
+      answer.complete(ids.last);
+      await tester.pump();
+      expect(_scroller(tester).controller.offset, 0);
+      expect(find.textContaining('Jump to'), findsNothing);
+      await h.settle(tester);
+      await _settleTip(tester);
+      await unmountApp(tester);
+    });
+
+    testWidgets('an answer typed before a sort change does not jump', (
+      tester,
+    ) async {
+      final answer = Completer<TrackId?>();
+      // The year order never finishes loading, so the list keeps showing the
+      // title order (the ids of the typed key still match the rows).
+      final yearLoading = StreamController<SongListData>();
+      addTearDown(yearLoading.close);
+      final h = await _pump(
+        tester,
+        overrides: [
+          songTypeAheadProvider.overrideWithValue(
+            (key, prefix) => answer.future,
+          ),
+          songListDataProvider.overrideWith(
+            (ref, key) => key.sort.primary.criterion == SortCriterion.year
+                ? yearLoading.stream
+                : Stream.fromFuture(
+                    songListData(
+                      ref.watch(appDatabaseProvider),
+                      key.scope,
+                      key.sort,
+                      key.filter,
+                    ),
+                  ),
+          ),
+        ],
+      );
+      final byTitle = (
+        scope: const SongScope.all(),
+        sort: SortOrder.by(SortCriterion.title),
+        filter: '',
+      );
+      final ids = await h.container.read(songIdsProvider(byTitle).future);
+      // Typed under the title order, the answer still on its way.
+      await _type(tester, 'z', LogicalKeyboardKey.keyZ);
+      await h.container
+          .read(libraryListViewsProvider.notifier)
+          .setSort(BrowseList.songs, SortOrder.by(SortCriterion.year));
+      await tester.pump();
+      answer.complete(ids.last);
+      await tester.pump();
+      await tester.pump();
+      expect(_scroller(tester).controller.offset, 0);
+      expect(find.textContaining('Jump to'), findsNothing);
+      await h.settle(tester);
+      await _settleTip(tester);
+      await unmountApp(tester);
     });
 
     testWidgets('sorted by year, typing matches the song title', (
@@ -184,6 +321,26 @@ void main() {
       expect(_scroller(tester).controller.offset, 0);
       expect(find.textContaining('Jump to'), findsNothing);
       expect(find.textContaining('No name'), findsNothing);
+    });
+
+    testWidgets('a field just opened by its button takes the typing', (
+      tester,
+    ) async {
+      final h = await _pump(tester);
+      await tester.tap(byIconButton('Filter'));
+      await tester.pumpAndSettle();
+      await _type(tester, 'a', LogicalKeyboardKey.keyA);
+      await _type(tester, 'b', LogicalKeyboardKey.keyB);
+      // The field holds the keyboard, without a click on it.
+      expect(
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<EditableText>(),
+        isNotNull,
+      );
+      expect(_scroller(tester).controller.offset, 0);
+      expect(find.textContaining('Jump to'), findsNothing);
+      await h.settle(tester);
+      await unmountApp(tester);
     });
 
     testWidgets('typing in the filter field only filters', (tester) async {

@@ -171,7 +171,8 @@ class _KFastScrollerState extends State<KFastScroller> {
           : Stack(
               fit: StackFit.expand,
               children: [
-                scrolling,
+                // Under the list, so the row keeps its cover and text colours.
+                // Always one child here, so the list is never re-parented.
                 if (_flashIndex != null)
                   Positioned.fill(
                     child: KFastScrollFlash(
@@ -185,7 +186,10 @@ class _KFastScrollerState extends State<KFastScroller> {
                         if (mounted) setState(() => _flashIndex = null);
                       },
                     ),
-                  ),
+                  )
+                else
+                  const SizedBox.shrink(),
+                scrolling,
                 Positioned.fill(
                   child: KFastScrollThumb(
                     controller: widget.controller,

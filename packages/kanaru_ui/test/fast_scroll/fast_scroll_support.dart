@@ -152,7 +152,17 @@ Widget _row(int i, List<int>? taps, bool rowFocus) {
   if (!rowFocus) return row;
   return KFastScrollRowFocus(
     index: i,
-    child: Focus(debugLabel: 'row $i', child: row),
+    // A focusable inside the row, like the heart of a song row: a jump must
+    // land on the row, not on this.
+    child: Focus(
+      debugLabel: 'row $i',
+      child: Stack(
+        children: [
+          row,
+          Focus(debugLabel: 'button $i', child: const SizedBox()),
+        ],
+      ),
+    ),
   );
 }
 
