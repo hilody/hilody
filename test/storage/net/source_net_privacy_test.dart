@@ -9,6 +9,7 @@ import 'package:kanaru/src/storage/domain/net/source_http_types.dart';
 import 'package:kanaru/src/storage/domain/net/source_net_error.dart';
 import 'package:logging/logging.dart';
 
+import '../../support/async_settle.dart';
 import 'support/result_helpers.dart';
 import 'support/source_server.dart';
 
@@ -132,7 +133,10 @@ void main() {
     server.handler = (r, _) => hold.future;
     final token = CancelToken();
     final pending = client.send(request(server.url()), cancel: token);
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await until(
+      () => server.requests.isNotEmpty,
+      what: 'request at the server',
+    );
     token.cancel();
     expectNothingLeaked(errOf(await pending));
   });

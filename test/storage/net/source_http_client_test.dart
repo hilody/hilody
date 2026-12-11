@@ -13,11 +13,9 @@ import 'package:kanaru/src/storage/domain/net/source_net_error.dart';
 import 'package:kanaru/src/storage/domain/net/source_priority.dart';
 
 import 'support/manual_clock.dart';
+import '../../support/async_settle.dart';
 import 'support/result_helpers.dart';
 import 'support/source_server.dart';
-
-Future<void> settle([int ms = 0]) =>
-    Future<void>.delayed(Duration(milliseconds: ms));
 
 void main() {
   late SourceServer server;
@@ -204,7 +202,10 @@ void main() {
       hangForever();
       final token = CancelToken();
       final pending = client.send(get('/'), cancel: token);
-      await settle(100);
+      await until(
+        () => server.requests.isNotEmpty,
+        what: 'request at the server',
+      );
       expect(server.requests, hasLength(1));
       token.cancel();
       final error = errOf(await pending.timeout(const Duration(seconds: 2)));
@@ -223,7 +224,10 @@ void main() {
       };
       final token = CancelToken();
       final pending = client.send(get('/'), cancel: token);
-      await settle(150);
+      await until(
+        () => server.requests.isNotEmpty,
+        what: 'request at the server',
+      );
       token.cancel();
       final error = errOf(await pending.timeout(const Duration(seconds: 2)));
       expect(error.kind, SourceNetErrorKind.cancelled);
@@ -233,14 +237,18 @@ void main() {
       final token = CancelToken()..cancel();
       final error = errOf(await client.send(get('/'), cancel: token));
       expect(error.kind, SourceNetErrorKind.cancelled);
-      await settle(50);
+      // reuse-ok: test-real-sleep: negative-wait: nothing may reach the server
+      await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(server.requests, isEmpty);
     });
 
     test('close fails what is in flight and refuses what comes next', () async {
       hangForever();
       final pending = client.send(get('/'));
-      await settle(100);
+      await until(
+        () => server.requests.isNotEmpty,
+        what: 'request at the server',
+      );
       client.close();
       expect(
         errOf(await pending.timeout(const Duration(seconds: 2))).kind,
@@ -300,11 +308,15 @@ void main() {
       server.handler = (request, _) => dropConnection(request);
       final token = CancelToken();
       final pending = slow.send(get('/r'), cancel: token);
-      await settle(200);
+      await until(
+        () => server.requests.isNotEmpty,
+        what: 'request at the server',
+      );
       token.cancel();
       final error = errOf(await pending.timeout(const Duration(seconds: 2)));
       expect(error.kind, SourceNetErrorKind.cancelled);
-      await settle(50);
+      // reuse-ok: test-real-sleep: negative-wait: no retry may reach the server after the cancel
+      await Future<void>.delayed(const Duration(milliseconds: 50));
       expect(server.requests, hasLength(1));
     });
   });
@@ -372,7 +384,8 @@ void main() {
           SourceNetErrorKind.rateLimited,
         );
         final next = limited.send(get('/b'));
-        await settle(100);
+        // reuse-ok: test-real-sleep: negative-wait: the call must stay queued while the host is paused
+        await Future<void>.delayed(const Duration(milliseconds: 100));
         expect(server.requests, hasLength(1));
 
         clock.advance(const Duration(seconds: 30));
@@ -448,7 +461,7 @@ void main() {
               .timeout(const Duration(seconds: 2)),
         );
         final sub = second.body.listen((_) {});
-        await settle(50);
+        await until(() => server.requests.length == 2, what: 'second request');
         await sub.cancel();
         final third = okOf(
           await limited
@@ -476,7 +489,10 @@ void main() {
       final errors = <Object>[];
       final done = Completer<void>();
       stream.body.listen((_) {}, onError: errors.add, onDone: done.complete);
-      await settle(100);
+      await until(
+        () => server.requests.isNotEmpty,
+        what: 'request at the server',
+      );
       token.cancel();
       await done.future.timeout(const Duration(seconds: 2));
       expect(

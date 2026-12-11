@@ -315,7 +315,7 @@ class SourceHttpClient {
       final status = response.statusCode;
       if (status == 429 || status == 503) {
         // The first of a repeated header; `value()` would throw here.
-        final wait = parseRetryAfter(
+        final wait = SourceRetryAfter.parse(
           response.headers[HttpHeaders.retryAfterHeader]?.firstOrNull,
           DateTime.now(),
         );

@@ -3,22 +3,25 @@ import 'dart:io';
 
 import '../../domain/net/source_net_error.dart';
 
-/// `Retry-After` as a wait: whole seconds, or an HTTP date counted from
-/// [now]. Null when absent, malformed or already past.
-Duration? parseRetryAfter(String? value, DateTime now) {
-  final text = value?.trim();
-  if (text == null || text.isEmpty) return null;
-  final seconds = int.tryParse(text);
-  if (seconds != null) {
-    return seconds > 0 ? Duration(seconds: seconds) : null;
-  }
-  try {
-    final left = HttpDate.parse(text).difference(now.toUtc());
-    return left > Duration.zero ? left : null;
-  } on HttpException {
-    return null;
-  } on FormatException {
-    return null;
+/// Namespace for [parse], so the name stays out of the top level.
+abstract final class SourceRetryAfter {
+  /// `Retry-After` as a wait: whole seconds, or an HTTP date counted from
+  /// [now]. Null when absent, malformed or already past.
+  static Duration? parse(String? value, DateTime now) {
+    final text = value?.trim();
+    if (text == null || text.isEmpty) return null;
+    final seconds = int.tryParse(text);
+    if (seconds != null) {
+      return seconds > 0 ? Duration(seconds: seconds) : null;
+    }
+    try {
+      final left = HttpDate.parse(text).difference(now.toUtc());
+      return left > Duration.zero ? left : null;
+    } on HttpException {
+      return null;
+    } on FormatException {
+      return null;
+    }
   }
 }
 

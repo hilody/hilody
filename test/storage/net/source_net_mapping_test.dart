@@ -9,27 +9,27 @@ SocketException socket(int? errno) =>
     SocketException('x', osError: errno == null ? null : OSError('x', errno));
 
 void main() {
-  group('parseRetryAfter', () {
+  group('SourceRetryAfter.parse', () {
     final now = DateTime.utc(2026, 12, 1, 12);
 
     test('whole seconds', () {
-      expect(parseRetryAfter('7', now), const Duration(seconds: 7));
-      expect(parseRetryAfter(' 120 ', now), const Duration(minutes: 2));
+      expect(SourceRetryAfter.parse('7', now), const Duration(seconds: 7));
+      expect(SourceRetryAfter.parse(' 120 ', now), const Duration(minutes: 2));
     });
 
     test('an HTTP date counts from now', () {
       final at = HttpDate.format(now.add(const Duration(seconds: 45)));
-      expect(parseRetryAfter(at, now), const Duration(seconds: 45));
+      expect(SourceRetryAfter.parse(at, now), const Duration(seconds: 45));
     });
 
     test('nothing usable gives null', () {
-      expect(parseRetryAfter(null, now), isNull);
-      expect(parseRetryAfter('', now), isNull);
-      expect(parseRetryAfter('0', now), isNull);
-      expect(parseRetryAfter('-5', now), isNull);
-      expect(parseRetryAfter('soon', now), isNull);
+      expect(SourceRetryAfter.parse(null, now), isNull);
+      expect(SourceRetryAfter.parse('', now), isNull);
+      expect(SourceRetryAfter.parse('0', now), isNull);
+      expect(SourceRetryAfter.parse('-5', now), isNull);
+      expect(SourceRetryAfter.parse('soon', now), isNull);
       expect(
-        parseRetryAfter(
+        SourceRetryAfter.parse(
           HttpDate.format(now.subtract(const Duration(minutes: 1))),
           now,
         ),

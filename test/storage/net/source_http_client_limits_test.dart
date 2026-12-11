@@ -13,15 +13,13 @@ import 'package:kanaru/src/storage/domain/net/source_net_error.dart';
 import 'package:kanaru/src/storage/domain/net/source_priority.dart';
 import 'package:logging/logging.dart';
 
+import '../../support/async_settle.dart';
 import 'support/result_helpers.dart';
 import 'support/source_server.dart';
 
 /// A connect that never finishes.
 Future<ConnectionTask<Socket>> _neverConnects(Uri _, String? _, int? _) async =>
     ConnectionTask.fromSocket(Completer<Socket>().future, () {});
-
-Future<void> settle([int ms = 0]) =>
-    Future<void>.delayed(Duration(milliseconds: ms));
 
 void main() {
   late SourceServer server;
@@ -135,7 +133,7 @@ void main() {
       hangForever();
       final first = CancelToken();
       final running = client.send(get('/a'), cancel: first);
-      await settle(100);
+      await until(() => server.requests.length == 1, what: 'first request');
 
       final watch = Stopwatch()..start();
       final queued = errOf(
@@ -170,14 +168,18 @@ void main() {
             deadline: const Duration(seconds: 5),
           ),
       ];
-      await settle(100);
+      await until(
+        () => server.requests.length == 4,
+        what: 'four scans running',
+      );
 
       final queued = client.send(
         get('/queued', priority: SourcePriority.scan),
         deadline: const Duration(milliseconds: 150),
       );
       // Well past the deadline, still waiting.
-      await settle(400);
+      // reuse-ok: test-real-sleep: negative-wait: the queued scan must still be waiting past its 150 ms deadline
+      await Future<void>.delayed(const Duration(milliseconds: 400));
       server.handler = (request, _) async => request.response.close();
       tokens.first.cancel();
       expect(okOf(await queued).status, 200);
@@ -195,7 +197,7 @@ void main() {
       hangForever();
       final first = CancelToken();
       final running = client.send(get('/a'), cancel: first);
-      await settle(100);
+      await until(() => server.requests.length == 1, what: 'first request');
       final queued = await client.send(
         get('/b'),
         deadline: const Duration(milliseconds: 150),
