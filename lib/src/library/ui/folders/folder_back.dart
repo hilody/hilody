@@ -3,14 +3,29 @@ import 'package:go_router/go_router.dart';
 
 import 'folder_locations.dart';
 
+/// What a Folders page carries through the replaces that move between
+/// levels: [entry], the level the page was opened at (a replaced page is a new
+/// page and could not remember it), and [left], the folder a move up just left,
+/// which the level above tints. Null for a move that is not up (a row tap, a
+/// menu link, the view switch).
+class FolderRouteExtra {
+  const FolderRouteExtra({required this.entry, this.left});
+
+  final FolderLocation entry;
+  final FolderLocation? left;
+}
+
 /// Moves the Folders page to [to] without adding a page: the page is replaced.
-/// [entry], the level the page was opened at, rides along as the route's
-/// `extra`, because a replaced page is a new page and could not remember it.
+/// Pass [left] only for a move up.
 void moveToFolder(
   BuildContext context,
   FolderLocation to, {
   required FolderLocation entry,
-}) => context.replace(to.path, extra: entry);
+  FolderLocation? left,
+}) => context.replace(
+  to.path,
+  extra: FolderRouteExtra(entry: entry, left: left),
+);
 
 /// Back on the Folders page goes up one folder before it leaves the tab.
 ///
@@ -25,6 +40,7 @@ class FolderBackGuard extends StatelessWidget {
     required this.parent,
     required this.entry,
     required this.current,
+    required this.left,
     required this.filterOpen,
     required this.child,
   });
@@ -38,32 +54,23 @@ class FolderBackGuard extends StatelessWidget {
   /// The level on screen.
   final FolderLocation current;
 
+  /// The folder on screen as the tree resolved it (a stale link opens its
+  /// nearest ancestor); it is what the level above tints after Back.
+  final FolderLocation? left;
+
   /// The filter field is open: Back closes it first (the list frame does
   /// that), and this guard stays out of the way.
   final bool filterOpen;
   final Widget child;
 
-  /// Climbing may skip folders (merged chain links); it must not skip the
-  /// level the page was opened at, which is where Back hands over to the page
-  /// below.
-  FolderLocation? _stopAtEntry(FolderLocation? up) {
-    if (up == null || up.sourceUid == null || entry.key.isEmpty) return up;
-    final inside =
-        entry.sourceUid == up.sourceUid &&
-        entry.key != current.key &&
-        current.key.startsWith('${entry.key}/') &&
-        (up.key.isEmpty || entry.key.startsWith('${up.key}/'));
-    return inside ? entry : up;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final up = _stopAtEntry(parent);
+    final up = parent;
     return PopScope(
       canPop: up == null || current == entry || filterOpen,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && up != null && !filterOpen) {
-          moveToFolder(context, up, entry: entry);
+          moveToFolder(context, up, entry: entry, left: left ?? current);
         }
       },
       child: child,

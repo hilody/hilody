@@ -33,6 +33,7 @@ class SongListLead {
     required this.sort,
     required this.slivers,
     this.onTypeAhead,
+    this.reveal,
   });
 
   /// Rows the lead holds.
@@ -50,6 +51,9 @@ class SongListLead {
   /// Index among the lead's own rows for a typed prefix, or null. Tried before
   /// the songs (the lead comes first on screen).
   final Future<int?> Function(String prefix)? onTypeAhead;
+
+  /// A lead row to bring into view and tint once (global index = lead index).
+  final KFastScrollReveal? reveal;
 }
 
 /// Windowed list of the songs of a scope, in a sort, narrowed by a filter.
@@ -131,6 +135,7 @@ class _SongListState extends ConsumerState<SongList> {
       unit: lead == null ? LibraryUnit.songs : LibraryUnit.items,
       songs: true,
       onTypeAhead: _typeAhead,
+      reveal: lead?.reveal,
       builder: (context, controller, targets) => CustomScrollView(
         controller: controller,
         slivers: [

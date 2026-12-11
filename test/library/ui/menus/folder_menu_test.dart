@@ -14,6 +14,8 @@ MenuSpec _menu({
   int direct = 3,
   bool flat = false,
   bool canReveal = true,
+  String? excludeKey,
+  int durationMs = 5400000,
 }) => buildFolderMenu(
   FolderMenuData(
     folder: musicFolder,
@@ -22,6 +24,8 @@ MenuSpec _menu({
     ids: trackIds(flat ? direct : 8),
     directIds: trackIds(direct),
     subfolders: subfolders,
+    durationMs: durationMs,
+    excludeKey: excludeKey,
     flat: flat,
   ),
   origin,
@@ -68,7 +72,8 @@ void main() {
       (rowOf(spec, MenuItemId.playDirect).action as PlayAction).ids,
       trackIds(3),
     );
-    expect(spec.header.subtitle, '8 songs · 2 folders');
+    expect(spec.header.subtitle, '2 folders');
+    expect(spec.header.note, '8 songs · 1 h 30 min');
     expect(spec.queueIds, trackIds(8));
     expect(rowIds(spec.advanced), [MenuItemId.copyPath, MenuItemId.exclude]);
   });
@@ -96,7 +101,8 @@ void main() {
     expect(hasRow(spec, MenuItemId.playDirect), isFalse);
     expect(rowOf(spec, MenuItemId.play).subtitle, isNull);
     expect(spec.queueIds, trackIds(4));
-    expect(spec.header.subtitle, '4 songs');
+    expect(spec.header.subtitle, '4 songs · 1 h 30 min');
+    expect(spec.header.note, isNull);
     expect(
       (rowOf(spec, MenuItemId.goFolder).action as GoAction).location,
       contains('view=flat'),
@@ -119,6 +125,26 @@ void main() {
     expect(
       rowOf(root, MenuItemId.copyPath).action,
       const MenuAction.copy('/home/u/Music'),
+    );
+  });
+
+  test('no subfolders: the header says so', () {
+    expect(_menu(subfolders: 0).header.subtitle, 'No subfolders');
+  });
+
+  test('a chain row excludes its first folder and names it', () {
+    final spec = _menu(key: 'Jazz/Blue', excludeKey: 'Jazz');
+    final row = rowOf(spec, MenuItemId.exclude);
+    expect(row.title, 'Exclude “Jazz” from library');
+    expect(
+      row.action,
+      MenuAction.exclude(musicFolder, 'Jazz', displayPath: 'Music/Jazz'),
+    );
+    // The rest of the menu stays on the last folder.
+    expect(spec.header.title, 'Blue');
+    expect(
+      rowOf(spec, MenuItemId.copyPath).action,
+      const MenuAction.copy('/home/u/Music/Jazz/Blue'),
     );
   });
 

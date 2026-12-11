@@ -975,6 +975,74 @@
       }
     }
   },
+  "libraryFolderRowCounts": "{folders, plural, =0{{songs, plural, =1{1 song} other{{songs} songs}}} other{{songs, plural, =0{{folders, plural, =1{1 folder} other{{folders} folders}}} other{{songs, plural, =1{1 song} other{{songs} songs}} · {folders, plural, =1{1 folder} other{{folders} folders}}}}}}",
+  "@libraryFolderRowCounts": {
+    "placeholders": {
+      "songs": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "folders": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMusicFolderCount": "{count, plural, =1{1 music folder} other{{count} music folders}}",
+  "@libraryMusicFolderCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryFolderBarCounts": "{songs, plural, =0{{folders, plural, =1{1 folder} other{{folders} folders}}} other{{folders, plural, =0{{songs, plural, =1{1 song} other{{songs} songs}}} other{{folders, plural, =1{1 folder} other{{folders} folders}} · {songs, plural, =1{1 song} other{{songs} songs}}}}}}",
+  "@libraryFolderBarCounts": {
+    "placeholders": {
+      "folders": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "songs": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryFolderHeaderLabel": "{name}, in {parent}",
+  "@libraryFolderHeaderLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "parent": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryFolderHeaderUpHint": "Go up to the parent folder",
+  "libraryFolderMenuNote": "{songs, plural, =1{1 song} other{{songs} songs}} · {duration}",
+  "@libraryFolderMenuNote": {
+    "placeholders": {
+      "songs": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryFolderNoSubfolders": "No subfolders",
+  "libraryMenuExcludeNamed": "Exclude “{name}” from library",
+  "@libraryMenuExcludeNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "libraryFolderSongsHeader": "Songs in this folder · {count}",
   "@libraryFolderSongsHeader": {
     "placeholders": {

@@ -39,6 +39,7 @@ class LibraryFastScroll extends ConsumerStatefulWidget {
     required this.builder,
     this.onTypeAhead,
     this.enabled = true,
+    this.reveal,
   });
 
   /// List slivers in the scroll view the scroller must know.
@@ -62,6 +63,9 @@ class LibraryFastScroll extends ConsumerStatefulWidget {
   /// Finds the global row index for a typed prefix; null: no type-ahead.
   final Future<int?> Function(String prefix)? onTypeAhead;
   final bool enabled;
+
+  /// A row to bring into view and tint once (the folder a move up left).
+  final KFastScrollReveal? reveal;
   final FastScrollViewBuilder builder;
 
   @override
@@ -97,6 +101,7 @@ class _LibraryFastScrollState extends ConsumerState<LibraryFastScroll> {
         songs: widget.songs,
         onTypeAhead: widget.onTypeAhead,
         enabled: widget.enabled,
+        reveal: widget.reveal,
       )
       .wrap(widget.builder(context, _model.controller, _model.targets));
 }
@@ -170,6 +175,7 @@ class LibraryFastScrollModel {
     required bool songs,
     Future<int?> Function(String prefix)? onTypeAhead,
     bool enabled = true,
+    KFastScrollReveal? reveal,
   }) {
     final l10n = AppLocalizations.of(context);
     final labelled = _sectionsFor(l10n, sections);
@@ -218,6 +224,7 @@ class LibraryFastScrollModel {
       typeAheadIgnored: typeAheadIgnored,
       typeAheadTipInset: inset,
       enabled: enabled,
+      reveal: reveal,
     );
   }
 }

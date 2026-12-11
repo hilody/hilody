@@ -2166,6 +2166,54 @@ abstract class AppLocalizations {
   /// **'{songs, plural, =1{1 song} other{{songs} songs}} · {folders, plural, =1{1 folder} other{{folders} folders}}'**
   String libraryFolderCounts(int songs, int folders);
 
+  /// No description provided for @libraryFolderRowCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{folders, plural, =0{{songs, plural, =1{1 song} other{{songs} songs}}} other{{songs, plural, =0{{folders, plural, =1{1 folder} other{{folders} folders}}} other{{songs, plural, =1{1 song} other{{songs} songs}} · {folders, plural, =1{1 folder} other{{folders} folders}}}}}}'**
+  String libraryFolderRowCounts(int songs, int folders);
+
+  /// No description provided for @libraryMusicFolderCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 music folder} other{{count} music folders}}'**
+  String libraryMusicFolderCount(int count);
+
+  /// No description provided for @libraryFolderBarCounts.
+  ///
+  /// In en, this message translates to:
+  /// **'{songs, plural, =0{{folders, plural, =1{1 folder} other{{folders} folders}}} other{{folders, plural, =0{{songs, plural, =1{1 song} other{{songs} songs}}} other{{folders, plural, =1{1 folder} other{{folders} folders}} · {songs, plural, =1{1 song} other{{songs} songs}}}}}}'**
+  String libraryFolderBarCounts(int folders, int songs);
+
+  /// No description provided for @libraryFolderHeaderLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, in {parent}'**
+  String libraryFolderHeaderLabel(String name, String parent);
+
+  /// No description provided for @libraryFolderHeaderUpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Go up to the parent folder'**
+  String get libraryFolderHeaderUpHint;
+
+  /// No description provided for @libraryFolderMenuNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{songs, plural, =1{1 song} other{{songs} songs}} · {duration}'**
+  String libraryFolderMenuNote(int songs, String duration);
+
+  /// No description provided for @libraryFolderNoSubfolders.
+  ///
+  /// In en, this message translates to:
+  /// **'No subfolders'**
+  String get libraryFolderNoSubfolders;
+
+  /// No description provided for @libraryMenuExcludeNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude “{name}” from library'**
+  String libraryMenuExcludeNamed(String name);
+
   /// No description provided for @libraryFolderSongsHeader.
   ///
   /// In en, this message translates to:

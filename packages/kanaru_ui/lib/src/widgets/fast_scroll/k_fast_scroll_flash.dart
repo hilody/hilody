@@ -12,7 +12,9 @@ import 'k_fast_scroll_target.dart';
 /// The tint follows the row while the list moves ([repaint]). Mobile: flat,
 /// full width.
 /// Desktop: rounded, inset from both edges. Reduced motion: shown still for
-/// the same time, then off.
+/// the same time, then off. [duration], [color] and [still] default to the
+/// jump flash (fade [KMotion.jumpFlash], the selected-row tint, reduced
+/// motion from the media query); the reveal of a folder just left sets them.
 class KFastScrollFlash extends StatefulWidget {
   const KFastScrollFlash({
     super.key,
@@ -20,6 +22,10 @@ class KFastScrollFlash extends StatefulWidget {
     required this.repaint,
     required this.rounded,
     required this.onDone,
+    this.duration = KMotion.jumpFlash,
+    this.curve = KMotion.jumpFlashCurve,
+    this.color,
+    this.still,
   });
 
   /// Rect of the row (grid: the cell) in this widget's own coordinates; null hides it.
@@ -27,6 +33,16 @@ class KFastScrollFlash extends StatefulWidget {
   final Listenable repaint;
   final bool rounded;
   final VoidCallback onDone;
+  final Duration duration;
+
+  /// Shape of the fade over [duration] (a hold is a flat start).
+  final Curve curve;
+
+  /// Tint; null = the selected-row tint.
+  final Color? color;
+
+  /// Show without fading; null = follow reduced motion.
+  final bool? still;
 
   @override
   State<KFastScrollFlash> createState() => _KFastScrollFlashState();
@@ -36,7 +52,7 @@ class _KFastScrollFlashState extends State<KFastScrollFlash>
     with SingleTickerProviderStateMixin {
   late final AnimationController _anim = AnimationController(
     vsync: this,
-    duration: KMotion.jumpFlash,
+    duration: widget.duration,
   );
 
   @override
@@ -56,7 +72,7 @@ class _KFastScrollFlashState extends State<KFastScrollFlash>
 
   @override
   Widget build(BuildContext context) {
-    final instant = MediaQuery.disableAnimationsOf(context);
+    final instant = widget.still ?? MediaQuery.disableAnimationsOf(context);
     return IgnorePointer(
       child: CustomPaint(
         painter: _FlashPainter(
@@ -65,10 +81,13 @@ class _KFastScrollFlashState extends State<KFastScrollFlash>
           rect: widget.rect,
           rounded: widget.rounded,
           still: instant,
-          color: KRowColors.selected(
-            Theme.of(context).colorScheme,
-            Theme.of(context).brightness,
-          ),
+          curve: widget.curve,
+          color:
+              widget.color ??
+              KRowColors.selected(
+                Theme.of(context).colorScheme,
+                Theme.of(context).brightness,
+              ),
         ),
       ),
     );
@@ -82,6 +101,7 @@ class _FlashPainter extends CustomPainter {
     required this.rect,
     required this.rounded,
     required this.still,
+    required this.curve,
     required this.color,
   }) : super(repaint: Listenable.merge([anim, repaint]));
 
@@ -89,13 +109,14 @@ class _FlashPainter extends CustomPainter {
   final KFastScrollRect? Function() rect;
   final bool rounded;
   final bool still;
+  final Curve curve;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final r = rect();
     if (r == null) return;
-    final fade = still ? 1.0 : 1 - KMotion.jumpFlashCurve.transform(anim.value);
+    final fade = still ? 1.0 : 1 - curve.transform(anim.value);
     final paint = Paint()..color = color.withValues(alpha: fade);
     final inset = rounded ? KSpace.x2 : 0.0;
     // A grid cell is painted as is; a list row spans the view.
@@ -114,5 +135,6 @@ class _FlashPainter extends CustomPainter {
       old.color != color ||
       old.rounded != rounded ||
       old.still != still ||
+      old.curve != curve ||
       old.rect != rect;
 }

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,7 +12,12 @@ import '../k_icon_button.dart';
 /// caller listens to [controller]. The caller owns [controller]; the ✕ button
 /// and Esc clear it, report the empty text through [onChanged] (so an applied
 /// filter clears with the text) and then call [onClose].
-class KFilterField extends StatelessWidget {
+///
+/// On Android and iOS a touch tap outside the focused field unfocuses it (the
+/// keyboard closes, the text stays) and still reaches what was tapped; a drag
+/// (scrolling the list) keeps the focus. Other platforms and pointer kinds
+/// keep the framework default.
+class KFilterField extends StatefulWidget {
   const KFilterField({
     super.key,
     required this.controller,
@@ -47,16 +54,61 @@ class KFilterField extends StatelessWidget {
 
   static const double height = 48;
 
+  @override
+  State<KFilterField> createState() => _KFilterFieldState();
+}
+
+class _KFilterFieldState extends State<KFilterField> {
+  final _focus = FocusNode();
+
+  /// The touch that went down outside the field while it had focus.
+  int? _downPointer;
+  Offset _downPosition = Offset.zero;
+
+  bool get _touchPlatform =>
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _onTapOutside(PointerDownEvent event) {
+    if (event.kind != PointerDeviceKind.touch) {
+      // The framework default for a mouse, stylus or trackpad.
+      Actions.maybeInvoke(
+        context,
+        EditableTextTapOutsideIntent(
+          focusNode: _focus,
+          pointerDownEvent: event,
+        ),
+      );
+      return;
+    }
+    _downPointer = event.pointer;
+    _downPosition = event.position;
+  }
+
+  void _onTapUpOutside(PointerUpEvent event) {
+    final tapped =
+        _downPointer == event.pointer &&
+        (event.position - _downPosition).distance <= kTouchSlop;
+    _downPointer = null;
+    if (tapped) _focus.unfocus();
+  }
+
   void _close() {
-    controller.clear();
-    onChanged?.call('');
-    if (!persistent) onClose();
+    widget.controller.clear();
+    widget.onChanged?.call('');
+    if (!widget.persistent) widget.onClose();
   }
 
   KeyEventResult _onKey(FocusNode _, KeyEvent event) {
     if (event is! KeyDownEvent ||
         event.logicalKey != LogicalKeyboardKey.escape ||
-        (persistent && controller.text.isEmpty)) {
+        (widget.persistent && widget.controller.text.isEmpty)) {
       return KeyEventResult.ignored;
     }
     _close();
@@ -65,6 +117,8 @@ class KFilterField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final persistent = widget.persistent;
+    final controller = widget.controller;
     final scheme = Theme.of(context).colorScheme;
     final radius = persistent ? KRadius.full : KRadius.md;
     OutlineInputBorder border(BorderSide side) =>
@@ -77,17 +131,20 @@ class KFilterField extends StatelessWidget {
       skipTraversal: true,
       onKeyEvent: _onKey,
       child: SizedBox(
-        height: height,
+        height: KFilterField.height,
         child: ListenableBuilder(
           listenable: controller,
           builder: (context, _) => TextField(
             controller: controller,
-            autofocus: autofocus ?? !persistent,
-            onChanged: onChanged,
-            onSubmitted: onSubmitted,
+            focusNode: _focus,
+            autofocus: widget.autofocus ?? !persistent,
+            onTapOutside: _touchPlatform ? _onTapOutside : null,
+            onTapUpOutside: _touchPlatform ? _onTapUpOutside : null,
+            onChanged: widget.onChanged,
+            onSubmitted: widget.onSubmitted,
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
-              hintText: hint,
+              hintText: widget.hint,
               filled: persistent,
               fillColor: persistent ? scheme.surfaceContainerHighest : null,
               isDense: true,
@@ -100,7 +157,7 @@ class KFilterField extends StatelessWidget {
                   ? null
                   : KIconButton(
                       tooltip:
-                          closeTooltip ??
+                          widget.closeTooltip ??
                           MaterialLocalizations.of(context).closeButtonTooltip,
                       onPressed: _close,
                       icon: KIcons.close,

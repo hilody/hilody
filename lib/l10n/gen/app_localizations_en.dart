@@ -1484,6 +1484,148 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String libraryFolderRowCounts(int songs, int folders) {
+    final intl.NumberFormat songsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String songsString = songsNumberFormat.format(songs);
+    final intl.NumberFormat foldersNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String foldersString = foldersNumberFormat.format(folders);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$songsString songs',
+      one: '1 song',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$foldersString folders',
+      one: '1 folder',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$foldersString folders',
+      one: '1 folder',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$_temp0 · $_temp1',
+      zero: '$_temp2',
+    );
+    String _temp4 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$songsString songs',
+      one: '1 song',
+    );
+    String _temp5 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$_temp3',
+      zero: '$_temp4',
+    );
+    return '$_temp5';
+  }
+
+  @override
+  String libraryMusicFolderCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString music folders',
+      one: '1 music folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryFolderBarCounts(int folders, int songs) {
+    final intl.NumberFormat foldersNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String foldersString = foldersNumberFormat.format(folders);
+    final intl.NumberFormat songsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String songsString = songsNumberFormat.format(songs);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$foldersString folders',
+      one: '1 folder',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$songsString songs',
+      one: '1 song',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$songsString songs',
+      one: '1 song',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$_temp0 · $_temp1',
+      zero: '$_temp2',
+    );
+    String _temp4 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$foldersString folders',
+      one: '1 folder',
+    );
+    String _temp5 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$_temp3',
+      zero: '$_temp4',
+    );
+    return '$_temp5';
+  }
+
+  @override
+  String libraryFolderHeaderLabel(String name, String parent) {
+    return '$name, in $parent';
+  }
+
+  @override
+  String get libraryFolderHeaderUpHint => 'Go up to the parent folder';
+
+  @override
+  String libraryFolderMenuNote(int songs, String duration) {
+    final intl.NumberFormat songsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String songsString = songsNumberFormat.format(songs);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$songsString songs',
+      one: '1 song',
+    );
+    return '$_temp0 · $duration';
+  }
+
+  @override
+  String get libraryFolderNoSubfolders => 'No subfolders';
+
+  @override
+  String libraryMenuExcludeNamed(String name) {
+    return 'Exclude “$name” from library';
+  }
+
+  @override
   String libraryFolderSongsHeader(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);

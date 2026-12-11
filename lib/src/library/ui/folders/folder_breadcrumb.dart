@@ -66,10 +66,43 @@ List<KBreadcrumbSegment> folderSegments(
   }
 }
 
-/// [KBreadcrumb] of the Folders bar. The "…" button opens a picker of the
-/// hidden levels (a sheet on the mobile shell, a panel under the breadcrumb
-/// on desktop), indented by depth, with the open level selected; choosing a
-/// level jumps to it.
+/// "Go to folder": a picker of [levels] (default: all of [all]), indented by
+/// their depth in [all], the open one (the last of [all]) selected; choosing
+/// another level jumps to it. A panel under [anchor] on desktop, a sheet on the
+/// mobile shell.
+Future<void> showGoToFolder(
+  BuildContext context, {
+  required List<KBreadcrumbSegment> all,
+  List<KBreadcrumbSegment>? levels,
+  GlobalKey? anchor,
+}) async {
+  final shown = levels ?? all;
+  final chosen = await showSelectionPicker<int>(
+    context,
+    anchor: anchor,
+    title: Text(AppLocalizations.of(context).libraryGoToFolder),
+    selected: shown.length - 1,
+    options: [
+      for (var i = 0; i < shown.length; i++)
+        SelectionOption(
+          value: i,
+          leading: const Icon(KIcons.folders),
+          title: Padding(
+            padding: EdgeInsetsDirectional.only(
+              start: KSpace.x4 * all.indexOf(shown[i]),
+            ),
+            child: Text(shown[i].label),
+          ),
+        ),
+    ],
+  );
+  if (chosen == null || chosen == shown.length - 1 || !context.mounted) return;
+  shown[chosen].onTap?.call();
+}
+
+/// [KBreadcrumb] of the desktop Folders bar. The "…" button opens "Go to
+/// folder" with the hidden levels (a panel under the breadcrumb) and the open
+/// one selected; choosing a level jumps to it.
 class FolderBreadcrumb extends StatefulWidget {
   const FolderBreadcrumb({super.key, required this.segments});
 
@@ -82,32 +115,12 @@ class FolderBreadcrumb extends StatefulWidget {
 class _FolderBreadcrumbState extends State<FolderBreadcrumb> {
   final GlobalKey _anchor = GlobalKey();
 
-  Future<void> _pick(List<KBreadcrumbSegment> hidden) async {
-    final all = widget.segments;
-    final l10n = AppLocalizations.of(context);
-    final levels = [...hidden, all.last];
-    final chosen = await showSelectionPicker<int>(
-      context,
-      anchor: _anchor,
-      title: Text(l10n.libraryGoToFolder),
-      selected: levels.length - 1,
-      options: [
-        for (var i = 0; i < levels.length; i++)
-          SelectionOption(
-            value: i,
-            leading: const Icon(KIcons.folders),
-            title: Padding(
-              padding: EdgeInsetsDirectional.only(
-                start: KSpace.x4 * all.indexOf(levels[i]),
-              ),
-              child: Text(levels[i].label),
-            ),
-          ),
-      ],
-    );
-    if (chosen == null || chosen == levels.length - 1 || !mounted) return;
-    levels[chosen].onTap?.call();
-  }
+  Future<void> _pick(List<KBreadcrumbSegment> hidden) => showGoToFolder(
+    context,
+    all: widget.segments,
+    levels: [...hidden, widget.segments.last],
+    anchor: _anchor,
+  );
 
   @override
   Widget build(BuildContext context) {

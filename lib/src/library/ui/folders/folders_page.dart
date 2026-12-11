@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -19,6 +20,8 @@ import '../collections/collection_parts.dart';
 import '../songs/song_list.dart';
 import 'folder_back.dart';
 import 'folder_bar.dart';
+import 'folder_header_row.dart';
+import 'folder_reveal.dart';
 import 'folders_view_switch.dart';
 import 'folder_locations.dart';
 import '../selection/selection_inset.dart';
@@ -32,13 +35,20 @@ import 'folder_tile.dart';
 ///
 /// [location] is read from the URL. Moving between levels replaces the page,
 /// so a Folders page pushed from elsewhere keeps the page below it, and Back
-/// climbs one level at a time. [entry] is the level the page was opened at; it
-/// rides through every replace as the route's `extra`.
+/// climbs one level at a time. [entry] is the level the page was opened at;
+/// it rides through every replace as the route's `extra`, with [left], the
+/// folder a move up just left (the level shows it: scrolled to, then tinted).
 class FoldersPage extends ConsumerWidget {
-  const FoldersPage({super.key, required this.location, required this.entry});
+  const FoldersPage({
+    super.key,
+    required this.location,
+    required this.entry,
+    this.left,
+  });
 
   final FolderLocation location;
   final FolderLocation entry;
+  final FolderLocation? left;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,7 +58,19 @@ class FoldersPage extends ConsumerWidget {
     );
     final compact = ref.watch(compactFoldersProvider);
     final key = (location: location, view: view, compact: compact);
+    // A row tap, a menu link or the view switch moves sideways or down: no
+    // folder was left. Only a move up carries the folder it left.
     void open(FolderLocation to) => moveToFolder(context, to, entry: entry);
+    void openUp(FolderLocation to) {
+      final place = ref.read(folderPlaceProvider(key)).value;
+      moveToFolder(
+        context,
+        to,
+        entry: entry,
+        left: (place == null ? null : placeLocation(place)) ?? location,
+      );
+    }
+
     return LibraryListScaffold(
       tab: LibraryTab.folders,
       child: LibraryListFrame(
@@ -56,12 +78,17 @@ class FoldersPage extends ConsumerWidget {
         filterHint: l10n.libraryFilterFoldersHint,
         viewBuilder: (context, input) =>
             FoldersViewSwitch(placeKey: key, open: open),
+        headerBuilder: (context, input) =>
+            FormFactor.of(context) == FormFactor.mobile
+            ? FolderHeaderRow(placeKey: key, openUp: openUp)
+            : null,
         builder: (context, input) => (
-          leading: FoldersBarLeading(placeKey: key, input: input, open: open),
+          leading: FoldersBarLeading(placeKey: key, input: input, jump: openUp),
           body: _FoldersBody(
             placeKey: key,
             input: input,
             entry: entry,
+            left: left,
             open: open,
           ),
         ),
@@ -75,12 +102,14 @@ class _FoldersBody extends ConsumerWidget {
     required this.placeKey,
     required this.input,
     required this.entry,
+    required this.left,
     required this.open,
   });
 
   final FolderPlaceKey placeKey;
   final LibraryListInput input;
   final FolderLocation entry;
+  final FolderLocation? left;
   final FolderNavigator open;
 
   static const Widget _bottom = SelectionInsetSliver();
@@ -96,11 +125,20 @@ class _FoldersBody extends ConsumerWidget {
           parent: place.parent,
           entry: entry,
           current: placeKey.location,
+          left: placeLocation(place),
           filterOpen: input.filterOpen,
           child: _content(context, ref, place),
         );
       },
     );
+  }
+
+  /// Reveals row [index] once per arrival: the id is the folder left.
+  KFastScrollReveal? _reveal(int? index) {
+    final id = left;
+    return index == null || id == null
+        ? null
+        : KFastScrollReveal(index, id: id);
   }
 
   Widget _content(BuildContext context, WidgetRef ref, FolderPlace place) {
@@ -113,8 +151,24 @@ class _FoldersBody extends ConsumerWidget {
           for (final r in roots)
             if (foldedContains(r.node.name, input.filter)) r,
         ];
-        return CustomScrollView(
-          slivers: [rootsSliver(context, ref, shown, open), _bottom],
+        // No thumb, jump sheet or type-ahead: the scroller only brings the
+        // folder just left into view.
+        return LibraryFastScroll(
+          targetCount: 1,
+          enabled: false,
+          sections: const [ListSections.none],
+          sort: input.sort.primary.criterion,
+          total: shown.length,
+          unit: LibraryUnit.folders,
+          songs: false,
+          reveal: _reveal(rootsRevealIndex(shown, left)),
+          builder: (context, scroll, targets) => CustomScrollView(
+            controller: scroll,
+            slivers: [
+              rootsSliver(context, ref, shown, open, target: targets.single),
+              _bottom,
+            ],
+          ),
         );
       case FlatListPlace():
         final rowsKey = (
@@ -130,6 +184,7 @@ class _FoldersBody extends ConsumerWidget {
           total: rows.length,
           unit: LibraryUnit.folders,
           songs: false,
+          reveal: _reveal(flatRevealIndex(rows, left)),
           onTypeAhead: collectionTypeAhead<FlatFolder>(
             () => rows,
             (f) => naturalKeyOf(f.name).folded,
@@ -173,6 +228,9 @@ class _FoldersBody extends ConsumerWidget {
             count: rows.length,
             sections: level?.sections ?? ListSections.none,
             sort: input.sort.primary.criterion,
+            reveal: _reveal(
+              levelRevealIndex(rows, left, sourceUid: place.sourceUid),
+            ),
             // A name typed finds a sub-folder before any song.
             onTypeAhead: collectionTypeAhead<FolderRowItem>(
               () => rows,
