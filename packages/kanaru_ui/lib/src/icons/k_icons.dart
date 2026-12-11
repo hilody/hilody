@@ -129,6 +129,7 @@ abstract final class KIcons {
   /// The previous-page chevron, the counterpart of [chevronRight].
   static const IconData chevronLeft = FluentIcons.chevron_left_24_regular;
   static const IconData folderOpen = FluentIcons.folder_open_24_regular;
+  static const IconData folderUp = FluentIcons.folder_arrow_up_24_regular;
   static const IconData folderOff = FluentIcons.folder_prohibited_24_regular;
   static const IconData folderAdd = FluentIcons.folder_add_24_regular;
   static const IconData theme = FluentIcons.color_24_regular;
