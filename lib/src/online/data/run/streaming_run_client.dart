@@ -1,6 +1,6 @@
 import '../../../plugins/data/run/plugin_runner.dart';
 import '../../../plugins/data/run/run_cancel.dart';
-import '../../../plugins/domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/run/run_outcome.dart';
 import '../../../plugins/domain/run/run_request.dart';

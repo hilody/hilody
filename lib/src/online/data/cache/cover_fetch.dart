@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import '../../../foundation/result.dart';
 import '../../../playback/domain/remote_playback.dart';
 import '../../../plugins/data/net/plugin_http.dart';
-import '../../../plugins/domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import '../proxy/hls/hls_fetch.dart';
 import '../proxy/proxy_limits.dart';
 import '../proxy/proxy_refusal.dart';

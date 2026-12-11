@@ -10,7 +10,7 @@ import '../data/store/plugin_row_types.dart' show PluginOrigin;
 import '../domain/install/held_package.dart';
 import '../domain/install/install_result.dart';
 import '../domain/install/prepare_result.dart';
-import '../domain/net/cancel_token.dart';
+import '../../foundation/async/cancel_token.dart';
 import '../domain/package/plugin_kind.dart';
 import 'plugin_actions_provider.dart';
 import 'plugin_services_provider.dart';

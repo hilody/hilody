@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../../domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import '../../domain/net/plugin_fetch_rules.dart';
 
 /// How a wait for a request start ended.

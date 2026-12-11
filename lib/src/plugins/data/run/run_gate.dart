@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:logging/logging.dart';
 
-import '../../domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 
 final _log = Logger('plugin_run');
 

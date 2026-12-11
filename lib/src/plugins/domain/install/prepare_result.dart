@@ -2,7 +2,7 @@ import 'dart:async';
 
 import '../../../foundation/result.dart';
 import '../../../platform/domain/document_picker.dart';
-import '../net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import '../net/fetch_failure.dart';
 import '../package/package_problem.dart';
 import 'held_package.dart';

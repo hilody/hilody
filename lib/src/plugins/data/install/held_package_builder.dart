@@ -8,7 +8,7 @@ import '../../domain/install/install_id.dart';
 import '../../domain/install/prepare_result.dart';
 import '../../domain/install/script_checker.dart';
 import '../../domain/install/update_diff.dart';
-import '../../domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import '../../domain/package/package_problem.dart';
 import '../../domain/package/plugin_package.dart';
 import '../store/plugin_row_types.dart';

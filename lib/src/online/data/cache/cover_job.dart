@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import '../../../media/domain/remote_covers.dart';
-import '../../../plugins/domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import 'cover_job_queue.dart';
 
 /// The key of the job for [itemKey] asked with [account]: an old song and a

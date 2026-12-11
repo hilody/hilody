@@ -1,6 +1,6 @@
 import 'package:logging/logging.dart';
 
-import '../../../plugins/domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import '../../../plugins/domain/run/run_outcome.dart';
 import '../../../plugins/domain/run/source_lyrics_port.dart';
 import '../proxy/install_view.dart';

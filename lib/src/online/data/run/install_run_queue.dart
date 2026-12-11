@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import '../../../plugins/data/run/run_cancel.dart';
-import '../../../plugins/domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 
 /// A waiter's turn did not come within its `maxWait`.
 class QueueWaitExceeded implements Exception {

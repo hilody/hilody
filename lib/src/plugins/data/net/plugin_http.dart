@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../../../foundation/result.dart';
-import '../../domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import '../../domain/net/fetch_failure.dart';
 import '../../domain/net/plugin_fetch_rules.dart';
 import 'capped_body.dart';

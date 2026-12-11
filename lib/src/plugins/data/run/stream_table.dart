@@ -1,4 +1,4 @@
-import '../../domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import '../net/plugin_http_stream.dart';
 
 /// One stream of a run: its slot in the [StreamTable], the token that stops
