@@ -57,8 +57,8 @@ Future<List<TrackId>> songIds(
 /// The `FROM` of a song list on `tracks t`: it joins the play counts only
 /// when [sort] reads them. Shared with the type-ahead query.
 String songListFrom(SortOrder sort) =>
-    'tracks t '
-    '${sort.contains(SortCriterion.playCount) ? 'LEFT JOIN play_stats ps ON ps.track_id = t.id ' : ''}';
+    'tracks t'
+    '${sort.contains(SortCriterion.playCount) ? ' LEFT JOIN play_stats ps ON ps.track_id = t.id' : ''}';
 
 /// The exact statement [songCount] runs; public for the plan test.
 ({String sql, List<Variable> vars}) songCountQuery(SongScope scope) {
