@@ -584,6 +584,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanFolderPickerUpHint => 'Go to the parent folder';
 
   @override
+  String scanFolderPickerLevelLabel(String title, String path) {
+    return '$title, in $path';
+  }
+
+  @override
   String get scanFolderPickerStorage => 'Storage';
 
   @override

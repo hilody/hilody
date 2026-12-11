@@ -524,6 +524,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get scanFolderPickerUpHint => 'Lên thư mục cha';
 
   @override
+  String scanFolderPickerLevelLabel(String title, String path) {
+    return '$title, trong $path';
+  }
+
+  @override
   String get scanFolderPickerStorage => 'Bộ nhớ';
 
   @override

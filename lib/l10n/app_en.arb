@@ -295,6 +295,17 @@
   "scanFolderPickerLoading": "Loading folders…",
   "scanFolderPickerFailed": "Could not load the folders",
   "scanFolderPickerUpHint": "Go to the parent folder",
+  "scanFolderPickerLevelLabel": "{title}, in {path}",
+  "@scanFolderPickerLevelLabel": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
   "scanFolderPickerStorage": "Storage",
   "playbackCover": "Cover art",
   "playbackNavQueue": "Queue",

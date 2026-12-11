@@ -1,0 +1,121 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../icons/k_icons.dart';
+import '../../tokens/k_icon_size.dart';
+import '../../tokens/k_space.dart';
+import 'k_folder_picker_source.dart';
+
+/// Spinner with a sentence, announced as a status.
+class KFolderPickerLoading extends StatelessWidget {
+  const KFolderPickerLoading({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      liveRegion: true,
+      label: message,
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.all(KSpace.x6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: KSpace.x3,
+            children: [
+              const SizedBox(
+                width: KSpace.x6,
+                height: KSpace.x6,
+                child: CircularProgressIndicator(strokeWidth: 2.5),
+              ),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium!
+                    .copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Failed load: error icon, title, sentence and a retry button (an alert).
+class KFolderPickerFailed extends StatelessWidget {
+  const KFolderPickerFailed({
+    super.key,
+    required this.texts,
+    required this.onRetry,
+  });
+
+  final KFolderPickerTexts texts;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final detail = texts.failedDetail;
+    return Padding(
+      padding: const EdgeInsets.all(KSpace.x6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: KSpace.x3,
+        children: [
+          Semantics(
+            liveRegion: true,
+            container: true,
+            label: detail == null ? texts.failed : '${texts.failed}. $detail',
+            child: ExcludeSemantics(
+              child: Column(
+                spacing: KSpace.x3,
+                children: [
+                  Icon(
+                    KIcons.errorCircle,
+                    size: KIconSize.hero,
+                    color: scheme.error,
+                  ),
+                  Text(
+                    texts.failed,
+                    textAlign: TextAlign.center,
+                    style: text.titleMedium,
+                  ),
+                  if (detail != null)
+                    Text(
+                      detail,
+                      textAlign: TextAlign.center,
+                      style: text.bodyMedium!.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          FilledButton.tonal(onPressed: onRetry, child: Text(texts.retry)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Sentence in place of the rows of a level without sub-folders.
+class KFolderPickerEmpty extends StatelessWidget {
+  const KFolderPickerEmpty({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(KSpace.x6),
+    child: Text(
+      message,
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodyMedium!
+          .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
+  );
+}

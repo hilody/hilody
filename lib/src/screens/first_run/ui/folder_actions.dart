@@ -182,7 +182,9 @@ void _noticeRescanning(
 /// and canonical, a path from the dialog is not and the editor must check it.
 ///
 /// The Android picker applies the pick before it closes, so a write failure
-/// is a snackbar above the open picker and the picker stays. After the
+/// is a snackbar above the open picker and the picker stays. The picker's
+/// future ends after a write still running at dismissal, so [settingsNotice]
+/// and the rescan see every change. After the
 /// change, in [SetupMode.settings] [settingsNotice] runs (default: a
 /// background rescan and its snackbar).
 Future<void> _pickAndApply(
@@ -207,10 +209,13 @@ Future<void> _pickAndApply(
   final fromCatalog = catalog.folderChoice == FolderChoice.mediaStoreSheet;
   final changed = <String>[];
 
-  Future<bool> applyOne(String path, ScaffoldMessengerState target) async {
+  Future<bool> applyOne(
+    String path,
+    ScaffoldMessengerState Function() target,
+  ) async {
     final (done, message) = await apply(path, fromCatalog: fromCatalog);
     if (done) changed.add(path);
-    if (message != null) showAppSnackBarOn(target, message);
+    if (message != null) showAppSnackBarOn(target(), message);
     return done;
   }
 
@@ -221,8 +226,12 @@ Future<void> _pickAndApply(
         await showFolderPickerSheet(
           context,
           kind: kind,
-          onChosen: (sheet, path) =>
-              applyOne(path, ScaffoldMessenger.of(sheet)),
+          // A write that ends after the sheet was dismissed reports on the
+          // page, the sheet's own messenger is gone by then.
+          onChosen: (sheet, path) => applyOne(
+            path,
+            () => sheet.mounted ? ScaffoldMessenger.of(sheet) : messenger,
+          ),
         );
         paths = const [];
       case FolderChoice.systemDialog:
@@ -239,7 +248,7 @@ Future<void> _pickAndApply(
     return;
   }
   for (final path in paths) {
-    await applyOne(path, messenger);
+    await applyOne(path, () => messenger);
   }
   if (changed.isNotEmpty && mode == SetupMode.settings) {
     if (settingsNotice != null) {

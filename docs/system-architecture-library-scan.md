@@ -853,11 +853,14 @@ dialog or MediaStore sheet from `LocalAudioCatalog.folderChoice`.
   Quét lại.
 - **Step folder pickers** (Android, both `SetupMode`s; Linux keeps the system
   dialog, iOS the one fixed folder): `showFolderPickerSheet`
-  (`folder_picker_sheet.dart`) shows `KFolderPickerBody` (`kanaru_ui`) in a
-  fixed-height sheet. The body, not `showKFolderPicker`, because the notice,
-  banner, rescan row and open-at change while the sheet is open. One pick per
-  opening, applied before the sheet closes: a write failure is a snack bar in the
-  sheet's own messenger and the sheet stays. The pure
+  (`folder_picker_sheet.dart`) shows `KFolderPickerBody` (`kanaru_ui`) in the
+  sheet frame of `showKFolderPickerFrame` (the frame `showKFolderPicker` uses
+  too), because the notice, banner, rescan row and open-at change while the
+  sheet is open. One pick per opening, applied before the sheet closes: a write
+  failure is a snack bar in the sheet's own messenger and the sheet stays. A
+  tap outside the sheet closes it at any level (Back goes up one level); a
+  write still running then is awaited, so the settings rescan and its snack bar
+  still happen (on the page's messenger). The pure
   `FolderPickerTree` (`library/domain/scan/folder_picker_tree.dart`) is built
   once per input change by `folderPickerTreeProvider` from one MediaStore read
   (`audioFoldersProvider`, read once), the volumes, the music folders and the

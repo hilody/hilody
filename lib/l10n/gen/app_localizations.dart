@@ -896,6 +896,12 @@ abstract class AppLocalizations {
   /// **'Go to the parent folder'**
   String get scanFolderPickerUpHint;
 
+  /// No description provided for @scanFolderPickerLevelLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, in {path}'**
+  String scanFolderPickerLevelLabel(String title, String path);
+
   /// No description provided for @scanFolderPickerStorage.
   ///
   /// In en, this message translates to:

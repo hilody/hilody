@@ -5,7 +5,7 @@ import '../../tokens/k_motion.dart';
 
 /// Tint of the folder a move up just left: full strength for a moment, then
 /// fading; with reduced motion it holds the same time and goes off. Also
-/// scrolls that row into view.
+/// scrolls that row into view ([index] of [count] entries).
 class KFolderPickerReveal {
   KFolderPickerReveal({required TickerProvider vsync})
     : _controller = AnimationController(vsync: vsync);
@@ -16,12 +16,19 @@ class KFolderPickerReveal {
   /// The tinted entry, null when none.
   String? id;
 
+  final GlobalKey _rowKey = GlobalKey(debugLabel: 'KFolderPickerReveal');
+
+  /// The key the row of [entryId] must carry: set only for the tinted entry,
+  /// compared by equality (ids from a source may be equal copies).
+  Key? keyFor(String entryId) => entryId == id ? _rowKey : null;
+
   /// Tint strength of [id], 1 = full.
   Animation<double> get strength => ReverseAnimation(_curve ?? _controller);
 
   void start({
     required String id,
     required int index,
+    required int count,
     required bool reduceMotion,
     required ScrollController scroll,
     required bool Function() mounted,
@@ -36,16 +43,42 @@ class KFolderPickerReveal {
     );
     this.id = id;
     _controller.forward(from: 0);
-    // Rows are built lazily: jump near the row, then bring it fully in.
+    _bringIntoView(
+      count: count,
+      index: index,
+      scroll: scroll,
+      mounted: mounted,
+    );
+  }
+
+  /// Rows are built lazily: while the row is not built, jump to where the
+  /// average row height puts it (the list's own estimate), then bring it fully
+  /// in once it is there.
+  void _bringIntoView({
+    required int count,
+    required int index,
+    required ScrollController scroll,
+    required bool Function() mounted,
+    int attempt = 0,
+  }) {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (!mounted()) return;
-      if (scroll.hasClients && index > 5) {
-        scroll.jumpTo((index * 56.0).clamp(0, scroll.position.maxScrollExtent));
+      final row = _rowKey.currentContext;
+      if (row != null) {
+        Scrollable.ensureVisible(row);
+        return;
       }
-      SchedulerBinding.instance.addPostFrameCallback((_) {
-        final row = GlobalObjectKey(id).currentContext;
-        if (mounted() && row != null) Scrollable.ensureVisible(row);
-      });
+      if (attempt >= 4 || count == 0 || !scroll.hasClients) return;
+      final p = scroll.position;
+      final perRow = (p.maxScrollExtent + p.viewportDimension) / count;
+      scroll.jumpTo((index * perRow).clamp(0, p.maxScrollExtent));
+      _bringIntoView(
+        count: count,
+        index: index,
+        scroll: scroll,
+        mounted: mounted,
+        attempt: attempt + 1,
+      );
     });
   }
 

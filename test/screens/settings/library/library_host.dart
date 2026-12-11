@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/database/database.dart';
 import 'package:kanaru/src/database/state/database_providers.dart';
@@ -66,6 +67,7 @@ Future<LibraryHarness> openLibrary(
   String location = SettingsPaths.library,
   Widget home = const SizedBox.shrink(),
   bool reduceMotion = false,
+  List<Override> overrides = const [],
 }) async {
   final db = openTestDb();
   addTearDown(db.close);
@@ -96,6 +98,7 @@ Future<LibraryHarness> openLibrary(
         permissions: FakePermissions(perm),
         android: android,
       ),
+      ...overrides,
     ],
   );
   status.add(const ScanIdle());

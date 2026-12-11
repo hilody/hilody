@@ -1,13 +1,11 @@
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../layout/form_factor.dart';
-import '../picker_footer.dart';
-import 'k_folder_picker_head.dart';
 import 'k_folder_picker_loader.dart';
+import 'k_folder_picker_pointer.dart';
 import 'k_folder_picker_reveal.dart';
-import 'k_folder_picker_rows.dart';
 import 'k_folder_picker_source.dart';
+import 'k_folder_picker_view.dart';
 
 /// Step-by-step folder picker: title, caption, header of the open level, one
 /// level of sub-folders, footer with [onDismiss] and a primary button. It
@@ -20,7 +18,13 @@ import 'k_folder_picker_source.dart';
 /// failed load and while a [notice] stands in for the rows. [banner] sits
 /// above the rows, [listEnd] after them, [footerNote] beside the buttons
 /// (default on wide windows: the full path). [reload] asks again for the
-/// current level (or [openAt] when given).
+/// current level (the failed target after a failed load).
+///
+/// [openAt] is where the picker starts, and moves it there again whenever it
+/// changes to another id; a reload never goes back to it. A new [source]
+/// replaces the old one at once and the picker asks it for the same level.
+/// [tapOutsideCloses] is for a body in a sheet or dialog: a tap on the scrim
+/// calls [onDismiss] instead of going one level up like Back.
 class KFolderPickerBody extends StatefulWidget {
   const KFolderPickerBody({
     super.key,
@@ -36,6 +40,7 @@ class KFolderPickerBody extends StatefulWidget {
     this.notice,
     this.listEnd,
     this.reload,
+    this.tapOutsideCloses = false,
   });
 
   final KFolderPickerSource source;
@@ -50,6 +55,7 @@ class KFolderPickerBody extends StatefulWidget {
   final Widget? notice;
   final Widget? listEnd;
   final Listenable? reload;
+  final bool tapOutsideCloses;
 
   @override
   State<KFolderPickerBody> createState() => _KFolderPickerBodyState();
@@ -57,16 +63,19 @@ class KFolderPickerBody extends StatefulWidget {
 
 class _KFolderPickerBodyState extends State<KFolderPickerBody>
     with SingleTickerProviderStateMixin {
-  late final KFolderPickerLoader _loader = KFolderPickerLoader(widget.source);
+  late KFolderPickerLoader _loader = _newLoader();
   late final KFolderPickerReveal _reveal = KFolderPickerReveal(vsync: this);
+  final _pointer = KFolderPickerPointerWatch();
   final _scroll = ScrollController();
   final _headFocus = FocusNode(debugLabel: 'KFolderPickerHead');
   String? _leaving;
 
+  KFolderPickerLoader _newLoader() =>
+      KFolderPickerLoader(widget.source)..onArrive = _arrived;
+
   @override
   void initState() {
     super.initState();
-    _loader.onArrive = _arrived;
     _loader.load(widget.openAt);
     _loader.addListener(_changed);
     widget.reload?.addListener(_reload);
@@ -79,6 +88,16 @@ class _KFolderPickerBodyState extends State<KFolderPickerBody>
       old.reload?.removeListener(_reload);
       widget.reload?.addListener(_reload);
     }
+    if (old.source != widget.source) {
+      final at = _current;
+      _loader.dispose();
+      _reveal.stop();
+      _leaving = null;
+      _loader = _newLoader();
+      _loadQuietly(at);
+    } else if (widget.openAt != null && widget.openAt != old.openAt) {
+      _loadQuietly(widget.openAt);
+    }
   }
 
   @override
@@ -86,6 +105,7 @@ class _KFolderPickerBodyState extends State<KFolderPickerBody>
     widget.reload?.removeListener(_reload);
     _loader.dispose();
     _reveal.dispose();
+    _pointer.dispose();
     _scroll.dispose();
     _headFocus.dispose();
     super.dispose();
@@ -95,7 +115,21 @@ class _KFolderPickerBodyState extends State<KFolderPickerBody>
     if (mounted) setState(() {});
   }
 
-  void _reload() => _loader.load(widget.openAt ?? _loader.level?.id);
+  /// The level a reload asks for: what a failed load was after, else the
+  /// level on screen.
+  String? get _current => _loader.failed || _loader.level == null
+      ? _loader.target
+      : _loader.level!.id;
+
+  void _reload() => _loader.load(_current);
+
+  /// Loads while the widget is being updated: the build that follows reads the
+  /// state, so listeners must not ask for another one.
+  void _loadQuietly(String? id) {
+    _loader.removeListener(_changed);
+    _loader.load(id);
+    _loader.addListener(_changed);
+  }
 
   void _open(String? id) {
     _reveal.stop();
@@ -109,6 +143,17 @@ class _KFolderPickerBodyState extends State<KFolderPickerBody>
     _loader.load(level.parentId);
   }
 
+  /// Focus goes to the header of the new level; at the top level the header
+  /// is not focusable, so the first focusable thing of the picker takes it.
+  void _focusHeader() {
+    if (!mounted) return;
+    if (_headFocus.context != null && _headFocus.canRequestFocus) {
+      _headFocus.requestFocus();
+    } else {
+      FocusScope.of(context).nextFocus();
+    }
+  }
+
   /// A new level came: top of the list, focus on the header, and after a move
   /// up the folder just left is tinted and scrolled into view.
   void _arrived(KFolderLevel? previous, KFolderLevel next) {
@@ -116,9 +161,7 @@ class _KFolderPickerBodyState extends State<KFolderPickerBody>
     _leaving = null;
     if (previous == null || previous.id == next.id) return;
     if (_scroll.hasClients) _scroll.jumpTo(0);
-    SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _headFocus.context != null) _headFocus.requestFocus();
-    });
+    SchedulerBinding.instance.addPostFrameCallback((_) => _focusHeader());
     final at = leaving == null
         ? -1
         : next.entries.indexWhere((e) => e.id == leaving);
@@ -126,6 +169,7 @@ class _KFolderPickerBodyState extends State<KFolderPickerBody>
       _reveal.start(
         id: leaving!,
         index: at,
+        count: next.entries.length,
         reduceMotion: MediaQuery.disableAnimationsOf(context),
         scroll: _scroll,
         mounted: () => mounted,
@@ -133,129 +177,28 @@ class _KFolderPickerBodyState extends State<KFolderPickerBody>
     }
   }
 
+  /// Back goes one level up; a tap on the scrim (a pointer press) closes.
+  void _popInvoked(bool didPop, Object? _) {
+    if (didPop) return;
+    if (widget.tapOutsideCloses && _pointer.active) {
+      widget.onDismiss();
+    } else {
+      _up();
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final texts = widget.texts;
-    final level = _loader.level;
-    final large = MediaQuery.textScalerOf(context).scale(1) >= 1.5;
-    final top = <Widget>[
-      KFolderPickerTitle(texts: texts),
-      if (level != null)
-        KFolderPickerHead(
-          level: level,
-          texts: texts,
-          focusNode: _headFocus,
-          onOpen: (id) => id == level.parentId ? _up() : _open(id),
-        ),
-      ?widget.banner,
-    ];
-    final scroll = CustomScrollView(
-      controller: _scroll,
-      slivers: [
-        if (large) SliverToBoxAdapter(child: Column(children: top)),
-        ..._slivers(level),
-      ],
-    );
-    final body = Column(
-      children: [
-        if (!large) ...top,
-        Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(child: scroll),
-              if (_loader.showSpinner)
-                Positioned.fill(
-                  child: Center(
-                    child: KFolderPickerLoading(message: texts.loading),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        _footer(level),
-      ],
-    );
-    return PopScope(
-      canPop: level?.parentId == null,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _up();
-      },
-      child: body,
-    );
-  }
-
-  List<Widget> _slivers(KFolderLevel? level) {
-    final texts = widget.texts;
-    if (widget.notice != null) {
-      return [SliverFillRemaining(hasScrollBody: false, child: widget.notice)];
-    }
-    if (_loader.failed) {
-      return [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Center(
-            child: KFolderPickerFailed(
-              texts: texts,
-              onRetry: () => _loader.load(_loader.target),
-            ),
-          ),
-        ),
-      ];
-    }
-    if (level == null) return const [];
-    final entries = level.entries;
-    final rows = entries.isEmpty
-        ? SliverToBoxAdapter(child: KFolderPickerEmpty(message: texts.empty))
-        : SliverList.builder(
-            itemCount: entries.length,
-            itemBuilder: (context, i) {
-              final entry = entries[i];
-              final flashed = entry.id == _reveal.id;
-              return KFolderPickerRow(
-                key: flashed ? GlobalObjectKey(entry.id) : ValueKey(entry.id),
-                entry: entry,
-                flash: flashed ? _reveal.strength : null,
-                onTap: () => _open(entry.id),
-              );
-            },
-          );
-    final end = widget.listEnd;
-    final group = SliverMainAxisGroup(
-      slivers: [
-        rows,
-        if (end != null) SliverToBoxAdapter(child: end),
-      ],
-    );
-    if (!_loader.loading) return [group];
-    return [
-      SliverOpacity(opacity: 0.5, sliver: SliverIgnorePointer(sliver: group)),
-    ];
-  }
-
-  Widget _footer(KFolderLevel? level) {
-    final texts = widget.texts;
-    final ready =
-        level != null &&
-        widget.notice == null &&
-        !_loader.loading &&
-        !_loader.failed &&
-        widget.primaryEnabled(level);
-    final path = level?.fullPath;
-    final wide = FormFactor.of(context) == FormFactor.desktop;
-    return PickerFooter(
-      primaryFirstWhenStacked: true,
-      note:
-          widget.footerNote ??
-          (wide && path != null
-              ? Text(path, maxLines: 2, overflow: TextOverflow.ellipsis)
-              : null),
-      buttons: [
-        TextButton(onPressed: widget.onDismiss, child: Text(texts.dismiss)),
-        FilledButton(
-          onPressed: ready ? () => widget.onChosen(level) : null,
-          child: Text(level == null ? '' : widget.primaryLabel(level)),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => PopScope(
+    canPop: _loader.level?.parentId == null,
+    onPopInvokedWithResult: _popInvoked,
+    child: KFolderPickerView(
+      config: widget,
+      loader: _loader,
+      reveal: _reveal,
+      scroll: _scroll,
+      headFocus: _headFocus,
+      onOpen: _open,
+      onUp: _up,
+    ),
+  );
 }
