@@ -134,6 +134,17 @@ void main() {
     await tester.pump();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    // The list keeps its offset through the resize, so the in-page name is
+    // still scrolled out and the header shows it.
+    expect(inPageHeader('Long'), findsOneWidget);
+
+    // Back at the top the name is in the page again and leaves the header.
+    await tester.drag(
+      find.byType(CustomScrollView).last,
+      const Offset(0, 2000),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     expect(inPageHeader('Long'), findsNothing);
     await unmountApp(tester);
   });
