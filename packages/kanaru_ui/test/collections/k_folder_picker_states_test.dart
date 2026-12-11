@@ -133,4 +133,14 @@ void main() {
     expect(byEnabledState('Use Music', enabled: false), findsOneWidget);
     handle.dispose();
   });
+
+  testWidgets('a short notice sizes the body to its content', (t) async {
+    await pumpBody(
+      t,
+      SyncSource(),
+      openAt: 'music',
+      notice: const Text('Android sees no music'),
+    );
+    expect(t.getSize(find.byType(KFolderPickerBody)).height, lessThan(400));
+  });
 }

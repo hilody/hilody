@@ -21,12 +21,11 @@ List<Widget> kFolderPickerSlivers({
   required ValueChanged<String?> onOpen,
 }) {
   if (notice != null) {
-    return [SliverFillRemaining(hasScrollBody: false, child: notice)];
+    return [SliverToBoxAdapter(child: notice)];
   }
   if (loader.failed) {
     return [
-      SliverFillRemaining(
-        hasScrollBody: false,
+      SliverToBoxAdapter(
         child: Center(
           child: KFolderPickerFailed(
             texts: texts,
