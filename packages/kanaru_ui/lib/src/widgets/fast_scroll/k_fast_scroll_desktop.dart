@@ -52,6 +52,7 @@ class _KFastScrollDesktopState extends State<KFastScrollDesktop> {
       search: () => widget.nav.config.onTypeAhead,
       onFound: _found,
       onTip: _showTip,
+      onTyping: _takeFocus,
       onHome: () => _toEnd(top: true),
       onEnd: () => _toEnd(top: false),
     );
@@ -97,6 +98,13 @@ class _KFastScrollDesktopState extends State<KFastScrollDesktop> {
     });
   }
 
+  /// Typing means the list: with focus elsewhere (or nowhere) take it, so a
+  /// Space typed next reaches this node's key handler and not a global one. A
+  /// row of this list that has focus keeps it.
+  void _takeFocus() {
+    if (!_node.hasFocus) _node.requestFocus();
+  }
+
   void _showTip(String? prefix, bool found) {
     final tip = widget.nav.config.typeAheadTip;
     _tip.value = prefix == null || tip == null
@@ -133,6 +141,11 @@ class _KFastScrollDesktopState extends State<KFastScrollDesktop> {
         child: Focus(
           focusNode: _node,
           skipTraversal: true,
+          // Focused rows are descendants: a Space the type-ahead took ends
+          // here, before the app's Space shortcut activates the row.
+          onKeyEvent: (_, event) => _keys.consumes(event)
+              ? KeyEventResult.handled
+              : KeyEventResult.ignored,
           child: Stack(
             fit: StackFit.expand,
             children: [
