@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
+import 'k_fast_scroll_target.dart';
 
 /// Which rows are built and which focus node each holds, so a jump can hand
 /// keyboard focus to the row it landed on. Owned by the scroller; rows reach
@@ -22,8 +23,9 @@ class KFastScrollRows {
   }
 
   /// Waits (at most [maxFrames] frames) for row [index] to be built, then
-  /// focuses its first focusable descendant and calls [done] with true. When
-  /// the row never appears or holds nothing focusable, [done] gets false.
+  /// focuses the row's own focus node (the outermost focusable below it, not
+  /// a button inside the row) and calls [done] with true. When the row never
+  /// appears or holds nothing focusable, [done] gets false.
   /// A newer call or [dispose] cancels this one silently.
   void reach(int index, void Function(bool focusedRow) done) {
     final token = ++_token;
@@ -32,8 +34,13 @@ class KFastScrollRows {
       if (_disposed || token != _token) return;
       final row = _nodes[index];
       if (row != null) {
-        final target = row.traversalDescendants
+        // Flutter lists a node's descendants children first, so the first
+        // entry is a button inside the row; take the outermost instead.
+        final focusable = row.traversalDescendants
             .where((n) => n.canRequestFocus && !n.skipTraversal)
+            .toList();
+        final target = focusable
+            .where((n) => !n.ancestors.any(focusable.contains))
             .firstOrNull;
         target?.requestFocus();
         done(target != null);
@@ -148,7 +155,7 @@ class KFastScrollRing extends StatelessWidget {
   const KFastScrollRing({super.key, required this.rect, required this.repaint});
 
   /// Top and height of the row in this widget's coordinates; null hides it.
-  final ({double top, double height})? Function() rect;
+  final KFastScrollRect? Function() rect;
   final Listenable repaint;
 
   @override
@@ -172,19 +179,23 @@ class _RingPainter extends CustomPainter {
 
   static const double _width = 2;
 
-  final ({double top, double height})? Function() rect;
+  final KFastScrollRect? Function() rect;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final r = rect();
     if (r == null) return;
-    final box = Rect.fromLTWH(
-      KSpace.x2,
-      r.top,
-      size.width - 2 * KSpace.x2,
-      r.height,
-    ).deflate(_width / 2);
+    final box =
+        (r.left != null && r.width != null
+                ? Rect.fromLTWH(r.left!, r.top, r.width!, r.height)
+                : Rect.fromLTWH(
+                    KSpace.x2,
+                    r.top,
+                    size.width - 2 * KSpace.x2,
+                    r.height,
+                  ))
+            .deflate(_width / 2);
     canvas.drawRRect(
       KRadius.xs.toRRect(box),
       Paint()

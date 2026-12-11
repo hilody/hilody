@@ -183,6 +183,7 @@ void main() {
       await _type(tester, 's');
       await tester.pump();
       await tester.pump();
+      // The row's own node, not the button inside it.
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'row 1000');
       expect(byFastScrollRing, findsNothing);
       await tester.pump(KMotion.typeAheadReset);

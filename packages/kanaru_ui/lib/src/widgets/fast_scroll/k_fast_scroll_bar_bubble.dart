@@ -45,18 +45,14 @@ class KFastScrollBarBubble extends StatelessWidget {
         track: track,
       );
       final middle = padding.top + span.top + span.length / 2;
-      return Stack(
-        children: [
-          Positioned(
-            right: KSpace.x6,
-            top: middle,
-            child: FractionalTranslation(
-              // The sharp corner sits at the thumb's middle.
-              translation: const Offset(0, -1),
-              child: KFastScrollBubble(label: text),
-            ),
-          ),
-        ],
+      return LayoutBuilder(
+        builder: (context, box) => KFastScrollBubbleSpot(
+          right: KSpace.x6,
+          // The sharp corner sits at the thumb's middle.
+          anchorY: middle,
+          maxWidth: box.maxWidth,
+          label: text,
+        ),
       );
     },
   );

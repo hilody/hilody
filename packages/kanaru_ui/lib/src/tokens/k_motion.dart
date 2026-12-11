@@ -63,6 +63,13 @@ abstract final class KMotion {
   /// fades in and out over [fast].
   static const Duration flash = Duration(milliseconds: 600);
 
+  /// Fade of the row tint after a fast-scroll jump (`KFastScrollFlash`);
+  /// mockup `_fast-scroll.js` `.fsrow.hit` transition 1.2 s.
+  static const Duration jumpFlash = Duration(milliseconds: 1200);
+
+  /// Curve of that fade: the mockup's CSS default `ease`.
+  static const Curve jumpFlashCurve = Curves.ease;
+
   /// Quiet time after the last scroll before the fast-scroll thumb hides.
   static const Duration fastScrollHideDelay = Duration(milliseconds: 1500);
 

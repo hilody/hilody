@@ -60,10 +60,15 @@ class KFastScrollNav {
   }
 
   /// Top and height of global row [index] in the scroll view's viewport.
-  ({double top, double height})? rowRect(int index) {
+  KFastScrollRect? rowRect(int index) {
     final p = position;
     final r = config.targets.rowRectOf(index);
     if (r == null || p == null) return null;
-    return (top: r.top - p.pixels, height: r.height);
+    return (
+      top: r.top - p.pixels,
+      height: r.height,
+      left: r.left,
+      width: r.width,
+    );
   }
 }

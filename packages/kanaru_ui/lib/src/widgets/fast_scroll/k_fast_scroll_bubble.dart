@@ -71,3 +71,55 @@ class KFastScrollBubble extends StatelessWidget {
     );
   }
 }
+
+/// Places a [KFastScrollBubble] inside the box it fills: [right] from the
+/// right edge, its sharp corner (bottom) at [anchorY], then shifted so the
+/// whole drop stays inside the box (a thumb at the top of the list would
+/// otherwise push it under the toolbar).
+class KFastScrollBubbleSpot extends StatelessWidget {
+  const KFastScrollBubbleSpot({
+    super.key,
+    required this.right,
+    required this.anchorY,
+    required this.maxWidth,
+    required this.label,
+  });
+
+  final double right;
+  final double anchorY;
+  final double maxWidth;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => CustomSingleChildLayout(
+    delegate: _SpotDelegate(right: right, anchorY: anchorY, maxWidth: maxWidth),
+    child: KFastScrollBubble(label: label),
+  );
+}
+
+class _SpotDelegate extends SingleChildLayoutDelegate {
+  const _SpotDelegate({
+    required this.right,
+    required this.anchorY,
+    required this.maxWidth,
+  });
+
+  final double right;
+  final double anchorY;
+  final double maxWidth;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints(maxWidth: maxWidth, maxHeight: constraints.maxHeight);
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final room = size.height - childSize.height;
+    final top = room <= 0 ? 0.0 : (anchorY - childSize.height).clamp(0.0, room);
+    return Offset(size.width - right - childSize.width, top);
+  }
+
+  @override
+  bool shouldRelayout(_SpotDelegate old) =>
+      old.right != right || old.anchorY != anchorY || old.maxWidth != maxWidth;
+}

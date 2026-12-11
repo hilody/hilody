@@ -336,6 +336,20 @@ void main() {
     expect(window.cachedRows, 1);
   });
 
+  test('indexOf finds ids, -1 when unlisted, rebuilt by setIds', () {
+    make();
+    window.setIds(idList([30, 10, 20]));
+    expect(window.indexOf(const TrackId(30)), 0);
+    expect(window.indexOf(const TrackId(20)), 2);
+    expect(window.indexOf(const TrackId(99)), -1);
+    window.setIds(idList([20, 99, 30]));
+    expect(window.indexOf(const TrackId(20)), 0);
+    expect(window.indexOf(const TrackId(99)), 1);
+    expect(window.indexOf(const TrackId(10)), -1);
+    window.setIds(const []);
+    expect(window.indexOf(const TrackId(20)), -1);
+  });
+
   test('out of range indexes and dispose', () async {
     make();
     loader.autoComplete = true;

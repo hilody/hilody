@@ -91,6 +91,9 @@ class KCollectionGrid extends StatelessWidget {
           columns: columns,
           step: mainAxisExtent + spacing,
           leading: padding.top,
+          crossLeading: padding.left,
+          cellWidth: tileWidth,
+          crossSpacing: spacing,
           itemCount: itemCount,
         );
         return SliverPadding(

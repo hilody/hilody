@@ -771,5 +771,130 @@
         "type": "String"
       }
     }
+  },
+  "libraryGroupDurationBelow": "< {min} phút",
+  "@libraryGroupDurationBelow": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupDurationBetween": "{from}–{to} phút",
+  "@libraryGroupDurationBetween": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupDurationFrom": "≥ {min} phút",
+  "@libraryGroupDurationFrom": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupPlaysAtLeast": "{n}+ lượt",
+  "@libraryGroupPlaysAtLeast": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupPlaysRange": "{from}–{to} lượt",
+  "@libraryGroupPlaysRange": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupPlaysNone": "Chưa nghe",
+  "libraryGroupCountAtLeast": "{n}+",
+  "@libraryGroupCountAtLeast": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupCountRange": "{from}–{to}",
+  "@libraryGroupCountRange": {
+    "placeholders": {
+      "from": {
+        "type": "int"
+      },
+      "to": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryGroupNoAlbum": "Không có album",
+  "libraryGroupDisc": "Đĩa {n}",
+  "@libraryGroupDisc": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryJumpTitle": "Nhảy tới",
+  "libraryJumpSubtitle": "Sắp theo {sort} · {count} {unit}",
+  "@libraryJumpSubtitle": {
+    "placeholders": {
+      "sort": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryFastScrollLabel": "Cuộn nhanh",
+  "libraryTypeAheadFound": "Nhảy tới {what}: {prefix}",
+  "@libraryTypeAheadFound": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "prefix": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryTypeAheadNone": "Không có {what} bắt đầu bằng {prefix}",
+  "@libraryTypeAheadNone": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "prefix": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryTypeAheadSongTitle": "tên bài",
+  "libraryUnitItems": "mục",
+  "libraryItemCount": "{count, plural, other{{count} mục}}",
+  "@libraryItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
   }
 }

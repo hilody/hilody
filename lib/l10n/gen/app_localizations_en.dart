@@ -2201,6 +2201,98 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String libraryGroupDurationBelow(int min) {
+    return '< $min min';
+  }
+
+  @override
+  String libraryGroupDurationBetween(int from, int to) {
+    return '$from–$to min';
+  }
+
+  @override
+  String libraryGroupDurationFrom(int min) {
+    return '≥ $min min';
+  }
+
+  @override
+  String libraryGroupPlaysAtLeast(int n) {
+    return '$n+ plays';
+  }
+
+  @override
+  String libraryGroupPlaysRange(int from, int to) {
+    return '$from–$to plays';
+  }
+
+  @override
+  String get libraryGroupPlaysNone => 'Never played';
+
+  @override
+  String libraryGroupCountAtLeast(int n) {
+    return '$n+';
+  }
+
+  @override
+  String libraryGroupCountRange(int from, int to) {
+    return '$from–$to';
+  }
+
+  @override
+  String get libraryGroupNoAlbum => 'No album';
+
+  @override
+  String libraryGroupDisc(int n) {
+    return 'Disc $n';
+  }
+
+  @override
+  String get libraryJumpTitle => 'Jump to';
+
+  @override
+  String libraryJumpSubtitle(String sort, int count, String unit) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Sorted by $sort · $countString $unit';
+  }
+
+  @override
+  String get libraryFastScrollLabel => 'Fast scroll';
+
+  @override
+  String libraryTypeAheadFound(String what, String prefix) {
+    return 'Jump to $what: $prefix';
+  }
+
+  @override
+  String libraryTypeAheadNone(String what, String prefix) {
+    return 'No $what starting with $prefix';
+  }
+
+  @override
+  String get libraryTypeAheadSongTitle => 'song title';
+
+  @override
+  String get libraryUnitItems => 'items';
+
+  @override
+  String libraryItemCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString items',
+      one: '1 item',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get playlistFavoritesName => 'Favorites';
 
   @override

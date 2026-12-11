@@ -12,6 +12,7 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../browse/item_covers.dart';
+import '../browse/library_fast_scroll.dart';
 import '../browse/library_labels.dart';
 import '../browse/library_navigation.dart';
 import '../browse/play_actions.dart';
@@ -137,24 +138,45 @@ class AlbumGrid extends StatelessWidget {
     required this.albums,
     required this.padding,
     this.origin = const MenuOrigin.list(),
+    this.fastScrollTarget,
   });
 
   final List<AlbumSummary> albums;
   final EdgeInsets padding;
   final MenuOrigin origin;
 
+  /// Set when a fast scroller covers the grid (the Albums tab).
+  final KFastScrollTargetController? fastScrollTarget;
+
   @override
-  Widget build(BuildContext context) => KCollectionGrid(
-    itemCount: albums.length,
-    maxTileWidth: albumCardMaxWidth,
-    spacing: albumCardSpacing,
-    footerExtent: KGridCard.footerExtent(
+  Widget build(BuildContext context) {
+    final footer = KGridCard.footerExtent(
       MediaQuery.textScalerOf(context),
       filled: true,
-    ),
-    padding: padding,
-    itemBuilder: (context, i) => AlbumCard(album: albums[i], origin: origin),
-  );
+    );
+    Widget card(BuildContext context, int i) =>
+        AlbumCard(album: albums[i], origin: origin);
+    final target = fastScrollTarget;
+    if (target != null) {
+      return fastScrollGrid(
+        target: target,
+        itemCount: albums.length,
+        maxTileWidth: albumCardMaxWidth,
+        spacing: albumCardSpacing,
+        footerExtent: footer,
+        padding: padding,
+        itemBuilder: card,
+      );
+    }
+    return KCollectionGrid(
+      itemCount: albums.length,
+      maxTileWidth: albumCardMaxWidth,
+      spacing: albumCardSpacing,
+      footerExtent: footer,
+      padding: padding,
+      itemBuilder: card,
+    );
+  }
 }
 
 /// Album card of the grid: filled card, square cover, title, `artist · year`.

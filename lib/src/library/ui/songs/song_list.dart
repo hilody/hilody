@@ -4,11 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_id.dart';
+import '../../domain/browse/list_sections.dart';
+import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/sort_order.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../../state/browse/track_window.dart';
+import '../../state/browse/type_ahead_providers.dart';
+import '../browse/library_fast_scroll.dart';
 import '../browse/library_list_scaffold.dart';
 import '../collections/album_tile.dart'
     show albumCardMaxWidth, albumCardSpacing;
@@ -19,6 +23,35 @@ import 'song_grid_card.dart';
 import 'song_row_placeholder.dart';
 import 'song_tile.dart';
 
+/// A list of rows before the songs in the same scroll view (the sub-folders of
+/// a folder level) that the fast scroller covers together with the songs: one
+/// scroll bar over both, groups of both in the jump sheet.
+class SongListLead {
+  const SongListLead({
+    required this.count,
+    required this.sections,
+    required this.sort,
+    required this.slivers,
+    this.onTypeAhead,
+  });
+
+  /// Rows the lead holds.
+  final int count;
+
+  /// Groups of the lead's rows, in row order.
+  final ListSections sections;
+
+  /// What the lead's rows are ordered by (names the sort in the jump sheet).
+  final SortCriterion sort;
+
+  /// The lead's slivers; [target] goes to the one that holds the rows.
+  final List<Widget> Function(KFastScrollTargetController target) slivers;
+
+  /// Index among the lead's own rows for a typed prefix, or null. Tried before
+  /// the songs (the lead comes first on screen).
+  final Future<int?> Function(String prefix)? onTypeAhead;
+}
+
 /// Windowed list of the songs of a scope, in a sort, narrowed by a filter.
 ///
 /// Ids come from [songIdsProvider]; rows are read a page at a time by a
@@ -27,10 +60,13 @@ import 'song_tile.dart';
 /// `window.ids[i]` and a tap plays exactly that track, also while a scan
 /// reorders the list under the user's finger.
 ///
-/// [leadingSlivers] come first in the same scroll view (the folder page puts
-/// its sub-folders there). While the page is the one on screen, the list
+/// The list owns its scroll view and wraps it in the fast scroller: groups
+/// come from [songListDataProvider] (the same read as the ids), the desktop
+/// type-ahead asks the database for the first matching track and finds its row
+/// through the window. [lead] adds rows before the songs, [leadingSlivers]
+/// plain slivers (a header). While the page is the one on screen, the list
 /// registers its ids as the target of "select all"; an offstage page does not.
-class SongList extends StatelessWidget {
+class SongList extends ConsumerStatefulWidget {
   const SongList({
     super.key,
     required this.scope,
@@ -39,6 +75,7 @@ class SongList extends StatelessWidget {
     required this.playContext,
     this.showNumber = false,
     this.grid = false,
+    this.lead,
     this.leadingSlivers = const [],
   });
 
@@ -50,23 +87,90 @@ class SongList extends StatelessWidget {
 
   /// Song cards in a grid (the Songs tab's grid view) instead of rows.
   final bool grid;
+  final SongListLead? lead;
+
+  /// Slivers after the [lead] and before the songs.
   final List<Widget> leadingSlivers;
 
   @override
-  Widget build(BuildContext context) => CustomScrollView(
-    slivers: [
-      ...leadingSlivers,
-      SongSlivers(
-        scope: scope,
-        sort: sort,
-        filter: filter,
-        playContext: playContext,
-        showNumber: showNumber,
-        grid: grid,
+  ConsumerState<SongList> createState() => _SongListState();
+}
+
+class _SongListState extends ConsumerState<SongList> {
+  /// The songs' window, for the type-ahead's id to row lookup.
+  TrackWindow? _window;
+
+  /// The last loaded groups and count, and the scope they belong to.
+  ListSections _sections = ListSections.none;
+  int _songs = 0;
+  SongScope? _dataScope;
+
+  SongListKey get _key =>
+      (scope: widget.scope, sort: widget.sort, filter: widget.filter);
+
+  Future<int?> _typeAhead(String prefix) async {
+    final lead = widget.lead;
+    final leadFound = await lead?.onTypeAhead?.call(prefix);
+    if (leadFound != null) return leadFound;
+    if (!mounted) return null;
+    final key = _key;
+    final id = await ref.read(songTypeAheadProvider)(key, prefix);
+    final window = _window;
+    if (!mounted || id == null || window == null || key != _key) return null;
+    // The window must hold this key's list: after a sort or filter change it
+    // keeps the old order until the new ids arrive, and the id (found in the
+    // new order) would land on a wrong row.
+    final ids = ref.read(songIdsProvider(key)).value;
+    if (ids == null || !identical(ids, window.ids)) return null;
+    final i = window.indexOf(id);
+    return i < 0 ? null : (lead?.count ?? 0) + i;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lead = widget.lead;
+    if (_dataScope != widget.scope) {
+      _dataScope = widget.scope;
+      _sections = ListSections.none;
+      _songs = 0;
+    }
+    // Keep the last groups and count while the next sort or filter loads, so
+    // the bubble and sheet stay with the rows still on screen.
+    final data = ref.watch(songListDataProvider(_key)).value;
+    if (data != null) {
+      _sections = data.sections;
+      _songs = data.ids.length;
+    }
+    final songSections = _sections;
+    final songs = _songs;
+    return LibraryFastScroll(
+      targetCount: lead == null ? 1 : 2,
+      sections: [?lead?.sections, songSections],
+      sort: lead?.sort ?? widget.sort.primary.criterion,
+      total: songs + (lead?.count ?? 0),
+      unit: lead == null ? LibraryUnit.songs : LibraryUnit.items,
+      songs: true,
+      onTypeAhead: _typeAhead,
+      builder: (context, controller, targets) => CustomScrollView(
+        controller: controller,
+        slivers: [
+          if (lead != null) ...lead.slivers(targets.first),
+          ...widget.leadingSlivers,
+          SongSlivers(
+            scope: widget.scope,
+            sort: widget.sort,
+            filter: widget.filter,
+            playContext: widget.playContext,
+            showNumber: widget.showNumber,
+            grid: widget.grid,
+            fastScroll: targets.last,
+            onWindow: (w) => _window = w,
+          ),
+          const SelectionInsetSliver(),
+        ],
       ),
-      const SelectionInsetSliver(),
-    ],
-  );
+    );
+  }
 }
 
 /// The rows of a song list as one sliver, for pages that put them in a scroll
@@ -84,6 +188,8 @@ class SongSlivers extends ConsumerStatefulWidget {
     this.showAlbum = true,
     this.numberMax,
     this.grid = false,
+    this.fastScroll,
+    this.onWindow,
   });
 
   final SongScope scope;
@@ -91,6 +197,15 @@ class SongSlivers extends ConsumerStatefulWidget {
   final String filter;
   final PlayContext playContext;
   final bool showNumber;
+
+  /// Told where the rows sit, for a fast scroller over the scroll view; also
+  /// puts every row in the scroller's focus hand-over. Null: not scrolled
+  /// fast.
+  final KFastScrollTargetController? fastScroll;
+
+  /// Called once with the list's [TrackWindow] (a type-ahead finds the row of
+  /// a track through it).
+  final void Function(TrackWindow window)? onWindow;
 
   /// False leaves every row's third line empty (an album page).
   final bool showAlbum;
@@ -130,6 +245,7 @@ class _SongSliversState extends ConsumerState<SongSlivers> {
   void initState() {
     super.initState();
     _active = ref.read(activeTrackListProvider.notifier);
+    widget.onWindow?.call(_window);
     _selectAll = SelectAllShortcut(
       context,
       ProviderScope.containerOf(context, listen: false),
@@ -196,47 +312,52 @@ class _SongSliversState extends ConsumerState<SongSlivers> {
     final extent = KMediaCard.extentOf(MediaQuery.textScalerOf(context));
     final gutter = libraryRowGutter(context);
     final origin = MenuOrigin.ofScope(widget.scope);
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverPadding(
-          padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x4),
-          sliver: SliverFixedExtentList(
-            itemExtent: extent,
-            delegate: _WindowDelegate(
-              count: ids.length,
-              onLayout: _window.viewport,
-              builder: (context, i) {
-                final info = _window.rowAt(i);
-                if (info == null) {
-                  return _window.isFailed(i)
-                      ? SongRowFailed(
-                          extent: extent,
-                          onRetry: _window.invalidate,
-                        )
-                      : SongRowPlaceholder(
-                          numbered: widget.showNumber,
-                          numberMax: widget.numberMax,
-                        );
-                }
-                // Keyed by track: a row whose index now holds another song
-                // starts over, so a swipe begun on the old one never acts on
-                // the new one.
-                return SongTile(
-                  key: ValueKey(info.id),
-                  info: info,
-                  index: i,
-                  ids: ids,
-                  playContext: widget.playContext,
-                  showNumber: widget.showNumber,
-                  showAlbum: widget.showAlbum,
-                  numberMax: widget.numberMax,
-                  origin: origin,
-                );
-              },
-            ),
-          ),
+    final target = widget.fastScroll;
+    final list = SliverPadding(
+      padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x4),
+      sliver: SliverFixedExtentList(
+        itemExtent: extent,
+        delegate: _WindowDelegate(
+          count: ids.length,
+          onLayout: _window.viewport,
+          builder: (context, i) {
+            final info = _window.rowAt(i);
+            if (info == null) {
+              return _window.isFailed(i)
+                  ? SongRowFailed(extent: extent, onRetry: _window.invalidate)
+                  : SongRowPlaceholder(
+                      numbered: widget.showNumber,
+                      numberMax: widget.numberMax,
+                    );
+            }
+            // Keyed by track: a row whose index now holds another song
+            // starts over, so a swipe begun on the old one never acts on
+            // the new one.
+            final tile = SongTile(
+              key: ValueKey(info.id),
+              info: info,
+              index: i,
+              ids: ids,
+              playContext: widget.playContext,
+              showNumber: widget.showNumber,
+              showAlbum: widget.showAlbum,
+              numberMax: widget.numberMax,
+              origin: origin,
+            );
+            return target == null
+                ? tile
+                : KFastScrollRowFocus(index: i, child: tile);
+          },
         ),
-      ],
+      ),
+    );
+    if (target == null) return SliverMainAxisGroup(slivers: [list]);
+    // No group around it: the target reads the sliver's own start.
+    return KFastScrollTarget(
+      controller: target,
+      itemCount: ids.length,
+      itemExtent: extent,
+      sliver: list,
     );
   }
 }
@@ -247,9 +368,11 @@ extension on _SongSliversState {
   Widget _grid(BuildContext context, List<TrackId> ids) {
     final gutter = libraryGutter(context);
     final origin = MenuOrigin.ofScope(widget.scope);
-    return SliverPadding(
+    final target = widget.fastScroll;
+    final grid = SliverPadding(
       padding: const EdgeInsets.only(bottom: KSpace.x4),
       sliver: KCollectionGrid(
+        fastScrollTarget: target,
         itemCount: ids.length,
         maxTileWidth: albumCardMaxWidth,
         spacing: albumCardSpacing,
@@ -268,7 +391,7 @@ extension on _SongSliversState {
             );
           }
           // Keyed by track, as the rows are.
-          return SongGridCard(
+          final card = SongGridCard(
             key: ValueKey(info.id),
             info: info,
             index: i,
@@ -276,9 +399,15 @@ extension on _SongSliversState {
             playContext: widget.playContext,
             origin: origin,
           );
+          return target == null
+              ? card
+              : KFastScrollRowFocus(index: i, child: card);
         },
       ),
     );
+    return target == null
+        ? grid
+        : KFastScrollTarget(controller: target, sliver: grid);
   }
 }
 

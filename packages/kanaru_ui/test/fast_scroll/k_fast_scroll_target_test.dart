@@ -36,6 +36,7 @@ Widget _page(
 );
 
 void main() {
+  _gridRectTests();
   testWidgets('reads where the list starts and its row step', (tester) async {
     useWindow(tester, _view);
     final scroll = ScrollController();
@@ -227,4 +228,46 @@ class _Bar extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_Bar old) => false;
+}
+
+void _gridRectTests() {
+  testWidgets('a grid item flashes its cell, a list row the full width', (
+    tester,
+  ) async {
+    useWindow(tester, _view);
+    final grid = KFastScrollTargetController();
+    await tester.pumpWidget(
+      host(
+        CustomScrollView(
+          slivers: [
+            KCollectionGrid(
+              itemCount: 30,
+              mobileMinTileWidth: 100,
+              desktopMinTileWidth: 100,
+              spacing: 10,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              footerExtent: 40,
+              fastScrollTarget: grid,
+              itemBuilder: (context, i) => Text('tile $i'),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(grid.columns, 3);
+    // 3 columns in 360: cell (360 - 20) / 3 = 106.67 wide with 10 gaps.
+    final cell = (360 - 2 * 10) / 3;
+    final r = [grid].rowRectOf(4)!; // row 1, column 1
+    expect(r.left, closeTo(20 + (cell + 10), 0.01));
+    expect(r.width, closeTo(cell, 0.01));
+    expect(r.top, [grid].first.rowTop(4));
+    expect(r.height, closeTo(grid.step - 10, 0.01));
+    expect([grid].rowRectOf(3)!.left, 20, reason: 'first column');
+
+    final list = KFastScrollTargetController(itemCount: 5)..step = _row;
+    final lr = [list].rowRectOf(2)!;
+    expect(lr.left, isNull);
+    expect(lr.width, isNull);
+    expect(lr.height, _row);
+  });
 }

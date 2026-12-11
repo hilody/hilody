@@ -2082,6 +2082,97 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String libraryGroupDurationBelow(int min) {
+    return '< $min phút';
+  }
+
+  @override
+  String libraryGroupDurationBetween(int from, int to) {
+    return '$from–$to phút';
+  }
+
+  @override
+  String libraryGroupDurationFrom(int min) {
+    return '≥ $min phút';
+  }
+
+  @override
+  String libraryGroupPlaysAtLeast(int n) {
+    return '$n+ lượt';
+  }
+
+  @override
+  String libraryGroupPlaysRange(int from, int to) {
+    return '$from–$to lượt';
+  }
+
+  @override
+  String get libraryGroupPlaysNone => 'Chưa nghe';
+
+  @override
+  String libraryGroupCountAtLeast(int n) {
+    return '$n+';
+  }
+
+  @override
+  String libraryGroupCountRange(int from, int to) {
+    return '$from–$to';
+  }
+
+  @override
+  String get libraryGroupNoAlbum => 'Không có album';
+
+  @override
+  String libraryGroupDisc(int n) {
+    return 'Đĩa $n';
+  }
+
+  @override
+  String get libraryJumpTitle => 'Nhảy tới';
+
+  @override
+  String libraryJumpSubtitle(String sort, int count, String unit) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Sắp theo $sort · $countString $unit';
+  }
+
+  @override
+  String get libraryFastScrollLabel => 'Cuộn nhanh';
+
+  @override
+  String libraryTypeAheadFound(String what, String prefix) {
+    return 'Nhảy tới $what: $prefix';
+  }
+
+  @override
+  String libraryTypeAheadNone(String what, String prefix) {
+    return 'Không có $what bắt đầu bằng $prefix';
+  }
+
+  @override
+  String get libraryTypeAheadSongTitle => 'tên bài';
+
+  @override
+  String get libraryUnitItems => 'mục';
+
+  @override
+  String libraryItemCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString mục',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get playlistFavoritesName => 'Yêu thích';
 
   @override

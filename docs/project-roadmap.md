@@ -29,6 +29,12 @@
    Repository, install / update / remove flows, the plugin page); the form of
    "Cài đặt của plugin" is next (its slot is on the page), then the lyrics and
    translation consumers and the plugin runtime parts the page shows as "Sắp có".
+   **Fast scroller** (`KFastScroller` in `kanaru_ui`): wired to the five
+   Library tabs (Songs, Albums, Artists, Genres, Folders; lists and grids, the
+   folder tree as two targets) with group bubble, jump sheet and desktop
+   type-ahead. Next: the detail pages (album, playlist, artist, genre,
+   language); tabs without it by design: Languages, Playlists, History, queue,
+   search, Online.
 5. **Extensions**: licensing support in an extension package, then its features
    one by one. Streaming runtime and remote sources live in this repo.
 

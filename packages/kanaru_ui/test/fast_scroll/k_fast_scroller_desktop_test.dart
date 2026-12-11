@@ -7,8 +7,8 @@ import 'package:kanaru_ui/src/widgets/fast_scroll/k_fast_scroll_bar.dart';
 import '../support/finders.dart';
 import 'fast_scroll_support.dart';
 
-// Thumb of a list at the top: right edge, near the top of the window.
-const _thumb = Offset(1296, 20);
+// Thumb of a list at the top: 6 dp thin thumb, 6 dp from the right edge.
+const _thumb = Offset(1291, 20);
 
 KFastScrollBarState _bar(WidgetTester tester) =>
     tester.state<KFastScrollBarState>(

@@ -3,6 +3,14 @@ import 'dart:math' as math;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+/// Rect of one item in the scroll view. [left] / [width] null: spans the view.
+typedef KFastScrollRect = ({
+  double top,
+  double height,
+  double? left,
+  double? width,
+});
+
 /// Where one list sliver sits in its scroll view and how its rows are laid
 /// out. Written by [KFastScrollTarget] (and by `KCollectionGrid`) during
 /// layout, so it never notifies: readers ask when they need a value.
@@ -29,6 +37,12 @@ class KFastScrollTargetController {
   /// Padding before the first row inside the sliver (a padded grid).
   double leading = 0;
 
+  /// Grid: distance from the sliver's left edge to the first cell, the cell
+  /// width and the gap between cells. [cellWidth] null: rows span the sliver.
+  double crossLeading = 0;
+  double? cellWidth;
+  double crossSpacing = 0;
+
   /// Rows are known: a step was reported and there are items.
   bool get ready => step > 0 && itemCount > 0;
 
@@ -40,12 +54,22 @@ class KFastScrollTargetController {
     required double step,
     double leading = 0,
     int? itemCount,
+    double crossLeading = 0,
+    double? cellWidth,
+    double crossSpacing = 0,
   }) {
+    this.crossLeading = crossLeading;
+    this.cellWidth = cellWidth;
+    this.crossSpacing = crossSpacing;
     this.leading = leading;
     this.columns = math.max(1, columns);
     this.step = step;
     if (itemCount != null) this.itemCount = itemCount;
   }
+
+  /// Cross-axis start of the cell holding local item [i] (grid only).
+  double cellLeft(int i) =>
+      crossLeading + (i % columns) * (cellWidth! + crossSpacing);
 
   /// Layout position of the top of the row holding local item [i].
   double rowTop(int i) => start + leading + (i ~/ columns) * step;
@@ -88,12 +112,24 @@ extension KFastScrollTargets on List<KFastScrollTargetController> {
     return found;
   }
 
-  /// Layout-space top and height of the row of global item [index], for the
-  /// flash. Not clamped.
-  ({double top, double height})? rowRectOf(int index) {
+  /// Layout-space rect of global item [index], for the flash and the ring.
+  /// Not clamped. A list row has no [KFastScrollRect.left] / `width` (it spans
+  /// the view); a grid item is its cell only, not the band of its row.
+  KFastScrollRect? rowRectOf(int index) {
     final hit = _locate(index);
     if (hit == null) return null;
-    return (top: hit.$1.rowTop(hit.$2), height: hit.$1.step);
+    final t = hit.$1;
+    final cw = t.cellWidth;
+    if (t.columns <= 1 || cw == null) {
+      return (top: t.rowTop(hit.$2), height: t.step, left: null, width: null);
+    }
+    return (
+      top: t.rowTop(hit.$2),
+      // The step includes the gap below the cell.
+      height: t.step - t.crossSpacing,
+      left: t.cellLeft(hit.$2),
+      width: cw,
+    );
   }
 
   /// The target holding global item [index] and the item's local index; an
@@ -139,6 +175,7 @@ class KFastScrollTarget extends SingleChildRenderObjectWidget {
     if (itemExtent != null) {
       c.step = itemExtent!;
       c.columns = 1;
+      c.cellWidth = null;
     }
   }
 

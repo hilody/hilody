@@ -46,15 +46,19 @@ Future<List<TrackId>> songIds(
   String filter,
 ) {
   final where = songListWhere(scope, filter);
-  final joinPlays = sort.contains(SortCriterion.playCount);
   return (
     sql:
-        'SELECT t.id FROM tracks t '
-        '${joinPlays ? 'LEFT JOIN play_stats ps ON ps.track_id = t.id ' : ''}'
-        'WHERE ${where.sql} ORDER BY ${_orderBy(sort)}',
+        'SELECT t.id FROM ${songListFrom(sort)} '
+        'WHERE ${where.sql} ORDER BY ${songOrderBy(sort)}',
     vars: where.vars,
   );
 }
+
+/// The `FROM` of a song list on `tracks t`: it joins the play counts only
+/// when [sort] reads them. Shared with the type-ahead query.
+String songListFrom(SortOrder sort) =>
+    'tracks t'
+    '${sort.contains(SortCriterion.playCount) ? ' LEFT JOIN play_stats ps ON ps.track_id = t.id' : ''}';
 
 /// The exact statement [songCount] runs; public for the plan test.
 ({String sql, List<Variable> vars}) songCountQuery(SongScope scope) {
@@ -112,7 +116,9 @@ String _nameNullsLast(String col, bool desc) {
   return '($col IS NULL), ${sectionRankSql(col)}$dir, $col$dir';
 }
 
-String _orderBy(SortOrder sort) {
+/// The full `ORDER BY` of a song list (ties end with `title_sort, id`), so
+/// every query that must agree with the row order reuses it.
+String songOrderBy(SortOrder sort) {
   final terms = [
     for (final spec in sort.specs) _term(spec.criterion, spec.descending),
   ];

@@ -71,6 +71,13 @@ class _LibraryListFrameState extends ConsumerState<LibraryListFrame> {
   );
   final ListSortGuard _sortGuard = ListSortGuard();
 
+  /// Wraps the filter field, to reach the field's own focus node.
+  final FocusNode _fieldScope = FocusNode(
+    debugLabel: 'LibraryListFrame.filterField',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -84,11 +91,33 @@ class _LibraryListFrameState extends ConsumerState<LibraryListFrame> {
       ..removeListener(_onFilterChanged)
       ..dispose();
     _focus.dispose();
+    _fieldScope.dispose();
     super.dispose();
   }
 
   void _onFilterChanged() {
     if (mounted) setState(() {});
+  }
+
+  /// The toggle button. The field's own autofocus yields while another widget
+  /// holds focus, and the page (or the button just clicked) does. Without this
+  /// the typing right after opening goes to the list's type-to-jump instead of
+  /// the filter.
+  void _toggleFilter() {
+    _filter.toggle();
+    if (!_filter.open) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_filter.open) return;
+      _fieldScope.traversalDescendants
+          .where(
+            (n) =>
+                n.canRequestFocus &&
+                n.context?.findAncestorWidgetOfExactType<EditableText>() !=
+                    null,
+          )
+          .firstOrNull
+          ?.requestFocus();
+    });
   }
 
   /// Back and Esc: closes the open field (true), else nothing to close.
@@ -157,7 +186,7 @@ class _LibraryListFrameState extends ConsumerState<LibraryListFrame> {
               onReverse: _reverseSort,
               reverseTooltip: l10n.libraryOrderReverse,
               filterOpen: _filter.open,
-              onFilterToggle: _filter.toggle,
+              onFilterToggle: _toggleFilter,
               sortTooltip: l10n.libraryOrderTooltip,
               filterTooltip: l10n.libraryFilter,
             ),
@@ -165,12 +194,17 @@ class _LibraryListFrameState extends ConsumerState<LibraryListFrame> {
           if (_filter.open)
             Padding(
               padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x2),
-              child: KFilterField(
-                controller: _filter.controller,
-                hint: widget.filterHint,
-                closeTooltip: l10n.libraryFilterClose,
-                onChanged: (text) => _filter.typed(text, () => mounted),
-                onClose: _filter.close,
+              child: Focus(
+                focusNode: _fieldScope,
+                canRequestFocus: false,
+                skipTraversal: true,
+                child: KFilterField(
+                  controller: _filter.controller,
+                  hint: widget.filterHint,
+                  closeTooltip: l10n.libraryFilterClose,
+                  onChanged: (text) => _filter.typed(text, () => mounted),
+                  onClose: _filter.close,
+                ),
               ),
             ),
           Expanded(child: KScrollInkSurface(child: content.body)),
