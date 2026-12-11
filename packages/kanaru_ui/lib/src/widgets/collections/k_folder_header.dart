@@ -12,7 +12,7 @@ import '../k_icon_button_pulse.dart';
 import 'k_folder_header_path.dart';
 
 /// What the open level is; decides the icon at the top (no parent).
-enum KFolderKind { folder, sdCard, usb, cloud }
+enum KFolderKind { folder, internal, sdCard, usb, cloud }
 
 /// Where the header sits; decides the width of the icon slot.
 enum KFolderHeaderPlace {
@@ -48,6 +48,7 @@ class KFolderHeader extends StatefulWidget {
     this.semanticLabel,
     this.upHint,
     this.jumpLabel,
+    this.focusNode,
   });
 
   /// The open folder, one line, ellipsis at the end.
@@ -74,6 +75,9 @@ class KFolderHeader extends StatefulWidget {
 
   /// Spoken name of the [onJump] action, also the long-press hint.
   final String? jumpLabel;
+
+  /// Lets the host move keyboard focus to the header (after a level change).
+  final FocusNode? focusNode;
 
   @override
   State<KFolderHeader> createState() => _KFolderHeaderState();
@@ -118,7 +122,9 @@ class _KFolderHeaderState extends State<KFolderHeader>
   IconData get _icon {
     if (_canUp) return KIcons.folderUp;
     return switch (widget.kind) {
-      KFolderKind.folder || KFolderKind.usb => KIcons.folders,
+      KFolderKind.folder ||
+      KFolderKind.internal ||
+      KFolderKind.usb => KIcons.folders,
       KFolderKind.sdCard => KIcons.sdCard,
       KFolderKind.cloud => KIcons.cloud,
     };
@@ -203,6 +209,7 @@ class _KFolderHeaderState extends State<KFolderHeader>
 
     body = FocusableActionDetector(
       enabled: _interactive,
+      focusNode: widget.focusNode,
       mouseCursor: _canUp ? SystemMouseCursors.click : MouseCursor.defer,
       shortcuts: const {
         SingleActivator(LogicalKeyboardKey.f10, shift: true): _JumpIntent(),

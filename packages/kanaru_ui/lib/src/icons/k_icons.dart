@@ -136,6 +136,7 @@ abstract final class KIcons {
   static const IconData language = FluentIcons.translate_24_regular;
   static const IconData multiSelect = FluentIcons.checkbox_checked_24_regular;
   static const IconData sdCard = FluentIcons.storage_24_regular;
+  static const IconData phone = FluentIcons.phone_24_regular;
   static const IconData help = FluentIcons.question_circle_24_regular;
   static const IconData openInNew = FluentIcons.open_24_regular;
   static const IconData select = FluentIcons.checkmark_circle_24_regular;
