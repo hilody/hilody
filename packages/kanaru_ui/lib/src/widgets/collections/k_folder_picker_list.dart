@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../picker_footer.dart';
+import 'k_folder_picker_toast_host.dart';
 import 'k_folder_picker_loader.dart';
 import 'k_folder_picker_reveal.dart';
 import 'k_folder_picker_rows.dart';
@@ -82,12 +83,14 @@ class KFolderPickerFooter extends StatelessWidget {
   final Widget? note;
 
   @override
-  Widget build(BuildContext context) => PickerFooter(
-    primaryFirstWhenStacked: true,
-    note: note,
-    buttons: [
-      TextButton(onPressed: onDismiss, child: Text(dismiss)),
-      FilledButton(onPressed: onPrimary, child: Text(primaryLabel)),
-    ],
+  Widget build(BuildContext context) => KFolderPickerFooterReport(
+    child: PickerFooter(
+      primaryFirstWhenStacked: true,
+      note: note,
+      buttons: [
+        TextButton(onPressed: onDismiss, child: Text(dismiss)),
+        FilledButton(onPressed: onPrimary, child: Text(primaryLabel)),
+      ],
+    ),
   );
 }

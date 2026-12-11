@@ -4,6 +4,7 @@ import '../../tokens/k_layout.dart';
 import '../k_sheet.dart';
 import 'k_folder_picker.dart';
 import 'k_folder_picker_source.dart';
+import 'k_folder_picker_toast_host.dart';
 
 /// Builds what the frame of [showKFolderPickerFrame] holds. [choose] is the
 /// picker's `onChosen` (one write at a time), [dismiss] its `onDismiss`.
@@ -16,9 +17,10 @@ typedef KFolderPickerFrameBuilder = Widget Function(
 /// Opens a picker of your own in the sheet frame of [showKFolderPicker]: a
 /// [showKSheet] (a bottom sheet, a dialog from 600 dp up) as tall as its
 /// content, at most 85 % of the window (80 % as a dialog), with its own
-/// SnackBar messenger, so a message shows above the sheet. A message there is
-/// a read-only toast: touches go through it to the footer under it. Use it
-/// when the picker's slots (notice, banner, list end) change while it is open;
+/// SnackBar messenger. A SnackBar shown while the sheet is open rests on top
+/// of the footer, over the list, and takes touches (an action works, it can be
+/// swiped away) only where it is drawn: every other touch reaches the picker.
+/// Use it when the picker's slots (notice, banner, list end) change while it is open;
 /// [builder] runs again with the sheet's state, so it can hold a
 /// [KFolderPickerBody] whose slots follow your state. Give the body
 /// `tapOutsideCloses: true`.
@@ -44,24 +46,8 @@ Future<String?> showKFolderPickerFrame(
   final closed = await showKSheet<String>(
     context,
     maxHeightFraction: dialog ? _dialogMaxHeight : _sheetMaxHeight,
-    builder: (sheet) => ScaffoldMessenger(
-      child: Stack(
-        fit: StackFit.passthrough,
-        children: [
-          _Frame(builder: builder, onChosen: onChosen, pending: pending),
-          // The sheet is as tall as its content, so the scaffold that hosts
-          // the SnackBars is laid over it instead of holding it (a scaffold
-          // body fills the sheet to its maximum). It takes no touches.
-          const Positioned.fill(
-            child: IgnorePointer(
-              child: Scaffold(
-                backgroundColor: Color(0x00000000),
-                resizeToAvoidBottomInset: false,
-              ),
-            ),
-          ),
-        ],
-      ),
+    builder: (sheet) => KFolderPickerToastHost(
+      child: _Frame(builder: builder, onChosen: onChosen, pending: pending),
     ),
   );
   final written = await pending.write;
@@ -129,11 +115,12 @@ class _FrameState extends State<_Frame> {
       widget.builder(context, _choose, () => Navigator.of(context).pop());
 }
 
-/// Opens the picker in [showKFolderPickerFrame]. Returns the id of the folder chosen ('' for the top
-/// level) or null when dismissed (drag down, tap outside, Esc, the dismiss
-/// button, Back at the top). [onChosen] runs before the sheet closes: return
-/// false to keep it open (show a SnackBar through the given context; the
-/// sheet has its own messenger, so it shows above the sheet).
+/// Opens the picker in [showKFolderPickerFrame]. Returns the id of the folder
+/// chosen ('' for the top level) or null when dismissed (drag down, tap
+/// outside, Esc, the dismiss button, Back at the top). [onChosen] runs before
+/// the sheet closes: return false to keep it open (show a SnackBar through the
+/// given context; the sheet has its own messenger, so it rests on top of the
+/// footer and does not touch the buttons).
 Future<String?> showKFolderPicker(
   BuildContext context, {
   required KFolderPickerSource source,
