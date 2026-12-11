@@ -4,6 +4,7 @@ import '../../theme/k_row_colors.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
+import 'k_fast_scroll_target.dart';
 
 /// Tints the row a jump landed on once, then calls [onDone]. Meant to sit
 /// *under* the list (rows are translucent), so the row's cover and text keep
@@ -21,8 +22,8 @@ class KFastScrollFlash extends StatefulWidget {
     required this.onDone,
   });
 
-  /// Top and height of the row in this widget's own coordinates; null hides it.
-  final ({double top, double height})? Function() rect;
+  /// Rect of the row (grid: the cell) in this widget's own coordinates; null hides it.
+  final KFastScrollRect? Function() rect;
   final Listenable repaint;
   final bool rounded;
   final VoidCallback onDone;
@@ -85,7 +86,7 @@ class _FlashPainter extends CustomPainter {
   }) : super(repaint: Listenable.merge([anim, repaint]));
 
   final Animation<double> anim;
-  final ({double top, double height})? Function() rect;
+  final KFastScrollRect? Function() rect;
   final bool rounded;
   final bool still;
   final Color color;
@@ -97,7 +98,10 @@ class _FlashPainter extends CustomPainter {
     final fade = still ? 1.0 : 1 - KMotion.jumpFlashCurve.transform(anim.value);
     final paint = Paint()..color = color.withValues(alpha: fade);
     final inset = rounded ? KSpace.x2 : 0.0;
-    final box = Rect.fromLTWH(inset, r.top, size.width - 2 * inset, r.height);
+    // A grid cell is painted as is; a list row spans the view.
+    final box = r.left != null && r.width != null
+        ? Rect.fromLTWH(r.left!, r.top, r.width!, r.height)
+        : Rect.fromLTWH(inset, r.top, size.width - 2 * inset, r.height);
     if (rounded) {
       canvas.drawRRect(KRadius.xs.toRRect(box), paint);
     } else {

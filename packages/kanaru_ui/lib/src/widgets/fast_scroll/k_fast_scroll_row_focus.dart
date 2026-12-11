@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
+import 'k_fast_scroll_target.dart';
 
 /// Which rows are built and which focus node each holds, so a jump can hand
 /// keyboard focus to the row it landed on. Owned by the scroller; rows reach
@@ -154,7 +155,7 @@ class KFastScrollRing extends StatelessWidget {
   const KFastScrollRing({super.key, required this.rect, required this.repaint});
 
   /// Top and height of the row in this widget's coordinates; null hides it.
-  final ({double top, double height})? Function() rect;
+  final KFastScrollRect? Function() rect;
   final Listenable repaint;
 
   @override
@@ -178,19 +179,23 @@ class _RingPainter extends CustomPainter {
 
   static const double _width = 2;
 
-  final ({double top, double height})? Function() rect;
+  final KFastScrollRect? Function() rect;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
     final r = rect();
     if (r == null) return;
-    final box = Rect.fromLTWH(
-      KSpace.x2,
-      r.top,
-      size.width - 2 * KSpace.x2,
-      r.height,
-    ).deflate(_width / 2);
+    final box =
+        (r.left != null && r.width != null
+                ? Rect.fromLTWH(r.left!, r.top, r.width!, r.height)
+                : Rect.fromLTWH(
+                    KSpace.x2,
+                    r.top,
+                    size.width - 2 * KSpace.x2,
+                    r.height,
+                  ))
+            .deflate(_width / 2);
     canvas.drawRRect(
       KRadius.xs.toRRect(box),
       Paint()
