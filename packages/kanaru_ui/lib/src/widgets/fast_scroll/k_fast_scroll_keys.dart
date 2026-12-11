@@ -14,8 +14,17 @@ import '../../tokens/k_motion.dart';
 /// returning true only tells the engine the key was handled. So the scroller
 /// acts only on what it owns: a typed character that is not a shortcut, and
 /// Home / End when focus is on the list or nowhere in particular ([homeEndOk]),
-/// never when a widget that uses them (a tab bar) has focus. Space, arrows, Page
+/// never when a widget that uses them (a tab bar) has focus. Arrows, Page
 /// keys and anything with Ctrl, Alt or Meta are left alone.
+///
+/// Space is both: inside a type-ahead it is part of the name ("the w"), outside
+/// one it is the row's own key (activate). While a typed buffer is waiting
+/// (before [KMotion.typeAheadReset] cleared it) the handler appends the Space
+/// and remembers it did; [consumes] then lets the scroller's focus node end the
+/// same key (down, repeats, up) before the app's Space shortcut activates the
+/// focused row. The handler runs before the focus tree for the same event, so
+/// a Space that starts with an empty buffer is never marked and still
+/// activates. A leading Space never starts a type-ahead.
 class KFastScrollKeys {
   KFastScrollKeys({
     required this.canAct,
@@ -24,6 +33,7 @@ class KFastScrollKeys {
     required this.search,
     required this.onFound,
     required this.onTip,
+    required this.onTyping,
     required this.onHome,
     required this.onEnd,
   }) {
@@ -52,12 +62,43 @@ class KFastScrollKeys {
   final VoidCallback onHome;
   final VoidCallback onEnd;
 
+  /// A typed character (or Space) just went into the buffer, before its search
+  /// answers: the owner puts keyboard focus on the list when it is elsewhere,
+  /// so the app's global Space shortcut (which only acts while nothing in the
+  /// page has focus) cannot see the Space that follows.
+  final VoidCallback onTyping;
+
   String _buffer = '';
   int _generation = 0;
   Timer? _reset;
   bool _disposed = false;
 
+  /// The Space press that is down was taken by a type-ahead. Shared, so the
+  /// focus node of any scroller swallows it, not only the one that took it.
+  static bool _spaceTaken = false;
+
+  @visibleForTesting
+  static bool get spaceTaken => _spaceTaken;
+
+  /// True for the Space key events (down, repeat, up) of a press the
+  /// type-ahead took, so the focus tree must not act on them. Call from the
+  /// focus node that holds the rows; false whenever [canAct] is false.
+  bool consumes(KeyEvent event) {
+    if (event.logicalKey != LogicalKeyboardKey.space || !_spaceTaken) {
+      return false;
+    }
+    final act = canAct();
+    // The press is over once its key-up passed the focus tree.
+    if (event is KeyUpEvent) _spaceTaken = false;
+    return act;
+  }
+
   static bool _dispatch(KeyEvent event) {
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.space) {
+      // A new press: the mark of an older one (whose key-up never reached a
+      // focus node) must not swallow it.
+      _spaceTaken = false;
+    }
     for (final k in _live.reversed) {
       if (k.canAct()) return k._handle(event);
     }
@@ -82,7 +123,17 @@ class KFastScrollKeys {
     }
     final ch = event.character;
     final find = search();
-    if (find == null || ch == null || ch.isEmpty || ch == ' ') return false;
+    if (find == null) return false;
+    if (event.logicalKey == LogicalKeyboardKey.space) {
+      // A repeat follows its own press: taken only when the press was.
+      if (event is! KeyDownEvent) return _spaceTaken;
+      // Only a press that finds a typed buffer is part of the name.
+      if (_buffer.isEmpty) return false;
+      _spaceTaken = true;
+      _type(' ', find);
+      return true;
+    }
+    if (ch == null || ch.isEmpty || ch == ' ') return false;
     final code = ch.runes.first;
     if (code < 0x20 || code == 0x7f) return false;
     if (ignored().any((s) => s.toLowerCase() == ch.toLowerCase())) {
@@ -94,6 +145,7 @@ class KFastScrollKeys {
 
   Future<void> _type(String ch, Future<int?> Function(String) find) async {
     _buffer += ch;
+    onTyping();
     final prefix = _buffer;
     final generation = ++_generation;
     // No reset while the answer is pending: a slow search must not be dropped.
