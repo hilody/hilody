@@ -6700,6 +6700,12 @@ abstract class AppLocalizations {
   /// **'Excluded “{name}” · rescanning'**
   String settingsLibraryExcludedRescanning(String name);
 
+  /// No description provided for @settingsLibraryAddedRescanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Added “{name}” · rescanning'**
+  String settingsLibraryAddedRescanning(String name);
+
   /// No description provided for @settingsLibraryExcludedUndo.
   ///
   /// In en, this message translates to:

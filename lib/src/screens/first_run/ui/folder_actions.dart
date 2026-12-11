@@ -69,14 +69,17 @@ String? excludeRefusal(
 /// dialog (Linux), the step-by-step picker over the folders MediaStore found
 /// (Android, one folder per opening) or the one possible folder (iOS). A
 /// refusal is a snackbar naming the folder. In [SetupMode.settings] a folder
-/// that was added starts a background rescan and says so.
+/// that was added starts a background rescan and says so (from the step
+/// picker the snackbar names the folder; there is no Undo for an add).
 Future<void> addMusicFolders(
   BuildContext context,
   WidgetRef ref, {
   SetupMode mode = SetupMode.firstRun,
 }) {
   final l10n = AppLocalizations.of(context);
+  final messenger = ScaffoldMessenger.of(context);
   final editor = ref.read(musicFolderEditorProvider);
+  final scan = ref.read(libraryScanCommandsProvider);
   return _pickAndApply(
     context,
     ref,
@@ -86,6 +89,19 @@ Future<void> addMusicFolders(
     apply: (path, {required fromCatalog}) async {
       final result = await editor.addFolder(path, fromCatalog: fromCatalog);
       return (result is FolderAdded, addRefusal(l10n, path, result));
+    },
+    // From the step picker the snackbar names the folder; the system dialog
+    // keeps the plain "rescanning" one.
+    settingsNotice: (paths, {required fromCatalog}) {
+      if (!fromCatalog) {
+        _noticeRescanning(scan, messenger, l10n);
+        return;
+      }
+      rescanInBackground(scan);
+      showAppSnackBarOn(
+        messenger,
+        l10n.settingsLibraryAddedRescanning(baseName(paths.last)),
+      );
     },
   );
 }

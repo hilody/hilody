@@ -3295,6 +3295,14 @@
       }
     }
   },
+  "settingsLibraryAddedRescanning": "Added “{name}” · rescanning",
+  "@settingsLibraryAddedRescanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "settingsLibraryExcludedUndo": "Undo",
   "sleepTimerHint": "Tap an item to start right away.",
   "sleepTimerCancel": "Cancel",

@@ -4961,6 +4961,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String settingsLibraryAddedRescanning(String name) {
+    return 'Added “$name” · rescanning';
+  }
+
+  @override
   String get settingsLibraryExcludedUndo => 'Undo';
 
   @override

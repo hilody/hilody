@@ -3282,6 +3282,14 @@
       }
     }
   },
+  "settingsLibraryAddedRescanning": "Đã thêm “{name}” · đang quét lại",
+  "@settingsLibraryAddedRescanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "settingsLibraryExcludedUndo": "Hoàn tác",
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",

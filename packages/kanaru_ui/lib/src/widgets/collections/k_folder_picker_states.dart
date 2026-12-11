@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../icons/k_icons.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
+import '../k_row_edges.dart';
 import 'k_folder_picker_source.dart';
 
 /// Spinner with a sentence, announced as a status.
@@ -102,20 +103,33 @@ class KFolderPickerFailed extends StatelessWidget {
   }
 }
 
-/// Sentence in place of the rows of a level without sub-folders.
+/// Sentence in place of the rows of a level without sub-folders, left-aligned
+/// with the text column of the rows.
 class KFolderPickerEmpty extends StatelessWidget {
   const KFolderPickerEmpty({super.key, required this.message});
 
   final String message;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(KSpace.x6),
-    child: Text(
-      message,
-      textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.bodyMedium!
-          .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final edges = KRowEdgesScope.maybeOf(context);
+    // Same offset as a row's text: side gap, row padding, icon box and gap.
+    final start = edges.sideGap + edges.axisInset + KSpace.x8 + KSpace.x3;
+    return Padding(
+      padding: EdgeInsetsDirectional.fromSTEB(
+        start,
+        KSpace.x4,
+        edges.sideGap + edges.axisInset,
+        KSpace.x4,
+      ),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          message,
+          style: Theme.of(context).textTheme.bodyMedium!
+              .copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+    );
+  }
 }

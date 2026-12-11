@@ -729,5 +729,13 @@
       }
     }
   },
+  "settingsLibraryAddedRescanning": "Đã thêm “{name}” · đang quét lại",
+  "@settingsLibraryAddedRescanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "settingsLibraryExcludedUndo": "Hoàn tác"
 }

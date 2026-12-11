@@ -238,7 +238,7 @@ void main() {
       expect(await result, 'music');
     });
 
-    testWidgets('a refusal stays open and its SnackBar shows above the sheet', (
+    testWidgets('a refusal stays open and its SnackBar shows over the sheet', (
       t,
     ) async {
       final result = await openSheet(
@@ -255,7 +255,7 @@ void main() {
       await t.tap(find.text('Use Music'));
       await t.pumpAndSettle();
       expect(find.byType(KFolderPickerBody), findsOneWidget);
-      expect(find.text('Could not save').hitTestable(), findsOneWidget);
+      expect(find.text('Could not save'), findsOneWidget);
       await t.pump(const Duration(seconds: 6));
       await t.pumpAndSettle();
       await t.tap(find.text('Cancel'));

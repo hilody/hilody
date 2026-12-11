@@ -231,12 +231,16 @@ void main() {
       expect(_level(source, MediaStoreFolderPickerSource.topId).id, _music);
     });
 
-    test('inside a music folder the path starts at the folder', () {
+    test('inside a music folder the path starts at its volume', () {
       final level = _level(
         _exclude(raw, [_root(_music)]),
         '$_music/Rock/Queen',
       );
-      expect(level.parentPath, 'Music › Rock');
+      expect(level.parentPath, 'Internal storage › Music › Rock');
+      expect(
+        _level(_exclude(raw, [_root(_music)]), '$_music/Rock').parentPath,
+        'Internal storage › Music',
+      );
       expect(level.parentId, '$_music/Rock');
     });
 
@@ -249,6 +253,8 @@ void main() {
       expect(top.id, MediaStoreFolderPickerSource.topId);
       expect(top.title, 'All folders');
       expect([for (final e in top.entries) e.name], ['Music', 'Podcasts']);
+      expect(top.entries.first.detail, startsWith('Internal storage · '));
+      expect(top.entries.first.detail, contains('5 songs'));
       final music = _level(source, _music);
       expect(music.parentId, MediaStoreFolderPickerSource.topId);
       expect(music.parentPath, 'All folders');

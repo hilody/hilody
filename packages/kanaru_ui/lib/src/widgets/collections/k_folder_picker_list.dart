@@ -52,15 +52,14 @@ List<Widget> kFolderPickerSlivers({
             );
           },
         );
-  final group = SliverMainAxisGroup(
-    slivers: [
-      rows,
-      if (listEnd != null) SliverToBoxAdapter(child: listEnd),
-    ],
-  );
-  if (!loader.loading) return [group];
+  final slivers = [
+    rows,
+    if (listEnd != null) SliverToBoxAdapter(child: listEnd),
+  ];
+  if (!loader.loading) return slivers;
   return [
-    SliverOpacity(opacity: 0.5, sliver: SliverIgnorePointer(sliver: group)),
+    for (final sliver in slivers)
+      SliverOpacity(opacity: 0.5, sliver: SliverIgnorePointer(sliver: sliver)),
   ];
 }
 

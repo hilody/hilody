@@ -55,7 +55,14 @@ class MediaStoreFolderPickerSource implements KFolderPickerSource {
     final top = node.parentId == null;
     final String? parentPath;
     if (!top) {
-      parentPath = [for (final a in ancestors) _plainName(a)].join(' › ');
+      // The exclude picker's ancestors start at the music folder: say which
+      // volume it is on first, like the add picker's volume ancestor does.
+      final first = ancestors.first;
+      parentPath = [
+        if (first.kind == PickerNodeKind.root && first.volume != null)
+          _volumeWord(first.volume!),
+        for (final a in ancestors) _plainName(a),
+      ].join(' › ');
     } else if (t.hasTopLevel) {
       parentPath = _topLabel;
     } else {
@@ -89,13 +96,17 @@ class MediaStoreFolderPickerSource implements KFolderPickerSource {
       );
     }
     final already = _add && t.verdict(n.id).kind == AddVerdictKind.alreadyRoot;
+    final counts = already
+        ? l10n.scanFolderPickerAlreadyMusicLine(n.songs, n.folders)
+        : l10n.libraryFolderRowCounts(n.songs, n.folders);
+    // "All folders" lists music folders from several places: each says which
+    // volume it is on.
+    final onVolume = !_add && n.kind == PickerNodeKind.root && n.volume != null;
     return KFolderEntry(
       id: n.id,
       name: _titleOf(t, n),
       kind: _kindOf(n),
-      detail: already
-          ? l10n.scanFolderPickerAlreadyMusicLine(n.songs, n.folders)
-          : l10n.libraryFolderRowCounts(n.songs, n.folders),
+      detail: onVolume ? '${_volumeWord(n.volume!)} · $counts' : counts,
     );
   }
 

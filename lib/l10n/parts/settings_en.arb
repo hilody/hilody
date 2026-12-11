@@ -729,5 +729,13 @@
       }
     }
   },
+  "settingsLibraryAddedRescanning": "Added “{name}” · rescanning",
+  "@settingsLibraryAddedRescanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "settingsLibraryExcludedUndo": "Undo"
 }

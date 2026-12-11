@@ -450,9 +450,11 @@ void main() {
 
       expect(find.byType(BottomSheet), findsNothing);
       expect(h.scanner.rescans, before + 1);
+      expect(find.text('Added “Download” · rescanning'), findsOneWidget);
+      expect(find.text('Undo'), findsNothing);
       expect(
         find.text('Rescanning the library in the background'),
-        findsOneWidget,
+        findsNothing,
       );
     });
 

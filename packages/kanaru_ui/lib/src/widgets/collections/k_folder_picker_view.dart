@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
+import '../../tokens/k_space.dart';
 import 'k_folder_picker.dart';
 import 'k_folder_picker_head.dart';
 import 'k_folder_picker_list.dart';
@@ -48,10 +49,18 @@ class KFolderPickerView extends StatelessWidget {
           focusNode: headFocus,
           onOpen: (id) => id == level.parentId ? onUp() : onOpen(id),
         ),
-      ?config.banner,
+      // A rounded notice never touches the sheet's edges.
+      if (config.banner != null)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
+          child: config.banner,
+        ),
     ];
     final list = CustomScrollView(
       controller: scroll,
+      // The picker is as tall as its level and scrolls only past the maximum
+      // the sheet gives it.
+      shrinkWrap: true,
       slivers: [
         if (large) SliverToBoxAdapter(child: Column(children: top)),
         ...kFolderPickerSlivers(
@@ -65,13 +74,24 @@ class KFolderPickerView extends StatelessWidget {
         ),
       ],
     );
+    // No level yet, or the spinner over the old rows: give the sentence the
+    // room it needs, so it is not squeezed into a short list.
+    final needsRoom =
+        loader.showSpinner ||
+        (level == null && config.notice == null && !loader.failed);
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         if (!large) ...top,
-        Expanded(
+        Flexible(
           child: Stack(
             children: [
-              Positioned.fill(child: list),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: needsRoom ? _loadingRoom : 0,
+                ),
+                child: list,
+              ),
               if (loader.showSpinner)
                 Positioned.fill(
                   child: Center(
@@ -85,6 +105,9 @@ class KFolderPickerView extends StatelessWidget {
       ],
     );
   }
+
+  /// Height of [KFolderPickerLoading]: its padding, spinner, gap and line.
+  static const double _loadingRoom = KSpace.x6 * 4 + KSpace.x3 + 20;
 
   Widget _footer(BuildContext context, KFolderLevel? level) {
     final ready =

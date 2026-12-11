@@ -4522,6 +4522,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String settingsLibraryAddedRescanning(String name) {
+    return 'Đã thêm “$name” · đang quét lại';
+  }
+
+  @override
   String get settingsLibraryExcludedUndo => 'Hoàn tác';
 
   @override
