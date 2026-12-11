@@ -18,6 +18,7 @@ class MainActivity : AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         MediaStoreChannel.register(flutterEngine, applicationContext)
         LinkChannel.register(flutterEngine, applicationContext)
+        NetworkCostChannel.register(flutterEngine, applicationContext)
         DocumentChannel.attach(flutterEngine, this, restored)
     }
 

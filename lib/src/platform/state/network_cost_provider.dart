@@ -1,0 +1,26 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/network_cost/network_cost_channel.dart';
+import '../data/network_cost/network_cost_linux.dart';
+import '../data/network_cost/network_cost_unsupported.dart';
+import '../domain/network_cost.dart';
+
+/// The network cost source for an operating system name
+/// (`Platform.operatingSystem`).
+@visibleForTesting
+NetworkCost networkCostFor(String operatingSystem) => switch (operatingSystem) {
+  'linux' => LinuxNetworkCost(),
+  'android' || 'ios' => ChannelNetworkCost(),
+  _ => const UnsupportedNetworkCost(),
+};
+
+/// Network cost of the running platform, watched for the app's lifetime.
+/// Tests override it with a fake.
+final networkCostProvider = Provider<NetworkCost>((ref) {
+  final cost = networkCostFor(Platform.operatingSystem);
+  ref.onDispose(cost.dispose);
+  return cost;
+});
