@@ -4,6 +4,7 @@ import '../../../media/domain/track_id.dart';
 import '../../domain/music_folder.dart';
 import '../folders/folder_locations.dart';
 import '../folders/folder_play.dart';
+import '../browse/library_labels.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
@@ -19,6 +20,8 @@ class FolderMenuData {
     required this.ids,
     required this.directIds,
     required this.subfolders,
+    required this.durationMs,
+    this.excludeKey,
     this.flat = false,
   });
 
@@ -34,6 +37,13 @@ class FolderMenuData {
   final List<TrackId> directIds;
   final int subfolders;
 
+  /// Total length of [ids].
+  final int durationMs;
+
+  /// The folder "Exclude" takes when it is not [key]: a merged chain row
+  /// (`A › B`) excludes its first folder. Null = [key].
+  final String? excludeKey;
+
   /// The flat view: every operation counts the folder's own songs only.
   final bool flat;
 
@@ -46,6 +56,9 @@ class FolderMenuData {
   }
 
   bool get isRoot => key.isEmpty;
+
+  /// Key of the folder "Exclude" takes (never `''`: that is the root).
+  String get _excluded => excludeKey ?? key;
 }
 
 /// Menu of a folder. On the folder's own page ([OwnOrigin]) "Show in file
@@ -55,6 +68,10 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
   final own = origin is OwnOrigin;
   final withSub = !data.flat && data.subfolders > 0;
   final context = folderPlayContext(data.folder.sourceUid, data.key, data.name);
+  final songsAndLength = l10n.libraryFolderMenuNote(
+    data.ids.length,
+    formatTotalDuration(l10n, data.durationMs),
+  );
   final advanced = [
     [
       MenuItemSpec(
@@ -70,12 +87,14 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
         MenuItemSpec(
           MenuItemId.exclude,
           icon: KIcons.folderOff,
-          title: l10n.libraryMenuExclude,
+          title: data.excludeKey == null
+              ? l10n.libraryMenuExclude
+              : l10n.libraryMenuExcludeNamed(data._excluded.split('/').last),
           subtitle: l10n.libraryMenuExcludeNote,
           action: MenuAction.exclude(
             data.folder,
-            data.key,
-            displayPath: '${data.folder.name}/${data.key}',
+            data._excluded,
+            displayPath: '${data.folder.name}/${data._excluded}',
           ),
         ),
     ],
@@ -85,8 +104,11 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
       image: MenuImage.folder,
       title: data.name,
       subtitle: data.flat
-          ? l10n.librarySongCount(data.directIds.length)
-          : l10n.libraryFolderCounts(data.ids.length, data.subfolders),
+          ? songsAndLength
+          : data.subfolders == 0
+          ? l10n.libraryFolderNoSubfolders
+          : l10n.libraryFolderCount(data.subfolders),
+      note: data.flat ? null : songsAndLength,
     ),
     groups: withAdvanced(
       [

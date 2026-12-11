@@ -79,7 +79,7 @@ void main() {
     // "V-Pop" holds no file and has one subfolder: a chain down to Deep.
     expect(find.text('V-Pop › Singles › Deep'), findsOneWidget);
     expect(find.text('Album A'), findsOneWidget);
-    expect(find.text('2 songs · 0 folders'), findsNWidgets(2));
+    expect(find.text('2 songs'), findsNWidgets(2));
     expect(find.text('Songs in this folder · 1'), findsOneWidget);
     expect(h.songTitles(tester), ['loose.flac']);
     await unmountApp(tester);

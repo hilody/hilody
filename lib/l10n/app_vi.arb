@@ -975,6 +975,40 @@
       }
     }
   },
+  "libraryFolderRowCounts": "{folders, plural, =0{{songs} bài} other{{songs, plural, =0{{folders} thư mục} other{{songs} bài · {folders} thư mục}}}}",
+  "@libraryFolderRowCounts": {
+    "placeholders": {
+      "songs": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "folders": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryFolderMenuNote": "{songs} bài · {duration}",
+  "@libraryFolderMenuNote": {
+    "placeholders": {
+      "songs": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryFolderNoSubfolders": "Không có thư mục con",
+  "libraryMenuExcludeNamed": "Loại trừ “{name}” khỏi thư viện",
+  "@libraryMenuExcludeNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "libraryFolderSongsHeader": "Bài trong thư mục này · {count}",
   "@libraryFolderSongsHeader": {
     "placeholders": {

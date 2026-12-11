@@ -73,7 +73,7 @@ Widget levelFoldersSliver(
       return FolderTile(
         title: row.label,
         chain: row.chain.length > 1,
-        countLine: folderCounts(l10n, target),
+        countLine: folderRowCounts(l10n, target),
         coverKey: row.chain.first.coverKey,
         seed: target.key,
         onPlay: () => playFolder(
@@ -91,6 +91,7 @@ Widget levelFoldersSliver(
           key: target.key,
           name: row.label,
           subfolders: target.subfolders,
+          excludeKey: row.chain.length > 1 ? row.chain.first.key : null,
           viaKeyboard: viaKeyboard,
         ),
         onTap: () =>

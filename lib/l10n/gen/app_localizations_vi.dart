@@ -1390,6 +1390,47 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String libraryFolderRowCounts(int songs, int folders) {
+    final intl.NumberFormat songsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String songsString = songsNumberFormat.format(songs);
+    final intl.NumberFormat foldersNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String foldersString = foldersNumberFormat.format(folders);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$songsString bài · $foldersString thư mục',
+      zero: '$foldersString thư mục',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$_temp0',
+      zero: '$songsString bài',
+    );
+    return '$_temp1';
+  }
+
+  @override
+  String libraryFolderMenuNote(int songs, String duration) {
+    final intl.NumberFormat songsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String songsString = songsNumberFormat.format(songs);
+
+    return '$songsString bài · $duration';
+  }
+
+  @override
+  String get libraryFolderNoSubfolders => 'Không có thư mục con';
+
+  @override
+  String libraryMenuExcludeNamed(String name) {
+    return 'Loại trừ “$name” khỏi thư viện';
+  }
+
+  @override
   String libraryFolderSongsHeader(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
@@ -239,6 +241,90 @@ void main() {
           .colorScheme;
       expect(decoration.filled, isTrue);
       expect(decoration.fillColor, scheme.surfaceContainerHighest);
+    });
+  });
+
+  group('tap outside', () {
+    var taps = 0;
+
+    Widget page() => Column(
+      children: [
+        KFilterField(
+          controller: controller,
+          hint: 'Filter songs',
+          closeTooltip: 'Close filter',
+          onClose: () {},
+        ),
+        TextButton(onPressed: () => taps++, child: const Text('Outside')),
+      ],
+    );
+
+    bool focused(WidgetTester tester) => tester
+        .widget<EditableText>(find.byType(EditableText))
+        .focusNode
+        .hasFocus;
+
+    setUp(() => taps = 0);
+    // The override must be back to null before the test ends (the binding
+    // checks it before any tearDown runs).
+    Future<void> on(TargetPlatform p, Future<void> Function() body) async {
+      debugDefaultTargetPlatformOverride = p;
+      try {
+        await body();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    }
+
+    testWidgets('a touch tap on Android unfocuses, keeps text, acts once', (
+      tester,
+    ) async {
+      await on(TargetPlatform.android, () async {
+        useWindow(tester, const Size(400, 800));
+        await tester.pumpWidget(host(page()));
+        await tester.pump();
+        await tester.enterText(find.byType(TextField), 'jazz');
+        expect(focused(tester), isTrue);
+        await tester.tap(find.text('Outside'));
+        await tester.pump();
+        expect(focused(tester), isFalse);
+        expect(controller.text, 'jazz');
+        expect(taps, 1);
+      });
+    });
+
+    testWidgets('a touch drag on Android keeps the focus', (tester) async {
+      await on(TargetPlatform.android, () async {
+        useWindow(tester, const Size(400, 800));
+        await tester.pumpWidget(host(page()));
+        await tester.pump();
+        expect(focused(tester), isTrue);
+        await tester.drag(find.text('Outside'), const Offset(0, 120));
+        await tester.pump();
+        expect(focused(tester), isTrue);
+        expect(taps, 0);
+      });
+    });
+
+    testWidgets('a mouse click on Linux uses the framework default', (
+      tester,
+    ) async {
+      await on(TargetPlatform.linux, () async {
+        useWindow(tester, const Size(400, 800));
+        await tester.pumpWidget(host(page()));
+        await tester.pump();
+        expect(focused(tester), isTrue);
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        await mouse.addPointer(
+          location: tester.getCenter(find.text('Outside')),
+        );
+        await mouse.down(tester.getCenter(find.text('Outside')));
+        await tester.pump();
+        expect(focused(tester), isFalse);
+        await mouse.up();
+        await mouse.removePointer();
+        expect(taps, 1);
+      });
     });
   });
 }

@@ -309,6 +309,7 @@ Future<MenuSpec> folderMenuSpec(
   required int subfolders,
   required bool flat,
   required MenuOrigin origin,
+  String? excludeKey,
 }) async {
   final db = container.read(appDatabaseProvider);
   final sort = SortOrder.by(SortCriterion.title);
@@ -321,6 +322,12 @@ Future<MenuSpec> folderMenuSpec(
   final all = flat
       ? direct
       : await songIds(db, folderPlayScope(folder.sourceId, key), sort, '');
+  // The length of what Play takes (the folder with its subfolders, or only
+  // its own songs in the flat view).
+  final totals = await groupTotals(
+    db,
+    folderPlayScope(folder.sourceId, key, flat: flat),
+  );
   return buildFolderMenu(
     FolderMenuData(
       folder: folder,
@@ -329,6 +336,8 @@ Future<MenuSpec> folderMenuSpec(
       ids: all,
       directIds: direct,
       subfolders: subfolders,
+      durationMs: totals.durationMs,
+      excludeKey: excludeKey,
       flat: flat,
     ),
     origin,

@@ -145,12 +145,15 @@ Future<void> openLanguageMenu(
 
 /// [key] is the folder's path inside [folder] (`''` = the music folder);
 /// [subfolders] how many folders it holds; [flat] the flat list's folder.
+/// [excludeKey] is the folder "Exclude" takes when it is not [key] (a merged
+/// chain row excludes its first folder); null = [key].
 Future<void> openFolderMenu(
   BuildContext context, {
   required MusicFolder folder,
   required String key,
   required String name,
   required int subfolders,
+  String? excludeKey,
   bool flat = false,
   MenuOrigin origin = const MenuOrigin.list(),
   bool viaKeyboard = false,
@@ -163,6 +166,7 @@ Future<void> openFolderMenu(
     key: key,
     name: name,
     subfolders: subfolders,
+    excludeKey: excludeKey,
     flat: flat,
     origin: origin,
   ),

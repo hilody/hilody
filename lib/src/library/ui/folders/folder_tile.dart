@@ -137,3 +137,8 @@ String _pathLabel(String root, StorageVolume volume) {
 /// `N songs · M folders` of a folder node.
 String folderCounts(AppLocalizations l10n, FolderNode node) =>
     l10n.libraryFolderCounts(node.deepSongs, node.subfolders);
+
+/// The count line of a level row: a part that is zero is left out
+/// (`2 songs`, `3 folders`, `2 songs · 3 folders`).
+String folderRowCounts(AppLocalizations l10n, FolderNode node) =>
+    l10n.libraryFolderRowCounts(node.deepSongs, node.subfolders);
