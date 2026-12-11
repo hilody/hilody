@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../../../foundation/result.dart';
-import '../../domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import 'plugin_http.dart';
 
 /// Largest streamed body read in all, in bytes.

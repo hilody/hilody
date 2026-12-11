@@ -11,7 +11,7 @@ import 'package:kanaru/src/plugins/domain/install/held_package.dart';
 import 'package:kanaru/src/plugins/domain/install/install_result.dart';
 import 'package:kanaru/src/plugins/domain/install/prepare_result.dart';
 import 'package:kanaru/src/plugins/domain/install/update_diff.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 import 'package:kanaru/src/plugins/state/install_ops.dart';
 import 'package:kanaru/src/plugins/state/store_ops.dart';
 import 'package:kanaru/src/plugins/state/store_view_models.dart';

@@ -3,7 +3,7 @@ import 'package:kanaru/src/plugins/data/install/remover.dart';
 import 'package:kanaru/src/plugins/data/run/run_admission.dart';
 import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
 import 'package:kanaru/src/plugins/data/store/plugin_storage_store.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 import 'package:kanaru/src/plugins/domain/run/run_request.dart';

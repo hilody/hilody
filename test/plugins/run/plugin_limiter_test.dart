@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/plugins/data/run/plugin_limiter.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 
 void main() {
   const spacing = Duration(milliseconds: 80);

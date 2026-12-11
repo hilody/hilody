@@ -1,4 +1,4 @@
-import '../net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import 'run_outcome.dart';
 
 /// Runs the optional `lyrics` script of a streaming plugin for one track.

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
-import '../../domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 
 /// Runtime workers: the most jobs the Rust side executes at once.
 const runtimeWorkerCount = 4;

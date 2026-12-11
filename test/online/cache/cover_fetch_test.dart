@@ -5,7 +5,7 @@ import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/online/data/cache/cover_fetch.dart';
 import 'package:kanaru/src/online/data/proxy/proxy_limits.dart';
 import 'package:kanaru/src/online/data/proxy/upstream_judge.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 
 import '../proxy/hls/support/hls_upstream.dart';
 import '../proxy/support/proxy_harness.dart' show streamOnlySite, testSite;

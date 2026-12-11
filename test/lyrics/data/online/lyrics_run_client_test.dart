@@ -4,7 +4,7 @@ import 'package:kanaru/src/lyrics/data/online/source_run.dart';
 import 'package:kanaru/src/plugins/domain/package/plugin_kind.dart';
 import 'package:kanaru/src/lyrics/domain/online/lyrics_candidate.dart';
 import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 import 'package:kanaru/src/plugins/domain/run/source_lyrics_port.dart';
 

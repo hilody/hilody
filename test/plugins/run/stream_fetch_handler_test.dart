@@ -10,7 +10,7 @@ import 'package:kanaru/src/plugins/data/run/plugin_limiter.dart';
 import 'package:kanaru/src/plugins/data/run/run_cancel.dart';
 import 'package:kanaru/src/plugins/data/run/stream_fetch_handler.dart';
 import 'package:kanaru/src/plugins/data/run/stream_table.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 import 'package:kanaru/src/plugins/domain/run/plugin_engine.dart';
 
 import '../../support/async_settle.dart';

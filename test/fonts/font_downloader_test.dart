@@ -11,7 +11,7 @@ import 'package:kanaru/src/fonts/domain/font_catalog.dart';
 import 'package:kanaru/src/foundation/result.dart';
 import 'package:kanaru/src/plugins/data/net/fetcher.dart';
 import 'package:kanaru/src/plugins/domain/net/address_rules.dart';
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 import 'package:kanaru/src/plugins/domain/net/fetch_failure.dart';
 import 'package:kanaru/src/plugins/domain/net/net_policy.dart';
 

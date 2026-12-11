@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:logging/logging.dart';
 
-import '../../domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import '../../domain/net/plugin_fetch_rules.dart';
 import '../../domain/run/plugin_engine.dart';
 import '../../domain/run/run_failure_mapping.dart';

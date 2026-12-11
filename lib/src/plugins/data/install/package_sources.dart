@@ -9,7 +9,7 @@ import '../../../platform/domain/document_picker.dart';
 import '../../domain/catalog/catalog.dart';
 import '../../domain/install/prepare_result.dart';
 import '../../domain/net/address_rules.dart';
-import '../../domain/net/cancel_token.dart';
+import '../../../foundation/async/cancel_token.dart';
 import '../../domain/net/fetch_failure.dart';
 import '../../domain/net/net_policy.dart';
 import '../../domain/package/package_limits.dart';

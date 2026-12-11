@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:kanaru/src/plugins/domain/net/cancel_token.dart';
+import 'package:kanaru/src/foundation/async/cancel_token.dart';
 import 'package:kanaru/src/plugins/domain/run/run_outcome.dart';
 import 'package:kanaru/src/plugins/domain/run/source_lyrics_port.dart';
 

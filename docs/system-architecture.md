@@ -124,6 +124,45 @@ never rebuilds a list:
   `library.setup_done` setting. A seed fails loudly or is a no-op by design,
   and its owner lane deletes it.
 
+## User source network
+
+Servers the user adds themselves (a Subsonic or WebDAV server at home) are reached
+only through `storage/data/net/`; plugins and every other client keep their own rules.
+
+- **Address**: `SourceAddress.parse` (`storage/domain/net/source_address.dart`) takes
+  `http` or `https`, any host (names, `.local`, LAN, CGNAT, loopback, IPv6), an optional
+  port and path, and refuses credentials, query, fragment and other schemes. It
+  normalises (lower-case scheme and host, default port dropped, no trailing `/`), so one
+  server has one text and one `hostKey` (`host:port`).
+- **Client**: `SourceHttpClient` owns one `dart:io` `HttpClient` per account (connect 10 s,
+  idle 30 s, per-request deadline) and accepts every TLS certificate on that client only:
+  https still encrypts but does not prove who answers. A test keeps
+  `badCertificateCallback` inside `storage/data/net/` and `HttpOverrides.global` out of
+  `lib/`; `PluginHttp` still refuses a self-signed server. The caller adds auth headers.
+  Redirects are followed by hand: same origin, or `http` to `https` on the same host,
+  else `redirectRefused`; headers never go to another origin. `send` reads at most 32 MiB
+  (JSON, XML; a call may name another limit); `openStream` and `openRange` stream without one (`openRange` asks for no compression). A connection that drops
+  before any answer is retried once after 1 s (never a POST); an error status never is.
+  429 and 503 become `rateLimited` with the parsed `Retry-After`.
+- **Errors**: `SourceNetError` has a kind (`unreachable`, `timeout`, `offline`,
+  `redirectRefused`, `rateLimited`, `protocol`, `cancelled`), an optional status and wait,
+  and never a URL, host, path, query or header, in `toString` or in logs.
+- **Host limits**: `HostLimiter` is shared by all sources on one `host:port`. Scans take
+  4 slots (2 when `NetworkCost` is metered or unknown), playback has 2 slots of its own,
+  interactive requests 2 more; none waits for the scan queue. A 429 or 503, or three
+  timeouts in a row (a connect timeout counts), backs the host off (`Retry-After`, else 2 s
+  doubling, capped at 5 min); scans and interactive requests wait for it, playback does
+  not (its own failures still feed it); a good answer clears it. The request deadline
+  includes the wait for a slot.
+- **Network cost**: `NetworkCost` (`platform/domain/network_cost.dart`) is
+  `unmetered | metered | offline | unknown` with a change stream. Android:
+  `ConnectivityManager` (needs `ACCESS_NETWORK_STATE`), iOS: `NWPathMonitor`, both on
+  the event channel `kanaru/network_cost`; Linux: NetworkManager `Metered` and `State`
+  over D-Bus, `unmetered` when unreadable; other systems: `unknown`. `networkCostProvider`
+  picks the implementation by platform. `unknown` counts as metered for scans.
+- iOS asks for local network access with `NSLocalNetworkUsageDescription`; a refusal
+  shows up as `unreachable`.
+
 ## Layout
 
 Two shells, chosen only in `lib/src/shell/ui/app_shell.dart` by form factor
