@@ -1895,7 +1895,9 @@ tint. `KDetailLayout` draws no background. The album artist link is
   it. Entering from another page is `openLibraryPage`.
 - Tree level: sub-folder rows first (`FolderTile`: `FolderArt`, name, counts;
   a merged chain is one row of up to two lines and opens its last folder; ▶
-  and ⋮, no chevron), then "Songs in this folder · N" and a
+  and ⋮, no chevron). A level row's count line (`folderRowCounts`) leaves out a
+  zero part (`2 songs`, `3 folders`, `2 songs · 3 folders`); the list of music
+  folders always shows both (`folderCounts`). Then "Songs in this folder · N" and a
   `SongList` of the direct songs by title. The flat list's rows (filtered, ordered by precomputed
   natural keys) are computed once per place, sort and filter by
   `flatRowsProvider`; the list and the bar's count read the same result. The sort chip orders the folders (name in natural
@@ -1903,27 +1905,59 @@ tint. `KDetailLayout` draws no background. The album artist link is
   included) and the songs. Several music folders: a first level of rows with
   their location. Mobile names the location ("Internal storage", "SD card",
   "USB drive"); desktop shows the path with the home folder as `~`.
-- Breadcrumb (`folderSegments`, `FolderBreadcrumb`): "All folders" first with
-  several music folders; with one it starts at its location (desktop `~/Music`;
-  mobile "Internal storage › Music"). Music folders that share a name are told
-  apart by location. `KBreadcrumb` collapses deep paths; "…" opens a
+- Path (`folderSegments`): "All folders" first with several music folders; with
+  one it starts at its location (desktop `~/Music`; mobile "Internal storage ›
+  Music", used by "Go to folder"). Music folders that share a name are told
+  apart by location.
+- Desktop: the bar's left group is `FolderBreadcrumb` (`KBreadcrumb`). It
+  collapses deep paths; "…" opens "Go to folder" (`showGoToFolder`: a
   `showSelectionPicker` of the hidden levels and the open one, indented by
-  depth, and choosing one replaces to it.
+  depth). Choosing a level jumps to it. Mobile has no breadcrumb: the bar shows
+  counts and the path is the header.
+- Mobile header (`FolderHeaderRow` → `KFolderHeader`, model in
+  `folder_header_model.dart`): two lines over the bar. The small line is the
+  parents joined with " › " (start-ellipsis, the nearest parent stays visible);
+  the big line is the open folder. With a level up the icon is a folder with an
+  up arrow, otherwise the kind (folder, SD card, USB). A tap goes to the real
+  parent (`place.parent`, as Back does). A long press, Shift+F10 or the
+  context-menu key opens "Go to folder" (the same picker); the list of music
+  folders has none. The flat list and a tab without music folder have no header.
 - Flat view (`FolderView.flat`, remembered): every folder with songs of its
   own; row = name, the folders above (mobile keeps the first and the two
   nearest), `N songs`. Opening one shows its direct songs only under "N songs
   in this folder (not including subfolders)", with the full path dim above and
-  the breadcrumb "All folders › name". The view switch replaces to the top.
+  the path "All folders › name" (desktop breadcrumb, mobile header). The view
+  switch replaces to the top.
 - Play and shuffle in the bar play the songs below the level (tree) or its
   direct songs (flat), with `PlayContext(folder, ref: '<sourceUid>:<folderKey>')`;
   a tap on a song plays the level's direct songs with the same context.
 - Back (mobile): `FolderBackGuard`. The page leaves at the top of the tab and at
-  the level it was opened at; elsewhere Back replaces to the parent level
-  (the music-folder list above a root, the flat list above a flat folder).
+  the level it was opened at; elsewhere Back replaces to the real parent
+  (`LevelPlace.parent`: the folder above the level's own folder, the music-folder
+  list above a root, the flat list above a flat folder). No levels are skipped:
+  a chain row `A › B` opens B, and Back from B shows A, then the level above.
   While the filter field is open Back only closes it. A Folders page pushed
   from an album and drilled two levels deep needs three presses to return to
   the album. Desktop has the in-app back button and the breadcrumb; Alt+←,
   mouse buttons and Esc as history keys belong to the shell.
+- Highlight after a move up: only a move up carries the folder it left
+  (`FolderRouteExtra.left`, set by `openUp`: header tap, Back, a breadcrumb or
+  "Go to folder" jump). `FoldersPage` passes it on to `folder_reveal.dart`, which
+  finds the row to tint: the row whose chain holds that folder, the music folder
+  on the list of music folders, the folder in the flat list. The row becomes a
+  `KFastScrollReveal` on `KFastScrollerConfig.reveal`: it is scrolled to when not
+  fully in view under the pinned headers, then tinted once (secondary container,
+  held `KMotion.revealHold`, then fading, `KMotion.revealFlash` in all; reduced
+  motion: still for `KMotion.revealHold`; a touch in the list ends it at once).
+  Each id reveals once, also after a filter hid the row and showed it again. A
+  row with no place within `KMotion.focusSettle`, or an index past the list, is
+  dropped; so is the tint when the list narrows below its row. Row taps, menu links and
+  the view switch never tint. The tint is rounded on desktop, flat on mobile.
+- Folder menu (⋮, right click), `buildFolderMenu`: in the tree the header
+  subtitle is the subfolder count or "No subfolders", its note `N songs ·
+  duration`; in the flat list the subtitle is `N songs · duration` and there is
+  no note. "Exclude" on a chain row excludes the chain's first folder
+  (`excludeKey`), the head of `A › B`.
 
 ## Settings keys
 
@@ -1932,7 +1966,7 @@ tint. `KDetailLayout` draws no background. The album artist link is
 | `library.tabs` | `libraryTabsSetting`, `libraryTabsProvider` | all six tabs, default order | mobile sub-tabs; Settings › Library tabs block (the first-run section in `SetupMode.settings`) |
 | `library.list_views` | `libraryListViewsSetting`, `libraryListViewsProvider` (`setSort`, `setView`, `setFolderView`) | first criterion per list (descending for detail songs and languages), albums as grid, others as rows, folders as tree | sort chip, view switch, folder view switch |
 | `library.playlist_track_sorts` | `playlistTrackSortsSetting`, `playlistTrackSortsProvider` (`set`, `reset`, `forget`) | none (a playlist without an entry uses playlist order) | track sort of each playlist, by uid |
-| `library.compact_folders` | `compactFoldersSetting`, `compactFoldersProvider` | `true` | `folders_page.dart` merges single-subfolder chains; Settings › Library › Organise switch |
+| `library.compact_folders` | `compactFoldersSetting`, `compactFoldersProvider` | `true` | `folder_place.dart` merges single-subfolder chains into one row (rows only; Back and the header climb real folders); Settings › Library › Organise switch |
 | `library.min_duration_ms`, `library.min_size_bytes`, `library.format_groups`, `library.respect_nomedia` | `minDurationMsProvider`, `minSizeBytesProvider`, `formatGroupsProvider`, `respectNomediaProvider` (`library/state/scan/scan_settings.dart`) | 30 s, 0 (off), every group, `false` | the scan rules; Settings › Library › Scan (see `system-architecture-library-scan.md`) |
 
 ## Settings › Library and links
@@ -2042,8 +2076,9 @@ callbacks come from the caller. Width-based layout lives here.
 | `KListSortFilterBar` | 40 tall on both shells: `leading` group, view switch, sort chip (label only, `"Nghệ sĩ +2"` when more criteria), "Đảo thứ tự" (`KIconButton`, icon from the direction of the first criterion) and filter toggle. The chip is announced as `<tooltip>: <label>`; it passes an anchor key to `onSortPressed`. The ▶ and ⤨ of a list bar are flat `KIconButton`s (xs 16, `KIconEmphasis.primary`) |
 | `showKSortPopover<T>` | The sort dropdown, centred under the chip on both shells (clamped to the screen, 16 dp margin, shifts inward near an edge): "Nâng cao…" first, divider, then criteria (`KSortCriterion`) as compact icon rows (text 14, icon 20, the chosen one in `primary`; each row has a 40 dp hit area and a 36 dp centred visible shape on both shells, `KLayout.dropdownRowHeight` / `dropdownRowVisible`); no direction row. Width follows the content (160 to 280), height at most 360, criteria scroll. Picking closes it and is the result. Root navigator; Esc closes. It shares the vertical placement logic with `selection_picker.dart` (below the anchor, above when there is no room) but centres horizontally (follow-up: export one helper) |
 | `showKSortDialog<T>` | "Sắp xếp theo", centred on both shells, at most `KLayout.sortDialog` (400) wide, `surfaceContainerHigh`. A deliberate exception to "modals under the breakpoint are sheets" (`k_layout.dart`). *Đã chọn*: drag handle, number, name, ↑/↓, ✕; *Chưa chọn*: icon, name, +, and a tap always appends (no exclusive criteria). It only reports intents (`onAdd`, `onRemove`, `onFlip`, `onMove`, reset); the rules are in `SortOrder` and the widget renders a `ValueListenable` of entries. Reorder by handle drag, Alt+Up / Alt+Down on a focused row, or the list's own screen-reader move actions. The slide of the other rows during a drag has a fixed duration and does not follow `MediaQuery.disableAnimations` (Flutter's `SliverReorderableList`); the lift of the dragged row does. Esc, Back, a tap outside and "Xong" close it |
-| `KFilterField` | Outlined, 48 tall, autofocus; the cross and Esc clear the controller and call `onClose` |
-| `KBreadcrumb` | `KBreadcrumbSegment`s, last one bold. Desktop above four levels: first and last three, rest behind "..."; mobile above two levels: tonal "..." then the open level. `onShowHidden` gets the hidden levels; the caller opens a `showSelectionPicker` |
+| `KFilterField` | Outlined, 48 tall, autofocus; the cross and Esc clear the controller and call `onClose`. On Android and iOS a touch tap outside the focused field unfocuses it (the keyboard closes, the text stays); a drag keeps focus; other pointers keep the framework default |
+| `KBreadcrumb` | `KBreadcrumbSegment`s, last one bold. Desktop above four levels: first and last three, rest behind "..."; mobile above two levels: tonal "..." then the open level. `onShowHidden` gets the hidden levels; the caller opens a `showSelectionPicker`. The mobile branch has no caller since the Folders header replaced the mobile bar; kept, a follow-up to remove it |
+| `KFolderHeader` | Two-line header of an open folder: `parentPath` (start-ellipsis) over `title`, icon from `KFolderKind` when there is no `onUp`; `KFolderHeaderPlace.tab` (56 dp slot) or `picker` (40 dp slot, no caller yet). `onUp` = tap, `onJump` = long press, Shift+F10, the context-menu key and a custom semantics action; a null callback disables that gesture. At least 56 dp tall |
 | `KShelf` | Titled horizontal list of fixed-width items without a card; the `>` on the title row opens "see all" (`seeAllLabel` is its semantics label). Kept for the home page; detail pages use `KShelfBlock` |
 | `KShelfBlock` | Collapsible card (fill = `KRowColors.fill`, radius 20) around a titled horizontal row of cards: head with icon, title, full count, ⊞ "see all" (`KIconButton`) and a chevron; tapping the head calls `onToggle` (no hover or press fill, only the chevron reacts); the body shrinks over `KMotion.normal`; the row also scrolls by mouse drag. The caller owns `collapsed`: the library keeps it per block kind for the session (`shelfBlockCollapsedProvider`) |
 | `KCollectionGrid` | Sliver; column count from the width and the shell's minimum tile width (`mobileMinTileWidth`, `desktopMinTileWidth`); tile height is width times `tileAspect` plus `footerExtent` |
