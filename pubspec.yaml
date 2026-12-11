@@ -71,6 +71,7 @@ dependencies:
   gap: ^3.1.0
   table_calendar: ^3.3.0
   super_sliver_list: ^0.4.1
+  xml: ^7.0.1
 
 dev_dependencies:
   flutter_test:
