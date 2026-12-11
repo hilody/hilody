@@ -266,8 +266,8 @@ void main() {
       expect(find.text('Internal storage › Music'), findsOneWidget);
     });
 
-    testWidgets('the add sheet lists folders that can be added and adds the '
-        'chosen ones', (tester) async {
+    testWidgets('the add picker lists the folders Android found and adds '
+        'one folder per opening', (tester) async {
       final h = await pumpFirstRun(
         tester,
         android: true,
@@ -282,27 +282,32 @@ void main() {
         find.textContaining('Folders with music that Android found.'),
         findsOneWidget,
       );
-      expect(
-        find.text('Internal storage › Download · 18 songs'),
-        findsOneWidget,
-      );
+      expect(find.text('18 songs'), findsOneWidget);
+      // At the volume itself nothing can be added.
       expect(
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
       );
 
       await tester.tap(find.text('Download'));
-      await tester.tap(find.text('Telegram'));
-      await tester.pump();
-      await tester.tap(find.text('Add 2'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use this folder'));
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
-      expect(await liveScanFolders(h.db), hasLength(2));
+      expect(await liveScanFolders(h.db), hasLength(1));
       expect(find.text('Internal storage › Download'), findsOneWidget);
+
+      await tester.tap(find.text('Add folder'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Telegram'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use this folder'));
+      await tester.pumpAndSettle();
+      expect(await liveScanFolders(h.db), hasLength(2));
       expect(find.text('Internal storage › Telegram'), findsOneWidget);
     });
 
-    testWidgets('cancelling the sheet adds nothing', (tester) async {
+    testWidgets('cancelling the picker adds nothing', (tester) async {
       final h = await pumpFirstRun(
         tester,
         android: true,
@@ -312,13 +317,15 @@ void main() {
       await tester.tap(find.text('Add folder'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Download'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
       expect(await liveScanFolders(h.db), isEmpty);
     });
 
-    testWidgets('the exclusion sheet lists only sub-folders of chosen '
-        'folders', (tester) async {
+    testWidgets('the exclusion picker opens in the chosen folder and lists '
+        'only its sub-folders', (tester) async {
       final h = await pumpFirstRun(
         tester,
         android: true,
@@ -329,20 +336,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add excluded folder'));
       await tester.pumpAndSettle();
-      expect(find.text('Exclude folders'), findsOneWidget);
+      expect(find.text('Choose a folder to exclude'), findsOneWidget);
       expect(find.text('Rock'), findsOneWidget);
       expect(find.text('Ringtones'), findsOneWidget);
       expect(find.text('Download'), findsNothing);
 
       await tester.tap(find.text('Ringtones'));
-      await tester.pump();
-      await tester.tap(find.text('Add 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exclude “Ringtones”'));
       await tester.pumpAndSettle();
       expect(find.text('Internal storage › Music › Ringtones'), findsOneWidget);
       expect(find.text('No folder excluded.'), findsNothing);
     });
 
-    testWidgets('a removed Music folder can be added again from the sheet', (
+    testWidgets('a removed Music folder can be added again from the picker', (
       tester,
     ) async {
       final catalog = FakeCatalog(android: true)
@@ -364,17 +371,16 @@ void main() {
 
       await tester.tap(find.text('Add folder'));
       await tester.pumpAndSettle();
-      expect(find.text('Internal storage › Music · 2 songs'), findsOneWidget);
+      expect(find.text('2 songs · 2 folders'), findsOneWidget);
       await tester.tap(find.text('Music'));
-      await tester.pump();
-      await tester.tap(find.text('Add 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use this folder'));
       await tester.pumpAndSettle();
       expect(await liveScanFolders(h.db), hasLength(1));
     });
 
-    testWidgets('picking a child and then its parent adds just the parent', (
-      tester,
-    ) async {
+    testWidgets('a folder inside a music folder is listed but cannot be '
+        'used, and no refusal is shown', (tester) async {
       final catalog = FakeCatalog(
         android: true,
       )..folders = const [AudioFolderSummary(path: '$_music/A', audioCount: 1)];
@@ -384,17 +390,29 @@ void main() {
         permission: _p(_ok, _ok),
         catalog: catalog,
       );
+      await h.editor.addFolder(_music, fromCatalog: true);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Add folder'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('A'));
-      await tester.tap(find.text('Music'));
-      await tester.pump();
-      await tester.tap(find.text('Add 2'));
+      // The page behind lists the chosen folder too: tap the picker's row.
+      await tester.tap(find.text('Music').last);
       await tester.pumpAndSettle();
-      final folders = await liveScanFolders(h.db);
-      expect([for (final f in folders) f.root], [_music]);
+      await tester.tap(find.text('A'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(
+                FilledButton,
+                'Already inside a music folder',
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect([for (final f in await liveScanFolders(h.db)) f.root], [_music]);
       expect(find.textContaining('already inside'), findsNothing);
-      expect(find.textContaining('contains'), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
     });
 
     testWidgets('MediaStore is read once for all the lists', (tester) async {
@@ -415,7 +433,7 @@ void main() {
       expect(catalog.audioFolderReads, lessThanOrEqualTo(2));
     });
 
-    testWidgets('the sheet says when every folder is already chosen', (
+    testWidgets('a chosen folder stays listed and enterable in the picker', (
       tester,
     ) async {
       final catalog = FakeCatalog(android: true)
@@ -430,9 +448,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add folder'));
       await tester.pumpAndSettle();
+      expect(find.text('Already a music folder · 10 songs'), findsOneWidget);
+      await tester.tap(find.text('Already a music folder · 10 songs'));
+      await tester.pumpAndSettle();
       expect(
-        find.text('Every folder with music is already chosen.'),
-        findsOneWidget,
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Already a music folder'),
+            )
+            .onPressed,
+        isNull,
       );
     });
 

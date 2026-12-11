@@ -766,13 +766,16 @@ buttons in `finally`.
   have audio (any letter case).
 - Android lists (they take the listed folders `raw`, required: a failed read has
   no list): `folderCandidates()` (MediaStore folders not chosen, not
-  inside or containing a chosen one), `exclusionCandidates()` (strictly inside
-  a chosen folder, not excluded), `estimatedTrackCount()` and `subtreeCounts()`
+  inside or containing a chosen one; the first-run card reads it),
+  `estimatedTrackCount()` and `subtreeCounts()`
   (counts from the catalog's pre-filtered numbers minus excluded subtrees;
   null on Linux, and null when the index is empty or the read failed, never "0").
-  `folderCandidatesProvider` and `exclusionCandidatesProvider` yield a
-  `FolderListState` (`FolderListLoadFailed`, `FolderListNoIndexedMusic`,
-  `FolderListReady(candidates)`). Providers in `folder_candidates_provider.dart`
+  `folderCandidatesProvider` yields a `FolderListState` (`FolderListLoadFailed`,
+  `FolderListNoIndexedMusic`, `FolderListReady(candidates)`);
+  `folderPickerTreeProvider.family(FolderPickerMode)` yields a
+  `FolderPickerResult` (`FolderPickerFailed`, `FolderPickerNoMusic` (add only),
+  `FolderPickerLoaded(tree)`) for the step pickers. Providers in
+  `folder_candidates_provider.dart`
   refresh after each edit (`folderEditsProvider`) and when `musicFoldersProvider` changes.
   `mediaIndexRefreshProvider` (`media_index_refresh.dart`, not autoDispose) runs one
   index refresh at a time for the sheet and the first-run card (`idle` / `running` /
@@ -836,26 +839,55 @@ dialog or MediaStore sheet from `LocalAudioCatalog.folderChoice`.
 - Each list switches on `AsyncValue`: a short spinner, an error line with
   "Try again", the empty note, or the rows.
 - Android folder lists (`FolderListState`: `loadFailed`, `noIndexedMusic`,
-  `ready(candidates)`) drive both folder sheets and the "Thư mục nhạc" card;
-  Linux never watches them. A failed read is "Không tải được" + Thử lại
-  (`ref.invalidate(audioFoldersProvider)`), never the empty note; "Đã chọn mọi
-  thư mục có nhạc." means the index holds music and every folder is chosen;
-  an index with no music is "Android chưa thấy bài nhạc nào" + Quét lại.
+  `ready(candidates)`) drive the "Thư mục nhạc" card; the two folder pickers
+  read `FolderPickerResult` (below). Linux never watches them. A failed read is
+  "Không tải được" + Thử lại (`ref.invalidate(audioFoldersProvider)`), never the
+  empty note; an index with no music is "Android chưa thấy bài nhạc nào" + Quét
+  lại.
 - Quét lại is one shared run, `mediaIndexRefreshProvider` (`idle`,
-  `running(runId)`, `finished(runId, outcome, found)`): the add sheet's button
+  `running(runId)`, `finished(runId, outcome, found)`): the add picker's button
   and trailing row and the card's button all start or join it, so the card
-  shows the progress of a run the sheet started. A surface shows a result only
+  shows the progress of a run the picker started. A surface shows a result only
   for a run that started or ended while it was shown (it remembers the run id
-  at mount); an older `finished` is never news. The exclusion sheet has no
+  at mount); an older `finished` is never news. The exclusion picker has no
   Quét lại.
-- The add sheet (`folder_picker_sheet.dart`) opens at once (no await before
-  `showKSheet`) and its `Consumer` follows the list: while the list reloads it
-  keeps the last rows (`asyncValue.value`, never `[]`), and
-  `MultiSelectionSheet` keeps every pick even when its option vanishes for a
-  frame (confirm and the count use the picks that have an enabled option). After
-  a run it saw ends with music, and no folder is chosen, `Music` (the suggested
-  folder, when listed) is added to the sheet's `initial`, so it starts chosen;
-  nothing is written before "Thêm".
+- **Step folder pickers** (Android, both `SetupMode`s; Linux keeps the system
+  dialog, iOS the one fixed folder): `showFolderPickerSheet`
+  (`folder_picker_sheet.dart`) shows `KFolderPickerBody` (`kanaru_ui`) in a
+  fixed-height sheet. The body, not `showKFolderPicker`, because the notice,
+  banner, rescan row and open-at change while the sheet is open. One pick per
+  opening, applied before the sheet closes: a write failure is a snack bar in the
+  sheet's own messenger and the sheet stays. The pure
+  `FolderPickerTree` (`library/domain/scan/folder_picker_tree.dart`) is built
+  once per input change by `folderPickerTreeProvider` from one MediaStore read
+  (`audioFoldersProvider`, read once), the volumes, the music folders and the
+  exclusions; `MediaStoreFolderPickerSource` turns it into synchronous levels
+  (ids are absolute paths; the volume list / music-folder list is id `top`;
+  an unknown id opens the nearest existing ancestor). The tree never hides a
+  folder the old flat lists offered (reachability rule): each listed folder
+  gets its ancestors up to its anchor with deep counts summed.
+  - Add: anchor = the root of its known volume. A folder on no known volume
+    (a failed volume list, an unknown mount) is an orphan: a top entry titled
+    by its full path, after the volumes. One volume and no orphan opens
+    straight into the volume; otherwise the first level is the volume list
+    ("Bộ nhớ"). Live music folders stay enterable ("Đã là thư mục nhạc · N bài ·
+    M thư mục"). The primary button (`AddVerdict`) is "Dùng thư mục này", or
+    disabled "Đã là thư mục nhạc" / "Đã có trong thư mục nhạc" / "Chứa thư mục
+    nhạc “X”" (first inside one by name); plain disabled at a volume and at the
+    list. A rescan notice, the scanning state, the failed / still-empty states
+    and the rescan row at the end of every level are the old sheet's states on
+    the new slots (`notice`, `listEnd`, banner); the scanning state replaces the
+    list. After a rescan this picker saw found music and nothing is chosen, the
+    picker moves once to `Music` (no pick, no write).
+  - Exclude: anchor = the deepest music folder that strictly contains the
+    folder; folders outside every one are dropped. Music folders are always top
+    entries (an empty level when MediaStore lists nothing under one); one music
+    folder opens straight in it, several give "Tất cả thư mục" (same-named ones
+    say where they are). Excluded folders are blocked rows ("Đã loại trừ") and
+    their contents count nowhere. The primary button is "Loại trừ “X”", disabled
+    "Loại trừ thư mục này" at a music folder and at the list. In settings the
+    snack bar says "Đã loại trừ “X” · đang quét lại" with Hoàn tác
+    (`includeFolder`, which asks for a scan); first run shows none.
 - Once per app launch, when the card shows "no music" and the audio permission
   is granted, a post-frame callback calls `autoRunOnce()` (never from build).
   "Thêm thư mục" is off while a run is in flight; "Tiếp tục" is unaffected.

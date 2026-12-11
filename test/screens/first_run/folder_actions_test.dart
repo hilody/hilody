@@ -32,15 +32,6 @@ void main() {
     expect(baseName('/a/b'), 'b');
   });
 
-  test('topLevelPicks puts parents first and drops nested picks', () {
-    expect(
-      topLevelPicks(['/m/Rock', '/m', '/x/y', '/x/y/z', '/mm']),
-      unorderedEquals(['/m', '/x/y', '/mm']),
-    );
-    expect(topLevelPicks(['/m/Rock', '/m']).first, '/m');
-    expect(topLevelPicks(const []), isEmpty);
-  });
-
   test('English counts use plurals', () {
     final en = lookupAppLocalizations(const Locale('en'));
     expect(en.scanSetupFolderSongs(1), '1 song');
@@ -66,7 +57,7 @@ void main() {
       expect(find.text('~/Music'), findsWidgets);
     });
 
-    testWidgets('add folder: sheet pick is taken as it is', (tester) async {
+    testWidgets('add folder: picker pick is taken as it is', (tester) async {
       final catalog = _ResolvingCatalog(android: true)
         ..folders = const [AudioFolderSummary(path: _music, audioCount: 10)];
       await pumpFirstRun(
@@ -78,8 +69,8 @@ void main() {
       await tester.tap(find.text('Add folder'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Music').last);
-      await tester.pump();
-      await tester.tap(find.text('Add 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Use this folder'));
       await tester.pumpAndSettle();
       expect(find.text('Internal storage › Music'), findsOneWidget);
       expect(catalog.resolved, isEmpty);
@@ -96,7 +87,7 @@ void main() {
       expect(find.text('~/Music/Live'), findsOneWidget);
     });
 
-    testWidgets('add exclusion: sheet pick is taken as it is', (tester) async {
+    testWidgets('add exclusion: picker pick is taken as it is', (tester) async {
       final catalog = _ResolvingCatalog(android: true)
         ..folders = const [
           AudioFolderSummary(path: _music, audioCount: 10),
@@ -114,8 +105,8 @@ void main() {
       await tester.tap(find.text('Add excluded folder'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Rock'));
-      await tester.pump();
-      await tester.tap(find.text('Add 1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exclude “Rock”'));
       await tester.pumpAndSettle();
       expect(find.text('Internal storage › Music › Rock'), findsOneWidget);
       expect(catalog.resolved, isEmpty);

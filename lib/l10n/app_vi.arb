@@ -108,7 +108,6 @@
   },
   "scanSetupFolderPickerTitle": "Thêm thư mục nhạc",
   "scanSetupFolderPickerHint": "Các thư mục có nhạc mà Android tìm thấy. Nhạc vừa chép vào máy có thể chưa có ở đây cho tới khi Android quét lại.",
-  "scanSetupFolderPickerEmpty": "Đã chọn mọi thư mục có nhạc.",
   "scanSetupFolderSheetLoading": "Đang tìm thư mục có nhạc…",
   "scanSetupNoMusicTitle": "Android chưa thấy bài nhạc nào",
   "scanSetupNoMusicBody": "Nhạc vừa chép vào máy thường chưa hiện cho tới khi Android quét lại.",
@@ -137,36 +136,12 @@
   "scanSetupFolderListFailedBody": "Android không trả lời kịp hoặc báo lỗi.",
   "scanSetupExclusionSheetLoading": "Đang tìm thư mục con…",
   "scanSetupExclusionListFailed": "Không tải được danh sách thư mục con",
-  "scanSetupSheetAdd": "Thêm",
-  "scanSetupSheetAddCount": "Thêm {count}",
-  "@scanSetupSheetAddCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "scanSetupSheetCancel": "Huỷ",
-  "scanSetupSheetSelectAll": "Chọn tất cả",
-  "scanSetupSheetSelectedCount": "{count} / {total} thư mục",
-  "@scanSetupSheetSelectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "scanSetupExclusionsTitle": "Loại trừ",
   "scanSetupExclusionsHint": "Bỏ qua các thư mục con này khi quét (nhạc chuông, ghi âm…).",
   "scanSetupExclusionsEmpty": "Không loại trừ thư mục nào.",
   "scanSetupAddExclusion": "Thêm thư mục loại trừ",
   "scanSetupAddExclusionDialog": "Thêm thư mục loại trừ…",
-  "scanSetupExclusionPickerTitle": "Loại trừ thư mục",
-  "scanSetupExclusionPickerHint": "Thư mục con có nhạc mà Android đã thấy, trong các thư mục nhạc đã chọn.",
-  "scanSetupExclusionPickerEmpty": "Không có thư mục con nào để loại trừ.",
   "scanSetupRefusedAlreadyChosen": "“{folder}” đã được chọn.",
   "@scanSetupRefusedAlreadyChosen": {
     "placeholders": {
@@ -280,6 +255,47 @@
   "scanHomeFailed": "Không quét được thư viện",
   "scanHomeFailedDetail": "Không đọc được thư mục nhạc. Kiểm tra quyền truy cập rồi thử lại.",
   "scanHomeRetry": "Thử lại",
+  "scanFolderPickerExcludeTitle": "Chọn thư mục loại trừ",
+  "scanFolderPickerExcludeCaption": "Bài trong thư mục bạn chọn và mọi thư mục con của nó sẽ không hiện trong thư viện. Tệp vẫn giữ nguyên.",
+  "scanFolderPickerExcludeThis": "Loại trừ “{name}”",
+  "@scanFolderPickerExcludeThis": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanFolderPickerExcludeRoot": "Loại trừ thư mục này",
+  "scanFolderPickerUseThis": "Dùng thư mục này",
+  "scanFolderPickerAlreadyMusic": "Đã là thư mục nhạc",
+  "scanFolderPickerAlreadyMusicLine": "Đã là thư mục nhạc · {folders, plural, =0{{songs} bài} other{{songs, plural, =0{{folders} thư mục} other{{songs} bài · {folders} thư mục}}}}",
+  "@scanFolderPickerAlreadyMusicLine": {
+    "placeholders": {
+      "songs": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "folders": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "scanFolderPickerInsideMusic": "Đã có trong thư mục nhạc",
+  "scanFolderPickerContainsMusic": "Chứa thư mục nhạc “{name}”",
+  "@scanFolderPickerContainsMusic": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "scanFolderPickerExcluded": "Đã loại trừ",
+  "scanFolderPickerEmpty": "Không có thư mục con.",
+  "scanFolderPickerLoading": "Đang tải thư mục…",
+  "scanFolderPickerFailed": "Không tải được thư mục",
+  "scanFolderPickerUpHint": "Lên thư mục cha",
+  "scanFolderPickerStorage": "Bộ nhớ",
   "playbackCover": "Ảnh bìa",
   "playbackNavQueue": "Hàng đợi",
   "playbackPlay": "Phát",
@@ -3247,6 +3263,15 @@
     }
   },
   "settingsSeekBarUnreadableNotUsable": "Kiểu này chưa dùng được cho tới khi plugin đọc lại được.",
+  "settingsLibraryExcludedRescanning": "Đã loại trừ “{name}” · đang quét lại",
+  "@settingsLibraryExcludedRescanning": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLibraryExcludedUndo": "Hoàn tác",
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",
   "sleepTimerSectionDuration": "Sau một khoảng",

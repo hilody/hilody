@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../platform/domain/local_audio_catalog.dart';
 import '../../../platform/state/local_audio_catalog_provider.dart';
 import '../../domain/scan/folder_list_state.dart';
+import '../../domain/scan/folder_picker_tree.dart';
 import '../music_folders_providers.dart';
+import 'display_volumes_provider.dart';
 import 'music_folder_editor_lists.dart';
 import 'music_folder_editor_provider.dart';
 import 'scan_settings.dart';
@@ -40,19 +42,43 @@ final folderCandidatesProvider = FutureProvider.autoDispose<FolderListState>((
   );
 });
 
-/// Android: sub-folders of the chosen folders that can be excluded, or why
-/// there are none to list.
-final exclusionCandidatesProvider = FutureProvider.autoDispose<FolderListState>(
-  (ref) async {
-    _afterEdits(ref);
-    final raw = await ref.watch(audioFoldersProvider.future);
-    final editor = ref.watch(musicFolderEditorProvider);
-    return folderListStateOf(
-      raw,
-      (listed) => editor.exclusionCandidates(raw: listed),
-    );
-  },
-);
+/// Android: the folders the step picker of [mode] walks, built once per
+/// change of its inputs (the MediaStore read, the volumes, the music folders,
+/// the exclusions), or why there are none.
+final folderPickerTreeProvider = FutureProvider.autoDispose
+    .family<FolderPickerResult, FolderPickerMode>((ref, mode) async {
+      _afterEdits(ref);
+      final raw = await ref.watch(audioFoldersProvider.future);
+      final volumes = await ref.watch(displayVolumesProvider.future);
+      final folders = await ref.watch(musicFoldersProvider.future);
+      final listed = switch (raw) {
+        AudioFoldersFailed() => null,
+        AudioFoldersListed(:final folders) => folders,
+      };
+      if (listed == null) return const FolderPickerFailed();
+      switch (mode) {
+        case FolderPickerMode.add:
+          if (listed.isEmpty) return const FolderPickerNoMusic();
+          return FolderPickerLoaded(
+            FolderPickerTree.forAdd(
+              raw: listed,
+              volumes: volumes,
+              liveRoots: [for (final f in folders) f.root],
+            ),
+          );
+        case FolderPickerMode.exclude:
+          final excluded = await ref
+              .watch(musicFolderEditorProvider)
+              .excludedPaths();
+          return FolderPickerLoaded(
+            FolderPickerTree.forExclude(
+              raw: listed,
+              roots: folders,
+              excluded: excluded,
+            ),
+          );
+      }
+    });
 
 /// Android: "about N tracks" for the chosen folders; null when unknown (read
 /// failed or index empty).

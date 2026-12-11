@@ -500,12 +500,6 @@ abstract class AppLocalizations {
   /// **'Folders with music that Android found. Music you just copied to the phone may not be here until Android rescans.'**
   String get scanSetupFolderPickerHint;
 
-  /// No description provided for @scanSetupFolderPickerEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'Every folder with music is already chosen.'**
-  String get scanSetupFolderPickerEmpty;
-
   /// No description provided for @scanSetupFolderSheetLoading.
   ///
   /// In en, this message translates to:
@@ -626,35 +620,11 @@ abstract class AppLocalizations {
   /// **'Could not load the sub-folder list'**
   String get scanSetupExclusionListFailed;
 
-  /// No description provided for @scanSetupSheetAdd.
-  ///
-  /// In en, this message translates to:
-  /// **'Add'**
-  String get scanSetupSheetAdd;
-
-  /// No description provided for @scanSetupSheetAddCount.
-  ///
-  /// In en, this message translates to:
-  /// **'Add {count}'**
-  String scanSetupSheetAddCount(int count);
-
   /// No description provided for @scanSetupSheetCancel.
   ///
   /// In en, this message translates to:
   /// **'Cancel'**
   String get scanSetupSheetCancel;
-
-  /// No description provided for @scanSetupSheetSelectAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Select all'**
-  String get scanSetupSheetSelectAll;
-
-  /// No description provided for @scanSetupSheetSelectedCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} / {total} folders'**
-  String scanSetupSheetSelectedCount(int count, int total);
 
   /// No description provided for @scanSetupExclusionsTitle.
   ///
@@ -685,24 +655,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add excluded folder…'**
   String get scanSetupAddExclusionDialog;
-
-  /// No description provided for @scanSetupExclusionPickerTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Exclude folders'**
-  String get scanSetupExclusionPickerTitle;
-
-  /// No description provided for @scanSetupExclusionPickerHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Sub-folders with music that Android has seen, inside the music folders you chose.'**
-  String get scanSetupExclusionPickerHint;
-
-  /// No description provided for @scanSetupExclusionPickerEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'There are no sub-folders to exclude.'**
-  String get scanSetupExclusionPickerEmpty;
 
   /// No description provided for @scanSetupRefusedAlreadyChosen.
   ///
@@ -859,6 +811,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Try again'**
   String get scanHomeRetry;
+
+  /// No description provided for @scanFolderPickerExcludeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder to exclude'**
+  String get scanFolderPickerExcludeTitle;
+
+  /// No description provided for @scanFolderPickerExcludeCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs in the folder you choose and all its sub-folders will not show in the library. The files stay as they are.'**
+  String get scanFolderPickerExcludeCaption;
+
+  /// No description provided for @scanFolderPickerExcludeThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude “{name}”'**
+  String scanFolderPickerExcludeThis(String name);
+
+  /// No description provided for @scanFolderPickerExcludeRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude this folder'**
+  String get scanFolderPickerExcludeRoot;
+
+  /// No description provided for @scanFolderPickerUseThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this folder'**
+  String get scanFolderPickerUseThis;
+
+  /// No description provided for @scanFolderPickerAlreadyMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Already a music folder'**
+  String get scanFolderPickerAlreadyMusic;
+
+  /// No description provided for @scanFolderPickerAlreadyMusicLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Already a music folder · {folders, plural, =0{{songs, plural, =1{1 song} other{{songs} songs}}} other{{songs, plural, =0{{folders, plural, =1{1 folder} other{{folders} folders}}} other{{songs, plural, =1{1 song} other{{songs} songs}} · {folders, plural, =1{1 folder} other{{folders} folders}}}}}}'**
+  String scanFolderPickerAlreadyMusicLine(int songs, int folders);
+
+  /// No description provided for @scanFolderPickerInsideMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Already inside a music folder'**
+  String get scanFolderPickerInsideMusic;
+
+  /// No description provided for @scanFolderPickerContainsMusic.
+  ///
+  /// In en, this message translates to:
+  /// **'Contains the music folder “{name}”'**
+  String scanFolderPickerContainsMusic(String name);
+
+  /// No description provided for @scanFolderPickerExcluded.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded'**
+  String get scanFolderPickerExcluded;
+
+  /// No description provided for @scanFolderPickerEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No sub-folders.'**
+  String get scanFolderPickerEmpty;
+
+  /// No description provided for @scanFolderPickerLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading folders…'**
+  String get scanFolderPickerLoading;
+
+  /// No description provided for @scanFolderPickerFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the folders'**
+  String get scanFolderPickerFailed;
+
+  /// No description provided for @scanFolderPickerUpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to the parent folder'**
+  String get scanFolderPickerUpHint;
+
+  /// No description provided for @scanFolderPickerStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get scanFolderPickerStorage;
 
   /// No description provided for @playbackCover.
   ///
@@ -6645,6 +6687,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This style cannot be used until the plugin can be read again.'**
   String get settingsSeekBarUnreadableNotUsable;
+
+  /// No description provided for @settingsLibraryExcludedRescanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded “{name}” · rescanning'**
+  String settingsLibraryExcludedRescanning(String name);
+
+  /// No description provided for @settingsLibraryExcludedUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get settingsLibraryExcludedUndo;
 
   /// No description provided for @sleepTimerHint.
   ///

@@ -242,9 +242,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Các thư mục có nhạc mà Android tìm thấy. Nhạc vừa chép vào máy có thể chưa có ở đây cho tới khi Android quét lại.';
 
   @override
-  String get scanSetupFolderPickerEmpty => 'Đã chọn mọi thư mục có nhạc.';
-
-  @override
   String get scanSetupFolderSheetLoading => 'Đang tìm thư mục có nhạc…';
 
   @override
@@ -321,23 +318,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không tải được danh sách thư mục con';
 
   @override
-  String get scanSetupSheetAdd => 'Thêm';
-
-  @override
-  String scanSetupSheetAddCount(int count) {
-    return 'Thêm $count';
-  }
-
-  @override
   String get scanSetupSheetCancel => 'Huỷ';
-
-  @override
-  String get scanSetupSheetSelectAll => 'Chọn tất cả';
-
-  @override
-  String scanSetupSheetSelectedCount(int count, int total) {
-    return '$count / $total thư mục';
-  }
 
   @override
   String get scanSetupExclusionsTitle => 'Loại trừ';
@@ -354,17 +335,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get scanSetupAddExclusionDialog => 'Thêm thư mục loại trừ…';
-
-  @override
-  String get scanSetupExclusionPickerTitle => 'Loại trừ thư mục';
-
-  @override
-  String get scanSetupExclusionPickerHint =>
-      'Thư mục con có nhạc mà Android đã thấy, trong các thư mục nhạc đã chọn.';
-
-  @override
-  String get scanSetupExclusionPickerEmpty =>
-      'Không có thư mục con nào để loại trừ.';
 
   @override
   String scanSetupRefusedAlreadyChosen(String folder) {
@@ -484,6 +454,77 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get scanHomeRetry => 'Thử lại';
+
+  @override
+  String get scanFolderPickerExcludeTitle => 'Chọn thư mục loại trừ';
+
+  @override
+  String get scanFolderPickerExcludeCaption =>
+      'Bài trong thư mục bạn chọn và mọi thư mục con của nó sẽ không hiện trong thư viện. Tệp vẫn giữ nguyên.';
+
+  @override
+  String scanFolderPickerExcludeThis(String name) {
+    return 'Loại trừ “$name”';
+  }
+
+  @override
+  String get scanFolderPickerExcludeRoot => 'Loại trừ thư mục này';
+
+  @override
+  String get scanFolderPickerUseThis => 'Dùng thư mục này';
+
+  @override
+  String get scanFolderPickerAlreadyMusic => 'Đã là thư mục nhạc';
+
+  @override
+  String scanFolderPickerAlreadyMusicLine(int songs, int folders) {
+    final intl.NumberFormat songsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String songsString = songsNumberFormat.format(songs);
+    final intl.NumberFormat foldersNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String foldersString = foldersNumberFormat.format(folders);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$songsString bài · $foldersString thư mục',
+      zero: '$foldersString thư mục',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$_temp0',
+      zero: '$songsString bài',
+    );
+    return 'Đã là thư mục nhạc · $_temp1';
+  }
+
+  @override
+  String get scanFolderPickerInsideMusic => 'Đã có trong thư mục nhạc';
+
+  @override
+  String scanFolderPickerContainsMusic(String name) {
+    return 'Chứa thư mục nhạc “$name”';
+  }
+
+  @override
+  String get scanFolderPickerExcluded => 'Đã loại trừ';
+
+  @override
+  String get scanFolderPickerEmpty => 'Không có thư mục con.';
+
+  @override
+  String get scanFolderPickerLoading => 'Đang tải thư mục…';
+
+  @override
+  String get scanFolderPickerFailed => 'Không tải được thư mục';
+
+  @override
+  String get scanFolderPickerUpHint => 'Lên thư mục cha';
+
+  @override
+  String get scanFolderPickerStorage => 'Bộ nhớ';
 
   @override
   String get playbackCover => 'Ảnh bìa';
@@ -4469,6 +4510,14 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get settingsSeekBarUnreadableNotUsable =>
       'Kiểu này chưa dùng được cho tới khi plugin đọc lại được.';
+
+  @override
+  String settingsLibraryExcludedRescanning(String name) {
+    return 'Đã loại trừ “$name” · đang quét lại';
+  }
+
+  @override
+  String get settingsLibraryExcludedUndo => 'Hoàn tác';
 
   @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
