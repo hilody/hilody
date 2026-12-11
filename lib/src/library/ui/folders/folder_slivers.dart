@@ -101,17 +101,20 @@ Widget levelFoldersSliver(
   );
 }
 
-/// One row per music folder (the top when there are several).
+/// One row per music folder (the top when there are several); [target] makes
+/// it a list the scroller can bring a row of into view.
 Widget rootsSliver(
   BuildContext context,
   WidgetRef ref,
   List<FolderRoot> roots,
-  FolderNavigator open,
-) {
+  FolderNavigator open, {
+  KFastScrollTargetController? target,
+}) {
   final l10n = AppLocalizations.of(context);
   final mobile = FormFactor.of(context) == FormFactor.mobile;
   return folderRowsSliver(
     context,
+    target: target,
     count: roots.length,
     builder: (context, i) {
       final root = roots[i];

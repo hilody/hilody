@@ -44,6 +44,7 @@ class LibraryListFrame extends ConsumerStatefulWidget {
     required this.filterHint,
     required this.builder,
     this.viewBuilder,
+    this.headerBuilder,
   });
 
   final BrowseList list;
@@ -58,6 +59,11 @@ class LibraryListFrame extends ConsumerStatefulWidget {
   /// toggle; null = the list has one layout.
   final Widget? Function(BuildContext context, LibraryListInput input)?
   viewBuilder;
+
+  /// A row above the bar (the folder header of the mobile Folders tab); null
+  /// or a null result = none.
+  final Widget? Function(BuildContext context, LibraryListInput input)?
+  headerBuilder;
 
   @override
   ConsumerState<LibraryListFrame> createState() => _LibraryListFrameState();
@@ -169,12 +175,14 @@ class _LibraryListFrameState extends ConsumerState<LibraryListFrame> {
       filterOpen: _filter.open,
     );
     final content = widget.builder(context, input);
+    final header = widget.headerBuilder?.call(context, input);
     return PageLayerScope(
       active: _filter.open,
       closeTop: _closeFilter,
       focusNode: _focus,
       child: Column(
         children: [
+          ?header,
           Padding(
             padding: EdgeInsets.symmetric(horizontal: gutter),
             child: KListSortFilterBar(

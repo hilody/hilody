@@ -13,6 +13,7 @@ import '../detail/album_page.dart';
 import '../detail/artist_page.dart';
 import '../detail/group_page.dart';
 import '../detail/see_all_page.dart';
+import '../folders/folder_back.dart' show FolderRouteExtra;
 import '../folders/folder_locations.dart';
 import '../folders/folders_page.dart';
 import '../library_locations.dart';
@@ -115,12 +116,19 @@ Widget _pageOf(LibraryTab tab, GoRouterState state) => switch (tab) {
 };
 
 /// The Folders page: its location is in the URL, and the level it was opened
-/// at travels as `extra` through the replaces that move between levels.
+/// at (and the folder a move up just left) travel as `extra` through the
+/// replaces that move between levels. A bare [FolderLocation] extra is the
+/// entry level alone.
 Widget _foldersPage(GoRouterState state) {
   final location = FolderLocation.parse(state.uri);
   final extra = state.extra;
-  return FoldersPage(
-    location: location,
-    entry: extra is FolderLocation ? extra : location,
-  );
+  return switch (extra) {
+    FolderRouteExtra() => FoldersPage(
+      location: location,
+      entry: extra.entry,
+      left: extra.left,
+    ),
+    FolderLocation() => FoldersPage(location: location, entry: extra),
+    _ => FoldersPage(location: location, entry: location),
+  };
 }

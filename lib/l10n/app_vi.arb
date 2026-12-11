@@ -988,6 +988,40 @@
       }
     }
   },
+  "libraryMusicFolderCount": "{count, plural, other{{count} thư mục nhạc}}",
+  "@libraryMusicFolderCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryFolderBarCounts": "{songs, plural, =0{{folders} thư mục} other{{folders, plural, =0{{songs} bài} other{{folders} thư mục · {songs} bài}}}}",
+  "@libraryFolderBarCounts": {
+    "placeholders": {
+      "folders": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "songs": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryFolderHeaderLabel": "{name}, trong {parent}",
+  "@libraryFolderHeaderLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "parent": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryFolderHeaderUpHint": "Lên thư mục cha",
   "libraryFolderMenuNote": "{songs} bài · {duration}",
   "@libraryFolderMenuNote": {
     "placeholders": {

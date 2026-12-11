@@ -98,23 +98,16 @@ void main() {
       expect(place, isA<RootsPlace>());
     });
 
-    test('a level inside a root climbs through its parents to the top', () {
+    test('a level inside a root climbs through its real parents', () {
       final roots = _roots(two, rows);
       final deep = resolveFolderPlace(
         roots,
         const FolderLocation(sourceUid: 'uid1', key: 'A/B/C'),
         FolderView.tree,
-        compact: false,
       );
+      // "B" holds no file and only "C": a link of a chain row, still a level
+      // of its own, so Back goes through it.
       expect(deep.parent, const FolderLocation(sourceUid: 'uid1', key: 'A/B'));
-      // "B" holds no file and only "C": a link of a chain, never a level a
-      // row opens, so Back skips it.
-      final merged = resolveFolderPlace(
-        roots,
-        const FolderLocation(sourceUid: 'uid1', key: 'A/B/C'),
-        FolderView.tree,
-      );
-      expect(merged.parent, const FolderLocation(sourceUid: 'uid1', key: 'A'));
       final root = resolveFolderPlace(
         roots,
         const FolderLocation(sourceUid: 'uid1'),

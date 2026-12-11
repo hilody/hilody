@@ -41,34 +41,18 @@ final class RootsPlace extends FolderPlace {
 /// A folder of the tree view; [root] is the music folder it belongs to and
 /// [multiRoot] whether the top is the list of music folders.
 final class LevelPlace extends FolderPlace {
-  const LevelPlace(
-    this.root,
-    this.node, {
-    required this.multiRoot,
-    this.compact = true,
-  });
+  const LevelPlace(this.root, this.node, {required this.multiRoot});
 
   final FolderRoot root;
   final FolderNode node;
   final bool multiRoot;
-
-  /// Single-subfolder chains are merged into one row, so Back does not stop
-  /// at a folder that no row ever opens.
-  final bool compact;
 
   String get sourceUid => root.folder.sourceUid;
 
   @override
   FolderLocation? get parent {
     if (node.key.isEmpty) return multiRoot ? FolderLocation.top : null;
-    var key = folderKeyOf(node.key);
-    while (compact && key.isNotEmpty) {
-      final up = root.nodeAt(key);
-      // A folder with no files and one subfolder is a link of a chain.
-      if (up == null || up.directSongs > 0 || up.children.length != 1) break;
-      key = folderKeyOf(key);
-    }
-    return FolderLocation(sourceUid: sourceUid, key: key);
+    return FolderLocation(sourceUid: sourceUid, key: folderKeyOf(node.key));
   }
 }
 
@@ -100,9 +84,8 @@ final class FlatOpenPlace extends FolderPlace {
 FolderPlace resolveFolderPlace(
   List<FolderRoot> roots,
   FolderLocation location,
-  FolderView view, {
-  bool compact = true,
-}) {
+  FolderView view,
+) {
   if (roots.isEmpty) return const NoFoldersPlace();
   final uid = location.sourceUid;
   if (uid != null) {
@@ -117,29 +100,20 @@ FolderPlace resolveFolderPlace(
       node ??= root.node;
       return location.flat
           ? FlatOpenPlace(root, node)
-          : LevelPlace(
-              root,
-              node,
-              multiRoot: roots.length > 1,
-              compact: compact,
-            );
+          : LevelPlace(root, node, multiRoot: roots.length > 1);
     }
   }
   if (location.flat || view == FolderView.flat) {
     return FlatListPlace(flatFolders(roots));
   }
   if (roots.length == 1) {
-    return LevelPlace(
-      roots.first,
-      roots.first.node,
-      multiRoot: false,
-      compact: compact,
-    );
+    return LevelPlace(roots.first, roots.first.node, multiRoot: false);
   }
   return RootsPlace(roots);
 }
 
-/// Key of [folderPlaceProvider].
+/// Key of [folderPlaceProvider]. [compact] does not change the place; it
+/// keys the rows of a level (`levelRowsProvider`), which share this key.
 typedef FolderPlaceKey = ({
   FolderLocation location,
   FolderView view,
@@ -152,12 +126,7 @@ final folderPlaceProvider = Provider.autoDispose
       return ref
           .watch(folderTreesProvider)
           .whenData(
-            (roots) => resolveFolderPlace(
-              roots,
-              key.location,
-              key.view,
-              compact: key.compact,
-            ),
+            (roots) => resolveFolderPlace(roots, key.location, key.view),
           );
     });
 

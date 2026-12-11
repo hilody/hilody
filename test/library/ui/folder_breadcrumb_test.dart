@@ -161,7 +161,7 @@ void main() {
   );
 
   testWidgets(
-    'the "..." button picks a hidden level with the open one selected',
+    'desktop: the "..." button picks a hidden level with the open one selected',
     (tester) async {
       final one = [_folder(1, 'Music', '/home/u/Music', _home)];
       final jumps = <FolderLocation>[];
@@ -171,7 +171,7 @@ void main() {
           sourceUid: 'uid1',
           key: 'V-Pop/Singles/Deep/Deeper',
         ),
-        mobile: true,
+        mobile: false,
         jump: jumps.add,
       );
       tester.view.devicePixelRatio = 1;
@@ -210,4 +210,52 @@ void main() {
       );
     },
   );
+
+  testWidgets('"Go to folder" lists every level, the open one selected', (
+    tester,
+  ) async {
+    final one = [_folder(1, 'Music', '/storage/emulated/0/Music', _internal)];
+    final jumps = <FolderLocation>[];
+    final s = segments(
+      one,
+      const FolderLocation(sourceUid: 'uid1', key: 'V-Pop/Singles'),
+      mobile: true,
+      jump: jumps.add,
+    );
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 800);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildKanaruTheme(brightness: Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showGoToFolder(context, all: s),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final rows = tester
+        .widgetList<SelectionRow>(find.byType(SelectionRow))
+        .toList();
+    expect(rows, hasLength(4));
+    expect(
+      find.descendant(
+        of: find.byType(SelectionRow),
+        matching: find.text('Internal storage'),
+      ),
+      findsOneWidget,
+    );
+    expect([for (final r in rows) r.selected], [false, false, false, true]);
+    await tester.tap(find.text('Music'));
+    await tester.pumpAndSettle();
+    expect(jumps.single, const FolderLocation(sourceUid: 'uid1'));
+  });
 }

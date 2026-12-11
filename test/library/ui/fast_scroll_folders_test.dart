@@ -12,6 +12,7 @@ import 'package:kanaru_ui/kanaru_ui.dart';
 
 import '../browse/support/library_fixture.dart';
 import 'support/library_harness.dart';
+import 'support/ui_harness.dart';
 
 const _home = StorageVolume(root: '/home/u', kind: StorageVolumeKind.home);
 const _desktop = 1300.0;
@@ -188,4 +189,23 @@ void main() {
     expect(find.bySemanticsLabel('Fast scroll'), findsOneWidget);
     handle.dispose();
   });
+
+  testWidgets(
+    'desktop: a breadcrumb jump up scrolls the folder left into view',
+    (tester) async {
+      final (h, folder) = await _pump(tester);
+      h.router.go(
+        FolderLocation(sourceUid: folder.sourceUid, key: 'Dir 290').path,
+      );
+      await h.settle(tester, rounds: 4);
+      await tester.tap(find.text('~/Music'));
+      await h.settle(tester, rounds: 6);
+      final s = _scroller(tester);
+      final max = s.controller.position.maxScrollExtent;
+      // "Dir 290" is the 290th of the 300 rows: hidden, so the list moved to it.
+      expect(s.controller.offset, s.targets.offsetOf(289, max));
+      expect(find.text('Dir 290'), findsOneWidget);
+      await unmountApp(tester);
+    },
+  );
 }

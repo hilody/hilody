@@ -22,18 +22,22 @@ PlayContext flatPlayContext(FlatOpenPlace place) => folderPlayContext(
   place.node.key.isEmpty ? place.root.node.name : place.node.name,
 );
 
-/// Left group of the Folders bar: the breadcrumb (the count in the flat list).
+/// Left group of the Folders bar: the breadcrumb on desktop; on mobile, where
+/// the header above holds the path, what the open folder holds (the count in
+/// the flat list).
 class FoldersBarLeading extends ConsumerWidget {
   const FoldersBarLeading({
     super.key,
     required this.placeKey,
     required this.input,
-    required this.open,
+    required this.jump,
   });
 
   final FolderPlaceKey placeKey;
   final LibraryListInput input;
-  final FolderNavigator open;
+
+  /// A move up to a level of the path (it tints the folder left).
+  final FolderNavigator jump;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -44,7 +48,11 @@ class FoldersBarLeading extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
-    final Widget first;
+    final style = Theme.of(context).textTheme.labelLarge
+        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant);
+    Widget count(String text) =>
+        Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+
     if (place is FlatListPlace) {
       final shown =
           ref
@@ -57,7 +65,7 @@ class FoldersBarLeading extends ConsumerWidget {
               )
               ?.length ??
           0;
-      first = Text(
+      return count(
         collectionCountText(
           shown: shown,
           total: place.folders.length,
@@ -66,17 +74,30 @@ class FoldersBarLeading extends ConsumerWidget {
           unit: l10n.libraryUnitFolders,
           l10n: l10n,
         ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.labelLarge
-            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      );
-    } else {
-      first = FolderBreadcrumb(
-        segments: folderSegments(l10n, place, mobile: mobile, jump: open),
       );
     }
-
-    return first;
+    if (!mobile) {
+      return FolderBreadcrumb(
+        segments: folderSegments(l10n, place, mobile: false, jump: jump),
+      );
+    }
+    return switch (place) {
+      RootsPlace(:final roots) => count(
+        l10n.libraryMusicFolderCount(roots.length),
+      ),
+      LevelPlace(:final node) =>
+        node.children.isEmpty && node.directSongs == 0
+            ? const SizedBox.shrink()
+            : count(
+                l10n.libraryFolderBarCounts(
+                  node.children.length,
+                  node.directSongs,
+                ),
+              ),
+      FlatOpenPlace(:final node) => count(
+        l10n.librarySongCount(node.directSongs),
+      ),
+      _ => const SizedBox.shrink(),
+    };
   }
 }

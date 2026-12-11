@@ -112,8 +112,9 @@ void main() {
     expect(h.location, _at(folder, 'V-Pop/Singles/Deep'));
     expect(h.songTitles(tester), ['a.flac', 'b.flac']);
     expect(find.text('Songs in this folder · 2'), findsOneWidget);
-    // Breadcrumb: deep path collapses on the mobile shell.
-    expect(find.byTooltip('Hidden levels'), findsOneWidget);
+    // The mobile shell shows the header, not a breadcrumb with a "…" button.
+    expect(find.text('Music › V-Pop › Singles'), findsOneWidget);
+    expect(find.byTooltip('Hidden levels'), findsNothing);
     await unmountApp(tester);
   });
 
@@ -204,14 +205,13 @@ void main() {
     await tester.tap(find.text('B › C'));
     await h.settle(tester, rounds: 4);
     expect(h.location, _at(a, 'A/B/C'));
-    // "B" holds no file and only "C": it is part of a chain row, not a
-    // level of its own, so Back goes straight to "A".
-    await tester.binding.handlePopRoute();
-    await h.settle(tester, rounds: 4);
-    expect(h.location, _at(a, 'A'));
-    await tester.binding.handlePopRoute();
-    await h.settle(tester, rounds: 4);
-    expect(h.location, _at(a, ''));
+    // "B" holds no file and only "C": it is a link of a chain row, but Back
+    // still goes through it, one real level at a time.
+    for (final key in ['A/B', 'A', '']) {
+      await tester.binding.handlePopRoute();
+      await h.settle(tester, rounds: 4);
+      expect(h.location, _at(a, key));
+    }
     await tester.binding.handlePopRoute();
     await h.settle(tester, rounds: 4);
     expect(h.location, '/library/folders');

@@ -70,6 +70,13 @@ abstract final class KMotion {
   /// Curve of that fade: the mockup's CSS default `ease`.
   static const Curve jumpFlashCurve = Curves.ease;
 
+  /// Fade of the tint on the folder a move up just left (`KFastScroller`
+  /// reveal); same curve as the jump flash, held longer so the eye finds it.
+  static const Duration revealFlash = Duration(milliseconds: 2400);
+
+  /// With reduced motion the same tint stands still for this long, then off.
+  static const Duration revealHold = Duration(milliseconds: 1000);
+
   /// Quiet time after the last scroll before the fast-scroll thumb hides.
   static const Duration fastScrollHideDelay = Duration(milliseconds: 1500);
 

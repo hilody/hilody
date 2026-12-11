@@ -1414,6 +1414,52 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String libraryMusicFolderCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString thư mục nhạc',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryFolderBarCounts(int folders, int songs) {
+    final intl.NumberFormat foldersNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String foldersString = foldersNumberFormat.format(folders);
+    final intl.NumberFormat songsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String songsString = songsNumberFormat.format(songs);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      folders,
+      locale: localeName,
+      other: '$foldersString thư mục · $songsString bài',
+      zero: '$songsString bài',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$_temp0',
+      zero: '$foldersString thư mục',
+    );
+    return '$_temp1';
+  }
+
+  @override
+  String libraryFolderHeaderLabel(String name, String parent) {
+    return '$name, trong $parent';
+  }
+
+  @override
+  String get libraryFolderHeaderUpHint => 'Lên thư mục cha';
+
+  @override
   String libraryFolderMenuNote(int songs, String duration) {
     final intl.NumberFormat songsNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);

@@ -90,6 +90,10 @@ extension KFastScrollTargets on List<KFastScrollTargetController> {
     return raw.clamp(0.0, math.max(0.0, maxScrollExtent));
   }
 
+  /// Height of the pinned headers over the row of global item [index]; null:
+  /// no rows yet.
+  double? pinnedExtentOf(int index) => _locate(index)?.$1.pinnedExtent;
+
   /// Global index of the first item of the row at the top of the viewport,
   /// below the pinned part, when the scroll offset is [pixels]. Null: no rows.
   int? indexAt(double pixels, double maxScrollExtent) {
