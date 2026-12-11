@@ -1,7 +1,9 @@
 import '../../../../media/domain/track_id.dart';
 import '../../../domain/browse/sort_order.dart';
 import '../../../domain/playlists/playlist_models.dart';
+import '../../../domain/browse/list_sections.dart';
 import '../../../domain/playlists/playlist_sort.dart';
+import '../../../state/browse/section_providers.dart';
 
 /// What a playlist page lists: the entries in the page's sort, narrowed by
 /// the filter, with what the rows and the play buttons need worked out once.
@@ -12,6 +14,7 @@ class ShownEntries {
     this.playableIndex,
     this.firstOfTrack,
     this.distinctCount,
+    this.sections,
   );
 
   factory ShownEntries.of(PlaylistDetail detail, SortOrder sort, String query) {
@@ -39,6 +42,8 @@ class ShownEntries {
       List.unmodifiable(index),
       first,
       distinct.length,
+      // Worked out here, once per shown list, never in a build.
+      sectionsOfPlaylistEntries(rows, sort),
     );
   }
 
@@ -58,6 +63,10 @@ class ShownEntries {
 
   /// Distinct songs among [rows], missing ones included.
   final int distinctCount;
+
+  /// Groups of [rows] for the fast scroller; none for the playlist's own
+  /// order.
+  final ListSections sections;
 }
 
 /// Keeps the last [ShownEntries]: the same detail instance, an equal sort and

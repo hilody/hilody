@@ -9,6 +9,8 @@ import '../../../media/domain/play_context.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../state/browse/list_prefs_providers.dart';
+import '../../state/browse/song_list_providers.dart';
+import '../browse/library_fast_scroll.dart';
 import '../browse/library_labels.dart';
 import '../browse/library_list_scaffold.dart';
 import '../browse/list_filter.dart';
@@ -17,12 +19,21 @@ import '../browse/list_sort_popover.dart';
 import '../browse/page_layer_scope.dart';
 import 'detail_songs_count.dart';
 import '../selection/selection_inset.dart';
+import '../songs/song_fast_scroll_feed.dart';
 import '../songs/song_list.dart';
 
 /// The songs part of a detail page: a sticky list bar (`N songs · length`,
 /// sort chip, filter toggle), the filter field and the rows, as slivers for
 /// the page's own scroll view. Owns the filter of the page, which is never
 /// stored; Back and Esc close the field first (`PageLayerScope`).
+///
+/// The page's scroll view gets the fast scroller: the host owns its
+/// controller and target and hands the config to [builder]; the page puts it on
+/// its scroll view (`KDetailLayout.fastScroll`, or `controller:` + `wrap`). The
+/// sticky bar's height is the target's pinned extent, so a jump puts a row right
+/// under the bar. Groups and type-ahead follow the page's scope, sort and
+/// filter; an album sorted by track number has `Disc N` groups only with two
+/// discs or more.
 ///
 /// The sort is remembered per [list] (`albumTracks` or `detailSongs`).
 /// [durationMs] is the length of the whole scope, shown while no filter is
@@ -60,8 +71,13 @@ class DetailSongsHost extends ConsumerStatefulWidget {
   /// The largest track number of the list (see `SongSlivers.numberMax`).
   final int? numberMax;
 
-  /// Builds the page around the song [slivers].
-  final Widget Function(BuildContext context, List<Widget> slivers) builder;
+  /// Builds the page around the song [slivers] and its [fastScroll].
+  final Widget Function(
+    BuildContext context,
+    List<Widget> slivers,
+    KFastScrollerConfig fastScroll,
+  )
+  builder;
 
   @override
   ConsumerState<DetailSongsHost> createState() => _DetailSongsHostState();
@@ -74,6 +90,8 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
     skipTraversal: true,
   );
   final ListSortGuard _sortGuard = ListSortGuard();
+  final LibraryFastScrollModel _fast = LibraryFastScrollModel(1);
+  final SongFastScrollFeed _feed = SongFastScrollFeed();
 
   @override
   void initState() {
@@ -88,6 +106,7 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
       ..removeListener(_onFilterChanged)
       ..dispose();
     _focus.dispose();
+    _fast.dispose();
     super.dispose();
   }
 
@@ -130,6 +149,33 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
     _filter.closeWhenEmpty(empty: !widget.hasSongs, alive: () => mounted);
     final barHeight = MediaQuery.textScalerOf(context)
         .scale(KListSortFilterBar.height);
+    SongListKey key() =>
+        (scope: widget.scope, sort: sort, filter: _filter.text);
+    _feed.read(ref, key());
+    final target = _fast.targets.single..pinnedExtent = barHeight;
+    final fastScroll = _fast.config(
+      context,
+      ref,
+      sections: [withoutLoneDisc(_feed.sections, sort.primary.criterion)],
+      sort: sort.primary.criterion,
+      total: _feed.songs,
+      unit: LibraryUnit.songs,
+      songs: true,
+      enabled: widget.hasSongs,
+      onTypeAhead: (prefix) => _feed.typeAhead(
+        ref,
+        mounted: () => mounted,
+        key: key(),
+        // Read at call time: a sort or filter change after the tap must trip
+        // the stale-key guard.
+        current: () => (
+          scope: widget.scope,
+          sort: ref.read(detailSortProvider(page)),
+          filter: _filter.text,
+        ),
+        prefix: prefix,
+      ),
+    );
     final slivers = <Widget>[
       if (widget.hasSongs) ...[
         KStickyBarSliver(
@@ -182,6 +228,8 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
           showNumber: widget.showNumber,
           showAlbum: widget.showAlbum,
           numberMax: widget.numberMax,
+          fastScroll: target,
+          onWindow: (w) => _feed.window = w,
         ),
       ],
       const SelectionInsetSliver(),
@@ -190,7 +238,7 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
       active: _filter.open && widget.hasSongs,
       closeTop: _closeFilter,
       focusNode: _focus,
-      child: widget.builder(context, slivers),
+      child: widget.builder(context, slivers, fastScroll),
     );
   }
 }

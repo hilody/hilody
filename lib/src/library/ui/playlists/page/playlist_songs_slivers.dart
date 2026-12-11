@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../domain/playlists/playlist_models.dart';
 import '../../../domain/playlists/playlist_sort.dart';
 import '../../../state/playlists/playlist_prefs_providers.dart';
+import '../../browse/fast_scroll_wiring.dart';
+import '../../browse/library_fast_scroll.dart';
 import '../../browse/library_labels.dart';
 import '../../browse/library_list_scaffold.dart';
 import '../../browse/list_sort_dialog.dart';
@@ -27,6 +30,7 @@ import 'playlist_rows_sliver.dart';
 import 'playlist_select_all_claim.dart';
 import 'playlist_shown_entries.dart';
 import 'playlist_sort_actions.dart';
+import 'playlist_type_ahead.dart';
 
 /// The songs part of a playlist page: the sticky list bar, the filter field,
 /// the missing-songs note and the rows, as slivers for the page's own scroll
@@ -37,7 +41,10 @@ import 'playlist_sort_actions.dart';
 /// The sort is remembered per playlist (`playlistTrackSortsProvider`). In
 /// [edit] mode the page shows the playlist's own order with no filter, whatever
 /// is stored; leaving it brings the stored sort and the filter back as they
-/// were. While a row is dragged the rows are frozen (`ReorderFreeze`).
+/// were. The fast scroller covers the rows: groups come from the shown rows
+/// (worked out with them, once), the playlist's own order has none, and edit
+/// mode switches it off so the drag handles keep the edge. While a row is
+/// dragged the rows are frozen (`ReorderFreeze`).
 class PlaylistSongsHost extends ConsumerStatefulWidget {
   const PlaylistSongsHost({
     super.key,
@@ -63,6 +70,7 @@ class PlaylistSongsHost extends ConsumerStatefulWidget {
     List<Widget> slivers,
     bool serving,
     void Function({required bool shuffle}) play,
+    KFastScrollerConfig fastScroll,
   )
   builder;
 
@@ -74,6 +82,7 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost> {
   ListFilter get _filter => widget.filter;
   final ListSortGuard _sortGuard = ListSortGuard();
   final ShownEntriesMemo _memo = ShownEntriesMemo();
+  final LibraryFastScrollModel _fast = LibraryFastScrollModel(1);
 
   /// A Play or shuffle press is being served: further presses are ignored.
   bool _serving = false;
@@ -136,6 +145,7 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost> {
     _editHost.dispose();
     _claim.dispose();
     _sortGuard.close();
+    _fast.dispose();
     _filter.removeListener(_onFilterChanged);
     super.dispose();
   }
@@ -176,6 +186,25 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost> {
           )
         : '${l10n.librarySongCount(totals.count)} · '
               '${formatTotalDuration(l10n, totals.durationMs)}';
+    final criterion = sort.primary.criterion;
+    final target = _fast.targets.single
+      ..pinnedExtent = MediaQuery.textScalerOf(context)
+          .scale(KListSortFilterBar.height);
+    final fastScroll = _fast.config(
+      context,
+      ref,
+      sections: [shown.sections],
+      sort: criterion,
+      total: shown.rows.length,
+      unit: LibraryUnit.songs,
+      songs: true,
+      // Dragging a row by hand owns the edge of the list.
+      enabled: !editing,
+      onTypeAhead: collectionTypeAhead<PlaylistEntryView>(
+        () => _shown.rows,
+        (e) => playlistTypeAheadKey(e, criterion),
+      ),
+    );
     final slivers = <Widget>[
       if (empty)
         PlaylistEmptyState(uid: _uid)
@@ -211,6 +240,7 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost> {
             shown: shown,
             playContext: playlistPlayContext(l10n, detail.summary),
             editing: editing,
+            fastScroll: target,
             actions: playlistRowActions(
               context,
               l10n,
@@ -231,7 +261,7 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost> {
       onPointerDown: (e) => _editHost.pointerDown(e.pointer),
       onPointerUp: (e) => _editHost.pointerGone(e.pointer),
       onPointerCancel: (e) => _editHost.pointerGone(e.pointer),
-      child: widget.builder(context, slivers, _serving, _play),
+      child: widget.builder(context, slivers, _serving, _play, fastScroll),
     );
   }
 }

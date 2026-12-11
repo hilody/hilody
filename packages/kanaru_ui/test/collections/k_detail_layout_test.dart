@@ -246,4 +246,146 @@ void main() {
     expect(tester.getTopLeft(find.text('bar')).dy, 0);
     expect(find.byType(BackdropFilter), findsNothing);
   });
+
+  group('fast scroller', () {
+    const barHeight = 52.0;
+    const rowHeight = 48.0;
+    const headerHeight = 300.0;
+
+    Widget page(
+      KFastScrollerConfig? config,
+      KFastScrollTargetController target, {
+      int rows = 400,
+    }) => KDetailLayout(
+      fastScroll: config,
+      header: const SizedBox(height: headerHeight),
+      slivers: [
+        const KStickyBarSliver(height: barHeight, child: Text('bar')),
+        KFastScrollTarget(
+          controller: target,
+          itemCount: rows,
+          itemExtent: rowHeight,
+          sliver: SliverFixedExtentList(
+            itemExtent: rowHeight,
+            delegate: SliverChildBuilderDelegate(
+              (context, i) => Text('row $i', key: ValueKey('row$i')),
+              childCount: rows,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    KFastScrollerConfig config(
+      ScrollController scroll,
+      KFastScrollTargetController target,
+    ) => KFastScrollerConfig(
+      controller: scroll,
+      targets: [target],
+      semanticLabel: 'Fast scroll',
+    );
+
+    testWidgets('without a config there is no scroller', (tester) async {
+      useWindow(tester, const Size(1300, 800));
+      final target = KFastScrollTargetController();
+      await tester.pumpWidget(host(page(null, target)));
+      expect(find.byType(KFastScroller), findsNothing);
+      expect(find.bySemanticsLabel('Fast scroll'), findsNothing);
+    });
+
+    for (final (name, size) in [
+      ('narrow', const Size(400, 800)),
+      ('wide', const Size(1300, 800)),
+    ]) {
+      testWidgets('$name: the config wraps the list and drives its scroll', (
+        tester,
+      ) async {
+        useWindow(tester, size);
+        final scroll = ScrollController();
+        addTearDown(scroll.dispose);
+        final target = KFastScrollTargetController(pinnedExtent: barHeight);
+        await tester.pumpWidget(host(page(config(scroll, target), target)));
+        expect(find.byType(KFastScroller), findsOneWidget);
+        expect(scroll.hasClients, isTrue);
+        scroll.jumpTo(3000);
+        await tester.pump();
+        expect(find.bySemanticsLabel('Fast scroll'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 2));
+      });
+    }
+
+    testWidgets('wide: the scroller wraps only the list column', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(1300, 800));
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      final target = KFastScrollTargetController(pinnedExtent: barHeight);
+      await tester.pumpWidget(host(page(config(scroll, target), target)));
+      final scroller = tester.getRect(find.byType(KFastScroller));
+      expect(scroller.left, KDetailLayout.columnWidth);
+      expect(scroller.right, 1300);
+    });
+
+    testWidgets('a jump from the top of the page lands under the bar', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      final target = KFastScrollTargetController(pinnedExtent: barHeight);
+      await tester.pumpWidget(host(page(config(scroll, target), target)));
+      expect(scroll.offset, 0, reason: 'the bar is not pinned yet');
+      final max = scroll.position.maxScrollExtent;
+      scroll.jumpTo([target].offsetOf(120, max)!);
+      await tester.pump();
+      expect(tester.getTopLeft(find.text('row 120')).dy, barHeight);
+    });
+
+    testWidgets('a jump while the bar is already pinned lands under it', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final scroll = ScrollController();
+      addTearDown(scroll.dispose);
+      final target = KFastScrollTargetController(pinnedExtent: barHeight);
+      await tester.pumpWidget(host(page(config(scroll, target), target)));
+      scroll.jumpTo(2000);
+      await tester.pump();
+      final max = scroll.position.maxScrollExtent;
+      scroll.jumpTo([target].offsetOf(40, max)!);
+      await tester.pump();
+      expect(tester.getTopLeft(find.text('row 40')).dy, barHeight);
+    });
+
+    for (final (name, from, to) in [
+      ('narrow to wide', const Size(400, 800), const Size(1300, 800)),
+      ('wide to narrow', const Size(1300, 800), const Size(400, 800)),
+    ]) {
+      testWidgets('resize $name keeps one scroll position', (tester) async {
+        useWindow(tester, from);
+        final scroll = ScrollController();
+        addTearDown(scroll.dispose);
+        final target = KFastScrollTargetController(pinnedExtent: barHeight);
+        await tester.pumpWidget(host(page(config(scroll, target), target)));
+        scroll.jumpTo(1000);
+        await tester.pump();
+        useWindow(tester, to);
+        await tester.pumpWidget(host(page(config(scroll, target), target)));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(scroll.positions.length, 1);
+        // The same scroll view moved: its offset survives the swap.
+        expect(scroll.offset, 1000);
+        final max = scroll.position.maxScrollExtent;
+        scroll.jumpTo([target].offsetOf(120, max)!);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(tester.getTopLeft(find.text('row 120')).dy, barHeight);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 2));
+      });
+    }
+  });
 }

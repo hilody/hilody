@@ -11,7 +11,6 @@ import '../../domain/browse/song_scope.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../../state/browse/track_window.dart';
-import '../../state/browse/type_ahead_providers.dart';
 import '../browse/library_fast_scroll.dart';
 import '../browse/library_list_scaffold.dart';
 import '../collections/album_tile.dart'
@@ -19,6 +18,7 @@ import '../collections/album_tile.dart'
 import '../menus/menu_origin.dart';
 import '../selection/selection_inset.dart';
 import '../selection/selection_shortcuts.dart';
+import 'song_fast_scroll_feed.dart';
 import 'song_grid_card.dart';
 import 'song_row_placeholder.dart';
 import 'song_tile.dart';
@@ -97,13 +97,7 @@ class SongList extends ConsumerStatefulWidget {
 }
 
 class _SongListState extends ConsumerState<SongList> {
-  /// The songs' window, for the type-ahead's id to row lookup.
-  TrackWindow? _window;
-
-  /// The last loaded groups and count, and the scope they belong to.
-  ListSections _sections = ListSections.none;
-  int _songs = 0;
-  SongScope? _dataScope;
+  final SongFastScrollFeed _feed = SongFastScrollFeed();
 
   SongListKey get _key =>
       (scope: widget.scope, sort: widget.sort, filter: widget.filter);
@@ -112,37 +106,23 @@ class _SongListState extends ConsumerState<SongList> {
     final lead = widget.lead;
     final leadFound = await lead?.onTypeAhead?.call(prefix);
     if (leadFound != null) return leadFound;
-    if (!mounted) return null;
-    final key = _key;
-    final id = await ref.read(songTypeAheadProvider)(key, prefix);
-    final window = _window;
-    if (!mounted || id == null || window == null || key != _key) return null;
-    // The window must hold this key's list: after a sort or filter change it
-    // keeps the old order until the new ids arrive, and the id (found in the
-    // new order) would land on a wrong row.
-    final ids = ref.read(songIdsProvider(key)).value;
-    if (ids == null || !identical(ids, window.ids)) return null;
-    final i = window.indexOf(id);
-    return i < 0 ? null : (lead?.count ?? 0) + i;
+    return _feed.typeAhead(
+      ref,
+      mounted: () => mounted,
+      key: _key,
+      current: () => _key,
+      prefix: prefix,
+      offset: lead?.count ?? 0,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final lead = widget.lead;
-    if (_dataScope != widget.scope) {
-      _dataScope = widget.scope;
-      _sections = ListSections.none;
-      _songs = 0;
-    }
-    // Keep the last groups and count while the next sort or filter loads, so
-    // the bubble and sheet stay with the rows still on screen.
-    final data = ref.watch(songListDataProvider(_key)).value;
-    if (data != null) {
-      _sections = data.sections;
-      _songs = data.ids.length;
-    }
-    final songSections = _sections;
-    final songs = _songs;
+    // Keeps the last groups and count while the next sort or filter loads.
+    _feed.read(ref, _key);
+    final songSections = _feed.sections;
+    final songs = _feed.songs;
     return LibraryFastScroll(
       targetCount: lead == null ? 1 : 2,
       sections: [?lead?.sections, songSections],
@@ -164,7 +144,7 @@ class _SongListState extends ConsumerState<SongList> {
             showNumber: widget.showNumber,
             grid: widget.grid,
             fastScroll: targets.last,
-            onWindow: (w) => _window = w,
+            onWindow: (w) => _feed.window = w,
           ),
           const SelectionInsetSliver(),
         ],

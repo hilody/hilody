@@ -131,73 +131,76 @@ class GroupPage extends ConsumerWidget {
         scope: target.scope,
         playContext: playContext,
         durationMs: stats.durationMs,
-        builder: (context, songs) => CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.symmetric(
-                horizontal: libraryGutter(context),
-                vertical: KSpace.x2,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: KColorBanner(
-                  seed: title,
-                  icon: language
-                      ? (target.code == null ? KIcons.help : KIcons.languages)
-                      : KIcons.genres,
-                  headline: title,
-                  lines: [
-                    if (unknown) l10n.libraryLanguageNoTag,
-                    [
-                      l10n.librarySongCount(stats.tracks),
-                      formatTotalDuration(l10n, stats.durationMs),
-                    ].join(' · '),
-                  ],
-                  actions: DetailActions(
-                    scope: target.scope,
-                    list: BrowseList.detailSongs,
-                    item: pageKey,
-                    playContext: playContext,
-                    onMenu: (c, {required viaKeyboard}) => language
-                        ? openLanguageMenu(
-                            c,
-                            target.code,
-                            origin: const MenuOrigin.own(),
-                            viaKeyboard: viaKeyboard,
-                          )
-                        : openGenreMenu(
-                            c,
-                            genreKey: target.genreKey!,
-                            name: title,
-                            origin: const MenuOrigin.own(),
-                            viaKeyboard: viaKeyboard,
-                          ),
-                  ),
-                ),
-              ),
-            ),
-            if (unknown)
+        builder: (context, songs, fastScroll) => fastScroll.wrap(
+          CustomScrollView(
+            controller: fastScroll.controller,
+            slivers: [
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  libraryGutter(context),
-                  KSpace.x1,
-                  libraryGutter(context),
-                  KSpace.x3,
+                padding: EdgeInsets.symmetric(
+                  horizontal: libraryGutter(context),
+                  vertical: KSpace.x2,
                 ),
                 sliver: SliverToBoxAdapter(
-                  child: KDetailDescription(
-                    text: l10n.libraryLanguageUnknownNote,
-                    expanded: expanded,
-                    onExpandedChanged: (v) => ref
-                        .read(detailDescriptionExpandedProvider.notifier)
-                        .set(pageKey, v),
-                    moreLabel: l10n.libraryShowMore,
-                    lessLabel: l10n.libraryShowLess,
+                  child: KColorBanner(
+                    seed: title,
+                    icon: language
+                        ? (target.code == null ? KIcons.help : KIcons.languages)
+                        : KIcons.genres,
+                    headline: title,
+                    lines: [
+                      if (unknown) l10n.libraryLanguageNoTag,
+                      [
+                        l10n.librarySongCount(stats.tracks),
+                        formatTotalDuration(l10n, stats.durationMs),
+                      ].join(' · '),
+                    ],
+                    actions: DetailActions(
+                      scope: target.scope,
+                      list: BrowseList.detailSongs,
+                      item: pageKey,
+                      playContext: playContext,
+                      onMenu: (c, {required viaKeyboard}) => language
+                          ? openLanguageMenu(
+                              c,
+                              target.code,
+                              origin: const MenuOrigin.own(),
+                              viaKeyboard: viaKeyboard,
+                            )
+                          : openGenreMenu(
+                              c,
+                              genreKey: target.genreKey!,
+                              name: title,
+                              origin: const MenuOrigin.own(),
+                              viaKeyboard: viaKeyboard,
+                            ),
+                    ),
                   ),
                 ),
               ),
-            ..._shelves(context, l10n, target, shelves),
-            ...songs,
-          ],
+              if (unknown)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    libraryGutter(context),
+                    KSpace.x1,
+                    libraryGutter(context),
+                    KSpace.x3,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: KDetailDescription(
+                      text: l10n.libraryLanguageUnknownNote,
+                      expanded: expanded,
+                      onExpandedChanged: (v) => ref
+                          .read(detailDescriptionExpandedProvider.notifier)
+                          .set(pageKey, v),
+                      moreLabel: l10n.libraryShowMore,
+                      lessLabel: l10n.libraryShowLess,
+                    ),
+                  ),
+                ),
+              ..._shelves(context, l10n, target, shelves),
+              ...songs,
+            ],
+          ),
         ),
       ),
     );
