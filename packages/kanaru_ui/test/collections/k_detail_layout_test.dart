@@ -358,5 +358,34 @@ void main() {
       await tester.pump();
       expect(tester.getTopLeft(find.text('row 40')).dy, barHeight);
     });
+
+    for (final (name, from, to) in [
+      ('narrow to wide', const Size(400, 800), const Size(1300, 800)),
+      ('wide to narrow', const Size(1300, 800), const Size(400, 800)),
+    ]) {
+      testWidgets('resize $name keeps one scroll position', (tester) async {
+        useWindow(tester, from);
+        final scroll = ScrollController();
+        addTearDown(scroll.dispose);
+        final target = KFastScrollTargetController(pinnedExtent: barHeight);
+        await tester.pumpWidget(host(page(config(scroll, target), target)));
+        scroll.jumpTo(1000);
+        await tester.pump();
+        useWindow(tester, to);
+        await tester.pumpWidget(host(page(config(scroll, target), target)));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(scroll.positions.length, 1);
+        // The same scroll view moved: its offset survives the swap.
+        expect(scroll.offset, 1000);
+        final max = scroll.position.maxScrollExtent;
+        scroll.jumpTo([target].offsetOf(120, max)!);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(tester.getTopLeft(find.text('row 120')).dy, barHeight);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 2));
+      });
+    }
   });
 }

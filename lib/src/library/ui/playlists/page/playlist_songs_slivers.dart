@@ -43,7 +43,8 @@ import 'playlist_type_ahead.dart';
 /// is stored; leaving it brings the stored sort and the filter back as they
 /// were. The fast scroller covers the rows: groups come from the shown rows
 /// (worked out with them, once), the playlist's own order has none, and edit
-/// mode switches it off so the drag handles keep the edge. While a row is dragged the rows are frozen (`ReorderFreeze`).
+/// mode switches it off so the drag handles keep the edge. While a row is
+/// dragged the rows are frozen (`ReorderFreeze`).
 class PlaylistSongsHost extends ConsumerStatefulWidget {
   const PlaylistSongsHost({
     super.key,

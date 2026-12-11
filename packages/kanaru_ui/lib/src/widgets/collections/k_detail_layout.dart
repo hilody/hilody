@@ -14,7 +14,7 @@ import '../media/page_ground.dart';
 ///
 /// It draws no background: a page tints itself by putting the layout (and its
 /// header) inside a `CoverTintBackground`.
-class KDetailLayout extends StatelessWidget {
+class KDetailLayout extends StatefulWidget {
   const KDetailLayout({
     super.key,
     required this.header,
@@ -46,14 +46,27 @@ class KDetailLayout extends StatelessWidget {
       context.dependOnInheritedWidgetOfExactType<_DetailMode>()?.wide ?? false;
 
   @override
+  State<KDetailLayout> createState() => _KDetailLayoutState();
+}
+
+class _KDetailLayoutState extends State<KDetailLayout> {
+  /// Keeps the list's scroll view (and so its position on the shared
+  /// controller) alive when a resize swaps narrow and wide: the view is
+  /// reparented in one frame, never mounted twice on the controller. Only used
+  /// with a fast scroller, the only case that shares a controller.
+  final _scrollKey = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
+    final header = widget.header;
+    final banner = widget.banner;
+    final fastScroll = widget.fastScroll;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= wideBreakpoint;
-        final banner = this.banner;
-        final fastScroll = this.fastScroll;
+        final wide = constraints.maxWidth >= KDetailLayout.wideBreakpoint;
         Widget scroll(List<Widget> slivers) {
           final view = CustomScrollView(
+            key: fastScroll == null ? null : _scrollKey,
             controller: fastScroll?.controller,
             slivers: slivers,
           );
@@ -65,16 +78,16 @@ class KDetailLayout extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   SizedBox(
-                    width: columnWidth,
+                    width: KDetailLayout.columnWidth,
                     child: SingleChildScrollView(child: header),
                   ),
-                  Expanded(child: scroll(slivers)),
+                  Expanded(child: scroll(widget.slivers)),
                 ],
               )
             : scroll([
                 if (banner != null) SliverToBoxAdapter(child: banner),
                 SliverToBoxAdapter(child: header),
-                ...slivers,
+                ...widget.slivers,
               ]);
         if (wide && banner != null) {
           content = Column(

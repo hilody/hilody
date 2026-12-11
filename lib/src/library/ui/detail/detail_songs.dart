@@ -166,7 +166,13 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
         ref,
         mounted: () => mounted,
         key: key(),
-        current: key,
+        // Read at call time: a sort or filter change after the tap must trip
+        // the stale-key guard.
+        current: () => (
+          scope: widget.scope,
+          sort: ref.read(detailSortProvider(page)),
+          filter: _filter.text,
+        ),
         prefix: prefix,
       ),
     );
