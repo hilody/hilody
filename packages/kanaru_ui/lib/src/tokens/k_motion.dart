@@ -74,7 +74,16 @@ abstract final class KMotion {
   /// reveal); same curve as the jump flash, held longer so the eye finds it.
   static const Duration revealFlash = Duration(milliseconds: 2400);
 
-  /// With reduced motion the same tint stands still for this long, then off.
+  /// Curve of that tint: full strength for the first [revealHold] of
+  /// [revealFlash], then the jump flash's fade over the rest.
+  static final Curve revealFlashCurve = Interval(
+    revealHold.inMilliseconds / revealFlash.inMilliseconds,
+    1,
+    curve: jumpFlashCurve,
+  );
+
+  /// Held at full strength before the fade; with reduced motion the tint
+  /// stands still for this long, then off.
   static const Duration revealHold = Duration(milliseconds: 1000);
 
   /// Quiet time after the last scroll before the fast-scroll thumb hides.

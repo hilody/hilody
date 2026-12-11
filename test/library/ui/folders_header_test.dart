@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kanaru/src/library/domain/music_folder.dart';
 import 'package:kanaru/src/library/ui/folders/folder_locations.dart';
+import 'package:kanaru/src/library/ui/folders/folder_tile.dart';
 import 'package:kanaru/src/platform/domain/storage_volumes.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 
@@ -262,12 +263,35 @@ void main() {
       tester,
     ) async {
       final (h, folder) = await _many(tester);
+      KFastScrollerState state() =>
+          tester.state<KFastScrollerState>(find.byType(KFastScroller));
+      // Scrolled down the list, a row tap opens the level without a reveal.
+      _scroller(tester).controller.jumpTo(600);
+      await h.settle(tester, rounds: 2);
+      await tester.tap(find.byType(FolderTile).first);
+      await h.settle(tester, rounds: 4);
+      expect(h.location, isNot('/library/folders'));
+      expect(_scroller(tester).reveal, isNull);
+      expect(state().debugFlashIndex, isNull);
+
       h.router.go(_at(folder, 'Dir 290'));
       await h.settle(tester, rounds: 4);
       await tester.tap(byIconButton('Flat list'));
       await h.settle(tester, rounds: 6);
       // In the flat list "Dir 290" is far down; nothing scrolled to it.
+      expect(_scroller(tester).reveal, isNull);
+      expect(state().debugFlashIndex, isNull);
       expect(_scroller(tester).controller.offset, 0);
+      await unmountApp(tester);
+    });
+
+    testWidgets('one music folder at its root: a long press has no sheet', (
+      tester,
+    ) async {
+      await _single(tester);
+      await tester.longPress(find.text('Music'));
+      await tester.pumpAndSettle();
+      expect(find.text('Go to folder'), findsNothing);
       await unmountApp(tester);
     });
 

@@ -183,13 +183,106 @@ void main() {
     await _end(tester);
   });
 
-  testWidgets('the tint fades over the reveal time', (tester) async {
+  test('the reveal curve holds at the start, then fades to the end', () {
+    final hold = KMotion.revealHold.inMilliseconds;
+    final total = KMotion.revealFlash.inMilliseconds;
+    expect(KMotion.revealFlashCurve.transform(0), 0);
+    expect(KMotion.revealFlashCurve.transform(hold / total), 0);
+    final mid = KMotion.revealFlashCurve.transform((hold + total) / 2 / total);
+    expect(mid, allOf(greaterThan(0), lessThan(1)));
+    expect(KMotion.revealFlashCurve.transform(1), 1);
+  });
+
+  testWidgets('the tint lasts the whole reveal time', (tester) async {
     await _open(tester, reveal: const KFastScrollReveal(3, id: 'a'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 2300));
     expect(_flash(tester), 3);
     await tester.pump(const Duration(milliseconds: 150));
     expect(_flash(tester), isNull);
+    await _end(tester);
+  });
+
+  testWidgets('a touch in the list ends the tint at once', (tester) async {
+    await _open(tester, reveal: const KFastScrollReveal(3, id: 'a'));
+    await tester.pump();
+    expect(_flash(tester), 3);
+    await tester.tapAt(const Offset(20, 300));
+    await tester.pump();
+    expect(_flash(tester), isNull);
+    await _end(tester);
+  });
+
+  testWidgets('scrolling alone keeps the tint', (tester) async {
+    final rig = await _open(
+      tester,
+      reveal: const KFastScrollReveal(3, id: 'a'),
+    );
+    await tester.pump();
+    rig.scroll.jumpTo(40);
+    await tester.pump();
+    expect(_flash(tester), 3);
+    await _end(tester);
+  });
+
+  testWidgets('an index outside the list reveals nothing', (tester) async {
+    final rig = await _open(
+      tester,
+      rows: 20,
+      reveal: const KFastScrollReveal(20, id: 'a'),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(_flash(tester), isNull);
+    expect(rig.scroll.offset, 0);
+    rig.reveal.value = const KFastScrollReveal(-1, id: 'b');
+    await tester.pump();
+    await tester.pump();
+    expect(_flash(tester), isNull);
+    await _end(tester);
+  });
+
+  testWidgets('the tint is dropped when the list narrows below its row', (
+    tester,
+  ) async {
+    final rig = await _open(
+      tester,
+      rows: 100,
+      reveal: const KFastScrollReveal(50, id: 'a'),
+    );
+    await tester.pump();
+    expect(_flash(tester), 50);
+    rig.rows.value = 10;
+    await tester.pump();
+    await tester.pump();
+    expect(_flash(tester), isNull);
+    await _end(tester);
+  });
+
+  testWidgets('the same id after a gap with no reveal does not reveal again', (
+    tester,
+  ) async {
+    final rig = await _open(
+      tester,
+      reveal: const KFastScrollReveal(3, id: 'a'),
+    );
+    await tester.pump();
+    await tester.pump(KMotion.revealFlash + const Duration(milliseconds: 50));
+    expect(_flash(tester), isNull);
+    rig.scroll.jumpTo(500);
+    await tester.pump();
+
+    rig.reveal.value = null;
+    await tester.pump();
+    rig.reveal.value = const KFastScrollReveal(3, id: 'a');
+    await tester.pump();
+    await tester.pump();
+    expect(_flash(tester), isNull);
+    expect(rig.scroll.offset, 500);
+
+    rig.reveal.value = const KFastScrollReveal(3, id: 'b');
+    await tester.pump();
+    await tester.pump();
+    expect(_flash(tester), 3);
     await _end(tester);
   });
 

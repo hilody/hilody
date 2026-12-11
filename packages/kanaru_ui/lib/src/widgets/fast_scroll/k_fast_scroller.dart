@@ -92,6 +92,9 @@ class KFastScrollerState extends State<KFastScroller> {
   bool _revealing = false;
   int _revealIndex = 0;
   Timer? _revealGiveUp;
+  // Last id that started a reveal; kept while the reveal is null (a filter
+  // hid the row), so the same id never reveals twice.
+  Object? _revealedId;
 
   /// Global index of the row being tinted now; null when none.
   @visibleForTesting
@@ -100,8 +103,20 @@ class KFastScrollerState extends State<KFastScroller> {
   @override
   void initState() {
     super.initState();
+    _tick.addListener(_dropGoneFlash);
     final r = widget.reveal;
     if (r != null) _startReveal(r);
+  }
+
+  /// The list narrowed under the reveal tint: its row is gone, so is the tint.
+  void _dropGoneFlash() {
+    final f = _flash;
+    if (mounted &&
+        f != null &&
+        f.reveal &&
+        f.index >= widget.targets.itemTotal) {
+      setState(() => _flash = null);
+    }
   }
 
   @override
@@ -110,7 +125,7 @@ class KFastScrollerState extends State<KFastScroller> {
     final r = widget.reveal;
     if (r == null) {
       _stopReveal();
-    } else if (r.id != oldWidget.reveal?.id) {
+    } else if (r.id != _revealedId) {
       _startReveal(r);
     }
   }
@@ -118,6 +133,7 @@ class KFastScrollerState extends State<KFastScroller> {
   @override
   void dispose() {
     _stopReveal();
+    _tick.removeListener(_dropGoneFlash);
     _hide?.cancel();
     _shown.dispose();
     _tick.dispose();
@@ -143,6 +159,7 @@ class KFastScrollerState extends State<KFastScroller> {
 
   void _startReveal(KFastScrollReveal r) {
     _stopReveal();
+    _revealedId = r.id;
     _revealing = true;
     _revealIndex = r.index;
     _tick.addListener(_tryReveal);
@@ -162,6 +179,9 @@ class KFastScrollerState extends State<KFastScroller> {
   /// until it succeeds or the wait is over.
   void _tryReveal() {
     if (!mounted || !_revealing) return;
+    // An index the list does not have (yet) is not a row: wait, never fall
+    // back to the last row.
+    if (_revealIndex < 0 || _revealIndex >= widget.targets.itemTotal) return;
     final p = _nav.position;
     final rect = _nav.rowRect(_revealIndex);
     if (p == null || !p.hasContentDimensions || rect == null) return;
@@ -233,7 +253,17 @@ class KFastScrollerState extends State<KFastScroller> {
       ),
     );
     _desktop = FormFactor.of(context) == FormFactor.desktop;
-    final flash = _flash;
+    var maybeFlash = _flash;
+    // The list narrowed under the tint: the row is gone, so is the tint.
+    if (maybeFlash != null &&
+        maybeFlash.reveal &&
+        maybeFlash.index >= widget.targets.itemTotal) {
+      maybeFlash = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && (_flash?.reveal ?? false)) setState(() => _flash = null);
+      });
+    }
+    final flash = maybeFlash;
     final Widget list;
     if (!widget.enabled) {
       list = scrolling;
@@ -264,37 +294,48 @@ class KFastScrollerState extends State<KFastScroller> {
     final instant = MediaQuery.disableAnimationsOf(context);
     return NotificationListener<Notification>(
       onNotification: _onNotification,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Under the list, so the row keeps its cover and text colours.
-          // Always the first child, so the list is never re-parented.
-          if (flash == null)
-            const SizedBox.shrink()
-          else
-            Positioned.fill(
-              child: KFastScrollFlash(
-                key: ValueKey(flash.nonce),
-                rect: () => _nav.rowRect(flash.index),
-                repaint: _tick,
-                rounded: _desktop,
-                duration: !flash.reveal
-                    ? KMotion.jumpFlash
-                    : instant
-                    ? KMotion.revealHold
-                    : KMotion.revealFlash,
-                color: flash.reveal
-                    ? Theme.of(context).colorScheme.secondaryContainer
-                    : null,
-                onDone: () {
-                  if (mounted && _flash?.nonce == flash.nonce) {
-                    setState(() => _flash = null);
-                  }
-                },
+      // A touch anywhere in the list (another row, a button) ends the reveal
+      // tint at once; scrolling alone does not.
+      child: Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) {
+          if (_flash?.reveal ?? false) setState(() => _flash = null);
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Under the list, so the row keeps its cover and text colours.
+            // Always the first child, so the list is never re-parented.
+            if (flash == null)
+              const SizedBox.shrink()
+            else
+              Positioned.fill(
+                child: KFastScrollFlash(
+                  key: ValueKey(flash.nonce),
+                  rect: () => _nav.rowRect(flash.index),
+                  repaint: _tick,
+                  rounded: _desktop,
+                  curve: flash.reveal
+                      ? KMotion.revealFlashCurve
+                      : KMotion.jumpFlashCurve,
+                  duration: !flash.reveal
+                      ? KMotion.jumpFlash
+                      : instant
+                      ? KMotion.revealHold
+                      : KMotion.revealFlash,
+                  color: flash.reveal
+                      ? Theme.of(context).colorScheme.secondaryContainer
+                      : null,
+                  onDone: () {
+                    if (mounted && _flash?.nonce == flash.nonce) {
+                      setState(() => _flash = null);
+                    }
+                  },
+                ),
               ),
-            ),
-          list,
-        ],
+            list,
+          ],
+        ),
       ),
     );
   }

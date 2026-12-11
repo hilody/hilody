@@ -7,7 +7,13 @@ import 'k_fast_scroller.dart';
 
 /// Asks the scroller to bring global row [index] into view and tint it once,
 /// for the folder a move up just left. Each [id] reveals once: a rebuild with
-/// the same [id] does nothing, a new one starts again.
+/// the same [id] does nothing (even after the reveal went null and came
+/// back), a new one starts again.
+///
+/// Pass it only once the row exists ([index] below the targets' item total):
+/// the scroller waits for the row only a short while
+/// (a few hundred ms, counted from when it is given), then drops it, and
+/// an index past the end is never revealed.
 class KFastScrollReveal {
   const KFastScrollReveal(this.index, {required this.id});
 

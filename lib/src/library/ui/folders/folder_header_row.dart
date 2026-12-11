@@ -37,17 +37,18 @@ class FolderHeaderRow extends ConsumerWidget {
     if (model == null) return const SizedBox.shrink();
     final up = model.up;
     final spoken = model.spokenParents;
+    final segments = model.canJump
+        ? folderSegments(l10n, place, mobile: true, jump: openUp)
+        : const <KBreadcrumbSegment>[];
+    // A sheet with no place to go to (a single music folder at its root) is
+    // not offered.
+    final canJump = segments.any((s) => s.onTap != null);
     return KFolderHeader(
       title: model.title,
       parentPath: model.parentPath,
       kind: model.kind,
       onUp: up == null ? null : () => openUp(up),
-      onJump: model.canJump
-          ? () => showGoToFolder(
-              context,
-              all: folderSegments(l10n, place, mobile: true, jump: openUp),
-            )
-          : null,
+      onJump: canJump ? () => showGoToFolder(context, all: segments) : null,
       semanticLabel: spoken == null
           ? null
           : l10n.libraryFolderHeaderLabel(model.title, spoken),

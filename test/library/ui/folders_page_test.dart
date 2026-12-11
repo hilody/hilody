@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/async_settle.dart';
 import '../../support/fake_playback_commands.dart';
 import '../browse/support/library_fixture.dart';
+import 'menus/menu_pump.dart';
 import 'support/library_harness.dart';
 import 'support/ui_harness.dart';
 import '../../support/icon_button_finders.dart';
@@ -403,6 +404,45 @@ void main() {
       find.descendant(of: tile, matching: find.byIcon(KIcons.chevronRight)),
       findsNothing,
     );
+    await unmountApp(tester);
+  });
+
+  // The exclude row sits under "Advanced" of a folder row's menu.
+  Future<void> openAdvancedMenu(WidgetTester tester, String rowTitle) async {
+    final rows = tester.widgetList<FolderTile>(find.byType(FolderTile));
+    final i = rows.toList().indexWhere((r) => r.title.contains(rowTitle));
+    await tester.tap(
+      find
+          .descendant(
+            of: find.byType(FolderTile).at(i),
+            matching: find.byIcon(KIcons.moreVert),
+          )
+          .first,
+    );
+    await pumpMenu(tester);
+    await tester.ensureVisible(find.text('Advanced'));
+    await tester.pump();
+    await tester.tap(find.text('Advanced'));
+    await pumpMenu(tester);
+  }
+
+  testWidgets('a chain row\'s menu excludes the first folder of the chain', (
+    tester,
+  ) async {
+    await _single(tester);
+    await openAdvancedMenu(tester, 'V-Pop');
+    expect(find.text('Exclude “V-Pop” from library'), findsOneWidget);
+    expect(find.textContaining('Exclude “Deep”'), findsNothing);
+    await unmountApp(tester);
+  });
+
+  testWidgets('a plain row\'s menu has the unnamed exclude row', (
+    tester,
+  ) async {
+    await _single(tester);
+    await openAdvancedMenu(tester, 'Album A');
+    expect(find.text('Exclude from library'), findsOneWidget);
+    expect(find.textContaining('Exclude “'), findsNothing);
     await unmountApp(tester);
   });
 
