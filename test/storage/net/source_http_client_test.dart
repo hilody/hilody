@@ -184,6 +184,7 @@ void main() {
       final stall = Completer<void>();
       hanging.add(stall);
       server.handler = (request, _) async {
+        request.response.bufferOutput = false;
         request.response.headers.chunkedTransferEncoding = true;
         request.response.add([1, 2, 3]);
         await request.response.flush();
@@ -217,6 +218,7 @@ void main() {
       final stall = Completer<void>();
       hanging.add(stall);
       server.handler = (request, _) async {
+        request.response.bufferOutput = false;
         request.response.headers.chunkedTransferEncoding = true;
         request.response.add([1, 2, 3]);
         await request.response.flush();
@@ -443,6 +445,7 @@ void main() {
         final limited = SourceHttpClient(limiter: limiter);
         addTearDown(limited.close);
         server.handler = (request, _) async {
+          request.response.bufferOutput = false;
           request.response.headers.chunkedTransferEncoding = true;
           request.response.add([1, 2, 3]);
           await request.response.flush();
@@ -460,8 +463,9 @@ void main() {
               .openRange(play('/long'))
               .timeout(const Duration(seconds: 2)),
         );
-        final sub = second.body.listen((_) {});
-        await until(() => server.requests.length == 2, what: 'second request');
+        var chunks = 0;
+        final sub = second.body.listen((_) => chunks++);
+        await until(() => chunks > 0, what: 'first chunk');
         await sub.cancel();
         final third = okOf(
           await limited
@@ -480,6 +484,7 @@ void main() {
 
     test('cancelling the token fails a body being read', () async {
       server.handler = (request, _) async {
+        request.response.bufferOutput = false;
         request.response.headers.chunkedTransferEncoding = true;
         request.response.add([1, 2, 3]);
         await request.response.flush();
@@ -488,11 +493,13 @@ void main() {
       final stream = okOf(await client.openRange(get('/s'), cancel: token));
       final errors = <Object>[];
       final done = Completer<void>();
-      stream.body.listen((_) {}, onError: errors.add, onDone: done.complete);
-      await until(
-        () => server.requests.isNotEmpty,
-        what: 'request at the server',
+      var chunks = 0;
+      stream.body.listen(
+        (_) => chunks++,
+        onError: errors.add,
+        onDone: done.complete,
       );
+      await until(() => chunks > 0, what: 'first chunk');
       token.cancel();
       await done.future.timeout(const Duration(seconds: 2));
       expect(
