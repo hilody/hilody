@@ -68,7 +68,8 @@ class AlbumPage extends ConsumerWidget {
         showNumber: true,
         numberMax: album.maxTrackNo,
         showAlbum: false,
-        builder: (context, songs) => KDetailLayout(
+        builder: (context, songs, fastScroll) => KDetailLayout(
+          fastScroll: fastScroll,
           header: KDetailHero(
             coverBuilder: (context, side, radius) => AlbumCover(
               itemKey: albumId,

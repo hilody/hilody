@@ -122,15 +122,17 @@ class _PlaylistPageState extends ConsumerState<PlaylistPage> {
             edit: _edit,
             filter: _filter,
             pageFocus: _focus,
-            builder: (context, slivers, serving, play) => KDetailLayout(
-              header: PlaylistHero(
-                detail: detail,
-                serving: serving,
-                onPlay: play,
-                editing: _edit.editing,
-              ),
-              slivers: slivers,
-            ),
+            builder: (context, slivers, serving, play, fastScroll) =>
+                KDetailLayout(
+                  fastScroll: fastScroll,
+                  header: PlaylistHero(
+                    detail: detail,
+                    serving: serving,
+                    onPlay: play,
+                    editing: _edit.editing,
+                  ),
+                  slivers: slivers,
+                ),
           ),
         ),
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../fast_scroll/k_fast_scroller_config.dart';
 import '../media/page_ground.dart';
 
 /// Page of a library item (album, artist, genre): a [header] and list
@@ -19,9 +20,15 @@ class KDetailLayout extends StatelessWidget {
     required this.header,
     required this.slivers,
     this.banner,
+    this.fastScroll,
   });
 
   final Widget header;
+
+  /// Fast scroller over the list: its controller drives the list's scroll
+  /// view and the scroller wraps it. Wide: only the right list column, so the
+  /// bar belongs to the list, not to the whole page. Null: no scroller.
+  final KFastScrollerConfig? fastScroll;
 
   /// Optional strip (a notice) over the whole page: above both columns when
   /// wide, above the [header] inside the same scroll when narrow. It takes no
@@ -44,6 +51,15 @@ class KDetailLayout extends StatelessWidget {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= wideBreakpoint;
         final banner = this.banner;
+        final fastScroll = this.fastScroll;
+        Widget scroll(List<Widget> slivers) {
+          final view = CustomScrollView(
+            controller: fastScroll?.controller,
+            slivers: slivers,
+          );
+          return fastScroll == null ? view : fastScroll.wrap(view);
+        }
+
         Widget content = wide
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -52,16 +68,14 @@ class KDetailLayout extends StatelessWidget {
                     width: columnWidth,
                     child: SingleChildScrollView(child: header),
                   ),
-                  Expanded(child: CustomScrollView(slivers: slivers)),
+                  Expanded(child: scroll(slivers)),
                 ],
               )
-            : CustomScrollView(
-                slivers: [
-                  if (banner != null) SliverToBoxAdapter(child: banner),
-                  SliverToBoxAdapter(child: header),
-                  ...slivers,
-                ],
-              );
+            : scroll([
+                if (banner != null) SliverToBoxAdapter(child: banner),
+                SliverToBoxAdapter(child: header),
+                ...slivers,
+              ]);
         if (wide && banner != null) {
           content = Column(
             children: [

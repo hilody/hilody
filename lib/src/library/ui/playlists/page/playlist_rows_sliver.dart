@@ -67,6 +67,7 @@ class PlaylistRowsSliver extends StatelessWidget {
     required this.playContext,
     required this.editing,
     required this.actions,
+    this.fastScroll,
   });
 
   final String uid;
@@ -74,6 +75,10 @@ class PlaylistRowsSliver extends StatelessWidget {
   final PlayContext playContext;
   final bool editing;
   final PlaylistRowActions actions;
+
+  /// Told where the rows sit, for a fast scroller over the page; also puts
+  /// every row in the scroller's focus hand-over. Null: not scrolled fast.
+  final KFastScrollTargetController? fastScroll;
 
   @override
   Widget build(BuildContext context) {
@@ -94,10 +99,12 @@ class PlaylistRowsSliver extends StatelessWidget {
             onRemove: () => actions.removal.remove(entry),
           )
         : null;
-    return SliverPadding(
+    final extent = KMediaCard.extentOf(MediaQuery.textScalerOf(context));
+    final target = fastScroll;
+    final list = SliverPadding(
       padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x4),
       sliver: SliverReorderableList(
-        itemExtent: KMediaCard.extentOf(MediaQuery.textScalerOf(context)),
+        itemExtent: extent,
         itemCount: shown.rows.length,
         onReorderStart: (i) {
           if (editing) actions.onReorderStart(i);
@@ -113,7 +120,9 @@ class PlaylistRowsSliver extends StatelessWidget {
             key: ValueKey(entry.uid),
             uid: entry.uid,
             removal: actions.removal,
-            child: row,
+            child: target == null
+                ? row
+                : KFastScrollRowFocus(index: i, child: row),
           );
           if (!entry.available) {
             return shell(
@@ -148,6 +157,13 @@ class PlaylistRowsSliver extends StatelessWidget {
           );
         },
       ),
+    );
+    if (target == null) return list;
+    return KFastScrollTarget(
+      controller: target,
+      itemCount: shown.rows.length,
+      itemExtent: extent,
+      sliver: list,
     );
   }
 }

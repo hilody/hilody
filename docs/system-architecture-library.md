@@ -1028,16 +1028,19 @@ The "which group starts where" data a fast scroller needs; no UI and no text
   the visible rows); `added_at` is the worst bucket when songs were added at
   many distinct 15-minute blocks.
 
-### Fast scroller on the Library tabs
+### Fast scroller on the Library tabs and detail pages
 
 `lib/src/library/ui/browse/{library_fast_scroll,section_labels,fast_scroll_wiring}.dart`,
+`lib/src/library/ui/songs/song_fast_scroll_feed.dart`,
+`lib/src/library/ui/detail/detail_songs.dart`,
+`lib/src/library/ui/playlists/page/{playlist_songs_slivers,playlist_rows_sliver,playlist_shown_entries,playlist_type_ahead}.dart`,
 `lib/src/library/state/browse/type_ahead_providers.dart`,
 `lib/src/library/data/browse/song_type_ahead_query.dart`,
 `lib/src/library/ui/folders/folder_sections.dart`.
 Songs, Albums, Artists, Genres and Folders (list and grid, flat folder list,
 tree level, an opened flat folder) wrap their scroll view in `KFastScroller`.
-Languages, Playlists, History, the queue, search and Online do not (spec); the
-detail pages are the next change.
+Languages, Playlists, History, the queue, search and Online do not (spec). The
+album, artist, genre, language and playlist pages are covered too (below).
 
 - **One wrapper:** `LibraryFastScroll` owns the `ScrollController` and one
   `KFastScrollTargetController` per list sliver (plain objects held by the
@@ -1048,7 +1051,11 @@ detail pages are the next change.
   hint (`typeAheadTip` / `typeAheadWhat`), `typeAheadIgnored` (`M`, `[`, `]`
   belong to the audio shortcuts) and `typeAheadTipInset` (the selection panel
   inset, desktop only, same `selectionPanelInset` as `SelectionInsetSliver`).
-  Ctrl+F stays Search; the shell is untouched.
+  Ctrl+F stays Search; the shell is untouched. The state and the config
+  live in `LibraryFastScrollModel` (controller, targets, memoized labels,
+  `config(...)` -> `KFastScrollerConfig`): the tabs reach it through
+  `LibraryFastScroll`, the detail pages hold one themselves, so the texts and
+  the desktop inset are decided in one place.
 - **Section labels in one place:** `section_labels.dart` turns every
   `SectionKey` into text and joins the `ListSections` of all targets into
   `KFastScrollSections` (runs of one label that touch merge, a label that
@@ -1077,9 +1084,36 @@ detail pages are the next change.
   `TrackWindow.indexOf` (map built once per id list). Collections:
   `collectionTypeAhead` scans the sorted in-memory list by
   `sortKeyOf(name)` (album sorted by artist: the artist; folders:
-  `naturalKeyOf(name).folded`; playlists are not wired yet). In a tree level a sub-folder name
+  `naturalKeyOf(name).folded`; playlist pages: see below). In a tree level a sub-folder name
   is tried before the songs, and the songs' row index is offset by the
   sub-folder count.
+- **Detail pages:** a page that scrolls inside `KDetailLayout` hands it the
+  config (`KDetailLayout.fastScroll`; null keeps today's layout, so history and
+  online pages are unchanged). Narrow: the one scroll view is wrapped. Wide: only
+  the right list column is, so the bar belongs to the list, not the hero column.
+  `DetailSongsHost` (album, artist, genre, language) owns the model and a
+  `SongFastScrollFeed`; its `builder` gets the config (the genre / language page
+  has no layout widget and wraps its own `CustomScrollView` with
+  `fastScroll.wrap` + `controller`). Album shelves before the songs are plain
+  slivers, not targets. The artist page with no songs of its own disables the
+  scroller.
+- **Pinned bar:** the sticky list bar (`KStickyBarSliver`) is subtracted from a
+  jump: whoever builds the bar sets `target.pinnedExtent` to its height
+  (`DetailSongsHost`, `PlaylistSongsHost`), so the target row's top sits right
+  under the bar, also when the jump starts at the top of the page and the bar is
+  not yet pinned.
+- **Discs:** an order by track number groups by disc (`Disc N`) only when the
+  list has two groups or more (`withoutLoneDisc`): one disc or no disc tag at
+  all gives no groups (the bar still drags, no bubble, no sheet). Other sorts
+  have their usual groups of the page's scope, sort and filter.
+- **Playlists:** groups come from `sectionsOfPlaylistEntries` over the shown
+  rows (after the filter, missing rows as shown); `ShownEntries` computes them
+  once next to the rows (its memo keeps them across rebuilds), never in a
+  build. The playlist's own order has no groups. Edit mode sets
+  `enabled: false` (no bar; the drag handles keep the edge); selecting songs
+  keeps it. Type-ahead is a linear search of the shown rows by the folded text
+  the sort uses (`playlistTypeAheadKey`: artist / album when sorted by them,
+  else the title, also in the playlist's own order).
 
 ## Folder tree
 

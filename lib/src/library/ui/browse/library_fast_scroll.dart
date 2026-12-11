@@ -69,8 +69,53 @@ class LibraryFastScroll extends ConsumerStatefulWidget {
 }
 
 class _LibraryFastScrollState extends ConsumerState<LibraryFastScroll> {
-  final _controller = ScrollController();
-  late List<KFastScrollTargetController> _targets = _newTargets();
+  late final LibraryFastScrollModel _model = LibraryFastScrollModel(
+    widget.targetCount,
+  );
+
+  @override
+  void didUpdateWidget(LibraryFastScroll old) {
+    super.didUpdateWidget(old);
+    _model.targetCount = widget.targetCount;
+  }
+
+  @override
+  void dispose() {
+    _model.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _model
+      .config(
+        context,
+        ref,
+        sections: widget.sections,
+        sort: widget.sort,
+        total: widget.total,
+        unit: widget.unit,
+        songs: widget.songs,
+        onTypeAhead: widget.onTypeAhead,
+        enabled: widget.enabled,
+      )
+      .wrap(widget.builder(context, _model.controller, _model.targets));
+}
+
+/// The scroll controller, the targets and the labelled groups of one fast
+/// scrolled library list, and the one place that words its texts and sets its
+/// desktop inset. [LibraryFastScroll] holds one for a tab; a detail page that
+/// scrolls inside a `KDetailLayout` holds one and hands [config] to the layout.
+/// Owned by a State; call [dispose] with it.
+class LibraryFastScrollModel {
+  LibraryFastScrollModel(int targetCount)
+    : _targetCount = targetCount,
+      targets = _newTargets(targetCount);
+
+  final ScrollController controller = ScrollController();
+
+  /// One per list sliver of the scroll view, in scroll order.
+  List<KFastScrollTargetController> targets;
+  int _targetCount;
 
   // The labelled groups, rebuilt only when the groups or the language change
   // (a page rebuild does not walk 100k rows again).
@@ -78,26 +123,25 @@ class _LibraryFastScrollState extends ConsumerState<LibraryFastScroll> {
   String? _sourceLocale;
   KFastScrollSections? _labelled;
 
-  List<KFastScrollTargetController> _newTargets() => List.generate(
-    widget.targetCount,
-    (_) => KFastScrollTargetController(),
-    growable: false,
-  );
+  static List<KFastScrollTargetController> _newTargets(int count) =>
+      List.generate(
+        count,
+        (_) => KFastScrollTargetController(),
+        growable: false,
+      );
 
-  @override
-  void didUpdateWidget(LibraryFastScroll old) {
-    super.didUpdateWidget(old);
-    if (old.targetCount != widget.targetCount) _targets = _newTargets();
+  set targetCount(int count) {
+    if (count == _targetCount) return;
+    _targetCount = count;
+    targets = _newTargets(count);
   }
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  void dispose() => controller.dispose();
 
-  KFastScrollSections _sectionsFor(AppLocalizations l10n) {
-    final source = widget.sections;
+  KFastScrollSections _sectionsFor(
+    AppLocalizations l10n,
+    List<ListSections> source,
+  ) {
     final same =
         _sourceSections != null &&
         _sourceLocale == l10n.localeName &&
@@ -114,11 +158,22 @@ class _LibraryFastScrollState extends ConsumerState<LibraryFastScroll> {
     return _labelled!;
   }
 
-  @override
-  Widget build(BuildContext context) {
+  /// The scroller's parameters for the current groups and sort. Watches the
+  /// selection panel on desktop, so call it from `build`.
+  KFastScrollerConfig config(
+    BuildContext context,
+    WidgetRef ref, {
+    required List<ListSections> sections,
+    required SortCriterion sort,
+    required int total,
+    required LibraryUnit unit,
+    required bool songs,
+    Future<int?> Function(String prefix)? onTypeAhead,
+    bool enabled = true,
+  }) {
     final l10n = AppLocalizations.of(context);
-    final sections = _sectionsFor(l10n);
-    final unit = switch (widget.unit) {
+    final labelled = _sectionsFor(l10n, sections);
+    final unitText = switch (unit) {
       LibraryUnit.songs => l10n.libraryUnitSongs,
       LibraryUnit.albums => l10n.libraryUnitAlbums,
       LibraryUnit.artists => l10n.libraryUnitArtists,
@@ -126,7 +181,7 @@ class _LibraryFastScrollState extends ConsumerState<LibraryFastScroll> {
       LibraryUnit.folders => l10n.libraryUnitFolders,
       LibraryUnit.items => l10n.libraryUnitItems,
     };
-    final String Function(int) countLabel = switch (widget.unit) {
+    final String Function(int) countLabel = switch (unit) {
       LibraryUnit.songs => l10n.librarySongCount,
       LibraryUnit.albums => l10n.libraryAlbumCount,
       LibraryUnit.artists => l10n.libraryArtistCount,
@@ -144,29 +199,25 @@ class _LibraryFastScrollState extends ConsumerState<LibraryFastScroll> {
             ),
           )
         : 0.0;
-    return KFastScroller(
-      controller: _controller,
-      targets: _targets,
+    return KFastScrollerConfig(
+      controller: controller,
+      targets: targets,
       semanticLabel: l10n.libraryFastScrollLabel,
-      sections: sections.isEmpty ? null : sections,
-      jumpSheet: sections.isEmpty
+      sections: labelled.isEmpty ? null : labelled,
+      jumpSheet: labelled.isEmpty
           ? null
           : fastScrollSheetTexts(
               l10n,
-              sort: widget.sort,
-              total: widget.total,
-              unit: unit,
+              sort: sort,
+              total: total,
+              unit: unitText,
               countLabel: countLabel,
             ),
-      onTypeAhead: widget.onTypeAhead,
-      typeAheadTip: typeAheadTip(
-        l10n,
-        typeAheadWhat(l10n, widget.sort, songs: widget.songs),
-      ),
+      onTypeAhead: onTypeAhead,
+      typeAheadTip: typeAheadTip(l10n, typeAheadWhat(l10n, sort, songs: songs)),
       typeAheadIgnored: typeAheadIgnored,
       typeAheadTipInset: inset,
-      enabled: widget.enabled,
-      child: widget.builder(context, _controller, _targets),
+      enabled: enabled,
     );
   }
 }

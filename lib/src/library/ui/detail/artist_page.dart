@@ -72,9 +72,10 @@ class ArtistPage extends ConsumerWidget {
 
     final totals = ref.watch(groupTotalsProvider(playScope)).value;
 
-    Widget layout(List<Widget> songs) {
+    Widget layout(List<Widget> songs, KFastScrollerConfig fastScroll) {
       final l10n = AppLocalizations.of(context);
       return KDetailLayout(
+        fastScroll: fastScroll,
         header: KDetailHero(
           circle: true,
           coverBuilder: (context, side, _) => ArtistCover(
@@ -141,7 +142,7 @@ class ArtistPage extends ConsumerWidget {
         playContext: playContext,
         hasSongs: hasSongs,
         durationMs: detail?.durationMs,
-        builder: (context, songs) => layout(songs),
+        builder: (context, songs, fastScroll) => layout(songs, fastScroll),
       ),
     );
   }
