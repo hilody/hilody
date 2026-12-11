@@ -488,6 +488,58 @@ void main() {
     }
   });
 
+  group('the ORDER BY of each criterion is pinned', () {
+    const orderBy = {
+      SortCriterion.title: (
+        "(CASE WHEN substr(t.title_sort,1,1) BETWEEN 'a' AND 'z' THEN 1 ELSE 0 END), t.title_sort, t.id",
+        "(CASE WHEN substr(t.title_sort,1,1) BETWEEN 'a' AND 'z' THEN 1 ELSE 0 END) DESC, t.title_sort DESC, t.id",
+      ),
+      SortCriterion.artist: (
+        "(t.artist_search IS NULL), (CASE WHEN substr(t.artist_search,1,1) BETWEEN 'a' AND 'z' THEN 1 ELSE 0 END), t.artist_search, t.title_sort, t.id",
+        "(t.artist_search IS NULL), (CASE WHEN substr(t.artist_search,1,1) BETWEEN 'a' AND 'z' THEN 1 ELSE 0 END) DESC, t.artist_search DESC, t.title_sort, t.id",
+      ),
+      SortCriterion.album: (
+        "(t.album_search IS NULL), (CASE WHEN substr(t.album_search,1,1) BETWEEN 'a' AND 'z' THEN 1 ELSE 0 END), t.album_search, t.title_sort, t.id",
+        "(t.album_search IS NULL), (CASE WHEN substr(t.album_search,1,1) BETWEEN 'a' AND 'z' THEN 1 ELSE 0 END) DESC, t.album_search DESC, t.title_sort, t.id",
+      ),
+      SortCriterion.year: (
+        "(t.year IS NULL), t.year, t.title_sort, t.id",
+        "(t.year IS NULL), t.year DESC, t.title_sort, t.id",
+      ),
+      SortCriterion.dateAdded: (
+        "t.added_at, t.title_sort, t.id",
+        "t.added_at DESC, t.title_sort, t.id",
+      ),
+      SortCriterion.playCount: (
+        "coalesce(ps.play_count, 0), t.title_sort, t.id",
+        "coalesce(ps.play_count, 0) DESC, t.title_sort, t.id",
+      ),
+      SortCriterion.duration: (
+        "(t.duration_ms IS NULL), t.duration_ms, t.title_sort, t.id",
+        "(t.duration_ms IS NULL), t.duration_ms DESC, t.title_sort, t.id",
+      ),
+      SortCriterion.trackNumber: (
+        "(t.disc_no IS NULL), t.disc_no, (t.track_no IS NULL), t.track_no, t.title_sort, t.id",
+        "(t.disc_no IS NULL), t.disc_no DESC, (t.track_no IS NULL), t.track_no DESC, t.title_sort, t.id",
+      ),
+    };
+    for (final e in orderBy.entries) {
+      test(e.key.name, () {
+        String tail(bool descending) {
+          final sql = songIdsQuery(
+            all,
+            SortOrder.by(e.key, descending: descending),
+            '',
+          ).sql;
+          return sql.substring(sql.indexOf('ORDER BY ') + 'ORDER BY '.length);
+        }
+
+        expect(tail(false), e.value.$1, reason: 'ascending');
+        expect(tail(true), e.value.$2, reason: 'descending');
+      });
+    }
+  });
+
   test('result type is TrackId', () async {
     final id = await add('1.flac');
     expect(await songIds(db, all, asc(SortCriterion.title), ''), [TrackId(id)]);

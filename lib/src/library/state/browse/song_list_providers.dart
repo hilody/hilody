@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,6 +9,7 @@ import '../../../media/domain/track_info.dart';
 import '../../../playback/data/track_info_rows.dart';
 import '../../data/browse/scope_sql.dart';
 import '../../data/browse/song_ids_query.dart';
+import '../../data/browse/song_sections_query.dart';
 import '../../data/browse/throttled_query.dart';
 import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/sort_order.dart';
@@ -33,12 +36,12 @@ final trackRowLoaderProvider = Provider<TrackRowLoader>((ref) {
 /// What a song list shows: which tracks, in which order, narrowed by text.
 typedef SongListKey = ({SongScope scope, SortOrder sort, String filter});
 
-/// Ordered visible track ids of a list. Reloads while a scan writes (at most
-/// once per refresh interval) and re-emits only when the ids changed. Play
-/// counts are watched only when the list is sorted by them, so playback does
-/// not refresh the others. One-shot readers (a play button) call [songIds]
-/// directly instead of reading this provider's future.
-final songIdsProvider = StreamProvider.family<List<TrackId>, SongListKey>((
+/// Ordered visible track ids of a list and where each group starts, read
+/// together in one transaction. Reloads while a scan writes (at most once per
+/// refresh interval) and re-emits only when the ids or the groups changed.
+/// Play counts are watched only when the list is sorted by them, so playback
+/// does not refresh the others.
+final songListDataProvider = StreamProvider.family<SongListData, SongListKey>((
   ref,
   key,
 ) {
@@ -50,10 +53,38 @@ final songIdsProvider = StreamProvider.family<List<TrackId>, SongListKey>((
       ...scopeTables(db, key.scope),
       if (key.sort.contains(SortCriterion.playCount)) db.playStats,
     },
-    () => songIds(db, key.scope, key.sort, key.filter),
+    () => songListData(db, key.scope, key.sort, key.filter),
     interval: ref.watch(browseRefreshIntervalProvider),
-    equals: listEquals,
   );
+}, isAutoDispose: true);
+
+/// Ordered visible track ids of a list: [songListDataProvider] without the
+/// groups, so a page that needs only the ids runs the same single query as one
+/// that also needs the groups. Re-emits only when the ids changed (a change
+/// of groups alone is not an id change). One-shot readers (a play button) call
+/// [songIds] directly instead of reading this provider's future.
+final songIdsProvider = StreamProvider.family<List<TrackId>, SongListKey>((
+  ref,
+  key,
+) {
+  final out = StreamController<List<TrackId>>();
+  List<TrackId>? last;
+  ref.listen<AsyncValue<SongListData>>(songListDataProvider(key), (_, next) {
+    if (out.isClosed) return;
+    switch (next) {
+      case AsyncData(:final value):
+        final prev = last;
+        if (prev != null && listEquals(prev, value.ids)) return;
+        out.add(last = value.ids);
+      case AsyncError(:final error, :final stackTrace):
+        last = null;
+        out.addError(error, stackTrace);
+      case AsyncLoading():
+        break;
+    }
+  }, fireImmediately: true);
+  ref.onDispose(out.close);
+  return out.stream;
 }, isAutoDispose: true);
 
 /// Ticks (1, 2, 3, ...) after each throttled reload of the data song rows
