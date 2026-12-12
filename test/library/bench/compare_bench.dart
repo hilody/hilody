@@ -1,5 +1,9 @@
 // Compares the `BENCH` / `PLAN` lines of rounds run before and after a
-// change. Plain Dart, so it runs without Flutter:
+// change: the quick look, and the scan / write totals (Dart code included).
+// Separate runs cannot resolve the +10 % limit on a laptop whose clock moves
+// 2-3x between runs: the verdict comes from the paired replay
+// (`paired_bench_test.dart`: both commits in one process, alternating).
+// Plain Dart, so it runs without Flutter:
 //
 //   dart test/library/bench/compare_bench.dart \
 //     --before a.log,b.log,c.log --after d.log,e.log,f.log \
