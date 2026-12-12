@@ -5,6 +5,7 @@ import 'package:kanaru/src/playback/ui/sound/sound_output_section.dart';
 import 'package:kanaru_ui/kanaru_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import 'sound_test_host.dart';
 
 void main() {
@@ -141,11 +142,12 @@ void main() {
       output(SystemAudioOutputKind.speaker),
       switcherOpens: false,
     );
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Phone speaker'));
-      await Future<void>.delayed(const Duration(milliseconds: 20));
-    });
-    await tester.pump();
+    await tester.tap(find.text('Phone speaker'));
+    await pumpUntil(
+      tester,
+      () => audio.switcherCalls > 0,
+      what: 'the output picker was asked to open',
+    );
     await tester.pump(const Duration(milliseconds: 400));
     expect(audio.switcherCalls, 1);
     expect(find.text("Couldn't open the output picker."), findsOneWidget);
